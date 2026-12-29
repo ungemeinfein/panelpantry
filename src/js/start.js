@@ -28,6 +28,7 @@ const start = async (d) => {
     state.locs = startLocations();
     state.stock.forEach((p) => learnPresets(p));
   }
+  state.projects ??= [];
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.load; // earlier versions kept a backup in here that was never loaded
   state.sf ??= freshNavigation().sf;

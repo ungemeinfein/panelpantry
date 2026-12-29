@@ -8,7 +8,7 @@ function startTyping(e) {
   stopTyping(1);
   const v = $('view');
   scrollBeforeTyping ??= v.scrollTop;
-  let n = e.closest('.num,.notef') || e.closest('li,label,.col2') || e;
+  let n = e.closest('.num,.notef,.partin') || e.closest('li,label,.col2') || e;
   const lone = n.matches('.notef');
   const pair = n.matches('.col2');
   for (; n !== v; n = n.parentNode)
@@ -90,7 +90,7 @@ document.addEventListener('focusout', (e) =>
 // Tapping a number picks all of it, so typing replaces it instead of landing in the middle. A second tap sets the cursor as usual.
 let justSelected = null;
 document.addEventListener('focusin', (e) => {
-  justSelected = e.target.matches('.num input') ? e.target : null;
+  justSelected = e.target.matches('.num input,.sizes input') ? e.target : null;
   justSelected?.select();
 });
 document.addEventListener('click', (e) => {

@@ -1,6 +1,6 @@
 // Shows the current screen. Everything is drawn anew after each change; the stock is small enough for that.
 
-const UNDO_SCREENS = ['home', 'results', 'used', 'stock', 'presets', 'mat', 'piece'];
+const UNDO_SCREENS = ['home', 'results', 'used', 'stock', 'presets', 'mat', 'piece', 'projects', 'project', 'shop'];
 function render() {
   if (shownScreen !== state.v) {
     sortMenuOpen = 0;
@@ -14,6 +14,7 @@ function render() {
   const act = typed && !state.err ? '' : el?.id,
     v = $('view'),
     top = v.scrollTop;
+  tidyProjects();
   if (screenIsStale()) {
     state.v = 'home';
     state.hist = [];

@@ -15,11 +15,11 @@ const root = dirname(fileURLToPath(import.meta.url));
 // prettier-ignore
 export const SCRIPTS = [
   // no screen involved
-  'platform', 'helpers', 'presets', 'state', 'stock', 'numbers', 'cutting', 'sentence',
+  'platform', 'helpers', 'presets', 'state', 'stock', 'numbers', 'cutting', 'projects', 'sentence',
   // pieces of screen
-  'icons', 'textures', 'drawing', 'corner', 'look', 'changelog', 'parts', 'ruler', 'haptics', 'speech', 'results', 'screens',
+  'icons', 'textures', 'drawing', 'corner', 'look', 'changelog', 'parts', 'ruler', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
-  'keyboard', 'render', 'undo', 'actions', 'events', 'backup', 'photos', 'gallery', 'menu', 'swipe', 'stretch', 'resume',
+  'keyboard', 'render', 'undo', 'actions', 'project-actions', 'events', 'backup', 'photos', 'gallery', 'menu', 'swipe', 'stretch', 'resume',
   // last, as start.js sets everything going
   'start', 'update',
 ];

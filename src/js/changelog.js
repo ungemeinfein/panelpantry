@@ -6,6 +6,26 @@
 const RELEASES = [
   ['0.16.4', '30 Dec 2026, 00:23', ['Home, light colour scheme: the thin grey line where the photo ends is gone.']],
   [
+    '0.17',
+    '30 Dec 2026, 00:23',
+    [
+      'Home: a fourth button, “My projects”. A project is one build, with its own parts and its own shopping list.',
+      'My projects > New project: name it, pick material and thickness, then type length, width and pieces. Enter goes to the next field, and after the pieces the part is added and the cursor is back at the length.',
+      'Same screen: material and thickness stay for the next part, “Change material” switches them. The name of a part is optional. “Done” also adds a part that is still in the fields.',
+      'A project > Check my stock: shows which sheets the parts come from, with all cuts in red, and what is missing. Different parts can share a sheet. 5 mm per saw cut and 10 mm spare per sheet, as in Find.',
+      'Same screen: “Leave this one out” works the plan out again without that piece. Nothing is saved before “Plan it like this”.',
+      'A planned piece says “Planned for …” in My stock, in Find and on its own page. Other projects don’t count on it; Find still offers it.',
+      'A project > “I cut this”: takes the sheet out of the stock, marks its parts as cut and asks for offcuts. Undo brings all of it back.',
+      'If a planned piece is used, removed or made smaller elsewhere, it leaves the plan, and the project asks to check the stock again.',
+      'Shopping list, for one project or for all together: as parts cut to size, or as the number of full sheets needed. “Copy list” or “Send list” gives plain text for an email.',
+      'Same list: “Got it” moves a line to Bought, “Put back” returns it.',
+      'Find, with one material, one thickness and a size: if something is missing, “Put it on a shopping list” adds it to a project.',
+      'Tap a part to change or remove it. A project can be renamed or deleted at the bottom of its page.',
+      'Backups include projects. Older backups still load, without any.',
+      'Menu: “Cutting and shopping lists, Soon” is gone.',
+    ],
+  ],
+  [
     '0.16.3',
     '30 Dec 2026, 00:25',
     [

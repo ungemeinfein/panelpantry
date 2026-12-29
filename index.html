@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QQdEaMdlqb8mcrJ4yLMqyKKNEz/H2yOmFK6GGV5ovFE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-T7h+iIo1giJ/awMOlJYxHQAJkHyss5SVD7APf1x8M8Y='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -632,8 +632,8 @@ canvas.box[data-corner] {
   padding: 16px var(--inset);
 }
 .home .big {
-  gap: 12px;
-  grid-auto-rows: minmax(92px, 1fr);
+  gap: 10px;
+  grid-auto-rows: minmax(80px, 1fr);
 }
 .home .big button {
   display: flex;
@@ -2365,6 +2365,108 @@ button.stage {
   display: grid;
   gap: 12px;
 }
+/* projects: rows without a drawing */
+.piece.plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.rows .piece.plain {
+  min-height: var(--tap);
+}
+.piece .name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.plain > .ic {
+  width: 30px;
+  height: 30px;
+  color: var(--line);
+}
+.plain > .quiet {
+  min-height: 56px;
+  padding-inline: 16px;
+  font-size: 17px;
+}
+.times {
+  font-size: 24px;
+  font-weight: 700;
+}
+.tag.tobuy {
+  background: var(--warn);
+  color: var(--on-warn);
+}
+.planned {
+  color: var(--ink);
+}
+#phone .entry {
+  justify-content: flex-start;
+  gap: 16px;
+  padding-inline: var(--inset);
+  font-size: 22px;
+}
+.entry .ic {
+  width: 30px;
+  height: 30px;
+}
+.cutlist {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: 18px;
+}
+#phone .cutlist b {
+  font-size: inherit;
+  letter-spacing: 0;
+}
+.cardlinks {
+  display: grid;
+  margin-top: 12px;
+}
+#phone .cardlinks .link {
+  justify-self: center;
+  margin-bottom: -10px;
+}
+/* adding parts: three short fields in a row, so a whole list goes in without closing the keyboard */
+.partin {
+  display: grid;
+  gap: 12px;
+}
+.sizes {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.8fr;
+  gap: 10px;
+}
+.partin .lab {
+  font-size: 16px;
+}
+.sizes input[type='text'] {
+  padding: 0 4px;
+  font-size: 28px;
+  font-weight: 700;
+  text-align: center;
+}
+.partin > .lab input[type='text'] {
+  height: 60px;
+}
+.partin .limit {
+  margin: 0;
+}
+.added {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.added .ic {
+  width: 24px;
+  height: 24px;
+}
+.added span {
+  overflow-wrap: anywhere;
+}
+#view > h2.part {
+  margin-top: 24px;
+}
 /* takes no room itself, so the message floats over the page, right above the bottom bar, and nothing moves when it comes or goes */
 #toast {
   position: relative;
@@ -2635,6 +2737,8 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   v, hist  the screen on show and the ones before it
 //   find     the search: m, t, l, w, q as above, got = pieces already cut, was = thicknesses the new material doesn't come in, by and rev = sorting of the results
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
+//   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
+//            np = the name being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples; noNumbers 1 = they are switched off
@@ -2657,6 +2761,7 @@ const freshState = () => ({
   mm: 1,
   stock: samplePieces(),
   mats: startMaterials(),
+  projects: [],
   ...(HOSTED
     ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
     : { locs: startLocations(), lastLoc: 'Rack 2' }),
@@ -3097,6 +3202,270 @@ function planCuts(pool, n, want) {
     want -= take;
   }
   return { cuts: out, missing: want, sheets: out.reduce((s, o) => s + o.times, 0) };
+}
+
+/* ==== projects.js ==== */
+// Projects: the parts one build needs, which sheets they are cut from, and what has to be bought.
+//
+//   state.projects  id, name, parts, plan, skip = ids of pieces he doesn't want to use for it
+//   a part          id, name, m, t, l, w, q as for pieces, l the longer side; cut = how many are cut from stock, got = how many
+//                   are bought, buy = how many are on the shopping list. What is left over was not checked against the stock yet.
+//   plan            one entry per sheet: p = id of the piece, cuts = [x, y, length along it, width across it, id of the part]
+//
+// "Planned" is never a state of a piece, only this link to it. So 2 of 5 alike can be planned, and nothing has to be kept in step.
+
+const projectById = (id) => state.projects.find((pr) => pr.id === id);
+const currentProject = () => projectById(state.pr);
+const sum = (list, value) => list.reduce((n, x) => n + value(x), 0);
+const plannedCount = (pr, id) => sum(pr.plan, (s) => s.cuts.filter((c) => c[4] === id).length);
+const partStatus = (pr, x) => {
+  const planned = plannedCount(pr, x.id);
+  return { planned, cut: x.cut, got: x.got, buy: x.buy, open: x.q - x.cut - x.got - x.buy - planned };
+};
+const projectStatus = (pr) => {
+  const all = pr.parts.map((x) => partStatus(pr, x));
+  return Object.fromEntries(
+    ['planned', 'cut', 'got', 'buy', 'open']
+      .map((k) => [k, sum(all, (s) => s[k])])
+      .concat([['q', countPieces(pr.parts)]]),
+  );
+};
+// which projects a piece is planned for, and how many of it
+const plannedFor = (id, except) =>
+  state.projects
+    .filter((pr) => pr.id !== except)
+    .map((pr) => ({ pr, n: pr.plan.filter((s) => s.p === id).length }))
+    .filter((x) => x.n);
+
+// Pieces get used, edited and removed, and parts change. Whatever no longer holds leaves the plan, and its parts have to be checked again.
+function tidyProjects() {
+  const taken = {};
+  for (const pr of state.projects) {
+    for (const x of pr.parts) {
+      x.cut = Math.min(x.cut, x.q);
+      x.got = Math.min(x.got, x.q - x.cut);
+    }
+    const room = Object.fromEntries(pr.parts.map((x) => [x.id, x.q - x.cut - x.got]));
+    pr.plan = pr.plan.filter((s) => {
+      const p = pieceById(s.p);
+      if (!p || (taken[p.id] || 0) >= p.q) return false;
+      s.cuts = s.cuts.filter(([x, y, l, w, id]) => {
+        const part = pr.parts.find((a) => a.id === id);
+        return (
+          part &&
+          part.m === p.m &&
+          part.t === p.t &&
+          part.l === Math.max(l, w) &&
+          part.w === Math.min(l, w) &&
+          x + l <= longSide(p) &&
+          y + w <= shortSide(p) &&
+          room[id]-- > 0
+        );
+      });
+      if (!s.cuts.length) return false;
+      taken[p.id] = (taken[p.id] || 0) + 1;
+      return true;
+    });
+    for (const x of pr.parts) x.buy = Math.max(0, Math.min(x.buy, x.q - x.cut - x.got - plannedCount(pr, x.id)));
+    pr.skip = pr.skip.filter(pieceById);
+  }
+}
+
+// Different parts on one sheet, with straight cuts from edge to edge as on a table saw. want = [{ id, l, w, n }].
+// It tries a few orders and keeps the fullest sheet, or of equals the one that leaves the biggest offcut. Good, not a proven best.
+function fillSheet(p, want) {
+  let best = { cuts: [], area: 0, offcut: 0 };
+  const keep = (cuts, offcut) => {
+    const a = sum(cuts, (c) => c[2] * c[3]);
+    if (a > best.area || (a === best.area && offcut > best.offcut)) best = { cuts, area: a, offcut };
+  };
+  for (const order of [(x) => x.l * x.w, (x) => x.l, (x) => x.w])
+    for (const flip of [false, true]) {
+      let free = [[0, 0, longSide(p) - MARGIN, shortSide(p) - MARGIN]];
+      const cuts = [];
+      for (const x of [...want].sort((a, b) => order(b) - order(a) || b.l * b.w - a.l * a.w))
+        for (let i = 0; i < x.n; i++) {
+          let spot = null;
+          for (const f of free)
+            for (const [l, w] of [
+              [x.l, x.w],
+              [x.w, x.l],
+            ]) {
+              const rest = Math.min(f[2] - l, f[3] - w);
+              if (rest >= 0 && (!spot || rest < spot.rest)) spot = { f, l, w, rest };
+            }
+          if (!spot) break; // the next one alike doesn't fit either
+          const { f, l, w } = spot,
+            [X, Y, L, W] = f,
+            right = L - l - KERF,
+            below = W - w - KERF,
+            across = right > below !== flip; // which of the two cuts goes all the way through
+          cuts.push([X, Y, l, w, x.id]);
+          free = free
+            .filter((a) => a !== f)
+            .concat([
+              [X + l + KERF, Y, right, across ? W : w],
+              [X, Y + w + KERF, across ? l : L, below],
+            ])
+            .filter((a) => a[2] > 0 && a[3] > 0);
+        }
+      keep(cuts, Math.max(0, ...free.map((a) => a[2] * a[3])));
+    }
+  // all alike: the layouts that Find uses may hold more
+  if (want.length === 1) {
+    const [x] = want;
+    keep(
+      cutPlaces(cutLayout(p, [x.l, x.w]), x.n).map((c) => [...c, x.id]),
+      0,
+    );
+  }
+  return best;
+}
+// As in Find: the smallest sheet that covers all that is left, otherwise the one that takes most of it. pool = [{ p, q }].
+function planParts(pool, want) {
+  want = want.filter((x) => x.n > 0).map((x) => ({ ...x }));
+  pool = pool.map((x) => ({ ...x }));
+  const sheets = [];
+  while (want.length) {
+    const left = sum(want, (x) => x.n),
+      filled = pool
+        .filter((x) => x.q > 0)
+        .map((x) => ({ x, ...fillSheet(x.p, want) }))
+        .filter((x) => x.cuts.length)
+        .sort((a, b) => area(a.x.p) - area(b.x.p)),
+      best = filled.find((f) => f.cuts.length === left) || filled.sort((a, b) => b.area - a.area)[0];
+    if (!best) break;
+    // the same layout again, as long as there are sheets and parts for it
+    const uses = want.map((x) => best.cuts.filter((c) => c[4] === x.id).length);
+    do {
+      sheets.push({ p: best.x.p, cuts: best.cuts });
+      best.x.q--;
+      want.forEach((x, i) => (x.n -= uses[i]));
+    } while (best.x.q > 0 && want.every((x, i) => x.n >= uses[i]));
+    want = want.filter((x) => x.n > 0);
+  }
+  return { sheets, missing: Object.fromEntries(want.map((x) => [x.id, x.n])) };
+}
+const kindOf = (x) => `${x.m}|${x.t}`;
+// everything that isn't cut or bought yet, checked against what no other project has planned
+function checkProject(pr) {
+  const sheets = [],
+    missing = {};
+  let elsewhere = 0;
+  for (const kind of unique(pr.parts.map(kindOf))) {
+    const parts = pr.parts.filter((x) => kindOf(x) === kind),
+      pool = state.stock
+        .filter((p) => kindOf(p) === kind && !pr.skip.includes(p.id))
+        .map((p) => {
+          const other = sum(plannedFor(p.id, pr.id), (x) => x.n);
+          elsewhere += other;
+          return { p, q: p.q - other };
+        }),
+      plan = planParts(pool, parts.map((x) => ({ id: x.id, l: x.l, w: x.w, n: x.q - x.cut - x.got }))); // prettier-ignore
+    sheets.push(...plan.sheets);
+    Object.assign(missing, plan.missing);
+  }
+  return { sheets, missing, elsewhere };
+}
+// a piece without the spare room that a plan asks for, which may still do
+const nearFit = (pr, x) =>
+  state.stock.find((p) => {
+    const s = slack(p, [x.l, x.w]);
+    return kindOf(p) === kindOf(x) && s >= 0 && s < MARGIN && !plannedFor(p.id).length && !pr.skip.includes(p.id);
+  });
+// sheets that are cut the very same way share a card; at = place of the first one in the list
+const groupSheets = (sheets) => {
+  const out = [];
+  sheets.forEach((s, at) => {
+    const key = (s.p.id ?? s.p) + JSON.stringify(s.cuts),
+      same = out.find((o) => o.key === key);
+    if (same) same.times++;
+    else out.push({ ...s, at, key, times: 1 });
+  });
+  return out;
+};
+
+// The shopping list of some projects: per material and thickness, the same size from several projects as one line. field: buy or got
+function shoppingList(projects, field = 'buy') {
+  const groups = [];
+  for (const pr of projects)
+    for (const x of pr.parts) {
+      if (!x[field]) continue;
+      let g = groups.find((g) => g.m === x.m && g.t === x.t);
+      if (!g) groups.push((g = { m: x.m, t: x.t, rows: [] }));
+      let r = g.rows.find((r) => r.l === x.l && r.w === x.w);
+      if (!r) g.rows.push((r = { l: x.l, w: x.w, n: 0, from: [] }));
+      r.n += x[field];
+      r.from.push([pr, x]);
+    }
+  groups.sort((a, b) => a.m.localeCompare(b.m) || a.t - b.t);
+  groups.forEach((g) => g.rows.sort((a, b) => area(b) - area(a)));
+  return groups;
+}
+// how many full sheets hold all of it, in the size that takes the least wood; undefined when no size is known or one part is too big
+function fullSheetsFor({ m, t, rows }) {
+  const mat = materialByName(m),
+    want = rows.map((r, i) => ({ id: i, l: r.l, w: r.w, n: r.n }));
+  return (mat?.full || [])
+    .map((f) => {
+      const plan = planParts([{ p: { id: 0, l: f[0], w: f[1] }, q: Infinity }], want);
+      return { f, n: plan.sheets.length, no: mat.buy?.[buyKey(t, f)]?.no, all: !Object.keys(plan.missing).length };
+    })
+    .filter((x) => x.all)
+    .sort((a, b) => a.n * a.f[0] * a.f[1] - b.n * b.f[0] * b.f[1])[0];
+}
+// To paste into an email. Almost no words, so it reads the same in any language. full: whole sheets instead of cut parts
+const shoppingText = (groups, full) =>
+  groups
+    .map((g) => {
+      const s = full && fullSheetsFor(g);
+      return [
+        pieceName(g),
+        ...(s
+          ? [`${s.n}x  ${s.f.join(' × ')} mm${s.no ? `  (${s.no})` : ''}`]
+          : g.rows.map((r) => `${r.n}x  ${r.l} × ${r.w} mm`)),
+      ].join('\n');
+    })
+    .join('\n\n');
+
+// from a backup file: only what the app knows. ids = the new id of each piece in that file
+function readProjects(list, ids) {
+  const count = (x, most = MOST) => Math.min(most, Math.floor(toNumber(x))),
+    text = (x) => String(x ?? '').slice(0, 80);
+  return (Array.isArray(list) ? list : []).map((pr, i) => {
+    const parts = (pr.parts || [])
+      .map((x) => {
+        const l = Math.round(toNumber(x.l)),
+          w = Math.round(toNumber(x.w));
+        return {
+          id: count(x.id, 1e9),
+          name: text(x.name),
+          m: text(x.m),
+          t: toNumber(x.t),
+          l: Math.max(l, w),
+          w: Math.min(l, w),
+          q: pieceCount(x.q),
+          cut: count(x.cut),
+          got: count(x.got),
+          buy: count(x.buy),
+        };
+      })
+      .filter((x, k, all) => x.id && x.m && x.t && x.w && all.findIndex((y) => y.id === x.id) === k);
+    return {
+      id: i + 1,
+      name: text(pr.name) || 'Project',
+      parts,
+      plan: (pr.plan || [])
+        .filter((s) => ids.has(s.p) && Array.isArray(s.cuts))
+        .map((s) => ({
+          p: ids.get(s.p),
+          cuts: s.cuts.filter(
+            (c) => Array.isArray(c) && c.length === 5 && c.every((v) => Number.isFinite(v) && v >= 0),
+          ),
+        })),
+      skip: (pr.skip || []).map((id) => ids.get(id)).filter(Boolean),
+    };
+  });
 }
 
 /* ==== sentence.js ==== */
@@ -4779,7 +5148,8 @@ function paintBox(cv) {
     ink = css.getPropertyValue('--ink'),
     bg = css.getPropertyValue('--card');
   const n = cv.dataset.need ? cv.dataset.need.split(',').map(Number) : [0, 0],
-    P = cutPlaces(cutLayout(p, n), +cv.dataset.n || 0);
+    mixed = cv.dataset.cuts && JSON.parse(cv.dataset.cuts), // different parts of a project, see projects.js
+    P = mixed || cutPlaces(cutLayout(p, n), +cv.dataset.n || 0);
   for (const [x, y, l, b] of P)
     for (const [q, o] of [
       [[at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)], 0.24],
@@ -4919,7 +5289,14 @@ function paintBox(cv) {
   // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
   // where it would be too small to read, none: then the card says it next to the count.
   let sizeAt;
-  if (P[0]) {
+  if (mixed)
+    for (const [x, y, l, b] of P) {
+      const s = `${Math.max(l, b)} × ${Math.min(l, b)}`;
+      g.font = font(100, 650);
+      const high = Math.min(21 / k, (Math.max(l, b) * 0.84) / (g.measureText(s).width / 100), Math.min(l, b) * 0.62);
+      if (high * k >= 11) writeOnTop(s, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], high, red, 240 / (high * k));
+    }
+  else if (P[0]) {
     const s = `${n[0]} × ${n[1]}`,
       long = Math.max(...n),
       short = Math.min(...n);
@@ -4953,7 +5330,7 @@ function paintBox(cv) {
         x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2,
       crossed = P.some(([x, y, l, b]) => {
         const whole = x <= box[0] && y <= box[1] && x + l >= box[2] && y + b >= box[3];
-        if (!whole) return hits([x, y, x + l, y + b]);
+        if (!whole || mixed) return hits([x, y, x + l, y + b]);
         const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
         return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
       });
@@ -5073,6 +5450,8 @@ document.addEventListener('pointerdown', (e) => {
 addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
 const drawingHtml = (p, n, count, big) =>
   `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
+const cutsDrawing = (p, cuts) =>
+  `<canvas class="box" data-p="${p.id}" data-cuts="${esc(JSON.stringify(cuts))}"${stackStyle(p)} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');
@@ -5195,6 +5574,26 @@ const setHomePhoto = (k) => {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   ['0.16.4', '30 Dec 2026, 00:23', ['Home, light colour scheme: the thin grey line where the photo ends is gone.']],
+  [
+    '0.17',
+    '30 Dec 2026, 00:23',
+    [
+      'Home: a fourth button, “My projects”. A project is one build, with its own parts and its own shopping list.',
+      'My projects > New project: name it, pick material and thickness, then type length, width and pieces. Enter goes to the next field, and after the pieces the part is added and the cursor is back at the length.',
+      'Same screen: material and thickness stay for the next part, “Change material” switches them. The name of a part is optional. “Done” also adds a part that is still in the fields.',
+      'A project > Check my stock: shows which sheets the parts come from, with all cuts in red, and what is missing. Different parts can share a sheet. 5 mm per saw cut and 10 mm spare per sheet, as in Find.',
+      'Same screen: “Leave this one out” works the plan out again without that piece. Nothing is saved before “Plan it like this”.',
+      'A planned piece says “Planned for …” in My stock, in Find and on its own page. Other projects don’t count on it; Find still offers it.',
+      'A project > “I cut this”: takes the sheet out of the stock, marks its parts as cut and asks for offcuts. Undo brings all of it back.',
+      'If a planned piece is used, removed or made smaller elsewhere, it leaves the plan, and the project asks to check the stock again.',
+      'Shopping list, for one project or for all together: as parts cut to size, or as the number of full sheets needed. “Copy list” or “Send list” gives plain text for an email.',
+      'Same list: “Got it” moves a line to Bought, “Put back” returns it.',
+      'Find, with one material, one thickness and a size: if something is missing, “Put it on a shopping list” adds it to a project.',
+      'Tap a part to change or remove it. A project can be renamed or deleted at the bottom of its page.',
+      'Backups include projects. Older backups still load, without any.',
+      'Menu: “Cutting and shopping lists, Soon” is gone.',
+    ],
+  ],
   [
     '0.16.3',
     '30 Dec 2026, 00:25',
@@ -5462,7 +5861,7 @@ const sortButtons = (short) => {
 };
 // the size leads, material or thickness follows, everything else is quieter
 const factsHtml = (p, mat, loc, n) =>
-  `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${remarkHtml(p)}`;
+  `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${plannedHtml(p)}${remarkHtml(p)}`;
 // one piece in a list; what = its second line, count = how many cuts were asked for
 const stockRow = (p, what, { place = true, tags = [], count } = {}) =>
   `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
@@ -6323,7 +6722,7 @@ const screens = {
   home() {
     const tot = countPieces(state.stock);
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}${actionButton('start', 'projects', `${icon('list')}<span>My projects<small>${state.projects.length ? state.projects.length + (state.projects.length === 1 ? ' project' : ' projects') : 'Parts and shopping'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
   },
   // find a piece
@@ -6374,6 +6773,7 @@ const screens = {
         searchPills(4) +
         (f.heard && !f.got ? f.open.map((x) => `<p class="hint">${esc(x)}.</p>`).join('') : '') +
         resultsHtml(),
+      b: missingInSearch() ? '<button class="main" id="next" data-a="tolist">Put it on a shopping list</button>' : '',
     };
   },
   piece() {
@@ -6381,7 +6781,7 @@ const screens = {
       n = neededSize(),
       c = state.cut;
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p></div>
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>${sawNote(p, n, c)}` : ''))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
@@ -6616,7 +7016,7 @@ ${
   load() {
     const d = pendingBackup;
     return {
-      h: `<h1>Replace your stock?</h1><p>Now: ${piecesText(countPieces(state.stock))}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${piecesText(countPieces(d.stock))}.</p><p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
+      h: `<h1>Replace your stock?</h1><p>Now: ${piecesText(countPieces(state.stock))}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${piecesText(countPieces(d.stock))}.</p>${state.projects.length || d.projects.length ? `<p>Projects now: ${state.projects.length}, in the backup: ${d.projects.length}.</p>` : ''}<p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
     };
   },
   moveto() {
@@ -6698,26 +7098,35 @@ function headerHtml(stay) {
   const a = state.v.startsWith('a_'),
     f = state.form,
     find = state.flow ? state.flow === 'find' : /^(f_|results)/.test(state.v);
-  const t = a
-    ? f.left
-      ? 'Add an offcut'
-      : f.id
-        ? 'Edit a piece'
-        : 'Add a piece'
-    : state.v === 'label'
-      ? state.label.left
-        ? 'Add an offcut'
-        : 'Add a piece'
-      : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
-        ? 'Panel Pantry'
-        : state.flow === 'add'
-          ? 'Add a piece'
-          : find
-            ? 'Find a piece'
-            : 'My stock';
+  const t =
+    state.v === 'p_part'
+      ? state.part.id
+        ? 'Edit part'
+        : 'Add parts'
+      : PROJECT_SCREENS.includes(state.v) || (state.flow === 'projects' && ['piece', 'used'].includes(state.v))
+        ? 'My projects'
+        : a
+          ? f.left
+            ? 'Add an offcut'
+            : f.id
+              ? 'Edit a piece'
+              : 'Add a piece'
+          : state.v === 'label'
+            ? state.label.left
+              ? 'Add an offcut'
+              : 'Add a piece'
+            : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
+              ? 'Panel Pantry'
+              : state.flow === 'add'
+                ? 'Add a piece'
+                : find
+                  ? 'Find a piece'
+                  : 'My stock';
   const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
+  if (state.v === 'p_part')
+    return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
   return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' ? addButton + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
@@ -6727,11 +7136,237 @@ const screenIsStale = () =>
   (state.v === 'label' && !pieceById(state.label?.id)) ||
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'a_twin' && !screens.a_twin().h) ||
+  (['project', 'p_mat', 'p_thick', 'p_part', 'check'].includes(state.v) && !currentProject()) ||
+  (['p_mat', 'p_thick', 'p_part', 'p_pick'].includes(state.v) && !state.part) ||
+  (state.v === 'p_name' && !state.np) ||
+  (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
   (state.v === 'thickness' && !materialByName(state.mat)?.t.includes(state.matT)) ||
   (state.v === 'moveto' && !state.locs.includes(state.from)) ||
   !screens[state.v];
+
+/* ==== project-screens.js ==== */
+// The screens of projects and shopping lists, see projects.js.
+
+const PROJECT_SCREENS = ['projects', 'p_name', 'project', 'p_mat', 'p_thick', 'p_part', 'check', 'shop', 'p_pick'];
+const partsText = (n) => (n === 1 ? '1 part' : n + ' parts');
+const plannedText = (p) =>
+  plannedFor(p.id, PROJECT_SCREENS.includes(state.v) ? state.pr : 0)
+    .map(({ pr, n }) => `${p.q > 1 ? n + ' planned' : 'Planned'} for ${pr.name}`)
+    .join(', ');
+const plannedHtml = (p) => {
+  const t = plannedText(p);
+  return t ? `<span class="facts planned">${factHtml('list', esc(t))}</span>` : '';
+};
+// what has become of parts, one label each; nothing for what is still open
+const statusTags = (s, q) => {
+  const tag = (n, word, c = '') =>
+    n ? `<span class="tag ${c}">${n === q ? word[0].toUpperCase() + word.slice(1) : `${n} ${word}`}</span>` : '';
+  const a = tag(s.buy, 'to buy', 'tobuy') + tag(s.planned, 'planned') + tag(s.got, 'bought') + tag(s.cut, 'cut');
+  return a ? `<span class="tags">${a}</span>` : '';
+};
+const partRow = (pr, x) =>
+  `<li><button class="piece plain" id="part-${x.id}" data-a="editpart" data-v="${x.id}"><span><b>${bigSizeHtml(x)}</b>${x.name ? `<span class="what">${esc(x.name)}</span>` : ''}${statusTags(partStatus(pr, x), x.q)}</span><span class="times">${x.q}×</span></button></li>`;
+const byKind = (parts) =>
+  unique(parts.map(kindOf))
+    .map((k) => parts.filter((x) => kindOf(x) === k))
+    .sort((a, b) => a[0].m.localeCompare(b[0].m) || a[0].t - b[0].t);
+const partsHtml = (pr) =>
+  byKind(pr.parts)
+    .map(
+      (a) =>
+        `<section class="field"><h2>${esc(pieceName(a[0]))}</h2><ul class="rows">${a.map((x) => partRow(pr, x)).join('')}</ul></section>`,
+    )
+    .join('');
+// one sheet with all its cuts; links = what can be done with it
+const sheetCard = (pr, s, links) => {
+  const p = typeof s.p === 'object' ? s.p : pieceById(s.p),
+    parts = unique(s.cuts.map((c) => c[4])).map((id) => pr.parts.find((x) => x.id === id)),
+    count = (x) => s.cuts.filter((c) => c[4] === x.id).length;
+  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span></button>${cutsDrawing(p, s.cuts)}<ul class="cutlist">${parts.map((x) => `<li><b>${count(x)}×</b> ${escNoBreak(sizeText(x))}${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span><div class="cardlinks">${links}</div></div></li>`;
+};
+const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : state.projects);
+const shopButton = (id, n) =>
+  actionButton('shop', id, `${icon('list')}<span>Shopping list<small>${n} to buy</small></span>`, 'withicon entry');
+// a text field that may stay empty; go = what Enter does
+const partField = (k, label, value, go, numeric) =>
+  `<label class="lab">${label}<input type="text" autocomplete="off" ${numeric ? 'inputmode="numeric" maxlength="6"' : 'maxlength="60"'} enterkeyhint="next" id="n-part.${k}" data-in="part.${k}" data-go="${go}" value="${esc(value ?? '')}"></label>`;
+let copiedText = '';
+// how many pieces of a search can't come from stock; 0 as long as the answers don't say exactly what to buy
+const missingInSearch = () => {
+  const f = state.find,
+    n = neededSize();
+  if (f.m.length !== 1 || f.t.length !== 1 || !n[1]) return 0;
+  const pool = state.stock.filter(suitsFilter(f)).filter((p) => slack(p, n) >= MARGIN);
+  return planCuts(pool, n, (f.q || 1) - (f.got || 0)).missing;
+};
+
+Object.assign(screens, {
+  projects() {
+    const buy = sum(state.projects, (pr) => projectStatus(pr).buy);
+    return {
+      h: `<h1 class="vh">My projects</h1>${buy ? shopButton(0, buy) : ''}${
+        state.projects.length
+          ? `<ul class="rows">${[...state.projects]
+              .reverse()
+              .map((pr) => {
+                const s = projectStatus(pr);
+                return `<li><button class="piece plain" id="project-${pr.id}" data-a="openproject" data-v="${pr.id}"><span><b class="name">${esc(pr.name)}</b><span class="facts">${s.q ? partsText(s.q) : 'No parts yet'}</span>${statusTags(s, s.q)}</span>${icon('more')}</button></li>`;
+              })
+              .join('')}</ul>`
+          : '<h2>No projects yet.</h2>'
+      }`,
+      b: '<button class="main" id="next" data-a="newproject">New project</button>',
+    };
+  },
+  p_name() {
+    return {
+      h: `<h1>${state.np.id ? 'Rename project' : 'New project'}</h1><input type="text" autocomplete="off" maxlength="60" enterkeyhint="done" id="n-np.name" data-in="np.name" data-go="nameproject" value="${esc(state.np.name)}" placeholder="Project name" aria-label="Project name">`,
+      b: `<button class="main" id="next" data-a="nameproject">${state.np.id ? 'Save' : 'Next'}</button>`,
+    };
+  },
+  project() {
+    const pr = currentProject(),
+      s = projectStatus(pr),
+      plan = groupSheets(pr.plan);
+    return {
+      h: `<div><h1>${esc(pr.name)}</h1>${s.q ? `<p class="soft">${partsText(s.q)}</p>` : ''}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
+        plan.length
+          ? `<section class="field"><h2>Cut from stock</h2><ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : 'I cut this', 'quiet'))).join('')}</ul></section>`
+          : ''
+      }${partsHtml(pr)}
+${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'quiet withicon') : ''}${s.planned || s.buy ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('renameproject', '', 'Rename', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
+      b: !pr.parts.length
+        ? '<button class="main" id="next" data-a="addparts">Add parts</button>'
+        : s.open
+          ? '<button class="main" id="next" data-a="check">Check my stock</button>'
+          : '',
+    };
+  },
+  p_mat() {
+    return {
+      h: `<h1>Specify material</h1><div class="col2">${materialNames()
+        .map((m) => actionButton('partmat', m, escNoBreak(m), state.part.m === m ? 'on' : ''))
+        .join('')}</div><div class="links">${actionButton('go', 'presets', 'Add or rename', 'link')}</div>`,
+    };
+  },
+  p_thick() {
+    const x = state.part,
+      a = sortedUnique([...(materialByName(x.m)?.t || []), ...state.stock.filter((p) => p.m === x.m).map((p) => p.t)]);
+    return {
+      h: `${answerPills(x.m)}<h1>Specify thickness</h1><div class="col3">${a.map((t) => actionButton('partthick', t, t + ' mm', x.t === t ? 'on' : '')).join('')}</div><div class="links">${actionButton('mat', x.m, 'Add or remove', 'link')}</div>`,
+    };
+  },
+  // one part after another: material and thickness stay, the cursor goes back to the length
+  p_part() {
+    const x = state.part,
+      pr = currentProject();
+    return {
+      h: `<h1>${esc(pieceName(x))}</h1><div class="chosen"><button data-a="go" data-v="p_mat" id="j-p_mat">Change material</button></div>
+<div class="partin"><div class="sizes">${partField('l', 'Length, mm', x.l, 'onward', 1)}${partField('w', 'Width, mm', x.w, 'onward', 1)}${partField('n', 'Pieces', x.n, 'onward', 1)}</div>${partField('name', 'Name (optional)', x.name, 'savepart')}<p class="limit" id="limit" role="status" hidden></p>${x.added ? `<p class="added" role="status">${icon('tick')}<span>${esc(x.added)}</span></p>` : ''}</div>${x.id ? actionButton('droppart', '', 'Remove this part', '') : partsHtml(pr)}`,
+      b: `<button class="main" id="next" data-a="savepart">${x.id ? 'Save' : 'Add part'}</button>`,
+    };
+  },
+  check() {
+    const pr = currentProject(),
+      { sheets, missing, elsewhere } = checkProject(pr),
+      buy = sum(Object.values(missing), (n) => n),
+      have = sum(sheets, (s) => s.cuts.length),
+      all = buy + have;
+    return {
+      h: `${
+        !have
+          ? `<h1>None of it is in stock</h1>`
+          : buy
+            ? `<div class="short">${icon('warn')}<div><h1>${have} of ${all} from stock</h1><p>${buy} to buy</p></div></div>`
+            : `<h1>${all === 1 ? 'It is' : `All ${all} are`} in stock</h1>`
+      }${elsewhere ? `<p class="soft">${piecesText(elsewhere)} left out, planned for another project</p>` : ''}${
+        pr.skip.length
+          ? `<div class="links"><p class="soft">${piecesText(pr.skip.length)} left out by you</p>${actionButton('unskip', '', 'Use again', 'link')}</div>`
+          : ''
+      }${
+        have
+          ? `<ul class="list">${groupSheets(sheets)
+              .map((s) => sheetCard(pr, s, actionButton('skippiece', s.p.id, 'Leave this one out', 'link')))
+              .join('')}</ul>`
+          : ''
+      }${
+        buy
+          ? `<h2>To buy</h2><ul class="rows">${pr.parts
+              .filter((x) => missing[x.id])
+              .map((x) => {
+                const near = nearFit(pr, x);
+                return `<li><div class="piece plain"><span><b>${bigSizeHtml(x)}</b><span class="what">${esc(pieceName(x))}</span>${x.name ? `<span class="facts">${esc(x.name)}</span>` : ''}${near ? `<span class="facts">You have ${sizeText(near)}${near.no && showsNumbers() ? ` (${near.no})` : ''}. Measure first, it might just fit.</span>` : ''}</span><span class="times">${missing[x.id]}×</span></div></li>`;
+              })
+              .join('')}</ul>`
+          : ''
+      }`,
+      b: `<button class="main" id="next" data-a="plan">${have ? 'Plan it like this' : 'Put it on the shopping list'}</button>`,
+    };
+  },
+  shop() {
+    const scope = shoppingScope(),
+      groups = shoppingList(scope),
+      bought = shoppingList(scope, 'got'),
+      full = !!state.shopFull,
+      row = (g, r, a, label) =>
+        `<li><div class="piece plain"><span><b>${bigSizeHtml(r)}</b><span class="facts">${r.n}×${r.from.some(([, x]) => x.name) ? ' ' + esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')) : ''}</span>${state.shop ? '' : `<span class="facts">${esc(unique(r.from.map(([pr]) => pr.name)).join(', '))}</span>`}</span><button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w].join('|'))}">${label}</button></div></li>`,
+      list = (gs, a, label) =>
+        gs
+          .map(
+            (g) =>
+              `<section class="field"><h2>${esc(pieceName(g))}</h2><ul class="rows">${g.rows.map((r) => row(g, r, a, label)).join('')}</ul></section>`,
+          )
+          .join(''),
+      sheets = () =>
+        groups
+          .map((g) => {
+            const s = fullSheetsFor(g);
+            return `<section class="field"><h2>${esc(pieceName(g))}</h2><ul class="rows"><li><div class="piece plain">${
+              s
+                ? `<span><b>${bigSizeHtml({ l: s.f[0], w: s.f[1] })}</b><span class="facts">For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}</span>${s.no ? `<span class="facts">Product number ${esc(s.no)}</span>` : ''}</span><span class="times">${s.n}×</span>`
+                : `<span class="facts">${materialByName(g.m)?.full.length ? 'Too big for a full sheet' : 'No full sheet size entered'}</span>`
+            }</div></li></ul></section>`;
+          })
+          .join('');
+    const share = touchScreen.matches && navigator.share,
+      copy = copiedText && copiedText === shoppingText(groups, full) ? 'Copied' : 'Copy list';
+    return {
+      h: `<div><h1>Shopping list</h1><p class="soft">${state.shop ? esc(scope[0].name) : 'All projects'}</p></div>${
+        groups.length
+          ? `<div class="seg" role="group" aria-label="Order as">${[
+              ['', 'Cut to size'],
+              ['1', 'Full sheets'],
+            ]
+              .map(
+                ([v, t]) =>
+                  `<button id="as-${v}" data-a="shopas" data-v="${v}" class="${!!v === full ? 'on' : ''}" aria-pressed="${!!v === full}">${t}</button>`,
+              )
+              .join('')}</div>${full ? sheets() : list(groups, 'bought', 'Got it')}`
+          : '<p>Nothing left to buy.</p>'
+      }${bought.length ? `<h2 class="part">Bought</h2>${list(bought, 'unbought', 'Put back')}` : ''}`,
+      b: !groups.length
+        ? ''
+        : share
+          ? actionButton('copylist', '', copy, 'link') +
+            '<button class="main" id="next" data-a="sharelist">Send list</button>'
+          : `<button class="main" id="next" data-a="copylist">${copy}</button>`,
+    };
+  },
+  // from Find, when something is missing: which project is it for?
+  p_pick() {
+    const x = state.part;
+    return {
+      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1><div class="col1">${[
+        ...state.projects,
+      ]
+        .reverse()
+        .map((pr) => actionButton('pickproject', pr.id, esc(pr.name)))
+        .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>`,
+    };
+  },
+});
 
 /* ==== keyboard.js ==== */
 // Typing on a phone: makes room for the phone's keyboard.
@@ -6744,7 +7379,7 @@ function startTyping(e) {
   stopTyping(1);
   const v = $('view');
   scrollBeforeTyping ??= v.scrollTop;
-  let n = e.closest('.num,.notef') || e.closest('li,label,.col2') || e;
+  let n = e.closest('.num,.notef,.partin') || e.closest('li,label,.col2') || e;
   const lone = n.matches('.notef');
   const pair = n.matches('.col2');
   for (; n !== v; n = n.parentNode)
@@ -6826,7 +7461,7 @@ document.addEventListener('focusout', (e) =>
 // Tapping a number picks all of it, so typing replaces it instead of landing in the middle. A second tap sets the cursor as usual.
 let justSelected = null;
 document.addEventListener('focusin', (e) => {
-  justSelected = e.target.matches('.num input') ? e.target : null;
+  justSelected = e.target.matches('.num input,.sizes input') ? e.target : null;
   justSelected?.select();
 });
 document.addEventListener('click', (e) => {
@@ -6848,7 +7483,7 @@ visualViewport?.addEventListener('resize', () => {
 /* ==== render.js ==== */
 // Shows the current screen. Everything is drawn anew after each change; the stock is small enough for that.
 
-const UNDO_SCREENS = ['home', 'results', 'used', 'stock', 'presets', 'mat', 'piece'];
+const UNDO_SCREENS = ['home', 'results', 'used', 'stock', 'presets', 'mat', 'piece', 'projects', 'project', 'shop'];
 function render() {
   if (shownScreen !== state.v) {
     sortMenuOpen = 0;
@@ -6862,6 +7497,7 @@ function render() {
   const act = typed && !state.err ? '' : el?.id,
     v = $('view'),
     top = v.scrollTop;
+  tidyProjects();
   if (screenIsStale()) {
     state.v = 'home';
     state.hist = [];
@@ -7004,7 +7640,7 @@ let undoPulledAt = 0; // a swipe that ends on the Undo button is not a tap on it
 const rememberUndo = (t) => {
   state.undo = {
     text: t,
-    data: JSON.stringify([state.stock, state.mats, state.locs, state.lastLoc, state.find.got || 0]),
+    data: JSON.stringify([state.stock, state.mats, state.locs, state.lastLoc, state.find.got || 0, state.projects]),
     ...(state.form?.left && state.used && { used: JSON.stringify(state.used), prev: state.undo }),
   };
 };
@@ -7075,7 +7711,7 @@ const actions = {
     } else if (d.v === 'add') {
       state.form = blankForm();
       go('a_mat');
-    } else go('stock');
+    } else go(d.v);
   },
   changes() {
     openChangelog();
@@ -7193,6 +7829,12 @@ const actions = {
   },
   // several pieces are one job: after each sheet, go back to what is still needed
   finish() {
+    // a sheet cut for a project: back to it
+    if (state.used?.pr) {
+      const { pr } = state.used;
+      state.form = state.used = null;
+      return openProject(pr);
+    }
     if (state.used?.list) {
       const t = state.used.top;
       state.form = state.used = null;
@@ -7234,7 +7876,7 @@ const actions = {
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('homephotos', 'camera', 'Home photo')}<li><button data-a="numbers" id="o-numbers" role="switch" aria-checked="${showsNumbers()}">${icon('tag')}<span>Piece numbers</span><i class="switch"></i></button></li>${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('list', 'Cutting and shopping lists')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('homephotos', 'camera', 'Home photo')}<li><button data-a="numbers" id="o-numbers" role="switch" aria-checked="${showsNumbers()}">${icon('tag')}<span>Piece numbers</span><i class="switch"></i></button></li>${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
@@ -7622,7 +8264,11 @@ const actions = {
       top = state.take?.top;
     state.take = null;
     state.used = state.form = null;
-    rememberUndo(`Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.`);
+    const planned = plannedFor(p.id),
+      lost = p.q - n < sum(planned, (x) => x.n);
+    rememberUndo(
+      `Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.${lost ? ` It was planned for ${planned.map((x) => x.pr.name).join(' and ')}.` : ''}`,
+    );
     state.used = { ...p, n, ...(top !== undefined && { list: 1, top }) };
     if (state.cut && state.find.q > 1) {
       state.job = 1;
@@ -7661,9 +8307,10 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g;
+    let g, projects;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g] = JSON.parse(u.data);
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects] = JSON.parse(u.data);
+    if (projects) state.projects = projects;
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
@@ -7672,6 +8319,10 @@ const actions = {
       return render();
     }
     if (state.job && state.v === 'used') state.v = 'results';
+    if (state.v === 'used' && state.used?.pr) {
+      state.v = 'project';
+      state.hist = ['home', 'projects'];
+    }
     const top = state.v === 'used' && state.used?.list ? state.used.top : null;
     if (top !== null) {
       state.v = 'stock';
@@ -7722,6 +8373,7 @@ const actions = {
           locs: state.locs,
           lastLoc: state.lastLoc,
           lastNo: state.lastNo,
+          projects: state.projects,
           pics: state.pics,
         }),
       ],
@@ -7848,6 +8500,8 @@ const actions = {
       state.from = v;
       return go('moveto');
     }
+    const needs = d.k === 'mat' && state.projects.find((pr) => pr.parts.some((x) => x.m === v));
+    if (needs) return showError(`${needs.name} needs ${v}, so it stays.`);
     rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' mm' : v}.`);
     if (d.k === 'loc') state.locs = state.locs.filter((l) => l !== v);
     if (d.k === 't') {
@@ -7896,6 +8550,7 @@ const actions = {
           if (state.form?.m === old) state.form.m = v;
           for (const o of [state.sf, state.find]) o.m = o.m.map((x) => (x === old ? v : x));
           if (state.mat === old) state.mat = v;
+          for (const x of [state.part, ...state.projects.flatMap((pr) => pr.parts)]) if (x?.m === old) x.m = v;
           state.stock.forEach((p) => {
             if (p.m === old) p.m = v;
           });
@@ -7916,6 +8571,259 @@ const actions = {
     render();
   },
 };
+
+/* ==== project-actions.js ==== */
+// What a tap does in projects and shopping lists, see projects.js.
+
+const blankPart = (from) => ({ id: 0, name: '', m: from?.m || '', t: from?.t || 0, l: '', w: '', n: '', added: '' });
+// anything that Undo doesn't know about ends it, or it would bring back an older list
+const dropUndo = () => {
+  if (state.undo && !state.undo.draft) state.undo = null;
+};
+const openProject = (id) => {
+  state.pr = id;
+  state.hist = ['home', 'projects'];
+  go('project', 1);
+};
+const addPart = (pr, x) => {
+  pr.parts.push({ cut: 0, got: 0, buy: 0, ...x, id: Math.max(0, ...pr.parts.map((y) => y.id)) + 1 });
+};
+// the parts behind one line of the shopping list
+const partsOnLine = (key) => {
+  const [m, t, l, w] = key.split('|');
+  return shoppingScope().flatMap((pr) => pr.parts.filter((x) => x.m === m && x.t === +t && x.l === +l && x.w === +w));
+};
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // a framed page may not use the clipboard directly
+    const t = document.createElement('textarea');
+    t.value = text;
+    t.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(t);
+    t.select();
+    const ok = document.execCommand('copy');
+    t.remove();
+    return ok;
+  }
+}
+
+Object.assign(actions, {
+  openproject(d) {
+    openProject(+d.v);
+  },
+  // d.v = keep: a part from Find is waiting for its project
+  newproject(d) {
+    if (!d.v) state.part = null;
+    state.np = { id: 0, name: '' };
+    go('p_name');
+    $('n-np.name').focus();
+  },
+  renameproject() {
+    const pr = currentProject();
+    state.np = { id: pr.id, name: pr.name };
+    go('p_name');
+  },
+  nameproject() {
+    const name = state.np.name.trim();
+    if (!name) return $('n-np.name').focus();
+    if (state.projects.some((pr) => pr.id !== state.np.id && pr.name.toLowerCase() === name.toLowerCase()))
+      return showError('That name is already taken.');
+    dropUndo();
+    if (state.np.id) {
+      projectById(state.np.id).name = name;
+      return openProject(state.np.id);
+    }
+    const id = Math.max(0, ...state.projects.map((pr) => pr.id)) + 1;
+    state.projects.push({ id, name, parts: [], plan: [], skip: [] });
+    if (state.part?.buy) return actions.pickproject({ v: id });
+    state.pr = id;
+    state.hist = ['home', 'projects'];
+    state.v = 'project';
+    actions.addparts();
+  },
+  dropproject() {
+    const pr = currentProject();
+    rememberUndo(`Deleted ${pr.name}.`);
+    state.projects = state.projects.filter((x) => x !== pr);
+    state.hist = ['home'];
+    go('projects', 1);
+  },
+  // goes on with the material of the last part
+  addparts() {
+    const last = currentProject().parts.at(-1);
+    state.part = blankPart(last);
+    go(last ? 'p_part' : 'p_mat');
+  },
+  editpart(d) {
+    const x = currentProject().parts.find((x) => x.id === +d.v);
+    state.part = { ...x, n: x.q, added: '' };
+    if (state.v === 'p_part') {
+      shownScreen = '';
+      render();
+    } else go('p_part');
+  },
+  partmat(d) {
+    if (state.part.m !== d.v) state.part.t = 0;
+    state.part.m = d.v;
+    go('p_thick');
+  },
+  partthick(d) {
+    state.part.t = +d.v;
+    state.hist = ['home', 'projects', 'project'];
+    go('p_part', 1);
+    if (!state.part.id) $('n-part.l').focus();
+  },
+  // Enter goes from field to field, and after the number of pieces the part is complete
+  onward() {
+    const all = [...document.querySelectorAll('.sizes input')],
+      next = all[all.indexOf(document.activeElement) + 1];
+    next ? next.focus() : actions.savepart();
+  },
+  savepart() {
+    const x = state.part,
+      pr = currentProject(),
+      a = Math.round(toNumber(x.l)),
+      b = Math.round(toNumber(x.w));
+    if (!a || !b) return $(a ? 'n-part.w' : 'n-part.l').focus();
+    if (toNumber(x.n) > MOST) return showError(`${MOST_TEXT}.`);
+    const part = {
+      name: x.name.trim(),
+      m: x.m,
+      t: x.t,
+      l: Math.max(a, b),
+      w: Math.min(a, b),
+      q: pieceCount(x.n),
+    };
+    dropUndo();
+    if (x.id) {
+      const old = pr.parts.find((y) => y.id === x.id);
+      if (['m', 't', 'l', 'w'].some((k) => old[k] !== part[k])) old.buy = 0; // another size may well be in stock
+      Object.assign(old, part);
+      return openProject(pr.id);
+    }
+    addPart(pr, part);
+    state.part = {
+      ...blankPart(part),
+      added: `${part.q}× ${sizeText(part)}${part.name ? `, ${part.name}` : ''}`,
+    };
+    render();
+    $('n-part.l').focus();
+  },
+  // leaving with a complete part still in the fields adds it first
+  partsdone() {
+    const x = state.part;
+    if (!x.id && toNumber(x.l) && toNumber(x.w)) {
+      actions.savepart();
+      if (state.err) return;
+    }
+    openProject(state.pr);
+  },
+  droppart() {
+    const pr = currentProject();
+    rememberUndo('Part removed.');
+    pr.parts = pr.parts.filter((x) => x.id !== state.part.id);
+    openProject(pr.id);
+  },
+  check() {
+    go('check');
+  },
+  skippiece(d) {
+    currentProject().skip.push(+d.v);
+    render();
+  },
+  unskip() {
+    currentProject().skip = [];
+    render();
+  },
+  plan() {
+    const pr = currentProject(),
+      { sheets, missing } = checkProject(pr);
+    rememberUndo(
+      [
+        sheets.length && `${piecesText(sheets.length)} planned.`,
+        Object.keys(missing).length && `${sum(Object.values(missing), (n) => n)} on the shopping list.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
+    pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: s.cuts }));
+    for (const x of pr.parts) x.buy = missing[x.id] || 0;
+    openProject(pr.id);
+  },
+  // a planned sheet is cut: its parts are done, the piece leaves the stock, and offcuts are asked for as after "I used it"
+  sawn(d) {
+    const pr = currentProject(),
+      [s] = pr.plan.slice(+d.v, +d.v + 1),
+      p = pieceById(s.p);
+    state.used = state.form = null;
+    rememberUndo(`Cut: ${partsText(s.cuts.length)} from ${pieceName(p)}, ${sizeText(p)}.`);
+    for (const c of s.cuts) pr.parts.find((x) => x.id === c[4]).cut++;
+    pr.plan.splice(+d.v, 1);
+    state.used = { ...p, n: 1, pr: pr.id };
+    state.job = 0;
+    if (p.q > 1) p.q--;
+    else state.stock.splice(state.stock.indexOf(p), 1);
+    state.hist = [];
+    go('used', 1);
+  },
+  shop(d) {
+    state.shop = +d.v;
+    go('shop');
+  },
+  shopas(d) {
+    state.shopFull = d.v ? 1 : 0;
+    render();
+  },
+  bought(d) {
+    dropUndo();
+    for (const x of partsOnLine(d.v)) {
+      x.got += x.buy;
+      x.buy = 0;
+    }
+    render();
+  },
+  unbought(d) {
+    dropUndo();
+    for (const x of partsOnLine(d.v)) {
+      x.buy += x.got;
+      x.got = 0;
+    }
+    render();
+  },
+  async copylist() {
+    const text = shoppingText(shoppingList(shoppingScope()), !!state.shopFull);
+    if (!(await copyText(text))) return showError('Copying did not work here.');
+    copiedText = text;
+    render();
+  },
+  async sharelist() {
+    try {
+      await navigator.share({ text: shoppingText(shoppingList(shoppingScope()), !!state.shopFull) });
+    } catch (e) {
+      if (e.name !== 'AbortError') actions.copylist();
+    }
+  },
+  // from Find: what the stock doesn't cover
+  tolist() {
+    const f = state.find,
+      [l, w] = neededSize(),
+      n = missingInSearch();
+    state.part = { ...blankPart(), m: f.m[0], t: f.t[0], l, w, q: n, buy: n };
+    if (state.projects.length) go('p_pick');
+    else actions.newproject({ v: 'keep' });
+  },
+  pickproject(d) {
+    const { name, m, t, l, w, q, buy } = state.part;
+    dropUndo();
+    addPart(projectById(+d.v), { name, m, t, l, w, q, buy });
+    state.part = null;
+    state.flow = 'projects';
+    openProject(+d.v);
+  },
+});
 
 /* ==== events.js ==== */
 // Taps, typing and keys, handed on to actions.
@@ -8097,6 +9005,7 @@ async function readBackup(file) {
       })),
       locs: unique(o.locs.map(str)),
       lastLoc: str(o.lastLoc || ''),
+      projects: readProjects(o.projects, new Map(o.stock.map((p, i) => [p.id, i + 1]))),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     if (!d.locs.length) throw 0;
@@ -8512,6 +9421,7 @@ const start = async (d) => {
     state.locs = startLocations();
     state.stock.forEach((p) => learnPresets(p));
   }
+  state.projects ??= [];
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.load; // earlier versions kept a backup in here that was never loaded
   state.sf ??= freshNavigation().sf;
@@ -8596,7 +9506,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-6d88de0e') {
+    if (all.length && all.at(-1) !== 'sheet-stock-a571631d') {
       due = true;
       swap();
     }

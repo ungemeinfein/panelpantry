@@ -615,8 +615,8 @@ canvas.box[data-corner] {
   padding: 16px var(--inset);
 }
 .home .big {
-  gap: 12px;
-  grid-auto-rows: minmax(92px, 1fr);
+  gap: 10px;
+  grid-auto-rows: minmax(80px, 1fr);
 }
 .home .big button {
   display: flex;
@@ -2347,6 +2347,108 @@ button.stage {
 .field {
   display: grid;
   gap: 12px;
+}
+/* projects: rows without a drawing */
+.piece.plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.rows .piece.plain {
+  min-height: var(--tap);
+}
+.piece .name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.plain > .ic {
+  width: 30px;
+  height: 30px;
+  color: var(--line);
+}
+.plain > .quiet {
+  min-height: 56px;
+  padding-inline: 16px;
+  font-size: 17px;
+}
+.times {
+  font-size: 24px;
+  font-weight: 700;
+}
+.tag.tobuy {
+  background: var(--warn);
+  color: var(--on-warn);
+}
+.planned {
+  color: var(--ink);
+}
+#phone .entry {
+  justify-content: flex-start;
+  gap: 16px;
+  padding-inline: var(--inset);
+  font-size: 22px;
+}
+.entry .ic {
+  width: 30px;
+  height: 30px;
+}
+.cutlist {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: 18px;
+}
+#phone .cutlist b {
+  font-size: inherit;
+  letter-spacing: 0;
+}
+.cardlinks {
+  display: grid;
+  margin-top: 12px;
+}
+#phone .cardlinks .link {
+  justify-self: center;
+  margin-bottom: -10px;
+}
+/* adding parts: three short fields in a row, so a whole list goes in without closing the keyboard */
+.partin {
+  display: grid;
+  gap: 12px;
+}
+.sizes {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.8fr;
+  gap: 10px;
+}
+.partin .lab {
+  font-size: 16px;
+}
+.sizes input[type='text'] {
+  padding: 0 4px;
+  font-size: 28px;
+  font-weight: 700;
+  text-align: center;
+}
+.partin > .lab input[type='text'] {
+  height: 60px;
+}
+.partin .limit {
+  margin: 0;
+}
+.added {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.added .ic {
+  width: 24px;
+  height: 24px;
+}
+.added span {
+  overflow-wrap: anywhere;
+}
+#view > h2.part {
+  margin-top: 24px;
 }
 /* takes no room itself, so the message floats over the page, right above the bottom bar, and nothing moves when it comes or goes */
 #toast {

@@ -373,7 +373,8 @@ function paintBox(cv) {
     ink = css.getPropertyValue('--ink'),
     bg = css.getPropertyValue('--card');
   const n = cv.dataset.need ? cv.dataset.need.split(',').map(Number) : [0, 0],
-    P = cutPlaces(cutLayout(p, n), +cv.dataset.n || 0);
+    mixed = cv.dataset.cuts && JSON.parse(cv.dataset.cuts), // different parts of a project, see projects.js
+    P = mixed || cutPlaces(cutLayout(p, n), +cv.dataset.n || 0);
   for (const [x, y, l, b] of P)
     for (const [q, o] of [
       [[at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)], 0.24],
@@ -513,7 +514,14 @@ function paintBox(cv) {
   // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
   // where it would be too small to read, none: then the card says it next to the count.
   let sizeAt;
-  if (P[0]) {
+  if (mixed)
+    for (const [x, y, l, b] of P) {
+      const s = `${Math.max(l, b)} × ${Math.min(l, b)}`;
+      g.font = font(100, 650);
+      const high = Math.min(21 / k, (Math.max(l, b) * 0.84) / (g.measureText(s).width / 100), Math.min(l, b) * 0.62);
+      if (high * k >= 11) writeOnTop(s, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], high, red, 240 / (high * k));
+    }
+  else if (P[0]) {
     const s = `${n[0]} × ${n[1]}`,
       long = Math.max(...n),
       short = Math.min(...n);
@@ -547,7 +555,7 @@ function paintBox(cv) {
         x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2,
       crossed = P.some(([x, y, l, b]) => {
         const whole = x <= box[0] && y <= box[1] && x + l >= box[2] && y + b >= box[3];
-        if (!whole) return hits([x, y, x + l, y + b]);
+        if (!whole || mixed) return hits([x, y, x + l, y + b]);
         const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
         return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
       });
@@ -667,6 +675,8 @@ document.addEventListener('pointerdown', (e) => {
 addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
 const drawingHtml = (p, n, count, big) =>
   `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
+const cutsDrawing = (p, cuts) =>
+  `<canvas class="box" data-p="${p.id}" data-cuts="${esc(JSON.stringify(cuts))}"${stackStyle(p)} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');

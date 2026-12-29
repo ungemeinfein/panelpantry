@@ -63,7 +63,7 @@ const actions = {
     } else if (d.v === 'add') {
       state.form = blankForm();
       go('a_mat');
-    } else go('stock');
+    } else go(d.v);
   },
   changes() {
     openChangelog();
@@ -181,6 +181,12 @@ const actions = {
   },
   // several pieces are one job: after each sheet, go back to what is still needed
   finish() {
+    // a sheet cut for a project: back to it
+    if (state.used?.pr) {
+      const { pr } = state.used;
+      state.form = state.used = null;
+      return openProject(pr);
+    }
     if (state.used?.list) {
       const t = state.used.top;
       state.form = state.used = null;
@@ -222,7 +228,7 @@ const actions = {
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('homephotos', 'camera', 'Home photo')}<li><button data-a="numbers" id="o-numbers" role="switch" aria-checked="${showsNumbers()}">${icon('tag')}<span>Piece numbers</span><i class="switch"></i></button></li>${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('list', 'Cutting and shopping lists')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('homephotos', 'camera', 'Home photo')}<li><button data-a="numbers" id="o-numbers" role="switch" aria-checked="${showsNumbers()}">${icon('tag')}<span>Piece numbers</span><i class="switch"></i></button></li>${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
@@ -610,7 +616,11 @@ const actions = {
       top = state.take?.top;
     state.take = null;
     state.used = state.form = null;
-    rememberUndo(`Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.`);
+    const planned = plannedFor(p.id),
+      lost = p.q - n < sum(planned, (x) => x.n);
+    rememberUndo(
+      `Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.${lost ? ` It was planned for ${planned.map((x) => x.pr.name).join(' and ')}.` : ''}`,
+    );
     state.used = { ...p, n, ...(top !== undefined && { list: 1, top }) };
     if (state.cut && state.find.q > 1) {
       state.job = 1;
@@ -649,9 +659,10 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g;
+    let g, projects;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g] = JSON.parse(u.data);
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects] = JSON.parse(u.data);
+    if (projects) state.projects = projects;
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
@@ -660,6 +671,10 @@ const actions = {
       return render();
     }
     if (state.job && state.v === 'used') state.v = 'results';
+    if (state.v === 'used' && state.used?.pr) {
+      state.v = 'project';
+      state.hist = ['home', 'projects'];
+    }
     const top = state.v === 'used' && state.used?.list ? state.used.top : null;
     if (top !== null) {
       state.v = 'stock';
@@ -710,6 +725,7 @@ const actions = {
           locs: state.locs,
           lastLoc: state.lastLoc,
           lastNo: state.lastNo,
+          projects: state.projects,
           pics: state.pics,
         }),
       ],
@@ -836,6 +852,8 @@ const actions = {
       state.from = v;
       return go('moveto');
     }
+    const needs = d.k === 'mat' && state.projects.find((pr) => pr.parts.some((x) => x.m === v));
+    if (needs) return showError(`${needs.name} needs ${v}, so it stays.`);
     rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' mm' : v}.`);
     if (d.k === 'loc') state.locs = state.locs.filter((l) => l !== v);
     if (d.k === 't') {
@@ -884,6 +902,7 @@ const actions = {
           if (state.form?.m === old) state.form.m = v;
           for (const o of [state.sf, state.find]) o.m = o.m.map((x) => (x === old ? v : x));
           if (state.mat === old) state.mat = v;
+          for (const x of [state.part, ...state.projects.flatMap((pr) => pr.parts)]) if (x?.m === old) x.m = v;
           state.stock.forEach((p) => {
             if (p.m === old) p.m = v;
           });

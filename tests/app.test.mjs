@@ -853,3 +853,115 @@ test('prices and product numbers of a material, for each thickness and sheet siz
     await page.tap('#b-thickness-19');
     assert.equal(await page.getByLabel(no).count(), 1);
   }));
+
+const newProject = async (page, name, parts) => {
+  await page.tap('#b-start-projects');
+  await page.tap('#next');
+  await page.fill('[id="n-np.name"]', name);
+  await page.keyboard.press('Enter');
+  await page.tap('#b-partmat-MDF');
+  await page.tap('#b-partthick-19');
+  for (const numbers of parts)
+    for (const number of numbers) {
+      await page.keyboard.type(number);
+      await page.keyboard.press('Enter');
+    }
+  await page.tap('#home');
+};
+
+test('a project: type parts, plan them from stock, cut a sheet, undo it', () =>
+  phone(async (page) => {
+    const before = (await stored(page)).stock;
+    await newProject(page, 'Shelves <b>', [['800', '400', '2'], ['850', '400', '5'], ['2700', '700', '4']]); // prettier-ignore
+    assert.equal(await title(page), 'Shelves <b>');
+    let [pr] = (await stored(page)).projects;
+    assert.deepEqual(pr.parts.map((x) => [x.l, x.w, x.q]), [[800, 400, 2], [850, 400, 5], [2700, 700, 4]]); // prettier-ignore
+    await page.tap('#next');
+    assert.deepEqual((await stored(page)).projects[0].plan, [], 'looking changes nothing');
+    await page.tap('#next');
+    [pr] = (await stored(page)).projects;
+    const planned = pr.plan.flatMap((s) => s.cuts).length;
+    assert.ok(planned > 0);
+    assert.equal(planned + pr.parts.reduce((n, x) => n + x.buy, 0), 11);
+    await page.locator('[data-a=sawn]').first().tap();
+    assert.match(await title(page), /offcuts/);
+    const cut = await stored(page);
+    assert.equal(cut.stock.reduce((n, p) => n + p.q, 0), before.reduce((n, p) => n + p.q, 0) - 1); // prettier-ignore
+    assert.equal(cut.projects[0].plan.length, pr.plan.length - 1);
+    await page.tap('#undoit');
+    assert.equal(await title(page), 'Shelves <b>');
+    const back = await stored(page);
+    assert.deepEqual([back.stock, back.projects], [before, [pr]]);
+    // an offcut leads back to the project
+    await page.locator('[data-a=sawn]').first().tap();
+    await page.tap('#b-left-');
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.tap('#b-finish-');
+    assert.equal(await title(page), 'Shelves <b>');
+    assert.equal((await stored(page)).stock.length, before.length);
+  }));
+
+test('the shopping list: got it, put back, copied as text', () =>
+  phone(async (page) => {
+    await newProject(page, 'Doors', [['2790', '2065', '3']]);
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.locator('[data-a=shop]').tap();
+    await page.evaluate(() => (navigator.share = undefined));
+    await page.tap('#as-1');
+    await page.evaluate(() => (navigator.clipboard.writeText = async (t) => (window.copied = t)));
+    await page.tap('#next');
+    await page.waitForSelector('#next:has-text("Copied")');
+    assert.equal(await page.evaluate(() => window.copied), 'MDF, 19 mm\n3x  2790 × 2065 mm', 'too big for a sheet with room to spare'); // prettier-ignore
+    await page.tap('#as-');
+    await page.tap('[data-a=bought]');
+    assert.equal((await stored(page)).projects[0].parts[0].got, 3);
+    await page.tap('[data-a=unbought]');
+    assert.equal((await stored(page)).projects[0].parts[0].buy, 3);
+  }));
+
+test('what Find can not cover goes on the shopping list of a project', () =>
+  phone(async (page) => {
+    await page.tap('#b-start-find');
+    await page.locator('[data-a=tick]:has-text("OSB")').count();
+    await page.locator('[data-a=tick]:has-text("MDF")').tap();
+    await page.tap('#next');
+    await page.tap('[id="k-19"]');
+    await page.tap('#next');
+    for (const number of ['2700', '2000', '4']) {
+      await page.fill('.num input', number);
+      await page.locator('.num input').blur();
+      await page.tap('#next');
+    }
+    await page.tap('[data-a=tolist]');
+    await page.fill('[id="n-np.name"]', 'Stage');
+    await page.keyboard.press('Enter');
+    assert.equal(await title(page), 'Stage');
+    const [x] = (await stored(page)).projects[0].parts;
+    assert.deepEqual([x.m, x.t, x.l, x.w, x.q, x.buy], ['MDF', 19, 2700, 2000, 3, 3]);
+  }));
+
+test('phones without projects start with none, and a backup brings them back', () =>
+  phone(async (page) => {
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('sheet-stock'));
+      delete s.projects;
+      addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+    });
+    const { stock } = await stored(page);
+    await page.reload();
+    await page.waitForSelector('#b-start-stock');
+    const now = await stored(page);
+    assert.deepEqual([now.stock, now.projects], [stock, []]);
+    const part = { id: 1, name: 'Side', m: 'MDF', t: 6, l: 400, w: 300, q: 1, cut: 0, got: 0, buy: 0 };
+    const old = backup().stock.map((p) => ({ ...p, id: 40 }));
+    await openFiles(page);
+    await give(page, backup({ stock: old, projects: [{ id: 3, name: 'Box', parts: [part], plan: [{ p: 40, cuts: [[0, 0, 400, 300, 1]] }], skip: [] }] })); // prettier-ignore
+    await page.tap('#b-doload-');
+    await page.waitForSelector('#b-start-stock');
+    await page.tap('#b-start-stock');
+    assert.match(await page.locator('#p-1').innerText(), /Planned for Box/);
+  }));

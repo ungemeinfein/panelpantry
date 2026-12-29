@@ -79,7 +79,7 @@ let undoPulledAt = 0; // a swipe that ends on the Undo button is not a tap on it
 const rememberUndo = (t) => {
   state.undo = {
     text: t,
-    data: JSON.stringify([state.stock, state.mats, state.locs, state.lastLoc, state.find.got || 0]),
+    data: JSON.stringify([state.stock, state.mats, state.locs, state.lastLoc, state.find.got || 0, state.projects]),
     ...(state.form?.left && state.used && { used: JSON.stringify(state.used), prev: state.undo }),
   };
 };

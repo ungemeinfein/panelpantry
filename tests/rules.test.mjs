@@ -12,13 +12,14 @@ const files = [
   'stock',
   'numbers',
   'cutting',
+  'projects',
   'sentence',
   'textures',
   'parts',
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -241,4 +242,75 @@ test('the look of a material comes from its name, and unclear names stay plain',
   for (const [look, names] of Object.entries(looks))
     for (const name of names) assert.equal(app.woodKind(name), look, name);
   for (const { n } of app.startMaterials()) assert.notEqual(app.woodKind(n), 'plain', n);
+});
+
+const part = (id, l, w, q, more) => ({ id, name: '', m: 'MDF', t: 19, l, w, q, cut: 0, got: 0, buy: 0, ...more });
+const project = (id, parts, more) => ({ id, name: `Job ${id}`, parts, plan: [], skip: [], ...more });
+const plan = (pr) => {
+  const { sheets, missing } = app.checkProject(pr);
+  pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: s.cuts }));
+  for (const x of pr.parts) x.buy = missing[x.id] || 0;
+};
+
+test('different parts share a sheet without overlapping, and none is lost', () => {
+  const want = [[1900, 900, 1], [800, 400, 7], [333, 207, 9], [2700, 90, 3], [600, 600, 2]].map(([l, w, n], id) => ({ id, l, w, n })); // prettier-ignore
+  const pool = [piece(1, 'MDF', 19, 2800, 2070), piece(2, 'MDF', 19, 1987, 1013, 3)].map((p) => ({ p, q: p.q }));
+  const { sheets, missing } = app.planParts(pool, want);
+  for (const { p, cuts } of sheets) {
+    for (const [x, y, l, w] of cuts) assert.ok(x + l <= p.l - app.MARGIN && y + w <= p.w - app.MARGIN);
+    cuts.forEach(([x, y, l, w], i) =>
+      cuts
+        .slice(i + 1)
+        .forEach(([X, Y, L, W]) => assert.ok(Math.max(X - x - l, x - X - L, Y - y - w, y - Y - W) >= app.KERF)),
+    );
+  }
+  for (const x of want)
+    assert.equal(sheets.flatMap((s) => s.cuts).filter((c) => c[4] === x.id).length + (missing[x.id] || 0), x.n);
+  assert.ok(sheets.filter((s) => s.p.id === 2).length <= 3);
+});
+
+test('a long parts list is worked out quickly', () => {
+  const pool = Array.from({ length: 40 }, (_, i) => piece(i + 1, 'MDF', 19, 900 + i * 47, 400 + i * 41)).map((p) => ({ p, q: 1 })); // prettier-ignore
+  const start = performance.now();
+  app.planParts(pool, Array.from({ length: 40 }, (_, id) => ({ id, l: 300 + id * 23, w: 100 + id * 11, n: 8 }))); // prettier-ignore
+  assert.ok(performance.now() - start < 3000);
+});
+
+test('two projects never count on the same piece, and a plan follows the stock', () => {
+  const p = piece(1, 'MDF', 19, 900, 450, 2),
+    a = project(1, [part(1, 850, 400, 1)]),
+    b = project(2, [part(1, 850, 400, 2)]);
+  const s = app.use({ ...app.freshState(), stock: [p], projects: [a, b] });
+  plan(a);
+  plan(b);
+  assert.equal(app.projectStatus(a).planned, 1);
+  assert.deepEqual([app.projectStatus(b).planned, app.projectStatus(b).buy], [1, 1]);
+  p.q = 1; // one of them was used for something else
+  app.tidyProjects();
+  assert.equal(app.projectStatus(a).planned, 1);
+  assert.deepEqual([app.projectStatus(b).planned, app.projectStatus(b).buy, app.projectStatus(b).open], [0, 1, 1]);
+  p.l = 800;
+  app.tidyProjects();
+  assert.equal(app.projectStatus(a).open, 1, 'too small now');
+  s.stock = [];
+  app.tidyProjects();
+  assert.deepEqual(a.plan, []);
+});
+
+test('the shopping list adds up projects, as parts or as full sheets', () => {
+  const list = [project(1, [part(1, 800, 400, 2, { buy: 2 })]), project(2, [part(1, 800, 400, 3, { buy: 1 }), part(2, 3000, 100, 1, { m: 'Oak panel', t: 27, buy: 1 })])]; // prettier-ignore
+  app.use({ ...app.freshState(), stock: [], projects: list });
+  const groups = app.shoppingList(list);
+  assert.equal(app.shoppingText(groups), 'MDF, 19 mm\n3x  800 × 400 mm\n\nOak panel, 27 mm\n1x  3000 × 100 mm');
+  assert.equal(app.shoppingText(groups, true), 'MDF, 19 mm\n1x  2800 × 2070 mm\n\nOak panel, 27 mm\n1x  3000 × 100 mm');
+  assert.equal(app.fullSheetsFor({ m: 'MDF', t: 19, rows: [{ l: 2900, w: 100, n: 1 }] }), undefined);
+});
+
+test('projects in a backup keep their plan, and nothing malformed gets through', () => {
+  const good = project(7, [part(3, 850, 400, 2)], { plan: [{ p: 12, cuts: [[0, 0, 850, 400, 3]] }], skip: [12, 99] });
+  const [pr] = app.readProjects([good], new Map([[12, 1]]));
+  assert.deepEqual(pr, { ...good, id: 1, plan: [{ ...good.plan[0], p: 1 }], skip: [1] });
+  const bad = app.readProjects([{ parts: [{ id: 1 }, part(2, 500, 'x', 1)], plan: [{ p: 12, cuts: [['a', 0, 1, 1, 1]] }] }], new Map([[12, 1]])); // prettier-ignore
+  assert.deepEqual([bad[0].parts, bad[0].plan[0].cuts], [[], []]);
+  assert.deepEqual(app.readProjects(undefined, new Map()), []);
 });
