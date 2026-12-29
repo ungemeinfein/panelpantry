@@ -57,6 +57,9 @@ function useTexture(t) {
 }
 const YAW = 0.52,
   PITCH = 0.66;
+// how high the big drawing floats above the floor, as a share of its longer side. Real pieces would
+// float about 50 cm high; a share looks the same for a sheet and for a small offcut
+const FLOAT = 0.3;
 let yaw = YAW,
   lean = 0; // the way the big drawing is turned, and how far it is tipped from its usual tilt
 const fraction = (v, a) => Math.max(0, Math.min(1, v / a)); // 0 to 1, for fading
@@ -106,7 +109,7 @@ function paintBox(cv) {
   const fit1 = (T, a = [1e9, 1e9, -1e9, -1e9]) => {
     for (const X of [-L / 2, L / 2])
       for (const Z of [-W / 2, W / 2])
-        for (const Y of [0, T]) {
+        for (const Y of big ? [-FLOAT * Math.max(L, W), 0, T] : [0, T]) {
           const [x, y] = raw(X, Y, Z);
           a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
         }
@@ -174,12 +177,13 @@ function paintBox(cv) {
   const look = getComputedStyle(cv);
   g.save();
   if (big) {
-    // The big drawing floats above a floor: light falls on it, and the shadow lies on it and turns along with the piece.
-    // On a dark background a shadow only shows where there is some light around it.
+    // The big drawing floats above a floor and its shadow lies down there, so it follows every turn and tip.
+    // On a dark background a shadow only shows where there is a little light around it.
     const u = U * k,
-      [mx, my] = at(L / 2, -0.12 * U, W / 2),
-      rx = Math.min(mx, w - mx, u * 0.95),
-      ry = Math.min(h - my, my, rx * 0.7),
+      floor = -FLOAT * U,
+      [mx, my] = at(L / 2, floor, W / 2),
+      rx = Math.min(w / 2, u * 1.1),
+      ry = Math.min(h - my, rx * 0.6),
       glow = +look.getPropertyValue('--glow');
     if (glow) {
       g.save();
@@ -194,23 +198,13 @@ function paintBox(cv) {
     }
     // only the blurred shadow is wanted, so what casts it is drawn far outside
     const FAR = 4000;
-    for (const [height, blur, shift] of [
-      [0.05, 0.05, 0.015],
-      [0.15, 0.1, 0.05],
-    ]) {
-      g.shadowColor = look.getPropertyValue('--cast');
-      g.shadowBlur = blur * u * d;
-      g.shadowOffsetX = (FAR + shift * u) * d;
-      g.shadowOffsetY = 0;
-      g.fillStyle = '#000';
-      path(
-        [at(0, -height * U, W), at(L, -height * U, W), at(L, -height * U, 0), at(0, -height * U, 0)].map(([x, y]) => [
-          x - FAR,
-          y,
-        ]),
-      );
-      g.fill();
-    }
+    g.shadowColor = look.getPropertyValue('--cast');
+    g.shadowBlur = (0.02 * U + 0.1 * Math.min(L, W)) * k * d; // sharper for thin strips, or nothing is left of it
+    g.shadowOffsetX = (FAR + 0.03 * u) * d;
+    g.shadowOffsetY = 0;
+    g.fillStyle = '#000';
+    path([at(0, floor, W), at(L, floor, W), at(L, floor, 0), at(0, floor, 0)].map(([x, y]) => [x - FAR, y]));
+    g.fill();
     g.shadowColor = 'transparent';
   } else {
     g.shadowColor = look.getPropertyValue('--shade');
