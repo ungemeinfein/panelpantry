@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Panel Pantry">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#2A0606">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ft+aAgAGN8HT3L4FyGuvIN+JP/iXfk6gWNOzG8XhxaI=' 'sha256-GSwEVr84vHoMF9LAkWATEaGel4UfiCWXLvcH71sZhLc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-f13QYm/TRnbmgYTX+ZMoTvcMa8bPrVVG7GQpndkird4=' 'sha256-GSwEVr84vHoMF9LAkWATEaGel4UfiCWXLvcH71sZhLc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <style>
 /* ---- Restyle here: every colour, font, corner and size in the app comes from this block ---- */
@@ -503,7 +503,7 @@ piece(){const p=by(S.id),n=need(),c=S.cut;return{h:`<div><h1 class="dim">${big2(
 ${gallery(pics(p),box(p,c?n:0,c,1)+(c?`<p class="cutkey">Cut ${c===1?'1 piece':c+' pieces'}, ${n[0]} × ${n[1]} cm</p>`:''))}
 ${noteField('piece.note',p.note,'Note')}
 ${btn('edit','','Change something','quiet')}`,b:`<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`}},
-used(){const p=S.used;return{h:`<div><h1>Anything left over?</h1>${p.q>1?`<p style="margin-top:8px">${p.q-1} still there</p>`:''}</div><div class="big">${btn('left','','Yes, add the leftover')}${btn('finish','','No, all used')}</div>`,nobar:1}},
+used(){const p=S.used,k=(p.kept||[]).map(by).filter(Boolean);return{h:`<div><h1>${k.length?'Any more leftovers?':'Anything left over?'}</h1>${k.length?`<p style="margin-top:8px">Added: ${k.map(x=>nb(dims(x))+(x.q>1?` (${x.q} pieces)`:'')).join(', ')}</p>`:p.q>1?`<p style="margin-top:8px">${p.q-1} still there</p>`:''}</div><div class="big">${btn('left','',k.length?'Add another leftover':'Yes, add a leftover')}${btn('finish','',k.length?'Done':'No, all used')}</div>`,nobar:1}},
 a_mat(){const f=S.form;return{h:`<h1>Specify material</h1><div class="col2">${mats().map(m=>btn('am',m,nb(m),f.m===m?'on':'')).join('')}</div><div class="links">${btn('anew','a_matnew','+ New material','link')}${btn('go','presets','Rename or remove','link')}</div>`}},
 a_matnew(){return{h:`<h1>New material</h1>${text('form.m',S.form.m,'New material')}`,b:next()}},
 a_thick(){const f=S.form,was=by(f.id),mine=f.t&&(f.own===f.t||was?.m===f.m&&was.t===f.t),a=up([...mat(f.m)?.t||[],...mine?[f.t]:[]]); // its own odd thickness shows as picked
@@ -543,7 +543,7 @@ return{h:`<h1>${esc(m.n)}</h1><label class="lab">Name<input type="text" id="mat-
 // the header: the job's name with its icon from the home screen, and one bar per question
 const STEPS={f_mat:1,f_thick:2,f_len:3,f_wid:4,f_qty:5,f_many:5,a_mat:1,a_matnew:1,a_thick:2,a_thicknew:2,a_size:3,a_len:3,a_wid:3,a_loc:4,a_locnew:4,a_done:5};
 function header(stay){if(S.v==='home')return'';const a=S.v.startsWith('a_'),f=S.form,find=S.flow?S.flow==='find':/^(f_|results)/.test(S.v);
- const t=a?f.left?'Add the leftover':f.id?'Edit a piece':'Add a piece':S.flow==='add'?'Add a piece':find?'Find a piece':'My stock';
+ const t=a?f.left?'Add a leftover':f.id?'Edit a piece':'Add a piece':S.flow==='add'?'Add a piece':find?'Find a piece':'My stock';
  const n=a&&(f.left||f.id||f.fix)?0:STEPS[S.v];
  const nav=(a,t)=>stay?'':`<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`;
  const out=n>1?'Cancel':S.v==='results'?'Done':''; // the right corner stays free for a menu later; only a long flow needs a way out
@@ -636,7 +636,8 @@ let pulled=0; // a swipe that ends on the Undo button is not a tap on it
 const go=(v,replace)=>{if(!replace&&S.v!==v)S.hist.push(S.v);S.v=v;S.err='';render()};
 const say=t=>{S.err=t;render()};
 // call before any change that a mis-tap could cause
-const mark=t=>{S.undo={text:t,data:JSON.stringify([S.stock,S.mats,S.locs,S.lastLoc,S.find.got||0])}};
+// While leftovers are being added, each step remembers the one before, so Undo takes them back one at a time and the used piece last.
+const mark=t=>{S.undo={text:t,data:JSON.stringify([S.stock,S.mats,S.locs,S.lastLoc,S.find.got||0]),...S.form?.left&&S.used&&{used:JSON.stringify(S.used),prev:S.undo}}};
 // after answering: on to the next question, or back to the check screen when fixing one answer
 // Fixing one answer: fix remembers the screen it started from, and on() returns there once the answer is given.
 const ret=(o,v)=>{let x=o.fix;if(!x)return go(v);if(!x.v)x={v:'a_done',hist:S.hist.slice(0,S.hist.lastIndexOf('a_done'))};o.fix=0;S.hist=x.hist;if(x.v===S.v){shown=S.v;go(v)}else go(x.v,1)};
@@ -703,12 +704,12 @@ const A={
  
   if(f.rem&&!hasFull(mat(p.m),l,w))mat(p.m).full.push([p.l,p.w]);
   if(f.id)S.stock[S.stock.findIndex(s=>s.id===f.id)]=p;else S.stock.push(p);
-  S.lastLoc=p.loc;A.finish()},
+  S.lastLoc=p.loc;if(f.left&&S.used){S.used.kept=[...S.used.kept||[],p.id];S.form=null;S.hist=S.job?['home']:[];go('used',1)}else A.finish()},
  edit(){S.form={...by(S.id),photos:[...by(S.id).photos]};go('a_done')},
- use(){const p=by(S.id);mark(`Used: ${name(p)}, ${dims(p)}.`);S.used={...p};if(S.cut&&S.find.q>1){S.job=1;if(!S.find.got)S.find.lock={m:p.m,t:p.t};S.find.got+=S.cut}if(p.q>1)p.q--;else S.stock.splice(S.stock.indexOf(p),1);S.hist=S.job?['home']:[];go('used',1)},
+ use(){const p=by(S.id);S.used=S.form=null;mark(`Used: ${name(p)}, ${dims(p)}.`);S.used={...p};if(S.cut&&S.find.q>1){S.job=1;if(!S.find.got)S.find.lock={m:p.m,t:p.t};S.find.got+=S.cut}if(p.q>1)p.q--;else S.stock.splice(S.stock.indexOf(p),1);S.hist=S.job?['home']:[];go('used',1)},
  left(){const p=S.used;S.form={id:0,m:p.m,t:p.t,l:'',w:'',q:1,loc:p.loc,photos:[],note:p.note||'',left:1,max:p.l};go('a_len')},
  undo(){if(S.undo.draft){Object.assign(S,S.undo.draft);S.undo=null;return render()}
-  let g;[S.stock,S.mats,S.locs,S.lastLoc,g]=JSON.parse(S.undo.data);S.find.got=g||0;if(S.job&&S.v==='used')S.v='results';S.undo=null;S.used=null;render()},
+  let g;const u=S.undo;[S.stock,S.mats,S.locs,S.lastLoc,g]=JSON.parse(u.data);S.find.got=g||0;if(S.v==='used'&&u.used){S.used=JSON.parse(u.used);S.undo=u.prev;return render()}if(S.job&&S.v==='used')S.v='results';S.undo=null;S.used=null;render()},
  async backup(){const done=()=>{S.backed=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});render()};
   const f=new File([JSON.stringify({app:'sheet-stock',at:new Date().toLocaleDateString('en-GB'),stock:S.stock,mats:S.mats,locs:S.locs,lastLoc:S.lastLoc,pics:S.pics})],`panel-pantry-${new Date().toISOString().slice(0,10)}.json`,{type:'application/json'});
   if(await hand(f))done()},
