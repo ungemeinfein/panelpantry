@@ -33,7 +33,7 @@ function render() {
     again = shownScreen === state.v,
     first = !shownScreen;
   $('head').innerHTML = headerHtml(o.nobar);
-  v.className = state.v === 'home' ? 'home' : '';
+  v.className = ['home', 'used'].includes(state.v) ? state.v : '';
   $('phone').className = state.v === 'home' ? 'athome' : '';
   v.innerHTML = (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';

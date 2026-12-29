@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.16.2',
+    '30 Dec 2026, 00:22',
+    [
+      'Message with Undo, on every screen: it floats over the page now, and nothing moves when it comes or goes. Easiest to see on the home screen, for example after adding a piece.',
+      'Home: while it shows, it covers the small print and the lower edge of “See my stock”. The button still works above it, and a swipe takes the message away as before.',
+      '“Any offcuts?”, where the message stays: on small screens the page can be scrolled clear of it.',
+    ],
+  ],
+  [
     '0.16.1',
     '30 Dec 2026, 00:20',
     [

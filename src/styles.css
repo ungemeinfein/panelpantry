@@ -2332,13 +2332,20 @@ button.stage {
   display: grid;
   gap: 12px;
 }
-#undo {
+/* takes no room itself, so the message floats over the page, right above the bottom bar, and nothing moves when it comes or goes */
+#toast {
+  position: relative;
+  z-index: 1;
   flex: none;
+  height: 0;
+}
+#undo {
+  position: absolute;
+  inset: auto 12px max(12px, env(safe-area-inset-bottom));
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  margin: 0 12px 12px;
   padding: 2px 4px 2px 18px;
   border-radius: var(--radius);
   background: var(--accent);
@@ -2348,6 +2355,13 @@ button.stage {
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
+}
+#toast:has(+ #bar:not(:empty)) #undo {
+  bottom: 12px;
+}
+/* here the message stays, so the last button can be scrolled clear of it */
+#view.used {
+  padding-bottom: 110px;
 }
 #undo.slide {
   transition:

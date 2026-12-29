@@ -117,6 +117,22 @@ test('find a piece, use it, undo it', () =>
     assert.deepEqual((await stored(page)).stock, before);
   }));
 
+test('the message with Undo floats over the home screen and moves nothing', () =>
+  phone(async (page) => {
+    const places = () =>
+      page.evaluate(() =>
+        ['.brand', '#b-start-find', '#b-start-add', '#b-start-stock', 'footer'].map(
+          (s) => document.querySelector(s).getBoundingClientRect().top,
+        ),
+      );
+    const before = await places();
+    await addFullSheet(page);
+    assert.equal(await page.locator('#undoit').isVisible(), true);
+    assert.deepEqual(await places(), before);
+    await page.tap('#b-start-stock'); // still within reach beside the message
+    assert.match(await page.locator('#head').innerText(), /My stock/);
+  }));
+
 test('of several alike it asks how many were used, and never takes more than there are', () =>
   phone(async (page) => {
     const several = (await stored(page)).stock.find((p) => p.q > 2);

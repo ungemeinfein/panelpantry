@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QfFfP9rSHHLtgV6JnwiKcE2a9kjF3H+S3ExEzF5ShzE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8eB3LZ0oqjHiKRuKEeDN6G2AuE8XV29rAt5siSkxYZ4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2349,13 +2349,20 @@ button.stage {
   display: grid;
   gap: 12px;
 }
-#undo {
+/* takes no room itself, so the message floats over the page, right above the bottom bar, and nothing moves when it comes or goes */
+#toast {
+  position: relative;
+  z-index: 1;
   flex: none;
+  height: 0;
+}
+#undo {
+  position: absolute;
+  inset: auto 12px max(12px, env(safe-area-inset-bottom));
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  margin: 0 12px 12px;
   padding: 2px 4px 2px 18px;
   border-radius: var(--radius);
   background: var(--accent);
@@ -2365,6 +2372,13 @@ button.stage {
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
+}
+#toast:has(+ #bar:not(:empty)) #undo {
+  bottom: 12px;
+}
+/* here the message stays, so the last button can be scrolled clear of it */
+#view.used {
+  padding-bottom: 110px;
 }
 #undo.slide {
   transition:
@@ -2460,7 +2474,7 @@ button.stage {
     <main id="phone">
       <div id="head"></div>
       <div id="view"></div>
-      <div id="undo" role="status" hidden></div>
+      <div id="toast"><div id="undo" role="status" hidden></div></div>
       <nav id="bar" aria-label="Back and next"></nav>
       <dialog id="sheet" aria-label="Menu"></dialog>
     </main>
@@ -5165,6 +5179,15 @@ const setHomePhoto = (k) => {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.16.2',
+    '30 Dec 2026, 00:22',
+    [
+      'Message with Undo, on every screen: it floats over the page now, and nothing moves when it comes or goes. Easiest to see on the home screen, for example after adding a piece.',
+      'Home: while it shows, it covers the small print and the lower edge of “See my stock”. The button still works above it, and a swipe takes the message away as before.',
+      '“Any offcuts?”, where the message stays: on small screens the page can be scrolled clear of it.',
+    ],
+  ],
+  [
     '0.16.1',
     '30 Dec 2026, 00:20',
     [
@@ -6832,7 +6855,7 @@ function render() {
     again = shownScreen === state.v,
     first = !shownScreen;
   $('head').innerHTML = headerHtml(o.nobar);
-  v.className = state.v === 'home' ? 'home' : '';
+  v.className = ['home', 'used'].includes(state.v) ? state.v : '';
   $('phone').className = state.v === 'home' ? 'athome' : '';
   v.innerHTML = (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';
@@ -8530,7 +8553,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-c6edb76d') {
+    if (all.length && all.at(-1) !== 'sheet-stock-437ce290') {
       due = true;
       swap();
     }
