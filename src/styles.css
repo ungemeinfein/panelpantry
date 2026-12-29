@@ -408,10 +408,13 @@ textarea:focus-visible {
   border-color: var(--accent);
 }
 .brand {
-  align-self: center;
-  padding: clamp(10px, 5vh, 44px) 0 4px;
+  /* a little above the middle: exactly centred looks too low */
+  display: grid;
+  grid-template-rows: 42fr auto 58fr;
+  padding: 10px 0 4px;
 }
 .brand svg {
+  grid-row: 2;
   display: block;
   width: 50%;
   max-width: 210px;
@@ -420,7 +423,11 @@ textarea:focus-visible {
 /* the workshop photo behind the logo: src/home.jpg, built into the page. It runs up under the status bar and has faded into the background a little below the top edge of the first button */
 .athome {
   isolation: isolate;
+  --top-fade: 60px; /* out of the phone's status bar, which has the colour of the background */
   --photo-ink: #e0ede4; /* the photo is dark in every colour scheme, so what lies on it is always light */
+}
+[data-look='light'] .athome {
+  --top-fade: 18px; /* no further than the light menu icon */
 }
 .athome::before {
   content: '';
@@ -430,7 +437,9 @@ textarea:focus-visible {
   height: calc(max(34%, 100% - 520px) + 64px);
   background:
     linear-gradient(transparent calc(100% - 125px), var(--bg) calc(100% - 8px)),
-    radial-gradient(62% 26% at 50% 46%, rgba(20, 10, 9, 0.5), transparent),
+    linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 45%, transparent) 40%, transparent) 0 0 / 100%
+      var(--top-fade) no-repeat,
+    radial-gradient(62% 26% at 50% 36%, rgba(20, 10, 9, 0.5), transparent),
     linear-gradient(rgba(20, 10, 9, 0.42), rgba(20, 10, 9, 0.38)),
     url('home.jpg') 50% 40% / cover;
   transform: scale(calc(1 + 0.05 * var(--pull, 0)));
