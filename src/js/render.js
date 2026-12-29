@@ -37,7 +37,7 @@ function render() {
   v.innerHTML = (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';
   const u = $('undo');
-  u.hidden = !(state.undo && UNDO_SCREENS.includes(state.v));
+  u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));
   u.innerHTML = u.hidden
     ? ''
     : `<p>${esc(state.undo.text)}</p><button id="undoit" data-a="undo">${state.undo.draft ? 'Carry on' : 'Undo'}</button>`;

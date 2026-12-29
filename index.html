@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hG+Ga0nOe5RwODWUkmtiA+DgZtW2T5l7cEi7SVacj6Y='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aGtI3hz9st8TpUWkq3vVUPkiVpAPEXhDygAsIn96Cwg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -5699,7 +5699,7 @@ function render() {
   v.innerHTML = (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';
   const u = $('undo');
-  u.hidden = !(state.undo && UNDO_SCREENS.includes(state.v));
+  u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));
   u.innerHTML = u.hidden
     ? ''
     : `<p>${esc(state.undo.text)}</p><button id="undoit" data-a="undo">${state.undo.draft ? 'Carry on' : 'Undo'}</button>`;
@@ -5745,7 +5745,7 @@ let undoTimer = 0,
   undoPull = null;
 function startUndoTimer() {
   const u = $('undo');
-  if (u.hidden || state.v === 'used') {
+  if (u.hidden || state.undo.stays || state.v === 'used') {
     clearTimeout(undoTimer);
     undoTimerFor = null;
     return;
@@ -5871,8 +5871,8 @@ const roundSize = (o, k) => {
 }; // typed sizes are rounded to the centimetre
 const actions = {
   start(d) {
-    state.undo = null;
-    const used = new Set(state.stock.flatMap((p) => p.photos));
+    if (!state.undo?.stays || d.v === 'add') state.undo = null;
+    const used = new Set([...state.stock, ...(state.undo ? [state.undo.draft.form] : [])].flatMap((p) => p.photos));
     for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     state.job = 0;
@@ -5890,11 +5890,8 @@ const actions = {
   },
   home() {
     const f = state.form;
-    if (f && f.m && !(f.id && JSON.stringify(f) === JSON.stringify(pieceById(f.id))))
-      state.undo = {
-        text: 'Not saved.',
-        draft: { form: f, used: state.used, job: state.job, hist: state.hist, v: state.v, flow: state.flow },
-      };
+    const draft = unsavedPiece();
+    if (draft) state.undo = { text: 'Not saved.', draft };
     const list = f?.list;
     state.hist = list ? ['home'] : [];
     state.job = 0;
@@ -7061,6 +7058,60 @@ if (!CSS.supports('-webkit-touch-callout', 'none')) {
   for (const end of ['touchend', 'touchcancel']) view.addEventListener(end, letGo, { passive: true });
 }
 
+/* ==== resume.js ==== */
+// Opening the app again: soon after, it is where it was; later it starts on the home screen, with a way back to a half-entered piece.
+
+const AWAY_MS = 5 * 60e3; // a look at the camera or a message is shorter than this
+const noteLeaving = () => {
+  try {
+    localStorage.setItem(STORAGE_KEY + '-seen', Date.now());
+  } catch {}
+};
+const awayForLong = () => {
+  try {
+    const seen = +localStorage.getItem(STORAGE_KEY + '-seen');
+    return seen > 0 && Date.now() - seen > AWAY_MS;
+  } catch {
+    return false;
+  }
+};
+// a piece that was typed in but not saved, with everything needed to go on with it
+const unsavedPiece = () => {
+  const f = state.form;
+  return f && f.m && !(f.id && JSON.stringify(f) === JSON.stringify(pieceById(f.id)))
+    ? { form: f, used: state.used, job: state.job, hist: state.hist, v: state.v, flow: state.flow }
+    : null;
+};
+function startAtHome() {
+  const draft = unsavedPiece() || state.undo?.draft;
+  // stays: waits on the home screen instead of fading after a few seconds
+  state.undo = draft
+    ? {
+        text: `${draft.form.id ? 'Changes to' : draft.form.left ? 'Offcut of' : 'New piece of'} ${draft.form.m} not saved.`,
+        draft: { find: { ...state.find }, ...draft },
+        stays: 1,
+      }
+    : null;
+  Object.assign(state, { v: 'home', hist: [], form: null, used: null, job: 0, err: '' });
+}
+addEventListener('pagehide', noteLeaving);
+// Before update.js looks for a new version, whose reload would count as leaving just now
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return noteLeaving();
+  if (!state || !awayForLong()) return;
+  noteLeaving();
+  const open = document.querySelector('dialog[open]');
+  open?.close();
+  // closing a dialog first takes its own step out of the history
+  setTimeout(
+    () => {
+      startAtHome();
+      render();
+    },
+    open ? 200 : 0,
+  );
+});
+
 /* ==== start.js ==== */
 // Loads what was saved, converts older data, and keeps the phone's back button in step.
 
@@ -7106,6 +7157,7 @@ const start = async (d) => {
   }
   addDemoPhotos();
   markSamplesOnce();
+  if (!d && awayForLong()) startAtHome();
   render();
 };
 // the same app open twice: the older window catches up when it is looked at again
@@ -7165,7 +7217,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-9e9e0f6f') {
+    if (all.length && all.at(-1) !== 'sheet-stock-8441d326') {
       due = true;
       swap();
     }

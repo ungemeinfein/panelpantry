@@ -19,7 +19,7 @@ export const SCRIPTS = [
   // pieces of screen
   'icons', 'textures', 'drawing', 'look', 'parts', 'ruler', 'haptics', 'speech', 'results', 'screens',
   // what happens on a tap
-  'keyboard', 'render', 'undo', 'actions', 'events', 'backup', 'photos', 'gallery', 'menu', 'swipe', 'stretch',
+  'keyboard', 'render', 'undo', 'actions', 'events', 'backup', 'photos', 'gallery', 'menu', 'swipe', 'stretch', 'resume',
   // last, as start.js sets everything going
   'start', 'update',
 ];

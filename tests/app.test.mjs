@@ -111,6 +111,47 @@ test('find a piece, use it, undo it', () =>
     assert.deepEqual((await stored(page)).stock, before);
   }));
 
+// leaves the app and opens it again as if that many minutes had passed
+const reopen = async (page, minutes) => {
+  await page.goto('about:blank');
+  await page.addInitScript((ms) => {
+    if (location.protocol === 'about:' || sessionStorage.reopened === String(ms)) return;
+    sessionStorage.reopened = ms;
+    localStorage.setItem('sheet-stock-seen', Date.now() - ms);
+  }, minutes * 6e4);
+  await page.goto(url);
+};
+test('opened again soon it is where it was, later it starts at home and keeps a half-entered piece', () =>
+  phone(async (page) => {
+    await page.tap('#b-start-add');
+    await page.locator('[data-a=am]').first().tap();
+    const where = await title(page);
+    await reopen(page, 3);
+    assert.equal(await title(page), where);
+    await reopen(page, 6);
+    await page.waitForSelector('#b-start-stock');
+    await page.tap('#b-start-stock'); // a look at something else does not lose it
+    assert.equal(await page.locator('#undoit').isVisible(), false);
+    await page.tap('#back');
+    await page.tap('#undoit');
+    assert.equal(await title(page), where);
+  }));
+
+test('coming back after a while closes the menu and shows the home screen', () =>
+  phone(async (page) => {
+    await page.tap('#b-start-stock');
+    await page.tap('#opts');
+    await page.evaluate(() => {
+      localStorage.setItem('sheet-stock-seen', Date.now() - 6 * 6e4);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForSelector('#b-start-stock');
+    assert.equal(await page.locator('dialog[open]').count(), 0);
+    await page.tap('#b-start-stock');
+    await page.goBack();
+    await page.waitForSelector('#b-start-stock');
+  }));
+
 test('the ruler settles on a full centimetre, a typed half centimetre stays', () =>
   phone(async (page) => {
     await page.tap('#b-start-find');

@@ -46,8 +46,8 @@ const roundSize = (o, k) => {
 }; // typed sizes are rounded to the centimetre
 const actions = {
   start(d) {
-    state.undo = null;
-    const used = new Set(state.stock.flatMap((p) => p.photos));
+    if (!state.undo?.stays || d.v === 'add') state.undo = null;
+    const used = new Set([...state.stock, ...(state.undo ? [state.undo.draft.form] : [])].flatMap((p) => p.photos));
     for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     state.job = 0;
@@ -65,11 +65,8 @@ const actions = {
   },
   home() {
     const f = state.form;
-    if (f && f.m && !(f.id && JSON.stringify(f) === JSON.stringify(pieceById(f.id))))
-      state.undo = {
-        text: 'Not saved.',
-        draft: { form: f, used: state.used, job: state.job, hist: state.hist, v: state.v, flow: state.flow },
-      };
+    const draft = unsavedPiece();
+    if (draft) state.undo = { text: 'Not saved.', draft };
     const list = f?.list;
     state.hist = list ? ['home'] : [];
     state.job = 0;

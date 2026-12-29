@@ -7,7 +7,7 @@ let undoTimer = 0,
   undoPull = null;
 function startUndoTimer() {
   const u = $('undo');
-  if (u.hidden || state.v === 'used') {
+  if (u.hidden || state.undo.stays || state.v === 'used') {
     clearTimeout(undoTimer);
     undoTimerFor = null;
     return;

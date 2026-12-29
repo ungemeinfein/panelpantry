@@ -42,6 +42,7 @@ const start = async (d) => {
   }
   addDemoPhotos();
   markSamplesOnce();
+  if (!d && awayForLong()) startAtHome();
   render();
 };
 // the same app open twice: the older window catches up when it is looked at again
