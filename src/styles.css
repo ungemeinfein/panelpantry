@@ -600,9 +600,22 @@ textarea:focus-visible {
   text-align: center;
   padding: 36px 0 44px;
 }
+.emptycard {
+  width: 280px;
+  max-width: 100%;
+  fill: none;
+  stroke: var(--rim);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-dasharray: 6 5;
+}
+.emptycard g {
+  fill: var(--hair);
+  stroke: none;
+}
 .nofit h1 {
   font-size: 34px;
-  margin: 18px 0 0;
+  margin: 22px 0 0;
 }
 .nofit p {
   margin: 6px 0 0;
