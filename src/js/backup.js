@@ -41,7 +41,9 @@ async function readBackup(file) {
       str = (x) => String(x).slice(0, 80);
     if (o.app !== 'sheet-stock' || !Array.isArray(o.stock)) throw 0;
     const pics = Object.fromEntries(
-      Object.entries(o.pics || {}).filter(([k, v]) => /^p\d+$/.test(k) && /^data:image\//.test(v)),
+      Object.entries(o.pics || {}).filter(
+        ([k, v]) => /^p\d+$/.test(k) && /^data:image\/(jpeg|png|webp|gif);base64,[\w+/=]+$/.test(v),
+      ),
     );
     d = {
       at: str(o.at || ''),

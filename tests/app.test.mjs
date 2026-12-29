@@ -1,0 +1,177 @@
+// Clicks through the built app in a real browser at phone size.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname } from 'node:path';
+import { after, before, test } from 'node:test';
+import { chromium } from 'playwright';
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png' };
+let server, browser, url;
+
+before(async () => {
+  server = createServer((req, res) => {
+    const path = req.url.split('?')[0].replace(/\/$/, '/index.html');
+    try {
+      const body = readFileSync(new URL('..' + path, import.meta.url));
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/json' }).end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise((ok) => server.listen(0, ok));
+  url = `http://localhost:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser.close();
+  server.close();
+});
+
+// a fresh phone; any error on the page fails the test, blocked scripts included
+async function phone(run, options = {}) {
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 740 },
+    hasTouch: true,
+    isMobile: true,
+    ...options,
+  });
+  const page = await context.newPage(),
+    errors = [];
+  page.setDefaultTimeout(5000);
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(url);
+  await page.waitForSelector('#b-start-stock');
+  await run(page, context);
+  assert.deepEqual(errors, []);
+  await context.close();
+}
+const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sheet-stock')));
+const title = (page) => page.locator('#view h1').first().innerText();
+const openFiles = async (page) => {
+  await page.tap('#opts');
+  await page.tap('#o-files');
+};
+const give = (page, backup) =>
+  page.setInputFiles('#restore', {
+    name: 'b.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+const backup = (more) => ({
+  app: 'sheet-stock',
+  stock: [{ m: 'MDF', t: 6, l: 100, w: 50, q: 1, loc: 'Workshop', photos: [] }],
+  mats: [{ n: 'MDF', t: [6], full: [] }],
+  locs: ['Workshop'],
+  lastLoc: 'Workshop',
+  pics: {},
+  ...more,
+});
+const addFullSheet = async (page) => {
+  await page.tap('#b-start-add');
+  await page.tap('#b-am-MDF');
+  await page.tap('#b-at-6');
+  await page.locator('[data-a=full]').first().tap();
+  await page.locator('[data-a=al]').first().tap();
+  await page.tap('#next');
+  await page.waitForSelector('#b-start-stock');
+};
+
+test('add a full sheet, and it is still there after a restart', () =>
+  phone(async (page) => {
+    const before = (await stored(page)).stock.length;
+    await addFullSheet(page);
+    await page.reload();
+    await page.waitForSelector('#b-start-stock');
+    const { stock } = await stored(page);
+    assert.equal(stock.length, before + 1);
+    assert.deepEqual([stock.at(-1).l, stock.at(-1).w], [280, 207]);
+  }));
+
+test('find a piece, use it, undo it', () =>
+  phone(async (page) => {
+    const before = (await stored(page)).stock;
+    await page.tap('#b-start-find');
+    await page.locator('[data-a=tick]').first().tap();
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.tap('#b-anysize-');
+    await page.locator('#view .piece').first().tap();
+    await page.tap('#use');
+    assert.match(await title(page), /offcuts/);
+    assert.notDeepEqual((await stored(page)).stock, before);
+    await page.tap('#undoit');
+    assert.deepEqual((await stored(page)).stock, before);
+  }));
+
+test('a cancelled backup leaves everything working', () =>
+  phone(async (page) => {
+    const before = (await stored(page)).stock.length;
+    // far more photos than localStorage can hold
+    const pics = Object.fromEntries(
+      Array.from({ length: 40 }, (_, i) => ['p' + (i + 1), 'data:image/jpeg;base64,' + 'A'.repeat(200000)]),
+    );
+    await openFiles(page);
+    await give(page, backup({ pics }));
+    await page.waitForSelector('#b-doload-');
+    assert.equal(await page.locator('#noroom').count(), 0);
+    await page.tap('#back');
+    await page.tap('#back');
+    await addFullSheet(page);
+    assert.equal(await page.locator('#noroom').count(), 0);
+    assert.equal((await stored(page)).stock.length, before + 1);
+  }));
+
+test('a loaded backup shows every piece and keeps its photos', () =>
+  phone(async (page) => {
+    const pics = { p1: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' };
+    const stock = [
+      { m: 'MDF', t: 6, l: 100, w: 50, q: 1, loc: 'Workshop', photos: ['p1'] },
+      { m: 'Cork', t: 5, l: 90, w: 40, q: 1, loc: 'Attic', photos: [] },
+    ];
+    await openFiles(page);
+    await give(page, backup({ stock, pics }));
+    await page.tap('#b-doload-');
+    await page.waitForSelector('#b-start-stock');
+    await page.reload();
+    await page.tap('#b-start-stock');
+    assert.equal(await page.locator('.rows .piece').count(), 2);
+    await page.tap('#p-1');
+    await page.waitForSelector('.gal img');
+  }));
+
+test('a hostile backup file runs nothing', () =>
+  phone(async (page) => {
+    const bad = `"><img src=x onerror="window.hacked=1"><b id="hacked">`;
+    await openFiles(page);
+    await give(
+      page,
+      backup({
+        at: bad,
+        stock: [{ m: bad, t: 6, l: 100, w: 50, q: bad, loc: bad, note: bad, photos: ['p1'], s: [bad] }],
+        mats: [{ n: bad, t: [6, bad], full: [[bad, 1]] }],
+        locs: [bad],
+        lastLoc: bad,
+        pics: { p1: 'data:image/png;base64,' + bad, __proto__: { p2: 'data:image/png,' } },
+      }),
+    );
+    await page.tap('#b-doload-');
+    await page.tap('#b-start-stock');
+    await page.tap('#p-1');
+    await page.tap('#back');
+    await page.tap('#opts');
+    await page.tap('#o-presets');
+    await page.locator('[data-a=mat]').first().tap();
+    assert.equal(await page.evaluate(() => window.hacked || document.querySelectorAll('#hacked').length), 0);
+  }));
+
+test('works without a connection', () =>
+  phone(async (page, context) => {
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await context.setOffline(true);
+    server.closeAllConnections();
+    await page.reload();
+    await page.waitForSelector('#b-start-stock');
+  }));

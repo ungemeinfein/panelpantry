@@ -1,0 +1,123 @@
+// The rules behind the screens: what fits, how sheets are cut, what a sentence means. Runs without a browser.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const files = [
+  'platform',
+  'helpers',
+  'presets',
+  'state',
+  'stock',
+  'cutting',
+  'sentence',
+  'textures',
+  'parts',
+  'backup',
+];
+const names =
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv KERF MARGIN';
+const app = new Function(
+  'document',
+  `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
+  return { ${names.split(' ').join(', ')}, use: (s) => (state = s), now: () => state };`,
+)({ getElementById: () => null });
+
+const piece = (id, m, t, l, w, q = 1, loc = 'Workshop') => ({ id, m, t, l, w, q, loc, photos: [] });
+const fresh = (stock) => app.use({ ...app.freshState(), stock });
+
+test('numbers typed with a comma or as nonsense', () => {
+  assert.equal(app.toNumber('6,5'), 6.5);
+  for (const x of ['', 'abc', '-3', '0', undefined]) assert.equal(app.toNumber(x), 0);
+  assert.equal(app.pieceCount(''), 1);
+  assert.equal(app.pieceCount('999'), 200);
+});
+
+test('what a person typed cannot become HTML', () => {
+  assert.doesNotMatch(app.esc(`<img src=x onerror="a('b')">&`), /[<>"']/);
+});
+
+test('a piece may be turned to fit, and the tighter side counts', () => {
+  const p = piece(1, 'MDF', 6, 207, 140);
+  assert.equal(app.slack(p, [200, 103]), 7);
+  assert.equal(app.slack(p, [206, 139]), 1);
+  assert.equal(app.slack(p, [208, 100]), -1);
+});
+
+test('cuts never overlap, never leave the sheet and keep room for the saw', () => {
+  for (const [L, W] of [[280, 207], [250, 125], [120, 60], [199, 102]])
+    for (const [a, b] of [[100, 50], [60, 40], [33, 21], [80, 80], [119, 59]]) {
+      const sheet = piece(1, 'MDF', 6, L, W),
+        lay = app.cutLayout(sheet, [a, b]),
+        cuts = app.cutPlaces(lay, lay.cap);
+      assert.equal(cuts.length, lay.cap);
+      for (const [x, y, l, w] of cuts) assert.ok(x + l <= L - app.MARGIN + 1e-6 && y + w <= W - app.MARGIN + 1e-6);
+      cuts.forEach(([x, y, l, w], i) =>
+        cuts.slice(i + 1).forEach(([X, Y, K, H]) => {
+          const apart = Math.max(X - (x + l), x - (X + K), Y - (y + w), y - (Y + H));
+          assert.ok(apart >= app.KERF - 1e-6, `${L}x${W}, ${a}x${b}: cuts only ${apart} cm apart`);
+        }),
+      );
+    }
+}); // prettier-ignore
+
+test('several pieces come from as few sheets as possible, and what is missing is said', () => {
+  const pool = [piece(1, 'MDF', 6, 280, 207), piece(2, 'MDF', 6, 120, 60, 3)];
+  const few = app.planCuts(pool, [100, 50], 1);
+  assert.equal(few.cuts[0].p.id, 2, 'one piece comes from the smallest sheet');
+  const many = app.planCuts(pool, [100, 50], 500);
+  assert.ok(many.missing > 0);
+  assert.equal(many.cuts.reduce((n, c) => n + c.n * c.times, 0) + many.missing, 500);
+});
+
+test('an odd thickness joins the presets only the second time', () => {
+  fresh([]);
+  const p = piece(1, 'MDF', 17.5, 100, 50);
+  app.learnPresets(p, true);
+  assert.ok(!app.materialByName('MDF').t.includes(17.5));
+  app.learnPresets(p, true);
+  assert.ok(app.materialByName('MDF').t.includes(17.5));
+});
+
+test('a piece in an unknown material and location brings both along', () => {
+  fresh([]);
+  app.learnPresets(piece(1, 'Cork', 5, 100, 50, 1, 'Attic'));
+  assert.deepEqual(app.materialByName('Cork').t, [5]);
+  assert.ok(app.now().locs.includes('Attic'));
+});
+
+test('similar pieces leave out the piece itself and anything far off', () => {
+  const p = piece(1, 'MDF', 6, 200, 100);
+  fresh([p, piece(2, 'MDF', 6, 195, 100), piece(3, 'OSB', 22, 20, 10)]);
+  assert.deepEqual(app.similarPieces(p).map((x) => x.id), [2]);
+}); // prettier-ignore
+
+test('the table for Excel: decimal commas, quotes, and no formulas', () => {
+  fresh([{ ...piece(1, 'Birch ply', 6.5, 125, 60), note: '=1+1; "x"' }]);
+  const row = app.stockCsv().split('\r\n')[1];
+  assert.match(row, /^Birch ply;6,5;125;60;1;/);
+  assert.match(row, /"'=1\+1; ""x"""$/);
+});
+
+const short = { 'Birch ply': 'B', MDF: 'M', Chipboard: 'C', 'White chipboard': 'W', OSB: 'O', 'Spruce 3-ply': 'S', 'Oak panel': 'K' }; // prettier-ignore
+const mats = app.startMaterials();
+const thick = (ms) => [...new Set(mats.filter((m) => app.allows(ms, m.n)).flatMap((m) => m.t))].sort((a, b) => a - b);
+// materials | thicknesses | size | quantity | ? when something was left open
+const brief = (r) =>
+  [r.m.map((x) => short[x]).join(''), r.t.join('/'), r.l + (r.w ? 'x' + r.w : ''), r.q > 1 ? 'q' + r.q : '', r.open.length ? '?' : ''].join('|'); // prettier-ignore
+
+test('sentences: every line of sentences.txt', () => {
+  const wrong = read('./sentences.txt')
+    .split('\n')
+    .filter((line) => line.includes(' => '))
+    .map((line) => line.split(' => '))
+    .map(([said, want]) => [said, want.trim(), brief(app.readSentence(said, mats, thick))])
+    .filter(([, want, got]) => want !== got);
+  assert.deepEqual(wrong, []);
+});
+
+test('sentences: words that are also names inside JavaScript mean nothing', () => {
+  for (const word of ['constructor', 'valueOf', '__proto__', 'hasOwnProperty'])
+    assert.equal(brief(app.readSentence(`12 mil ply ${word} 2 by 1 metre`, mats, thick)), 'B|12|200x100||', word);
+});
