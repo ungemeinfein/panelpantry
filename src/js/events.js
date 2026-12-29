@@ -2,7 +2,7 @@
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]');
-  if (sortMenuOpen && !e.target.closest('.menu,#sort,#head')) {
+  if (sortMenuOpen && !e.target.closest('.menu,#sort,#flip,#head')) {
     sortMenuOpen = 0;
     return render();
   } // a tap anywhere else only closes the sort menu

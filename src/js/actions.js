@@ -242,13 +242,16 @@ const actions = {
   },
   by(d) {
     sortMenuOpen = 0;
-    if (state.by === d.v) state.rev = !state.rev;
-    else {
-      state.by = d.v;
-      state.rev = false;
-    }
+    if (state.by !== d.v) state.rev = false;
+    state.by = d.v;
     render();
     $('sort')?.focus({ preventScroll: true });
+  },
+  flip() {
+    sortMenuOpen = 0;
+    state.rev = !state.rev;
+    render();
+    $('flip')?.focus({ preventScroll: true });
   },
   bump(d) {
     const [o, k] = fieldAt(d.k);

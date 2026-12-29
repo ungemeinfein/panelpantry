@@ -105,6 +105,23 @@ test('find a piece, use it, undo it', () =>
     assert.deepEqual((await stored(page)).stock, before);
   }));
 
+test('my stock: one button picks what to sort by, the other turns the order around', () =>
+  phone(async (page) => {
+    await page.tap('#b-start-stock');
+    await page.tap('#sort');
+    await page.tap('#by-t');
+    const { stock } = await stored(page),
+      thickest = Math.max(...stock.map((p) => p.t)),
+      thinnest = Math.min(...stock.map((p) => p.t)),
+      first = () => page.locator('.rows .piece').first().innerText();
+    assert.match(await first(), new RegExp(`\\b${thickest}\\smm`));
+    await page.tap('#flip');
+    assert.match(await first(), new RegExp(`\\b${thinnest}\\smm`));
+    await page.tap('#sort');
+    await page.tap('#by-t');
+    assert.match(await first(), new RegExp(`\\b${thinnest}\\smm`), 'the same choice again changes nothing');
+  }));
+
 test('a dot on the menu icon asks for a backup, until there is one', () =>
   phone(async (page) => {
     for (let i = 0; i < 4; i++) await addFullSheet(page);
