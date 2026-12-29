@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Panel Pantry">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#2A0606">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rq0hRp1kPv+SR8f2otTpz2FX404zOsoolcPGEOgc+Bg=' 'sha256-SgFtNfUQZImih7+Xw4cXahwU07fw1oqW6r5K4e249JY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-U4oonHdEaHM4YoxJ2EFIWmsRpyr6NcCb+xS5RAH1WQc=' 'sha256-dsY+MUIPbgAMiqRFzd8oMYrsf7cYAf7lHEAQ34kG+eM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <style>
 /* ---- Restyle here: every colour, font, corner and size in the app comes from this block ---- */
@@ -114,7 +114,7 @@ input::placeholder{color:var(--soft)}
 .what{display:block;font-size:19px;font-weight:600;margin-top:3px}
 /* My stock: one card per group, a thin line between pieces */
 .rows{border-radius:var(--radius);background:var(--card);border:1px solid var(--rim);box-shadow:var(--lift);overflow:hidden}
-.rows li+li{border-top:1px solid var(--hair)}
+.alike{display:grid;gap:12px;margin-top:12px}.rows li+li{border-top:1px solid var(--hair)}
 .rows .piece{border:0;border-radius:0;box-shadow:none;min-height:104px;padding:14px 14px 14px 18px}.rows .piece:active{transform:none}.rows .piece b{font-size:25px}
 .pic{position:relative;display:block}.amount{display:inline-block;background:var(--accent);color:var(--on-accent);border-radius:99px;font-size:16px;font-weight:700;line-height:1;padding:6px 10px}
 .pic .amount{position:absolute;right:-4px;top:-6px;box-shadow:0 0 0 3px var(--card)}
@@ -436,6 +436,11 @@ let menu=0;
 const arrow=()=>icon(SORT[S.by][1]*(S.rev?-1:1)>0?'up':'down');
 const facts=(p,mat,loc,n)=>`<b>${big2(p)}</b>${mat?`<span class="what">${esc(mat)}</span>`:''}${loc||n&&p.q>1?`<span class="facts">${loc?fact('place',esc(p.loc)):''}${n?amount(p):''}</span>`:''}${remark(p)}`;
 const row=(p,n,note,head)=>`<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"><span>${facts(p,head==='size'?(S.by==='m'?p.t+' mm':name(p).replace(/ mm$/,'\u00a0mm')):'',!(head==='size'&&S.by==='loc'))}${note?`<span class="tag">${note}</span>`:''}</span><span class="pic">${mini(p)}${amount(p)}</span></button></li>`;
+// up to three pieces much like this one: thickness counts most, then size, then material; the same location only decides between equals
+const similar=p=>{const L=x=>Math.max(x.l,x.w),W=x=>Math.min(x.l,x.w),off=(a,b)=>Math.abs(a-b)/Math.max(a,b);
+ return S.stock.filter(x=>x.id!==p.id).map(x=>{const t=Math.abs(x.t-p.t),d=Math.max(off(L(x),L(p)),off(W(x),W(p))),m=x.m===p.m?0:1,o=x.loc===p.loc?0:1;return{x,k:[t>.5?t<=3?1:9:0,d<=.15?0:d<=.4?1:t<=.5&&!m?2:9,m,o,d]}})
+ .filter(a=>!a.k.includes(9)).sort((a,b)=>{const i=a.k.findIndex((v,j)=>v!==b.k[j]);return i<0?0:a.k[i]-b.k[i]}).slice(0,3).map(a=>a.x)};
+const alike=p=>{const a=similar(p);return a.length?`<section class="alike"><h2>Similar pieces</h2><ul class="rows">${a.map(x=>`<li><button class="piece" id="p-${x.id}" data-a="open" data-v="${x.id}"><span>${facts(x,name(x).replace(/ mm$/,'\u00a0mm'),1)}</span><span class="pic">${mini(x)}${amount(x)}</span></button></li>`).join('')}</ul></section>`:''};
 // one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
 const card=(p,n,count,tag,extra)=>{const a=pics(p),k=a.length+1;return`<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${facts(p,S.find.m.length===1?S.find.t.length===1?'':p.t+' mm':name(p),1,1)}${tag||extra?`<span>${tag?`<span class="tag${/^Cut/.test(tag)?' red':''}">${tag}</span>`:''}${extra?`<span class="extra">${extra}</span>`:''}</span>`:''}</button>${a.length?`<div class="swipe">${box(p,n,count)}${a.map((d,i)=>`<img src="${esc(d)}" alt="Photo ${i+1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`:box(p,n,count)}</div></li>`};
 // round sizes to tap under the ruler; taken out as too busy. To bring them back: [50,100,150,200,250,280]
@@ -520,7 +525,7 @@ results(){return{h:found(4)+results()}},
 piece(){const p=by(S.id),n=need(),c=S.cut;return{h:`<div><h1 class="dim">${big2(p)}</h1><p class="mat">${esc(name(p))}</p><p class="facts">${fact('place',esc(p.loc))}${amount(p)}${grainy(p.m)?fact('grain',`Grain along ${grainOf(p)} cm`):''}</p></div>
 ${gallery(pics(p),box(p,c?n:0,c,1)+(c?`<p class="cutkey">Cut ${c===1?'1 piece':c+' pieces'}, ${n[0]} × ${n[1]} cm</p>`:''))}
 ${noteField('piece.note',p.note,'Note')}
-${btn('edit','','Change something','quiet')}`,b:`<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`}},
+${btn('edit','','Change something','quiet')}${alike(p)}`,b:`<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`}},
 used(){const p=S.used,k=(p.kept||[]).map(by).filter(Boolean);return{h:`<div><h1>${k.length?'Any more offcuts?':'Any offcuts?'}</h1>${k.length?`<p style="margin-top:8px">Added: ${k.map(x=>nb(dims(x))+(x.q>1?` (${x.q} pieces)`:'')).join(', ')}</p>`:p.q>1?`<p style="margin-top:8px">${p.q-1} still there</p>`:''}</div><div class="big">${btn('left','',k.length?'Add another offcut':'Yes, add an offcut')}${btn('finish','',k.length?'Done':'No, all used')}</div>`,nobar:1}},
 a_mat(){const f=S.form;return{h:`<h1>Specify material</h1><div class="col2">${mats().map(m=>btn('am',m,nb(m),f.m===m?'on':'')).join('')}</div><div class="links">${btn('anew','a_matnew','+ New material','link')}${btn('go','presets','Rename or remove','link')}</div>`}},
 a_matnew(){return{h:`<h1>New material</h1>${text('form.m',S.form.m,'New material')}`,b:next()}},
@@ -675,11 +680,11 @@ const A={
   const list=f?.list;S.hist=list?['home']:[];S.job=0;S.form=S.used=null;go(list?'stock':'home',1)},
  back(){if(menu){menu=0;return render()}
   const f=S.form;for(const o of[f,S.find])if(o?.fix&&o.old&&S.hist.at(-1)===(o.fix.v||'a_done')&&S.hist.length===(o.fix.hist?.length??-2)+1){Object.assign(o,JSON.parse(o.old));o.fix=0}
-  S.v=S.hist.pop()||'home';S.err='';if(![S.v,...S.hist].some(v=>v.startsWith('a_')))S.form=null;render()},
+  const was=S.v;S.v=S.hist.pop()||'home';if(was==='piece'&&S.v==='piece'){const x=S.trail?.pop();if(x){[S.id,S.cut]=x;shown='next'}}S.err='';if(![S.v,...S.hist].some(v=>v.startsWith('a_')))S.form=null;render()},
  go(d){S.add={};go(d.v)},notes(){document.body.classList.toggle('shownotes')},
  tick(d){const[o,k]=get(d.k),v=S.v.endsWith('_thick')?+d.v:d.v;o[k]=o[k].includes(v)?o[k].filter(x=>x!==v):[...o[k],v];render()},fq(d){S.find.q=+d.v;S.find.got=0;done()},more10(){S.find.q=12;go('f_many')},anywidth(){S.find.w='';S.find.q=1;done()},anysize(){S.find.l=S.find.w='';S.find.q=1;done()},
  spick(d){S.sf.pick=[...S.sf[d.v]];go(d.v==='m'?'s_mat':'s_thick')},slen(){S.sf.tmp=S.sf.l;go('s_long')},sany(){S.sf.l='';A.back()},sall(){S.sf=nav().sf;render()},
- open(d){S.id=+d.v;S.cut=+d.n||0;go('piece')},
+ open(d){if(S.v==='piece'){(S.trail??=[]).push([S.id,S.cut]);S.hist.push('piece');shown='next'}else S.trail=[];S.id=+d.v;S.cut=+d.n||0;go('piece')},
  // several pieces are one job: after each sheet, go back to what is still needed
  // added straight from the list: back to the list, at the new piece
  addhere(){S.undo=null;S.form={id:0,m:'',t:0,l:'',w:'',q:1,loc:'',photos:[],list:1};go('a_mat')},
@@ -869,6 +874,6 @@ start();
 </script><script>if('serviceWorker'in navigator){const w=navigator.serviceWorker;let due=0;
 // a new version starts by itself: looked for whenever the app comes back into view, and never while someone is typing or looking at a photo full screen
 const swap=()=>{if(due&&!document.activeElement?.matches('input,textarea')&&!document.querySelector('dialog[open]'))location.reload()};
-w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-16bf87fc'){due=1;swap()}});
+w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-33b9258c'){due=1;swap()}});
 w.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden){swap();r.update().catch(()=>{})}}))}
 navigator.storage?.persist?.()</script></body></html>
