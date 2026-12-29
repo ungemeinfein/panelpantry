@@ -1083,14 +1083,14 @@ textarea {
 .typing #done ~ #use {
   display: none;
 }
-.typing #b-skip-,
-.hearing #b-skip- {
+.typing #bar .link,
+.hearing #bar .link {
   display: none;
 }
-#bar:has(#b-skip-) {
+#bar:has(.link) {
   padding-top: 4px;
 }
-#b-skip- {
+#phone #bar .link {
   justify-self: center;
   min-width: 60%;
   margin-bottom: 4px;

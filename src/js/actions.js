@@ -118,11 +118,14 @@ const actions = {
     o[k] = o[k].includes(v) ? o[k].filter((x) => x !== v) : [...o[k], v];
     render();
   },
-  // "Doesn't matter": without a length there is no point in asking for the width or how many
+  // "Clear selection": stays on the question
+  unpick() {
+    state.find[state.v === 'f_mat' ? 'm' : 't'] = [];
+    render();
+  },
+  // "Doesn't matter", offered while nothing is picked: without a length there is no point in asking for the width or how many
   skip() {
     const f = state.find;
-    if (state.v === 'f_mat') f.m = [];
-    if (state.v === 'f_thick') f.t = [];
     if (!/_(len|wid)$/.test(state.v)) return actions.next();
     if (state.v === 'f_len') f.l = '';
     f.w = '';

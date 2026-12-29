@@ -93,7 +93,13 @@ test('find a piece, use it, undo it', () =>
   phone(async (page) => {
     const before = (await stored(page)).stock;
     await page.tap('#b-start-find');
-    await page.locator('[data-a=tick]').first().tap();
+    const pick = page.locator('[data-a=tick]').first();
+    await pick.tap();
+    assert.equal(await page.locator('#b-skip-').count(), 0, 'a choice that matters cannot also not matter');
+    await page.tap('#b-unpick-');
+    assert.equal(await page.locator('[data-a=tick].on').count(), 0);
+    assert.equal(await page.locator('#b-skip-').count(), 1);
+    await pick.tap();
     await page.tap('#next');
     await page.tap('#b-skip-');
     await page.tap('#b-skip-');

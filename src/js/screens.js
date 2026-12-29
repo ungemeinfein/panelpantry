@@ -38,14 +38,14 @@ const screens = {
     const f = state.find;
     return {
       h: `${searchPills(2)}<h1>Specify length</h1>${sizeInput('find.l', f.l)}`,
-      b: nextOrSkip(1),
+      b: nextOrSkip(),
     };
   },
   f_wid() {
     const f = state.find;
     return {
       h: `${searchPillsLong()}<h1>Specify width</h1>${sizeInput('find.w', f.w)}`,
-      b: nextOrSkip(1),
+      b: nextOrSkip(),
     };
   },
   f_qty() {

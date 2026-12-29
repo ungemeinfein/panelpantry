@@ -139,8 +139,12 @@ const tickButtons = (path, all, on, label, has = all) =>
 const SOON = '<span class="badge">Soon</span>';
 const nextButton = (t = 'Next', on = 1) =>
   `<button class="main" id="next" data-a="next"${on ? '' : ' disabled'}>${t}</button>`;
-// the bottom of every question in Find: Next once there is an answer, and above it a quiet way past the question
-const nextOrSkip = (answered) => actionButton('skip', '', "Doesn't matter", 'link') + nextButton('Next', answered);
+// the bottom of every question in Find: Next once there is an answer, and above it a quiet way past the question.
+// Something picked and "Doesn't matter" contradict each other, so then it clears the choice instead. The ruler always has a value and passes nothing.
+const nextOrSkip = (picked) =>
+  (picked
+    ? actionButton('unpick', '', 'Clear selection', 'link')
+    : actionButton('skip', '', "Doesn't matter", 'link')) + nextButton('Next', picked !== 0);
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 const pieceCount = (v) => Math.min(200, Math.max(1, Math.round(toNumber(v))));
