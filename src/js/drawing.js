@@ -199,7 +199,7 @@ function paintBox(cv) {
     // only the blurred shadow is wanted, so what casts it is drawn far outside
     const FAR = 4000;
     g.shadowColor = look.getPropertyValue('--cast');
-    g.shadowBlur = (0.02 * U + 0.1 * Math.min(L, W)) * k * d; // sharper for thin strips, or nothing is left of it
+    g.shadowBlur = (0.025 * U + 0.3 * Math.min(L, W)) * k * d; // sharper for thin strips, or nothing is left of it
     g.shadowOffsetX = (FAR + 0.03 * u) * d;
     g.shadowOffsetY = 0;
     g.fillStyle = '#000';

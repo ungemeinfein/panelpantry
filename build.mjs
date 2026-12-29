@@ -27,19 +27,18 @@ export const SCRIPTS = [
 const hash = (text, how, as) => createHash(how).update(text).digest(as);
 
 export function build({ overlay, out = root } = {}) {
-  const read = (path) => {
+  const read = (path, as = 'utf8') => {
     const own = overlay && join(overlay, path);
-    return readFileSync(own && existsSync(own) ? own : join(root, 'src', path), 'utf8');
+    return readFileSync(own && existsSync(own) ? own : join(root, 'src', path), as);
   };
   const forgotten = readdirSync(join(root, 'src/js')).filter((f) => !SCRIPTS.includes(f.replace(/\.js$/, '')));
   if (forgotten.length) throw new Error(`Not in the list of scripts: ${forgotten}`);
 
   const code = SCRIPTS.map((name) => `/* ==== ${name}.js ==== */\n${read(`js/${name}.js`)}`).join('\n');
   let script = `(() => {\n'use strict';\n${code}})();\n`;
-  const photo = readFileSync(join(root, 'src/home.jpg'), 'base64');
-  const styles =
-    read('styles.css').replace("'home.jpg'", `'data:image/jpeg;base64,${photo}'`) +
-    (overlay && existsSync(join(overlay, 'extra.css')) ? read('extra.css') : '');
+  const styles = (
+    read('styles.css') + (overlay && existsSync(join(overlay, 'extra.css')) ? read('extra.css') : '')
+  ).replace(/url\('([\w-]+\.jpg)'\)/g, (_, photo) => `url('data:image/jpeg;base64,${read(photo, 'base64')}')`);
   const extra = overlay && existsSync(join(overlay, 'extra.html')) ? read('extra.html') : '';
   const page = read('index.html');
   const worker = read('sw.js');

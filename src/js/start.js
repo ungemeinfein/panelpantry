@@ -2,8 +2,10 @@
 
 try {
   setLook(localStorage.getItem(STORAGE_KEY + '-look') || '');
+  setHomePhoto(localStorage.getItem(STORAGE_KEY + '-photo'));
 } catch {
   setLook('');
+  setHomePhoto('');
 }
 const start = async (d) => {
   let o = d && d.stock ? d : null,

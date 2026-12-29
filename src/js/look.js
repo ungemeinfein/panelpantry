@@ -17,3 +17,15 @@ const setLook = (k) => {
   } catch {}
   document.querySelectorAll('canvas.box').forEach((c) => c.closest('.hid') || paintBox(c));
 };
+// the same for the photo on the home screen; each has a file and, but for the standard one, a rule in styles.css
+const HOME_PHOTOS = [
+  ['', 'My workshop'],
+  ['placeholder', 'Placeholder photo'],
+];
+const setHomePhoto = (k) => {
+  const [key] = HOME_PHOTOS.find((x) => x[0] === k) || HOME_PHOTOS[0];
+  document.documentElement.dataset.photo = key;
+  try {
+    localStorage.setItem(STORAGE_KEY + '-photo', key);
+  } catch {}
+};

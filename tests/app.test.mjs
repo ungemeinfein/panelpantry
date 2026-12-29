@@ -495,6 +495,20 @@ test('speaking shows what is going on at every moment and searches by itself', (
     await page.waitForSelector('.heard');
   }));
 
+test('the home photo can be switched in the menu, and stays that way', () =>
+  phone(async (page) => {
+    const photo = () =>
+      page.evaluate(() => getComputedStyle(document.querySelector('.athome'), '::before').backgroundImage);
+    const workshop = await photo();
+    await page.locator('[data-a=opts]').first().tap();
+    await page.tap('#o-homephotos');
+    await page.tap('#h-placeholder');
+    const placeholder = await photo();
+    assert.notEqual(placeholder, workshop);
+    await page.reload();
+    assert.equal(await photo(), placeholder);
+  }));
+
 test('pulling past the end stretches every screen and lets go again', () =>
   phone(async (page) => {
     const cdp = await page.context().newCDPSession(page);

@@ -215,7 +215,7 @@ const actions = {
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('homephotos', 'camera', 'Home photo')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
@@ -236,8 +236,14 @@ const actions = {
     d.innerHTML = `<div><h2 class="vh">Colour scheme</h2><ul class="looks">${LOOKS.map(([k, t, c]) => `<li><button data-a="setlook" data-v="${k}" id="l-${k || 'standard'}" aria-pressed="${k === now}"><i style="background:${c}"></i><span>${t}</span>${k === now ? icon('tick') : ''}</button></li>`).join('')}</ul><button class="vh" data-a="shutsheet">Close</button></div>`;
     $('l-' + (now || 'standard')).focus({ preventScroll: true });
   },
+  homephotos() {
+    const now = document.documentElement.dataset.photo;
+    $('sheet').innerHTML =
+      `<div><h2 class="vh">Home photo</h2><ul class="looks">${HOME_PHOTOS.map(([k, t]) => `<li><button data-a="sethomephoto" data-v="${k}" id="h-${k || 'standard'}" aria-pressed="${k === now}"><span>${t}</span>${k === now ? icon('tick') : ''}</button></li>`).join('')}</ul><button class="vh" data-a="shutsheet">Close</button></div>`;
+    $('h-' + (now || 'standard')).focus({ preventScroll: true });
+  },
   pickopt(d) {
-    if (d.v === 'looks') return actions.looks();
+    if (d.v === 'looks' || d.v === 'homephotos') return actions[d.v]();
     if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
     $('sheet').close();
     screens[d.v] ? go(d.v) : actions[d.v]();
@@ -246,6 +252,10 @@ const actions = {
   setlook(d) {
     setLook(d.v);
     actions.looks();
+  },
+  sethomephoto(d) {
+    setHomePhoto(d.v);
+    actions.homephotos();
   },
   menu() {
     sortMenuOpen = !sortMenuOpen;
