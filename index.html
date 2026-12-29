@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Panel Pantry">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#211716">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Sa/u/3RAyYwmoyvmgqr6JWA0G/s5YT4G6+60lYD+fSA=' 'sha256-2h+O121a3A9+H/cVHle88X7TEVzNwGvSpxBUyzh1keQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PRsvNgKca7Ku0KfaPw1DL4j4k9LCfr72FlMsS90XCGw=' 'sha256-E3XT/oAknTjTBlwrQv417ajsZgSH2BNwNJmqISktciw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <style>
 /* ---- Restyle here: every colour, font, corner and size in the app comes from this block ---- */
@@ -55,7 +55,7 @@ h2{font:var(--title-weight) 21px/1.25 var(--font-title);letter-spacing:-.01em}
 body{font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
 button,input{font:inherit;color:inherit;touch-action:manipulation}
 button{min-height:var(--tap);cursor:pointer;border:1px solid var(--rim);border-radius:var(--radius);background:var(--card);box-shadow:var(--lift);padding:10px 14px;font-weight:600;line-height:1.2;transition:transform .12s,background .12s}
-button:active{background:var(--fill);transform:scale(.98)}
+button:active{background:var(--fill);transform:scale(.96)}button:active:not(#head *,#sheet *,.rows *,.check *,.link){box-shadow:0 0 0 3px var(--accent)}.main:active{filter:brightness(.82)}
 .quiet{background:var(--fill);border-color:transparent;box-shadow:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 @media(prefers-contrast:more){:root{--rim:var(--ink);--hair:var(--line);--soft:var(--ink)}}
@@ -1022,8 +1022,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');
  A[b.dataset.a](b.dataset)});
 document.addEventListener('input',e=>{const p=e.target.dataset.in;if(!p)return;const[o,k]=get(p);o[k]=e.target.value;if(p==='piece.note')o.ed=Date.now();syncTape();save()});
 document.addEventListener('scroll',e=>{const t=e.target;if(t.id!=='tape'||Math.abs(t.scrollLeft-t.at)<1)return;t.at=-9;
- const[o,k]=get(t.dataset.k),v=String(Math.max(1,Math.round(t.scrollLeft/CM)));if(o[k]===v)return;o[k]=v;$('n-'+t.dataset.k).value=v;live();
+ const[o,k]=get(t.dataset.k),v=String(Math.max(1,Math.round(t.scrollLeft/CM)));if(o[k]===v)return;o[k]=v;notch(+v);$('n-'+t.dataset.k).value=v;live();
  document.querySelectorAll('[data-a=put]').forEach(b=>b.className=b.dataset.v===v?'on':'');save()},true);
+// Feeling it. Android: a short tick for every tap, and on the ruler for every centimetre, a stronger one every ten. A fast pull skips some instead of buzzing.
+const buzz=ms=>{try{navigator.vibrate?.(ms)}catch{}};
+let felt=0,notch0=0;
+const notch=v=>{const n=Date.now(),ten=Math.floor(v/10)!==Math.floor(notch0/10)&&Math.abs(v-notch0)<10||v%10===0;notch0=v;if(!ten&&n-felt<45)return;felt=n;buzz(ten?22:10)};
+document.addEventListener('click',e=>{if(e.target.closest('button,.pick'))buzz(14)},true);
+// iPhones don't let web apps do this, there the pressed look has to do.
+document.addEventListener('touchstart',()=>{},{passive:true}); // without this, Safari doesn't show a button as pressed
 // touch drags the tape natively; a mouse needs help
 document.addEventListener('pointerdown',e=>{const t=e.target.closest?.('#tape');if(!t||e.pointerType!=='mouse')return;e.preventDefault();const x=e.clientX,l=t.scrollLeft,mv=m=>t.scrollLeft=l+x-m.clientX;addEventListener('pointermove',mv);addEventListener('pointerup',()=>removeEventListener('pointermove',mv),{once:true})});
 document.addEventListener('keydown',e=>{const d=e.target.dataset;if(e.key==='Escape')document.body.classList.remove('shownotes');if(e.key==='Enter'&&d?.go){e.preventDefault();A[d.go]()}else if(e.key==='Enter'&&d?.re)e.target.blur()});
@@ -1102,6 +1109,6 @@ start();
 </script><script>if('serviceWorker'in navigator){const w=navigator.serviceWorker;let due=0;
 // a new version starts by itself: looked for whenever the app comes back into view, and never while someone is typing or looking at a photo full screen
 const swap=()=>{if(due&&!document.activeElement?.matches('input,textarea')&&!document.querySelector('dialog[open]'))location.reload()};
-w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-a56682d1'){due=1;swap()}});
+w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-8a9923e5'){due=1;swap()}});
 w.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden){swap();r.update().catch(()=>{})}}))}
 navigator.storage?.persist?.()</script></body></html>
