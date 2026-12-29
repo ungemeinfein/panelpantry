@@ -164,10 +164,11 @@ function paintBox(cv) {
   const U = Math.max(L, W),
     Tu = (T / U) * 100,
     faces = [
+      // the last value: seen from behind, so the picture runs the other way
       ['top', [at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)], 1, (L / U) * 100, (W / U) * 100],
       ['long', side(0, 0, L, 0), 0.88, (L / U) * 100, Tu],
-      ['end', side(0, W, 0, 0), 0.76, (W / U) * 100, Tu],
-      ['long', side(L, W, 0, W), 0.88, (L / U) * 100, Tu],
+      ['end', side(0, W, 0, 0), 0.76, (W / U) * 100, Tu, !turn],
+      ['long', side(L, W, 0, W), 0.88, (L / U) * 100, Tu, turn],
       ['end', side(L, 0, L, W), 0.76, (W / U) * 100, Tu],
     ].filter((f) => seen(f[1]));
   g.save();
@@ -187,11 +188,14 @@ function paintBox(cv) {
     gl.viewport(0, c.height - ph2, pw, ph2);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    for (const [f0, q, s, w0, h0] of faces) {
+    for (const [f0, q, s, w0, h0, back] of faces) {
       const top = f0 === 'top',
         f = turn && !top ? (f0 === 'long' ? 'end' : 'long') : f0,
         [tw, th] = turn && top ? [h0, w0] : [w0, h0],
-        uv =
+        tex = paintTexture(p.m, p.t, f, tw, th),
+        [su, sv] = [tw / tex.w, tex.top ? th / tex.h : 1], // the share of the picture this face shows
+        // the first board lies at the front, or at the left when the grain runs across
+        uv = (
           turn && top
             ? [
                 [0, 0],
@@ -199,18 +203,33 @@ function paintBox(cv) {
                 [1, 1],
                 [1, 0],
               ]
-            : [
-                [0, 0],
-                [1, 0],
-                [1, 1],
-                [0, 1],
-              ],
+            : top
+              ? [
+                  [0, 1],
+                  [1, 1],
+                  [1, 0],
+                  [0, 0],
+                ]
+              : back
+                ? [
+                    [1, 0],
+                    [0, 0],
+                    [0, 1],
+                    [1, 1],
+                  ]
+                : [
+                    [0, 0],
+                    [1, 0],
+                    [1, 1],
+                    [0, 1],
+                  ]
+        ).map(([u, v]) => [u * su, v * sv]),
         o = [];
       for (const i of [0, 1, 3, 2]) {
         const [x, y, z] = q[i];
         o.push(((x * 2) / w - 1) * z, (1 - (y * 2) / h) * z, 0, z, ...uv[i]);
       }
-      useTexture(paintTexture(p.m, p.t, f, tw, th));
+      useTexture(tex);
       gl.uniform1f(webgl.k, s);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.STREAM_DRAW);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -510,3 +529,12 @@ const paintLive = () => {
   if (c && !c.closest('.hid')) paintBox(c);
 };
 const miniDrawing = (p) => `<canvas class="box mini" data-mini="1" data-p="${p.id}" aria-hidden="true"></canvas>`;
+// Paints the surfaces of everything in stock ahead of time, one per pause, so no list has to wait for them
+function paintAhead() {
+  const p = state.stock.find((p) => !paintAhead.done.has(p.m));
+  if (!p) return;
+  paintAhead.done.add(p.m);
+  paintTexture(p.m, p.t, 'top', 100, 100);
+  setTimeout(paintAhead, 120);
+}
+paintAhead.done = new Set();

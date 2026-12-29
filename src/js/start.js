@@ -89,3 +89,4 @@ if (HOSTED)
     if (state && state.v !== 'home') actions.back();
   });
 boot();
+setTimeout(paintAhead, 800);
