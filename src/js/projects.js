@@ -1,7 +1,8 @@
 // Projects: the parts one build needs, which sheets they are cut from, and what has to be bought.
 //
 //   state.projects  id, name, client, date as 2026-12-31 (the day it was created, until someone changes it), pic = key of its picture in
-//                   state.pics, due = promised delivery, a day or empty, done 1 = finished and in the archive, parts, plan,
+//                   state.pics, due = promised delivery, a day or empty, on 1 = in progress, 0 = planning, done 1 = done and in the archive,
+//                   s = still a sample, see presets.js, parts, plan,
 //                   used = what was taken from the stock for it, skip = ids of pieces he doesn't want to use for it
 //                   loose 1 = no project at all: it only holds what is on the shopping list for nothing in particular
 //   a part          id, name, m, t, l, w, q as for pieces, l the longer side; cut = how many are cut from stock, got = how many
@@ -19,7 +20,9 @@ const isDay = (x) => /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x))
 const dayText = (day) =>
   new Date(day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const newestFirst = (list) => [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-const activeProjects = () => newestFirst(state.projects.filter((pr) => !pr.done && !pr.loose)),
+// those in progress first
+const activeProjects = () =>
+    newestFirst(state.projects.filter((pr) => !pr.done && !pr.loose)).sort((a, b) => b.on - a.on),
   archivedProjects = () => newestFirst(state.projects.filter((pr) => pr.done));
 // projects from earlier versions had less, at first only a name
 function completeProjects() {
@@ -27,6 +30,7 @@ function completeProjects() {
     pr.client ??= '';
     pr.pic ??= '';
     pr.done ??= 0;
+    pr.on ??= 0;
     pr.due ??= '';
     pr.used ??= [];
     pr.date ??= dayOf();
@@ -347,7 +351,9 @@ function readProjects(list, ids, pics) {
       client: text(pr.client),
       date: isDay(pr.date) ? pr.date : dayOf(),
       pic: typeof pr.pic === 'string' && Object.hasOwn(pics, pr.pic) ? pr.pic : '',
+      on: pr.on ? 1 : 0,
       done: pr.done ? 1 : 0,
+      ...(typeof pr.s === 'string' && { s: pr.s.slice(0, 4000) }),
       ...(pr.loose && { loose: 1 }),
       due: isDay(pr.due) ? pr.due : '',
       used: (Array.isArray(pr.used) ? pr.used : [])

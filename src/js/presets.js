@@ -64,5 +64,22 @@ const samplePieces = () => {
   return a;
 };
 const isSample = (p) => !!p.s && p.s[0] === (p.note || '');
+// Sample projects: a title and a few made-up parts, [name, material, thickness, length, width, pieces]
+const sampleProjects = () =>
+  [
+    ['Murphy bed wall', 1, ['Side panel', 'Birch ply', 18, 2200, 400, 2], ['Shelf', 'Birch ply', 18, 860, 380, 4], ['Bed front', 'Birch ply', 18, 2050, 700, 2], ['Back panel', 'MDF', 6, 1100, 900, 2]], // prettier-ignore
+    ['Exhibition stands', 0, ['Plinth side', 'MDF', 19, 900, 400, 8], ['Plinth top', 'MDF', 19, 400, 400, 2], ['Sign', 'MDF', 12, 1200, 300, 3]], // prettier-ignore
+    ['Oak kitchen cupboard', 0, ['Door', 'Oak panel', 19, 720, 450, 2], ['Worktop', 'Oak panel', 27, 1000, 600, 1], ['Side', 'White chipboard', 19, 720, 560, 2], ['Shelf', 'White chipboard', 19, 860, 520, 2]], // prettier-ignore
+    ['Startup bits and pieces', 1, ['Desk top', 'Birch ply', 18, 1200, 700, 1], ['Monitor stand', 'Birch ply', 12, 600, 250, 4], ['Shelf', 'Spruce 3-ply', 19, 800, 300, 3]], // prettier-ignore
+  ].map(([name, on, ...parts]) => ({
+    name,
+    on,
+    parts: parts.map(([name, m, t, l, w, q], i) => ({ id: i + 1, name, m, t, l, w, q, cut: 0, got: 0, buy: 0 })),
+  }));
+// They carry s, what they looked like. With other details or parts, or once own pieces went into it, a project counts as their own.
+const projectLook = (pr) =>
+  JSON.stringify([pr.name, pr.client, pr.due, pr.pic, pr.parts.map((x) => [x.name, x.m, x.t, x.l, x.w, x.q])]);
+const isSampleProject = (pr) =>
+  !!pr.s && pr.s === projectLook(pr) && !pr.used.length && pr.plan.every((s) => isSample(pieceById(s.p) || {}));
 // how many of these came with the samples; own ones can have been added to them, see addToTwin()
 const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));

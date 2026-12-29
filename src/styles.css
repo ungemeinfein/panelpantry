@@ -1103,6 +1103,14 @@ canvas.box[data-corner] {
   font-size: 19px;
   color: var(--soft);
 }
+.seg.three {
+  grid-template-columns: 1fr 1.15fr 0.85fr;
+}
+.seg.three button {
+  padding-inline: 2px;
+  font-size: 17px;
+  white-space: nowrap;
+}
 .seg .on {
   background: var(--accent);
   color: var(--on-accent);
@@ -2388,6 +2396,12 @@ button.stage {
   display: grid;
   gap: 8px;
 }
+.col1 small {
+  display: block;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 400;
+}
 .facts.lines {
   display: grid;
   gap: 2px;
@@ -2472,7 +2486,8 @@ input[type='date'] {
   bottom: 12px;
 }
 /* here the message stays, so the last button can be scrolled clear of it */
-#view.used {
+#view.used,
+#view:has(.seg.three) {
   padding-bottom: 110px;
 }
 #undo.slide {

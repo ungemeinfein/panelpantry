@@ -29,7 +29,8 @@ after(async () => {
 });
 
 // a fresh phone; any error on the page fails the test, blocked scripts included
-async function phone(run, options = {}) {
+// samples: keep the sample projects, which most tests do without
+async function phone(run, { samples, ...options } = {}) {
   const context = await browser.newContext({
     viewport: { width: 360, height: 740 },
     hasTouch: true,
@@ -43,6 +44,14 @@ async function phone(run, options = {}) {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto(url);
   await page.waitForSelector('#b-start-stock');
+  if (!samples) {
+    await page.evaluate(() => {
+      const s = { ...JSON.parse(localStorage.getItem('sheet-stock')), projects: [] };
+      addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+    });
+    await page.reload();
+    await page.waitForSelector('#b-start-stock');
+  }
   await run(page, context);
   assert.deepEqual(errors, []);
   await context.close();
@@ -1074,13 +1083,13 @@ test('a project has a client, a date and a picture, and goes to the archive when
     assert.match(await page.locator('#view').innerText(), /Ms <i>Oak\n+4 March 2025\n+Delivery 5 April 2025/);
     await page.tap('.projectpic');
     await page.tap('#shut');
-    await page.tap('#b-finishproject-');
+    await page.tap('#is-done');
     let s = await stored(page);
     assert.deepEqual([s.projects[0].done, s.projects[0].plan, s.projects[0].name], [1, [], 'Shelves']);
     await page.tap('#undoit');
     assert.equal((await stored(page)).projects[0].plan.length, 1);
     await page.tap('#project-1');
-    await page.tap('#b-finishproject-');
+    await page.tap('#is-done');
     // going elsewhere clears unused photos, but not this one
     await page.tap('#back');
     await page.tap('#b-start-stock');
@@ -1091,8 +1100,9 @@ test('a project has a client, a date and a picture, and goes to the archive when
     assert.match(await page.locator('#view').innerText(), /2025/);
     assert.ok(await page.locator('#project-1 img').evaluate((i) => i.naturalWidth > 0));
     await page.tap('#project-1');
-    await page.tap('#b-reopenproject-');
-    assert.equal((await stored(page)).projects[0].done, 0);
+    await page.tap('#is-1');
+    const [again] = (await stored(page)).projects;
+    assert.deepEqual([again.done, again.on], [0, 1]);
   }));
 
 test('reserve a piece, use it for a project, and no question without projects', () =>
@@ -1413,3 +1423,57 @@ test('receipts are in the backup, come back on another phone, and count as not b
     assert.deepEqual((await stored(page)).receipts, []);
   });
 });
+
+test('sample projects come once, go with the sample stock, and stay once they are his own', () =>
+  phone(
+    async (page) => {
+      // a phone from before there were any
+      await page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem('sheet-stock'));
+        delete s.r6;
+        s.projects = [];
+        addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+      });
+      await page.reload();
+      await openProjects(page);
+      assert.equal(await page.locator('[data-a=openproject]').count(), 4);
+      await page.locator('[data-a=openproject]', { hasText: 'Exhibition stands' }).tap();
+      assert.equal(await page.getAttribute('#is-0', 'aria-pressed'), 'true');
+      await page.tap('#is-1');
+      assert.match(await page.locator('#view').innerText(), /Sample/);
+      await page.tap('#b-editproject-');
+      await page.fill('[id="n-np.client"]', 'Mr Ash');
+      await page.tap('#next');
+      assert.doesNotMatch(await page.locator('#view').innerText(), /Sample/);
+      await page.tap('#back');
+      await page.tap('#back');
+      await page.tap('#opts');
+      assert.match(await page.locator('#o-nosamples').innerText(), /3 projects/);
+      await page.tap('#o-nosamples');
+      const left = (await stored(page)).projects;
+      assert.deepEqual(left.map((pr) => [pr.name, pr.on]), [['Exhibition stands', 1]]); // prettier-ignore
+      await page.reload();
+      await page.waitForSelector('#b-start-stock');
+      assert.equal((await stored(page)).projects.length, 1, 'removed ones stay away');
+      await page.tap('#opts');
+      await page.tap('#o-samples');
+      assert.equal((await stored(page)).projects.length, 5);
+    },
+    { samples: 1 },
+  ));
+
+test('a project that is done can still be picked, and is in progress again', () =>
+  phone(async (page) => {
+    await newProject(page, 'Bed', []);
+    await page.tap('#is-done');
+    await page.tap('#back');
+    const p = (await stored(page)).stock.find((x) => x.q === 1);
+    await page.tap('#b-start-stock');
+    await page.locator(`#p-${p.id}`).click();
+    await page.tap('#reserve');
+    assert.match(await page.locator('#b-forproject-1').innerText(), /Bed\s+Goes back to in progress/);
+    await page.tap('#b-forproject-1');
+    const [pr] = (await stored(page)).projects;
+    assert.deepEqual([pr.done, pr.on, pr.plan.length], [0, 1, 1]);
+    assert.match(await page.locator('#undo').innerText(), /in progress again/);
+  }));

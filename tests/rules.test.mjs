@@ -251,6 +251,7 @@ const project = (id, parts, more) => ({
   client: '',
   date: '2026-12-29',
   pic: '',
+  on: 0,
   done: 0,
   due: '',
   parts,

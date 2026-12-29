@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.22',
+    '30 Dec 2026, 00:56',
+    [
+      'A project has a status at the top of its page: Planning, In progress or Done. New ones start in Planning.',
+      'My projects: sorted into “In progress” and “Planning”. Done moves a project to “Done” at the end of the list, with Undo; it replaces “Finish project”. Tapping another status there brings it back.',
+      'Repaired: “Reserve for a project” only offered a new project when all others were done. It now lists the last five that are done as well, below the others. Picking one sets it back to In progress, and says so.',
+      'The same list appears in Find, for the shopping list and after “I used it”. A used piece only joins the record of a project that is done, without opening it again.',
+      'Four sample projects with made-up parts, for everyone, once. They say “Sample” until their details or parts are changed, or an own piece is reserved or anything is used for them.',
+      'Menu: “Remove samples” takes out sample pieces and sample projects together, “Load samples” brings both back. Own and changed ones stay.',
+      'A project: “Work on this project” is now called “Use in Find”, so it isn’t mixed up with the status.',
+    ],
+  ],
+  [
     '0.21',
     '30 Dec 2026, 00:55',
     [

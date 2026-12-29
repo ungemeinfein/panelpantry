@@ -1,13 +1,18 @@
 // What a tap does in projects and shopping lists, see projects.js.
 
 const blankPart = (from) => ({ id: 0, name: '', m: from?.m || '', t: from?.t || 0, l: '', w: '', n: '', added: '' });
+// something new for a project that was done: it is in progress again
+const reopen = (pr) => {
+  if (pr?.done) Object.assign(pr, { done: 0, on: 1 });
+};
 // how many is settled, now which project; without any project there is nothing to ask when a piece was used
 const askProject = (n) => {
   const { then, pr } = state.take;
   state.take.q = n;
   state.part = null;
   if (pr) return actions.forproject({ v: pr });
-  if (activeProjects().length) return go('whichproject');
+  if ((then === 'reserve' ? state.projects.filter((x) => !x.loose) : activeProjects()).length)
+    return go('whichproject');
   then === 'reserve' ? actions.newproject({ v: 'keep' }) : actions.take(n);
 };
 // anything that Undo doesn't know about ends it, or it would bring back an older list
@@ -26,6 +31,7 @@ const blankProject = () => ({
   date: dayOf(),
   due: '',
   pic: '',
+  on: 0,
   done: 0,
   parts: [],
   plan: [],
@@ -101,17 +107,22 @@ Object.assign(actions, {
   finishproject() {
     const pr = currentProject(),
       free = pr.plan.length;
-    rememberUndo(`Finished: ${pr.name}.${free ? ` ${piecesText(free)} no longer reserved.` : ''}`);
+    rememberUndo(`Done: ${pr.name}.${free ? ` ${piecesText(free)} no longer reserved.` : ''}`);
     pr.done = 1;
     pr.plan = [];
     for (const x of pr.parts) x.buy = 0;
     state.hist = ['home'];
     go('projects', 1);
   },
-  reopenproject() {
+  // 0 planning, 1 in progress, or done
+  setstatus(d) {
+    const pr = currentProject();
+    if (d.v === 'done') return pr.done || actions.finishproject();
     dropUndo();
-    currentProject().done = 0;
-    openProject(state.pr);
+    const back = pr.done;
+    pr.done = 0;
+    pr.on = +d.v;
+    back ? openProject(pr.id) : render();
   },
   dropproject() {
     const pr = currentProject();
@@ -252,6 +263,8 @@ Object.assign(actions, {
   },
   setwork(d) {
     state.work = +d.v;
+    if (projectById(state.work)?.done) dropUndo();
+    reopen(projectById(state.work));
     state.take = null;
     const at = state.hist.lastIndexOf('workon');
     if (state.v !== 'workon' && at < 0) return render();
@@ -289,7 +302,10 @@ Object.assign(actions, {
     const pr = projectById(+d.v),
       p = pieceById(state.id),
       from = Math.max(state.hist.lastIndexOf('piece'), state.hist.lastIndexOf('p_stock'));
-    rememberUndo(`${q > 1 ? piecesText(q) : 'Piece'} reserved for ${pr.name}.`);
+    rememberUndo(
+      `${q > 1 ? piecesText(q) : 'Piece'} reserved for ${pr.name}.${pr.done ? ' It is in progress again.' : ''}`,
+    );
+    reopen(pr);
     reservePiece(pr, p, q);
     state.take = null;
     if (from >= 0) {
@@ -402,6 +418,7 @@ Object.assign(actions, {
   pickproject(d) {
     const { name, m, t, l, w, q, buy } = state.part;
     dropUndo();
+    reopen(projectById(+d.v));
     addPart(projectById(+d.v), { name, m, t, l, w, q, buy });
     state.part = null;
     state.flow = 'projects';

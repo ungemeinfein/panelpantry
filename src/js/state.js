@@ -231,9 +231,18 @@ function addSamples() {
   state.smp = new_;
   numberStock();
 }
+function addSampleProjects() {
+  for (const x of sampleProjects()) {
+    const pr = { ...blankProject(), ...x };
+    pr.s = projectLook(pr);
+    if (!state.projects.some((y) => y.s === pr.s && isSampleProject(y))) state.projects.push(pr);
+  }
+}
 // Once per phone. Hosted copies from the first hour started empty: they get the samples next to whatever is there, unless someone already loaded or removed them.
 // Elsewhere the samples were there, but not marked yet.
 function markSamplesOnce() {
+  if (!state.r6) addSampleProjects();
+  state.r6 = 1;
   if (state.r5) return;
   state.r5 = 1;
   if (HOSTED) {

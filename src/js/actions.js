@@ -242,10 +242,11 @@ const actions = {
       loose = receiptsNotBackedUp().length,
       waiting = [unsaved.length && piecesText(countPieces(unsaved)), loose && receiptsText(loose)].filter(Boolean),
       active = activeProjects().length,
+      sp = state.projects.filter(isSampleProject).length,
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('projects', 'list', 'My projects', active ? (active === 1 ? '1 project' : active + ' projects') : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
@@ -689,13 +690,15 @@ const actions = {
     if (top !== null) $('view').scrollTop = top;
   },
   samples() {
-    rememberUndo('Sample stock added.');
+    rememberUndo('Samples added.');
     addSamples();
+    addSampleProjects();
     render();
   },
   // takes out only what the samples brought: own and edited pieces stay, and so does every material and location in use
   nosamples() {
-    rememberUndo('Sample stock removed.');
+    rememberUndo('Samples removed.');
+    state.projects = state.projects.filter((pr) => !isSampleProject(pr)); // first, while its pieces are still known
     state.stock = state.stock.filter((p) => samplesIn(p) < p.q);
     for (const p of state.stock) {
       p.q -= samplesIn(p);
@@ -707,7 +710,10 @@ const actions = {
     const locs = state.locs.filter((l) => !x.locs.includes(l) || state.stock.some((p) => p.loc === l));
     if (locs.length) state.locs = locs;
     if (!state.locs.includes(state.lastLoc)) state.lastLoc = state.locs[0];
-    state.mats = state.mats.filter((m) => !x.mats.includes(m.n) || state.stock.some((p) => p.m === m.n));
+    state.mats = state.mats.filter(
+      (m) =>
+        !x.mats.includes(m.n) || [state, ...state.projects].some((x) => (x.stock || x.parts).some((p) => p.m === m.n)),
+    );
     render();
   },
   async backup() {
