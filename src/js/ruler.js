@@ -4,10 +4,13 @@ const PX_PER_CM = 10,
   TAPE_CM = 600; // px per cm on the tape, longest size in cm
 const numberInput = (path, val, unit) =>
   `<div class="num"><button data-a="bump" data-k="${path}" data-v="-1" id="minus" aria-label="1 ${unit} less">−1</button><label><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="0" aria-label="${unit === 'mm' ? 'Thickness in mm' : 'Size in cm'}"><span>${unit}</span></label><button data-a="bump" data-k="${path}" data-v="1" id="more" aria-label="1 ${unit} more">+1</button></div>`;
+// sizes are kept in full centimetres
+const roundedText = (v) => (v % 1 && Math.round(v) ? `Will be rounded to ${Math.round(v)} cm` : '');
 // drag the tape for the rough size, tap -1 and +1 for the last centimetres
 const sizeInput = (path, val) =>
   (path.startsWith('form.') ? '<canvas class="box live" data-live="1" aria-hidden="true"></canvas>' : '') +
   numberInput(path, val, 'cm') +
+  `<p class="limit" id="limit" role="status"${roundedText(toNumber(val)) ? '' : ' hidden'}>${roundedText(toNumber(val))}</p>` +
   `<div class="tapebox" aria-hidden="true"><div class="tape" id="tape" data-k="${path}" tabindex="-1"><div>${Array.from({ length: TAPE_CM / 10 + 1 }, (_, i) => `<i style="left:calc(50cqw + ${i * 10 * PX_PER_CM}px)">${i * 10}</i>`).join('')}</div></div></div>`;
 const syncTape = () => {
   paintLive();
@@ -83,6 +86,7 @@ document.addEventListener(
     o[k] = v;
     rulerTick(+v);
     $('n-' + t.dataset.k).value = v;
+    sayLimits($('n-' + t.dataset.k));
     paintLive();
     save();
   },

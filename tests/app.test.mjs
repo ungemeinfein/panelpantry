@@ -142,6 +142,32 @@ test('results: least waste first, sorted on their own, and no such choice withou
     assert.equal(await page.locator('#by-waste').count(), 0);
   }));
 
+test('no number changes without a word', () =>
+  phone(async (page) => {
+    const limit = page.locator('#limit'),
+      input = page.locator('.num input');
+    await page.tap('#b-start-find');
+    await page.tap('#b-skip-');
+    await page.tap('#b-skip-');
+    await input.fill('62.5');
+    assert.equal(await limit.innerText(), 'Will be rounded to 63 cm');
+    await input.fill('62');
+    assert.equal(await limit.isVisible(), false);
+    await input.blur();
+    await page.tap('#next');
+    await page.tap('#next');
+    assert.equal(await limit.isVisible(), false);
+    await input.fill('900');
+    assert.equal(await input.inputValue(), '200');
+    assert.equal(await limit.innerText(), '200 pieces is the most');
+    assert.equal(await limit.isVisible(), true, 'also while the keyboard is open');
+    await input.blur();
+    assert.equal(await page.locator('#plus').isDisabled(), true);
+    await page.tap('#less');
+    assert.equal(await page.locator('#plus').isDisabled(), false);
+    assert.equal(await limit.isVisible(), false);
+  }));
+
 // leaves the app and opens it again as if that many minutes had passed
 const reopen = async (page, minutes) => {
   await page.goto('about:blank');

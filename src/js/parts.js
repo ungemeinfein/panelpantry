@@ -171,6 +171,21 @@ const nextOrSkip = (picked) =>
     : actionButton('skip', '', "Doesn't matter", 'link')) + nextButton('Next', picked !== 0);
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
-const pieceCount = (v) => Math.min(200, Math.max(1, Math.round(toNumber(v))));
+const pieceCount = (v) => Math.min(MOST, Math.max(1, Math.round(toNumber(v))));
 const countInput = (path, q, go) =>
-  `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${pieceCount(q) < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="3" id="n-${path}" data-in="${path}" data-go="${go}" value="${pieceCount(q)}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more">+1</button></div>`;
+  `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${pieceCount(q) < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${pieceCount(q)}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${pieceCount(q) >= MOST ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${pieceCount(q) < MOST ? ' hidden' : ''}>${MOST_TEXT}</p>`;
+// No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
+function sayLimits(input) {
+  const v = toNumber(input.value),
+    p = $('limit');
+  if (!p) return;
+  if (/\.q$/.test(input.dataset.in)) {
+    if (v > MOST) input.value = MOST;
+    $('less').disabled = v < 2;
+    $('plus').disabled = v >= MOST;
+    p.hidden = v < MOST;
+  } else {
+    p.textContent = roundedText(v);
+    p.hidden = !p.textContent;
+  }
+}

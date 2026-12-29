@@ -9,5 +9,7 @@ const toNumber = (x) => {
 const unique = (a) => [...new Set(a)],
   sortedUnique = (a) => unique(a).sort((x, y) => x - y);
 const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"
+const MOST = 200, // of one piece, in stock or in a search
+  MOST_TEXT = `${MOST} pieces is the most`;
 const piecesText = (n) => (n === 1 ? '1 piece' : n + ' pieces');
 const reducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;

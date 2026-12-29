@@ -1234,6 +1234,12 @@ textarea::placeholder {
 .count input {
   padding-block: 0;
 }
+.limit {
+  margin: -6px 0;
+  text-align: center;
+  font-size: 17px;
+  color: var(--soft);
+}
 .count button:disabled {
   opacity: 0.4;
 }

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6X+ldv2Kxr9GkiysBMvDVQH96psAoaPU8mAoohUs4O8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vX5rYpImKrn7xYipYtsG2ZK8TXD01kPakAT2x8bozjc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1251,6 +1251,12 @@ textarea::placeholder {
 .count input {
   padding-block: 0;
 }
+.limit {
+  margin: -6px 0;
+  text-align: center;
+  font-size: 17px;
+  color: var(--soft);
+}
 .count button:disabled {
   opacity: 0.4;
 }
@@ -2201,6 +2207,8 @@ const toNumber = (x) => {
 const unique = (a) => [...new Set(a)],
   sortedUnique = (a) => unique(a).sort((x, y) => x - y);
 const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"
+const MOST = 200, // of one piece, in stock or in a search
+  MOST_TEXT = `${MOST} pieces is the most`;
 const piecesText = (n) => (n === 1 ? '1 piece' : n + ' pieces');
 const reducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -3216,9 +3224,15 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
   let q = 0,
     t = null;
   const size = [],
-    amount = (i) => {
+    amount = (i, sure) => {
       const x = o[i];
-      if (Number.isInteger(x.n) && x.n > 0 && x.n <= 200) {
+      if (sure && x.n > MOST) {
+        q = MOST;
+        x.done = 1;
+        open(MOST_TEXT);
+        return true;
+      }
+      if (Number.isInteger(x.n) && x.n > 0 && x.n <= MOST) {
         q = Math.max(q, x.n);
         x.done = 1;
         return true;
@@ -3300,7 +3314,7 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
       nx = N[N.indexOf(i) + 1];
     if (x.done || x.r === 'l' || x.r === 'w') continue;
     if (x.amount) {
-      amount(i);
+      amount(i, 1);
       continue;
     }
     if (x.r === 't') {
@@ -3310,13 +3324,13 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
     }
     if (!x.u) {
       if (
-        (nx === i + 1 && x.n <= 200) ||
+        (nx === i + 1 && x.n <= MOST) ||
         (a.length === 1 && /^off?$/.test(a[0]) && x.n <= 20 && G.some((h) => h[0] === nx && h.length > 1))
       ) {
         if (amount(i)) continue;
       }
       if (/(quantity|qty)( of)?$/.test(before(i).join(' '))) {
-        amount(i);
+        amount(i, 1);
         continue;
       }
       const link = nx !== undefined && /^(or|to|and)$/.test(join(i, nx));
@@ -3333,7 +3347,7 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
           (h >= 0 && !(wood && x.n > 10 && !MANY.test(b[h]))) ||
           /^of (them|those|these|the same)/.test(a.join(' '))
         ) {
-          if (amount(i)) continue;
+          if (amount(i, MANY.test(b[h] || ''))) continue;
         }
         if (wood && x.n <= 10) {
           if (x.n >= 1 && amount(i)) continue;
@@ -4603,9 +4617,24 @@ const nextOrSkip = (picked) =>
     : actionButton('skip', '', "Doesn't matter", 'link')) + nextButton('Next', picked !== 0);
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
-const pieceCount = (v) => Math.min(200, Math.max(1, Math.round(toNumber(v))));
+const pieceCount = (v) => Math.min(MOST, Math.max(1, Math.round(toNumber(v))));
 const countInput = (path, q, go) =>
-  `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${pieceCount(q) < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="3" id="n-${path}" data-in="${path}" data-go="${go}" value="${pieceCount(q)}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more">+1</button></div>`;
+  `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${pieceCount(q) < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${pieceCount(q)}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${pieceCount(q) >= MOST ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${pieceCount(q) < MOST ? ' hidden' : ''}>${MOST_TEXT}</p>`;
+// No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
+function sayLimits(input) {
+  const v = toNumber(input.value),
+    p = $('limit');
+  if (!p) return;
+  if (/\.q$/.test(input.dataset.in)) {
+    if (v > MOST) input.value = MOST;
+    $('less').disabled = v < 2;
+    $('plus').disabled = v >= MOST;
+    p.hidden = v < MOST;
+  } else {
+    p.textContent = roundedText(v);
+    p.hidden = !p.textContent;
+  }
+}
 
 /* ==== ruler.js ==== */
 // Setting a size: the tape measure, -1 and +1, or typing.
@@ -4614,10 +4643,13 @@ const PX_PER_CM = 10,
   TAPE_CM = 600; // px per cm on the tape, longest size in cm
 const numberInput = (path, val, unit) =>
   `<div class="num"><button data-a="bump" data-k="${path}" data-v="-1" id="minus" aria-label="1 ${unit} less">−1</button><label><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="0" aria-label="${unit === 'mm' ? 'Thickness in mm' : 'Size in cm'}"><span>${unit}</span></label><button data-a="bump" data-k="${path}" data-v="1" id="more" aria-label="1 ${unit} more">+1</button></div>`;
+// sizes are kept in full centimetres
+const roundedText = (v) => (v % 1 && Math.round(v) ? `Will be rounded to ${Math.round(v)} cm` : '');
 // drag the tape for the rough size, tap -1 and +1 for the last centimetres
 const sizeInput = (path, val) =>
   (path.startsWith('form.') ? '<canvas class="box live" data-live="1" aria-hidden="true"></canvas>' : '') +
   numberInput(path, val, 'cm') +
+  `<p class="limit" id="limit" role="status"${roundedText(toNumber(val)) ? '' : ' hidden'}>${roundedText(toNumber(val))}</p>` +
   `<div class="tapebox" aria-hidden="true"><div class="tape" id="tape" data-k="${path}" tabindex="-1"><div>${Array.from({ length: TAPE_CM / 10 + 1 }, (_, i) => `<i style="left:calc(50cqw + ${i * 10 * PX_PER_CM}px)">${i * 10}</i>`).join('')}</div></div></div>`;
 const syncTape = () => {
   paintLive();
@@ -4693,6 +4725,7 @@ document.addEventListener(
     o[k] = v;
     rulerTick(+v);
     $('n-' + t.dataset.k).value = v;
+    sayLimits($('n-' + t.dataset.k));
     paintLive();
     save();
   },
@@ -5601,7 +5634,7 @@ function startTyping(e) {
   const pair = n.matches('.col2');
   for (; n !== v; n = n.parentNode)
     for (const x of n.parentNode.children)
-      if (x !== n && (lone || !x.matches('h1,h2,.err')) && !(pair && x.id === 'addfull')) x.classList.add('hid');
+      if (x !== n && (lone || !x.matches('h1,h2,.err,.limit')) && !(pair && x.id === 'addfull')) x.classList.add('hid');
   $('phone').classList.add('typing');
   v.scrollTop = 0;
   fitAboveKeyboard();
@@ -6067,7 +6100,7 @@ const actions = {
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stock check')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
@@ -6680,6 +6713,7 @@ document.addEventListener('input', (e) => {
   const p = e.target.dataset.in;
   if (!p) return;
   const [o, k] = fieldAt(p);
+  sayLimits(e.target);
   o[k] = e.target.value;
   if (p === 'piece.note') o.ed = Date.now();
   syncTape();
@@ -6699,7 +6733,7 @@ document.addEventListener('change', (e) => {
     const [o, k] = fieldAt(e.target.dataset.in);
     if (o) {
       e.target.value = o[k] = pieceCount(o[k]);
-      $('less').disabled = o[k] < 2;
+      sayLimits(e.target);
       save();
     }
     return;
@@ -7257,7 +7291,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-a27cf2e7') {
+    if (all.length && all.at(-1) !== 'sheet-stock-ef0d4116') {
       due = true;
       swap();
     }

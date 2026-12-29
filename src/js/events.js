@@ -35,6 +35,7 @@ document.addEventListener('input', (e) => {
   const p = e.target.dataset.in;
   if (!p) return;
   const [o, k] = fieldAt(p);
+  sayLimits(e.target);
   o[k] = e.target.value;
   if (p === 'piece.note') o.ed = Date.now();
   syncTape();
@@ -54,7 +55,7 @@ document.addEventListener('change', (e) => {
     const [o, k] = fieldAt(e.target.dataset.in);
     if (o) {
       e.target.value = o[k] = pieceCount(o[k]);
-      $('less').disabled = o[k] < 2;
+      sayLimits(e.target);
       save();
     }
     return;

@@ -569,9 +569,15 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
   let q = 0,
     t = null;
   const size = [],
-    amount = (i) => {
+    amount = (i, sure) => {
       const x = o[i];
-      if (Number.isInteger(x.n) && x.n > 0 && x.n <= 200) {
+      if (sure && x.n > MOST) {
+        q = MOST;
+        x.done = 1;
+        open(MOST_TEXT);
+        return true;
+      }
+      if (Number.isInteger(x.n) && x.n > 0 && x.n <= MOST) {
         q = Math.max(q, x.n);
         x.done = 1;
         return true;
@@ -653,7 +659,7 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
       nx = N[N.indexOf(i) + 1];
     if (x.done || x.r === 'l' || x.r === 'w') continue;
     if (x.amount) {
-      amount(i);
+      amount(i, 1);
       continue;
     }
     if (x.r === 't') {
@@ -663,13 +669,13 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
     }
     if (!x.u) {
       if (
-        (nx === i + 1 && x.n <= 200) ||
+        (nx === i + 1 && x.n <= MOST) ||
         (a.length === 1 && /^off?$/.test(a[0]) && x.n <= 20 && G.some((h) => h[0] === nx && h.length > 1))
       ) {
         if (amount(i)) continue;
       }
       if (/(quantity|qty)( of)?$/.test(before(i).join(' '))) {
-        amount(i);
+        amount(i, 1);
         continue;
       }
       const link = nx !== undefined && /^(or|to|and)$/.test(join(i, nx));
@@ -686,7 +692,7 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
           (h >= 0 && !(wood && x.n > 10 && !MANY.test(b[h]))) ||
           /^of (them|those|these|the same)/.test(a.join(' '))
         ) {
-          if (amount(i)) continue;
+          if (amount(i, MANY.test(b[h] || ''))) continue;
         }
         if (wood && x.n <= 10) {
           if (x.n >= 1 && amount(i)) continue;
