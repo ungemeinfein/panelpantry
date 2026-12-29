@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.16.1',
+    '30 Dec 2026, 00:20',
+    [
+      'Add a piece > last step: the close-up of the corner fades in while it turns into view. With less motion set on the phone it is simply there.',
+    ],
+  ],
+  [
     '0.16',
     '30 Dec 2026, 00:14',
     [

@@ -2,13 +2,14 @@
 // face and again on the edge beside it. Always the same shape and thickness, because this is about the place, not the size.
 const cornerHtml = (p) =>
   `<div class="corner"><canvas class="box" data-corner="1" data-p="${p.id}" role="img" aria-label="Write ${p.no} in the top right corner, with the long side upright, and again on the edge beside it"></canvas></div>`;
-// away: 1 = seen almost from the front, 0 = turned into place, with the edge in view
+// away: 1 = seen almost from the front and still invisible, 0 = turned into place, with the edge in view
 function paintCorner(cv, away = 0) {
   const p = pieceById(+cv.dataset.p),
     w = cv.clientWidth,
     h = cv.clientHeight,
     d = Math.min(devicePixelRatio || 1, 2.5);
   if (!p || !w || !h) return;
+  cv.style.opacity = 1 - away; // fades in while it turns
   cv.width = w * d;
   cv.height = h * d;
   const g = cv.getContext('2d');
