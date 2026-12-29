@@ -4,6 +4,7 @@
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  ['0.16.4', '30 Dec 2026, 00:23', ['Home, light colour scheme: the thin grey line where the photo ends is gone.']],
   [
     '0.16.3',
     '30 Dec 2026, 00:25',
@@ -11,7 +12,6 @@ const RELEASES = [
       'Open the app: the photo on the home screen fades in and zooms out a little until it fits. The buttons work straight away.',
       'It does the same when you come back to the app after more than five minutes, but not when you go back to the home screen inside the app.',
       'With less motion set on the phone, the photo is simply there.',
-      'Light colour scheme: the thin grey line where the photo ends is gone.',
     ],
   ],
   [
