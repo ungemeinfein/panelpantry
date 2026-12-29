@@ -509,6 +509,17 @@ test('the home photo can be switched in the menu, and stays that way', () =>
     assert.equal(await photo(), placeholder);
   }));
 
+test('the version on the home screen opens the list of features, new ones first', () =>
+  phone(async (page) => {
+    const { x, y, height } = await page.locator('#version').boundingBox();
+    await page.touchscreen.tap(x + 5, y + height + 10); // the text is tiny, the place to tap is not
+    assert.match(await page.locator('h1').innerText(), /New in version \d/);
+    assert.ok((await page.locator('.fresh li').count()) > 0);
+    assert.ok((await page.locator('.news:not(.fresh) li').count()) > 0);
+    await page.tap('#back');
+    await page.waitForSelector('#version');
+  }));
+
 test('pulling past the end stretches every screen and lets go again', () =>
   phone(async (page) => {
     const cdp = await page.context().newCDPSession(page);

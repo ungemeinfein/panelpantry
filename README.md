@@ -26,6 +26,7 @@ The photos behind the logo are `src/home-workshop.jpg` (the standard one) and `s
 | `render.js`, `undo.js`, `events.js`, `start.js`, `resume.js`                                                                     | Drawing the current screen, the undo bar, listeners, start-up and conversion of old data, what shows when the app is opened again       |
 | `drawing.js`, `textures.js`                                                                                                      | The 3D piece                                                                                                                            |
 | `keyboard.js`, `speech.js`, `haptics.js`, `swipe.js`, `stretch.js`, `menu.js`, `gallery.js`, `photos.js`, `backup.js`, `look.js` | One phone feature each                                                                                                                  |
+| `features.js`                                                                                                                    | The version number and the list behind it                                                                                               |
 | `platform.js`, `update.js`                                                                                                       | What depends on where the app runs                                                                                                      |
 
 `build.mjs` lists the files in the order they run. They share one scope, so a name may exist only once.
@@ -37,6 +38,7 @@ A tap goes this way: `events.js` finds the button's `data-a`, the action changes
 - **Saved data must stay readable.** Phones already hold it. Don't rename fields of `state`, the storage key `sheet-stock` or the backup's app id. If the shape has to change, convert old data in `start.js`.
 - **Never promise too much.** A cut costs 5 mm (`KERF`), and 1 cm per sheet stays free (`MARGIN`).
 - **Anything a person typed goes through `esc()`** before it becomes HTML. The page's security policy also blocks any script but its own.
+- **Every update raises the version** in `features.js`: the last part for a small change, the middle one for a new feature, which also gets a line in the list there.
 - **Big and simple.** Main buttons are at least 76 px high, and each screen asks one question.
 - Other apps share this address. Storage and cache names keep their own prefix, and only those are touched.
 

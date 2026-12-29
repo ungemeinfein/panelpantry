@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pTwXRIaPqjWVZzbtXs0urAGEIZKDjy1RkgCH6rdgfxw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rVgwh2aW7XlXs5ZkfkjLIv1qUZEzdOqtD3eBRPNI6MQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -362,7 +362,7 @@ textarea:focus-visible {
   grid-template-rows: minmax(min-content, 1fr) minmax(min-content, min(66%, 500px));
   grid-auto-rows: auto;
   gap: 12px;
-  padding-bottom: 20px;
+  padding-bottom: 14px;
 }
 #bar {
   position: relative;
@@ -476,6 +476,73 @@ textarea:focus-visible {
 }
 .athome .brand svg {
   filter: drop-shadow(0 1px 2px rgba(20, 8, 7, 0.55)) drop-shadow(0 2px 12px rgba(20, 8, 7, 0.6));
+}
+/* the small print: tiny to read, but the version is as big as a fingertip to tap */
+.home footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 20px;
+}
+.home footer i {
+  margin: 0 9px;
+  font-style: normal;
+  opacity: 0.6;
+}
+#phone .home footer button {
+  position: relative;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+.home footer button::after {
+  content: '';
+  position: absolute;
+  inset: -12px -28px -14px -10px;
+}
+.news {
+  display: grid;
+  gap: 18px;
+}
+.news li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 14px;
+}
+.news .ic {
+  width: 26px;
+  height: 26px;
+  color: var(--soft);
+}
+.news h3 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.35;
+}
+.news p {
+  color: var(--soft);
+  font-size: 17px;
+  line-height: 1.4;
+}
+.news.fresh {
+  padding: 20px var(--inset) 22px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.news.fresh .ic {
+  color: inherit;
+}
+.news + h2 {
+  margin-top: 24px;
 }
 .big {
   display: grid;
@@ -3684,6 +3751,8 @@ const ICONS = {
     edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
     swap: 'M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z',
     along: 'M7 7.5 2.5 12 7 16.5v-3.4h10v3.4l4.5-4.5L17 7.5v3.4H7z',
+    turn: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
+    cut: 'M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3z',
     list: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
     grain: 'M3 6.5h18v1.8H3zM3 11.1h12v1.8H3zM17 11.1h4v1.8h-4zM3 15.7h7v1.8H3zM12 15.7h9v1.8h-9z',
     back: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
@@ -4675,6 +4744,41 @@ const setHomePhoto = (k) => {
   } catch {}
 };
 
+/* ==== features.js ==== */
+// The version in the small print of the home screen, and what the app can do, in the words of someone who uses it.
+// With every update the number goes up: the last part for a repair or a small change (0.9.1), the middle one for something new (0.10).
+// A feature shows as new for as long as the version it came with is the current one, apart from the last part.
+const VERSION = '0.9';
+// [since, icon, title, text], the most useful first
+const FEATURES = [
+  ['0.9', 'grain', 'Grain in words', 'Adding a piece now says which side the grain runs along. Tap to switch it.'],
+  ['0.9', 'size', 'Filter by size', 'In My stock, show only pieces from a certain length or width.'],
+  ['0.9', 'tick', 'Used only some?', 'With several alike, it asks how many you used and keeps the rest.'],
+  [
+    '0.9',
+    'warn',
+    'What is missing',
+    'When your stock only covers part of a job, it says how many pieces are still missing.',
+  ],
+  ['0.9', 'turn', 'Turn it with a finger', 'A big drawing floats above its shadow and follows your finger.'],
+  ['0.9', 'camera', 'Your own workshop', 'It is on the home screen now. The menu has the old photo too.'],
+  [
+    '0.8',
+    'find',
+    'Find a piece',
+    'Answer a few questions, or say or type it all at once: “4 pieces of birch ply, 60 by 30”.',
+  ],
+  ['0.8', 'cut', 'Where to cut', 'Shows the cuts in red, with 5 mm for each saw cut. The least waste comes first.'],
+  ['0.8', 'add', 'Add a piece', 'Full sheet or cut piece, with photos and a note if you like.'],
+  ['0.8', 'swap', 'Offcuts', 'After using a piece, what is left goes straight back into your stock.'],
+  ['0.8', 'stock', 'My stock', 'Everything you have. Filter it, sort it, or swipe a piece to mark it as used.'],
+  ['0.8', 'edit', 'Your materials and locations', 'Add your own, rename or remove them.'],
+  ['0.8', 'down', 'Backup and export', 'Save everything to a file, or as a table for Excel.'],
+  ['0.8', 'look', 'Colour schemes', 'Four dark ones and a light one.'],
+  ['0.8', 'place', 'Works without internet', 'Your stock stays on this phone.'],
+];
+const isNewFeature = ([since]) => since === VERSION.split('.').slice(0, 2).join('.');
+
 /* ==== parts.js ==== */
 // Pieces of screen that several screens share. Everything here returns HTML text, with esc() around whatever a person typed.
 
@@ -5548,7 +5652,7 @@ const screens = {
   home() {
     const tot = countPieces(state.stock);
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="go" data-v="news">Version ${VERSION}</button></footer>`,
     };
   },
   // find a piece
@@ -5801,6 +5905,17 @@ ${
       h: `<h1>Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label></section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
     };
   },
+  // from the version number on the home screen
+  news() {
+    const list = (a, name) =>
+      `<ul class="news${name}">${a.map(([, i, t, more]) => `<li>${icon(i)}<div><h3>${t}</h3><p>${more}</p></div></li>`).join('')}</ul>`;
+    return {
+      h: `<h1>New in version ${VERSION}</h1>${list(FEATURES.filter(isNewFeature), ' fresh')}<h2>Everything else it can do</h2>${list(
+        FEATURES.filter((x) => !isNewFeature(x)),
+        '',
+      )}`,
+    };
+  },
   load() {
     const d = pendingBackup;
     return {
@@ -5865,7 +5980,7 @@ function headerHtml(stay) {
       : f.id
         ? 'Edit a piece'
         : 'Add a piece'
-    : ['presets', 'mat', 'moveto', 'files', 'load'].includes(state.v)
+    : ['presets', 'mat', 'moveto', 'files', 'load', 'news'].includes(state.v)
       ? 'Panel Pantry'
       : state.flow === 'add'
         ? 'Add a piece'
@@ -7600,7 +7715,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-0eca07ad') {
+    if (all.length && all.at(-1) !== 'sheet-stock-bf07ef8b') {
       due = true;
       swap();
     }

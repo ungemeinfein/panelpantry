@@ -12,7 +12,7 @@ const screens = {
   home() {
     const tot = countPieces(state.stock);
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="go" data-v="news">Version ${VERSION}</button></footer>`,
     };
   },
   // find a piece
@@ -265,6 +265,17 @@ ${
       h: `<h1>Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label></section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
     };
   },
+  // from the version number on the home screen
+  news() {
+    const list = (a, name) =>
+      `<ul class="news${name}">${a.map(([, i, t, more]) => `<li>${icon(i)}<div><h3>${t}</h3><p>${more}</p></div></li>`).join('')}</ul>`;
+    return {
+      h: `<h1>New in version ${VERSION}</h1>${list(FEATURES.filter(isNewFeature), ' fresh')}<h2>Everything else it can do</h2>${list(
+        FEATURES.filter((x) => !isNewFeature(x)),
+        '',
+      )}`,
+    };
+  },
   load() {
     const d = pendingBackup;
     return {
@@ -329,7 +340,7 @@ function headerHtml(stay) {
       : f.id
         ? 'Edit a piece'
         : 'Add a piece'
-    : ['presets', 'mat', 'moveto', 'files', 'load'].includes(state.v)
+    : ['presets', 'mat', 'moveto', 'files', 'load', 'news'].includes(state.v)
       ? 'Panel Pantry'
       : state.flow === 'add'
         ? 'Add a piece'
