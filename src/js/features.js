@@ -1,14 +1,14 @@
 // The version in the small print of the home screen, and what the app can do, in the words of someone who uses it.
 // With every update the number goes up: the last part for a repair or a small change (0.9.1), the middle one for something new (0.10).
 // A feature shows as new for as long as the version it came with is the current one, apart from the last part.
-const VERSION = '0.10';
+const VERSION = '0.10.1';
 // [since, icon, title, text], the most useful first
 const FEATURES = [
   [
     '0.10',
     'tag',
     'Piece numbers',
-    'Every piece has a number, like P43. Write it on the edge and you can tell sheets apart in a stack. Say or type it under Find to open that piece.',
+    'Offcuts and other odd sizes get a number, like P43. Write it on the edge and you can tell them apart in a stack. Full sheets are just counted. You can switch the numbers off in the menu.',
   ],
   ['0.9', 'grain', 'Grain in words', 'Adding a piece now says which side the grain runs along. Tap to switch it.'],
   ['0.9', 'size', 'Filter by size', 'In My stock, show only pieces from a certain length or width.'],

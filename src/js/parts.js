@@ -56,10 +56,16 @@ const sortButtons = (short) => {
 };
 // the size leads, material or thickness follows, everything else is quieter
 const factsHtml = (p, mat, loc, n) =>
-  `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || p.no || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${remarkHtml(p)}`;
+  `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${remarkHtml(p)}`;
 // one piece in a list; what = its second line, count = how many cuts were asked for
 const stockRow = (p, what, { place = true, tag = '', count } = {}) =>
   `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tag ? `<span class="tag">${tag}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
+// The same card with nothing in it, for when nothing fits: the markup of stockRow, with a bar where each line of text would be.
+// It never moves, or it would look like loading.
+const emptyCard = () => {
+  const bar = (em) => `<i style="width:${em}em">&nbsp;</i>`;
+  return `<ul class="rows skeleton" aria-hidden="true"><li><div class="piece"><span><b>${bar(5.6)}</b><span class="what">${bar(7.6)}</span><span class="facts">${showsNumbers() ? `<span class="plate">${bar(1.4)}</span>` : ''}<span class="fact">${bar(6.2)}</span></span><span class="tag">${bar(6.6)}</span></span><span class="pic"><svg viewBox="0 0 92 76"><path d="M3 34 65 15l25 25v5L27 64 3 40z"/></svg></span></div></li></ul>`;
+};
 // "Added 3 months ago, edited last week", only where the date is known
 const timeAgo = (t) => {
   const a = new Date(t),

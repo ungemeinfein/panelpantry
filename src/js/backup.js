@@ -15,7 +15,7 @@ function stockCsv() {
     '\ufeff' +
     [
       [
-        'Number',
+        ...(showsNumbers() ? ['Number'] : []),
         'Material',
         'Thickness (mm)',
         'Length (cm)',
@@ -26,7 +26,7 @@ function stockCsv() {
         'Note',
       ],
       ...state.stock.map((p) => [
-        p.no,
+        ...(showsNumbers() ? [p.no || ''] : []),
         q(p.m),
         n(p.t),
         n(p.l),

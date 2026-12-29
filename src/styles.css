@@ -736,37 +736,36 @@ textarea:focus-visible {
   margin: 6px 0 0;
   color: var(--soft);
 }
-/* as wide as a result card, about as high, with bars and a sheet where size, material, location and drawing would be */
-.skeleton {
-  display: grid;
-  gap: 11px;
+/* the card below with nothing in it: only the outline and the bars differ */
+#phone .skeleton {
   margin-top: 18px;
-  padding: 20px var(--inset) 24px;
-  border: 2px dashed var(--rim);
-  border-radius: var(--radius);
+  background: none;
+  border-style: dashed;
+  box-shadow: none;
+  line-height: 1.2; /* that of a button, which the real card is */
 }
 .skeleton i {
-  width: 58%;
-  height: 26px;
-  border-radius: 6px;
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+.skeleton i::before {
+  content: '';
+  position: absolute;
+  inset: 0.14em 0;
+  border-radius: 5px;
   background: var(--card);
 }
-.skeleton i + i {
-  width: 42%;
-  height: 17px;
-}
-.skeleton i + i + i {
-  width: 66%;
+#phone .skeleton :is(.plate, .tag) {
+  background: var(--card);
+  border-color: transparent;
 }
 .skeleton svg {
-  width: 78%;
-  max-width: 300px;
-  margin: 20px auto 0;
+  display: block;
+  width: 92px;
+  height: 76px;
   fill: var(--card);
-}
-.skeleton path + path {
-  fill: var(--rim);
-  opacity: 0.45;
 }
 .misses {
   border-top: 1px solid var(--hair);
@@ -777,7 +776,7 @@ textarea:focus-visible {
   color: var(--soft);
   margin: 0 0 10px;
 }
-#phone .misses .piece b {
+#phone :is(.misses, .skeleton) .piece b {
   font-size: 20px;
 }
 /* a new section keeps its distance from the one before and sits close to its own cards */
@@ -1957,6 +1956,34 @@ button.stage {
   background: #ff5348; /* on the dark photo in every colour scheme */
 }
 /* the entry keeps its plain background, because the lines between entries are narrower than that */
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin-left: auto;
+  border: 2px solid var(--soft);
+  border-radius: 16px;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--soft);
+  transition: transform 0.18s;
+}
+[aria-checked='true'] > .switch {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+[aria-checked='true'] > .switch::after {
+  background: var(--bg);
+  transform: translateX(20px);
+}
 #sheet li .due {
   position: relative;
 }

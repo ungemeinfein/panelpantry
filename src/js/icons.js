@@ -40,6 +40,3 @@ const ICONS = {
       'M12.6 18.06c-.36.28-.87.28-1.23 0l-6.15-4.78a.991.991 0 0 0-1.22 0 .997.997 0 0 0 0 1.57l6.76 5.26c.72.56 1.73.56 2.46 0l6.76-5.26c.51-.4.51-1.17 0-1.57l-.01-.01a.991.991 0 0 0-1.22 0l-6.15 4.79zm.63-3.02 6.76-5.26c.51-.4.51-1.18 0-1.58l-6.76-5.26c-.72-.56-1.73-.56-2.46 0L4.01 8.21c-.51.4-.51 1.18 0 1.58l6.76 5.26c.72.56 1.74.56 2.46-.01z',
   },
   icon = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`;
-// an empty result: a card like the ones that would be here, without anything in it. It never moves, or it would look like loading
-const EMPTYCARD =
-  '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i><svg viewBox="0 0 240 118"><path d="M6 44 170 4l64 48L62 104z"/><path d="M6 44v9l56 60v-9zM62 113l172-52v-9L62 104z"/></svg></div>';

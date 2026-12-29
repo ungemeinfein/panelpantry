@@ -75,8 +75,6 @@ const addFullSheet = async (page) => {
   await page.locator('[data-a=full]').first().tap();
   await page.locator('[data-a=al]').first().tap();
   await page.tap('#next');
-  await page.waitForSelector('.write');
-  await page.tap('#next');
   await page.waitForSelector('#b-start-stock');
 };
 
@@ -523,33 +521,34 @@ test('the version on the home screen opens the list of features, new ones first'
     await page.waitForSelector('#version');
   }));
 
-test('a new piece says which number to write on it, and the number finds it again', () =>
+test('an odd size says which number to write on it, a full sheet does not, and the menu switches numbers off', () =>
   phone(async (page) => {
-    const last = Math.max(...(await stored(page)).stock.map((p) => +p.no.slice(1)));
-    await page.tap('#b-start-add');
-    await page.tap('#b-am-MDF');
-    await page.tap('#b-at-6');
-    await page.locator('[data-a=full]').first().tap();
-    await page.locator('[data-a=al]').first().tap();
-    await page.tap('#next');
-    const no = await page.locator('.number').innerText();
-    assert.equal(no, 'M' + (last + 1));
-    await page.tap('#next');
-    // taken back and added again: the old number is not given a second time
-    await page.tap('#undoit');
+    const plates = async () => {
+      await page.tap('#b-start-stock');
+      const n = await page.locator('#view .plate').count();
+      await page.tap('#back');
+      return n;
+    };
+    const last = Math.max(...(await stored(page)).stock.map((p) => (p.no ? +p.no.slice(1) : 0)));
     await addFullSheet(page);
-    assert.equal((await stored(page)).stock.at(-1).no, 'M' + (last + 2));
-    // an older version saved no numbers
+    assert.equal((await stored(page)).stock.at(-1).no, undefined);
+    // changed to another size, it is not like the others any more
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('sheet-stock'));
-      s.stock.forEach((p) => delete p.no);
-      delete s.lastNo;
+      Object.assign(s, { v: 'a_done', hist: ['home'], form: { ...s.stock.at(-1), l: '240' }, undo: null });
       addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
     });
     await page.reload();
-    await page.waitForSelector('#b-start-stock');
-    const { stock } = await stored(page);
-    assert.equal(new Set(stock.map((p) => p.no)).size, stock.length);
+    await page.tap('#next');
+    assert.equal(await page.locator('.number').innerText(), 'M' + (last + 1));
+    await page.tap('#next');
+    assert.ok((await plates()) > 0);
+    await page.locator('[data-a=opts]').first().tap();
+    await page.tap('#o-numbers');
+    assert.equal(await page.locator('#o-numbers').getAttribute('aria-checked'), 'false');
+    await page.keyboard.press('Escape');
+    assert.equal(await plates(), 0);
+    assert.equal((await stored(page)).stock.at(-1).no, 'M' + (last + 1), 'switching off deletes nothing');
   }));
 
 test('pulling past the end stretches every screen and lets go again', () =>
