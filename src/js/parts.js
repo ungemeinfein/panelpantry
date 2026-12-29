@@ -15,9 +15,33 @@ const SORTS = {
   t: ['Thickness', -1, 'Thickest first', 'Thinnest first', (p) => p.t],
   l: ['Length', -1, 'Longest first', 'Shortest first', longSide],
   id: ['Recently added', -1, 'Newest first', 'Oldest first', (p) => p.id],
+  waste: ['Least waste', 1, 'Least waste first', 'Most waste first', (p) => area(p)], // only in Find, and only for a size
 };
 let sortMenuOpen = 0;
-const sortArrow = () => icon(SORTS[state.by][1] * (state.rev ? -1 : 1) > 0 ? 'up' : 'down');
+// My stock remembers its sorting in state, Find in the search itself, so each new search starts with the least waste
+const sorting = () => {
+  const inFind = state.v === 'results',
+    at = inFind ? state.find : state,
+    keys = Object.keys(SORTS).filter((k) => k !== 'waste');
+  if (inFind && toNumber(state.find.l)) keys.unshift('waste');
+  const by = keys.includes(at.by) ? at.by : keys[0],
+    [, usual, , , value] = SORTS[by],
+    dir = usual * (at.rev ? -1 : 1),
+    cmp = (a, b) => dir * (typeof a === 'string' ? a.localeCompare(b) : a - b);
+  return { at, keys, by, dir, cmp, compare: (p, q) => cmp(value(p), value(q)) };
+};
+// one button picks what to sort by, the arrow turns the order around; short: where space is tight
+const sortButtons = (short) => {
+  const { at, keys, by, dir } = sorting(),
+    name = SORTS[by][0].replace('Recently added', 'Recent'),
+    menu = keys.map(
+      (k) =>
+        `<button id="by-${k}" data-a="by" data-v="${k}" class="${k === by ? 'on' : ''}" aria-pressed="${k === by}">${SORTS[k][0]}</button>`,
+    );
+  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? 'By ' + name.toLowerCase() : 'Sort by: ' + name}</button><button id="flip" data-a="flip" aria-label="${SORTS[by][at.rev ? 3 : 2]}, tap to turn around">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
+    sortMenuOpen ? `<div class="menu" role="group" aria-label="Sort by">${menu.join('')}</div>` : ''
+  }`;
+};
 // the size leads, material or thickness follows, everything else is quieter
 const factsHtml = (p, mat, loc, n) =>
   `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || (n && p.q > 1) ? `<span class="facts">${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${remarkHtml(p)}`;

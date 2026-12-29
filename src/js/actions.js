@@ -242,14 +242,16 @@ const actions = {
   },
   by(d) {
     sortMenuOpen = 0;
-    if (state.by !== d.v) state.rev = false;
-    state.by = d.v;
+    const { at, by } = sorting();
+    if (by !== d.v) at.rev = false;
+    at.by = d.v;
     render();
     $('sort')?.focus({ preventScroll: true });
   },
   flip() {
     sortMenuOpen = 0;
-    state.rev = !state.rev;
+    const { at } = sorting();
+    at.rev = !at.rev;
     render();
     $('flip')?.focus({ preventScroll: true });
   },

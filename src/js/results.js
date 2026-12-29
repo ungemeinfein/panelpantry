@@ -61,8 +61,12 @@ function resultsHtml() {
     const c = n[1] ? cutLayout(p, n).cap : 0;
     return resultCard(p, n, n[1] ? 1 : 0, c > 1 ? `Room for ${c}` : '');
   };
-  if (ok.length)
-    h = `<h1>${ok.length === 1 ? 'This one fits' : ok.length + ' fit, smallest first'}</h1>` + ul(ok.map(one));
+  if (ok.length === 1) h = '<h1>This one fits</h1>' + ul(ok.map(one));
+  if (ok.length > 1) {
+    const { by, compare } = sorting();
+    ok.sort((a, b) => (by === 'waste' && good(a) - good(b)) || compare(a, b) || asc(a, b));
+    h = `<div class="links sort"><h1>${ok.length} fit</h1>${sortButtons()}</div>` + ul(ok.map(one));
+  }
   // an exact fit may still do; anything smaller is a miss and has to look like one
   if (tight.length && (ok.length || tight.some((p) => slack(p, n) >= 0)))
     h += (ok.length ? `<h2>Might just work</h2>` : `<h1>Might just fit</h1>`) + close();

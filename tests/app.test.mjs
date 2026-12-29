@@ -111,6 +111,37 @@ test('find a piece, use it, undo it', () =>
     assert.deepEqual((await stored(page)).stock, before);
   }));
 
+test('results: least waste first, sorted on their own, and no such choice without a size', () =>
+  phone(async (page) => {
+    const areas = async () =>
+        (await page.locator('#view .list .piece').allInnerTexts()).map((t) => {
+          const [, l, w] = t.match(/(\d+) × (\d+)/);
+          return l * w;
+        }),
+      sorted = (a) => a.every((x, i) => !i || a[i - 1] <= x);
+    await page.tap('#b-start-find');
+    await page.locator('[data-a=tick]:has-text("MDF")').tap();
+    await page.tap('#next');
+    await page.tap('#b-skip-');
+    await page.locator('.num input').fill('50');
+    await page.locator('.num input').blur();
+    await page.tap('#next');
+    await page.tap('#b-skip-');
+    assert.match(await page.locator('#sort').innerText(), /Least waste/);
+    const least = await areas();
+    assert.ok(least.length > 2 && sorted(least));
+    await page.tap('#flip');
+    assert.ok(sorted((await areas()).reverse()));
+    await page.tap('#sort');
+    await page.tap('#by-loc');
+    assert.equal((await stored(page)).by, 'm', 'My stock keeps its own');
+    await page.tap('#home');
+    await page.tap('#b-start-find');
+    for (let i = 0; i < 3; i++) await page.tap('#b-skip-');
+    await page.tap('#sort');
+    assert.equal(await page.locator('#by-waste').count(), 0);
+  }));
+
 // leaves the app and opens it again as if that many minutes had passed
 const reopen = async (page, minutes) => {
   await page.goto('about:blank');

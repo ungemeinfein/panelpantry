@@ -182,38 +182,20 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
   },
   // my stock and its filters
   stock() {
-    const k = state.by,
+    const { by: k, cmp, compare } = sorting(),
       f = state.sf,
-      by = SORTS[k][4],
-      dir = SORTS[k][1] * (state.rev ? -1 : 1),
-      cmp = (a, b) => (typeof a === 'string' ? a.localeCompare(b) : a - b),
       flat = k !== 'm' && k !== 'loc',
-      g = flat ? [] : [...(k === 'm' ? materialNames() : state.locs)].sort((a, b) => dir * cmp(a, b)),
+      g = flat ? [] : [...(k === 'm' ? materialNames() : state.locs)].sort(cmp),
       row = (p) => stockRow(p, k === 'm' ? p.t + ' mm' : pieceName(p), { place: k !== 'loc' }),
       all = state.stock.filter(suitsFilter(f)).filter((p) => longSide(p) >= toNumber(f.l)),
-      any = f.m.length || f.t.length || toNumber(f.l),
-      // short, so that the count, Show all and both sort buttons share one line
-      sortName = SORTS[k][0].replace('Recently added', 'Recent');
+      any = f.m.length || f.t.length || toNumber(f.l);
     return {
       h: `<h1 class="vh">My stock</h1><div class="field"><div class="col3 filters">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('slen', '', toNumber(f.l) ? `${toNumber(f.l)} cm or longer` : 'Length', toNumber(f.l) ? 'on' : '')}</div></div>
-<div class="links sort">${state.stock.length ? `<p id="count">${any ? `${countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${
-        state.stock.length > 1
-          ? `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${any ? 'By' : 'Sort by:'} ${any ? sortName.toLowerCase() : sortName}</button><button id="flip" data-a="flip" aria-label="${SORTS[k][state.rev ? 3 : 2]}, tap to turn around">${sortArrow()}</button></div>${
-              sortMenuOpen
-                ? `<div class="menu" role="group" aria-label="Sort by">${Object.entries(SORTS)
-                    .map(
-                      ([v, x]) =>
-                        `<button id="by-${v}" data-a="by" data-v="${v}" class="${v === k ? 'on' : ''}" aria-pressed="${v === k}">${x[0]}</button>`,
-                    )
-                    .join('')}</div>`
-                : ''
-            }`
-          : ''
-      }</div>
+<div class="links sort">${state.stock.length ? `<p id="count">${any ? `${countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
 ${
   flat && all.length
     ? `<ul class="rows">${[...all]
-        .sort((a, b) => dir * cmp(by(a), by(b)) || area(b) - area(a))
+        .sort((a, b) => compare(a, b) || area(b) - area(a))
         .map(row)
         .join('')}</ul>`
     : g
