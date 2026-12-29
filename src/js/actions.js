@@ -605,8 +605,10 @@ const actions = {
     render();
   },
   async backup() {
+    const at = Date.now(); // what changes while the file is being saved is not in it
     const done = () => {
-      state.backed = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      state.backedAt = at;
+      state.backed = new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
       render();
     };
     const f = new File(
@@ -639,6 +641,7 @@ const actions = {
       picNo: Object.keys(d.pics).reduce((n, k) => Math.max(n, +k.slice(1) || 0), 0),
     };
     delete state.at;
+    state.backedAt = Date.now(); // all of it is in that file
     state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere
     if (!save() || !(await savePhotos())) {
       state = before;

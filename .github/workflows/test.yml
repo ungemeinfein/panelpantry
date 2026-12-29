@@ -1,0 +1,20 @@
+# Runs on every upload. It reports; it does not hold back the live app, which GitHub Pages publishes either way.
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run test:app
+      - name: The built files match the source
+        run: git diff --exit-code

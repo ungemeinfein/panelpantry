@@ -17,7 +17,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv KERF MARGIN';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue KERF MARGIN';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -120,4 +120,27 @@ test('sentences: every line of sentences.txt', () => {
 test('sentences: words that are also names inside JavaScript mean nothing', () => {
   for (const word of ['constructor', 'valueOf', '__proto__', 'hasOwnProperty'])
     assert.equal(brief(app.readSentence(`12 mil ply ${word} 2 by 1 metre`, mats, thick)), 'B|12|200x100||', word);
+});
+
+test('the backup reminder counts own pieces that are in no backup', () => {
+  const day = 864e5,
+    now = Date.now(),
+    own = (id, daysAgo) => ({ ...piece(id, 'MDF', 6, 100, 50), on: now - daysAgo * day }),
+    due = (stock, more) => {
+      app.use({ ...app.freshState(), stock, ...more });
+      return app.backupIsDue(app.notBackedUp());
+    };
+  assert.equal(due(app.samplePieces()), false);
+  assert.equal(due([own(1, 0)]), false);
+  assert.equal(due([own(1, 8)]), true);
+  assert.equal(due([1, 2, 3, 4, 5].map((id) => own(id, 0))), true);
+  assert.equal(due([piece(1, 'MDF', 6, 100, 50)]), true, 'entered before dates were kept');
+  assert.equal(due([own(1, 20)], { backedAt: now - 10 * day }), false);
+  assert.equal(due([{ ...own(1, 20), ed: now - 8 * day }], { backedAt: now - 10 * day }), true);
+  assert.equal(
+    due([own(1, 20)], {
+      backed: new Date(now - 10 * day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+    }),
+    false,
+  );
 });

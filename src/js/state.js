@@ -11,6 +11,7 @@
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
+//   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   r2..r5   which one-time conversions of older data are done
 //
 // These short names are in saved data and backup files, so they have to stay.

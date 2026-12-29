@@ -10,6 +10,14 @@ const longSide = (p) => Math.max(p.l, p.w),
   shortSide = (p) => Math.min(p.l, p.w);
 // identical pieces share one entry, with their number in q
 const countPieces = (list) => list.reduce((n, p) => n + p.q, 0);
+// Own pieces added or edited since the last backup: what a lost phone would take with it. Samples don't count.
+const notBackedUp = () => {
+  const last = state.backedAt || Date.parse(state.backed) || 0;
+  return state.stock.filter((p) => !isSample(p) && (!last || Math.max(p.on || 0, p.ed || 0) > last));
+};
+// a few of them, or one that has waited for a week, are worth a line on the home screen
+const backupIsDue = (list) =>
+  list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
 const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} cm`,
   pieceName = (p) => `${p.m}, ${p.t} mm`;

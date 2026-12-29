@@ -293,6 +293,10 @@ textarea:focus-visible {
   gap: 12px;
   padding-bottom: 20px;
 }
+#phone .home > .link {
+  justify-self: center;
+  margin-block: -4px -12px;
+}
 #bar {
   position: relative;
   z-index: 2;

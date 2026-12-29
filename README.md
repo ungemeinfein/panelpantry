@@ -9,7 +9,7 @@ Live: https://ungemeinfein.github.io/panelpantry/
 1. Edit the files in `src/`. **Never edit `index.html` or `sw.js` at the top level**: they are built.
 2. `node build.mjs` puts everything together (Node 20 or newer, nothing to install).
 3. `npm test` checks the rules and the sentence search. `npm run test:app` clicks through the app in a real browser (once before: `npm install && npx playwright install chromium`).
-4. Commit the source and the built files together. GitHub Pages serves the top level of `main`, so a push is live after a minute or two, and installed copies update themselves.
+4. Commit the source and the built files together. GitHub runs all tests on every push (Actions tab) and also checks that the built files match, but does not hold a failing version back. GitHub Pages serves the top level of `main`, so a push is live after a minute or two, and installed copies update themselves.
 
 `npx prettier --write src tests build.mjs` keeps the formatting the same.
 

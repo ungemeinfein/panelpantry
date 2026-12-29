@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4K43GK0qE3WGtrSFh8XZa7/Srg9pTzx9jS8LDrY/9v0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6Ab2m8e1Eh+EjvzU2oomfVP4rWukA4X8Zo/G/EwVqe8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -309,6 +309,10 @@ textarea:focus-visible {
   grid-auto-rows: auto;
   gap: 12px;
   padding-bottom: 20px;
+}
+#phone .home > .link {
+  justify-self: center;
+  margin-block: -4px -12px;
 }
 #bar {
   position: relative;
@@ -1915,6 +1919,7 @@ const isSample = (p) => !!p.s && p.s[0] === (p.note || '');
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
+//   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   r2..r5   which one-time conversions of older data are done
 //
 // These short names are in saved data and backup files, so they have to stay.
@@ -2127,6 +2132,14 @@ const longSide = (p) => Math.max(p.l, p.w),
   shortSide = (p) => Math.min(p.l, p.w);
 // identical pieces share one entry, with their number in q
 const countPieces = (list) => list.reduce((n, p) => n + p.q, 0);
+// Own pieces added or edited since the last backup: what a lost phone would take with it. Samples don't count.
+const notBackedUp = () => {
+  const last = state.backedAt || Date.parse(state.backed) || 0;
+  return state.stock.filter((p) => !isSample(p) && (!last || Math.max(p.on || 0, p.ed || 0) > last));
+};
+// a few of them, or one that has waited for a week, are worth a line on the home screen
+const backupIsDue = (list) =>
+  list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
 const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} cm`,
   pieceName = (p) => `${p.m}, ${p.t} mm`;
@@ -4701,9 +4714,10 @@ const galleryHtml = (a, draw) => {
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
   home() {
-    const tot = countPieces(state.stock);
+    const tot = countPieces(state.stock),
+      unsaved = notBackedUp();
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div>${backupIsDue(unsaved) ? actionButton('go', 'files', `${piecesText(countPieces(unsaved))} not backed up yet`, 'link') : ''}`,
     };
   },
   // find a piece
@@ -5916,8 +5930,10 @@ const actions = {
     render();
   },
   async backup() {
+    const at = Date.now(); // what changes while the file is being saved is not in it
     const done = () => {
-      state.backed = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      state.backedAt = at;
+      state.backed = new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
       render();
     };
     const f = new File(
@@ -5950,6 +5966,7 @@ const actions = {
       picNo: Object.keys(d.pics).reduce((n, k) => Math.max(n, +k.slice(1) || 0), 0),
     };
     delete state.at;
+    state.backedAt = Date.now(); // all of it is in that file
     state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere
     if (!save() || !(await savePhotos())) {
       state = before;
@@ -6571,7 +6588,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-0f7e5d7f') {
+    if (all.length && all.at(-1) !== 'sheet-stock-35df7582') {
       due = true;
       swap();
     }
