@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.16',
+    '30 Dec 2026, 00:14',
+    [
+      'Home > version number: a red dot beside it says that the app was updated since the list of changes was last opened. Opening the list takes it away.',
+      'A phone that starts the app for the first time gets no dot, only from its next update on.',
+      'Same list: the newest version is always marked, “New” in a filled label until you have seen it, afterwards “Latest” in an outlined one.',
+    ],
+  ],
+  [
     '0.15',
     '29 Dec 2026, 23:38',
     [
@@ -149,15 +158,31 @@ const RELEASES = [
 ];
 const VERSION = RELEASES[0][0];
 
-// Everything above the version this phone saw last is new. On a phone that never opened the page, only the newest one is.
+// Which version this phone's list of changes was last opened at. '' if never, null if the browser stores nothing.
+const CHANGES_KEY = STORAGE_KEY + '-changes';
+const seenVersion = () => {
+  try {
+    return localStorage.getItem(CHANGES_KEY) || '';
+  } catch {
+    return null;
+  }
+};
+const markVersionSeen = () => {
+  try {
+    localStorage.setItem(CHANGES_KEY, VERSION);
+  } catch {}
+};
+// The dot beside the version on the home screen, until the list is opened.
+const versionIsNew = () => ![VERSION, null].includes(seenVersion());
+
+// Everything above the version seen last is new. If that is not known, only the newest one is.
 let unseen = 0;
 const openChangelog = () => {
-  try {
-    const last = localStorage.getItem(STORAGE_KEY + '-changes'),
-      at = RELEASES.findIndex(([v]) => v && v === last);
-    unseen = at < 0 ? 1 : at;
-    localStorage.setItem(STORAGE_KEY + '-changes', VERSION);
-  } catch {
-    unseen = 0;
-  }
+  unseen = versionIsNew()
+    ? Math.max(
+        1,
+        RELEASES.findIndex(([v]) => v && v === seenVersion()),
+      )
+    : 0;
+  markVersionSeen();
 };

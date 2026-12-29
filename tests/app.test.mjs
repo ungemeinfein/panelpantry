@@ -562,21 +562,38 @@ test('the home photo can be switched in the menu, and stays that way', () =>
     assert.equal(await photo(), placeholder);
   }));
 
-test('the version on the home screen opens the changes, and only unseen versions are marked', () =>
+test('a dot beside the version says there was an update, and the changes mark the unseen and the latest version', () =>
   phone(async (page) => {
+    const labels = () => page.locator('.release h2 span').allInnerTexts(),
+      dots = () => page.locator('#version.fresh').count(),
+      saw = async (v) => {
+        await page.evaluate(
+          (v) => (v ? localStorage.setItem('sheet-stock-changes', v) : localStorage.removeItem('sheet-stock-changes')),
+          v,
+        );
+        await page.reload();
+        await page.waitForSelector('#version');
+      };
+    assert.equal(await dots(), 0); // a new phone
     const { x, y, height } = await page.locator('#version').boundingBox();
     await page.touchscreen.tap(x + 5, y + height + 10); // the text is tiny, the place to tap is not
-    const marked = () => page.locator('.release h2 span').count();
-    assert.equal(await marked(), 1);
+    assert.deepEqual(await labels(), ['Latest']);
     await page.tap('#back');
-    await page.evaluate(() => localStorage.setItem('sheet-stock-changes', '0.10.4'));
+    await saw('0.14');
+    assert.equal(await dots(), 1);
     await page.tap('#version');
-    assert.ok((await marked()) >= 2);
-    await page.tap('#back');
-    await page.tap('#version');
-    assert.equal(await marked(), 0);
+    const l = await labels();
+    assert.ok(l.length >= 2 && l.every((t) => t === 'New'));
     await page.tap('#back');
     await page.waitForSelector('#version');
+    assert.equal(await dots(), 0);
+    await page.tap('#version');
+    assert.deepEqual(await labels(), ['Latest']);
+    await page.tap('#back');
+    await saw(''); // used before, but the list was never opened
+    assert.equal(await dots(), 1);
+    await page.tap('#version');
+    assert.deepEqual(await labels(), ['New']);
   }));
 
 test('a new piece says which number to write on it, every piece shows one, and the menu switches all of them off', () =>

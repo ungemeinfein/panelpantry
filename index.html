@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WbrpIWFakggJe7YCJWVpF+IaUzkZt85wJkNsePWqoGY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4QCXn/hH7F4aPVHCK50CqwxILQwi9JalaPpcj+SF0A8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -566,6 +566,17 @@ canvas.box[data-corner] {
   position: absolute;
   inset: -12px -28px -14px -10px;
 }
+/* updated since the list of changes was last opened; ::after is taken by the place to tap */
+#version.fresh::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: -13px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mark);
+}
 .release h2 {
   display: flex;
   align-items: center;
@@ -578,6 +589,11 @@ canvas.box[data-corner] {
   border-radius: 99px;
   padding: 2px 12px;
   font-size: 15px;
+}
+.release h2 .seen {
+  background: none;
+  color: var(--soft);
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 .release ul {
   margin: 10px 0 0;
@@ -5148,6 +5164,15 @@ const setHomePhoto = (k) => {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.16',
+    '30 Dec 2026, 00:14',
+    [
+      'Home > version number: a red dot beside it says that the app was updated since the list of changes was last opened. Opening the list takes it away.',
+      'A phone that starts the app for the first time gets no dot, only from its next update on.',
+      'Same list: the newest version is always marked, “New” in a filled label until you have seen it, afterwards “Latest” in an outlined one.',
+    ],
+  ],
+  [
     '0.15',
     '29 Dec 2026, 23:38',
     [
@@ -5292,17 +5317,33 @@ const RELEASES = [
 ];
 const VERSION = RELEASES[0][0];
 
-// Everything above the version this phone saw last is new. On a phone that never opened the page, only the newest one is.
+// Which version this phone's list of changes was last opened at. '' if never, null if the browser stores nothing.
+const CHANGES_KEY = STORAGE_KEY + '-changes';
+const seenVersion = () => {
+  try {
+    return localStorage.getItem(CHANGES_KEY) || '';
+  } catch {
+    return null;
+  }
+};
+const markVersionSeen = () => {
+  try {
+    localStorage.setItem(CHANGES_KEY, VERSION);
+  } catch {}
+};
+// The dot beside the version on the home screen, until the list is opened.
+const versionIsNew = () => ![VERSION, null].includes(seenVersion());
+
+// Everything above the version seen last is new. If that is not known, only the newest one is.
 let unseen = 0;
 const openChangelog = () => {
-  try {
-    const last = localStorage.getItem(STORAGE_KEY + '-changes'),
-      at = RELEASES.findIndex(([v]) => v && v === last);
-    unseen = at < 0 ? 1 : at;
-    localStorage.setItem(STORAGE_KEY + '-changes', VERSION);
-  } catch {
-    unseen = 0;
-  }
+  unseen = versionIsNew()
+    ? Math.max(
+        1,
+        RELEASES.findIndex(([v]) => v && v === seenVersion()),
+      )
+    : 0;
+  markVersionSeen();
 };
 
 /* ==== parts.js ==== */
@@ -6225,7 +6266,7 @@ const screens = {
   home() {
     const tot = countPieces(state.stock);
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes">Version ${VERSION}</button></footer>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
   },
   // find a piece
@@ -6511,7 +6552,7 @@ ${
     return {
       h: `<h1>What changed</h1>${RELEASES.map(
         ([v, at, changes], i) =>
-          `<section class="release"><h2>${v || 'Before 0.9'}${i < unseen ? '<span>New</span>' : ''}</h2><p class="soft">${at}</p><ul>${changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>`,
+          `<section class="release"><h2>${v || 'Before 0.9'}${i < unseen ? '<span>New</span>' : i ? '' : '<span class="seen">Latest</span>'}</h2><p class="soft">${at}</p><ul>${changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>`,
       ).join('')}`,
     };
   },
@@ -8391,6 +8432,7 @@ const start = async (d) => {
         if (raw) localStorage.setItem(STORAGE_KEY + '-damaged', raw);
       } catch {}
     } // never overwrite what could still be rescued
+  if (!o && !raw && !seenVersion()) markVersionSeen(); // on a new phone nothing has changed yet
   if (o?.stock && !o.mm) toMillimetres(o);
   state = o && o.stock ? (o.r2 ? o : addLookalike(o)) : freshState();
   if (!state.mats) {
@@ -8480,7 +8522,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-a1594058') {
+    if (all.length && all.at(-1) !== 'sheet-stock-50cf4763') {
       due = true;
       swap();
     }

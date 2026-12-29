@@ -19,6 +19,7 @@ const start = async (d) => {
         if (raw) localStorage.setItem(STORAGE_KEY + '-damaged', raw);
       } catch {}
     } // never overwrite what could still be rescued
+  if (!o && !raw && !seenVersion()) markVersionSeen(); // on a new phone nothing has changed yet
   if (o?.stock && !o.mm) toMillimetres(o);
   state = o && o.stock ? (o.r2 ? o : addLookalike(o)) : freshState();
   if (!state.mats) {

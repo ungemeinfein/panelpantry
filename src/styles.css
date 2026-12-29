@@ -549,6 +549,17 @@ canvas.box[data-corner] {
   position: absolute;
   inset: -12px -28px -14px -10px;
 }
+/* updated since the list of changes was last opened; ::after is taken by the place to tap */
+#version.fresh::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: -13px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mark);
+}
 .release h2 {
   display: flex;
   align-items: center;
@@ -561,6 +572,11 @@ canvas.box[data-corner] {
   border-radius: 99px;
   padding: 2px 12px;
   font-size: 15px;
+}
+.release h2 .seen {
+  background: none;
+  color: var(--soft);
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 .release ul {
   margin: 10px 0 0;
