@@ -94,7 +94,7 @@ test('similar pieces leave out the piece itself and anything far off', () => {
   assert.deepEqual(app.similarPieces(p).map((x) => x.id), [2]);
 }); // prettier-ignore
 
-test('every piece but a full sheet gets a number of its own, and none is given twice', () => {
+test('every piece gets a number of its own, and none is given twice', () => {
   const stock = ['MDF', 'Birch ply', 'Spruce 3-ply', 'Oak panel', 'OSB', 'White chipboard', 'Something else'].map((m, i) => piece(i + 1, m, 10, 100, 50)); // prettier-ignore
   fresh(stock);
   app.numberStock();
@@ -104,9 +104,9 @@ test('every piece but a full sheet gets a number of its own, and none is given t
   stock[0].no = 'P2';
   app.numberStock();
   assert.equal(new Set(app.now().stock.map((p) => p.no.slice(1))).size, 6, 'doubles are sorted out');
-  fresh([piece(1, 'MDF', 6, 280, 207), piece(2, 'MDF', 6, 280, 60)]);
+  fresh([piece(1, 'MDF', 6, 280, 207), { ...piece(2, 'MDF', 6, 280, 60), no: 'M4' }]);
   app.numberStock();
-  assert.deepEqual(app.now().stock.map((p) => p.no), [undefined, 'M1']);
+  assert.deepEqual(app.now().stock.map((p) => p.no), ['M5', 'M4'], 'given numbers stay, a full sheet gets the next one');
 }); // prettier-ignore
 
 test('the table for Excel: decimal commas, quotes, and no formulas', () => {

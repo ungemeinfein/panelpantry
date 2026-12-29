@@ -75,6 +75,8 @@ const addFullSheet = async (page) => {
   await page.locator('[data-a=full]').first().tap();
   await page.locator('[data-a=al]').first().tap();
   await page.tap('#next');
+  await page.waitForSelector('.write');
+  await page.tap('#next');
   await page.waitForSelector('#b-start-stock');
 };
 
@@ -521,7 +523,7 @@ test('the version on the home screen opens the list of features, new ones first'
     await page.waitForSelector('#version');
   }));
 
-test('an odd size says which number to write on it, a full sheet does not, and the menu switches numbers off', () =>
+test('a new piece says which number to write on it, every piece shows one, and the menu switches all of them off', () =>
   phone(async (page) => {
     const plates = async () => {
       await page.tap('#b-start-stock');
@@ -529,26 +531,27 @@ test('an odd size says which number to write on it, a full sheet does not, and t
       await page.tap('#back');
       return n;
     };
-    const last = Math.max(...(await stored(page)).stock.map((p) => (p.no ? +p.no.slice(1) : 0)));
-    await addFullSheet(page);
-    assert.equal((await stored(page)).stock.at(-1).no, undefined);
-    // changed to another size, it is not like the others any more
-    await page.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('sheet-stock'));
-      Object.assign(s, { v: 'a_done', hist: ['home'], form: { ...s.stock.at(-1), l: '240' }, undo: null });
-      addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
-    });
-    await page.reload();
+    const { stock } = await stored(page);
+    const last = Math.max(...stock.map((p) => +p.no.slice(1)));
+    await page.tap('#b-start-add');
+    await page.tap('#b-am-MDF');
+    await page.tap('#b-at-6');
+    await page.locator('[data-a=full]').first().tap();
+    await page.locator('[data-a=al]').first().tap();
     await page.tap('#next');
     assert.equal(await page.locator('.number').innerText(), 'M' + (last + 1));
     await page.tap('#next');
-    assert.ok((await plates()) > 0);
+    // taken back and added again: the old number is not given a second time
+    await page.tap('#undoit');
+    await addFullSheet(page);
+    assert.equal((await stored(page)).stock.at(-1).no, 'M' + (last + 2));
+    assert.equal(await plates(), stock.length + 1);
     await page.locator('[data-a=opts]').first().tap();
     await page.tap('#o-numbers');
     assert.equal(await page.locator('#o-numbers').getAttribute('aria-checked'), 'false');
     await page.keyboard.press('Escape');
     assert.equal(await plates(), 0);
-    assert.equal((await stored(page)).stock.at(-1).no, 'M' + (last + 1), 'switching off deletes nothing');
+    assert.equal((await stored(page)).stock.at(-1).no, 'M' + (last + 2), 'switching off deletes nothing');
   }));
 
 test('changing one answer in Find keeps the others in view, and only an impossible thickness is asked again', () =>

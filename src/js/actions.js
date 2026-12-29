@@ -553,24 +553,23 @@ const actions = {
     rememberUndo(f.id ? 'Changes saved.' : `Saved: ${pieceName(p)}, ${sizeText(p)}, ${p.loc}.`);
     learnPresets(p, f.own === p.t);
     if (f.rem && !hasFullSheet(materialByName(p.m), l, w)) materialByName(p.m).full.push([p.l, p.w]);
-    const had = pieceById(f.id)?.no;
-    if (had || !isFullSheet(p)) p.no = had || newNumber(p.m);
+    p.no = pieceById(f.id)?.no || newNumber(p.m);
     const at = state.stock.findIndex((s) => s.id === f.id);
     if (at >= 0) state.stock[at] = p;
     else state.stock.push(p);
     state.lastLoc = p.loc;
     if (!p.s) state.ownNo = 1;
-    if (at >= 0 && (had || !p.no || !showsNumbers())) return actions.finish();
+    if (at >= 0) return actions.finish();
     const left = !!(f.left && state.used);
     if (left) {
       state.used.kept = [...(state.used.kept || []), p.id];
       state.hist = state.job ? ['home'] : [];
     }
-    state.label = { id: p.id, left, ed: at >= 0, old: (left && state.used.no) || '' };
-    state.form = f.list ? { id: f.id, list: 1 } : null; // all that finish() still needs to know
-    p.no && showsNumbers() ? go('label', 1) : actions.written();
+    state.label = { id: p.id, left, old: left ? state.used.no : '' };
+    state.form = f.list ? { id: 0, list: 1 } : null; // all that finish() still needs to know
+    showsNumbers() ? go('label', 1) : actions.written();
   },
-  // the number is on the wood, or not, or there is none: on to where saving leads
+  // the number is on the wood, or not, or numbers are off: on to where saving leads
   written() {
     const { left } = state.label;
     state.label = null;

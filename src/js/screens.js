@@ -84,7 +84,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
       b: actionButton('takeall', '', p.q === 2 ? 'Both of them' : `All ${p.q} of them`, 'link') + nextButton(),
     };
   },
-  // after adding a piece that isn't a full sheet: its number, to be written on the wood
+  // after adding a piece: its number, to be written on the wood
   label() {
     const p = pieceById(state.label.id),
       { left, old } = state.label;
@@ -346,9 +346,7 @@ function headerHtml(stay) {
     : state.v === 'label'
       ? state.label.left
         ? 'Add an offcut'
-        : state.label.ed
-          ? 'Edit a piece'
-          : 'Add a piece'
+        : 'Add a piece'
       : ['presets', 'mat', 'moveto', 'files', 'load', 'news'].includes(state.v)
         ? 'Panel Pantry'
         : state.flow === 'add'
