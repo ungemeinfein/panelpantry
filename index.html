@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Panel Pantry">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#211716">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PRsvNgKca7Ku0KfaPw1DL4j4k9LCfr72FlMsS90XCGw=' 'sha256-/3WyV83cm1xWGEwtyGnMNQc5mV8w63778Uu/Se8P8wY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PK1lFY+JPEDYsbvWTfUSt9dsevKCwtJmSjX7hek6FK8=' 'sha256-UwBW/Fd8Mp+laYtTjCxdArJV5My+VpkJKqm5H3Y4rYo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <style>
 /* ---- Restyle here: every colour, font, corner and size in the app comes from this block ---- */
@@ -119,7 +119,7 @@ input::placeholder,textarea::placeholder{color:var(--soft);opacity:.85}
 .tape div{position:relative;height:100px;width:calc(6000px + 100cqw)}
 .tape div::before{content:"";position:absolute;left:50cqw;width:6002px;top:0;height:44px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 100px) 0 0/100% 44px no-repeat,repeating-linear-gradient(90deg,var(--soft) 0 2px,transparent 2px 50px) 0 0/100% 32px no-repeat,repeating-linear-gradient(90deg,var(--soft) 0 1px,transparent 1px 10px) 0 0/100% 20px no-repeat}
 .tape i{position:absolute;bottom:6px;transform:translateX(-50%);font-style:normal;font-weight:650;font-size:20px}
-.count b{display:grid;place-items:center;font-size:36px}
+.count input{padding-block:0}.count button:disabled{opacity:.4}
 .list{display:grid;gap:14px}
 .piece{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:14px;align-items:center;text-align:left;padding:16px 18px;font-weight:400}
 .piece b,.dim{font-size:27px;line-height:1.15;font-weight:700;letter-spacing:-.02em;white-space:nowrap}.dim{font-size:36px}
@@ -465,7 +465,10 @@ const alike=p=>{const a=similar(p);return a.length?`<section class="alike"><h2>S
 const card=(p,n,count,tag,extra)=>{const a=pics(p),k=a.length+1;return`<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${facts(p,S.find.m.length===1?S.find.t.length===1?'':p.t+' mm':name(p),1,1)}${tag||extra?`<span>${tag?`<span class="tag${/^Cut/.test(tag)?' red':''}">${tag}</span>`:''}${extra?`<span class="extra">${extra}</span>`:''}</span>`:''}</button>${a.length?`<div class="swipe">${box(p,n,count)}${a.map((d,i)=>`<img src="${esc(d)}" alt="Photo ${i+1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`:box(p,n,count)}</div></li>`};
 // round sizes to tap under the ruler; taken out as too busy. To bring them back: [50,100,150,200,250,280]
 const PICKS=[],CM=10,TAPE=600; // px per cm on the tape, longest size in cm
-const numRow=(path,val,unit)=>`<div class="num"><button data-a="bump" data-k="${path}" data-v="-1" id="minus" aria-label="1 ${unit} less">−1</button><label><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val||'')}" placeholder="0" aria-label="${unit==='mm'?'Thickness in mm':unit==='pcs'?'Number of pieces':'Size in cm'}"><span>${unit}</span></label><button data-a="bump" data-k="${path}" data-v="1" id="more" aria-label="1 ${unit} more">+1</button></div>`;
+const numRow=(path,val,unit)=>`<div class="num"><button data-a="bump" data-k="${path}" data-v="-1" id="minus" aria-label="1 ${unit} less">−1</button><label><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val||'')}" placeholder="0" aria-label="${unit==='mm'?'Thickness in mm':'Size in cm'}"><span>${unit}</span></label><button data-a="bump" data-k="${path}" data-v="1" id="more" aria-label="1 ${unit} more">+1</button></div>`;
+// how many: at least one, so an empty field counts as one. Tap the number to type it.
+const qty=v=>Math.min(200,Math.max(1,Math.round(num(v))));
+const counter=(path,q,go)=>`<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${qty(q)<2?' disabled':''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="3" id="n-${path}" data-in="${path}" data-go="${go}" value="${qty(q)}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more">+1</button></div>`;
 // drag the tape for the rough size, tap -1 and +1 for the last centimetres
 const size=(path,val,max)=>(path.startsWith('form.')?'<canvas class="box live" data-live="1" aria-hidden="true"></canvas>':'')+numRow(path,val,'cm')+`<div class="tapebox" aria-hidden="true"><div class="tape" id="tape" data-k="${path}" tabindex="-1"><div>${Array.from({length:TAPE/10+1},(_,i)=>`<i style="left:calc(50cqw + ${i*10*CM}px)">${i*10}</i>`).join('')}</div></div></div>
 ${PICKS.length?`<div class="col3">${PICKS.filter(n=>!max||n<=max).map(n=>`<button id="q${n}" data-a="put" data-k="${path}" data-v="${n}" class="${num(val)===n?'on':''}">${n}</button>`).join('')}</div>`:''}`;
@@ -552,8 +555,7 @@ f_mat(){const a=inStock(),f=S.find;return{h:`${a.length&&!f.fix&&!f.got?askField
 f_thick(){const f=S.find;return{h:`${found(1)}<h1>Specify thickness</h1>${ticks('find.t',up([...allThick(f.m),...f.t]),f.t,t=>t+' mm',thick(f.m))}`,b:next(f.t.length?'Next':"Doesn't matter")}},
 f_len(){const f=S.find;return{h:`${found(2)}<h1>Specify length</h1>${size('find.l',f.l)}${btn('anysize','',"Doesn't matter, show all",'quiet')}`,b:next()}},
 f_wid(){const f=S.find;return{h:`${foundLong()}<h1>Specify width</h1>${size('find.w',f.w)}${btn('anywidth','',"Doesn't matter",'quiet')}`,b:next()}},
-f_qty(){const f=S.find;return{h:`${found(3)}<h1>Specify quantity</h1>${btn('fq',1,'Just one')}<div class="col3">${[2,3,4,5,6,7,8,9,10].map(n=>btn('fq',n,n)).join('')}</div>${btn('more10','','More than 10','quiet')}`}},
-f_many(){const f=S.find;return{h:`${found(3)}<h1>Specify quantity</h1>${numRow('find.q',f.q,'pcs')}<div class="col3">${[12,15,20,25,30,40].map(n=>btn('fq',n,n)).join('')}</div>`,b:next('Show pieces')}},
+f_qty(){const f=S.find;return{h:`${found(3)}<h1>Specify quantity</h1>${counter('find.q',f.q,'next')}`,b:next('Show pieces')}},
 results(){const f=S.find;return{h:(f.heard&&!f.got?`<p class="heard">“${esc(f.say.trim())}”</p>`:'')+found(4)+(f.heard&&!f.got?f.open.map(x=>`<p class="hint">${esc(x)}.</p>`).join(''):'')+results()}},
 piece(){const p=by(S.id),n=need(),c=S.cut;return{h:`<div><h1 class="dim">${big2(p)}</h1><p class="mat">${esc(name(p))}</p><p class="facts">${fact('place',esc(p.loc))}${amount(p)}${grainy(p.m)?fact('grain',`Grain along ${grainOf(p)} cm`):''}</p></div>
 ${gallery(pics(p),box(p,c?n:0,c,1)+(c?`<p class="cutkey">Cut ${c===1?'1 piece':c+' pieces'}, ${n[0]} × ${n[1]} cm</p>`:''))}
@@ -572,7 +574,7 @@ a_loc(){const f=S.form;return{h:`${filled(3)}<h1>Specify storage location</h1><d
 a_locnew(){return{h:`<h1>New location</h1>${text('form.loc',S.form.loc,'New location')}`,b:next()}},
 a_done(){const f=S.form,m=mat(f.m),L=num(f.l),W=num(f.w),r=(v,k,t)=>`<button id="r-${v}" data-a="fix" data-v="${v}" aria-label="Change ${k}: ${esc(t)}"><small>${k}</small><span>${esc(t)}</span>${icon('more')}</button>`;
 return{h:`<h1>${f.id?'Edit piece':'Check and save'}</h1><div class="check">${r('a_mat','Material',f.m)}${r('a_thick','Thickness',mm(f.t))}${r('a_len','Size',dims({l:L,w:W}))}${grainy(f.m)?`<button id="r-grain" data-a="swap" aria-label="Grain along ${grainOf(f)} cm. Switch"><small>Grain</small><span>Along ${grainOf(f)} cm</span>${icon('swap')}</button>`:''}${r('a_loc','Location',f.loc)}</div>
-<h2>Quantity</h2><div class="num count"><button data-a="less" id="less" aria-label="One fewer">−</button><b>${f.q}</b><button data-a="plus" id="plus" aria-label="One more">+</button></div>
+<h2>Quantity</h2>${counter('form.q',f.q,'typed')}
 ${pics(f).length?`<h2>Photos</h2><div class="col2 pics">${pics(f).map((d,i)=>`<div><button data-a="look" data-v="${i}" aria-label="Show photo ${i+1} full screen"><img src="${esc(d)}" alt=""></button><button data-a="nophoto" data-v="${i}" aria-label="Remove photo ${i+1}">Remove</button></div>`).join('')}</div>`:''}${pics(f).length<MAXPICS?`<label class="pick">${icon('camera')}${pics(f).length?'Take another photo':'Take a photo'}<input type="file" accept="image/*" capture="environment" id="camera"></label>`:''}
 ${noteField('form.note',f.note,'Note')}
 ${!f.left&&!f.id&&!(m&&m.full.length)?`<button id="rem" data-a="rem" class="${f.rem?'on':''}" aria-pressed="${!!f.rem}">${f.rem?'Will be remembered as a full sheet':`Remember ${dims({l:L,w:W})} as a full sheet`}</button>`:''}`,b:next('Save')}},
@@ -598,7 +600,7 @@ return{h:`<h1>${esc(m.n)}</h1><label class="lab">Name<input type="text" id="mat-
 <button data-a="del" data-k="mat" data-v="${esc(m.n)}">Remove this material</button>`}}
 };
 // the header: the job's name with its icon from the home screen, and one bar per question
-const STEPS={f_mat:1,f_thick:2,f_len:3,f_wid:4,f_qty:5,f_many:5,a_mat:1,a_matnew:1,a_thick:2,a_thicknew:2,a_size:3,a_len:3,a_wid:3,a_loc:4,a_locnew:4,a_done:5};
+const STEPS={f_mat:1,f_thick:2,f_len:3,f_wid:4,f_qty:5,a_mat:1,a_matnew:1,a_thick:2,a_thicknew:2,a_size:3,a_len:3,a_wid:3,a_loc:4,a_locnew:4,a_done:5};
 const opts=()=>`<button id="opts" data-a="opts"><span class="vh">Menu</span>${icon('menu')}</button>`;
 function header(stay){if(S.v==='home')return opts();const a=S.v.startsWith('a_'),f=S.form,find=S.flow?S.flow==='find':/^(f_|results)/.test(S.v);
  const t=a?f.left?'Add an offcut':f.id?'Edit a piece':'Add a piece':['presets','mat','moveto','files','load'].includes(S.v)?'Panel Pantry':S.flow==='add'?'Add a piece':find?'Find a piece':'My stock';
@@ -902,7 +904,7 @@ const A={
   const f=S.form;for(const o of[f,S.find])if(o?.fix&&o.old&&S.hist.at(-1)===(o.fix.v||'a_done')&&S.hist.length===(o.fix.hist?.length??-2)+1){Object.assign(o,JSON.parse(o.old));o.fix=0}
   const was=S.v;S.v=S.hist.pop()||'home';if(was==='piece'&&S.v==='piece'){const x=S.trail?.pop();if(x){[S.id,S.cut]=x;shown='next'}}S.err='';if(![S.v,...S.hist].some(v=>v.startsWith('a_')))S.form=null;render()},
  go(d){S.add={};go(d.v)},notes(){document.body.classList.toggle('shownotes')},
- tick(d){const[o,k]=get(d.k),v=S.v.endsWith('_thick')?+d.v:d.v;o[k]=o[k].includes(v)?o[k].filter(x=>x!==v):[...o[k],v];render()},fq(d){S.find.q=+d.v;S.find.got=0;done()},more10(){S.find.q=12;go('f_many')},anywidth(){S.find.w='';S.find.q=1;done()},anysize(){S.find.l=S.find.w='';S.find.q=1;done()},
+ tick(d){const[o,k]=get(d.k),v=S.v.endsWith('_thick')?+d.v:d.v;o[k]=o[k].includes(v)?o[k].filter(x=>x!==v):[...o[k],v];render()},anywidth(){S.find.w='';S.find.q=1;done()},anysize(){S.find.l=S.find.w='';S.find.q=1;done()},
  spick(d){S.sf.pick=[...S.sf[d.v]];go(d.v==='m'?'s_mat':'s_thick')},slen(){S.sf.tmp=S.sf.l;go('s_long')},sany(){S.sf.l='';A.back()},sall(){S.sf=nav().sf;render()},
  open(d){if(S.v==='piece'){(S.trail??=[]).push([S.id,S.cut]);S.hist.push('piece');shown='next'}else S.trail=[];S.id=+d.v;S.cut=+d.n||0;go('piece')},
  // several pieces are one job: after each sheet, go back to what is still needed
@@ -931,7 +933,7 @@ const A={
  fix(d){const f=S.form;if(!f.fix)f.old=JSON.stringify({g:f.g||0,m:f.m,t:f.t,l:f.l,w:f.w,loc:f.loc});f.fix=f.fix||{v:S.v,hist:[...S.hist]};go(d.v)},
  jump(d){if(d.v[0]==='a')return A.fix(d);const f=S.find;f.heard=0;if(!f.fix){f.old=JSON.stringify({m:f.m,t:f.t,l:f.l,w:f.w,q:f.q});f.fix={v:S.v,hist:[...S.hist]}}go(d.v)},
  swap(){S.form.g=S.form.g?0:1;render()},
- less(){S.form.q=Math.max(1,S.form.q-1);render()},plus(){S.form.q++;render()},nophoto(d){S.form.photos.splice(+d.v,1);render()},
+ step(d){const[o,k]=get(d.k);o[k]=qty(qty(o[k])+ +d.v);render()},nophoto(d){S.form.photos.splice(+d.v,1);render()},
  // full screen: photos to swipe through, or the drawing, where dragging turns the piece
  look(d){const f=$('full'),draw=+d.v<0,p=S.v==='a_done'?S.form:by(S.id),a=pics(p),shut='<button id="shut" data-a="shut">Close</button>';
   f.className=draw?'draw':'';f.setAttribute('aria-label',draw?'Drawing':'Photos');
@@ -948,7 +950,7 @@ const A={
   s_long:()=>{S.sf.l=String(Math.round(num(S.sf.tmp))||'');A.back()},
   f_len:()=>num(s.l)?go('f_wid'):say('Pick a length first.'),
   f_wid:()=>num(s.w)?ret(s,'f_qty'):say('Pick a width first.'),
-  f_many:()=>{s.q=Math.min(200,Math.round(num(s.q)));s.got=0;s.q?done():say('Pick a number first.')},
+  f_qty:()=>{s.q=qty(s.q);s.got=0;done()},
   a_matnew:()=>{f.m=same(mats(),f.m.trim());if(!f.m)return say('Give it a name first.');if(f.fix&&mat(f.m)?.t.includes(num(f.t)))return on();go(mat(f.m)?.t.length?'a_thick':'a_thicknew')},
   a_thicknew:()=>{f.own=f.t=num(f.t);f.t?on('a_size'):say('Enter the thickness first.')},
   a_len:()=>num(f.l)?go('a_wid'):say('Pick a length first.'),
@@ -962,7 +964,7 @@ const A={
   document.activeElement?.blur();micMsg='';S.find={...blank(),say:say1,heard:1,m:r.m,t:r.t,l:r.l,w:r.w,q:r.q,open:r.open,odd:r.odd};S.err='';go('results')},
  mic(d){noteOpen=d.k;listen(d.k)},note(d){noteOpen=d.k;micMsg='';render();const t=$('n-'+d.k);t.focus();t.setSelectionRange(t.value.length,t.value.length)},typed(){document.activeElement.blur()},
  keep(d){const f=S.form;f.asked=1;if(d.v)f.note=[S.used.note,(f.note||'').trim()].filter(Boolean).join(', ').slice(0,300);A.save()},
- save(){const f=S.form;if(f.left&&S.used?.note&&!f.asked)return go('a_note');const l=num(f.l),w=num(f.w),p={id:f.id||Math.max(0,...S.stock.map(s=>s.id))+1,m:f.m,t:num(f.t),l:Math.max(l,w),w:Math.min(l,w),g:f.g&&grainy(f.m)?1:0,q:f.q,loc:f.loc,photos:f.photos,note:(f.note||'').trim(),...f.id?{...f.on&&{on:f.on},ed:Date.now()}:{on:Date.now()}};
+ save(){const f=S.form;if(f.left&&S.used?.note&&!f.asked)return go('a_note');const l=num(f.l),w=num(f.w),p={id:f.id||Math.max(0,...S.stock.map(s=>s.id))+1,m:f.m,t:num(f.t),l:Math.max(l,w),w:Math.min(l,w),g:f.g&&grainy(f.m)?1:0,q:qty(f.q),loc:f.loc,photos:f.photos,note:(f.note||'').trim(),...f.id?{...f.on&&{on:f.on},ed:Date.now()}:{on:Date.now()}};
   if(f.left&&S.used?.s)p.s=[p.note]; // what is left of a sample is a sample too
   mark(f.id?'Changes saved.':`Saved: ${name(p)}, ${dims(p)}, ${p.loc}.`);learn(p,f.own===p.t);if(!S.locs.includes(p.loc))S.locs.push(p.loc); // removed or renamed back meanwhile
  
@@ -1035,7 +1037,7 @@ document.addEventListener('touchstart',()=>{},{passive:true}); // without this, 
 // touch drags the tape natively; a mouse needs help
 document.addEventListener('pointerdown',e=>{const t=e.target.closest?.('#tape');if(!t||e.pointerType!=='mouse')return;e.preventDefault();const x=e.clientX,l=t.scrollLeft,mv=m=>t.scrollLeft=l+x-m.clientX;addEventListener('pointermove',mv);addEventListener('pointerup',()=>removeEventListener('pointermove',mv),{once:true})});
 document.addEventListener('keydown',e=>{const d=e.target.dataset;if(e.key==='Escape')document.body.classList.remove('shownotes');if(e.key==='Enter'&&d?.go){e.preventDefault();A[d.go]()}else if(e.key==='Enter'&&d?.re)e.target.blur()});
-document.addEventListener('change',e=>{if(e.target.dataset.re)return A.rename(e.target.dataset.re,e.target.dataset.v,e.target.value);if(e.target.id==='restore')return restore(e.target.files[0]);if(e.target.type==='file')addPhotos([...e.target.files])});
+document.addEventListener('change',e=>{if(e.target.dataset.re)return A.rename(e.target.dataset.re,e.target.dataset.v,e.target.value);if(/\.q$/.test(e.target.dataset.in)){const[o,k]=get(e.target.dataset.in);if(o){e.target.value=o[k]=qty(o[k]);$('less').disabled=o[k]<2;save()}return}if(e.target.id==='restore')return restore(e.target.files[0]);if(e.target.type==='file')addPhotos([...e.target.files])});
 // Gives a file to the person: the phone's share sheet or a download.
 async function hand(f){
  if(touch.matches&&navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return true}catch(e){if(e.name==='AbortError')return false}
@@ -1110,6 +1112,6 @@ start();
 </script><script>if('serviceWorker'in navigator){const w=navigator.serviceWorker;let due=0;
 // a new version starts by itself: looked for whenever the app comes back into view, and never while someone is typing or looking at a photo full screen
 const swap=()=>{if(due&&!document.activeElement?.matches('input,textarea')&&!document.querySelector('dialog[open]'))location.reload()};
-w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-db32bcd8'){due=1;swap()}});
+w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-45a3b161'){due=1;swap()}});
 w.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden){swap();r.update().catch(()=>{})}}))}
 navigator.storage?.persist?.()</script></body></html>
