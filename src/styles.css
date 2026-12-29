@@ -421,8 +421,8 @@ textarea:focus-visible {
 .brand svg {
   grid-row: 2;
   display: block;
-  width: 50%;
-  max-width: 210px;
+  width: 58%;
+  max-width: 250px;
   margin: auto;
 }
 /* the workshop photo behind the logo: src/home-workshop.jpg, built into the page. It runs up under the status bar and fades into the background beside the first button, gone at about half the screen */
