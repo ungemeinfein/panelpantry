@@ -18,7 +18,4 @@ function numberStock() {
     taken.add(digitsOf(p.no));
   }
 }
-// On trial: a switch in the menu hides the numbers everywhere. Pieces keep theirs and new ones still get one, so nothing is lost by trying.
-const showsNumbers = () => !state.noNumbers;
-const plateHtml = (p) =>
-  p.no && showsNumbers() ? `<span class="plate"><span class="vh">Number </span>${p.no}</span>` : '';
+const plateHtml = (p) => (p.no ? `<span class="plate"><span class="vh">Number </span>${p.no}</span>` : '');

@@ -632,18 +632,29 @@ test('speaking shows what is going on at every moment and searches by itself', (
     await page.waitForSelector('.heard');
   }));
 
-test('the home photo can be switched in the menu, and stays that way', () =>
+test('what could once be switched in the menu is back to normal: colours, home photo, piece numbers', () =>
   phone(async (page) => {
-    const photo = () =>
-      page.evaluate(() => getComputedStyle(document.querySelector('.athome'), '::before').backgroundImage);
-    const workshop = await photo();
-    await page.locator('[data-a=opts]').first().tap();
-    await page.tap('#o-homephotos');
-    await page.tap('#h-placeholder');
-    const placeholder = await photo();
-    assert.notEqual(placeholder, workshop);
+    const looks = () =>
+      page.evaluate(() => [
+        getComputedStyle(document.body).backgroundColor,
+        getComputedStyle(document.querySelector('.athome'), '::before').backgroundImage,
+      ]);
+    const before = await looks();
+    // the app saves once more when the page is left, so the old settings go in before it starts
+    await page.addInitScript(() => {
+      localStorage.setItem('sheet-stock-look', 'light');
+      localStorage.setItem('sheet-stock-photo', 'placeholder');
+      localStorage.setItem('sheet-stock', JSON.stringify({ ...JSON.parse(localStorage['sheet-stock']), noNumbers: 1 }));
+    });
     await page.reload();
-    assert.equal(await photo(), placeholder);
+    await page.waitForSelector('#b-start-stock');
+    assert.deepEqual(await looks(), before);
+    await page.tap('#b-start-stock');
+    assert.ok((await page.locator('#view .plate').count()) > 0);
+    assert.deepEqual(await page.evaluate(() => [localStorage['sheet-stock-look'], localStorage['sheet-stock-photo']]), [
+      undefined,
+      undefined,
+    ]);
   }));
 
 test('a dot beside the version says there was an update, and the changes mark the unseen and the latest version', () =>
@@ -694,7 +705,7 @@ test('the home photo settles into place when the app is opened, not on every way
     assert.equal(await arriving(), false);
   }));
 
-test('a new piece says which number to write on it, every piece shows one, and the menu switches all of them off', () =>
+test('a new piece says which number to write on it, and every piece shows one', () =>
   phone(async (page) => {
     const plates = async () => {
       await page.tap('#b-start-stock');
@@ -724,12 +735,6 @@ test('a new piece says which number to write on it, every piece shows one, and t
     await addFullSheet(page);
     assert.equal((await stored(page)).stock.at(-1).no, 'M' + (last + 2));
     assert.equal(await plates(), stock.length + 1);
-    await page.locator('[data-a=opts]').first().tap();
-    await page.tap('#o-numbers');
-    assert.equal(await page.locator('#o-numbers').getAttribute('aria-checked'), 'false');
-    await page.keyboard.press('Escape');
-    assert.equal(await plates(), 0);
-    assert.equal((await stored(page)).stock.at(-1).no, 'M' + (last + 2), 'switching off deletes nothing');
   }));
 
 test('changing one answer in Find keeps the others in view, and only an impossible thickness is asked again', () =>

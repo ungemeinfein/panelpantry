@@ -238,7 +238,7 @@ const actions = {
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('homephotos', 'camera', 'Home photo')}<li><button data-a="numbers" id="o-numbers" role="switch" aria-checked="${showsNumbers()}">${icon('tag')}<span>Piece numbers</span><i class="switch"></i></button></li>${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
@@ -253,39 +253,10 @@ const actions = {
     setTimeout(() => d.close(), 180);
   },
   // the step that opening the sheet added to the phone's history is used up by the next screen, or taken back by syncHistory()
-  looks() {
-    const d = $('sheet'),
-      now = document.documentElement.dataset.look || '';
-    d.innerHTML = `<div><h2 class="vh">Colour scheme</h2><ul class="looks">${LOOKS.map(([k, t, c]) => `<li><button data-a="setlook" data-v="${k}" id="l-${k || 'standard'}" aria-pressed="${k === now}"><i style="background:${c}"></i><span>${t}</span>${k === now ? icon('tick') : ''}</button></li>`).join('')}</ul><button class="vh" data-a="shutsheet">Close</button></div>`;
-    $('l-' + (now || 'standard')).focus({ preventScroll: true });
-  },
-  homephotos() {
-    const now = document.documentElement.dataset.photo;
-    $('sheet').innerHTML =
-      `<div><h2 class="vh">Home photo</h2><ul class="looks">${HOME_PHOTOS.map(([k, t]) => `<li><button data-a="sethomephoto" data-v="${k}" id="h-${k || 'standard'}" aria-pressed="${k === now}"><span>${t}</span>${k === now ? icon('tick') : ''}</button></li>`).join('')}</ul><button class="vh" data-a="shutsheet">Close</button></div>`;
-    $('h-' + (now || 'standard')).focus({ preventScroll: true });
-  },
-  // stays open, so the change shows on the switch and on the screen above it
-  numbers() {
-    state.noNumbers = showsNumbers() ? 1 : 0;
-    $('o-numbers').ariaChecked = showsNumbers();
-    if (state.v === 'label' && !showsNumbers()) return actions.written();
-    render();
-  },
   pickopt(d) {
-    if (d.v === 'looks' || d.v === 'homephotos') return actions[d.v]();
     if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
     $('sheet').close();
     screens[d.v] ? go(d.v) : actions[d.v]();
-  },
-  // the colours change at once, with the screen still in view above the sheet
-  setlook(d) {
-    setLook(d.v);
-    actions.looks();
-  },
-  sethomephoto(d) {
-    setHomePhoto(d.v);
-    actions.homephotos();
   },
   menu() {
     sortMenuOpen = !sortMenuOpen;
@@ -593,9 +564,9 @@ const actions = {
     }
     state.label = { id, n: p.q, left, old: left ? state.used.no : '' };
     state.form = f.list ? { id: 0, list: 1, at: id } : null; // all that finish() still needs to know
-    showsNumbers() ? go('label', 1) : actions.written();
+    go('label', 1);
   },
-  // the number is on the wood, or not, or numbers are off: on to where saving leads
+  // the number is on the wood, or not: on to where saving leads
   written() {
     const { left } = state.label;
     state.label = null;

@@ -4,7 +4,7 @@
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-title: var(--font);
   --title-weight: 600;
-  /* brand colours: maroon #2A0606 and mint #E0EDE4. The background is a softened maroon; the full maroon stays on the mint buttons. One background from the home screen through every flow */
+  /* brand colours: maroon #2A0606 and mint #E0EDE4. The background is a softened maroon, the same as in the manifest and the icons; the full maroon stays on the mint buttons. One background from the home screen through every flow */
   --bg: #271413;
   --card: #352120; /* what can be tapped, and lists */
   --fill: #4c3432; /* quieter buttons */
@@ -39,66 +39,6 @@
   --text: 20px; /* everything reads at arm's length */
   --tap: 76px;
 } /* smallest height of a main button */
-/* other colour schemes, to be chosen in the menu; softened maroon above is the standard one (the manifest and the icons have its background too) */
-[data-look='charcoal'] {
-  --rim: #524b48;
-  --bg: #211716;
-  --card: #2e2221;
-  --fill: #443534;
-  --hair: #423332;
-  --line: #a89a97;
-  --desk: #161010;
-  --pop: #3b2d2c;
-  --pop-on: #544341;
-}
-[data-look='mahogany'] {
-  --rim: #635754;
-  --bg: #352322;
-  --card: #443130;
-  --fill: #5b4543;
-  --hair: #594442;
-  --line: #bba5a2;
-  --desk: #261817;
-  --pop: #513c3a;
-  --pop-on: #6a5351;
-}
-[data-look='maroon'] {
-  --rim: #5c3e3c;
-  --bg: #2a0606;
-  --card: #3b1212;
-  --fill: #552424;
-  --hair: #552a2a;
-  --line: #b89494;
-  --desk: #1c0303;
-  --pop: #4a1c1c;
-  --pop-on: #6a3232;
-}
-[data-look='light'] {
-  color-scheme: light;
-  --bg: #e0ede4;
-  --card: #fcfefc;
-  --fill: #cadcd0;
-  --line: #7c5555;
-  --hair: #d2ded6;
-  --rim: #cec7c6;
-  --ink: #2a0606;
-  --soft: #6b4646;
-  --accent: #2a0606;
-  --on-accent: #e0ede4;
-  --cut-ink: #c70016;
-  --warn-ink: #7a4a00;
-  --desk: #cbd9d0;
-  --pop: #fcfefc;
-  --pop-on: #cadcd0;
-  --tag: #fbe3e3;
-  --on-tag: #a30012;
-  --mark: #c70016;
-  --dim: rgba(22, 3, 3, 0.5);
-  --float: 0 14px 40px rgba(42, 6, 6, 0.28);
-  --shade: rgba(42, 6, 6, 0.35);
-  --glow: 0;
-  --cast: rgba(42, 6, 6, 0.24);
-}
 /* which job am I in, and how far along */
 /* one bar for everything about moving around: back, where you are, home */
 #head {
@@ -429,13 +369,7 @@ textarea:focus-visible {
 .athome {
   isolation: isolate;
   --top-fade: 60px; /* out of the phone's status bar, which has the colour of the background */
-  --photo-ink: #e0ede4; /* the photo is dark in every colour scheme, so what lies on it is always light */
-}
-[data-photo='placeholder'] {
-  --home-photo: url('home.jpg');
-}
-[data-look='light'] .athome {
-  --top-fade: 18px; /* no further than the light menu icon */
+  --photo-ink: #e0ede4; /* what lies on the dark photo */
 }
 .athome::before {
   content: '';
@@ -449,7 +383,7 @@ textarea:focus-visible {
       var(--top-fade) no-repeat,
     radial-gradient(62% 26% at 50% 36%, rgba(20, 10, 9, 0.5), transparent),
     linear-gradient(rgba(20, 10, 9, 0.42), rgba(20, 10, 9, 0.38)),
-    var(--home-photo, url('home-workshop.jpg')) 50% 40% / cover;
+    url('home-workshop.jpg') 50% 40% / cover;
   mask: linear-gradient(
     #000 97%,
     transparent 98.5%
@@ -1944,27 +1878,6 @@ button.stage {
 #sheet::backdrop {
   background: var(--dim);
 }
-#sheet:has(.looks)::backdrop {
-  background: none;
-}
-#sheet:has(.looks) {
-  box-shadow:
-    0 -1px 0 var(--rim),
-    0 -14px 40px var(--shade);
-}
-.looks i {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 2px solid var(--line);
-}
-#sheet .looks button span {
-  flex: 1;
-}
-#sheet .looks li button {
-  min-height: 62px;
-}
 @keyframes rise {
   from {
     transform: translateY(100%);
@@ -2044,37 +1957,9 @@ button.stage {
 }
 #phone.athome #opts.due::after {
   right: 20px;
-  background: #ff5348; /* on the dark photo in every colour scheme */
+  background: #ff5348; /* brighter, on the dark photo */
 }
 /* the entry keeps its plain background, because the lines between entries are narrower than that */
-.switch {
-  position: relative;
-  flex: none;
-  width: 52px;
-  height: 32px;
-  margin-left: auto;
-  border: 2px solid var(--soft);
-  border-radius: 16px;
-}
-.switch::after {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--soft);
-  transition: transform 0.18s;
-}
-[aria-checked='true'] > .switch {
-  background: var(--ink);
-  border-color: var(--ink);
-}
-[aria-checked='true'] > .switch::after {
-  background: var(--bg);
-  transform: translateX(20px);
-}
 #sheet li .due {
   position: relative;
 }

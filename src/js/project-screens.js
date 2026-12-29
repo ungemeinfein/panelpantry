@@ -148,7 +148,7 @@ ${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'qui
               .filter((x) => missing[x.id])
               .map((x) => {
                 const near = nearFit(pr, x);
-                return `<li><div class="piece plain"><span><b>${bigSizeHtml(x)}</b><span class="what">${esc(pieceName(x))}</span>${x.name ? `<span class="facts">${esc(x.name)}</span>` : ''}${near ? `<span class="facts">You have ${sizeText(near)}${near.no && showsNumbers() ? ` (${near.no})` : ''}. Measure first, it might just fit.</span>` : ''}</span><span class="times">${missing[x.id]}×</span></div></li>`;
+                return `<li><div class="piece plain"><span><b>${bigSizeHtml(x)}</b><span class="what">${esc(pieceName(x))}</span>${x.name ? `<span class="facts">${esc(x.name)}</span>` : ''}${near ? `<span class="facts">You have ${sizeText(near)}${near.no ? ` (${near.no})` : ''}. Measure first, it might just fit.</span>` : ''}</span><span class="times">${missing[x.id]}×</span></div></li>`;
               })
               .join('')}</ul>`
           : ''

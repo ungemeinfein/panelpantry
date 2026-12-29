@@ -545,7 +545,7 @@ function paintBox(cv) {
   }
   // The number, where it belongs on the wood: with the long side upright like a book, in the top right corner. Like
   // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
-  if (!live && p.no && showsNumbers()) {
+  if (!live && p.no) {
     g.font = font(100, 650);
     const wide = g.measureText(p.no).width / 100,
       high = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),

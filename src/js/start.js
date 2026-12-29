@@ -1,12 +1,9 @@
 // Loads what was saved, converts older data, and keeps the phone's back button in step.
 
+// earlier versions had colour schemes and a second home photo to choose from
 try {
-  setLook(localStorage.getItem(STORAGE_KEY + '-look') || '');
-  setHomePhoto(localStorage.getItem(STORAGE_KEY + '-photo'));
-} catch {
-  setLook('');
-  setHomePhoto('');
-}
+  for (const old of ['-look', '-photo']) localStorage.removeItem(STORAGE_KEY + old);
+} catch {}
 let opened = false;
 const start = async (d) => {
   let o = d && d.stock ? d : null,
@@ -30,6 +27,7 @@ const start = async (d) => {
   }
   state.projects ??= [];
   if (!state.r3) Object.assign(state, freshNavigation());
+  delete state.noNumbers; // and piece numbers could be switched off
   delete state.load; // earlier versions kept a backup in here that was never loaded
   state.sf ??= freshNavigation().sf;
   for (const o of [state.sf, state.find])

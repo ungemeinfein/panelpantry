@@ -64,7 +64,7 @@ const stockRow = (p, what, { place = true, tags = [], count } = {}) =>
 // It never moves, or it would look like loading.
 const emptyCard = () => {
   const bar = (em) => `<i style="width:${em}em">&nbsp;</i>`;
-  return `<ul class="rows skeleton" aria-hidden="true"><li><div class="piece"><span><b>${bar(5.6)}</b><span class="what">${bar(7.6)}</span><span class="facts">${showsNumbers() ? `<span class="plate">${bar(1.4)}</span>` : ''}<span class="fact">${bar(6.2)}</span></span><span class="tags"><span class="tag">${bar(6.6)}</span></span></span><span class="pic"><svg viewBox="0 0 92 76"><path d="M3 34 65 15l25 25v5L27 64 3 40z"/></svg></span></div></li></ul>`;
+  return `<ul class="rows skeleton" aria-hidden="true"><li><div class="piece"><span><b>${bar(5.6)}</b><span class="what">${bar(7.6)}</span><span class="facts"><span class="plate">${bar(1.4)}</span><span class="fact">${bar(6.2)}</span></span><span class="tags"><span class="tag">${bar(6.6)}</span></span></span><span class="pic"><svg viewBox="0 0 92 76"><path d="M3 34 65 15l25 25v5L27 64 3 40z"/></svg></span></div></li></ul>`;
 };
 // "Added 3 months ago, edited last week", only where the date is known
 const timeAgo = (t) => {

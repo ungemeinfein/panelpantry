@@ -14,7 +14,7 @@
 //            np = the name being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
-//   lastNo   the last number given to a piece; ownNo 1 = not only to samples; noNumbers 1 = they are switched off
+//   lastNo   the last number given to a piece; ownNo 1 = not only to samples
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14

@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.18.1',
+    '30 Dec 2026, 00:40',
+    [
+      'Menu: “Colour scheme”, “Home photo” and “Piece numbers” are gone. The app is always softened maroon, with the workshop photo and with piece numbers.',
+      'A phone that had chosen something else, such as the light scheme or no numbers, switches over by itself. Every piece has kept its number.',
+    ],
+  ],
+  [
     '0.18',
     '30 Dec 2026, 00:25',
     [
