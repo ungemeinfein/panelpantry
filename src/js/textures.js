@@ -3,56 +3,25 @@
 /* A piece in 3D.
    WebGL draws the textured board, a normal canvas adds shadow, red cuts and sizes on top, so text stays sharp.
    All drawings share one WebGL canvas. Without WebGL the board gets plain colours instead. */
-const nameHas = (n, ...w) => w.some((x) => n.toLowerCase().includes(x));
-// guessed from the name, so own materials get a fitting look too; unknown ones stay plain
-const woodKind = (n) =>
-  nameHas(n, 'mdf', 'hdf', 'fibre')
-    ? 'mdf'
-    : nameHas(n, 'osb')
-      ? 'osb'
-      : nameHas(n, 'white', 'melamin')
-        ? 'white'
-        : nameHas(n, 'chip', 'particle', 'spanplatte')
-          ? 'chip'
-          : nameHas(n, '3-ply', '3 ply', 'three', 'dreischicht')
-            ? 'ply3'
-            : nameHas(n, 'ply', 'multiplex', 'sperrholz')
-              ? 'ply'
-              : nameHas(
-                    n,
-                    'oak',
-                    'beech',
-                    'ash',
-                    'pine',
-                    'spruce',
-                    'larch',
-                    'walnut',
-                    'maple',
-                    'solid',
-                    'panel',
-                    'teak',
-                    'cherry',
-                    'birch',
-                    'mahogany',
-                    'douglas',
-                    'cedar',
-                    'poplar',
-                    'timber',
-                    'eiche',
-                    'esche',
-                    'ahorn',
-                    'kirsch',
-                    'birke',
-                    'lärche',
-                    'buche',
-                    'kiefer',
-                    'fichte',
-                    'lärche',
-                    'nuss',
-                    'leimholz',
-                  )
-                ? 'solid'
-                : 'plain';
+// Does a word in the name start like one of these? "oak" finds "Oaks" but not "cloak"; with a ! the word must be exactly that.
+const nameHas = (n, ...w) => {
+  const name = n.toLowerCase();
+  return w.some((x) => new RegExp(`(^|[^\\p{L}])${x.replace('!', '(?!\\p{L})')}`, 'u').test(name));
+};
+/* The look comes from the name, so nobody has to pick one: "Walnut panel" gets walnut, "Beech ply" gets layers.
+   A name that doesn't clearly say what it is stays a plain, neutral board. */
+const woodKind = (n) => {
+  if (nameHas(n, 'mdf', 'hdf', 'fibreboard', 'fiberboard')) return 'mdf';
+  if (nameHas(n, 'osb')) return 'osb';
+  if (nameHas(n, '3-ply', '3 ply', 'three-', 'three ply', 'dreischicht')) return 'ply3';
+  if (nameHas(n, 'ply!', 'plywood', 'multiplex', 'sperrholz')) return 'ply';
+  if (nameHas(n, 'melamin')) return 'white';
+  if (nameHas(n, 'chipboard', 'chip board', 'particle', 'spanplatte'))
+    return nameHas(n, 'white', 'weiß') ? 'white' : 'chip';
+  if (SPECIES.some(([words]) => nameHas(n, ...words)) || nameHas(n, 'solid wood', 'hardwood', 'timber', 'leimholz'))
+    return 'solid';
+  return nameHas(n, 'white', 'weiß') ? 'white' : 'plain';
+};
 // Grain: normally along the longer side; g=1 means across. Only for materials where it shows.
 const showsGrain = (n) => ['ply', 'ply3', 'solid'].includes(woodKind(n));
 const grainLength = (p) => {
@@ -64,13 +33,13 @@ const grainLength = (p) => {
    ring: distance between growth rings, late: how dark the late wood is, sharp: how suddenly a ring ends,
    pore: short dark pores (oak, ash, walnut), fleck: tiny flecks (beech), cloud: slow changes of colour, knot: knots per board */
 const SPECIES = [
-  [['walnut', 'nuss'], { rgb: [112, 80, 57], ring: 1.5, late: 0.17, sharp: 2, pore: 0.2, cloud: 0.09 }],
+  [['walnut', 'walnuss', 'nuss'], { rgb: [112, 80, 57], ring: 1.5, late: 0.17, sharp: 2, pore: 0.2, cloud: 0.09 }],
   [['oak', 'eiche'], { rgb: [201, 164, 115], ring: 1.3, late: 0.13, sharp: 2, pore: 0.3, cloud: 0.06 }],
-  [['ash', 'esche'], { rgb: [222, 199, 160], ring: 1.6, late: 0.17, sharp: 2, pore: 0.24, cloud: 0.05 }],
+  [['ash!', 'esche'], { rgb: [222, 199, 160], ring: 1.6, late: 0.17, sharp: 2, pore: 0.24, cloud: 0.05 }],
   [['beech', 'buche'], { rgb: [217, 176, 137], ring: 2, late: 0.05, sharp: 1.5, fleck: 0.17, cloud: 0.05 }],
   [['larch', 'lärche', 'douglas'], { rgb: [207, 150, 100], ring: 1.3, late: 0.27, sharp: 3, cloud: 0.05, knot: 0.5 }],
   [
-    ['spruce', 'pine', 'fichte', 'kiefer', '3-ply', '3 ply'],
+    ['spruce', 'pine', 'fichte', 'kiefer', '3-ply', '3 ply', 'three', 'dreischicht'],
     { rgb: [231, 203, 152], ring: 1.35, late: 0.17, sharp: 3, cloud: 0.04, knot: 0.6 },
   ],
   [['cherry', 'kirsch'], { rgb: [190, 126, 84], ring: 1.7, late: 0.1, sharp: 2, cloud: 0.09 }],

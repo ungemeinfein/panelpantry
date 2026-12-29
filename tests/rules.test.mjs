@@ -17,7 +17,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue KERF MARGIN';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind KERF MARGIN';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -143,4 +143,28 @@ test('the backup reminder counts own pieces that are in no backup', () => {
     }),
     false,
   );
+});
+
+test('the look of a material comes from its name, and unclear names stay plain', () => {
+  const looks = {
+    solid: ['Oak panel', 'White oak', 'Walnut panel', 'Ash', 'Eichenleimholz', 'Nussbaum', 'Hardwood'],
+    ply: ['Birch ply', 'Beech plywood', 'White birch ply', 'Multiplex'],
+    ply3: ['Spruce 3-ply', 'Dreischichtplatte'],
+    chip: ['Chipboard', 'Oak veneered chipboard'],
+    white: ['White chipboard', 'White melamine'],
+    mdf: ['MDF', 'Black MDF'],
+    osb: ['OSB', 'OSB 3'],
+    plain: [
+      'Acrylic panel',
+      'Fibreglass',
+      'Washed panel',
+      'Valchromat',
+      'Cloakroom boards',
+      'Plexiglass',
+      'Solid surface',
+    ],
+  };
+  for (const [look, names] of Object.entries(looks))
+    for (const name of names) assert.equal(app.woodKind(name), look, name);
+  for (const { n } of app.startMaterials()) assert.notEqual(app.woodKind(n), 'plain', n);
 });
