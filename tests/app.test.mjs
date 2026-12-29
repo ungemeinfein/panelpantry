@@ -111,6 +111,25 @@ test('find a piece, use it, undo it', () =>
     assert.deepEqual((await stored(page)).stock, before);
   }));
 
+test('the ruler settles on a full centimetre, a typed half centimetre stays', () =>
+  phone(async (page) => {
+    await page.tap('#b-start-find');
+    await page.tap('#b-skip-');
+    await page.tap('#b-skip-');
+    const at = () => page.locator('#tape').evaluate((t) => t.scrollLeft),
+      size = page.locator('.num input');
+    await page.waitForTimeout(1000);
+    await page.locator('#tape').evaluate((t) => (t.scrollLeft = 1234));
+    await page.waitForTimeout(500);
+    assert.equal(await size.inputValue(), '123');
+    assert.equal(await at(), 1230);
+    await size.fill('62.5');
+    await size.blur(); // the ruler makes room while the keyboard is open
+    await page.waitForTimeout(500);
+    assert.equal(await size.inputValue(), '62.5');
+    assert.equal(await at(), 625);
+  }));
+
 test('my stock: one button picks what to sort by, the other turns the order around', () =>
   phone(async (page) => {
     await page.tap('#b-start-stock');

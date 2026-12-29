@@ -19,25 +19,49 @@ const syncTape = () => {
   t.scrollLeft = toNumber(o[k]) * PX_PER_CM;
   t.at = t.scrollLeft;
 };
-// on arrival the ruler glides the last 5 cm into place, to show that it moves; the number stays as it is
+// moves the ruler by itself, which never changes the number
 let gliding = 0;
-function glideTape() {
-  const t = $('tape');
-  if (!t || reducedMotion()) return;
-  const end = t.scrollLeft,
-    me = (gliding = Date.now() + Math.random());
+function glide(t, from, end, ms) {
+  const me = (gliding = Date.now() + Math.random());
   let t0;
   const step = (n) => {
     if (gliding !== me || !t.isConnected) return;
     t0 ??= n;
-    const q = Math.min(1, (n - t0) / 900);
-    t.scrollLeft = end - 5 * PX_PER_CM * (1 - q) ** 3;
+    const q = reducedMotion() ? 1 : Math.min(1, (n - t0) / ms);
+    t.scrollLeft = end - (end - from) * (1 - q) ** 3;
     t.at = t.scrollLeft;
     if (q < 1) requestAnimationFrame(step);
     else gliding = 0;
   };
   step(performance.now());
 }
+// on arrival it glides the last 5 cm into place, to show that it can be moved
+function glideTape() {
+  const t = $('tape');
+  if (t) glide(t, t.scrollLeft - 5 * PX_PER_CM, t.scrollLeft, 900);
+}
+// let go between two centimetres, it settles on the one the number shows
+let held = 0,
+  settling;
+function settleSoon(t) {
+  clearTimeout(settling);
+  settling = setTimeout(() => {
+    if (held || t.at !== -9 || !t.isConnected) return;
+    const [o, k] = fieldAt(t.dataset.k);
+    if (o) glide(t, t.scrollLeft, toNumber(o[k]) * PX_PER_CM, 160);
+  }, 90);
+}
+for (const w of ['touchstart', 'touchend', 'touchcancel'])
+  document.addEventListener(
+    w,
+    (e) => {
+      const t = e.target.closest?.('#tape');
+      if (!t) return;
+      held = e.touches.length;
+      if (!held) settleSoon(t);
+    },
+    { capture: true, passive: true },
+  );
 for (const w of ['pointerdown', 'wheel'])
   document.addEventListener(
     w,
@@ -51,7 +75,8 @@ document.addEventListener(
   (e) => {
     const t = e.target;
     if (t.id !== 'tape' || Math.abs(t.scrollLeft - t.at) < 1) return;
-    t.at = -9;
+    t.at = -9; // moved by hand
+    settleSoon(t);
     const [o, k] = fieldAt(t.dataset.k),
       v = String(Math.max(1, Math.round(t.scrollLeft / PX_PER_CM)));
     if (o[k] === v) return;
@@ -71,6 +96,15 @@ document.addEventListener('pointerdown', (e) => {
   const x = e.clientX,
     l = t.scrollLeft,
     mv = (m) => (t.scrollLeft = l + x - m.clientX);
+  held = 1;
   addEventListener('pointermove', mv);
-  addEventListener('pointerup', () => removeEventListener('pointermove', mv), { once: true });
+  addEventListener(
+    'pointerup',
+    () => {
+      held = 0;
+      settleSoon(t);
+      removeEventListener('pointermove', mv);
+    },
+    { once: true },
+  );
 });
