@@ -1,5 +1,5 @@
 // Network first, so a new upload shows at once; the saved copy is used when there is no connection.
-const C='sheet-stock-8a9923e5',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','favicon-32.png','apple-touch-icon.png'];
+const C='sheet-stock-ff89ed39',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','favicon-32.png','apple-touch-icon.png'];
 addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>skipWaiting())));
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('sheet-stock-')&&n!==C).map(n=>caches.delete(n)))).then(()=>clients.claim())));
 // Other apps on the same address keep their own caches: only names starting with sheet-stock- are ever touched.
