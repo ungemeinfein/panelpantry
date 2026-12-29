@@ -394,7 +394,8 @@ function paintBox(cv) {
     const beside = cv.closest('.card')?.querySelector('.cutsize');
     if (beside) beside.hidden = fits;
   }
-  // letter by letter, each one leaning the way the wood leans at that spot
+  // Letter by letter, each one leaning the way the wood leans at that spot. Red like the cuts, with a thin white
+  // outline as on a map, so it reads on any wood.
   function writeOnTop(s, [x, y, l, b], cm) {
     const mx = x + l / 2,
       my = y + b / 2;
@@ -408,22 +409,28 @@ function paintBox(cv) {
     g.font = font(100);
     g.textAlign = 'left';
     g.textBaseline = 'alphabetic';
-    g.fillStyle = '#2a0606';
+    g.fillStyle = red;
+    g.strokeStyle = '#fff';
+    g.lineJoin = 'round';
+    g.lineWidth = ((big ? 3 : 2.4) * 100) / (cm * k); // a good pixel showing on each side
     const f = cm / 100,
       start = -g.measureText(s).width / 2;
-    [...s].forEach((letter, i) => {
-      const w = g.measureText(letter).width,
-        u = start + g.measureText(s.slice(0, i)).width + w / 2;
-      const spot = (du, dv) =>
-        at(mx + (rx * (u + du) - ry * (dv - 36)) * f, T, my + (ry * (u + du) + rx * (dv - 36)) * f);
-      const o = spot(0, 36),
-        e = spot(50, 36),
-        up = spot(0, 86);
-      g.save();
-      g.transform((e[0] - o[0]) / 50, (e[1] - o[1]) / 50, (o[0] - up[0]) / 50, (o[1] - up[1]) / 50, o[0], o[1]);
-      g.fillText(letter, -w / 2, 36);
-      g.restore();
-    });
+    const each = (put) =>
+      [...s].forEach((letter, i) => {
+        const w = g.measureText(letter).width,
+          u = start + g.measureText(s.slice(0, i)).width + w / 2;
+        const spot = (du, dv) =>
+          at(mx + (rx * (u + du) - ry * (dv - 36)) * f, T, my + (ry * (u + du) + rx * (dv - 36)) * f);
+        const o = spot(0, 36),
+          e = spot(50, 36),
+          up = spot(0, 86);
+        g.save();
+        g.transform((e[0] - o[0]) / 50, (e[1] - o[1]) / 50, (o[0] - up[0]) / 50, (o[1] - up[1]) / 50, o[0], o[1]);
+        put(letter, -w / 2, 36);
+        g.restore();
+      });
+    each((...a) => g.strokeText(...a)); // all outlines first, so none covers the letter before it
+    each((...a) => g.fillText(...a));
     g.restore();
   }
 }
