@@ -275,7 +275,7 @@ function paintBox(cv) {
     }
   if (mini) return;
   const F = 16,
-    font = (s) => `650 ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`,
+    font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`,
     text = (s, x, y, r = 0, c = ink) => {
       g.save();
       g.translate(x, y);
@@ -312,13 +312,13 @@ function paintBox(cv) {
     const A = [a[0] + nx * o, a[1] + ny * o],
       B = [b[0] + nx * o, b[1] + ny * o];
     g.strokeStyle = ink;
-    g.lineWidth = 1.5;
+    g.lineWidth = 1;
     g.beginPath();
     g.moveTo(...A);
     g.lineTo(...B);
     for (const e of [A, B]) {
-      g.moveTo(e[0] - nx * 5, e[1] - ny * 5);
-      g.lineTo(e[0] + nx * 5, e[1] + ny * 5);
+      g.moveTo(e[0] - nx * 4, e[1] - ny * 4);
+      g.lineTo(e[0] + nx * 4, e[1] + ny * 4);
     }
     g.stroke();
     let r = Math.atan2(dy, dx);
@@ -361,7 +361,7 @@ function paintBox(cv) {
     c[1][1] = v / n;
   } // glides from corner to corner
   g.strokeStyle = ink;
-  g.lineWidth = 1.5;
+  g.lineWidth = 1;
   g.beginPath();
   g.moveTo(x, c[0][1]);
   g.lineTo(x, c[1][1]);
@@ -386,7 +386,7 @@ function paintBox(cv) {
     const s = `${n[0]} × ${n[1]}`,
       long = Math.max(...n),
       short = Math.min(...n);
-    g.font = font(100);
+    g.font = font(100, 650);
     const wide = g.measureText(s).width / 100, // in font sizes
       cm = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
       fits = cm * k >= 13;
@@ -406,7 +406,7 @@ function paintBox(cv) {
     if (slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
     g.save();
     if (big) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
-    g.font = font(100);
+    g.font = font(100, 650);
     g.textAlign = 'left';
     g.textBaseline = 'alphabetic';
     g.fillStyle = red;

@@ -143,7 +143,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   a_loc() {
     const f = state.form;
     return {
-      h: `${formPills(3)}<h1>Specify storage location</h1><div class="col1">${state.locs.map((l) => actionButton('al', l, esc(l), f.loc === l ? 'on' : '')).join('')}</div><div class="links">${actionButton('anew', 'a_locnew', '+ New location', 'link')}${actionButton('go', 'presets', 'Rename or remove', 'link')}</div>`,
+      h: `${formPills(3)}<h1>Specify storage location</h1><div class="col1">${state.locs.map((l) => placeButton('al', l, f.loc === l ? 'on' : '')).join('')}</div><div class="links">${actionButton('anew', 'a_locnew', '+ New location', 'link')}${actionButton('go', 'presets', 'Rename or remove', 'link')}</div>`,
     };
   },
   a_locnew() {
@@ -260,7 +260,7 @@ ${
     return {
       h: `${answerPills('Removing ' + state.from)}<h1>Where ${n === 1 ? 'does its piece' : `do its ${n} pieces`} go?</h1><div class="col1">${state.locs
         .filter((l) => l !== state.from)
-        .map((l) => actionButton('moveto', l, esc(l)))
+        .map((l) => placeButton('moveto', l))
         .join('')}</div>`,
     };
   },

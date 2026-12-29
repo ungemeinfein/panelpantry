@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-x1HgZ8nnj4lOBqE5N0FF3TsCcu8CMTP9eSnMTR93X+M='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iGLpHWESuhR5sgbjnw7ApabASBpvWpL11BYWlJTJzlQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1198,6 +1198,7 @@ textarea::placeholder {
   position: relative;
   container-type: inline-size;
   margin-inline: calc(var(--side) * -1);
+  border-block: 1px solid var(--rim); /* around the tape, so the marks start below the line and never cross it */
 }
 .tapebox::after {
   content: '';
@@ -1220,9 +1221,6 @@ textarea::placeholder {
   -webkit-user-select: none;
   touch-action: pan-x;
   background: var(--card);
-  box-shadow:
-    inset 0 1px 0 var(--rim),
-    inset 0 -1px 0 var(--rim);
 }
 .tape::-webkit-scrollbar {
   display: none;
@@ -1354,6 +1352,19 @@ textarea::placeholder {
   font-size: 22px;
   font-weight: 600;
   margin-top: 4px;
+}
+/* the pin stays with the first line of a long name */
+.place {
+  display: flex;
+  gap: 12px;
+}
+.place .ic {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+.place span {
+  overflow-wrap: anywhere;
 }
 .fact {
   display: inline-flex;
@@ -4253,7 +4264,7 @@ function paintBox(cv) {
     }
   if (mini) return;
   const F = 16,
-    font = (s) => `650 ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`,
+    font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`,
     text = (s, x, y, r = 0, c = ink) => {
       g.save();
       g.translate(x, y);
@@ -4290,13 +4301,13 @@ function paintBox(cv) {
     const A = [a[0] + nx * o, a[1] + ny * o],
       B = [b[0] + nx * o, b[1] + ny * o];
     g.strokeStyle = ink;
-    g.lineWidth = 1.5;
+    g.lineWidth = 1;
     g.beginPath();
     g.moveTo(...A);
     g.lineTo(...B);
     for (const e of [A, B]) {
-      g.moveTo(e[0] - nx * 5, e[1] - ny * 5);
-      g.lineTo(e[0] + nx * 5, e[1] + ny * 5);
+      g.moveTo(e[0] - nx * 4, e[1] - ny * 4);
+      g.lineTo(e[0] + nx * 4, e[1] + ny * 4);
     }
     g.stroke();
     let r = Math.atan2(dy, dx);
@@ -4339,7 +4350,7 @@ function paintBox(cv) {
     c[1][1] = v / n;
   } // glides from corner to corner
   g.strokeStyle = ink;
-  g.lineWidth = 1.5;
+  g.lineWidth = 1;
   g.beginPath();
   g.moveTo(x, c[0][1]);
   g.lineTo(x, c[1][1]);
@@ -4364,7 +4375,7 @@ function paintBox(cv) {
     const s = `${n[0]} × ${n[1]}`,
       long = Math.max(...n),
       short = Math.min(...n);
-    g.font = font(100);
+    g.font = font(100, 650);
     const wide = g.measureText(s).width / 100, // in font sizes
       cm = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
       fits = cm * k >= 13;
@@ -4384,7 +4395,7 @@ function paintBox(cv) {
     if (slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
     g.save();
     if (big) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
-    g.font = font(100);
+    g.font = font(100, 650);
     g.textAlign = 'left';
     g.textBaseline = 'alphabetic';
     g.fillStyle = red;
@@ -4550,6 +4561,9 @@ const setLook = (k) => {
 
 const actionButton = (a, v, text, c = '') =>
   `<button id="b-${a}-${esc(v)}" class="${c}"${c === 'on' ? ' aria-pressed="true"' : ''} data-a="${a}" data-v="${esc(v)}">${text}</button>`;
+// a location to pick, marked with the same pin as on every piece
+const placeButton = (a, l, c) =>
+  actionButton(a, l, `<span class="place">${icon('place')}<span>${esc(l)}</span></span>`, c);
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
 const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
 const amountHtml = (p) => (p.q > 1 ? `<span class="amount" aria-label="${p.q} of these">${p.q}×</span>` : '');
@@ -4818,7 +4832,8 @@ document.addEventListener(
   'scroll',
   (e) => {
     const t = e.target;
-    if (t.id !== 'tape' || Math.abs(t.scrollLeft - t.at) < 1) return;
+    // hidden while the keyboard is open, it reports 0: that is nobody moving it
+    if (t.id !== 'tape' || !t.clientWidth || Math.abs(t.scrollLeft - t.at) < 1) return;
     t.at = -9; // moved by hand
     settleSoon(t);
     const [o, k] = fieldAt(t.dataset.k),
@@ -5530,7 +5545,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   a_loc() {
     const f = state.form;
     return {
-      h: `${formPills(3)}<h1>Specify storage location</h1><div class="col1">${state.locs.map((l) => actionButton('al', l, esc(l), f.loc === l ? 'on' : '')).join('')}</div><div class="links">${actionButton('anew', 'a_locnew', '+ New location', 'link')}${actionButton('go', 'presets', 'Rename or remove', 'link')}</div>`,
+      h: `${formPills(3)}<h1>Specify storage location</h1><div class="col1">${state.locs.map((l) => placeButton('al', l, f.loc === l ? 'on' : '')).join('')}</div><div class="links">${actionButton('anew', 'a_locnew', '+ New location', 'link')}${actionButton('go', 'presets', 'Rename or remove', 'link')}</div>`,
     };
   },
   a_locnew() {
@@ -5647,7 +5662,7 @@ ${
     return {
       h: `${answerPills('Removing ' + state.from)}<h1>Where ${n === 1 ? 'does its piece' : `do its ${n} pieces`} go?</h1><div class="col1">${state.locs
         .filter((l) => l !== state.from)
-        .map((l) => actionButton('moveto', l, esc(l)))
+        .map((l) => placeButton('moveto', l))
         .join('')}</div>`,
     };
   },
@@ -7395,7 +7410,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-eae5f498') {
+    if (all.length && all.at(-1) !== 'sheet-stock-2dae7993') {
       due = true;
       swap();
     }

@@ -77,7 +77,8 @@ document.addEventListener(
   'scroll',
   (e) => {
     const t = e.target;
-    if (t.id !== 'tape' || Math.abs(t.scrollLeft - t.at) < 1) return;
+    // hidden while the keyboard is open, it reports 0: that is nobody moving it
+    if (t.id !== 'tape' || !t.clientWidth || Math.abs(t.scrollLeft - t.at) < 1) return;
     t.at = -9; // moved by hand
     settleSoon(t);
     const [o, k] = fieldAt(t.dataset.k),

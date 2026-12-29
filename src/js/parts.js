@@ -2,6 +2,9 @@
 
 const actionButton = (a, v, text, c = '') =>
   `<button id="b-${a}-${esc(v)}" class="${c}"${c === 'on' ? ' aria-pressed="true"' : ''} data-a="${a}" data-v="${esc(v)}">${text}</button>`;
+// a location to pick, marked with the same pin as on every piece
+const placeButton = (a, l, c) =>
+  actionButton(a, l, `<span class="place">${icon('place')}<span>${esc(l)}</span></span>`, c);
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
 const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
 const amountHtml = (p) => (p.q > 1 ? `<span class="amount" aria-label="${p.q} of these">${p.q}×</span>` : '');
