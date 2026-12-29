@@ -33,6 +33,19 @@ function startAtHome() {
     : null;
   Object.assign(state, { v: 'home', hist: [], form: null, used: null, job: 0, err: '' });
 }
+// The photo on the home screen settles into place when the app is opened, not on every way back to it: the class goes with the
+// animation, also when that is cut short by leaving the screen.
+function arrive() {
+  if (state.v !== 'home') return;
+  const { classList } = document.documentElement,
+    over = (e) => {
+      if (e.animationName !== 'arrive') return;
+      classList.remove('arriving');
+      for (const type of ['animationend', 'animationcancel']) $('phone').removeEventListener(type, over);
+    };
+  classList.add('arriving');
+  for (const type of ['animationend', 'animationcancel']) $('phone').addEventListener(type, over);
+}
 addEventListener('pagehide', noteLeaving);
 // Before update.js looks for a new version, whose reload would count as leaving just now
 document.addEventListener('visibilitychange', () => {
@@ -46,6 +59,7 @@ document.addEventListener('visibilitychange', () => {
     () => {
       startAtHome();
       render();
+      arrive();
     },
     open ? 200 : 0,
   );

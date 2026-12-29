@@ -7,6 +7,7 @@ try {
   setLook('');
   setHomePhoto('');
 }
+let opened = false;
 const start = async (d) => {
   let o = d && d.stock ? d : null,
     raw = null;
@@ -49,6 +50,8 @@ const start = async (d) => {
   if (state.stock.some((p) => !isSample(p))) state.ownNo = 1;
   numberStock();
   if (!d && awayForLong()) startAtHome();
+  if (!d && !opened) arrive();
+  opened = true;
   render();
 };
 // the same app open twice: the older window catches up when it is looked at again

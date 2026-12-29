@@ -612,6 +612,20 @@ test('a dot beside the version says there was an update, and the changes mark th
     assert.deepEqual(await labels(), ['New']);
   }));
 
+test('the home photo settles into place when the app is opened, not on every way back', () =>
+  phone(async (page) => {
+    const arriving = () => page.evaluate(() => document.documentElement.classList.contains('arriving'));
+    await page.reload();
+    await page.waitForSelector('#b-start-stock');
+    assert.equal(await arriving(), true);
+    await page.tap('#b-start-stock'); // the buttons don't wait for it
+    await page.waitForSelector('#back');
+    await page.waitForFunction(() => !document.documentElement.classList.contains('arriving'));
+    await page.tap('#back');
+    await page.waitForSelector('#b-start-stock');
+    assert.equal(await arriving(), false);
+  }));
+
 test('a new piece says which number to write on it, every piece shows one, and the menu switches all of them off', () =>
   phone(async (page) => {
     const plates = async () => {
