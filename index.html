@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z3LVYpUTU4Zs4lW63NBVe06RT4Pefo0RBHAHhus2Er0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-x1HgZ8nnj4lOBqE5N0FF3TsCcu8CMTP9eSnMTR93X+M='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -35,6 +35,9 @@
   --on-accent: #2a0606;
   --cut: #c70016; /* where to cut, on the wood and on light labels */
   --cut-ink: #ff8d84; /* the same red as text or a mark on the dark background */
+  --warn: #f4b93a; /* careful: something is missing or tight. Red is for cuts only */
+  --on-warn: #2a1a00;
+  --warn-ink: #f4b93a; /* the same amber as text on the background */
   --desk: #161010;
   --pop: #3b2d2c;
   --pop-on: #544341; /* the sort menu, which lies on top of cards */
@@ -98,6 +101,7 @@
   --accent: #2a0606;
   --on-accent: #e0ede4;
   --cut-ink: #c70016;
+  --warn-ink: #7a4a00;
   --desk: #cbd9d0;
   --pop: #fcfefc;
   --pop-on: #cadcd0;
@@ -1562,7 +1566,30 @@ button.stage,
 .saw .ic {
   width: 21px;
   height: 21px;
-  color: var(--mark);
+  color: var(--warn-ink);
+}
+/* only part of what is needed can be cut: nobody should miss that */
+.short {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px var(--inset);
+  border-radius: var(--radius);
+  background: var(--warn);
+  color: var(--on-warn);
+}
+.short svg {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.short h1 {
+  font-size: 25px;
+}
+.short p {
+  margin: 2px 0 0;
+  color: inherit;
+  font-weight: 650;
 }
 .where {
   display: grid;
@@ -5287,8 +5314,9 @@ function resultsHtml() {
       (f.got
         ? `<p class="where">${f.got} of ${f.q} done<i style="--p:${Math.min(100, (f.got / f.q) * 100)}%"></i></p>`
         : '') +
-      `<h1>${!have ? `Nothing more in stock` : b.missing ? `You get ${have} of ${want}` : `${want === 1 ? 'The last one' : (f.got ? 'The other ' : 'All ') + want} from ${b.sheets === 1 ? 'one sheet' : b.sheets + ' sheets'}`}</h1>`;
-    if (b.missing) h += `<p class="hint"><strong>${piecesText(b.missing)} missing</strong></p>`;
+      (b.missing
+        ? `<div class="short">${icon('warn')}<div><h1>${have ? `${have} of ${want} fit` : 'Nothing more in stock'}</h1><p>${b.missing} still missing</p></div></div>`
+        : `<h1>${want === 1 ? 'The last one' : (f.got ? 'The other ' : 'All ') + want} from ${b.sheets === 1 ? 'one sheet' : b.sheets + ' sheets'}</h1>`);
     h += ul(
       b.cuts.map((c) =>
         resultCard(
@@ -7367,7 +7395,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-0d470047') {
+    if (all.length && all.at(-1) !== 'sheet-stock-eae5f498') {
       due = true;
       swap();
     }

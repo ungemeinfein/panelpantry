@@ -38,8 +38,9 @@ function resultsHtml() {
       (f.got
         ? `<p class="where">${f.got} of ${f.q} done<i style="--p:${Math.min(100, (f.got / f.q) * 100)}%"></i></p>`
         : '') +
-      `<h1>${!have ? `Nothing more in stock` : b.missing ? `You get ${have} of ${want}` : `${want === 1 ? 'The last one' : (f.got ? 'The other ' : 'All ') + want} from ${b.sheets === 1 ? 'one sheet' : b.sheets + ' sheets'}`}</h1>`;
-    if (b.missing) h += `<p class="hint"><strong>${piecesText(b.missing)} missing</strong></p>`;
+      (b.missing
+        ? `<div class="short">${icon('warn')}<div><h1>${have ? `${have} of ${want} fit` : 'Nothing more in stock'}</h1><p>${b.missing} still missing</p></div></div>`
+        : `<h1>${want === 1 ? 'The last one' : (f.got ? 'The other ' : 'All ') + want} from ${b.sheets === 1 ? 'one sheet' : b.sheets + ' sheets'}</h1>`);
     h += ul(
       b.cuts.map((c) =>
         resultCard(

@@ -18,6 +18,9 @@
   --on-accent: #2a0606;
   --cut: #c70016; /* where to cut, on the wood and on light labels */
   --cut-ink: #ff8d84; /* the same red as text or a mark on the dark background */
+  --warn: #f4b93a; /* careful: something is missing or tight. Red is for cuts only */
+  --on-warn: #2a1a00;
+  --warn-ink: #f4b93a; /* the same amber as text on the background */
   --desk: #161010;
   --pop: #3b2d2c;
   --pop-on: #544341; /* the sort menu, which lies on top of cards */
@@ -81,6 +84,7 @@
   --accent: #2a0606;
   --on-accent: #e0ede4;
   --cut-ink: #c70016;
+  --warn-ink: #7a4a00;
   --desk: #cbd9d0;
   --pop: #fcfefc;
   --pop-on: #cadcd0;
@@ -1545,7 +1549,30 @@ button.stage,
 .saw .ic {
   width: 21px;
   height: 21px;
-  color: var(--mark);
+  color: var(--warn-ink);
+}
+/* only part of what is needed can be cut: nobody should miss that */
+.short {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px var(--inset);
+  border-radius: var(--radius);
+  background: var(--warn);
+  color: var(--on-warn);
+}
+.short svg {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.short h1 {
+  font-size: 25px;
+}
+.short p {
+  margin: 2px 0 0;
+  color: inherit;
+  font-weight: 650;
 }
 .where {
   display: grid;

@@ -142,6 +142,31 @@ test('results: least waste first, sorted on their own, and no such choice withou
     assert.equal(await page.locator('#by-waste').count(), 0);
   }));
 
+test('a job that is only partly covered says so at the top of the results', async () => {
+  const search = async (page, count) => {
+    await page.tap('#b-start-find');
+    await page.tap('#b-skip-');
+    await page.tap('#b-skip-');
+    for (const number of ['120', '60', count]) {
+      await page.fill('.num input', number);
+      await page.locator('.num input').blur();
+      await page.tap('#next');
+    }
+    await page.waitForSelector('.piece');
+    return page.locator('.short');
+  };
+  await phone(async (page) => {
+    const notice = await search(page, '200');
+    const [, have] = (await notice.locator('h1').innerText()).match(/^(\d+) of 200 fit$/);
+    assert.equal(await notice.locator('p').innerText(), `${200 - have} still missing`);
+    assert.ok((await notice.boundingBox()).y < (await page.locator('.piece').first().boundingBox()).y);
+  });
+  await phone(async (page) => {
+    const notice = await search(page, '2');
+    assert.equal(await notice.count(), 0, 'nothing to warn about when everything fits');
+  });
+});
+
 test('no number changes without a word', () =>
   phone(async (page) => {
     const limit = page.locator('#limit'),
