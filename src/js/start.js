@@ -44,6 +44,8 @@ const start = async (d) => {
   }
   addDemoPhotos();
   markSamplesOnce();
+  if (state.stock.some((p) => !isSample(p))) state.ownNo = 1;
+  numberStock();
   if (!d && awayForLong()) startAtHome();
   render();
 };

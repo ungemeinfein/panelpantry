@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rVgwh2aW7XlXs5ZkfkjLIv1qUZEzdOqtD3eBRPNI6MQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-B3sNz7fpIu2nsVc4bGwJ+9NbORUkZjSu8Mp/U4ZwsDE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -477,6 +477,35 @@ textarea:focus-visible {
 .athome .brand svg {
   filter: drop-shadow(0 1px 2px rgba(20, 8, 7, 0.55)) drop-shadow(0 2px 12px rgba(20, 8, 7, 0.6));
 }
+.plate {
+  flex: none;
+  padding: 2px 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.write {
+  display: grid;
+  gap: 14px;
+  align-content: center;
+  text-align: center;
+  min-height: 100%;
+}
+.write p {
+  color: var(--soft);
+}
+.write .number {
+  justify-self: center;
+  margin-block: 14px;
+  padding: 14px 36px;
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  color: var(--ink);
+  font: var(--title-weight) 92px/1.05 var(--font-title);
+}
 /* the small print: tiny to read, but the version is as big as a fingertip to tap */
 .home footer {
   display: flex;
@@ -718,32 +747,43 @@ textarea:focus-visible {
 }
 /* the sort switch sits on the line of the first heading */
 .nofit {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 36px 0 44px;
-}
-.emptycard {
-  width: 280px;
-  max-width: 100%;
-  fill: none;
-  stroke: var(--rim);
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-dasharray: 6 5;
-}
-.emptycard g {
-  fill: var(--hair);
-  stroke: none;
-}
-.nofit h1 {
-  font-size: 34px;
-  margin: 22px 0 0;
+  padding-bottom: 32px;
 }
 .nofit p {
   margin: 6px 0 0;
   color: var(--soft);
+}
+/* as wide as a result card, about as high, with bars and a sheet where size, material, location and drawing would be */
+.skeleton {
+  display: grid;
+  gap: 11px;
+  margin-top: 18px;
+  padding: 20px var(--inset) 24px;
+  border: 2px dashed var(--rim);
+  border-radius: var(--radius);
+}
+.skeleton i {
+  width: 58%;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--card);
+}
+.skeleton i + i {
+  width: 42%;
+  height: 17px;
+}
+.skeleton i + i + i {
+  width: 66%;
+}
+.skeleton svg {
+  width: 78%;
+  max-width: 300px;
+  margin: 20px auto 0;
+  fill: var(--card);
+}
+.skeleton path + path {
+  fill: var(--rim);
+  opacity: 0.45;
 }
 .misses {
   border-top: 1px solid var(--hair);
@@ -2443,7 +2483,7 @@ const isSample = (p) => !!p.s && p.s[0] === (p.note || '');
 //
 //   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in cm, q how many,
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
-//            s = still a sample piece
+//            s = still a sample piece, no = the number written on the wood, see numbers.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
 //   locs     places, lastLoc the one used last
 //   pics     photos as data URLs; kept in IndexedDB, everything else in localStorage
@@ -2452,6 +2492,8 @@ const isSample = (p) => !!p.s && p.s[0] === (p.note || '');
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
+//   lastNo   the last number given to a piece; ownNo 1 = not only to samples
+//   label    the new piece whose number is on show, to be written on it: id, left = an offcut, old = number of the piece it came from
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   r2..r5   which one-time conversions of older data are done
 //
@@ -2490,6 +2532,7 @@ const freshNavigation = () => ({
   form: null,
   used: null,
   take: null,
+  label: null,
   err: '',
   mat: '',
   add: {},
@@ -2627,6 +2670,7 @@ function addSamples() {
     state.stock.push(p);
   }
   state.smp = new_;
+  numberStock();
 }
 // Once per phone. Hosted copies from the first hour started empty: they get the samples next to whatever is there, unless someone already loaded or removed them.
 // Elsewhere the samples were there, but not marked yet.
@@ -2738,6 +2782,33 @@ const similarPieces = (p) => {
     .slice(0, 3)
     .map((a) => a.x);
 };
+
+/* ==== numbers.js ==== */
+// The number to write on the wood, like P43: a letter for the kind of wood and a number that runs across all of them.
+// So the number alone is enough to tell two pieces apart, and the letter keeps it from looking like a measurement.
+// A piece keeps its number for good, even when its material is corrected later, because that is what stands on the wood.
+// No number is given twice, also not after removing a piece, undo or loading a backup; state.lastNo remembers the last one.
+const LETTERS = { mdf: 'M', ply: 'P', ply3: 'P', solid: 'S', chip: 'C', white: 'C', osb: 'O' };
+const isNumber = (no) => typeof no === 'string' && /^[MPSCOX]\d{1,6}$/.test(no);
+const digitsOf = (no) => (isNumber(no) ? +no.slice(1) : 0);
+const newNumber = (m) => {
+  state.lastNo = Math.max(state.lastNo || 0, ...state.stock.map((p) => digitsOf(p.no))) + 1;
+  return (LETTERS[woodKind(m)] || 'X') + state.lastNo;
+};
+// for samples, stock saved before there were numbers, and backups
+function numberStock() {
+  const taken = new Set();
+  for (const p of state.stock) {
+    if (!isNumber(p.no) || taken.has(digitsOf(p.no))) p.no = newNumber(p.m);
+    taken.add(digitsOf(p.no));
+  }
+}
+// "P43", said or typed; null when it is something else
+const spokenNumber = (text) => {
+  const a = /^(?:number |piece )?([mpscox])[ -]?(\d{1,6})[.!?]?$/i.exec(text);
+  return a && a[1].toUpperCase() + +a[2];
+};
+const plateHtml = (p) => (p.no ? `<span class="plate"><span class="vh">Number </span>${p.no}</span>` : '');
 
 /* ==== cutting.js ==== */
 // How many identical pieces come out of a sheet, and which sheets to take.
@@ -3753,6 +3824,7 @@ const ICONS = {
     along: 'M7 7.5 2.5 12 7 16.5v-3.4h10v3.4l4.5-4.5L17 7.5v3.4H7z',
     turn: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
     cut: 'M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3z',
+    tag: 'M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z',
     list: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
     grain: 'M3 6.5h18v1.8H3zM3 11.1h12v1.8H3zM17 11.1h4v1.8h-4zM3 15.7h7v1.8H3zM12 15.7h9v1.8h-9z',
     back: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
@@ -3773,8 +3845,9 @@ const ICONS = {
       'M12.6 18.06c-.36.28-.87.28-1.23 0l-6.15-4.78a.991.991 0 0 0-1.22 0 .997.997 0 0 0 0 1.57l6.76 5.26c.72.56 1.73.56 2.46 0l6.76-5.26c.51-.4.51-1.17 0-1.57l-.01-.01a.991.991 0 0 0-1.22 0l-6.15 4.79zm.63-3.02 6.76-5.26c.51-.4.51-1.18 0-1.58l-6.76-5.26c-.72-.56-1.73-.56-2.46 0L4.01 8.21c-.51.4-.51 1.18 0 1.58l6.76 5.26c.72.56 1.74.56 2.46-.01z',
   },
   icon = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`;
-// an empty result: the outline of a stock row with nothing in it. It never moves, or it would look like loading
-const EMPTYCARD = `<svg class="emptycard" viewBox="0 0 280 108" aria-hidden="true"><rect x="1" y="1" width="278" height="106" rx="12"/><path d="M174 57l54-23 30 22-54 25z"/><g><rect x="20" y="25" width="104" height="18" rx="5"/><rect x="20" y="53" width="66" height="11" rx="4"/><rect x="20" y="74" width="84" height="11" rx="4"/></g></svg>`;
+// an empty result: a card like the ones that would be here, without anything in it. It never moves, or it would look like loading
+const EMPTYCARD =
+  '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i><svg viewBox="0 0 240 118"><path d="M6 44 170 4l64 48L62 104z"/><path d="M6 44v9l56 60v-9zM62 113l172-52v-9L62 104z"/></svg></div>';
 
 /* ==== textures.js ==== */
 // What wood looks like: surfaces and edges, painted by hand onto small canvases.
@@ -4748,9 +4821,15 @@ const setHomePhoto = (k) => {
 // The version in the small print of the home screen, and what the app can do, in the words of someone who uses it.
 // With every update the number goes up: the last part for a repair or a small change (0.9.1), the middle one for something new (0.10).
 // A feature shows as new for as long as the version it came with is the current one, apart from the last part.
-const VERSION = '0.9';
+const VERSION = '0.10';
 // [since, icon, title, text], the most useful first
 const FEATURES = [
+  [
+    '0.10',
+    'tag',
+    'Piece numbers',
+    'Every piece has a number, like P43. Write it on the edge and you can tell sheets apart in a stack. Say or type it under Find to open that piece.',
+  ],
   ['0.9', 'grain', 'Grain in words', 'Adding a piece now says which side the grain runs along. Tap to switch it.'],
   ['0.9', 'size', 'Filter by size', 'In My stock, show only pieces from a certain length or width.'],
   ['0.9', 'tick', 'Used only some?', 'With several alike, it asks how many you used and keeps the rest.'],
@@ -4838,7 +4917,7 @@ const sortButtons = (short) => {
 };
 // the size leads, material or thickness follows, everything else is quieter
 const factsHtml = (p, mat, loc, n) =>
-  `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || (n && p.q > 1) ? `<span class="facts">${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${remarkHtml(p)}`;
+  `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || p.no || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${remarkHtml(p)}`;
 // one piece in a list; what = its second line, count = how many cuts were asked for
 const stockRow = (p, what, { place = true, tag = '', count } = {}) =>
   `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tag ? `<span class="tag">${tag}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
@@ -5630,7 +5709,7 @@ function resultsHtml() {
         .slice(0, 2),
       k = countPieces(pool);
     const miss = (p, tag, count) => stockRow(p, pieceName(p), { tag, count });
-    h = `<div class="nofit">${EMPTYCARD}<h1>Nothing fits</h1><p>${!pool.length ? 'None of that in your stock' : k === 1 ? 'The only one you have is too small' : k === 2 ? 'Both you have are too small' : `All ${k} you have are too small`}</p></div>`;
+    h = `<div class="nofit"><h1>Nothing fits</h1><p>${!pool.length ? 'None of that in your stock' : k === 1 ? 'The only one you have is too small' : k === 2 ? 'Both you have are too small' : `All ${k} you have are too small`}</p>${EMPTYCARD}</div>`;
     if (small.length || other.length)
       h += `<section class="misses"><h2>Close, but not a match</h2><ul class="rows">${small.map((p) => miss(p, says(p), 0)).join('')}${other.map((p) => miss(p, off1(p), n[1] ? 1 : 0)).join('')}</ul></section>`;
   }
@@ -5710,7 +5789,7 @@ const screens = {
       n = neededSize(),
       c = state.cut;
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p></div>
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p></div>
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} cm</p>${sawNote(p, n, c)}` : ''))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
@@ -5722,6 +5801,16 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
     return {
       h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>How many did you use?</h1>${countInput('take.q', state.take.q, 'typed')}`,
       b: actionButton('takeall', '', p.q === 2 ? 'Both of them' : `All ${p.q} of them`, 'link') + nextButton(),
+    };
+  },
+  // after adding a piece: its number, to be written on the wood
+  label() {
+    const p = pieceById(state.label.id),
+      { left, old } = state.label;
+    return {
+      h: `<div class="write"><h1>Write this on ${p.q === 1 ? `the ${left ? 'offcut' : 'piece'}` : p.q === 2 ? 'both of them' : `all ${p.q} of them`}</h1><p class="number">${p.no}</p><p>Best on the edge, so you can read it in a stack.</p>${old ? `<p>If ${old} is still on it, cross that out.</p>` : ''}</div>`,
+      b: '<button class="main" id="next" data-a="written">Done</button>',
+      nobar: 1,
     };
   },
   used() {
@@ -5980,13 +6069,17 @@ function headerHtml(stay) {
       : f.id
         ? 'Edit a piece'
         : 'Add a piece'
-    : ['presets', 'mat', 'moveto', 'files', 'load', 'news'].includes(state.v)
-      ? 'Panel Pantry'
-      : state.flow === 'add'
-        ? 'Add a piece'
-        : find
-          ? 'Find a piece'
-          : 'My stock';
+    : state.v === 'label'
+      ? state.label.left
+        ? 'Add an offcut'
+        : 'Add a piece'
+      : ['presets', 'mat', 'moveto', 'files', 'load', 'news'].includes(state.v)
+        ? 'Panel Pantry'
+        : state.flow === 'add'
+          ? 'Add a piece'
+          : find
+            ? 'Find a piece'
+            : 'My stock';
   const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
@@ -5996,6 +6089,7 @@ const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
   (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
+  (state.v === 'label' && !pieceById(state.label?.id)) ||
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
@@ -6359,6 +6453,7 @@ const actions = {
       sortMenuOpen = 0;
       return render();
     }
+    if (state.v === 'label') return actions.written();
     const f = state.form;
     for (const o of [f, state.find])
       if (
@@ -6753,6 +6848,18 @@ const actions = {
       if ($('phone').classList.contains('typing')) document.activeElement.blur();
       return;
     }
+    const no = spokenNumber(say1),
+      known = no && state.stock.find((p) => p.no === no);
+    if (no && !known) {
+      micMessage = `No piece has the number ${no}.`;
+      updateMic();
+      return;
+    }
+    if (known) {
+      document.activeElement?.blur();
+      f.say = micMessage = '';
+      return actions.open({ v: known.id });
+    }
     const r = parseSearch(say1);
     if (!r.got) {
       micMessage =
@@ -6816,6 +6923,7 @@ const actions = {
         loc: f.loc,
         photos: f.photos,
         note: (f.note || '').trim(),
+        no: pieceById(f.id)?.no || newNumber(f.m),
         ...(f.id ? { ...(f.on && { on: f.on }), ed: Date.now() } : { on: Date.now() }),
       };
     if (f.left && state.used?.s) p.s = [p.note]; // what is left of a sample is a sample too
@@ -6826,12 +6934,22 @@ const actions = {
     if (at >= 0) state.stock[at] = p;
     else state.stock.push(p);
     state.lastLoc = p.loc;
-    if (f.left && state.used) {
+    if (!p.s) state.ownNo = 1;
+    if (at >= 0) return actions.finish();
+    const left = !!(f.left && state.used);
+    if (left) {
       state.used.kept = [...(state.used.kept || []), p.id];
-      state.form = null;
       state.hist = state.job ? ['home'] : [];
-      go('used', 1);
-    } else actions.finish();
+    }
+    state.label = { id: p.id, left, old: left ? state.used.no : '' };
+    state.form = f.list ? { id: 0, list: 1 } : null; // all that finish() still needs to know
+    go('label', 1);
+  },
+  // the number is on the wood, or not: on to where saving leads
+  written() {
+    const { left } = state.label;
+    state.label = null;
+    left && state.used ? go('used', 1) : actions.finish();
   },
   edit() {
     state.form = { ...pieceById(state.id), photos: [...pieceById(state.id).photos] };
@@ -6894,6 +7012,7 @@ const actions = {
     const u = state.undo;
     [state.stock, state.mats, state.locs, state.lastLoc, g] = JSON.parse(u.data);
     state.find.got = g || 0;
+    numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
       state.used = JSON.parse(u.used);
       state.undo = u.prev;
@@ -6919,6 +7038,7 @@ const actions = {
   nosamples() {
     rememberUndo('Sample stock removed.');
     state.stock = state.stock.filter((p) => !isSample(p));
+    if (!state.ownNo) state.lastNo = 0; // nobody wrote those on anything, so the first real piece gets number 1
     const x = state.smp || { locs: [], mats: [] };
     state.smp = null;
     const locs = state.locs.filter((l) => !x.locs.includes(l) || state.stock.some((p) => p.loc === l));
@@ -6943,6 +7063,7 @@ const actions = {
           mats: state.mats,
           locs: state.locs,
           lastLoc: state.lastLoc,
+          lastNo: state.lastNo,
           pics: state.pics,
         }),
       ],
@@ -6965,6 +7086,9 @@ const actions = {
     };
     delete state.at;
     state.backedAt = Date.now(); // all of it is in that file
+    state.lastNo = Math.max(before.lastNo || 0, d.lastNo);
+    state.ownNo = 1;
+    numberStock();
     state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere
     if (!save() || !(await savePhotos())) {
       state = before;
@@ -7180,8 +7304,19 @@ function stockCsv() {
   return (
     '\ufeff' +
     [
-      ['Material', 'Thickness (mm)', 'Length (cm)', 'Width (cm)', 'Quantity', 'Location', 'Grain along (cm)', 'Note'],
+      [
+        'Number',
+        'Material',
+        'Thickness (mm)',
+        'Length (cm)',
+        'Width (cm)',
+        'Quantity',
+        'Location',
+        'Grain along (cm)',
+        'Note',
+      ],
       ...state.stock.map((p) => [
+        p.no,
         q(p.m),
         n(p.t),
         n(p.l),
@@ -7225,6 +7360,7 @@ async function readBackup(file) {
           q: pieceCount(p.q),
           loc: str(p.loc),
           note: String(p.note || '').slice(0, 300),
+          ...(isNumber(p.no) && { no: p.no }),
           ...(toNumber(p.on) > 0 && { on: toNumber(p.on) }),
           ...(toNumber(p.ed) > 0 && { ed: toNumber(p.ed) }),
           photos: (p.photos || []).filter((k) => pics[k]),
@@ -7239,6 +7375,7 @@ async function readBackup(file) {
       })),
       locs: unique(o.locs.map(str)),
       lastLoc: str(o.lastLoc || ''),
+      lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     if (!d.locs.length) throw 0;
   } catch {
@@ -7654,6 +7791,8 @@ const start = async (d) => {
   }
   addDemoPhotos();
   markSamplesOnce();
+  if (state.stock.some((p) => !isSample(p))) state.ownNo = 1;
+  numberStock();
   if (!d && awayForLong()) startAtHome();
   render();
 };
@@ -7715,7 +7854,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-bf07ef8b') {
+    if (all.length && all.at(-1) !== 'sheet-stock-2fec2980') {
       due = true;
       swap();
     }

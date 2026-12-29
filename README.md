@@ -20,7 +20,7 @@ The photos behind the logo are `src/home-workshop.jpg` (the standard one) and `s
 | Files in `src/js`                                                                                                                | What they do                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `state.js`                                                                                                                       | All data in one object, how it is saved, and what every short field name means. **Start here.**                                         |
-| `stock.js`, `cutting.js`, `sentence.js`                                                                                          | The rules: what fits, how many cuts a sheet gives, what a spoken sentence means. No screen involved, covered by `tests/rules.test.mjs`. |
+| `stock.js`, `numbers.js`, `cutting.js`, `sentence.js`                                                                            | The rules: what fits, how many cuts a sheet gives, what a spoken sentence means. No screen involved, covered by `tests/rules.test.mjs`. |
 | `screens.js`, `results.js`, `parts.js`, `ruler.js`, `icons.js`                                                                   | What is on each screen, as HTML text                                                                                                    |
 | `actions.js`                                                                                                                     | What a tap does: `data-a="use"` on a button calls `actions.use`                                                                         |
 | `render.js`, `undo.js`, `events.js`, `start.js`, `resume.js`                                                                     | Drawing the current screen, the undo bar, listeners, start-up and conversion of old data, what shows when the app is opened again       |
@@ -36,6 +36,7 @@ A tap goes this way: `events.js` finds the button's `data-a`, the action changes
 ## Rules worth keeping
 
 - **Saved data must stay readable.** Phones already hold it. Don't rename fields of `state`, the storage key `sheet-stock` or the backup's app id. If the shape has to change, convert old data in `start.js`.
+- **Never give a piece number twice**, and never change one: it stands on the wood (`numbers.js`).
 - **Never promise too much.** A cut costs 5 mm (`KERF`), and 1 cm per sheet stays free (`MARGIN`).
 - **Anything a person typed goes through `esc()`** before it becomes HTML. The page's security policy also blocks any script but its own.
 - **Every update raises the version** in `features.js`: the last part for a small change, the middle one for a new feature, which also gets a line in the list there.

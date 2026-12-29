@@ -14,8 +14,19 @@ function stockCsv() {
   return (
     '\ufeff' +
     [
-      ['Material', 'Thickness (mm)', 'Length (cm)', 'Width (cm)', 'Quantity', 'Location', 'Grain along (cm)', 'Note'],
+      [
+        'Number',
+        'Material',
+        'Thickness (mm)',
+        'Length (cm)',
+        'Width (cm)',
+        'Quantity',
+        'Location',
+        'Grain along (cm)',
+        'Note',
+      ],
       ...state.stock.map((p) => [
+        p.no,
         q(p.m),
         n(p.t),
         n(p.l),
@@ -59,6 +70,7 @@ async function readBackup(file) {
           q: pieceCount(p.q),
           loc: str(p.loc),
           note: String(p.note || '').slice(0, 300),
+          ...(isNumber(p.no) && { no: p.no }),
           ...(toNumber(p.on) > 0 && { on: toNumber(p.on) }),
           ...(toNumber(p.ed) > 0 && { ed: toNumber(p.ed) }),
           photos: (p.photos || []).filter((k) => pics[k]),
@@ -73,6 +85,7 @@ async function readBackup(file) {
       })),
       locs: unique(o.locs.map(str)),
       lastLoc: str(o.lastLoc || ''),
+      lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     if (!d.locs.length) throw 0;
   } catch {

@@ -10,6 +10,7 @@ const files = [
   'presets',
   'state',
   'stock',
+  'numbers',
   'cutting',
   'sentence',
   'textures',
@@ -17,7 +18,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind KERF MARGIN';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber spokenNumber KERF MARGIN';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -93,10 +94,24 @@ test('similar pieces leave out the piece itself and anything far off', () => {
   assert.deepEqual(app.similarPieces(p).map((x) => x.id), [2]);
 }); // prettier-ignore
 
+test('every piece gets a number of its own, and none is given twice', () => {
+  const stock = ['MDF', 'Birch ply', 'Spruce 3-ply', 'Oak panel', 'OSB', 'White chipboard', 'Something else'].map((m, i) => piece(i + 1, m, 10, 100, 50)); // prettier-ignore
+  fresh(stock);
+  app.numberStock();
+  assert.deepEqual(stock.map((p) => p.no), ['M1', 'P2', 'P3', 'S4', 'O5', 'C6', 'X7']); // prettier-ignore
+  app.now().stock.pop();
+  assert.equal(app.newNumber('MDF'), 'M8', 'the number of a removed piece stays used');
+  stock[0].no = 'P2';
+  app.numberStock();
+  assert.equal(new Set(app.now().stock.map((p) => p.no.slice(1))).size, 6, 'doubles are sorted out');
+  assert.equal(app.spokenNumber('p 43'), 'P43');
+  assert.equal(app.spokenNumber('18 mil ply'), null);
+}); // prettier-ignore
+
 test('the table for Excel: decimal commas, quotes, and no formulas', () => {
-  fresh([{ ...piece(1, 'Birch ply', 6.5, 125, 60), note: '=1+1; "x"' }]);
+  fresh([{ ...piece(1, 'Birch ply', 6.5, 125, 60), no: 'P7', note: '=1+1; "x"' }]);
   const row = app.stockCsv().split('\r\n')[1];
-  assert.match(row, /^Birch ply;6,5;125;60;1;/);
+  assert.match(row, /^P7;Birch ply;6,5;125;60;1;/);
   assert.match(row, /"'=1\+1; ""x"""$/);
 });
 

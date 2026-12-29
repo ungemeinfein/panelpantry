@@ -70,7 +70,7 @@ const screens = {
       n = neededSize(),
       c = state.cut;
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p></div>
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p></div>
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} cm</p>${sawNote(p, n, c)}` : ''))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
@@ -82,6 +82,16 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
     return {
       h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>How many did you use?</h1>${countInput('take.q', state.take.q, 'typed')}`,
       b: actionButton('takeall', '', p.q === 2 ? 'Both of them' : `All ${p.q} of them`, 'link') + nextButton(),
+    };
+  },
+  // after adding a piece: its number, to be written on the wood
+  label() {
+    const p = pieceById(state.label.id),
+      { left, old } = state.label;
+    return {
+      h: `<div class="write"><h1>Write this on ${p.q === 1 ? `the ${left ? 'offcut' : 'piece'}` : p.q === 2 ? 'both of them' : `all ${p.q} of them`}</h1><p class="number">${p.no}</p><p>Best on the edge, so you can read it in a stack.</p>${old ? `<p>If ${old} is still on it, cross that out.</p>` : ''}</div>`,
+      b: '<button class="main" id="next" data-a="written">Done</button>',
+      nobar: 1,
     };
   },
   used() {
@@ -340,13 +350,17 @@ function headerHtml(stay) {
       : f.id
         ? 'Edit a piece'
         : 'Add a piece'
-    : ['presets', 'mat', 'moveto', 'files', 'load', 'news'].includes(state.v)
-      ? 'Panel Pantry'
-      : state.flow === 'add'
-        ? 'Add a piece'
-        : find
-          ? 'Find a piece'
-          : 'My stock';
+    : state.v === 'label'
+      ? state.label.left
+        ? 'Add an offcut'
+        : 'Add a piece'
+      : ['presets', 'mat', 'moveto', 'files', 'load', 'news'].includes(state.v)
+        ? 'Panel Pantry'
+        : state.flow === 'add'
+          ? 'Add a piece'
+          : find
+            ? 'Find a piece'
+            : 'My stock';
   const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
@@ -356,6 +370,7 @@ const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
   (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
+  (state.v === 'label' && !pieceById(state.label?.id)) ||
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||

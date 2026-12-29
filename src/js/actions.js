@@ -78,6 +78,7 @@ const actions = {
       sortMenuOpen = 0;
       return render();
     }
+    if (state.v === 'label') return actions.written();
     const f = state.form;
     for (const o of [f, state.find])
       if (
@@ -472,6 +473,18 @@ const actions = {
       if ($('phone').classList.contains('typing')) document.activeElement.blur();
       return;
     }
+    const no = spokenNumber(say1),
+      known = no && state.stock.find((p) => p.no === no);
+    if (no && !known) {
+      micMessage = `No piece has the number ${no}.`;
+      updateMic();
+      return;
+    }
+    if (known) {
+      document.activeElement?.blur();
+      f.say = micMessage = '';
+      return actions.open({ v: known.id });
+    }
     const r = parseSearch(say1);
     if (!r.got) {
       micMessage =
@@ -535,6 +548,7 @@ const actions = {
         loc: f.loc,
         photos: f.photos,
         note: (f.note || '').trim(),
+        no: pieceById(f.id)?.no || newNumber(f.m),
         ...(f.id ? { ...(f.on && { on: f.on }), ed: Date.now() } : { on: Date.now() }),
       };
     if (f.left && state.used?.s) p.s = [p.note]; // what is left of a sample is a sample too
@@ -545,12 +559,22 @@ const actions = {
     if (at >= 0) state.stock[at] = p;
     else state.stock.push(p);
     state.lastLoc = p.loc;
-    if (f.left && state.used) {
+    if (!p.s) state.ownNo = 1;
+    if (at >= 0) return actions.finish();
+    const left = !!(f.left && state.used);
+    if (left) {
       state.used.kept = [...(state.used.kept || []), p.id];
-      state.form = null;
       state.hist = state.job ? ['home'] : [];
-      go('used', 1);
-    } else actions.finish();
+    }
+    state.label = { id: p.id, left, old: left ? state.used.no : '' };
+    state.form = f.list ? { id: 0, list: 1 } : null; // all that finish() still needs to know
+    go('label', 1);
+  },
+  // the number is on the wood, or not: on to where saving leads
+  written() {
+    const { left } = state.label;
+    state.label = null;
+    left && state.used ? go('used', 1) : actions.finish();
   },
   edit() {
     state.form = { ...pieceById(state.id), photos: [...pieceById(state.id).photos] };
@@ -613,6 +637,7 @@ const actions = {
     const u = state.undo;
     [state.stock, state.mats, state.locs, state.lastLoc, g] = JSON.parse(u.data);
     state.find.got = g || 0;
+    numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
       state.used = JSON.parse(u.used);
       state.undo = u.prev;
@@ -638,6 +663,7 @@ const actions = {
   nosamples() {
     rememberUndo('Sample stock removed.');
     state.stock = state.stock.filter((p) => !isSample(p));
+    if (!state.ownNo) state.lastNo = 0; // nobody wrote those on anything, so the first real piece gets number 1
     const x = state.smp || { locs: [], mats: [] };
     state.smp = null;
     const locs = state.locs.filter((l) => !x.locs.includes(l) || state.stock.some((p) => p.loc === l));
@@ -662,6 +688,7 @@ const actions = {
           mats: state.mats,
           locs: state.locs,
           lastLoc: state.lastLoc,
+          lastNo: state.lastNo,
           pics: state.pics,
         }),
       ],
@@ -684,6 +711,9 @@ const actions = {
     };
     delete state.at;
     state.backedAt = Date.now(); // all of it is in that file
+    state.lastNo = Math.max(before.lastNo || 0, d.lastNo);
+    state.ownNo = 1;
+    numberStock();
     state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere
     if (!save() || !(await savePhotos())) {
       state = before;
