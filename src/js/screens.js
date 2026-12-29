@@ -5,6 +5,8 @@ const galleryHtml = (a, draw) => {
     ? `<div><div class="swipe gal">${d}${a.map((x, i) => `<button data-a="look" data-v="${i}" aria-label="Show photo ${i + 1} of ${a.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${dotsHtml(a.length + 1)}</div>`
     : d;
 };
+// planned for version 2, see the menu's other two
+const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irregular shape</span>${SOON}</button>`;
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
   home() {
@@ -119,7 +121,10 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   },
   a_len() {
     const f = state.form;
-    return { h: `${formPills(2)}<h1>Specify length</h1>${sizeInput('form.l', f.l)}`, b: nextButton() };
+    return {
+      h: `${formPills(2)}<h1>Specify length</h1>${sizeInput('form.l', f.l)}${f.id ? '' : soonShape}`,
+      b: nextButton(),
+    };
   },
   a_wid() {
     const f = state.form;

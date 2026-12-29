@@ -526,6 +526,34 @@ textarea:focus-visible {
   padding-inline: 11px 2px;
   min-height: 60px;
 }
+.ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.soonshape {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: color-mix(in srgb, var(--soft) 42%, var(--bg));
+  font-size: 17px;
+  font-weight: 500;
+  text-align: left;
+  cursor: default;
+}
+.soonshape .ic {
+  width: 28px;
+  height: 28px;
+}
+.typing .soonshape {
+  display: none;
+}
 .pill {
   display: flex;
   align-items: center;
@@ -1661,8 +1689,19 @@ button.stage {
   font-weight: 450;
   color: color-mix(in srgb, var(--soft) 42%, var(--card));
 }
-#sheet .soon small {
-  color: inherit;
+#sheet .soon .badge {
+  margin-left: auto;
+}
+/* the feature is faded, its badge is not */
+.badge {
+  flex: none;
+  padding: 3px 11px;
+  border-radius: 99px;
+  background: var(--fill);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 #sheet small {
   display: block;

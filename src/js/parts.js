@@ -135,6 +135,8 @@ const tickButtons = (path, all, on, label, has = all) =>
         : `<button id="k-${esc(x)}" data-a="tick" data-k="${path}" data-v="${esc(x)}" class="${on.includes(x) ? 'on' : ''}" role="checkbox" aria-checked="${on.includes(x)}">${label(x)}${on.includes(x) ? icon('tick') : ''}</button>`,
     )
     .join('')}</div>`;
+// on whatever is planned but can't be used yet
+const SOON = '<span class="badge">Soon</span>';
 const nextButton = (t = 'Next', on = 1) =>
   `<button class="main" id="next" data-a="next"${on ? '' : ' disabled'}>${t}</button>`;
 // the bottom of every question in Find: Next once there is an answer, and above it a quiet way past the question
