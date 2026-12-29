@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tS4MwSK9zWKCxoanjR8g/fDVJ/siMD4ZpPVaLswoEQc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BsEwIIFnLKRujnpzrep7VkrdwJAi+t0mQ5514htZp88='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1684,6 +1684,25 @@ button.stage,
   padding: 5px 14px;
   font-weight: 600;
   font-size: 18px;
+}
+/* one problem each; a label never breaks, it moves to the next line as a whole */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.tags .tag {
+  margin: 0;
+  padding-inline: 12px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+@media (max-width: 345px) {
+  .tags .tag {
+    padding-inline: 8px;
+    font-size: 15px;
+  }
 }
 .tag.red {
   background: var(--tag);
@@ -4868,7 +4887,7 @@ const setHomePhoto = (k) => {
 // The version in the small print of the home screen, and what the app can do, in the words of someone who uses it.
 // With every update the number goes up: the last part for a repair or a small change (0.9.1), the middle one for something new (0.10).
 // A feature shows as new for as long as the version it came with is the current one, apart from the last part.
-const VERSION = '0.10.2';
+const VERSION = '0.10.3';
 // [since, icon, title, text], the most useful first
 const FEATURES = [
   [
@@ -4966,13 +4985,13 @@ const sortButtons = (short) => {
 const factsHtml = (p, mat, loc, n) =>
   `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${remarkHtml(p)}`;
 // one piece in a list; what = its second line, count = how many cuts were asked for
-const stockRow = (p, what, { place = true, tag = '', count } = {}) =>
-  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tag ? `<span class="tag">${tag}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
+const stockRow = (p, what, { place = true, tags = [], count } = {}) =>
+  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
 // The same card with nothing in it, for when nothing fits: the markup of stockRow, with a bar where each line of text would be.
 // It never moves, or it would look like loading.
 const emptyCard = () => {
   const bar = (em) => `<i style="width:${em}em">&nbsp;</i>`;
-  return `<ul class="rows skeleton" aria-hidden="true"><li><div class="piece"><span><b>${bar(5.6)}</b><span class="what">${bar(7.6)}</span><span class="facts">${showsNumbers() ? `<span class="plate">${bar(1.4)}</span>` : ''}<span class="fact">${bar(6.2)}</span></span><span class="tag">${bar(6.6)}</span></span><span class="pic"><svg viewBox="0 0 92 76"><path d="M3 34 65 15l25 25v5L27 64 3 40z"/></svg></span></div></li></ul>`;
+  return `<ul class="rows skeleton" aria-hidden="true"><li><div class="piece"><span><b>${bar(5.6)}</b><span class="what">${bar(7.6)}</span><span class="facts">${showsNumbers() ? `<span class="plate">${bar(1.4)}</span>` : ''}<span class="fact">${bar(6.2)}</span></span><span class="tags"><span class="tag">${bar(6.6)}</span></span></span><span class="pic"><svg viewBox="0 0 92 76"><path d="M3 34 65 15l25 25v5L27 64 3 40z"/></svg></span></div></li></ul>`;
 };
 // "Added 3 months ago, edited last week", only where the date is known
 const timeAgo = (t) => {
@@ -5791,7 +5810,7 @@ function resultsHtml() {
     const gap = (p) => [Math.max(0, n[0] - longSide(p)), Math.max(0, (n[1] || 0) - shortSide(p))],
       says = (p) => {
         const [a, b] = gap(p);
-        return [a && `${toNumber(a)} cm too short`, b && `${toNumber(b)} cm too narrow`].filter(Boolean).join(', ');
+        return [a && `${toNumber(a)} cm too short`, b && `${toNumber(b)} cm too narrow`].filter(Boolean);
       };
     const small = pool
         .filter((p) => {
@@ -5801,10 +5820,10 @@ function resultsHtml() {
         .sort((a, b) => slack(b, n) - slack(a, n))
         .slice(0, 2),
       k = countPieces(pool);
-    const miss = (p, tag, count) => stockRow(p, pieceName(p), { tag, count });
+    const miss = (p, tags, count) => stockRow(p, pieceName(p), { tags, count });
     h = `<div class="nofit"><h1>Nothing fits</h1><p>${!pool.length ? 'None of that in your stock' : k === 1 ? 'The only one you have is too small' : k === 2 ? 'Both you have are too small' : `All ${k} you have are too small`}</p>${emptyCard()}</div>`;
     if (small.length || other.length)
-      h += `<section class="misses"><h2>Close, but not a match</h2><ul class="rows">${small.map((p) => miss(p, says(p), 0)).join('')}${other.map((p) => miss(p, off1(p), n[1] ? 1 : 0)).join('')}</ul></section>`;
+      h += `<section class="misses"><h2>Close, but not a match</h2><ul class="rows">${small.map((p) => miss(p, says(p), 0)).join('')}${other.map((p) => miss(p, [off1(p)], n[1] ? 1 : 0)).join('')}</ul></section>`;
   }
   return h;
 }
@@ -7943,7 +7962,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-6e0776ad') {
+    if (all.length && all.at(-1) !== 'sheet-stock-32e4e3c3') {
       due = true;
       swap();
     }

@@ -603,6 +603,20 @@ test('changing the material while adding asks for the thickness again only when 
     assert.deepEqual(await page.locator('.chosen button').allInnerTexts(), ['Oak panel', '27\u00a0mm', before[2]]);
   }));
 
+test('a near miss names each problem on a label of its own, on one line', () =>
+  phone(async (page) => {
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('sheet-stock'));
+      Object.assign(s, { v: 'results', hist: ['home'] });
+      Object.assign(s.find, { m: ['Birch ply'], t: [12], l: '228', w: '156' });
+      addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+    });
+    await page.reload();
+    const tags = page.locator('.misses .tag');
+    assert.deepEqual(await tags.allInnerTexts(), ['68 cm too short', '31 cm too narrow']);
+    for (const t of await tags.all()) assert.ok((await t.boundingBox()).height < 36);
+  }));
+
 test('pulling past the end stretches every screen and lets go again', () =>
   phone(async (page) => {
     const cdp = await page.context().newCDPSession(page);

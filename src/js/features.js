@@ -1,7 +1,7 @@
 // The version in the small print of the home screen, and what the app can do, in the words of someone who uses it.
 // With every update the number goes up: the last part for a repair or a small change (0.9.1), the middle one for something new (0.10).
 // A feature shows as new for as long as the version it came with is the current one, apart from the last part.
-const VERSION = '0.10.2';
+const VERSION = '0.10.3';
 // [since, icon, title, text], the most useful first
 const FEATURES = [
   [

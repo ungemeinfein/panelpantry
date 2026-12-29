@@ -1668,6 +1668,25 @@ button.stage,
   font-weight: 600;
   font-size: 18px;
 }
+/* one problem each; a label never breaks, it moves to the next line as a whole */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.tags .tag {
+  margin: 0;
+  padding-inline: 12px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+@media (max-width: 345px) {
+  .tags .tag {
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+}
 .tag.red {
   background: var(--tag);
   color: var(--on-tag);

@@ -90,7 +90,7 @@ function resultsHtml() {
     const gap = (p) => [Math.max(0, n[0] - longSide(p)), Math.max(0, (n[1] || 0) - shortSide(p))],
       says = (p) => {
         const [a, b] = gap(p);
-        return [a && `${toNumber(a)} cm too short`, b && `${toNumber(b)} cm too narrow`].filter(Boolean).join(', ');
+        return [a && `${toNumber(a)} cm too short`, b && `${toNumber(b)} cm too narrow`].filter(Boolean);
       };
     const small = pool
         .filter((p) => {
@@ -100,10 +100,10 @@ function resultsHtml() {
         .sort((a, b) => slack(b, n) - slack(a, n))
         .slice(0, 2),
       k = countPieces(pool);
-    const miss = (p, tag, count) => stockRow(p, pieceName(p), { tag, count });
+    const miss = (p, tags, count) => stockRow(p, pieceName(p), { tags, count });
     h = `<div class="nofit"><h1>Nothing fits</h1><p>${!pool.length ? 'None of that in your stock' : k === 1 ? 'The only one you have is too small' : k === 2 ? 'Both you have are too small' : `All ${k} you have are too small`}</p>${emptyCard()}</div>`;
     if (small.length || other.length)
-      h += `<section class="misses"><h2>Close, but not a match</h2><ul class="rows">${small.map((p) => miss(p, says(p), 0)).join('')}${other.map((p) => miss(p, off1(p), n[1] ? 1 : 0)).join('')}</ul></section>`;
+      h += `<section class="misses"><h2>Close, but not a match</h2><ul class="rows">${small.map((p) => miss(p, says(p), 0)).join('')}${other.map((p) => miss(p, [off1(p)], n[1] ? 1 : 0)).join('')}</ul></section>`;
   }
   return h;
 }
