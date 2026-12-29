@@ -95,8 +95,8 @@ test('find a piece, use it, undo it', () =>
     await page.tap('#b-start-find');
     await page.locator('[data-a=tick]').first().tap();
     await page.tap('#next');
-    await page.tap('#next');
-    await page.tap('#b-anysize-');
+    await page.tap('#b-skip-');
+    await page.tap('#b-skip-');
     await page.locator('#view .piece').first().tap();
     await page.tap('#use');
     assert.match(await title(page), /offcuts/);
@@ -181,6 +181,34 @@ test('a hostile backup file runs nothing', () =>
     await page.tap('#o-presets');
     await page.locator('[data-a=mat]').first().tap();
     assert.equal(await page.evaluate(() => window.hacked || document.querySelectorAll('#hacked').length), 0);
+  }));
+
+test('speaking shows what is going on at every moment and searches by itself', () =>
+  phone(async (page) => {
+    await page.evaluate(() => {
+      window.SpeechRecognition = window.webkitSpeechRecognition = class {
+        start() {
+          window.mic = this;
+        }
+        abort() {}
+      };
+    });
+    const now = () => page.locator('.say').getAttribute('data-voice');
+    const button = () => page.locator('#done').innerText();
+    await page.tap('#b-start-find');
+    await page.tap('#mic');
+    assert.deepEqual([await now(), await button()], ['wait', 'Cancel']);
+    await page.evaluate(() => window.mic.onstart());
+    assert.equal(await now(), 'ready');
+    await page.evaluate(() => window.mic.onspeechstart());
+    assert.equal(await now(), 'hears');
+    await page.evaluate(() => {
+      window.mic.onresult({ results: [[{ transcript: '12 mil birch ply 80 by 60' }]] });
+      window.mic.onspeechend();
+    });
+    assert.deepEqual([await now(), await button()], ['words', 'Show pieces now']);
+    await page.waitForSelector('.say[data-voice=pause]');
+    await page.waitForSelector('.heard');
   }));
 
 test('works without a connection', () =>

@@ -118,14 +118,15 @@ const actions = {
     o[k] = o[k].includes(v) ? o[k].filter((x) => x !== v) : [...o[k], v];
     render();
   },
-  anywidth() {
-    state.find.w = '';
-    state.find.q = 1;
-    searchAnswered();
-  },
-  anysize() {
-    state.find.l = state.find.w = '';
-    state.find.q = 1;
+  // "Doesn't matter": without a length there is no point in asking for the width or how many
+  skip() {
+    const f = state.find;
+    if (state.v === 'f_mat') f.m = [];
+    if (state.v === 'f_thick') f.t = [];
+    if (!/_(len|wid)$/.test(state.v)) return actions.next();
+    if (state.v === 'f_len') f.l = '';
+    f.w = '';
+    f.q = 1;
     searchAnswered();
   },
   spick(d) {

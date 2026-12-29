@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OnL9HyDzUFx2hj3HqRDLCIp8Z1fA9QZLKFqbSpom9QU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-P7BzpTO6iL3eeWPtYhkkc0J+x87rCGJIgrZuc18suI0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -154,6 +154,19 @@
 }
 #head #opts {
   grid-column: 3;
+}
+/* My stock has two buttons on the right: add, and the menu */
+#head:has(#addhere) {
+  grid-template-columns: 116px minmax(0, 1fr) 58px 58px;
+}
+#head #addhere {
+  grid-column: 3;
+}
+#head #addhere ~ #opts {
+  grid-column: 4;
+}
+#head:has(#addhere) #back {
+  width: 72px;
 }
 #head #home {
   grid-column: 3;
@@ -493,12 +506,6 @@ textarea:focus-visible {
   padding-inline: 11px 2px;
   min-height: 60px;
 }
-.ask {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
 .pill {
   display: flex;
   align-items: center;
@@ -587,8 +594,162 @@ textarea:focus-visible {
   color: var(--soft);
   overflow-wrap: anywhere;
 }
+/* while listening: title, then the waves, which make room once there are words, and a line that runs out before it searches by itself */
+#phone .say.on {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 176px;
+  overflow: hidden;
+  border-color: var(--accent);
+}
+.sayhead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sayhead .ic {
+  width: 28px;
+  height: 28px;
+}
+.saybody {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
 .say.on small {
   color: inherit;
+  max-height: 2.6em;
+  margin: 0;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 500;
+}
+.waves {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: center;
+  height: 56px;
+  max-height: 100%;
+  opacity: 0.75;
+}
+.saybody small:not(:empty) + .waves {
+  height: 40px;
+}
+.waves i {
+  width: 5px;
+  height: calc(100% * var(--h));
+  border-radius: 3px;
+  background: currentColor;
+  transform: scaleY(0.26);
+  animation: wave 0.7s ease-in-out infinite alternate paused;
+}
+[data-voice='ready'] .waves i,
+[data-voice='words'] .waves i {
+  animation-name: ripple;
+  animation-play-state: running;
+}
+.loud .waves {
+  opacity: 1;
+}
+#phone .loud .waves i {
+  animation-name: wave;
+  animation-play-state: running;
+}
+[data-voice='wait'] .waves,
+[data-voice='silent'] .waves,
+[data-voice='pause'] .waves {
+  opacity: 0.6;
+}
+[data-voice='wait'] .waves i,
+[data-voice='silent'] .waves i,
+[data-voice='pause'] .waves i {
+  height: 5px;
+  transform: none;
+  animation: none;
+}
+[data-voice='wait'] .waves {
+  animation: breathe 0.8s ease-in-out infinite alternate;
+}
+@keyframes wave {
+  from {
+    transform: scaleY(0.2);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes ripple {
+  from {
+    transform: scaleY(0.16);
+  }
+  to {
+    transform: scaleY(0.36);
+  }
+}
+@keyframes breathe {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+.drain {
+  position: absolute;
+  inset: auto 0 0;
+  height: 7px;
+  background: currentColor;
+  transform-origin: left;
+  display: none;
+}
+[data-voice='pause'] .drain,
+[data-voice='full'] .drain {
+  display: block;
+  animation: drain 3s linear forwards;
+}
+@keyframes drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+.hearing .saybox p {
+  min-height: 2.7em; /* two lines, so that nothing below jumps */
+}
+.hearing .saybox ~ * {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.notevoice {
+  display: none;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 17px;
+}
+.hearing .notevoice {
+  display: flex;
+}
+.notevoice b {
+  font-weight: 500;
+}
+.notevoice .waves {
+  flex: none;
+  gap: 3px;
+  height: 32px;
+}
+.notevoice .waves i {
+  width: 4px;
+}
+.notevoice .waves i:nth-child(n + 14) {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #phone .waves,
+  #phone .waves i {
+    animation: none;
+  }
 }
 .saybox p {
   margin-top: 8px;
@@ -615,11 +776,6 @@ textarea:focus-visible {
   align-items: center;
   margin-block: -8px;
 }
-.sort.alone {
-  justify-content: flex-end;
-  pointer-events: none;
-  margin-bottom: -67px;
-}
 .withicon {
   display: flex;
   align-items: center;
@@ -636,11 +792,11 @@ textarea:focus-visible {
   width: 24px;
   height: 24px;
 }
-.sort.alone + section h2 {
-  padding-right: 170px;
+#count {
+  color: var(--soft);
+  font-size: 17px;
 }
 #phone #sort {
-  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -852,6 +1008,25 @@ textarea {
 #done,
 .typing #done ~ #use {
   display: none;
+}
+.typing #b-skip-,
+.hearing #b-skip- {
+  display: none;
+}
+#bar:has(#b-skip-) {
+  padding-top: 4px;
+}
+#b-skip- {
+  justify-self: center;
+  min-width: 60%;
+  margin-bottom: 4px;
+}
+#next:disabled {
+  background: var(--fill);
+  border-color: transparent;
+  color: color-mix(in srgb, var(--soft) 58%, var(--bg));
+  filter: none;
+  cursor: default;
 }
 .typing #done,
 .hearing #done[data-a='ask'] {
@@ -1221,6 +1396,15 @@ button.stage,
 .tag.red {
   background: var(--tag);
   color: var(--on-tag);
+}
+.cuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 14px;
+}
+.cuts .tag {
+  margin-right: 0;
 }
 .extra {
   color: var(--soft);
@@ -3911,36 +4095,51 @@ function paintBox(cv) {
   const tw = g.measureText(tt).width;
   g.font = font(12);
   g.fillText('mm', x + 10 + tw, ty + 1);
-  // size of one cut, only where it fits
+  // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
+  // where it would be too small to read, none: then the card says it next to the count.
   if (P[0]) {
-    const [x, y, l, b] = P[0],
-      m = at(x + l / 2, T, y + b / 2),
-      e = at(x, T, y + b / 2),
-      f = at(x + l, T, y + b / 2),
-      u = at(x + l / 2, T, y),
-      v = at(x + l / 2, T, y + b),
-      r = Math.atan2(f[1] - e[1], f[0] - e[0]);
-    g.font = font(F);
-    const s = `${l} × ${b}`;
-    if (
-      cv.dataset.big
-        ? l / L > 0.45 && b / L > 0.3
-        : Math.hypot(f[0] - e[0], f[1] - e[1]) > g.measureText(s).width + 10 &&
-          Math.hypot(u[0] - v[0], u[1] - v[1]) > 42
-    ) {
+    const s = `${n[0]} × ${n[1]}`,
+      long = Math.max(...n),
+      short = Math.min(...n);
+    g.font = font(100);
+    const wide = g.measureText(s).width / 100, // in font sizes
+      cm = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
+      fits = cm * k >= 13;
+    if (fits) for (const c of P) writeOnTop(s, c, cm);
+    const beside = cv.closest('.card')?.querySelector('.cutsize');
+    if (beside) beside.hidden = fits;
+  }
+  // letter by letter, each one leaning the way the wood leans at that spot
+  function writeOnTop(s, [x, y, l, b], cm) {
+    const mx = x + l / 2,
+      my = y + b / 2;
+    let [rx, ry] = l >= b ? [1, 0] : [0, 1]; // reading direction on the sheet
+    const from = at(mx - rx, T, my - ry),
+      to = at(mx + rx, T, my + ry),
+      slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
+    if (slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
+    g.save();
+    if (big) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
+    g.font = font(100);
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#2a0606';
+    const f = cm / 100,
+      start = -g.measureText(s).width / 2;
+    [...s].forEach((letter, i) => {
+      const w = g.measureText(letter).width,
+        u = start + g.measureText(s.slice(0, i)).width + w / 2;
+      const spot = (du, dv) =>
+        at(mx + (rx * (u + du) - ry * (dv - 36)) * f, T, my + (ry * (u + du) + rx * (dv - 36)) * f);
+      const o = spot(0, 36),
+        e = spot(50, 36),
+        up = spot(0, 86);
       g.save();
-      if (big) g.globalAlpha = fraction(Math.abs(Math.cos(r)), 0.3);
-      g.translate(m[0], m[1]);
-      g.rotate(Math.abs(r) > 1.6 ? r + Math.PI : r);
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      const q = g.measureText(s).width / 2 + 6;
-      g.fillStyle = 'rgba(255,255,255,.88)';
-      g.fillRect(-q, -12, 2 * q, 24);
-      g.fillStyle = red;
-      g.fillText(s, 0, 1);
+      g.transform((e[0] - o[0]) / 50, (e[1] - o[1]) / 50, (o[0] - up[0]) / 50, (o[1] - up[1]) / 50, o[0], o[1]);
+      g.fillText(letter, -w / 2, 36);
       g.restore();
-    }
+    });
+    g.restore();
   }
 }
 let lastTurnAt = 0;
@@ -4145,7 +4344,7 @@ const sawNote = (p, n, count) => {
 const resultCard = (p, n, count, tag, extra) => {
   const a = photosOf(p),
     k = a.length + 1;
-  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra ? `<span>${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div></li>`;
+  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} cm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div></li>`;
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
@@ -4205,7 +4404,10 @@ const tickButtons = (path, all, on, label, has = all) =>
         : `<button id="k-${esc(x)}" data-a="tick" data-k="${path}" data-v="${esc(x)}" class="${on.includes(x) ? 'on' : ''}" role="checkbox" aria-checked="${on.includes(x)}">${label(x)}${on.includes(x) ? icon('tick') : ''}</button>`,
     )
     .join('')}</div>`;
-const nextButton = (t = 'Next') => `<button class="main" id="next" data-a="next">${t}</button>`;
+const nextButton = (t = 'Next', on = 1) =>
+  `<button class="main" id="next" data-a="next"${on ? '' : ' disabled'}>${t}</button>`;
+// the bottom of every question in Find: Next once there is an answer, and above it a quiet way past the question
+const nextOrSkip = (answered) => actionButton('skip', '', "Doesn't matter", 'link') + nextButton('Next', answered);
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 const pieceCount = (v) => Math.min(200, Math.max(1, Math.round(toNumber(v))));
@@ -4328,12 +4530,56 @@ const HINTS = {
 };
 // Find starts with one big button to speak. Only where the phone can't listen does a tap open a field, for the keyboard's own microphone
 let searchByKeyboard = 0;
+// What he sees while the phone listens: [title, line below]. The waves are drawn, not measured (a second microphone tap
+// would cut off the recognition on Android), but they follow what the phone reports: louder while it hears something.
+const VOICE = {
+  wait: ['One moment\u2026', 'Start speaking when the waves move.'],
+  ready: ['Listening, go ahead', 'Try \u201c12 mil ply, 2 by 1 metre\u201d.'],
+  hears: ['I can hear you\u2026', 'Your words are on their way.'],
+  silent: ['I can\u2019t hear you yet', 'Speak up a bit, or hold the phone closer.'],
+  words: ['Listening\u2026', 'Stop talking and it searches by itself.'],
+  pause: ['Anything else?', 'Searching by itself in a moment. Keep talking to add more.'],
+  full: ['That\u2019s plenty', 'Searching by itself in a moment.'],
+};
+const NOTE_VOICE = {
+  wait: 'One moment\u2026',
+  ready: 'Listening, go ahead',
+  hears: 'I can hear you\u2026',
+  words: 'Stop talking and it ends by itself.',
+};
+let voice = 'wait';
+const WAVES = `<span class="waves" aria-hidden="true">${Array.from({ length: 25 }, (_, i) => `<i style="--h:${(0.35 + 0.65 * Math.abs(Math.sin(i * 1.9))).toFixed(2)};animation-duration:${520 + ((i * 197) % 430)}ms;animation-delay:-${(i * 263) % 900}ms"></i>`).join('')}</span>`;
+const isSearching = () => !!recogniser?.quit;
+// loud: something is being heard right now; left: ms until it searches by itself
+function showVoice(to, loud, left) {
+  const box = document.querySelector('.say.on') || document.querySelector('.notevoice');
+  if (!box) return;
+  box.classList.toggle('loud', !!loud);
+  if (box.dataset.voice === to) return;
+  voice = box.dataset.voice = to;
+  if (!isSearching()) {
+    box.querySelector('b').textContent = NOTE_VOICE[to];
+    return;
+  }
+  box.querySelector('b').textContent = VOICE[to][0];
+  $('micmsg').textContent = VOICE[to][1];
+  const ending = to === 'pause' || to === 'full';
+  box.querySelector('.drain').style.animationDuration = ending ? left + 'ms' : '';
+  const b = $('done'),
+    any = ending || to === 'words';
+  if (b) {
+    b.textContent = any ? 'Show pieces now' : 'Cancel';
+    b.className = any ? 'main' : 'quiet';
+  }
+}
 const sayButtonInner = () =>
-  `${icon(recogniser ? 'stop' : 'mic')}<span><b>${recogniser ? (recogniser.live ? 'Listening\u2026' : 'One moment\u2026') : 'Say what you need'}</b><small>${recogniser ? esc(state.find.say || '') || '&nbsp;' : HINTS['find.say']}</small></span>`;
+  isSearching()
+    ? `<span class="sayhead">${icon('mic')}<b>${VOICE[voice][0]}</b></span><span class="saybody"><small>${esc(state.find.say || '')}</small>${WAVES}</span><i class="drain"></i>`
+    : `${icon('mic')}<span><b>Say what you need</b><small>${HINTS['find.say']}</small></span>`;
 const searchField = () =>
   searchByKeyboard
     ? `<div class="notef"><label class="lab" for="n-find.say">What do you need?</label><textarea rows="1" autocomplete="off" enterkeyhint="search" maxlength="300" id="n-find.say" data-in="find.say" data-go="ask" placeholder="${HINTS['find.say']}">${esc(state.find.say || '')}</textarea><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`
-    : `<div class="saybox"><button data-a="mic" data-k="find.say" id="mic" class="say${recogniser ? ' on' : ''}">${sayButtonInner()}</button><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
+    : `<div class="saybox"><button data-a="mic" data-k="find.say" id="mic" class="say${isSearching() ? ' on' : ''}" data-voice="${voice}">${sayButtonInner()}</button><p class="soft" id="micmsg" role="status">${esc(isSearching() ? VOICE[voice][1] : micMessage)}</p></div>`;
 const askByKeyboard = (m) => {
   stopListening();
   micMessage = m;
@@ -4350,7 +4596,7 @@ const noteField = (path, val, head) =>
     ? `<div class="notef said"><p class="lab">${head}</p><div><p>${esc(val.trim())}</p><button class="link" id="b-note" data-a="note" data-k="${path}" aria-label="Edit the note">Edit</button></div></div>`
     : noteOpen !== path && path === 'piece.note'
       ? `<div class="notef said"><button class="link" id="b-note" data-a="note" data-k="${path}">+ Add a note</button></div>`
-      : `<div class="notef"><label class="lab" for="n-${path}">${head}</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="300" id="n-${path}" data-in="${path}" data-go="typed" placeholder="${recogniser ? 'Listening…' : HINTS[path] || ''}">${esc(val || '')}</textarea><button data-a="mic" data-k="${path}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? 'Stop listening' : 'Speak the note'}">${icon(recogniser ? 'stop' : 'mic')}</button></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
+      : `<div class="notef"><label class="lab" for="n-${path}">${head}</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="300" id="n-${path}" data-in="${path}" data-go="typed" placeholder="${recogniser ? ' ' : HINTS[path] || ''}">${esc(val || '')}</textarea><button data-a="mic" data-k="${path}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? 'Stop listening' : 'Speak the note'}">${icon(recogniser ? 'stop' : 'mic')}</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
 const closeNote = () => {
   const n = document.querySelector('.notef:not(.said)'),
     t = n?.querySelector('textarea');
@@ -4378,7 +4624,7 @@ function stopListening() {
   if (recogniser) {
     const r = recogniser;
     recogniser = null;
-    r.onresult = r.onerror = r.onend = r.onstart = null;
+    r.onresult = r.onerror = r.onend = r.onstart = r.onspeechstart = r.onspeechend = null;
     clearTimeout(r.wait);
     try {
       r.abort();
@@ -4394,19 +4640,23 @@ function updateMic() {
     return;
   }
   if (b.dataset.k === 'find.say') {
-    b.className = 'say' + (recogniser ? ' on' : '');
+    const on = isSearching();
+    if (on && b.classList.contains('on')) return; // already showing it; drawing it anew would make the waves jump
+    b.className = 'say' + (on ? ' on' : '');
+    b.dataset.voice = voice;
     b.innerHTML = sayButtonInner();
-    $('micmsg').textContent = micMessage;
+    $('micmsg').textContent = on ? VOICE[voice][1] : micMessage;
+    const d = $('done');
+    if (d) {
+      d.textContent = on ? 'Cancel' : 'Show pieces';
+      d.className = on ? 'quiet' : 'main';
+    }
     return;
   }
   b.className = recogniser ? 'on' : '';
   b.innerHTML = icon(recogniser ? 'stop' : 'mic');
   b.setAttribute('aria-label', recogniser ? 'Stop listening' : 'Speak the note');
-  $('n-' + b.dataset.k).placeholder = recogniser
-    ? recogniser.live
-      ? 'Listening…'
-      : 'One moment…'
-    : HINTS[b.dataset.k] || '';
+  $('n-' + b.dataset.k).placeholder = recogniser ? ' ' : HINTS[b.dataset.k] || '';
   $('micmsg').textContent = micMessage;
 }
 // Speaking a search. Phones stop listening at the first pause, so it starts again until nothing more comes or he taps the button.
@@ -4416,8 +4666,12 @@ function listenForSearch(R) {
   let now = [],
     last = Date.now(),
     end = 0,
-    begun = 0;
-  const t0 = last; // half a minute at most, in case the radio is on
+    begun = 0,
+    speaking = 0, // the phone says that somebody is talking
+    lastSound = 0,
+    waited = 0; // extra time for words on their way, once until new words come
+  const t0 = last,
+    MAX_LISTEN = 30000; // half a minute at most, in case the radio is on
   const best = (a) => {
       const head = done.join(' ');
       let b = a[0],
@@ -4435,10 +4689,33 @@ function listenForSearch(R) {
   const show = () => {
     f.say = text().slice(0, 300);
     const e = document.querySelector('.say small');
-    if (e && recogniser) {
-      e.textContent = f.say || '\u00a0';
+    if (e && isSearching()) {
+      e.textContent = f.say;
+      e.scrollTop = e.scrollHeight;
     }
     save();
+  };
+  // which of the states he sees, from what has been heard and when
+  const paint = () => {
+    if (end || !begun) return;
+    const t = Date.now(),
+      still = t - last,
+      loud = speaking || t - lastSound < 700,
+      left = Math.max(0, Math.min(last + quiet(), t0 + MAX_LISTEN) - t);
+    if (!text()) showVoice(loud ? 'hears' : still > 4000 ? 'silent' : 'ready', loud);
+    else if (t0 + MAX_LISTEN - t < 3000) showVoice('full', loud, left);
+    else showVoice(still > 1000 ? 'pause' : 'words', still < 700 || loud, left);
+  };
+  const soundOn = () => {
+    speaking = 1;
+    lastSound = Date.now();
+    if (!text()) last = lastSound;
+    else if (!waited) {
+      waited = 1;
+      last = Math.max(last, lastSound - quiet() + 1500);
+      if (voice === 'pause') showVoice('words', 1); // so that the line starts anew with the time that is left
+    }
+    paint();
   };
   const quit = () => {
     if (end) return;
@@ -4452,7 +4729,10 @@ function listenForSearch(R) {
       show();
     }
     updateMic();
-    if (f.say && begun && state.v === 'f_mat') actions.ask();
+    if (f.say && begun && state.v === 'f_mat') {
+      vibrate(22);
+      actions.ask();
+    }
   };
   const go1 = () => {
     const r = new R();
@@ -4468,9 +4748,13 @@ function listenForSearch(R) {
       r.live = begun = 1;
       clearTimeout(r.wait);
       updateMic();
+      paint();
     };
+    r.onspeechstart = soundOn;
+    r.onspeechend = () => (speaking = 0);
     r.onresult = (e) => {
-      last = Date.now();
+      last = lastSound = Date.now();
+      waited = 0;
       let a = [''];
       for (const x of e.results) {
         const t = [...x].map((y) => y.transcript.trim()).filter(Boolean);
@@ -4486,6 +4770,7 @@ function listenForSearch(R) {
       }
       now = a.filter(Boolean);
       show();
+      paint();
     };
     r.onerror = (e) => {
       if (e.error === 'no-speech' || (e.error === 'aborted' && begun)) return;
@@ -4496,6 +4781,7 @@ function listenForSearch(R) {
     };
     r.onend = () => {
       clearTimeout(r.wait);
+      speaking = 0;
       if (end || recogniser !== r) return;
       if (now.length) {
         done.push(best(now));
@@ -4537,10 +4823,12 @@ function listenForSearch(R) {
     };
   const tick = setInterval(() => {
     if (end || !recogniser || recogniser.quit !== quit) return clearInterval(tick);
-    if (begun && (Date.now() - last > quiet() || Date.now() - t0 > 30000)) stop();
-  }, 300);
+    if (begun && (Date.now() - last > quiet() || Date.now() - t0 > MAX_LISTEN)) stop();
+    else paint();
+  }, 150);
   f.say = '';
   micMessage = '';
+  voice = 'wait';
   show();
   try {
     go1();
@@ -4574,6 +4862,7 @@ function listen(path) {
     r = new R();
   recogniser = r;
   micMessage = '';
+  voice = 'wait';
   r.lang = /^en/i.test(navigator.language) ? navigator.language : 'en-GB'; // the app is in English, whatever the phone is set to
   r.interimResults = true;
   r.continuous = false;
@@ -4581,8 +4870,12 @@ function listen(path) {
     r.live = 1;
     clearTimeout(r.wait);
     updateMic();
+    showVoice('ready');
   };
+  r.onspeechstart = () => showVoice(voice === 'words' ? 'words' : 'hears', 1);
+  r.onspeechend = () => showVoice(voice);
   r.onresult = (e) => {
+    showVoice('words', 1);
     const t = [...e.results].map((x) => x[0].transcript.trim()).join(' ');
     o[k] = [base, t]
       .filter(Boolean)
@@ -4749,7 +5042,7 @@ const screens = {
       h: `${a.length && !f.fix && !f.got ? searchField() : ''}<div><h1>Specify material</h1>${a.length ? '' : '<p class="soft">No stock yet. Add a piece first.</p>'}</div>${a.length ? tickButtons('find.m', materialNames(), f.m, escNoBreak, a) : ''}`,
       b: a.length
         ? (f.fix || f.got ? '' : `<button class="main" id="done" data-a="ask">Show pieces</button>`) +
-          nextButton(f.m.length ? 'Next' : "Doesn't matter")
+          nextOrSkip(f.m.length)
         : '',
     };
   },
@@ -4757,21 +5050,21 @@ const screens = {
     const f = state.find;
     return {
       h: `${searchPills(1)}<h1>Specify thickness</h1>${tickButtons('find.t', sortedUnique([...allThicknesses(f.m), ...f.t]), f.t, (t) => t + ' mm', thicknessesInStock(f.m))}`,
-      b: nextButton(f.t.length ? 'Next' : "Doesn't matter"),
+      b: nextOrSkip(f.t.length),
     };
   },
   f_len() {
     const f = state.find;
     return {
-      h: `${searchPills(2)}<h1>Specify length</h1>${sizeInput('find.l', f.l)}${actionButton('anysize', '', "Doesn't matter, show all", 'quiet')}`,
-      b: nextButton(),
+      h: `${searchPills(2)}<h1>Specify length</h1>${sizeInput('find.l', f.l)}`,
+      b: nextOrSkip(1),
     };
   },
   f_wid() {
     const f = state.find;
     return {
-      h: `${searchPillsLong()}<h1>Specify width</h1>${sizeInput('find.w', f.w)}${actionButton('anywidth', '', "Doesn't matter", 'quiet')}`,
-      b: nextButton(),
+      h: `${searchPillsLong()}<h1>Specify width</h1>${sizeInput('find.w', f.w)}`,
+      b: nextOrSkip(1),
     };
   },
   f_qty() {
@@ -4916,10 +5209,10 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       all = state.stock.filter(suitsFilter(f)).filter((p) => longSide(p) >= toNumber(f.l)),
       any = f.m.length || f.t.length || toNumber(f.l);
     return {
-      h: `<div class="ask"><h1>${any ? `${countPieces(all)} of ` : ''}${piecesText(countPieces(state.stock))}</h1><button class="pill" id="addhere" data-a="addhere" aria-label="Add a piece">${icon('add')}Add</button></div><div class="field"><div class="col3 filters">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('slen', '', toNumber(f.l) ? `${toNumber(f.l)} cm or longer` : 'Length', toNumber(f.l) ? 'on' : '')}</div></div>
-<div class="links sort${any || flat ? '' : ' alone'}">${any ? actionButton('sall', '', 'Show all', 'link') : ''}${
+      h: `<h1 class="vh">My stock</h1><div class="field"><div class="col3 filters">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('slen', '', toNumber(f.l) ? `${toNumber(f.l)} cm or longer` : 'Length', toNumber(f.l) ? 'on' : '')}</div></div>
+<div class="links sort">${state.stock.length ? `<p id="count">${any ? `${countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${
         state.stock.length > 1
-          ? `<button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}" aria-label="Sorted by ${SORTS[k][0]}, ${SORTS[k][state.rev ? 3 : 2]}">Sort: ${SORTS[k][0]}${sortArrow()}</button>${
+          ? `<button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}" aria-label="Sorted by ${SORTS[k][0]}, ${SORTS[k][state.rev ? 3 : 2]}">Sort: ${SORTS[k][0].replace('Recently added', 'Recent')}${sortArrow()}</button>${
               sortMenuOpen
                 ? `<div class="menu" role="group" aria-label="Sort by">${Object.entries(SORTS)
                     .map(
@@ -5036,6 +5329,7 @@ const STEPS = {
   a_done: 5,
 };
 const menuButton = () => `<button id="opts" data-a="opts"><span class="vh">Menu</span>${icon('menu')}</button>`;
+const addButton = `<button id="addhere" data-a="addhere"><span class="vh">Add a piece</span>${icon('add')}</button>`;
 function headerHtml(stay) {
   if (state.v === 'home') return menuButton();
   const a = state.v.startsWith('a_'),
@@ -5057,7 +5351,7 @@ function headerHtml(stay) {
   const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' ? menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' ? addButton + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
@@ -5464,14 +5758,15 @@ const actions = {
     o[k] = o[k].includes(v) ? o[k].filter((x) => x !== v) : [...o[k], v];
     render();
   },
-  anywidth() {
-    state.find.w = '';
-    state.find.q = 1;
-    searchAnswered();
-  },
-  anysize() {
-    state.find.l = state.find.w = '';
-    state.find.q = 1;
+  // "Doesn't matter": without a length there is no point in asking for the width or how many
+  skip() {
+    const f = state.find;
+    if (state.v === 'f_mat') f.m = [];
+    if (state.v === 'f_thick') f.t = [];
+    if (!/_(len|wid)$/.test(state.v)) return actions.next();
+    if (state.v === 'f_len') f.l = '';
+    f.w = '';
+    f.q = 1;
     searchAnswered();
   },
   spick(d) {
@@ -6609,7 +6904,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-4d182714') {
+    if (all.length && all.at(-1) !== 'sheet-stock-2f1435ed') {
       due = true;
       swap();
     }

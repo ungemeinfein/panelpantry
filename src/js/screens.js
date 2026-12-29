@@ -22,7 +22,7 @@ const screens = {
       h: `${a.length && !f.fix && !f.got ? searchField() : ''}<div><h1>Specify material</h1>${a.length ? '' : '<p class="soft">No stock yet. Add a piece first.</p>'}</div>${a.length ? tickButtons('find.m', materialNames(), f.m, escNoBreak, a) : ''}`,
       b: a.length
         ? (f.fix || f.got ? '' : `<button class="main" id="done" data-a="ask">Show pieces</button>`) +
-          nextButton(f.m.length ? 'Next' : "Doesn't matter")
+          nextOrSkip(f.m.length)
         : '',
     };
   },
@@ -30,21 +30,21 @@ const screens = {
     const f = state.find;
     return {
       h: `${searchPills(1)}<h1>Specify thickness</h1>${tickButtons('find.t', sortedUnique([...allThicknesses(f.m), ...f.t]), f.t, (t) => t + ' mm', thicknessesInStock(f.m))}`,
-      b: nextButton(f.t.length ? 'Next' : "Doesn't matter"),
+      b: nextOrSkip(f.t.length),
     };
   },
   f_len() {
     const f = state.find;
     return {
-      h: `${searchPills(2)}<h1>Specify length</h1>${sizeInput('find.l', f.l)}${actionButton('anysize', '', "Doesn't matter, show all", 'quiet')}`,
-      b: nextButton(),
+      h: `${searchPills(2)}<h1>Specify length</h1>${sizeInput('find.l', f.l)}`,
+      b: nextOrSkip(1),
     };
   },
   f_wid() {
     const f = state.find;
     return {
-      h: `${searchPillsLong()}<h1>Specify width</h1>${sizeInput('find.w', f.w)}${actionButton('anywidth', '', "Doesn't matter", 'quiet')}`,
-      b: nextButton(),
+      h: `${searchPillsLong()}<h1>Specify width</h1>${sizeInput('find.w', f.w)}`,
+      b: nextOrSkip(1),
     };
   },
   f_qty() {
@@ -189,10 +189,10 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       all = state.stock.filter(suitsFilter(f)).filter((p) => longSide(p) >= toNumber(f.l)),
       any = f.m.length || f.t.length || toNumber(f.l);
     return {
-      h: `<div class="ask"><h1>${any ? `${countPieces(all)} of ` : ''}${piecesText(countPieces(state.stock))}</h1><button class="pill" id="addhere" data-a="addhere" aria-label="Add a piece">${icon('add')}Add</button></div><div class="field"><div class="col3 filters">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('slen', '', toNumber(f.l) ? `${toNumber(f.l)} cm or longer` : 'Length', toNumber(f.l) ? 'on' : '')}</div></div>
-<div class="links sort${any || flat ? '' : ' alone'}">${any ? actionButton('sall', '', 'Show all', 'link') : ''}${
+      h: `<h1 class="vh">My stock</h1><div class="field"><div class="col3 filters">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('slen', '', toNumber(f.l) ? `${toNumber(f.l)} cm or longer` : 'Length', toNumber(f.l) ? 'on' : '')}</div></div>
+<div class="links sort">${state.stock.length ? `<p id="count">${any ? `${countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${
         state.stock.length > 1
-          ? `<button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}" aria-label="Sorted by ${SORTS[k][0]}, ${SORTS[k][state.rev ? 3 : 2]}">Sort: ${SORTS[k][0]}${sortArrow()}</button>${
+          ? `<button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}" aria-label="Sorted by ${SORTS[k][0]}, ${SORTS[k][state.rev ? 3 : 2]}">Sort: ${SORTS[k][0].replace('Recently added', 'Recent')}${sortArrow()}</button>${
               sortMenuOpen
                 ? `<div class="menu" role="group" aria-label="Sort by">${Object.entries(SORTS)
                     .map(
@@ -309,6 +309,7 @@ const STEPS = {
   a_done: 5,
 };
 const menuButton = () => `<button id="opts" data-a="opts"><span class="vh">Menu</span>${icon('menu')}</button>`;
+const addButton = `<button id="addhere" data-a="addhere"><span class="vh">Add a piece</span>${icon('add')}</button>`;
 function headerHtml(stay) {
   if (state.v === 'home') return menuButton();
   const a = state.v.startsWith('a_'),
@@ -330,7 +331,7 @@ function headerHtml(stay) {
   const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' ? menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' ? addButton + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||

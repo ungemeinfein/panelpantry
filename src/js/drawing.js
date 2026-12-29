@@ -361,36 +361,51 @@ function paintBox(cv) {
   const tw = g.measureText(tt).width;
   g.font = font(12);
   g.fillText('mm', x + 10 + tw, ty + 1);
-  // size of one cut, only where it fits
+  // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
+  // where it would be too small to read, none: then the card says it next to the count.
   if (P[0]) {
-    const [x, y, l, b] = P[0],
-      m = at(x + l / 2, T, y + b / 2),
-      e = at(x, T, y + b / 2),
-      f = at(x + l, T, y + b / 2),
-      u = at(x + l / 2, T, y),
-      v = at(x + l / 2, T, y + b),
-      r = Math.atan2(f[1] - e[1], f[0] - e[0]);
-    g.font = font(F);
-    const s = `${l} × ${b}`;
-    if (
-      cv.dataset.big
-        ? l / L > 0.45 && b / L > 0.3
-        : Math.hypot(f[0] - e[0], f[1] - e[1]) > g.measureText(s).width + 10 &&
-          Math.hypot(u[0] - v[0], u[1] - v[1]) > 42
-    ) {
+    const s = `${n[0]} × ${n[1]}`,
+      long = Math.max(...n),
+      short = Math.min(...n);
+    g.font = font(100);
+    const wide = g.measureText(s).width / 100, // in font sizes
+      cm = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
+      fits = cm * k >= 13;
+    if (fits) for (const c of P) writeOnTop(s, c, cm);
+    const beside = cv.closest('.card')?.querySelector('.cutsize');
+    if (beside) beside.hidden = fits;
+  }
+  // letter by letter, each one leaning the way the wood leans at that spot
+  function writeOnTop(s, [x, y, l, b], cm) {
+    const mx = x + l / 2,
+      my = y + b / 2;
+    let [rx, ry] = l >= b ? [1, 0] : [0, 1]; // reading direction on the sheet
+    const from = at(mx - rx, T, my - ry),
+      to = at(mx + rx, T, my + ry),
+      slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
+    if (slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
+    g.save();
+    if (big) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
+    g.font = font(100);
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#2a0606';
+    const f = cm / 100,
+      start = -g.measureText(s).width / 2;
+    [...s].forEach((letter, i) => {
+      const w = g.measureText(letter).width,
+        u = start + g.measureText(s.slice(0, i)).width + w / 2;
+      const spot = (du, dv) =>
+        at(mx + (rx * (u + du) - ry * (dv - 36)) * f, T, my + (ry * (u + du) + rx * (dv - 36)) * f);
+      const o = spot(0, 36),
+        e = spot(50, 36),
+        up = spot(0, 86);
       g.save();
-      if (big) g.globalAlpha = fraction(Math.abs(Math.cos(r)), 0.3);
-      g.translate(m[0], m[1]);
-      g.rotate(Math.abs(r) > 1.6 ? r + Math.PI : r);
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      const q = g.measureText(s).width / 2 + 6;
-      g.fillStyle = 'rgba(255,255,255,.88)';
-      g.fillRect(-q, -12, 2 * q, 24);
-      g.fillStyle = red;
-      g.fillText(s, 0, 1);
+      g.transform((e[0] - o[0]) / 50, (e[1] - o[1]) / 50, (o[0] - up[0]) / 50, (o[1] - up[1]) / 50, o[0], o[1]);
+      g.fillText(letter, -w / 2, 36);
       g.restore();
-    }
+    });
+    g.restore();
   }
 }
 let lastTurnAt = 0;

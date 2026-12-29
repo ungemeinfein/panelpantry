@@ -75,7 +75,7 @@ const sawNote = (p, n, count) => {
 const resultCard = (p, n, count, tag, extra) => {
   const a = photosOf(p),
     k = a.length + 1;
-  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra ? `<span>${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div></li>`;
+  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} cm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div></li>`;
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
@@ -135,7 +135,10 @@ const tickButtons = (path, all, on, label, has = all) =>
         : `<button id="k-${esc(x)}" data-a="tick" data-k="${path}" data-v="${esc(x)}" class="${on.includes(x) ? 'on' : ''}" role="checkbox" aria-checked="${on.includes(x)}">${label(x)}${on.includes(x) ? icon('tick') : ''}</button>`,
     )
     .join('')}</div>`;
-const nextButton = (t = 'Next') => `<button class="main" id="next" data-a="next">${t}</button>`;
+const nextButton = (t = 'Next', on = 1) =>
+  `<button class="main" id="next" data-a="next"${on ? '' : ' disabled'}>${t}</button>`;
+// the bottom of every question in Find: Next once there is an answer, and above it a quiet way past the question
+const nextOrSkip = (answered) => actionButton('skip', '', "Doesn't matter", 'link') + nextButton('Next', answered);
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 const pieceCount = (v) => Math.min(200, Math.max(1, Math.round(toNumber(v))));

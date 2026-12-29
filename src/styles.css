@@ -138,6 +138,19 @@
 #head #opts {
   grid-column: 3;
 }
+/* My stock has two buttons on the right: add, and the menu */
+#head:has(#addhere) {
+  grid-template-columns: 116px minmax(0, 1fr) 58px 58px;
+}
+#head #addhere {
+  grid-column: 3;
+}
+#head #addhere ~ #opts {
+  grid-column: 4;
+}
+#head:has(#addhere) #back {
+  width: 72px;
+}
 #head #home {
   grid-column: 3;
   justify-self: end;
@@ -476,12 +489,6 @@ textarea:focus-visible {
   padding-inline: 11px 2px;
   min-height: 60px;
 }
-.ask {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
 .pill {
   display: flex;
   align-items: center;
@@ -570,8 +577,162 @@ textarea:focus-visible {
   color: var(--soft);
   overflow-wrap: anywhere;
 }
+/* while listening: title, then the waves, which make room once there are words, and a line that runs out before it searches by itself */
+#phone .say.on {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 176px;
+  overflow: hidden;
+  border-color: var(--accent);
+}
+.sayhead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sayhead .ic {
+  width: 28px;
+  height: 28px;
+}
+.saybody {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
 .say.on small {
   color: inherit;
+  max-height: 2.6em;
+  margin: 0;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 500;
+}
+.waves {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: center;
+  height: 56px;
+  max-height: 100%;
+  opacity: 0.75;
+}
+.saybody small:not(:empty) + .waves {
+  height: 40px;
+}
+.waves i {
+  width: 5px;
+  height: calc(100% * var(--h));
+  border-radius: 3px;
+  background: currentColor;
+  transform: scaleY(0.26);
+  animation: wave 0.7s ease-in-out infinite alternate paused;
+}
+[data-voice='ready'] .waves i,
+[data-voice='words'] .waves i {
+  animation-name: ripple;
+  animation-play-state: running;
+}
+.loud .waves {
+  opacity: 1;
+}
+#phone .loud .waves i {
+  animation-name: wave;
+  animation-play-state: running;
+}
+[data-voice='wait'] .waves,
+[data-voice='silent'] .waves,
+[data-voice='pause'] .waves {
+  opacity: 0.6;
+}
+[data-voice='wait'] .waves i,
+[data-voice='silent'] .waves i,
+[data-voice='pause'] .waves i {
+  height: 5px;
+  transform: none;
+  animation: none;
+}
+[data-voice='wait'] .waves {
+  animation: breathe 0.8s ease-in-out infinite alternate;
+}
+@keyframes wave {
+  from {
+    transform: scaleY(0.2);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes ripple {
+  from {
+    transform: scaleY(0.16);
+  }
+  to {
+    transform: scaleY(0.36);
+  }
+}
+@keyframes breathe {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+.drain {
+  position: absolute;
+  inset: auto 0 0;
+  height: 7px;
+  background: currentColor;
+  transform-origin: left;
+  display: none;
+}
+[data-voice='pause'] .drain,
+[data-voice='full'] .drain {
+  display: block;
+  animation: drain 3s linear forwards;
+}
+@keyframes drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+.hearing .saybox p {
+  min-height: 2.7em; /* two lines, so that nothing below jumps */
+}
+.hearing .saybox ~ * {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.notevoice {
+  display: none;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 17px;
+}
+.hearing .notevoice {
+  display: flex;
+}
+.notevoice b {
+  font-weight: 500;
+}
+.notevoice .waves {
+  flex: none;
+  gap: 3px;
+  height: 32px;
+}
+.notevoice .waves i {
+  width: 4px;
+}
+.notevoice .waves i:nth-child(n + 14) {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #phone .waves,
+  #phone .waves i {
+    animation: none;
+  }
 }
 .saybox p {
   margin-top: 8px;
@@ -598,11 +759,6 @@ textarea:focus-visible {
   align-items: center;
   margin-block: -8px;
 }
-.sort.alone {
-  justify-content: flex-end;
-  pointer-events: none;
-  margin-bottom: -67px;
-}
 .withicon {
   display: flex;
   align-items: center;
@@ -619,11 +775,11 @@ textarea:focus-visible {
   width: 24px;
   height: 24px;
 }
-.sort.alone + section h2 {
-  padding-right: 170px;
+#count {
+  color: var(--soft);
+  font-size: 17px;
 }
 #phone #sort {
-  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -835,6 +991,25 @@ textarea {
 #done,
 .typing #done ~ #use {
   display: none;
+}
+.typing #b-skip-,
+.hearing #b-skip- {
+  display: none;
+}
+#bar:has(#b-skip-) {
+  padding-top: 4px;
+}
+#b-skip- {
+  justify-self: center;
+  min-width: 60%;
+  margin-bottom: 4px;
+}
+#next:disabled {
+  background: var(--fill);
+  border-color: transparent;
+  color: color-mix(in srgb, var(--soft) 58%, var(--bg));
+  filter: none;
+  cursor: default;
 }
 .typing #done,
 .hearing #done[data-a='ask'] {
@@ -1204,6 +1379,15 @@ button.stage,
 .tag.red {
   background: var(--tag);
   color: var(--on-tag);
+}
+.cuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 14px;
+}
+.cuts .tag {
+  margin-right: 0;
 }
 .extra {
   color: var(--soft);
