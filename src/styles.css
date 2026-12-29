@@ -1184,6 +1184,35 @@ button.stage,
   color: var(--soft);
   font-size: 18px;
 }
+.saw {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: center;
+}
+.card .saw {
+  padding: 0 18px;
+}
+.dots + .saw {
+  margin-top: 8px;
+}
+.saw b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-bottom: 3px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+.saw .ic {
+  width: 21px;
+  height: 21px;
+  color: var(--mark);
+}
 .where {
   display: grid;
   gap: 8px;

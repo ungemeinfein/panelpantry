@@ -46,6 +46,14 @@ function cutPlaces(lay, n) {
       }
   return out;
 }
+// cm left over beside the first n cuts, on the side where it is tightest
+const spareBeside = (p, n, count) => {
+  const cuts = cutPlaces(cutLayout(p, n), count);
+  if (!cuts.length) return Infinity;
+  const usedL = Math.max(...cuts.map(([x, , l]) => x + l)),
+    usedW = Math.max(...cuts.map(([, y, , w]) => y + w));
+  return Math.min(Math.max(p.l, p.w) - usedL, Math.min(p.l, p.w) - usedW);
+};
 // as few sheets as possible: the smallest one that covers the rest, otherwise the one that gives most
 function planCuts(pool, n, want) {
   const left = pool.map((p) => ({ p, q: p.q, cap: cutLayout(p, n).cap })).filter((x) => x.cap),
