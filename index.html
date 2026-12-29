@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Panel Pantry">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#211716">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QsyEbUoVrsHrDOqNrR2G0YjVW3+ulD9fdLJaJYpcZbo=' 'sha256-KqtvfKwVMyQQdQU/qlx9DW2DVGdTxQk8/U1cIzP7JJ0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QsyEbUoVrsHrDOqNrR2G0YjVW3+ulD9fdLJaJYpcZbo=' 'sha256-fA72MY5wx3hXn2wqHR5lQQs6lv/aF4mhZS1LLXCeYFo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <style>
 /* ---- Restyle here: every colour, font, corner and size in the app comes from this block ---- */
@@ -87,6 +87,8 @@ input[type=text]:focus-visible,textarea:focus-visible{outline:0;border-color:var
 .ask{display:flex;align-items:center;justify-content:space-between;gap:10px}.pill{display:flex;align-items:center;gap:7px;min-height:52px;padding:6px 14px 6px 10px;font-size:17px;border-radius:99px;margin-block:-8px}.pill .ic{width:24px;height:24px}.pill{flex:none;width:auto}
 /* the sort switch sits on the line of the first heading */
 .nofit{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 0 44px}.nofit h1{font-size:34px;margin:18px 0 0}.nofit p{margin:6px 0 0;color:var(--soft)}.misses{border-top:1px solid var(--hair);padding-top:22px}.misses h2{font-size:17px;color:var(--soft);margin:0 0 10px}#phone .misses .piece b{font-size:20px}
+/* a new section keeps its distance from the one before and sits close to its own cards */
+#view>:is(.rows,.list)+h2,#view>.alike,#view>.field+.field{margin-top:24px}#view>h2:has(+:is(.rows,.list)){margin-bottom:-6px}
 #phone .ticks .none{background:linear-gradient(to top right,transparent calc(50% - .9px),var(--line) calc(50% - .4px) calc(50% + .4px),transparent calc(50% + .9px));text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 5px var(--bg),0 0 5px var(--bg),0 0 8px var(--bg)}
 .links.sort{position:relative;z-index:1;align-items:center;margin-block:-8px}.sort.alone{justify-content:flex-end;pointer-events:none;margin-bottom:-67px}.withicon{display:flex;align-items:center;justify-content:center;gap:10px}#phone .quiet.withicon{font-size:18px;padding-inline:10px;text-align:left}.withicon .ic{flex:none;width:24px;height:24px}.sort.alone+section h2{padding-right:170px}#phone #sort{pointer-events:auto;display:flex;align-items:center;gap:6px;margin-left:auto;text-decoration:none}#sort .ic{width:20px;height:20px}
 .withicon small{display:block;font-size:15px;font-weight:400;color:var(--soft)}
@@ -1094,6 +1096,6 @@ start();
 </script><script>if('serviceWorker'in navigator){const w=navigator.serviceWorker;let due=0;
 // a new version starts by itself: looked for whenever the app comes back into view, and never while someone is typing or looking at a photo full screen
 const swap=()=>{if(due&&!document.activeElement?.matches('input,textarea')&&!document.querySelector('dialog[open]'))location.reload()};
-w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-04a0d6b2'){due=1;swap()}});
+w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-5c78eb82'){due=1;swap()}});
 w.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden){swap();r.update().catch(()=>{})}}))}
 navigator.storage?.persist?.()</script></body></html>
