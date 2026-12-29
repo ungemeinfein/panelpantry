@@ -10,7 +10,7 @@
   --fill: #443534; /* quieter buttons */
   --line: #a89a97; /* focus, small marks */
   --hair: #423332; /* thin lines inside a card */
-  --rim: rgba(224, 237, 228, 0.2);
+  --rim: #524b48; /* outlines are solid: a see-through one shines where it crosses something */
   --lift: none;
   --ink: #e0ede4;
   --soft: #d3c1bd;
@@ -35,6 +35,7 @@
 } /* smallest height of a main button */
 /* other colour schemes, to be chosen in the menu; charcoal above is the standard one */
 [data-look='soft'] {
+  --rim: #574a47;
   --bg: #271413;
   --card: #352120;
   --fill: #4c3432;
@@ -45,6 +46,7 @@
   --pop-on: #5c4340;
 }
 [data-look='mahogany'] {
+  --rim: #635754;
   --bg: #352322;
   --card: #443130;
   --fill: #5b4543;
@@ -55,6 +57,7 @@
   --pop-on: #6a5351;
 }
 [data-look='maroon'] {
+  --rim: #5c3e3c;
   --bg: #2a0606;
   --card: #3b1212;
   --fill: #552424;
@@ -71,7 +74,7 @@
   --fill: #cadcd0;
   --line: #7c5555;
   --hair: #d2ded6;
-  --rim: rgba(42, 6, 6, 0.22);
+  --rim: #cec7c6;
   --ink: #2a0606;
   --soft: #6b4646;
   --accent: #2a0606;
@@ -101,6 +104,35 @@
   font-size: 18px;
   font-weight: 600;
   text-align: center;
+}
+/* above a stretched screen, see stretch.js */
+#phone:not(.athome) #head {
+  position: relative;
+  z-index: 1;
+  background: var(--bg);
+}
+#bar {
+  background: var(--bg);
+}
+/* no second effect from the browser on top of ours */
+.ownstretch,
+.ownstretch body,
+.ownstretch #view {
+  overscroll-behavior-y: none;
+}
+/* an iPhone only bounces what can scroll, so short screens can too, by a pixel */
+@supports (-webkit-touch-callout: none) {
+  #view {
+    position: relative;
+  }
+  #view::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: calc(100% + 1px);
+    pointer-events: none;
+  }
 }
 #head:empty {
   display: none;
@@ -401,10 +433,15 @@ textarea:focus-visible {
     radial-gradient(62% 26% at 50% 46%, rgba(20, 10, 9, 0.5), transparent),
     linear-gradient(rgba(20, 10, 9, 0.42), rgba(20, 10, 9, 0.38)),
     url('home.jpg') 50% 40% / cover;
+  transform: scale(calc(1 + 0.05 * var(--pull, 0)));
+  transform-origin: 50% 0;
 }
 .athome .brand,
 .athome #head {
   color: var(--photo-ink);
+}
+.athome .brand svg {
+  filter: drop-shadow(0 1px 2px rgba(20, 8, 7, 0.55)) drop-shadow(0 2px 12px rgba(20, 8, 7, 0.6));
 }
 .big {
   display: grid;
@@ -1582,12 +1619,12 @@ button.stage {
   padding: 0;
 }
 #sheet li + li {
-  border-top: 1px solid var(--hair);
-  margin-left: 68px;
+  border-top: 1px solid var(--rim);
+  margin-inline: 24px;
 }
 #sheet li + li button {
-  margin-left: -68px;
-  width: calc(100% + 68px);
+  margin-inline: -24px;
+  width: calc(100% + 48px);
 }
 #sheet li button {
   display: flex;
@@ -1620,10 +1657,12 @@ button.stage {
   background: none;
 }
 #sheet li .soon {
-  opacity: 0.42;
   min-height: 64px;
   font-weight: 450;
-  color: var(--soft);
+  color: color-mix(in srgb, var(--soft) 42%, var(--card));
+}
+#sheet .soon small {
+  color: inherit;
 }
 #sheet small {
   display: block;

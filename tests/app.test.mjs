@@ -211,6 +211,24 @@ test('speaking shows what is going on at every moment and searches by itself', (
     await page.waitForSelector('.heard');
   }));
 
+test('pulling past the end stretches every screen and lets go again', () =>
+  phone(async (page) => {
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, y) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 180, y }] });
+    const stretch = () => page.evaluate(() => document.getElementById('view').style.transform);
+    const pull = async () => {
+      await touch('touchStart', 300);
+      for (let y = 320; y <= 500; y += 20) await touch('touchMove', y);
+      assert.match(await stretch(), /scaleY\(1\.0/);
+      await touch('touchEnd');
+      await page.waitForFunction(() => !document.getElementById('view').style.transform);
+    };
+    await pull();
+    await page.tap('#b-start-stock');
+    await pull();
+  }));
+
 test('works without a connection', () =>
   phone(async (page, context) => {
     await page.evaluate(() => navigator.serviceWorker.ready);
