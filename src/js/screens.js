@@ -325,9 +325,36 @@ ${
         `<input type="text" inputmode="decimal" id="add-${k}" data-in="add.${k}" data-go="${go}" value="${esc(state.add[k] || '')}" placeholder="${ph}" aria-label="${ph}">`;
     return {
       h: `<h1>${esc(m.n)}</h1><label class="lab">Name<input type="text" id="mat-n" data-re="mat" data-v="${esc(m.n)}" value="${esc(m.n)}"></label>
-<section class="field"><h2>Thicknesses</h2><div class="col2">${m.t.map((t) => x('t', t, t + ' mm')).join('')}</div><ul class="edit"><li>${inp('t', 'addt', 'New, in mm')}<button data-a="addt" id="addt">Add</button></li></ul></section>
+${priceInput('cut', '', 'Price per cut metre, €', m.cut)}
+<section class="field"><h2>Thicknesses</h2><div class="col2">${m.t
+        .map((t) => {
+          const p = priceFrom(m, t);
+          return actionButton(
+            'thickness',
+            t,
+            `${t} mm${p ? `<small>${p.several ? 'from ' : ''}${priceText(p.low)} €/m²</small>` : ''}`,
+          );
+        })
+        .join(
+          '',
+        )}</div><ul class="edit"><li>${inp('t', 'addt', 'New, in mm')}<button data-a="addt" id="addt">Add</button></li></ul></section>
 <section class="field"><h2>Full sheet sizes</h2><div class="col1">${m.full.map((f, i) => x('full', i, f.join(' × ') + ' cm')).join('')}</div><div class="col2">${inp('l', 'addfull', 'Length, cm')}${inp('w', 'addfull', 'Width, cm')}</div><button data-a="addfull" id="addfull">Add sheet size</button></section>
 <button data-a="del" data-k="mat" data-v="${esc(m.n)}">Remove this material</button>`,
+    };
+  },
+  // one thickness of a material: what it costs and how it is ordered, for each sheet size
+  thickness() {
+    const m = materialByName(state.mat),
+      t = state.matT;
+    return {
+      h: `${answerPills(m.n)}<h1>${t} mm</h1>${buySizes(m, t)
+        .map((f) => {
+          const k = buyKey(t, f),
+            b = m.buy?.[k] || {};
+          return `<section class="field">${m.full.length ? `<h2>${f ? f.join(' × ') + ' cm' : 'Other sizes'}</h2>` : ''}${priceInput('m2', k, 'Price per m², €', b.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}"></label></section>`;
+        })
+        .join('')}
+<button data-a="del" data-k="t" data-v="${t}">Remove this thickness</button>`,
     };
   },
 };
@@ -370,7 +397,7 @@ function headerHtml(stay) {
       ? state.label.left
         ? 'Add an offcut'
         : 'Add a piece'
-      : ['presets', 'mat', 'moveto', 'files', 'load', 'news'].includes(state.v)
+      : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
         ? 'Panel Pantry'
         : state.flow === 'add'
           ? 'Add a piece'
@@ -391,5 +418,6 @@ const screenIsStale = () =>
   (state.v === 'a_twin' && !screens.a_twin().h) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
+  (state.v === 'thickness' && !materialByName(state.mat)?.t.includes(state.matT)) ||
   (state.v === 'moveto' && !state.locs.includes(state.from)) ||
   !screens[state.v];

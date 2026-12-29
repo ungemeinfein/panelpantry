@@ -705,3 +705,56 @@ test('works without a connection', () =>
     await page.reload();
     await page.waitForSelector('#b-start-stock');
   }));
+
+test('prices and product numbers of a material, for each thickness and sheet size', () =>
+  phone(async (page) => {
+    const field = (name, i = 0) => page.getByLabel(name).nth(i),
+      ply = async () => (await stored(page)).mats.find((m) => m.n === 'Birch ply'),
+      m2 = 'Price per m², €',
+      no = 'Possling product number';
+    await page.tap('#opts');
+    await page.tap('#o-presets');
+    await page.locator('[data-a=mat]', { hasText: 'Birch ply' }).tap();
+    await field('Price per cut metre, €').fill('1,2');
+    await field('Price per cut metre, €').press('Enter');
+    await page.locator('#b-thickness-9').tap();
+    assert.equal(await title(page), '9 mm');
+    assert.equal(await page.getByLabel(m2).count(), 2);
+    // Enter goes from field to field
+    await field(m2).fill('43,50');
+    await field(m2).press('Enter');
+    for (const x of ['400072', '26.5', '400544']) {
+      await page.keyboard.type(x);
+      await page.keyboard.press('Enter');
+    }
+    await page.waitForFunction(() => localStorage.getItem('sheet-stock').includes('400544'));
+    assert.equal((await ply()).cut, 1.2);
+    assert.deepEqual((await ply()).buy, {
+      '9|250x125': { m2: 43.5, no: '400072' },
+      '9|300x150': { m2: 26.5, no: '400544' },
+    });
+    // unclear: said, not guessed, and the old price stays
+    await field(m2).fill('1.234');
+    await field(m2).press('Enter');
+    await page.waitForSelector('.err');
+    assert.equal(await field(m2).inputValue(), '43.50');
+    await field(m2).fill('');
+    await field(m2).press('Enter');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !document.querySelector('.err'));
+    assert.deepEqual((await ply()).buy['9|250x125'], { no: '400072' });
+    await page.tap('#back');
+    assert.equal(await page.locator('#b-thickness-9 small').innerText(), '26.50 €/m²');
+    // removing the thickness takes its prices along, Undo brings both back
+    await page.tap('#b-thickness-9');
+    await page.getByText('Remove this thickness').tap();
+    assert.equal(await title(page), 'Birch ply');
+    assert.deepEqual((await ply()).buy, {});
+    await page.tap('#undoit');
+    assert.equal((await ply()).buy['9|300x150'].no, '400544');
+    // a material without sheet sizes has one of each
+    await page.tap('#back');
+    await page.locator('[data-a=mat]', { hasText: 'Oak panel' }).tap();
+    await page.tap('#b-thickness-19');
+    assert.equal(await page.getByLabel(no).count(), 1);
+  }));

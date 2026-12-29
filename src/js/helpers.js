@@ -6,6 +6,14 @@ const toNumber = (x) => {
   const n = parseFloat(String(x).replace(',', '.'));
   return n > 0 ? n : 0;
 };
+// A price as typed, with a comma or a point: 42,50 or 1.234,50. NaN for anything unclear, such as 1.234, so no price is ever guessed.
+const readPrice = (x) => {
+    let t = String(x).replace(/[\s€]/g, '');
+    if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t) || /^\d{1,3}(,\d{3})+\.\d{1,2}$/.test(t))
+      t = t.slice(0, -3).replace(/[.,]/g, '') + t.slice(-3);
+    return /^\d{1,6}([.,]\d{1,2})?$/.test(t) ? parseFloat(t.replace(',', '.')) : NaN;
+  },
+  priceText = (n) => (n === undefined ? '' : n.toFixed(2));
 const unique = (a) => [...new Set(a)],
   sortedUnique = (a) => unique(a).sort((x, y) => x - y);
 const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"

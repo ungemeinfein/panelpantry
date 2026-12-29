@@ -2290,6 +2290,13 @@ button.stage {
   padding: 4px;
   font-size: 18px;
 }
+#view [data-a='thickness'] small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 400;
+}
 .lab {
   display: grid;
   gap: 6px;

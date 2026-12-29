@@ -83,6 +83,21 @@ const materialsInStock = () => materialNames().filter((m) => state.stock.some((p
   thicknessesInStock = (ms) => sortedUnique(state.stock.filter((p) => allows(ms, p.m)).map((p) => p.t)),
   allThicknesses = (ms) =>
     sortedUnique([...state.mats.filter((m) => allows(ms, m.n)).flatMap((m) => m.t), ...thicknessesInStock(ms)]);
+// Price per m² and product number differ by thickness and also by sheet size, so each pair has its own entry in m.buy.
+// Without a sheet size the second half stays empty.
+const buyKey = (t, f) => `${t}|${f ? f.join('x') : ''}`;
+// the sheet sizes to ask about for one thickness; null = no particular size
+const buySizes = (m, t) => (m.full.length && !m.buy?.[buyKey(t)] ? m.full : [...m.full, null]);
+const forgetBuy = (m, gone) => {
+  for (const k of Object.keys(m.buy || {})) if (gone(...k.split('|'))) delete m.buy[k];
+};
+// the lowest price per m² of a thickness, for the list; undefined when none is entered
+const priceFrom = (m, t) => {
+  const a = buySizes(m, t)
+    .map((f) => m.buy?.[buyKey(t, f)]?.m2)
+    .filter((x) => x !== undefined);
+  return a.length ? { low: Math.min(...a), several: new Set(a).size > 1 } : undefined;
+};
 // up to three pieces much like this one: thickness counts most, then size, then material; the same location only decides between equals
 const similarPieces = (p) => {
   const off = (a, b) => Math.abs(a - b) / Math.max(a, b);

@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.14',
+    '29 Dec 2026, 22:21',
+    [
+      'Menu > Edit materials and locations > a material: new field “Price per cut metre, €”, one for the whole material.',
+      'Same page: tap a thickness to open its own page. There: “Price per m², €” and “Possling product number”, once for each full sheet size, because both differ by size.',
+      'A thickness’ own page: Enter on the keyboard goes on to the next field.',
+      'The material’s page: a thickness with a price shows it underneath, with “from” if its sheet sizes cost differently.',
+      'Removing a thickness has moved from the ✕ on the button to the bottom of the thickness’ own page. Undo brings its prices back too.',
+      'Prices: 42,50 and 42.50 both work, and an empty field deletes the price. Anything unclear, such as “1.234”, gets a message instead of a guess.',
+      'Everything is optional. Backups include it; the CSV and the pieces themselves don’t show it yet.',
+    ],
+  ],
+  [
     '0.13',
     '29 Dec 2026, 19:32',
     [

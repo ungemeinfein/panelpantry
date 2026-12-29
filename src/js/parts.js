@@ -227,6 +227,8 @@ const nextOrSkip = (picked) =>
   (picked
     ? actionButton('unpick', '', 'Clear selection', 'link')
     : actionButton('skip', '', "Doesn't matter", 'link')) + nextButton('Next', picked !== 0);
+const priceInput = (k, v, label, price) =>
+  `<label class="lab">${label}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${k === 'cut' ? 'done' : 'next'}" maxlength="12" id="${k}-${v}" data-re="${k}" data-v="${v}" value="${priceText(price)}"></label>`;
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 // The most is what the app allows, or for "How many did you use?" what is there.

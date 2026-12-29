@@ -43,6 +43,19 @@ function stockCsv() {
   );
 }
 const fileName = (type) => `panel-pantry-${new Date().toISOString().slice(0, 10)}.${type}`;
+// prices and product numbers of a material in a backup; older backups have none
+function readBuying(m) {
+  const price = (x) => (typeof x === 'number' && x >= 0 && x < 1e6 ? x : undefined),
+    buy = {};
+  for (const [k, v] of Object.entries(m.buy || {})) {
+    if (!/^\d+(\.\d+)?\|(\d+(\.\d+)?x\d+(\.\d+)?)?$/.test(k) || !v) continue;
+    const m2 = price(v.m2),
+      no = typeof v.no === 'string' ? v.no.trim().slice(0, 40) : '';
+    if (m2 !== undefined || no) buy[k] = { ...(m2 !== undefined && { m2 }), ...(no && { no }) };
+  }
+  const cut = price(m.cut);
+  return { ...(cut !== undefined && { cut }), ...(Object.keys(buy).length && { buy }) };
+}
 // a backup is somebody's file: keep only what the app knows, with the right types
 async function readBackup(file) {
   if (!file) return;
@@ -83,6 +96,7 @@ async function readBackup(file) {
         t: sortedUnique(m.t.map(toNumber)),
         odd: (m.odd || []).map(toNumber),
         full: m.full.map((f) => [toNumber(f[0]), toNumber(f[1])]),
+        ...readBuying(m),
       })),
       locs: unique(o.locs.map(str)),
       lastLoc: str(o.lastLoc || ''),

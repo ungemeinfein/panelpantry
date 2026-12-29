@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xy1oDjoRqG++FboPD97ajz32jt6ILa2Xa+9SjhBOel4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zHo4VcoasDcaS/zdg/hsgWCIfuI4YaL7SSryO1Uv+to='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2307,6 +2307,13 @@ button.stage {
   padding: 4px;
   font-size: 18px;
 }
+#view [data-a='thickness'] small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 400;
+}
 .lab {
   display: grid;
   gap: 6px;
@@ -2474,6 +2481,14 @@ const toNumber = (x) => {
   const n = parseFloat(String(x).replace(',', '.'));
   return n > 0 ? n : 0;
 };
+// A price as typed, with a comma or a point: 42,50 or 1.234,50. NaN for anything unclear, such as 1.234, so no price is ever guessed.
+const readPrice = (x) => {
+    let t = String(x).replace(/[\s€]/g, '');
+    if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t) || /^\d{1,3}(,\d{3})+\.\d{1,2}$/.test(t))
+      t = t.slice(0, -3).replace(/[.,]/g, '') + t.slice(-3);
+    return /^\d{1,6}([.,]\d{1,2})?$/.test(t) ? parseFloat(t.replace(',', '.')) : NaN;
+  },
+  priceText = (n) => (n === undefined ? '' : n.toFixed(2));
 const unique = (a) => [...new Set(a)],
   sortedUnique = (a) => unique(a).sort((x, y) => x - y);
 const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"
@@ -2559,6 +2574,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
 //            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
+//            cut = price per cut metre in €; buy = per thickness and sheet size (see buyKey): m2 price per m² in €, no = the supplier's product number
 //   locs     places, lastLoc the one used last
 //   pics     photos as data URLs; kept in IndexedDB, everything else in localStorage
 //   v, hist  the screen on show and the ones before it
@@ -2609,6 +2625,7 @@ const freshNavigation = () => ({
   label: null,
   err: '',
   mat: '',
+  matT: 0,
   add: {},
   undo: null,
 });
@@ -2857,6 +2874,21 @@ const materialsInStock = () => materialNames().filter((m) => state.stock.some((p
   thicknessesInStock = (ms) => sortedUnique(state.stock.filter((p) => allows(ms, p.m)).map((p) => p.t)),
   allThicknesses = (ms) =>
     sortedUnique([...state.mats.filter((m) => allows(ms, m.n)).flatMap((m) => m.t), ...thicknessesInStock(ms)]);
+// Price per m² and product number differ by thickness and also by sheet size, so each pair has its own entry in m.buy.
+// Without a sheet size the second half stays empty.
+const buyKey = (t, f) => `${t}|${f ? f.join('x') : ''}`;
+// the sheet sizes to ask about for one thickness; null = no particular size
+const buySizes = (m, t) => (m.full.length && !m.buy?.[buyKey(t)] ? m.full : [...m.full, null]);
+const forgetBuy = (m, gone) => {
+  for (const k of Object.keys(m.buy || {})) if (gone(...k.split('|'))) delete m.buy[k];
+};
+// the lowest price per m² of a thickness, for the list; undefined when none is entered
+const priceFrom = (m, t) => {
+  const a = buySizes(m, t)
+    .map((f) => m.buy?.[buyKey(t, f)]?.m2)
+    .filter((x) => x !== undefined);
+  return a.length ? { low: Math.min(...a), several: new Set(a).size > 1 } : undefined;
+};
 // up to three pieces much like this one: thickness counts most, then size, then material; the same location only decides between equals
 const similarPieces = (p) => {
   const off = (a, b) => Math.abs(a - b) / Math.max(a, b);
@@ -5073,6 +5105,19 @@ const setHomePhoto = (k) => {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.14',
+    '29 Dec 2026, 22:21',
+    [
+      'Menu > Edit materials and locations > a material: new field “Price per cut metre, €”, one for the whole material.',
+      'Same page: tap a thickness to open its own page. There: “Price per m², €” and “Possling product number”, once for each full sheet size, because both differ by size.',
+      'A thickness’ own page: Enter on the keyboard goes on to the next field.',
+      'The material’s page: a thickness with a price shows it underneath, with “from” if its sheet sizes cost differently.',
+      'Removing a thickness has moved from the ✕ on the button to the bottom of the thickness’ own page. Undo brings its prices back too.',
+      'Prices: 42,50 and 42.50 both work, and an empty field deletes the price. Anything unclear, such as “1.234”, gets a message instead of a guess.',
+      'Everything is optional. Backups include it; the CSV and the pieces themselves don’t show it yet.',
+    ],
+  ],
+  [
     '0.13',
     '29 Dec 2026, 19:32',
     [
@@ -5432,6 +5477,8 @@ const nextOrSkip = (picked) =>
   (picked
     ? actionButton('unpick', '', 'Clear selection', 'link')
     : actionButton('skip', '', "Doesn't matter", 'link')) + nextButton('Next', picked !== 0);
+const priceInput = (k, v, label, price) =>
+  `<label class="lab">${label}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${k === 'cut' ? 'done' : 'next'}" maxlength="12" id="${k}-${v}" data-re="${k}" data-v="${v}" value="${priceText(price)}"></label>`;
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 // The most is what the app allows, or for "How many did you use?" what is there.
@@ -6434,9 +6481,36 @@ ${
         `<input type="text" inputmode="decimal" id="add-${k}" data-in="add.${k}" data-go="${go}" value="${esc(state.add[k] || '')}" placeholder="${ph}" aria-label="${ph}">`;
     return {
       h: `<h1>${esc(m.n)}</h1><label class="lab">Name<input type="text" id="mat-n" data-re="mat" data-v="${esc(m.n)}" value="${esc(m.n)}"></label>
-<section class="field"><h2>Thicknesses</h2><div class="col2">${m.t.map((t) => x('t', t, t + ' mm')).join('')}</div><ul class="edit"><li>${inp('t', 'addt', 'New, in mm')}<button data-a="addt" id="addt">Add</button></li></ul></section>
+${priceInput('cut', '', 'Price per cut metre, €', m.cut)}
+<section class="field"><h2>Thicknesses</h2><div class="col2">${m.t
+        .map((t) => {
+          const p = priceFrom(m, t);
+          return actionButton(
+            'thickness',
+            t,
+            `${t} mm${p ? `<small>${p.several ? 'from ' : ''}${priceText(p.low)} €/m²</small>` : ''}`,
+          );
+        })
+        .join(
+          '',
+        )}</div><ul class="edit"><li>${inp('t', 'addt', 'New, in mm')}<button data-a="addt" id="addt">Add</button></li></ul></section>
 <section class="field"><h2>Full sheet sizes</h2><div class="col1">${m.full.map((f, i) => x('full', i, f.join(' × ') + ' cm')).join('')}</div><div class="col2">${inp('l', 'addfull', 'Length, cm')}${inp('w', 'addfull', 'Width, cm')}</div><button data-a="addfull" id="addfull">Add sheet size</button></section>
 <button data-a="del" data-k="mat" data-v="${esc(m.n)}">Remove this material</button>`,
+    };
+  },
+  // one thickness of a material: what it costs and how it is ordered, for each sheet size
+  thickness() {
+    const m = materialByName(state.mat),
+      t = state.matT;
+    return {
+      h: `${answerPills(m.n)}<h1>${t} mm</h1>${buySizes(m, t)
+        .map((f) => {
+          const k = buyKey(t, f),
+            b = m.buy?.[k] || {};
+          return `<section class="field">${m.full.length ? `<h2>${f ? f.join(' × ') + ' cm' : 'Other sizes'}</h2>` : ''}${priceInput('m2', k, 'Price per m², €', b.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}"></label></section>`;
+        })
+        .join('')}
+<button data-a="del" data-k="t" data-v="${t}">Remove this thickness</button>`,
     };
   },
 };
@@ -6479,7 +6553,7 @@ function headerHtml(stay) {
       ? state.label.left
         ? 'Add an offcut'
         : 'Add a piece'
-      : ['presets', 'mat', 'moveto', 'files', 'load', 'news'].includes(state.v)
+      : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
         ? 'Panel Pantry'
         : state.flow === 'add'
           ? 'Add a piece'
@@ -6500,6 +6574,7 @@ const screenIsStale = () =>
   (state.v === 'a_twin' && !screens.a_twin().h) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
+  (state.v === 'thickness' && !materialByName(state.mat)?.t.includes(state.matT)) ||
   (state.v === 'moveto' && !state.locs.includes(state.from)) ||
   !screens[state.v];
 
@@ -7530,6 +7605,38 @@ const actions = {
     state.add = {};
     go('mat');
   },
+  thickness(d) {
+    state.matT = +d.v;
+    go('thickness');
+  },
+  // a price or product number was typed; an empty field takes it away again
+  setBuying(input) {
+    const m = materialByName(state.mat),
+      { re, v: key } = input.dataset,
+      text = input.value.trim(),
+      value = re === 'no' ? text : text ? readPrice(text) : undefined;
+    if (Number.isNaN(value)) {
+      state.err = `“${text}” is not a clear price. Type it like 42.50.`;
+      return setTimeout(render, 200); // as in rename()
+    }
+    if (re === 'cut') m.cut = value;
+    else {
+      const b = { ...m.buy?.[key], [re]: value || (value === 0 ? 0 : undefined) };
+      m.buy = { ...m.buy, [key]: b };
+      if (b.m2 === undefined && !b.no) delete m.buy[key];
+    }
+    if (re !== 'no') input.value = priceText(value);
+    // Undo would bring back the materials as they were before this
+    if (state.undo && !state.undo.draft) {
+      state.undo = null;
+      $('undo').hidden = true;
+    }
+    if (state.err) {
+      state.err = '';
+      setTimeout(render, 200);
+    }
+    if (!save()) warnNoRoom();
+  },
   addloc() {
     const v = (state.add.loc || '').trim();
     if (!v) return $('add-loc').focus();
@@ -7587,8 +7694,15 @@ const actions = {
     }
     rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' cm' : v}.`);
     if (d.k === 'loc') state.locs = state.locs.filter((l) => l !== v);
-    if (d.k === 't') m.t = m.t.filter((t) => t !== +v);
-    if (d.k === 'full') m.full.splice(+v, 1);
+    if (d.k === 't') {
+      m.t = m.t.filter((t) => t !== +v);
+      forgetBuy(m, (t) => t === v);
+      state.v = state.hist.pop() || 'home';
+    }
+    if (d.k === 'full') {
+      const [f] = m.full.splice(+v, 1);
+      forgetBuy(m, (t, size) => size === f.join('x'));
+    }
     if (d.k === 'mat') {
       state.mats = state.mats.filter((x) => x.n !== v);
       state.v = state.hist.pop() || 'home';
@@ -7697,9 +7811,19 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && d?.go) {
     e.preventDefault();
     actions[d.go]();
-  } else if (e.key === 'Enter' && d?.re) e.target.blur();
+  } else if (e.key === 'Enter' && d?.re) {
+    // prices and product numbers come one after another, so Enter goes on to the next field
+    const all = [...document.querySelectorAll('[data-re=m2],[data-re=no]')],
+      next = all[all.indexOf(e.target) + 1];
+    if (!all.includes(e.target) || !next) return e.target.blur();
+    e.target.blur();
+    if (state.err) return;
+    stopTyping(1);
+    next.focus();
+  }
 });
 document.addEventListener('change', (e) => {
+  if (['cut', 'm2', 'no'].includes(e.target.dataset.re)) return actions.setBuying(e.target);
   if (e.target.dataset.re) return actions.rename(e.target.dataset.re, e.target.dataset.v, e.target.value);
   if (/\.q$/.test(e.target.dataset.in)) {
     const [o, k] = fieldAt(e.target.dataset.in);
@@ -7760,6 +7884,19 @@ function stockCsv() {
   );
 }
 const fileName = (type) => `panel-pantry-${new Date().toISOString().slice(0, 10)}.${type}`;
+// prices and product numbers of a material in a backup; older backups have none
+function readBuying(m) {
+  const price = (x) => (typeof x === 'number' && x >= 0 && x < 1e6 ? x : undefined),
+    buy = {};
+  for (const [k, v] of Object.entries(m.buy || {})) {
+    if (!/^\d+(\.\d+)?\|(\d+(\.\d+)?x\d+(\.\d+)?)?$/.test(k) || !v) continue;
+    const m2 = price(v.m2),
+      no = typeof v.no === 'string' ? v.no.trim().slice(0, 40) : '';
+    if (m2 !== undefined || no) buy[k] = { ...(m2 !== undefined && { m2 }), ...(no && { no }) };
+  }
+  const cut = price(m.cut);
+  return { ...(cut !== undefined && { cut }), ...(Object.keys(buy).length && { buy }) };
+}
 // a backup is somebody's file: keep only what the app knows, with the right types
 async function readBackup(file) {
   if (!file) return;
@@ -7800,6 +7937,7 @@ async function readBackup(file) {
         t: sortedUnique(m.t.map(toNumber)),
         odd: (m.odd || []).map(toNumber),
         full: m.full.map((f) => [toNumber(f[0]), toNumber(f[1])]),
+        ...readBuying(m),
       })),
       locs: unique(o.locs.map(str)),
       lastLoc: str(o.lastLoc || ''),
@@ -8282,7 +8420,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-b3efbb54') {
+    if (all.length && all.at(-1) !== 'sheet-stock-c80e1aa5') {
       due = true;
       swap();
     }

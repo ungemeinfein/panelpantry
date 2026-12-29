@@ -18,7 +18,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -119,6 +119,28 @@ test('only the very same piece counts as a twin, and samples can still be told a
   app.addToTwin(there, add());
   assert.deepEqual([there.q, there.s, app.samplesIn(there)], [3, undefined, 2]);
 }); // prettier-ignore
+
+test('prices: comma or point, and nothing unclear is guessed', () => {
+  for (const [typed, price] of [['42,50', 42.5], ['42.5', 42.5], ['1.234,50', 1234.5], ['1,234.50', 1234.5], ['3 €', 3], ['0', 0]])
+    assert.equal(app.readPrice(typed), price); // prettier-ignore
+  for (const typed of ['1.234', 'abc', '-3', '4,5,6', '']) assert.ok(Number.isNaN(app.readPrice(typed)), typed);
+});
+
+test('the list shows the lowest price of a thickness, whatever its sheet size', () => {
+  const ply = { n: 'Ply', t: [9, 12], full: [[250, 125], [300, 150]], buy: { '9|250x125': { m2: 43.5 }, '9|300x150': { m2: 26.5 } } }; // prettier-ignore
+  assert.deepEqual(app.priceFrom(ply, 9), { low: 26.5, several: true });
+  assert.equal(app.priceFrom(ply, 12), undefined);
+});
+
+test('a backup brings prices along, but only well-formed ones', () => {
+  const buy = { '9|250x125': { m2: 43.5, no: '400072' }, '19|': { no: 'A1' } };
+  assert.deepEqual(app.readBuying({ cut: 1.2, buy }), { cut: 1.2, buy });
+  assert.deepEqual(app.readBuying({}), {});
+  assert.deepEqual(
+    app.readBuying({ cut: '<b>', buy: { '"><b>|': { m2: 1 }, '9|': { m2: 'x', no: 5 }, '8|': null } }),
+    {},
+  );
+});
 
 test('the table for Excel: decimal commas, quotes, and no formulas', () => {
   fresh([{ ...piece(1, 'Birch ply', 6.5, 125, 60), no: 'P7', note: '=1+1; "x"' }]);

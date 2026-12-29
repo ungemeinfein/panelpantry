@@ -748,6 +748,38 @@ const actions = {
     state.add = {};
     go('mat');
   },
+  thickness(d) {
+    state.matT = +d.v;
+    go('thickness');
+  },
+  // a price or product number was typed; an empty field takes it away again
+  setBuying(input) {
+    const m = materialByName(state.mat),
+      { re, v: key } = input.dataset,
+      text = input.value.trim(),
+      value = re === 'no' ? text : text ? readPrice(text) : undefined;
+    if (Number.isNaN(value)) {
+      state.err = `“${text}” is not a clear price. Type it like 42.50.`;
+      return setTimeout(render, 200); // as in rename()
+    }
+    if (re === 'cut') m.cut = value;
+    else {
+      const b = { ...m.buy?.[key], [re]: value || (value === 0 ? 0 : undefined) };
+      m.buy = { ...m.buy, [key]: b };
+      if (b.m2 === undefined && !b.no) delete m.buy[key];
+    }
+    if (re !== 'no') input.value = priceText(value);
+    // Undo would bring back the materials as they were before this
+    if (state.undo && !state.undo.draft) {
+      state.undo = null;
+      $('undo').hidden = true;
+    }
+    if (state.err) {
+      state.err = '';
+      setTimeout(render, 200);
+    }
+    if (!save()) warnNoRoom();
+  },
   addloc() {
     const v = (state.add.loc || '').trim();
     if (!v) return $('add-loc').focus();
@@ -805,8 +837,15 @@ const actions = {
     }
     rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' cm' : v}.`);
     if (d.k === 'loc') state.locs = state.locs.filter((l) => l !== v);
-    if (d.k === 't') m.t = m.t.filter((t) => t !== +v);
-    if (d.k === 'full') m.full.splice(+v, 1);
+    if (d.k === 't') {
+      m.t = m.t.filter((t) => t !== +v);
+      forgetBuy(m, (t) => t === v);
+      state.v = state.hist.pop() || 'home';
+    }
+    if (d.k === 'full') {
+      const [f] = m.full.splice(+v, 1);
+      forgetBuy(m, (t, size) => size === f.join('x'));
+    }
     if (d.k === 'mat') {
       state.mats = state.mats.filter((x) => x.n !== v);
       state.v = state.hist.pop() || 'home';

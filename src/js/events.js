@@ -47,9 +47,19 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && d?.go) {
     e.preventDefault();
     actions[d.go]();
-  } else if (e.key === 'Enter' && d?.re) e.target.blur();
+  } else if (e.key === 'Enter' && d?.re) {
+    // prices and product numbers come one after another, so Enter goes on to the next field
+    const all = [...document.querySelectorAll('[data-re=m2],[data-re=no]')],
+      next = all[all.indexOf(e.target) + 1];
+    if (!all.includes(e.target) || !next) return e.target.blur();
+    e.target.blur();
+    if (state.err) return;
+    stopTyping(1);
+    next.focus();
+  }
 });
 document.addEventListener('change', (e) => {
+  if (['cut', 'm2', 'no'].includes(e.target.dataset.re)) return actions.setBuying(e.target);
   if (e.target.dataset.re) return actions.rename(e.target.dataset.re, e.target.dataset.v, e.target.value);
   if (/\.q$/.test(e.target.dataset.in)) {
     const [o, k] = fieldAt(e.target.dataset.in);
