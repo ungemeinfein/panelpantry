@@ -60,6 +60,19 @@ const YAW = 0.52,
 // how high the big drawing floats above the floor, as a share of its longer side. Real pieces would
 // float about 50 cm high; a share looks the same for a sheet and for a small offcut
 const FLOAT = 0.3;
+// Several alike: the big drawing shows every sheet, up to this many and then "+40". The small ones only say "a stack"
+// with two lines under the piece, the same for any count, so nobody counts sheets there.
+const STACK = 10;
+// Real edges would be about a pixel high on a big sheet. Every edge gets a height from its thickness alone, so pieces can be compared.
+const edgeHeight = (p) => 1.5 + p.t * 0.42,
+  gapIn = (n) => (n > 5 ? 5 : 7),
+  LINES = 2,
+  LINE_GAP = 6;
+// the drawing gets this much taller for a stack, so the piece itself stays as big as a single one
+const stackStyle = (p, big) => {
+  const n = Math.min(STACK, p.q || 1);
+  return n > 1 ? ` style="--stack:${Math.round(big ? (n - 1) * (edgeHeight(p) + gapIn(n)) : LINES * LINE_GAP)}px"` : '';
+};
 let yaw = YAW,
   lean = 0; // the way the big drawing is turned, and how far it is tipped from its usual tilt
 const fraction = (v, a) => Math.max(0, Math.min(1, v / a)); // 0 to 1, for fading
@@ -127,27 +140,32 @@ function paintBox(cv) {
     pose(ph, PITCH);
     return a;
   };
-  const size = (a) => Math.min((w - pad[0] - pad[2]) / (a[2] - a[0]), (h - pad[1] - pad[3]) / (a[3] - a[1]));
-  // Real edges would be about a pixel high on a big sheet. Every edge gets a height from its thickness alone, so pieces can be compared.
+  const sheets = big ? Math.min(STACK, p.q || 1) : 1,
+    gap = gapIn(sheets),
+    lines = !big && !live && p.q > 1 ? LINES : 0,
+    lineGap = LINE_GAP * (mini ? 0.7 : 1);
+  let below = 0; // pixels taken by the sheets under the top one
+  const size = (a) => Math.min((w - pad[0] - pad[2]) / (a[2] - a[0]), (h - below - pad[1] - pad[3]) / (a[3] - a[1]));
   // Full screen starts with the real thickness, never thinner than a fine line.
-  const edge = cv.dataset.real ? 1.5 : (1.5 + p.t * 0.42) * (mini ? 0.6 : live ? 0.8 : 1);
-  const key = [L, W, p.t, w, h, cv.dataset.real].join();
+  const edge = cv.dataset.real ? 1.5 : edgeHeight(p) * (mini ? 0.6 : live ? 0.8 : 1);
+  const key = [L, W, p.t, w, h, cv.dataset.real, sheets, lines].join();
   let T = 0,
     k,
     a;
-  if (big && cv.fits?.key === key) ({ T, k, a } = cv.fits);
+  if (big && cv.fits?.key === key) ({ T, k, a, below } = cv.fits);
   else {
     k = size(fit(0));
     for (let i = 0; i < 4; i++) {
       T = Math.max(p.t / 10, edge / k / cp);
+      below = (sheets - 1) * (T * k * cp + gap) + lines * lineGap;
       k = size(fit(T));
     }
     a = fit(T);
-    cv.fits = { key, T, k, a };
+    cv.fits = { key, T, k, a, below };
   }
   pose(ph, tip);
   const ox = pad[0] + (w - pad[0] - pad[2] - (a[2] - a[0]) * k) / 2 - a[0] * k,
-    oy = pad[1] + (h - pad[1] - pad[3] - (a[3] - a[1]) * k) / 2 - a[1] * k;
+    oy = pad[1] + (h - below - pad[1] - pad[3] - (a[3] - a[1]) * k) / 2 - a[1] * k;
   const at = (x, Y, y) => {
     const r = raw(x - L / 2, Y, W / 2 - y);
     return [r[0] * k + ox, r[1] * k + oy, r[2] / D];
@@ -163,24 +181,33 @@ function paintBox(cv) {
       return s + v[0] * n[1] - n[0] * v[1];
     }, 0) > 0;
   // each side: corners top left, top right, bottom right, bottom left as seen from outside
-  const side = (x1, y1, x2, y2) => [at(x1, T, y1), at(x2, T, y2), at(x2, 0, y2), at(x1, 0, y1)];
+  const side = (x1, y1, x2, y2, Y = 0) => [at(x1, Y + T, y1), at(x2, Y + T, y2), at(x2, Y, y2), at(x1, Y, y1)];
   const U = Math.max(L, W),
     Tu = (T / U) * 100,
-    faces = [
-      // the last value: seen from behind, so the picture runs the other way
-      ['top', [at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)], 1, (L / U) * 100, (W / U) * 100],
-      ['long', side(0, 0, L, 0), 0.88, (L / U) * 100, Tu],
-      ['end', side(0, W, 0, 0), 0.76, (W / U) * 100, Tu, !turn],
-      ['long', side(L, W, 0, W), 0.88, (L / U) * 100, Tu, turn],
-      ['end', side(L, 0, L, W), 0.76, (W / U) * 100, Tu],
-    ].filter((f) => seen(f[1]));
+    drop = T + gap / k / Math.cos(PITCH), // from one sheet of a stack to the next
+    bottom = lines ? (-lines * lineGap) / k / Math.cos(PITCH) : -(sheets - 1) * drop,
+    facesAt = (Y) =>
+      [
+        // the last value: seen from behind, so the picture runs the other way
+        [
+          'top',
+          [at(0, Y + T, W), at(L, Y + T, W), at(L, Y + T, 0), at(0, Y + T, 0)],
+          Y ? 0.5 : 1, // in the shade of the sheet above
+          (L / U) * 100,
+          (W / U) * 100,
+        ],
+        ['long', side(0, 0, L, 0, Y), 0.88, (L / U) * 100, Tu],
+        ['end', side(0, W, 0, 0, Y), 0.76, (W / U) * 100, Tu, !turn],
+        ['long', side(L, W, 0, W, Y), 0.88, (L / U) * 100, Tu, turn],
+        ['end', side(L, 0, L, W, Y), 0.76, (W / U) * 100, Tu],
+      ].filter((f) => seen(f[1]));
   const look = getComputedStyle(cv);
   g.save();
   if (big) {
     // The big drawing floats above a floor and its shadow lies down there, so it follows every turn and tip.
     // On a dark background a shadow only shows where there is a little light around it.
     const u = U * k,
-      floor = -FLOAT * U,
+      floor = bottom - FLOAT * U,
       [mx, my] = at(L / 2, floor, W / 2),
       rx = Math.min(w / 2, u * 1.1),
       ry = Math.min(h - my, rx * 0.6),
@@ -212,9 +239,12 @@ function paintBox(cv) {
     g.shadowOffsetY = (mini ? 2 : 7) * d;
   }
   g.fillStyle = '#8a7a6a';
-  path([at(0, 0, W), at(L, 0, W), at(L, 0, 0), at(0, 0, 0)]);
+  path([at(0, bottom, W), at(L, bottom, W), at(L, bottom, 0), at(0, bottom, 0)]);
   g.fill();
   g.restore();
+  // from the lowest sheet up, so each one covers what it hides
+  const faces = [];
+  for (let n = sheets - 1; n >= 0; n--) faces.push(...facesAt(-n * drop));
   if (getWebgl()) {
     const { cv: c, gl } = webgl,
       pw = cv.width,
@@ -283,7 +313,16 @@ function paintBox(cv) {
   g.strokeStyle = 'rgba(42,6,6,.55)';
   g.lineWidth = mini ? 0.8 : 1.2;
   for (const f of faces) {
+    if (f[0] === 'top' && f[2] < 1) continue; // half hidden, and its front edges belong to the sides
     path(f[1]);
+    g.stroke();
+  }
+  g.strokeStyle = look.getPropertyValue('--soft');
+  g.lineWidth = mini ? 1.5 : 2;
+  for (let n = 1; n <= lines; n++) {
+    const Y = (bottom * n) / lines;
+    g.beginPath();
+    for (const e of [at(0, Y, W), at(0, Y, 0), at(L, Y, 0)]) g.lineTo(e[0], e[1]);
     g.stroke();
   }
   // the pieces to cut, in red, also down the edges they touch
@@ -364,7 +403,7 @@ function paintBox(cv) {
     g.globalAlpha = 1;
   };
   g.font = font(F);
-  for (const f of faces)
+  for (const f of facesAt(bottom))
     if (f[0] !== 'top' && !(live && f[0] === 'end' && !toNumber(state.form.w)))
       measure(f[1], (f[0] === 'long' ? L : W) + ' cm', f[0] === 'long' ? L : W);
   // thickness, at the corner furthest right
@@ -416,6 +455,19 @@ function paintBox(cv) {
   const tw = g.measureText(tt).width;
   g.font = font(12);
   g.fillText('mm', x + 10 + tw, ty + 1);
+  // more than are drawn
+  if (big && p.q > sheets) {
+    const more = '+' + (p.q - sheets),
+      my = ty + below;
+    g.font = font(F, 700);
+    const mw = g.measureText(more).width + 18;
+    g.fillStyle = look.getPropertyValue('--accent');
+    g.beginPath();
+    g.roundRect(x + 1, my - 14, mw, 28, 14);
+    g.fill();
+    g.fillStyle = look.getPropertyValue('--on-accent');
+    g.fillText(more, x + 10, my + 1);
+  }
   // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
   // where it would be too small to read, none: then the card says it next to the count.
   let sizeAt;
@@ -586,7 +638,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
 const drawingHtml = (p, n, count, big) =>
-  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} cm marked in red` : ''}`)}"></canvas>`;
+  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} cm marked in red` : ''}`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');

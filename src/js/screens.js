@@ -12,7 +12,7 @@ const screens = {
   home() {
     const tot = countPieces(state.stock);
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="go" data-v="news">Version ${VERSION}</button></footer>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes">Version ${VERSION}</button></footer>`,
     };
   },
   // find a piece
@@ -295,13 +295,11 @@ ${
   },
   // from the version number on the home screen
   news() {
-    const list = (a, name) =>
-      `<ul class="news${name}">${a.map(([, i, t, more]) => `<li>${icon(i)}<div><h3>${t}</h3><p>${more}</p></div></li>`).join('')}</ul>`;
     return {
-      h: `<h1>New in version ${VERSION}</h1>${list(FEATURES.filter(isNewFeature), ' fresh')}<h2>Everything else it can do</h2>${list(
-        FEATURES.filter((x) => !isNewFeature(x)),
-        '',
-      )}`,
+      h: `<h1>What changed</h1>${RELEASES.map(
+        ([v, at, changes], i) =>
+          `<section class="release"><h2>${v || 'Before 0.9'}${i < unseen ? '<span>New</span>' : ''}</h2><p class="soft">${at}</p><ul>${changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>`,
+      ).join('')}`,
     };
   },
   load() {

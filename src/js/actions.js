@@ -65,6 +65,10 @@ const actions = {
       go('a_mat');
     } else go('stock');
   },
+  changes() {
+    openChangelog();
+    go('news');
+  },
   home() {
     const f = state.form;
     const draft = unsavedPiece();

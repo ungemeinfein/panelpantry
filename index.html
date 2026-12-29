@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yK+eZNcDml8R8/jNlVuaLTah0mIOLe6jZCK69e/btsU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+XAw+L/d52j1lRgsEaaPsN0Pe797/HnXgyAeP60UzDw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -537,41 +537,28 @@ textarea:focus-visible {
   position: absolute;
   inset: -12px -28px -14px -10px;
 }
-.news {
-  display: grid;
-  gap: 18px;
+.release h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 2px;
 }
-.news li {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr);
-  gap: 14px;
+.release h2 span {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 99px;
+  padding: 2px 12px;
+  font-size: 15px;
 }
-.news .ic {
-  width: 26px;
-  height: 26px;
-  color: var(--soft);
+.release ul {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  list-style: disc;
 }
-.news h3 {
-  margin: 0;
-  font-size: 19px;
-  line-height: 1.35;
-}
-.news p {
-  color: var(--soft);
+.release li {
+  margin-bottom: 8px;
   font-size: 17px;
   line-height: 1.4;
-}
-.news.fresh {
-  padding: 20px var(--inset) 22px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--card);
-}
-.news.fresh .ic {
-  color: inherit;
-}
-.news + h2 {
-  margin-top: 24px;
 }
 .big {
   display: grid;
@@ -1547,14 +1534,14 @@ textarea::placeholder {
 canvas.box {
   display: block;
   width: 100%;
-  height: 158px;
+  height: calc(158px + var(--stack, 0px));
   pointer-events: none;
 }
 .piece canvas.box {
   grid-column: 1/-1;
 }
 canvas.big {
-  height: 215px;
+  height: calc(215px + var(--stack, 0px));
   pointer-events: auto;
   touch-action: none; /* a finger on the drawing turns and tips it, and never scrolls */
   cursor: grab;
@@ -4336,6 +4323,19 @@ const YAW = 0.52,
 // how high the big drawing floats above the floor, as a share of its longer side. Real pieces would
 // float about 50 cm high; a share looks the same for a sheet and for a small offcut
 const FLOAT = 0.3;
+// Several alike: the big drawing shows every sheet, up to this many and then "+40". The small ones only say "a stack"
+// with two lines under the piece, the same for any count, so nobody counts sheets there.
+const STACK = 10;
+// Real edges would be about a pixel high on a big sheet. Every edge gets a height from its thickness alone, so pieces can be compared.
+const edgeHeight = (p) => 1.5 + p.t * 0.42,
+  gapIn = (n) => (n > 5 ? 5 : 7),
+  LINES = 2,
+  LINE_GAP = 6;
+// the drawing gets this much taller for a stack, so the piece itself stays as big as a single one
+const stackStyle = (p, big) => {
+  const n = Math.min(STACK, p.q || 1);
+  return n > 1 ? ` style="--stack:${Math.round(big ? (n - 1) * (edgeHeight(p) + gapIn(n)) : LINES * LINE_GAP)}px"` : '';
+};
 let yaw = YAW,
   lean = 0; // the way the big drawing is turned, and how far it is tipped from its usual tilt
 const fraction = (v, a) => Math.max(0, Math.min(1, v / a)); // 0 to 1, for fading
@@ -4403,27 +4403,32 @@ function paintBox(cv) {
     pose(ph, PITCH);
     return a;
   };
-  const size = (a) => Math.min((w - pad[0] - pad[2]) / (a[2] - a[0]), (h - pad[1] - pad[3]) / (a[3] - a[1]));
-  // Real edges would be about a pixel high on a big sheet. Every edge gets a height from its thickness alone, so pieces can be compared.
+  const sheets = big ? Math.min(STACK, p.q || 1) : 1,
+    gap = gapIn(sheets),
+    lines = !big && !live && p.q > 1 ? LINES : 0,
+    lineGap = LINE_GAP * (mini ? 0.7 : 1);
+  let below = 0; // pixels taken by the sheets under the top one
+  const size = (a) => Math.min((w - pad[0] - pad[2]) / (a[2] - a[0]), (h - below - pad[1] - pad[3]) / (a[3] - a[1]));
   // Full screen starts with the real thickness, never thinner than a fine line.
-  const edge = cv.dataset.real ? 1.5 : (1.5 + p.t * 0.42) * (mini ? 0.6 : live ? 0.8 : 1);
-  const key = [L, W, p.t, w, h, cv.dataset.real].join();
+  const edge = cv.dataset.real ? 1.5 : edgeHeight(p) * (mini ? 0.6 : live ? 0.8 : 1);
+  const key = [L, W, p.t, w, h, cv.dataset.real, sheets, lines].join();
   let T = 0,
     k,
     a;
-  if (big && cv.fits?.key === key) ({ T, k, a } = cv.fits);
+  if (big && cv.fits?.key === key) ({ T, k, a, below } = cv.fits);
   else {
     k = size(fit(0));
     for (let i = 0; i < 4; i++) {
       T = Math.max(p.t / 10, edge / k / cp);
+      below = (sheets - 1) * (T * k * cp + gap) + lines * lineGap;
       k = size(fit(T));
     }
     a = fit(T);
-    cv.fits = { key, T, k, a };
+    cv.fits = { key, T, k, a, below };
   }
   pose(ph, tip);
   const ox = pad[0] + (w - pad[0] - pad[2] - (a[2] - a[0]) * k) / 2 - a[0] * k,
-    oy = pad[1] + (h - pad[1] - pad[3] - (a[3] - a[1]) * k) / 2 - a[1] * k;
+    oy = pad[1] + (h - below - pad[1] - pad[3] - (a[3] - a[1]) * k) / 2 - a[1] * k;
   const at = (x, Y, y) => {
     const r = raw(x - L / 2, Y, W / 2 - y);
     return [r[0] * k + ox, r[1] * k + oy, r[2] / D];
@@ -4439,24 +4444,33 @@ function paintBox(cv) {
       return s + v[0] * n[1] - n[0] * v[1];
     }, 0) > 0;
   // each side: corners top left, top right, bottom right, bottom left as seen from outside
-  const side = (x1, y1, x2, y2) => [at(x1, T, y1), at(x2, T, y2), at(x2, 0, y2), at(x1, 0, y1)];
+  const side = (x1, y1, x2, y2, Y = 0) => [at(x1, Y + T, y1), at(x2, Y + T, y2), at(x2, Y, y2), at(x1, Y, y1)];
   const U = Math.max(L, W),
     Tu = (T / U) * 100,
-    faces = [
-      // the last value: seen from behind, so the picture runs the other way
-      ['top', [at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)], 1, (L / U) * 100, (W / U) * 100],
-      ['long', side(0, 0, L, 0), 0.88, (L / U) * 100, Tu],
-      ['end', side(0, W, 0, 0), 0.76, (W / U) * 100, Tu, !turn],
-      ['long', side(L, W, 0, W), 0.88, (L / U) * 100, Tu, turn],
-      ['end', side(L, 0, L, W), 0.76, (W / U) * 100, Tu],
-    ].filter((f) => seen(f[1]));
+    drop = T + gap / k / Math.cos(PITCH), // from one sheet of a stack to the next
+    bottom = lines ? (-lines * lineGap) / k / Math.cos(PITCH) : -(sheets - 1) * drop,
+    facesAt = (Y) =>
+      [
+        // the last value: seen from behind, so the picture runs the other way
+        [
+          'top',
+          [at(0, Y + T, W), at(L, Y + T, W), at(L, Y + T, 0), at(0, Y + T, 0)],
+          Y ? 0.5 : 1, // in the shade of the sheet above
+          (L / U) * 100,
+          (W / U) * 100,
+        ],
+        ['long', side(0, 0, L, 0, Y), 0.88, (L / U) * 100, Tu],
+        ['end', side(0, W, 0, 0, Y), 0.76, (W / U) * 100, Tu, !turn],
+        ['long', side(L, W, 0, W, Y), 0.88, (L / U) * 100, Tu, turn],
+        ['end', side(L, 0, L, W, Y), 0.76, (W / U) * 100, Tu],
+      ].filter((f) => seen(f[1]));
   const look = getComputedStyle(cv);
   g.save();
   if (big) {
     // The big drawing floats above a floor and its shadow lies down there, so it follows every turn and tip.
     // On a dark background a shadow only shows where there is a little light around it.
     const u = U * k,
-      floor = -FLOAT * U,
+      floor = bottom - FLOAT * U,
       [mx, my] = at(L / 2, floor, W / 2),
       rx = Math.min(w / 2, u * 1.1),
       ry = Math.min(h - my, rx * 0.6),
@@ -4488,9 +4502,12 @@ function paintBox(cv) {
     g.shadowOffsetY = (mini ? 2 : 7) * d;
   }
   g.fillStyle = '#8a7a6a';
-  path([at(0, 0, W), at(L, 0, W), at(L, 0, 0), at(0, 0, 0)]);
+  path([at(0, bottom, W), at(L, bottom, W), at(L, bottom, 0), at(0, bottom, 0)]);
   g.fill();
   g.restore();
+  // from the lowest sheet up, so each one covers what it hides
+  const faces = [];
+  for (let n = sheets - 1; n >= 0; n--) faces.push(...facesAt(-n * drop));
   if (getWebgl()) {
     const { cv: c, gl } = webgl,
       pw = cv.width,
@@ -4559,7 +4576,16 @@ function paintBox(cv) {
   g.strokeStyle = 'rgba(42,6,6,.55)';
   g.lineWidth = mini ? 0.8 : 1.2;
   for (const f of faces) {
+    if (f[0] === 'top' && f[2] < 1) continue; // half hidden, and its front edges belong to the sides
     path(f[1]);
+    g.stroke();
+  }
+  g.strokeStyle = look.getPropertyValue('--soft');
+  g.lineWidth = mini ? 1.5 : 2;
+  for (let n = 1; n <= lines; n++) {
+    const Y = (bottom * n) / lines;
+    g.beginPath();
+    for (const e of [at(0, Y, W), at(0, Y, 0), at(L, Y, 0)]) g.lineTo(e[0], e[1]);
     g.stroke();
   }
   // the pieces to cut, in red, also down the edges they touch
@@ -4640,7 +4666,7 @@ function paintBox(cv) {
     g.globalAlpha = 1;
   };
   g.font = font(F);
-  for (const f of faces)
+  for (const f of facesAt(bottom))
     if (f[0] !== 'top' && !(live && f[0] === 'end' && !toNumber(state.form.w)))
       measure(f[1], (f[0] === 'long' ? L : W) + ' cm', f[0] === 'long' ? L : W);
   // thickness, at the corner furthest right
@@ -4692,6 +4718,19 @@ function paintBox(cv) {
   const tw = g.measureText(tt).width;
   g.font = font(12);
   g.fillText('mm', x + 10 + tw, ty + 1);
+  // more than are drawn
+  if (big && p.q > sheets) {
+    const more = '+' + (p.q - sheets),
+      my = ty + below;
+    g.font = font(F, 700);
+    const mw = g.measureText(more).width + 18;
+    g.fillStyle = look.getPropertyValue('--accent');
+    g.beginPath();
+    g.roundRect(x + 1, my - 14, mw, 28, 14);
+    g.fill();
+    g.fillStyle = look.getPropertyValue('--on-accent');
+    g.fillText(more, x + 10, my + 1);
+  }
   // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
   // where it would be too small to read, none: then the card says it next to the count.
   let sizeAt;
@@ -4862,7 +4901,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
 const drawingHtml = (p, n, count, big) =>
-  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} cm marked in red` : ''}`)}"></canvas>`;
+  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} cm marked in red` : ''}`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');
@@ -4913,48 +4952,130 @@ const setHomePhoto = (k) => {
   } catch {}
 };
 
-/* ==== features.js ==== */
-// The version in the small print of the home screen, and what the app can do, in the words of someone who uses it.
-// With every update the number goes up: the last part for a repair or a small change (0.9.1), the middle one for something new (0.10).
-// A feature shows as new for as long as the version it came with is the current one, apart from the last part.
-const VERSION = '0.11';
-// [since, icon, title, text], the most useful first
-const FEATURES = [
-  ['0.11', 'stock', 'Identical pieces', 'Add one just like those you have, and it offers to count them together.'],
-  ['0.11', 'tag', 'Number on the drawing', 'It shows where to write it: top right, with the long side upright.'],
+/* ==== changelog.js ==== */
+// The version in the small print of the home screen, and behind it what changed, for whoever tests the app.
+// Every update adds its entry on top, in the same commit: the last part of the number goes up for a repair or a small change (0.9.1),
+// the middle one for something new (0.10). One line per change, small ones too: where to find it, and what should happen.
+// The page is public: nobody's name, nothing private.
+// [version, when it went out (Berlin time), changes], the newest first
+const RELEASES = [
+  [
+    '0.12',
+    '29 Dec 2026, 19:25',
+    [
+      'My stock > tap an entry with several: every sheet is drawn as a stack, up to 10. With more there are 10 and a label such as “+40”.',
+      'Same drawing: turning, tipping and the shadow treat the stack as one. The size labels sit on the lowest sheet, the thickness on the top one.',
+      'Same drawing, opened from Find: the cuts in red and the piece number are only on the top sheet.',
+      'Tap the drawing for full screen: the stack is there too, also with “Real thickness”.',
+      'Lists and results: two lines under the drawing mean “several”, whatever the count. The number beside it is the exact one.',
+      'Home > version number: this list of changes replaces the list of features. Versions you have not seen yet are marked “New”.',
+    ],
+  ],
+  [
+    '0.11',
+    '29 Dec 2026, 19:14',
+    [
+      'Any larger drawing: the piece number is written on the wood, top right with the long side upright. It is left out where it would be too small or a cut runs through it.',
+      'Add a piece > last step: the drawing shows where to write the number.',
+      'Add a piece that matches one you have (material, thickness, size, grain and location): it asks whether to count them together or keep them separate.',
+      'The same question comes up when you save an offcut. Undo brings back the old count.',
+      'A new piece with its own note or photo is always kept separate, without asking.',
+    ],
+  ],
+  [
+    '0.10.4',
+    '29 Dec 2026, 19:09',
+    ['Piece numbers: every entry has one, full sheets included. Menu > Piece numbers switches all of them off or on.'],
+  ],
+  [
+    '0.10.3',
+    '29 Dec 2026, 19:07',
+    [
+      'Find > nothing fits > “Close, but not a match”: one label per problem, such as “68 cm too short”. A second label moves to the next line as a whole.',
+    ],
+  ],
+  [
+    '0.10.2',
+    '29 Dec 2026, 19:05',
+    [
+      'Find or Add > tap an answer at the top: the other answers stay visible, and the one you are changing is highlighted.',
+      'Next then goes straight back to where you were.',
+      'Change the material to one that does not come in the chosen thickness: only the thickness is asked again, with the reason.',
+      'Three or more materials are shortened to “3 materials”.',
+      'Low screens: the drawing is hidden while you change a size.',
+    ],
+  ],
+  [
+    '0.10.1',
+    '29 Dec 2026, 18:59',
+    [
+      'Menu > Piece numbers: new switch.',
+      'Find > nothing fits: the empty card has the same layout as a real one.',
+      'Full sheets had no number in this version. Changed again in 0.10.4.',
+    ],
+  ],
   [
     '0.10',
-    'tag',
-    'Piece numbers',
-    'Every entry in your stock has a number, like P43. Write it on the edge and you can tell pieces apart in a stack. You can switch the numbers off in the menu.',
+    '29 Dec 2026, 18:55',
+    [
+      'Add a piece > save: it says which number to write on the piece, such as P43.',
+      'My stock, results and the page of a piece show that number. It is in the CSV export too.',
+      'Find > nothing fits: first version of the new empty card.',
+    ],
   ],
-  ['0.9', 'grain', 'Grain in words', 'Adding a piece now says which side the grain runs along. Tap to switch it.'],
-  ['0.9', 'size', 'Filter by size', 'In My stock, show only pieces from a certain length or width.'],
-  ['0.9', 'tick', 'Used only some?', 'With several alike, it asks how many you used and keeps the rest.'],
+  ['0.9', '29 Dec 2026, 18:50', ['Home: copyright and version under the buttons. Tapping the version opens a page.']],
   [
-    '0.9',
-    'warn',
-    'What is missing',
-    'When your stock only covers part of a job, it says how many pieces are still missing.',
+    '',
+    'Earlier on 29 Dec 2026, before there were version numbers',
+    [
+      '18:48 Home: new logo, a little larger.',
+      '18:39 Home: darker photo that fades out at the top and reaches down to about half the screen.',
+      '18:37 Menu: “Cutting and shopping lists”, marked Soon.',
+      '18:35 Menu > Home photo: switch between the two photos.',
+      '18:28 Page of a piece: the drawing floats well above its shadow. Softer shadow since 18:35.',
+      '18:22 Add a piece: the grain direction is in words, with the real size of the side since 18:24.',
+      '18:18 My stock: filter icon, and a filter for length, width or both.',
+      '18:16 Menu: the backup reminder is only a dot on the icon.',
+      '18:13 Page of a piece: a finger on the drawing always turns or tips it. Scroll beside it.',
+      '18:10 Menu > Colour scheme: softened maroon is the standard.',
+      '18:08 I used it, with several there: it asks how many.',
+      '18:04 Drawings: thinner size labels. Ruler: a clean edge. Locations: a pin in front.',
+      '18:00 Find, when only part of the job is covered: an amber notice says how many are missing.',
+      '17:54 Results: cut sizes are written on the wood.',
+      '17:48 Quantity and sizes: it says so when a number is limited or rounded.',
+      '17:45 Drawings: new wood textures.',
+      '17:34 Results: can be sorted, least waste first.',
+      '17:31 Open the app again after five minutes: it starts on the home screen and offers a half-entered piece.',
+      '17:28 Ruler: settles on a full centimetre.',
+      '17:26 Find: “Doesn’t matter” turns into “Clear selection” once something is picked.',
+      '17:24 My stock: separate button for the sorting direction.',
+      '17:10 Voice input: shows whether it is listening, thinking or done.',
+      '16:37 Results: a note about saw cuts, and a warning when it is tight.',
+      '16:30 Quantity: plus and minus buttons.',
+      '16:21 Android: a short buzz on taps and on every centimetre of the ruler.',
+      '16:04 Menu: colour schemes. Voice input no longer stops at a pause.',
+      '15:45 Find: say or type everything in one sentence.',
+      '15:33 Page of a piece: similar pieces at the bottom.',
+      '15:14 My stock: swipe a piece for Edit and Used. The menu opens from the bottom.',
+      '14:46 I used it: add several offcuts, one after another.',
+      '14:37 First version online.',
+    ],
   ],
-  ['0.9', 'turn', 'Turn it with a finger', 'A big drawing floats above its shadow and follows your finger.'],
-  ['0.9', 'camera', 'Your own workshop', 'It is on the home screen now. The menu has the old photo too.'],
-  [
-    '0.8',
-    'find',
-    'Find a piece',
-    'Answer a few questions, or say or type it all at once: “4 pieces of birch ply, 60 by 30”.',
-  ],
-  ['0.8', 'cut', 'Where to cut', 'Shows the cuts in red, with 5 mm for each saw cut. The least waste comes first.'],
-  ['0.8', 'add', 'Add a piece', 'Full sheet or cut piece, with photos and a note if you like.'],
-  ['0.8', 'swap', 'Offcuts', 'After using a piece, what is left goes straight back into your stock.'],
-  ['0.8', 'stock', 'My stock', 'Everything you have. Filter it, sort it, or swipe a piece to mark it as used.'],
-  ['0.8', 'edit', 'Your materials and locations', 'Add your own, rename or remove them.'],
-  ['0.8', 'down', 'Backup and export', 'Save everything to a file, or as a table for Excel.'],
-  ['0.8', 'look', 'Colour schemes', 'Four dark ones and a light one.'],
-  ['0.8', 'place', 'Works without internet', 'Your stock stays on this phone.'],
 ];
-const isNewFeature = ([since]) => since === VERSION.split('.').slice(0, 2).join('.');
+const VERSION = RELEASES[0][0];
+
+// Everything above the version this phone saw last is new. On a phone that never opened the page, only the newest one is.
+let unseen = 0;
+const openChangelog = () => {
+  try {
+    const last = localStorage.getItem(STORAGE_KEY + '-changes'),
+      at = RELEASES.findIndex(([v]) => v && v === last);
+    unseen = at < 0 ? 1 : at;
+    localStorage.setItem(STORAGE_KEY + '-changes', VERSION);
+  } catch {
+    unseen = 0;
+  }
+};
 
 /* ==== parts.js ==== */
 // Pieces of screen that several screens share. Everything here returns HTML text, with esc() around whatever a person typed.
@@ -5875,7 +5996,7 @@ const screens = {
   home() {
     const tot = countPieces(state.stock);
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="go" data-v="news">Version ${VERSION}</button></footer>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes">Version ${VERSION}</button></footer>`,
     };
   },
   // find a piece
@@ -6158,13 +6279,11 @@ ${
   },
   // from the version number on the home screen
   news() {
-    const list = (a, name) =>
-      `<ul class="news${name}">${a.map(([, i, t, more]) => `<li>${icon(i)}<div><h3>${t}</h3><p>${more}</p></div></li>`).join('')}</ul>`;
     return {
-      h: `<h1>New in version ${VERSION}</h1>${list(FEATURES.filter(isNewFeature), ' fresh')}<h2>Everything else it can do</h2>${list(
-        FEATURES.filter((x) => !isNewFeature(x)),
-        '',
-      )}`,
+      h: `<h1>What changed</h1>${RELEASES.map(
+        ([v, at, changes], i) =>
+          `<section class="release"><h2>${v || 'Before 0.9'}${i < unseen ? '<span>New</span>' : ''}</h2><p class="soft">${at}</p><ul>${changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>`,
+      ).join('')}`,
     };
   },
   load() {
@@ -6602,6 +6721,10 @@ const actions = {
       state.form = blankForm();
       go('a_mat');
     } else go('stock');
+  },
+  changes() {
+    openChangelog();
+    go('news');
   },
   home() {
     const f = state.form;
@@ -8034,7 +8157,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-d8f910d6') {
+    if (all.length && all.at(-1) !== 'sheet-stock-306abca6') {
       due = true;
       swap();
     }

@@ -514,13 +514,19 @@ test('the home photo can be switched in the menu, and stays that way', () =>
     assert.equal(await photo(), placeholder);
   }));
 
-test('the version on the home screen opens the list of features, new ones first', () =>
+test('the version on the home screen opens the changes, and only unseen versions are marked', () =>
   phone(async (page) => {
     const { x, y, height } = await page.locator('#version').boundingBox();
     await page.touchscreen.tap(x + 5, y + height + 10); // the text is tiny, the place to tap is not
-    assert.match(await page.locator('h1').innerText(), /New in version \d/);
-    assert.ok((await page.locator('.fresh li').count()) > 0);
-    assert.ok((await page.locator('.news:not(.fresh) li').count()) > 0);
+    const marked = () => page.locator('.release h2 span').count();
+    assert.equal(await marked(), 1);
+    await page.tap('#back');
+    await page.evaluate(() => localStorage.setItem('sheet-stock-changes', '0.10.4'));
+    await page.tap('#version');
+    assert.ok((await marked()) >= 2);
+    await page.tap('#back');
+    await page.tap('#version');
+    assert.equal(await marked(), 0);
     await page.tap('#back');
     await page.waitForSelector('#version');
   }));

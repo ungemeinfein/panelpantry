@@ -1,0 +1,123 @@
+// The version in the small print of the home screen, and behind it what changed, for whoever tests the app.
+// Every update adds its entry on top, in the same commit: the last part of the number goes up for a repair or a small change (0.9.1),
+// the middle one for something new (0.10). One line per change, small ones too: where to find it, and what should happen.
+// The page is public: nobody's name, nothing private.
+// [version, when it went out (Berlin time), changes], the newest first
+const RELEASES = [
+  [
+    '0.12',
+    '29 Dec 2026, 19:18',
+    [
+      'My stock > tap an entry with several: every sheet is drawn as a stack, up to 10. With more there are 10 and a label such as “+40”.',
+      'Same drawing: turning, tipping and the shadow treat the stack as one. The size labels sit on the lowest sheet, the thickness on the top one.',
+      'Same drawing, opened from Find: the cuts in red and the piece number are only on the top sheet.',
+      'Tap the drawing for full screen: the stack is there too, also with “Real thickness”.',
+      'Lists and results: two lines under the drawing mean “several”, whatever the count. The number beside it is the exact one.',
+      'Home > version number: this list of changes replaces the list of features. Versions you have not seen yet are marked “New”.',
+    ],
+  ],
+  [
+    '0.11',
+    '29 Dec 2026, 19:14',
+    [
+      'Any larger drawing: the piece number is written on the wood, top right with the long side upright. It is left out where it would be too small or a cut runs through it.',
+      'Add a piece > last step: the drawing shows where to write the number.',
+      'Add a piece that matches one you have (material, thickness, size, grain and location): it asks whether to count them together or keep them separate.',
+      'The same question comes up when you save an offcut. Undo brings back the old count.',
+      'A new piece with its own note or photo is always kept separate, without asking.',
+    ],
+  ],
+  [
+    '0.10.4',
+    '29 Dec 2026, 19:09',
+    ['Piece numbers: every entry has one, full sheets included. Menu > Piece numbers switches all of them off or on.'],
+  ],
+  [
+    '0.10.3',
+    '29 Dec 2026, 19:07',
+    [
+      'Find > nothing fits > “Close, but not a match”: one label per problem, such as “68 cm too short”. A second label moves to the next line as a whole.',
+    ],
+  ],
+  [
+    '0.10.2',
+    '29 Dec 2026, 19:05',
+    [
+      'Find or Add > tap an answer at the top: the other answers stay visible, and the one you are changing is highlighted.',
+      'Next then goes straight back to where you were.',
+      'Change the material to one that does not come in the chosen thickness: only the thickness is asked again, with the reason.',
+      'Three or more materials are shortened to “3 materials”.',
+      'Low screens: the drawing is hidden while you change a size.',
+    ],
+  ],
+  [
+    '0.10.1',
+    '29 Dec 2026, 18:59',
+    [
+      'Menu > Piece numbers: new switch.',
+      'Find > nothing fits: the empty card has the same layout as a real one.',
+      'Full sheets had no number in this version. Changed again in 0.10.4.',
+    ],
+  ],
+  [
+    '0.10',
+    '29 Dec 2026, 18:55',
+    [
+      'Add a piece > save: it says which number to write on the piece, such as P43.',
+      'My stock, results and the page of a piece show that number. It is in the CSV export too.',
+      'Find > nothing fits: first version of the new empty card.',
+    ],
+  ],
+  ['0.9', '29 Dec 2026, 18:50', ['Home: copyright and version under the buttons. Tapping the version opens a page.']],
+  [
+    '',
+    'Earlier on 29 Dec 2026, before there were version numbers',
+    [
+      '18:48 Home: new logo, a little larger.',
+      '18:39 Home: darker photo that fades out at the top and reaches down to about half the screen.',
+      '18:37 Menu: “Cutting and shopping lists”, marked Soon.',
+      '18:35 Menu > Home photo: switch between the two photos.',
+      '18:28 Page of a piece: the drawing floats well above its shadow. Softer shadow since 18:35.',
+      '18:22 Add a piece: the grain direction is in words, with the real size of the side since 18:24.',
+      '18:18 My stock: filter icon, and a filter for length, width or both.',
+      '18:16 Menu: the backup reminder is only a dot on the icon.',
+      '18:13 Page of a piece: a finger on the drawing always turns or tips it. Scroll beside it.',
+      '18:10 Menu > Colour scheme: softened maroon is the standard.',
+      '18:08 I used it, with several there: it asks how many.',
+      '18:04 Drawings: thinner size labels. Ruler: a clean edge. Locations: a pin in front.',
+      '18:00 Find, when only part of the job is covered: an amber notice says how many are missing.',
+      '17:54 Results: cut sizes are written on the wood.',
+      '17:48 Quantity and sizes: it says so when a number is limited or rounded.',
+      '17:45 Drawings: new wood textures.',
+      '17:34 Results: can be sorted, least waste first.',
+      '17:31 Open the app again after five minutes: it starts on the home screen and offers a half-entered piece.',
+      '17:28 Ruler: settles on a full centimetre.',
+      '17:26 Find: “Doesn’t matter” turns into “Clear selection” once something is picked.',
+      '17:24 My stock: separate button for the sorting direction.',
+      '17:10 Voice input: shows whether it is listening, thinking or done.',
+      '16:37 Results: a note about saw cuts, and a warning when it is tight.',
+      '16:30 Quantity: plus and minus buttons.',
+      '16:21 Android: a short buzz on taps and on every centimetre of the ruler.',
+      '16:04 Menu: colour schemes. Voice input no longer stops at a pause.',
+      '15:45 Find: say or type everything in one sentence.',
+      '15:33 Page of a piece: similar pieces at the bottom.',
+      '15:14 My stock: swipe a piece for Edit and Used. The menu opens from the bottom.',
+      '14:46 I used it: add several offcuts, one after another.',
+      '14:37 First version online.',
+    ],
+  ],
+];
+const VERSION = RELEASES[0][0];
+
+// Everything above the version this phone saw last is new. On a phone that never opened the page, only the newest one is.
+let unseen = 0;
+const openChangelog = () => {
+  try {
+    const last = localStorage.getItem(STORAGE_KEY + '-changes'),
+      at = RELEASES.findIndex(([v]) => v && v === last);
+    unseen = at < 0 ? 1 : at;
+    localStorage.setItem(STORAGE_KEY + '-changes', VERSION);
+  } catch {
+    unseen = 0;
+  }
+};
