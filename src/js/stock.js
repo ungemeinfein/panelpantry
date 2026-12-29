@@ -5,6 +5,11 @@ const allows = (a, x) => !a.length || a.includes(x),
 const pieceById = (id) => state.stock.find((p) => p.id === id);
 const materialNames = () => state.mats.map((m) => m.n),
   materialByName = (n) => state.mats.find((m) => m.n === n);
+// at least that long and wide, whichever way round it was asked; either may be empty
+const atLeast = (l, w) => (p) =>
+  l && w
+    ? longSide(p) >= Math.max(l, w) && shortSide(p) >= Math.min(l, w)
+    : longSide(p) >= (l || 0) && shortSide(p) >= (w || 0);
 // saved pieces always have the longer side in l; sizes still being typed may not
 const longSide = (p) => Math.max(p.l, p.w),
   shortSide = (p) => Math.min(p.l, p.w);

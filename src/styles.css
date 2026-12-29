@@ -532,17 +532,28 @@ textarea:focus-visible {
 /* as wide as their words, with the same space on every side; long answers move to a second line */
 .filters {
   display: flex;
+  gap: 10px;
+}
+.filters > .ic {
+  flex: none;
+  width: 24px;
+  height: 52px; /* level with the first row of chips */
+  color: var(--soft);
+}
+.filters div {
+  display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
-.filters > button {
+.filters button {
   font-size: 17px;
   padding: 6px 15px;
   min-height: 52px;
   max-width: 100%;
 }
 @media (max-width: 379px) {
-  .filters > button {
+  .filters button {
     font-size: 16px;
   }
   .col3 > button {

@@ -194,10 +194,11 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       flat = k !== 'm' && k !== 'loc',
       g = flat ? [] : [...(k === 'm' ? materialNames() : state.locs)].sort(cmp),
       row = (p) => stockRow(p, k === 'm' ? p.t + ' mm' : pieceName(p), { place: k !== 'loc' }),
-      all = state.stock.filter(suitsFilter(f)).filter((p) => longSide(p) >= toNumber(f.l)),
-      any = f.m.length || f.t.length || toNumber(f.l);
+      all = state.stock.filter(suitsFilter(f)).filter(atLeast(toNumber(f.l), toNumber(f.w))),
+      size = minSizeText(f.l, f.w),
+      any = f.m.length || f.t.length || size;
     return {
-      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('slen', '', toNumber(f.l) ? `${toNumber(f.l)}+ cm` : 'Length', toNumber(f.l) ? 'on' : '')}</div></div>
+      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}</div></div></div>
 <div class="links sort">${state.stock.length ? `<p id="count">${any ? `${countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
 ${
   flat && all.length
@@ -235,8 +236,15 @@ ${
   s_long() {
     const f = state.sf;
     return {
-      h: `${answerPills(orList(f.m), thicknessesText(f))}<h1>Filter by minimum length</h1>${sizeInput('sf.tmp', f.tmp)}${actionButton('sany', '', 'Any length', 'quiet')}`,
-      b: nextButton('Show pieces'),
+      h: `${answerPills(orList(f.m), thicknessesText(f))}<h1>Filter by minimum length</h1>${sizeInput('sf.tmp', f.tmp)}`,
+      b: actionButton('sany', '', 'Any length', 'link') + nextButton(),
+    };
+  },
+  s_wide() {
+    const f = state.sf;
+    return {
+      h: `${answerPills(orList(f.m), thicknessesText(f), minSizeText(f.tmp, ''))}<h1>Filter by minimum width</h1>${sizeInput('sf.tmpw', f.tmpw)}`,
+      b: actionButton('sany', '', 'Any width', 'link') + nextButton('Show pieces'),
     };
   },
   // settings and backup

@@ -314,6 +314,39 @@ test('the ruler settles on a full centimetre, a typed half centimetre stays', ()
     assert.equal(await at(), 625);
   }));
 
+test('my stock filters by size: length, width or both', () =>
+  phone(async (page) => {
+    const chip = page.locator('#b-ssize-'),
+      count = async () => parseInt(await page.locator('#count').innerText()),
+      { stock } = await stored(page),
+      fitting = (l, w) => stock.filter((p) => p.l >= l && p.w >= w).reduce((n, p) => n + p.q, 0);
+    const set = async (number) => {
+      if (number) {
+        await page.fill('.num input', number);
+        await page.locator('.num input').blur();
+        await page.tap('#next');
+      } else await page.tap('#b-sany-');
+    };
+    await page.tap('#b-start-stock');
+    for (const [l, w, says] of [
+      ['120', '', '120+ cm long'],
+      ['', '70', '70+ cm wide'],
+      ['120', '70', '120+ × 70+ cm'],
+      ['70', '120', '70+ × 120+ cm'],
+    ]) {
+      await chip.tap();
+      await set(l);
+      await set(w);
+      assert.equal(await chip.innerText(), says);
+      const [long, wide] = l && w ? [Math.max(l, w), Math.min(l, w)] : [+l, +w];
+      assert.equal(await count(), fitting(long, wide), says);
+    }
+    await chip.tap();
+    await set('');
+    await set('');
+    assert.equal(await chip.innerText(), 'Size');
+  }));
+
 test('my stock: one button picks what to sort by, the other turns the order around', () =>
   phone(async (page) => {
     await page.tap('#b-start-stock');

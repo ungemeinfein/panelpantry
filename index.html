@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Y0X8PaDElSkTq7jL8UH5+aDMkbmgjkEecOgFdhjpWBc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OmGaKSjGzBvtE5cjXohwPyB6WcoP3RO+MskIc3fMMuk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -549,17 +549,28 @@ textarea:focus-visible {
 /* as wide as their words, with the same space on every side; long answers move to a second line */
 .filters {
   display: flex;
+  gap: 10px;
+}
+.filters > .ic {
+  flex: none;
+  width: 24px;
+  height: 52px; /* level with the first row of chips */
+  color: var(--soft);
+}
+.filters div {
+  display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
-.filters > button {
+.filters button {
   font-size: 17px;
   padding: 6px 15px;
   min-height: 52px;
   max-width: 100%;
 }
 @media (max-width: 379px) {
-  .filters > button {
+  .filters button {
     font-size: 16px;
   }
   .col3 > button {
@@ -2385,7 +2396,7 @@ const freshNavigation = () => ({
   find: blankSearch(),
   cut: 0,
   job: 0,
-  sf: { m: [], t: [], l: '', tmp: '', pick: [] },
+  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [] },
   by: 'm',
   id: 0,
   form: null,
@@ -2562,6 +2573,11 @@ const allows = (a, x) => !a.length || a.includes(x),
 const pieceById = (id) => state.stock.find((p) => p.id === id);
 const materialNames = () => state.mats.map((m) => m.n),
   materialByName = (n) => state.mats.find((m) => m.n === n);
+// at least that long and wide, whichever way round it was asked; either may be empty
+const atLeast = (l, w) => (p) =>
+  l && w
+    ? longSide(p) >= Math.max(l, w) && shortSide(p) >= Math.min(l, w)
+    : longSide(p) >= (l || 0) && shortSide(p) >= (w || 0);
 // saved pieces always have the longer side in l; sizes still being typed may not
 const longSide = (p) => Math.max(p.l, p.w),
   shortSide = (p) => Math.min(p.l, p.w);
@@ -3641,6 +3657,7 @@ const ICONS = {
     lshape: 'M3 4l9-1v8l9 1v9H3zM5 5.8V19h14v-5.2l-9-1V5.25z',
     menu: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
     up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
+    filter: 'M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z',
     down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
     home: 'M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z',
     edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
@@ -4628,6 +4645,15 @@ const actionButton = (a, v, text, c = '') =>
 // a location to pick, marked with the same pin as on every piece
 const placeButton = (a, l, c) =>
   actionButton(a, l, `<span class="place">${icon('place')}<span>${esc(l)}</span></span>`, c);
+// what the size filter of My stock asks for
+const minSizeText = (l, w) =>
+  toNumber(l) && toNumber(w)
+    ? `${toNumber(l)}+ × ${toNumber(w)}+ cm`
+    : toNumber(l)
+      ? `${toNumber(l)}+ cm long`
+      : toNumber(w)
+        ? `${toNumber(w)}+ cm wide`
+        : '';
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
 const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
 const amountHtml = (p) => (p.q > 1 ? `<span class="amount" aria-label="${p.q} of these">${p.q}×</span>` : '');
@@ -5666,10 +5692,11 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       flat = k !== 'm' && k !== 'loc',
       g = flat ? [] : [...(k === 'm' ? materialNames() : state.locs)].sort(cmp),
       row = (p) => stockRow(p, k === 'm' ? p.t + ' mm' : pieceName(p), { place: k !== 'loc' }),
-      all = state.stock.filter(suitsFilter(f)).filter((p) => longSide(p) >= toNumber(f.l)),
-      any = f.m.length || f.t.length || toNumber(f.l);
+      all = state.stock.filter(suitsFilter(f)).filter(atLeast(toNumber(f.l), toNumber(f.w))),
+      size = minSizeText(f.l, f.w),
+      any = f.m.length || f.t.length || size;
     return {
-      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('slen', '', toNumber(f.l) ? `${toNumber(f.l)}+ cm` : 'Length', toNumber(f.l) ? 'on' : '')}</div></div>
+      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}</div></div></div>
 <div class="links sort">${state.stock.length ? `<p id="count">${any ? `${countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
 ${
   flat && all.length
@@ -5707,8 +5734,15 @@ ${
   s_long() {
     const f = state.sf;
     return {
-      h: `${answerPills(orList(f.m), thicknessesText(f))}<h1>Filter by minimum length</h1>${sizeInput('sf.tmp', f.tmp)}${actionButton('sany', '', 'Any length', 'quiet')}`,
-      b: nextButton('Show pieces'),
+      h: `${answerPills(orList(f.m), thicknessesText(f))}<h1>Filter by minimum length</h1>${sizeInput('sf.tmp', f.tmp)}`,
+      b: actionButton('sany', '', 'Any length', 'link') + nextButton(),
+    };
+  },
+  s_wide() {
+    const f = state.sf;
+    return {
+      h: `${answerPills(orList(f.m), thicknessesText(f), minSizeText(f.tmp, ''))}<h1>Filter by minimum width</h1>${sizeInput('sf.tmpw', f.tmpw)}`,
+      b: actionButton('sany', '', 'Any width', 'link') + nextButton('Show pieces'),
     };
   },
   // settings and backup
@@ -5950,6 +5984,7 @@ function render() {
   // a size screen opens on a sensible value, never on zero
   const sz = {
     s_long: ['sf', 'tmp', 100],
+    s_wide: ['sf', 'tmpw', 50],
     f_len: ['find', 'l', 100],
     f_wid: ['find', 'w', 50],
     a_len: ['form', 'l', 100],
@@ -6226,12 +6261,22 @@ const actions = {
     state.sf.pick = [...state.sf[d.v]];
     go(d.v === 'm' ? 's_mat' : 's_thick');
   },
-  slen() {
+  ssize() {
     state.sf.tmp = state.sf.l;
+    state.sf.tmpw = state.sf.w;
     go('s_long');
   },
+  // "Any length" or "Any width": one of the two is enough
   sany() {
-    state.sf.l = '';
+    state.sf[state.v === 's_long' ? 'tmp' : 'tmpw'] = '';
+    if (state.v === 's_long') go('s_wide');
+    else actions.filterSize();
+  },
+  filterSize() {
+    const f = state.sf;
+    f.l = f.tmp;
+    f.w = f.tmpw;
+    state.hist.pop(); // past the length, straight back to the list
     actions.back();
   },
   sall() {
@@ -6498,8 +6543,12 @@ const actions = {
           actions.back();
         },
         s_long: () => {
-          state.sf.l = String(Math.round(toNumber(state.sf.tmp)) || '');
-          actions.back();
+          roundSize(state.sf, 'tmp');
+          go('s_wide');
+        },
+        s_wide: () => {
+          roundSize(state.sf, 'tmpw');
+          actions.filterSize();
         },
         f_len: () => (toNumber(s.l) ? go('f_wid') : showError('Pick a length first.')),
         f_wid: () => (toNumber(s.w) ? answerGiven(s, 'f_qty') : showError('Pick a width first.')),
@@ -7500,7 +7549,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-399d6971') {
+    if (all.length && all.at(-1) !== 'sheet-stock-a6d81ce0') {
       due = true;
       swap();
     }

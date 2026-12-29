@@ -134,12 +134,22 @@ const actions = {
     state.sf.pick = [...state.sf[d.v]];
     go(d.v === 'm' ? 's_mat' : 's_thick');
   },
-  slen() {
+  ssize() {
     state.sf.tmp = state.sf.l;
+    state.sf.tmpw = state.sf.w;
     go('s_long');
   },
+  // "Any length" or "Any width": one of the two is enough
   sany() {
-    state.sf.l = '';
+    state.sf[state.v === 's_long' ? 'tmp' : 'tmpw'] = '';
+    if (state.v === 's_long') go('s_wide');
+    else actions.filterSize();
+  },
+  filterSize() {
+    const f = state.sf;
+    f.l = f.tmp;
+    f.w = f.tmpw;
+    state.hist.pop(); // past the length, straight back to the list
     actions.back();
   },
   sall() {
@@ -406,8 +416,12 @@ const actions = {
           actions.back();
         },
         s_long: () => {
-          state.sf.l = String(Math.round(toNumber(state.sf.tmp)) || '');
-          actions.back();
+          roundSize(state.sf, 'tmp');
+          go('s_wide');
+        },
+        s_wide: () => {
+          roundSize(state.sf, 'tmpw');
+          actions.filterSize();
         },
         f_len: () => (toNumber(s.l) ? go('f_wid') : showError('Pick a length first.')),
         f_wid: () => (toNumber(s.w) ? answerGiven(s, 'f_qty') : showError('Pick a width first.')),

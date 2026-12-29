@@ -43,7 +43,7 @@ const freshNavigation = () => ({
   find: blankSearch(),
   cut: 0,
   job: 0,
-  sf: { m: [], t: [], l: '', tmp: '', pick: [] },
+  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [] },
   by: 'm',
   id: 0,
   form: null,

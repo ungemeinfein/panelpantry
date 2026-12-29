@@ -21,6 +21,7 @@ function render() {
   // a size screen opens on a sensible value, never on zero
   const sz = {
     s_long: ['sf', 'tmp', 100],
+    s_wide: ['sf', 'tmpw', 50],
     f_len: ['find', 'l', 100],
     f_wid: ['find', 'w', 50],
     a_len: ['form', 'l', 100],
