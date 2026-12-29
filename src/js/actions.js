@@ -5,6 +5,7 @@
 const answerGiven = (o, v) => {
   let x = o.fix;
   if (!x) return go(v);
+  if (lostThickness(o) && !/_thick$/.test(x.v)) return go(o === state.form ? 'a_thick' : 'f_thick');
   if (!x.v) x = { v: 'a_done', hist: state.hist.slice(0, state.hist.lastIndexOf('a_done')) };
   o.fix = 0;
   state.hist = x.hist;
@@ -17,6 +18,7 @@ const formAnswered = (v) => answerGiven(state.form, v),
   searchAnswered = () => {
     const f = state.find,
       x = f.fix;
+    if (x && lostThickness(f)) return go('f_thick');
     if (x) {
       f.fix = 0;
       state.hist = x.hist;
@@ -295,7 +297,6 @@ const actions = {
       ch = f.m !== d.v;
     f.m = d.v;
     if (ch) f.own = 0;
-    if (f.fix && ch && !materialByName(f.m).t.includes(toNumber(f.t))) return go('a_thick');
     formAnswered('a_thick');
   },
   anew(d) {
@@ -316,7 +317,7 @@ const actions = {
     formAnswered('a_loc');
   },
   cut() {
-    state.form.l = state.form.w = '';
+    if (!state.form.fix) state.form.l = state.form.w = '';
     go('a_len');
   },
   al(d) {
@@ -330,11 +331,12 @@ const actions = {
     go(d.v);
   },
   jump(d) {
+    if (d.v === state.v) return;
     if (d.v[0] === 'a') return actions.fix(d);
     const f = state.find;
     f.heard = 0;
     if (!f.fix) {
-      f.old = JSON.stringify({ m: f.m, t: f.t, l: f.l, w: f.w, q: f.q });
+      f.old = JSON.stringify({ was: null, m: f.m, t: f.t, l: f.l, w: f.w, q: f.q });
       f.fix = { v: state.v, hist: [...state.hist] };
     }
     go(d.v);
@@ -411,16 +413,18 @@ const actions = {
     if (state.v.endsWith('_wid')) roundSize(c, 'w');
     (
       ({
-        // a thickness that the chosen materials don't come in is dropped
+        // a thickness that the chosen materials don't come in is dropped, but comes back with a material that has it
         f_mat: () => {
           s.heard = 0;
           learnMishearing();
-          const n = s.t.length;
-          s.t = s.t.filter((t) => thicknessesInStock(s.m).includes(t));
-          n && !s.t.length && s.fix && s.fix.v !== 'f_thick' ? go('f_thick') : answerGiven(s, 'f_thick');
+          const all = s.was || s.t;
+          s.t = all.filter((t) => thicknessesInStock(s.m).includes(t));
+          s.was = s.t.length < all.length ? all : null;
+          answerGiven(s, 'f_thick');
         },
         f_thick: () => {
           learnMishearing();
+          s.was = null;
           answerGiven(s, 'f_len');
         },
         s_mat: () => {
@@ -452,7 +456,7 @@ const actions = {
         a_matnew: () => {
           f.m = matchName(materialNames(), f.m.trim());
           if (!f.m) return showError('Give it a name first.');
-          if (f.fix && materialByName(f.m)?.t.includes(toNumber(f.t))) return formAnswered();
+          if (f.fix && materialByName(f.m)?.t.length) return formAnswered();
           go(materialByName(f.m)?.t.length ? 'a_thick' : 'a_thicknew');
         },
         a_thicknew: () => {

@@ -1171,6 +1171,10 @@ textarea:focus-visible {
   box-shadow: none;
   text-align: left;
 }
+.chosen .now {
+  background: var(--accent);
+  color: var(--on-accent);
+}
 .sum {
   color: var(--soft);
   font-size: 18px;
@@ -1636,6 +1640,12 @@ button.stage,
 @media (max-height: 620px) {
   #view:has(canvas.live) .sum,
   #view:has(canvas.live) .chosen {
+    display: none;
+  }
+}
+/* changing a size later: two lines of answers and the ruler matter more than the drawing */
+@media (max-height: 750px) {
+  #view:has(.now) canvas.live {
     display: none;
   }
 }

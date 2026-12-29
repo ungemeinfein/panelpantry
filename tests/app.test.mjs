@@ -551,6 +551,58 @@ test('an odd size says which number to write on it, a full sheet does not, and t
     assert.equal((await stored(page)).stock.at(-1).no, 'M' + (last + 1), 'switching off deletes nothing');
   }));
 
+test('changing one answer in Find keeps the others in view, and only an impossible thickness is asked again', () =>
+  phone(async (page) => {
+    const pills = () => page.locator('.chosen button').allInnerTexts();
+    await page.tap('#b-start-find');
+    await page.locator('[id="k-Birch ply"]').tap();
+    await page.tap('#next');
+    await page.locator('[id="k-12"]').tap();
+    for (let i = 0; i < 3; i++) await page.tap('#next');
+    await page.tap('#plus');
+    await page.tap('#next');
+    await page.waitForSelector('#j-f_qty');
+    const all = await pills();
+    assert.equal(all.length, 4);
+    await page.tap('#j-f_thick');
+    assert.deepEqual(await pills(), all);
+    assert.equal(await page.locator('.chosen .now').innerText(), all[1]);
+    await page.tap('#j-f_mat');
+    await page.locator('[id="k-Birch ply"]').tap();
+    await page.locator('[id="k-Oak panel"]').tap();
+    await page.tap('#next');
+    assert.match(await page.locator('#view').innerText(), /No 12.mm Oak panel in stock/);
+    assert.deepEqual(await pills(), ['Oak panel', 'Thickness', ...all.slice(2)]);
+    // past it by another pill: still asked, never quietly dropped
+    await page.tap('#j-f_qty');
+    await page.tap('#next');
+    assert.match(await page.locator('h1').innerText(), /thickness/);
+    // back to the first material, and the thickness is there again
+    await page.tap('#j-f_mat');
+    await page.locator('[id="k-Birch ply"]').tap();
+    await page.locator('[id="k-Oak panel"]').tap();
+    await page.tap('#next');
+    await page.waitForSelector('#j-f_qty:not(.now)');
+    assert.deepEqual(await pills(), all);
+    assert.equal(await page.locator('.chosen .now').count(), 0, 'back at the results');
+  }));
+
+test('changing the material while adding asks for the thickness again only when it has to', () =>
+  phone(async (page) => {
+    await page.tap('#b-start-add');
+    await page.tap('#b-am-MDF');
+    await page.tap('#b-at-6');
+    await page.locator('[data-a=full]').first().tap();
+    const before = await page.locator('.chosen button').allInnerTexts();
+    await page.tap('#j-a_mat');
+    assert.deepEqual(await page.locator('.chosen button').allInnerTexts(), before);
+    await page.locator('[id="b-am-Oak panel"]').tap();
+    assert.match(await page.locator('#view').innerText(), /No 6.mm in Oak panel/);
+    await page.tap('#b-at-27');
+    assert.match(await page.locator('h1').innerText(), /location/);
+    assert.deepEqual(await page.locator('.chosen button').allInnerTexts(), ['Oak panel', '27\u00a0mm', before[2]]);
+  }));
+
 test('pulling past the end stretches every screen and lets go again', () =>
   phone(async (page) => {
     const cdp = await page.context().newCDPSession(page);

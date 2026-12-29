@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dLy7ckTqjviV6nyH7fvxwXLv8JnRpIi3g6SaVuVzK1o='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tS4MwSK9zWKCxoanjR8g/fDVJ/siMD4ZpPVaLswoEQc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1188,6 +1188,10 @@ textarea:focus-visible {
   box-shadow: none;
   text-align: left;
 }
+.chosen .now {
+  background: var(--accent);
+  color: var(--on-accent);
+}
 .sum {
   color: var(--soft);
   font-size: 18px;
@@ -1653,6 +1657,12 @@ button.stage,
 @media (max-height: 620px) {
   #view:has(canvas.live) .sum,
   #view:has(canvas.live) .chosen {
+    display: none;
+  }
+}
+/* changing a size later: two lines of answers and the ruler matter more than the drawing */
+@media (max-height: 750px) {
+  #view:has(.now) canvas.live {
     display: none;
   }
 }
@@ -2515,7 +2525,7 @@ const isSample = (p) => !!p.s && p.s[0] === (p.note || '');
 //   locs     places, lastLoc the one used last
 //   pics     photos as data URLs; kept in IndexedDB, everything else in localStorage
 //   v, hist  the screen on show and the ones before it
-//   find     the search: m, t, l, w, q as above, got = pieces already cut, by and rev = sorting of the results
+//   find     the search: m, t, l, w, q as above, got = pieces already cut, was = thicknesses the new material doesn't come in, by and rev = sorting of the results
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
@@ -4858,7 +4868,7 @@ const setHomePhoto = (k) => {
 // The version in the small print of the home screen, and what the app can do, in the words of someone who uses it.
 // With every update the number goes up: the last part for a repair or a small change (0.9.1), the middle one for something new (0.10).
 // A feature shows as new for as long as the version it came with is the current one, apart from the last part.
-const VERSION = '0.10.1';
+const VERSION = '0.10.2';
 // [since, icon, title, text], the most useful first
 const FEATURES = [
   [
@@ -5019,7 +5029,7 @@ const resultCard = (p, n, count, tag, extra) => {
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
-// what has been answered so far; [text, screen] is a pill that jumps back to that question
+// what has been answered so far; [text, screen, being changed] is a pill that jumps back to that question
 const answerPills = (...a) => {
   a = a.filter((x) => (Array.isArray(x) ? x[0] : x));
   if (!a.length) return '';
@@ -5028,37 +5038,77 @@ const answerPills = (...a) => {
       .replace(/ (×|cm|mm|pieces) ?/g, (m) => m.replace(/ /g, '\u00a0'))
       .replace(/\u00a0$/, '');
   return a.some(Array.isArray)
-    ? `<div class="chosen">${a.map(([t, v]) => `<button id="j-${v}" data-a="jump" data-v="${v}" aria-label="Change ${esc(t)}">${f(t)}</button>`).join('')}</div>`
+    ? `<div class="chosen">${a.map(([t, v, now]) => `<button id="j-${v}" data-a="jump" data-v="${v}" ${now ? 'class="now" aria-current="step"' : `aria-label="Change ${esc(t)}"`}>${f(t)}</button>`).join('')}</div>`
     : `<p class="sum">${a.map(f).join(' · ')}</p>`;
 };
+// While one answer is being changed, all the others stay in view, and the one being changed stands out.
+// k = how many questions were answered to get to this one; a changed answer counts from where the change started.
+const STEP_ORDER = ['mat', 'thick', 'len', 'wid', 'qty', 'loc'],
+  stepOf = (v) => STEP_ORDER.indexOf(v.replace(/^[af]_|new$/g, '').replace('size', 'len')),
+  answeredBefore = (o, k) => {
+    if (!o.fix) return k;
+    const n = stepOf(o.fix.v || 'a_done');
+    return Math.max(k, n < 0 || n > 4 ? 9 : n);
+  };
+const sizePill = (o) => {
+  const l = toNumber(o.l),
+    w = toNumber(o.w);
+  return l ? (w ? sizeText({ l, w }) : l + ' cm long') : '';
+};
+// three or more would take a line of their own
+const several = (a, what) => a.length > 2 && `${a.length} ${what}`;
 const searchPills = (k) => {
   const f = state.find,
-    l = toNumber(f.l),
-    w = toNumber(f.w),
+    now = f.fix && state.v,
+    n = answeredBefore(f, k),
+    long = !f.fix && state.v === 'f_wid',
     a = [
-      [materialsText(f), 'f_mat'],
-      [thicknessesText(f) || 'Any thickness', 'f_thick'],
-      [k > 2 && (l ? (w ? sizeText({ l, w }) : l + ' cm long') : 'Any size'), 'f_len'],
-      [k > 3 && f.q > 1 && f.q + ' pieces', 'f_qty'],
-    ].slice(0, k);
+      [
+        several(f.m, 'materials') || (now === 'f_mat' && !f.m.length ? 'Material' : materialsText(f)),
+        'f_mat',
+        now === 'f_mat',
+      ],
+      [
+        several(f.t, 'thicknesses') || thicknessesText(f) || (now === 'f_thick' ? 'Thickness' : 'Any thickness'),
+        'f_thick',
+        now === 'f_thick',
+      ],
+      [long ? toNumber(f.l) + ' cm long' : sizePill(f) || 'Any size', 'f_len', /_(len|wid)$/.test(now)],
+      [f.q > 1 ? f.q + ' pieces' : now === 'f_qty' && '1 piece', 'f_qty', now === 'f_qty'],
+    ].slice(0, n);
   return answerPills(...(f.got ? a.map((x) => x[0]) : a));
-};
-const searchPillsLong = () => {
-  const f = state.find;
-  return answerPills(
-    [materialsText(f), 'f_mat'],
-    [thicknessesText(f) || 'Any thickness', 'f_thick'],
-    [toNumber(f.l) + ' cm long', 'f_len'],
-  );
 };
 const formPills = (k) => {
   const f = state.form,
+    now = f.fix ? stepOf(state.v) : -1,
+    long = !f.fix && state.v === 'a_wid',
     a = [
-      [f.m, 'a_mat'],
-      [mmText(f.t), 'a_thick'],
-      [sizeText({ l: toNumber(f.l), w: toNumber(f.w) }), 'a_size'],
-    ].slice(0, k);
+      [f.m || 'Material', 'a_mat', now === 0],
+      [(!lostThickness(f) && mmText(f.t)) || 'Thickness', 'a_thick', now === 1],
+      long
+        ? [toNumber(f.l) + ' cm long', 'a_len']
+        : [sizePill(f) || 'Size', f.fix ? 'a_len' : 'a_size', now === 2 || now === 3],
+    ].slice(0, answeredBefore(f, k));
   return answerPills(...(f.left ? a.map((x) => x[0]) : a));
+};
+// a new material can rule out the thickness picked before, and only that; then it is asked for again
+const lostThickness = (o) =>
+  o === state.find
+    ? !!o.was && !o.t.length
+    : !!o.t && !thicknessChoices(o).includes(toNumber(o.t)) && !!materialByName(o.m)?.t.length;
+const lostThicknessHtml = (o) =>
+  lostThickness(o)
+    ? `<p class="soft">${
+        o === state.find
+          ? `No ${thicknessesText({ t: o.was })} ${esc(orList(o.m))} in stock`
+          : `No ${mmText(o.t)} in ${esc(o.m)}`
+      }</p>`
+    : '';
+// what the material comes in, plus an odd thickness of its own
+const thicknessChoices = (f) => {
+  const was = pieceById(f.id),
+    mine = f.t && (f.own === f.t || (was?.m === f.m && was.t === f.t));
+  return sortedUnique([...(materialByName(f.m)?.t || []), ...(mine ? [f.t] : [])]);
 };
 const mmText = (t) => (t ? toNumber(t) + ' mm' : '');
 const orList = (a, none = '') =>
@@ -5782,7 +5832,7 @@ const screens = {
     const a = materialsInStock(),
       f = state.find;
     return {
-      h: `${a.length && !f.fix && !f.got ? searchField() : ''}<div><h1>Specify material</h1>${a.length ? '' : '<p class="soft">No stock yet. Add a piece first.</p>'}</div>${a.length ? tickButtons('find.m', materialNames(), f.m, escNoBreak, a) : ''}`,
+      h: `${a.length && !f.fix && !f.got ? searchField() : ''}${f.fix ? searchPills(0) : ''}<div><h1>Specify material</h1>${a.length ? '' : '<p class="soft">No stock yet. Add a piece first.</p>'}</div>${a.length ? tickButtons('find.m', materialNames(), f.m, escNoBreak, a) : ''}`,
       b: a.length
         ? (f.fix || f.got ? '' : `<button class="main" id="done" data-a="ask">Show pieces</button>`) +
           nextOrSkip(f.m.length)
@@ -5792,7 +5842,7 @@ const screens = {
   f_thick() {
     const f = state.find;
     return {
-      h: `${searchPills(1)}<h1>Specify thickness</h1>${tickButtons('find.t', sortedUnique([...allThicknesses(f.m), ...f.t]), f.t, (t) => t + ' mm', thicknessesInStock(f.m))}`,
+      h: `${searchPills(1)}<div><h1>Specify thickness</h1>${lostThicknessHtml(f)}</div>${tickButtons('find.t', sortedUnique([...allThicknesses(f.m), ...f.t]), f.t, (t) => t + ' mm', thicknessesInStock(f.m))}`,
       b: nextOrSkip(f.t.length),
     };
   },
@@ -5806,7 +5856,7 @@ const screens = {
   f_wid() {
     const f = state.find;
     return {
-      h: `${searchPillsLong()}<h1>Specify width</h1>${sizeInput('find.w', f.w)}`,
+      h: `${searchPills(3)}<h1>Specify width</h1>${sizeInput('find.w', f.w)}`,
       b: nextOrSkip(),
     };
   },
@@ -5868,7 +5918,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   a_mat() {
     const f = state.form;
     return {
-      h: `<h1>Specify material</h1><div class="col2">${materialNames()
+      h: `${f.fix ? formPills(0) : ''}<h1>Specify material</h1><div class="col2">${materialNames()
         .map((m) => actionButton('am', m, escNoBreak(m), f.m === m ? 'on' : ''))
         .join(
           '',
@@ -5876,15 +5926,16 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
     };
   },
   a_matnew() {
-    return { h: `<h1>New material</h1>${textInput('form.m', state.form.m, 'New material')}`, b: nextButton() };
+    return {
+      h: `${state.form.fix ? formPills(0) : ''}<h1>New material</h1>${textInput('form.m', state.form.m, 'New material')}`,
+      b: nextButton(),
+    };
   },
   a_thick() {
     const f = state.form,
-      was = pieceById(f.id),
-      mine = f.t && (f.own === f.t || (was?.m === f.m && was.t === f.t)),
-      a = sortedUnique([...(materialByName(f.m)?.t || []), ...(mine ? [f.t] : [])]); // its own odd thickness shows as picked
+      a = thicknessChoices(f); // its own odd thickness shows as picked
     return {
-      h: `${formPills(1)}<h1>Specify thickness</h1><div class="col3">${a.map((t) => actionButton('at', t, t + ' mm', f.t === t ? 'on' : '')).join('')}</div><div class="links">${actionButton('anew', 'a_thicknew', '+ New thickness', 'link')}</div>`,
+      h: `${formPills(1)}<div><h1>Specify thickness</h1>${lostThicknessHtml(f)}</div><div class="col3">${a.map((t) => actionButton('at', t, t + ' mm', f.t === t ? 'on' : '')).join('')}</div><div class="links">${actionButton('anew', 'a_thicknew', '+ New thickness', 'link')}</div>`,
     };
   },
   a_thicknew() {
@@ -5907,15 +5958,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   a_wid() {
     const f = state.form;
     return {
-      h: `${answerPills(
-        ...(f.left
-          ? [f.m, mmText(f.t), toNumber(f.l) + ' cm long']
-          : [
-              [f.m, 'a_mat'],
-              [mmText(f.t), 'a_thick'],
-              [toNumber(f.l) + ' cm long', 'a_len'],
-            ]),
-      )}<h1>Specify width</h1>${showsGrain(f.m) ? `<button class="pill" id="swap" data-a="swap">${icon('swap')}<span><span class="vh">Switch, now: </span>Grain <span id="grainside">${grainHtml(f)}</span></span></button>` : ''}${sizeInput('form.w', f.w)}`,
+      h: `${formPills(3)}<h1>Specify width</h1>${showsGrain(f.m) ? `<button class="pill" id="swap" data-a="swap">${icon('swap')}<span><span class="vh">Switch, now: </span>Grain <span id="grainside">${grainHtml(f)}</span></span></button>` : ''}${sizeInput('form.w', f.w)}`,
       b: nextButton(),
     };
   },
@@ -6425,6 +6468,7 @@ const rememberUndo = (t) => {
 const answerGiven = (o, v) => {
   let x = o.fix;
   if (!x) return go(v);
+  if (lostThickness(o) && !/_thick$/.test(x.v)) return go(o === state.form ? 'a_thick' : 'f_thick');
   if (!x.v) x = { v: 'a_done', hist: state.hist.slice(0, state.hist.lastIndexOf('a_done')) };
   o.fix = 0;
   state.hist = x.hist;
@@ -6437,6 +6481,7 @@ const formAnswered = (v) => answerGiven(state.form, v),
   searchAnswered = () => {
     const f = state.find,
       x = f.fix;
+    if (x && lostThickness(f)) return go('f_thick');
     if (x) {
       f.fix = 0;
       state.hist = x.hist;
@@ -6715,7 +6760,6 @@ const actions = {
       ch = f.m !== d.v;
     f.m = d.v;
     if (ch) f.own = 0;
-    if (f.fix && ch && !materialByName(f.m).t.includes(toNumber(f.t))) return go('a_thick');
     formAnswered('a_thick');
   },
   anew(d) {
@@ -6736,7 +6780,7 @@ const actions = {
     formAnswered('a_loc');
   },
   cut() {
-    state.form.l = state.form.w = '';
+    if (!state.form.fix) state.form.l = state.form.w = '';
     go('a_len');
   },
   al(d) {
@@ -6750,11 +6794,12 @@ const actions = {
     go(d.v);
   },
   jump(d) {
+    if (d.v === state.v) return;
     if (d.v[0] === 'a') return actions.fix(d);
     const f = state.find;
     f.heard = 0;
     if (!f.fix) {
-      f.old = JSON.stringify({ m: f.m, t: f.t, l: f.l, w: f.w, q: f.q });
+      f.old = JSON.stringify({ was: null, m: f.m, t: f.t, l: f.l, w: f.w, q: f.q });
       f.fix = { v: state.v, hist: [...state.hist] };
     }
     go(d.v);
@@ -6831,16 +6876,18 @@ const actions = {
     if (state.v.endsWith('_wid')) roundSize(c, 'w');
     (
       ({
-        // a thickness that the chosen materials don't come in is dropped
+        // a thickness that the chosen materials don't come in is dropped, but comes back with a material that has it
         f_mat: () => {
           s.heard = 0;
           learnMishearing();
-          const n = s.t.length;
-          s.t = s.t.filter((t) => thicknessesInStock(s.m).includes(t));
-          n && !s.t.length && s.fix && s.fix.v !== 'f_thick' ? go('f_thick') : answerGiven(s, 'f_thick');
+          const all = s.was || s.t;
+          s.t = all.filter((t) => thicknessesInStock(s.m).includes(t));
+          s.was = s.t.length < all.length ? all : null;
+          answerGiven(s, 'f_thick');
         },
         f_thick: () => {
           learnMishearing();
+          s.was = null;
           answerGiven(s, 'f_len');
         },
         s_mat: () => {
@@ -6872,7 +6919,7 @@ const actions = {
         a_matnew: () => {
           f.m = matchName(materialNames(), f.m.trim());
           if (!f.m) return showError('Give it a name first.');
-          if (f.fix && materialByName(f.m)?.t.includes(toNumber(f.t))) return formAnswered();
+          if (f.fix && materialByName(f.m)?.t.length) return formAnswered();
           go(materialByName(f.m)?.t.length ? 'a_thick' : 'a_thicknew');
         },
         a_thicknew: () => {
@@ -7896,7 +7943,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-979b51e0') {
+    if (all.length && all.at(-1) !== 'sheet-stock-6e0776ad') {
       due = true;
       swap();
     }

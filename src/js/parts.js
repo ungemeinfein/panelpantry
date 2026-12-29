@@ -121,7 +121,7 @@ const resultCard = (p, n, count, tag, extra) => {
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
-// what has been answered so far; [text, screen] is a pill that jumps back to that question
+// what has been answered so far; [text, screen, being changed] is a pill that jumps back to that question
 const answerPills = (...a) => {
   a = a.filter((x) => (Array.isArray(x) ? x[0] : x));
   if (!a.length) return '';
@@ -130,37 +130,77 @@ const answerPills = (...a) => {
       .replace(/ (×|cm|mm|pieces) ?/g, (m) => m.replace(/ /g, '\u00a0'))
       .replace(/\u00a0$/, '');
   return a.some(Array.isArray)
-    ? `<div class="chosen">${a.map(([t, v]) => `<button id="j-${v}" data-a="jump" data-v="${v}" aria-label="Change ${esc(t)}">${f(t)}</button>`).join('')}</div>`
+    ? `<div class="chosen">${a.map(([t, v, now]) => `<button id="j-${v}" data-a="jump" data-v="${v}" ${now ? 'class="now" aria-current="step"' : `aria-label="Change ${esc(t)}"`}>${f(t)}</button>`).join('')}</div>`
     : `<p class="sum">${a.map(f).join(' · ')}</p>`;
 };
+// While one answer is being changed, all the others stay in view, and the one being changed stands out.
+// k = how many questions were answered to get to this one; a changed answer counts from where the change started.
+const STEP_ORDER = ['mat', 'thick', 'len', 'wid', 'qty', 'loc'],
+  stepOf = (v) => STEP_ORDER.indexOf(v.replace(/^[af]_|new$/g, '').replace('size', 'len')),
+  answeredBefore = (o, k) => {
+    if (!o.fix) return k;
+    const n = stepOf(o.fix.v || 'a_done');
+    return Math.max(k, n < 0 || n > 4 ? 9 : n);
+  };
+const sizePill = (o) => {
+  const l = toNumber(o.l),
+    w = toNumber(o.w);
+  return l ? (w ? sizeText({ l, w }) : l + ' cm long') : '';
+};
+// three or more would take a line of their own
+const several = (a, what) => a.length > 2 && `${a.length} ${what}`;
 const searchPills = (k) => {
   const f = state.find,
-    l = toNumber(f.l),
-    w = toNumber(f.w),
+    now = f.fix && state.v,
+    n = answeredBefore(f, k),
+    long = !f.fix && state.v === 'f_wid',
     a = [
-      [materialsText(f), 'f_mat'],
-      [thicknessesText(f) || 'Any thickness', 'f_thick'],
-      [k > 2 && (l ? (w ? sizeText({ l, w }) : l + ' cm long') : 'Any size'), 'f_len'],
-      [k > 3 && f.q > 1 && f.q + ' pieces', 'f_qty'],
-    ].slice(0, k);
+      [
+        several(f.m, 'materials') || (now === 'f_mat' && !f.m.length ? 'Material' : materialsText(f)),
+        'f_mat',
+        now === 'f_mat',
+      ],
+      [
+        several(f.t, 'thicknesses') || thicknessesText(f) || (now === 'f_thick' ? 'Thickness' : 'Any thickness'),
+        'f_thick',
+        now === 'f_thick',
+      ],
+      [long ? toNumber(f.l) + ' cm long' : sizePill(f) || 'Any size', 'f_len', /_(len|wid)$/.test(now)],
+      [f.q > 1 ? f.q + ' pieces' : now === 'f_qty' && '1 piece', 'f_qty', now === 'f_qty'],
+    ].slice(0, n);
   return answerPills(...(f.got ? a.map((x) => x[0]) : a));
-};
-const searchPillsLong = () => {
-  const f = state.find;
-  return answerPills(
-    [materialsText(f), 'f_mat'],
-    [thicknessesText(f) || 'Any thickness', 'f_thick'],
-    [toNumber(f.l) + ' cm long', 'f_len'],
-  );
 };
 const formPills = (k) => {
   const f = state.form,
+    now = f.fix ? stepOf(state.v) : -1,
+    long = !f.fix && state.v === 'a_wid',
     a = [
-      [f.m, 'a_mat'],
-      [mmText(f.t), 'a_thick'],
-      [sizeText({ l: toNumber(f.l), w: toNumber(f.w) }), 'a_size'],
-    ].slice(0, k);
+      [f.m || 'Material', 'a_mat', now === 0],
+      [(!lostThickness(f) && mmText(f.t)) || 'Thickness', 'a_thick', now === 1],
+      long
+        ? [toNumber(f.l) + ' cm long', 'a_len']
+        : [sizePill(f) || 'Size', f.fix ? 'a_len' : 'a_size', now === 2 || now === 3],
+    ].slice(0, answeredBefore(f, k));
   return answerPills(...(f.left ? a.map((x) => x[0]) : a));
+};
+// a new material can rule out the thickness picked before, and only that; then it is asked for again
+const lostThickness = (o) =>
+  o === state.find
+    ? !!o.was && !o.t.length
+    : !!o.t && !thicknessChoices(o).includes(toNumber(o.t)) && !!materialByName(o.m)?.t.length;
+const lostThicknessHtml = (o) =>
+  lostThickness(o)
+    ? `<p class="soft">${
+        o === state.find
+          ? `No ${thicknessesText({ t: o.was })} ${esc(orList(o.m))} in stock`
+          : `No ${mmText(o.t)} in ${esc(o.m)}`
+      }</p>`
+    : '';
+// what the material comes in, plus an odd thickness of its own
+const thicknessChoices = (f) => {
+  const was = pieceById(f.id),
+    mine = f.t && (f.own === f.t || (was?.m === f.m && was.t === f.t));
+  return sortedUnique([...(materialByName(f.m)?.t || []), ...(mine ? [f.t] : [])]);
 };
 const mmText = (t) => (t ? toNumber(t) + ' mm' : '');
 const orList = (a, none = '') =>

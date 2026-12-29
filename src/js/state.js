@@ -7,7 +7,7 @@
 //   locs     places, lastLoc the one used last
 //   pics     photos as data URLs; kept in IndexedDB, everything else in localStorage
 //   v, hist  the screen on show and the ones before it
-//   find     the search: m, t, l, w, q as above, got = pieces already cut, by and rev = sorting of the results
+//   find     the search: m, t, l, w, q as above, got = pieces already cut, was = thicknesses the new material doesn't come in, by and rev = sorting of the results
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back

@@ -20,7 +20,7 @@ const screens = {
     const a = materialsInStock(),
       f = state.find;
     return {
-      h: `${a.length && !f.fix && !f.got ? searchField() : ''}<div><h1>Specify material</h1>${a.length ? '' : '<p class="soft">No stock yet. Add a piece first.</p>'}</div>${a.length ? tickButtons('find.m', materialNames(), f.m, escNoBreak, a) : ''}`,
+      h: `${a.length && !f.fix && !f.got ? searchField() : ''}${f.fix ? searchPills(0) : ''}<div><h1>Specify material</h1>${a.length ? '' : '<p class="soft">No stock yet. Add a piece first.</p>'}</div>${a.length ? tickButtons('find.m', materialNames(), f.m, escNoBreak, a) : ''}`,
       b: a.length
         ? (f.fix || f.got ? '' : `<button class="main" id="done" data-a="ask">Show pieces</button>`) +
           nextOrSkip(f.m.length)
@@ -30,7 +30,7 @@ const screens = {
   f_thick() {
     const f = state.find;
     return {
-      h: `${searchPills(1)}<h1>Specify thickness</h1>${tickButtons('find.t', sortedUnique([...allThicknesses(f.m), ...f.t]), f.t, (t) => t + ' mm', thicknessesInStock(f.m))}`,
+      h: `${searchPills(1)}<div><h1>Specify thickness</h1>${lostThicknessHtml(f)}</div>${tickButtons('find.t', sortedUnique([...allThicknesses(f.m), ...f.t]), f.t, (t) => t + ' mm', thicknessesInStock(f.m))}`,
       b: nextOrSkip(f.t.length),
     };
   },
@@ -44,7 +44,7 @@ const screens = {
   f_wid() {
     const f = state.find;
     return {
-      h: `${searchPillsLong()}<h1>Specify width</h1>${sizeInput('find.w', f.w)}`,
+      h: `${searchPills(3)}<h1>Specify width</h1>${sizeInput('find.w', f.w)}`,
       b: nextOrSkip(),
     };
   },
@@ -106,7 +106,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   a_mat() {
     const f = state.form;
     return {
-      h: `<h1>Specify material</h1><div class="col2">${materialNames()
+      h: `${f.fix ? formPills(0) : ''}<h1>Specify material</h1><div class="col2">${materialNames()
         .map((m) => actionButton('am', m, escNoBreak(m), f.m === m ? 'on' : ''))
         .join(
           '',
@@ -114,15 +114,16 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
     };
   },
   a_matnew() {
-    return { h: `<h1>New material</h1>${textInput('form.m', state.form.m, 'New material')}`, b: nextButton() };
+    return {
+      h: `${state.form.fix ? formPills(0) : ''}<h1>New material</h1>${textInput('form.m', state.form.m, 'New material')}`,
+      b: nextButton(),
+    };
   },
   a_thick() {
     const f = state.form,
-      was = pieceById(f.id),
-      mine = f.t && (f.own === f.t || (was?.m === f.m && was.t === f.t)),
-      a = sortedUnique([...(materialByName(f.m)?.t || []), ...(mine ? [f.t] : [])]); // its own odd thickness shows as picked
+      a = thicknessChoices(f); // its own odd thickness shows as picked
     return {
-      h: `${formPills(1)}<h1>Specify thickness</h1><div class="col3">${a.map((t) => actionButton('at', t, t + ' mm', f.t === t ? 'on' : '')).join('')}</div><div class="links">${actionButton('anew', 'a_thicknew', '+ New thickness', 'link')}</div>`,
+      h: `${formPills(1)}<div><h1>Specify thickness</h1>${lostThicknessHtml(f)}</div><div class="col3">${a.map((t) => actionButton('at', t, t + ' mm', f.t === t ? 'on' : '')).join('')}</div><div class="links">${actionButton('anew', 'a_thicknew', '+ New thickness', 'link')}</div>`,
     };
   },
   a_thicknew() {
@@ -145,15 +146,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   a_wid() {
     const f = state.form;
     return {
-      h: `${answerPills(
-        ...(f.left
-          ? [f.m, mmText(f.t), toNumber(f.l) + ' cm long']
-          : [
-              [f.m, 'a_mat'],
-              [mmText(f.t), 'a_thick'],
-              [toNumber(f.l) + ' cm long', 'a_len'],
-            ]),
-      )}<h1>Specify width</h1>${showsGrain(f.m) ? `<button class="pill" id="swap" data-a="swap">${icon('swap')}<span><span class="vh">Switch, now: </span>Grain <span id="grainside">${grainHtml(f)}</span></span></button>` : ''}${sizeInput('form.w', f.w)}`,
+      h: `${formPills(3)}<h1>Specify width</h1>${showsGrain(f.m) ? `<button class="pill" id="swap" data-a="swap">${icon('swap')}<span><span class="vh">Switch, now: </span>Grain <span id="grainside">${grainHtml(f)}</span></span></button>` : ''}${sizeInput('form.w', f.w)}`,
       b: nextButton(),
     };
   },
