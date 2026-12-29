@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Panel Pantry">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#211716">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YCuwbKonlz0Ix8aY+1enO54LSoryJiih5nDZbj8MBIs=' 'sha256-2uHYmbKcUdzqjOnX8HoHfv4NZPsTtqWzrJasueXWncA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Sa/u/3RAyYwmoyvmgqr6JWA0G/s5YT4G6+60lYD+fSA=' 'sha256-8h/fNuIeqCD+Mi6ouwPRxt5zt7A3phgSdqnjknpWiNA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <style>
 /* ---- Restyle here: every colour, font, corner and size in the app comes from this block ---- */
@@ -89,6 +89,7 @@ input[type=text]:focus-visible,textarea:focus-visible{outline:0;border-color:var
 .nofit{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 0 44px}.nofit h1{font-size:34px;margin:18px 0 0}.nofit p{margin:6px 0 0;color:var(--soft)}.misses{border-top:1px solid var(--hair);padding-top:22px}.misses h2{font-size:17px;color:var(--soft);margin:0 0 10px}#phone .misses .piece b{font-size:20px}
 /* a new section keeps its distance from the one before and sits close to its own cards */
 #view>:is(.rows,.list)+h2,#view>.alike,#view>.field+.field{margin-top:24px}#view>h2:has(+:is(.rows,.list)){margin-bottom:-6px}
+#phone .say{display:flex;align-items:center;gap:18px;width:100%;min-height:104px;padding:14px 20px;text-align:left;border-color:var(--line)}.say>.ic{flex:none;width:44px;height:44px}.say>span{min-width:0;flex:1}.say b{display:block;font-size:23px;font-weight:650}.say small{display:block;margin-top:3px;font-size:17px;font-weight:450;line-height:1.3;color:var(--soft);overflow-wrap:anywhere}.say.on small{color:inherit}.saybox p{margin-top:8px}.saybox p:empty{display:none}
 #phone .ticks .none{background:linear-gradient(to top right,transparent calc(50% - .9px),var(--line) calc(50% - .4px) calc(50% + .4px),transparent calc(50% + .9px));text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 5px var(--bg),0 0 5px var(--bg),0 0 8px var(--bg)}
 .links.sort{position:relative;z-index:1;align-items:center;margin-block:-8px}.sort.alone{justify-content:flex-end;pointer-events:none;margin-bottom:-67px}.withicon{display:flex;align-items:center;justify-content:center;gap:10px}#phone .quiet.withicon{font-size:18px;padding-inline:10px;text-align:left}.withicon .ic{flex:none;width:24px;height:24px}.sort.alone+section h2{padding-right:170px}#phone #sort{pointer-events:auto;display:flex;align-items:center;gap:6px;margin-left:auto;text-decoration:none}#sort .ic{width:20px;height:20px}
 .withicon small{display:block;font-size:15px;font-weight:400;color:var(--soft)}
@@ -478,7 +479,12 @@ const text=(path,val,ph)=>`<input type="text" autocomplete="off" enterkeyhint="n
 // a note that is there reads as plain text; the field only shows while it is being written
 let noteOpen='';
 const HINT={'piece.note':'e.g. one edge chipped','form.note':'e.g. one edge chipped','find.say':'e.g. 12 mil ply, 2 by 1 metre'};
-const askField=()=>`<div class="notef"><label class="lab" for="n-find.say">Say or type what you need</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="search" maxlength="300" id="n-find.say" data-in="find.say" data-go="ask" placeholder="${rec?'Listening…':HINT['find.say']}">${esc(S.find.say||'')}</textarea><button data-a="mic" data-k="find.say" id="mic" class="${rec?'on':''}" aria-label="${rec?'Stop listening':'Say what you need'}">${icon(rec?'stop':'mic')}</button></div><p class="soft" id="micmsg" role="status">${esc(micMsg)}</p></div>`;
+// Find starts with one big button to speak. Only where the phone can't listen does a tap open a field, for the keyboard's own microphone
+let keys=0;
+const sayIn=()=>`${icon(rec?'stop':'mic')}<span><b>${rec?(rec.live?'Listening\u2026':'One moment\u2026'):'Say what you need'}</b><small>${rec?esc(S.find.say||'')||'&nbsp;':HINT['find.say']}</small></span>`;
+const askField=()=>keys?`<div class="notef"><label class="lab" for="n-find.say">What do you need?</label><textarea rows="1" autocomplete="off" enterkeyhint="search" maxlength="300" id="n-find.say" data-in="find.say" data-go="ask" placeholder="${HINT['find.say']}">${esc(S.find.say||'')}</textarea><p class="soft" id="micmsg" role="status">${esc(micMsg)}</p></div>`
+ :`<div class="saybox"><button data-a="mic" data-k="find.say" id="mic" class="say${rec?' on':''}">${sayIn()}</button><p class="soft" id="micmsg" role="status">${esc(micMsg)}</p></div>`;
+const askKeys=m=>{hush();micMsg=m;keys=1;$('phone').classList.remove('hearing');const e=document.querySelector('.saybox');if(!e)return;S.find.say='';e.outerHTML=askField();$('n-find.say').focus()};
 const noteField=(path,val,head)=>noteOpen!==path&&(val||'').trim()?`<div class="notef said"><p class="lab">${head}</p><div><p>${esc(val.trim())}</p><button class="link" id="b-note" data-a="note" data-k="${path}" aria-label="Edit the note">Edit</button></div></div>`
  :noteOpen!==path&&path==='piece.note'?`<div class="notef said"><button class="link" id="b-note" data-a="note" data-k="${path}">+ Add a note</button></div>`
  :`<div class="notef"><label class="lab" for="n-${path}">${head}</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="300" id="n-${path}" data-in="${path}" data-go="typed" placeholder="${rec?'Listening…':HINT[path]||''}">${esc(val||'')}</textarea><button data-a="mic" data-k="${path}" id="mic" class="${rec?'on':''}" aria-label="${rec?'Stop listening':'Speak the note'}">${icon(rec?'stop':'mic')}</button></div><p class="soft" id="micmsg" role="status">${esc(micMsg)}</p></div>`;
@@ -768,7 +774,7 @@ const brief=(said,mats,thickOf,big=[500,207],own={})=>{
 let deaf=navigator.standalone===true;
 const KEYMIC='Tap the microphone on your keyboard to speak.';
 function hush(){if(rec){const r=rec;rec=null;r.onresult=r.onerror=r.onend=r.onstart=null;clearTimeout(r.wait);try{r.abort()}catch{}}}
-function micUI(){$('phone').classList.toggle('hearing',!!rec);const b=$('mic');if(!b)return;b.className=rec?'on':'';b.innerHTML=icon(rec?'stop':'mic');b.setAttribute('aria-label',rec?'Stop listening':b.dataset.k==='find.say'?'Say what you need':'Speak the note');$('n-'+b.dataset.k).placeholder=rec?(rec.live?'Listening…':'One moment…'):HINT[b.dataset.k]||'';$('micmsg').textContent=micMsg}
+function micUI(){$('phone').classList.toggle('hearing',!!rec);const b=$('mic');if(!b){const m=$('micmsg');if(m)m.textContent=micMsg;return}if(b.dataset.k==='find.say'){b.className='say'+(rec?' on':'');b.innerHTML=sayIn();$('micmsg').textContent=micMsg;return}b.className=rec?'on':'';b.innerHTML=icon(rec?'stop':'mic');b.setAttribute('aria-label',rec?'Stop listening':'Speak the note');$('n-'+b.dataset.k).placeholder=rec?(rec.live?'Listening…':'One moment…'):HINT[b.dataset.k]||'';$('micmsg').textContent=micMsg}
 // one sentence, read with his own materials and sheet sizes
 const read=x=>{const all=[...S.mats.flatMap(m=>m.full),...S.stock.map(p=>[Math.max(p.l,p.w),Math.min(p.l,p.w)])];return brief(x,S.mats,allThick,[Math.max(250,...all.map(x=>x[0])),Math.max(125,...all.map(x=>x[1]))],S.words||{})};
 // how much of a sentence makes sense as a search; decides between what the phone may have heard
@@ -776,7 +782,7 @@ const sense=x=>{const r=read(x);return(r.m.length?3:0)+(r.t.length?3:0)+(r.l?2:0
 // Speaking a search. Phones stop listening at the first pause, so it starts again until nothing more comes or he taps the button.
 function hearFind(R){const f=S.find,done=[];let now=[],last=Date.now(),end=0,begun=0;const t0=last; // half a minute at most, in case the radio is on
  const best=a=>{const head=done.join(' ');let b=a[0],n=-99;for(const x of a){const k=sense((head+' '+x).trim());if(k>n){n=k;b=x}}return b},text=()=>[...done,...now.length?[now[0]]:[]].join(' ');
- const show=()=>{f.say=text().slice(0,300);const e=$('n-find.say');if(e)e.value=f.say;save()};
+ const show=()=>{f.say=text().slice(0,300);const e=document.querySelector('.say small');if(e&&rec){e.textContent=f.say||'\u00a0'}save()};
  const quit=()=>{if(end)return;end=1;clearInterval(tick);const r=rec;hush();if(now.length){done.push(best(now));now=[];show()}micUI();if(f.say&&begun&&S.v==='f_mat')A.ask()};
  const go1=()=>{const r=new R;rec=r;r.quit=quit;r.lang='en-GB';r.interimResults=true;r.continuous=false;r.maxAlternatives=6;r.live=begun;
   r.onstart=()=>{if(!begun)last=Date.now();r.live=begun=1;clearTimeout(r.wait);micUI()};
@@ -784,18 +790,18 @@ function hearFind(R){const f=S.find,done=[];let now=[],last=Date.now(),end=0,beg
     // Android sends the same words again, a little longer each time, instead of only what is new
     a=p&&t[0].toLowerCase().startsWith(p)?t:p&&p.startsWith(t[0].toLowerCase())?a:t.flatMap(y=>a.slice(0,2).map(z=>(z+' '+y).trim())).slice(0,8)}
    now=a.filter(Boolean);show()};
-  r.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted'&&begun)return;clearInterval(tick);end=1;hush();micMsg=(e.error==='network'?'No connection for that. ':'')+KEYMIC;if(e.error!=='network')deaf=true;micUI();$('n-find.say')?.focus()};
+  r.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted'&&begun)return;clearInterval(tick);end=1;if(e.error!=='network')deaf=true;askKeys((e.error==='network'?'No connection for that. ':'')+KEYMIC)};
   r.onend=()=>{clearTimeout(r.wait);if(end||rec!==r)return;if(now.length){done.push(best(now));now=[];show()}
    if(Date.now()-last>quiet())return stop();setTimeout(()=>{if(!end&&rec===r)try{go1()}catch{stop()}},120)};
-  r.wait=setTimeout(()=>{if(begun)return;end=1;clearInterval(tick);hush();micMsg=KEYMIC;micUI();$('n-find.say')?.focus()},15000);
+  r.wait=setTimeout(()=>{if(begun)return;end=1;clearInterval(tick);askKeys(KEYMIC)},15000);
   r.start();micUI()};
  // a full request needs less patience than half a one
  const quiet=()=>{if(!text())return 8000;const r=read(text());return r.m.length&&r.t.length&&r.l&&r.w?2500:4500},stop=()=>{const none=!text();quit();if(none){micMsg='I heard nothing. Try again.';micUI()}};
  const tick=setInterval(()=>{if(end||!rec||rec.quit!==quit)return clearInterval(tick);if(begun&&(Date.now()-last>quiet()||Date.now()-t0>30000))stop()},300);
- f.say='';micMsg='';show();try{go1()}catch{clearInterval(tick);end=1;hush();deaf=true;micMsg=KEYMIC;micUI();$('n-find.say')?.focus()}}
+ f.say='';micMsg='';show();try{go1()}catch{clearInterval(tick);end=1;deaf=true;askKeys(KEYMIC)}}
 function listen(path){
  if(rec){const r=rec;if(r.quit)return r.quit();r.live?r.stop():hush();return micUI()}
- const R=window.SpeechRecognition||window.webkitSpeechRecognition,field=()=>$('n-'+path),byKeys=m=>{hush();micMsg=m;micUI();field()?.focus()};
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition,field=()=>$('n-'+path),byKeys=m=>{if(path==='find.say')return askKeys(m);hush();micMsg=m;micUI();field()?.focus()};
  if(!R||deaf)return byKeys(KEYMIC);
  if(path==='find.say')return hearFind(R);
  const[o,k]=get(path),base=(o[k]||'').trim(),r=new R;rec=r;micMsg='';
@@ -836,7 +842,7 @@ document.addEventListener('mousedown',e=>{if($('phone').classList.contains('typi
 // keyboard put away with the phone's own back button, where the browser tells us
 let vh=visualViewport?.height;visualViewport?.addEventListener('resize',()=>{const h=visualViewport.height;if(h>vh+120&&$('phone').classList.contains('typing'))document.activeElement.blur();vh=h});
 function render(){
- if(shown!==S.v){menu=0;hush();micMsg=noteOpen=''}
+ if(shown!==S.v){menu=0;hush();micMsg=noteOpen='';keys=0}
  const el=document.activeElement,typed=$('phone').classList.contains('typing')&&el?.matches(TXT);untype();const act=typed&&!S.err?'':el?.id,v=$('view'),top=v.scrollTop;
  if(bad()){S.v='home';S.hist=[]}
  // a size screen opens on a sensible value, never on zero
@@ -949,9 +955,9 @@ const A={
   a_locnew:()=>{f.loc=same(S.locs,f.loc.trim());f.loc?on('a_done'):say('Give it a name first.')},
   a_done:A.save}[S.v]||(()=>{}))()},
  // one sentence fills in the answers; the pills above the results show what was understood
- ask(){if(rec)hush();const f=S.find,say1=(f.say||'').trim();if(!say1){if($('phone').classList.contains('typing'))document.activeElement.blur();return}
+ ask(){if(rec?.quit)return rec.quit();if(rec)hush();const f=S.find,say1=(f.say||'').trim();if(!say1){if($('phone').classList.contains('typing'))document.activeElement.blur();return}
   const r=read(say1);
-  if(!r.got){micMsg='I couldn\u2019t make that out. Try it like \u201c12 mil ply, 2 by 1 metre\u201d.';micUI();return}
+  if(!r.got){micMsg='I got \u201c'+(say1.length>60?say1.slice(0,60)+'\u2026':say1)+'\u201d. Try it like \u201c12 mil ply, 2 by 1 metre\u201d.';micUI();return}
   document.activeElement?.blur();micMsg='';S.find={...blank(),say:say1,heard:1,m:r.m,t:r.t,l:r.l,w:r.w,q:r.q,open:r.open,odd:r.odd};S.err='';go('results')},
  mic(d){noteOpen=d.k;listen(d.k)},note(d){noteOpen=d.k;micMsg='';render();const t=$('n-'+d.k);t.focus();t.setSelectionRange(t.value.length,t.value.length)},typed(){document.activeElement.blur()},
  keep(d){const f=S.form;f.asked=1;if(d.v)f.note=[S.used.note,(f.note||'').trim()].filter(Boolean).join(', ').slice(0,300);A.save()},
@@ -1096,6 +1102,6 @@ start();
 </script><script>if('serviceWorker'in navigator){const w=navigator.serviceWorker;let due=0;
 // a new version starts by itself: looked for whenever the app comes back into view, and never while someone is typing or looking at a photo full screen
 const swap=()=>{if(due&&!document.activeElement?.matches('input,textarea')&&!document.querySelector('dialog[open]'))location.reload()};
-w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-b3880809'){due=1;swap()}});
+w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-f61ba804'){due=1;swap()}});
 w.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden){swap();r.update().catch(()=>{})}}))}
 navigator.storage?.persist?.()</script></body></html>
