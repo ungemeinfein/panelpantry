@@ -887,7 +887,7 @@ test('prices and product numbers of a material, for each thickness and sheet siz
     await field('Price per cut metre, €').press('Enter');
     await page.locator('#b-thickness-9').tap();
     assert.equal(await title(page), '9 mm');
-    assert.equal(await page.getByLabel(m2).count(), 2);
+    assert.equal(await page.getByLabel(m2).count(), 3);
     // Enter goes from field to field
     await field(m2).fill('43,50');
     await field(m2).press('Enter');
@@ -896,6 +896,9 @@ test('prices and product numbers of a material, for each thickness and sheet siz
       await page.keyboard.press('Enter');
     }
     await page.waitForFunction(() => localStorage.getItem('sheet-stock').includes('400544'));
+    // the last Enter went on to the price for parts cut to size
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'm2-9|cut');
+    await page.evaluate(() => document.activeElement.blur());
     assert.equal((await ply()).cut, 1.2);
     assert.deepEqual((await ply()).buy, {
       '9|2500x1250': { m2: 43.5, no: '400072' },
@@ -924,7 +927,7 @@ test('prices and product numbers of a material, for each thickness and sheet siz
     await page.tap('#back');
     await page.locator('[data-a=mat]', { hasText: 'Oak panel' }).tap();
     await page.tap('#b-thickness-19');
-    assert.equal(await page.getByLabel(no).count(), 1);
+    assert.equal(await page.getByLabel(no).count(), 2);
   }));
 
 const openProjects = async (page) => {
@@ -1238,4 +1241,24 @@ test('what is not in stock can be searched for, and goes on the shopping list wi
     assert.equal(await page.locator('[data-a=openproject]').count(), 0);
     await page.tap('[data-a=shop]');
     assert.equal(await page.locator('[data-a=bought]').count(), 1);
+  }));
+
+test('a price entered from the shopping list shows up there as a rough total', () =>
+  phone(async (page) => {
+    await newProject(page, 'Doors', [['2700', '2000', '3']]);
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.locator('[data-a=shop]').tap();
+    assert.equal(await page.locator('.total').count(), 0);
+    await page.tap('[data-a=setprice]');
+    await page.getByLabel('Price per m², €').first().fill('10');
+    await page.getByLabel('Price per m², €').first().press('Enter');
+    await page.tap('#back');
+    await page.waitForSelector('.total');
+    const parts = (await stored(page)).projects[0].parts[0].buy;
+    const total = await page.locator('.total').innerText();
+    assert.match(total, new RegExp(`About €${Math.ceil((parts * 57.96) / 10) * 10}\\b`));
+    assert.match(total, /Not included: cutting costs, delivery/);
+    assert.match(await page.locator('.cost').innerText(), /priced as \d full sheets/);
+    await page.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png' });
   }));

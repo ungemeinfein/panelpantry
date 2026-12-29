@@ -86,6 +86,8 @@ const materialsInStock = () => materialNames().filter((m) => state.stock.some((p
 // Price per m² and product number differ by thickness and also by sheet size, so each pair has its own entry in m.buy.
 // Without a sheet size the second half stays empty.
 const buyKey = (t, f) => `${t}|${f ? f.join('x') : ''}`;
+// cut to size is an article of its own at the supplier, dearer per m², and only some thicknesses have one
+const cutKey = (t) => `${t}|cut`;
 // the sheet sizes to ask about for one thickness; null = no particular size
 const buySizes = (m, t) => (m.full.length && !m.buy?.[buyKey(t)] ? m.full : [...m.full, null]);
 const forgetBuy = (m, gone) => {

@@ -2425,6 +2425,22 @@ input[type='date'] {
   max-width: 100%;
   max-height: 220px;
 }
+.total {
+  display: grid;
+  gap: 4px;
+}
+.total b {
+  font-size: 29px;
+  letter-spacing: -0.02em;
+}
+.total p,
+.cost {
+  color: var(--soft);
+  font-size: 17px;
+}
+.cost {
+  margin-top: 3px;
+}
 #view > h2.part {
   margin-top: 24px;
 }

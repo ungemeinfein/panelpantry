@@ -5,6 +5,20 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.20',
+    '30 Dec 2026, 00:46',
+    [
+      'Shopping list: a rough price at the top, such as “About €85”, rounded up to the next 5 or 10. Below it says what is not included: parts without a price, cutting costs as long as no price per cut metre is entered, and delivery.',
+      'Each material on the list shows its own rough price. “Add a price” opens the page where it is entered.',
+      '“Cut to size” uses the price for parts cut to size, by m². Without one it counts whole sheets, and says so. When whole sheets would be cheaper, it says that too.',
+      '“Full sheets” uses the price of the sheet size it suggests, without cutting.',
+      'Menu > Edit materials and locations > a material > a thickness: new section “Cut to size” with its own price per m² and product number. That number also goes into the copied list.',
+      'With a price per cut metre entered, each part counts as one cut along and one across. The real bill may be lower when parts share a cut.',
+      'The shopping list button on a project and in My projects shows the rough price as well.',
+      'Nothing has a price until one is entered, so at first there is no total.',
+    ],
+  ],
+  [
     '0.19',
     '30 Dec 2026, 00:42',
     [

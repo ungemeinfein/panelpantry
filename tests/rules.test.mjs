@@ -19,7 +19,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece useForProject freeCount';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece useForProject freeCount estimate estimateAll aboutPrice';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -360,4 +360,24 @@ test('projects in a backup keep their plan, and nothing malformed gets through',
   assert.deepEqual([bad[0].parts, bad[0].plan[0].cuts, bad[0].pic], [[], [], '']);
   assert.match(bad[0].date, /^\d{4}-\d\d-\d\d$/);
   assert.deepEqual(app.readProjects(undefined, new Map(), {}), []);
+});
+
+test('the rough price: per m² where cut to size has a price, otherwise whole sheets, and it says what is missing', () => {
+  const mdf = (more) => ({ n: 'MDF', t: [19], full: [[2800, 2070]], ...more }),
+    group = { m: 'MDF', t: 19, rows: [{ l: 1000, w: 500, n: 4, from: [] }] },
+    cost = (more, full) => {
+      app.use({ ...app.freshState(), mats: [mdf(more)] });
+      return app.estimate(group, full);
+    };
+  assert.equal(cost({}), undefined);
+  const both = { cut: 2, buy: { '19|2800x2070': { m2: 10 }, '19|cut': { m2: 15 } } };
+  assert.deepEqual(cost(both), { sum: 2 * 15 + 6 * 2, sheets: 0, cutting: true });
+  assert.equal(cost(both, true).sum, 57.96);
+  const sheet = cost({ buy: { '19|2800x2070': { m2: 10 } } });
+  assert.deepEqual([sheet.sum, sheet.sheets, sheet.cutting], [57.96, 1, false]);
+  assert.equal(cost({ buy: { '19|2800x2070': { m2: 10 }, '19|cut': { m2: 40 } } }).cheaper, 57.96);
+  const { sum, unpriced } = app.estimateAll([group, { ...group, t: 12 }]);
+  assert.deepEqual([sum, unpriced], [80, 4]);
+  assert.deepEqual([41, 45, 100, 101].map(app.aboutPrice), ['about €45', 'about €45', 'about €100', 'about €110']);
+  assert.deepEqual(app.readBuying({ buy: { '19|cut': { m2: 15, no: '7' } } }).buy, { '19|cut': { m2: 15, no: '7' } });
 });

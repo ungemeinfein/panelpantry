@@ -266,13 +266,51 @@ function fullSheetsFor({ m, t, rows }) {
     .filter((x) => x.all)
     .sort((a, b) => a.n * a.f[0] * a.f[1] - b.n * b.f[0] * b.f[1])[0];
 }
+// Roughly what one material of the list costs. full = as whole sheets, which he cuts himself.
+// Cut to size without a price of its own counts as whole sheets: where the supplier has no such article, the whole sheet is probably paid.
+// Undefined without a price. cutting = false where cuts are ordered, but no price per cut metre is known.
+function estimate(g, full) {
+  const m = materialByName(g.m),
+    s = fullSheetsFor(g),
+    perSheet = s && m.buy?.[buyKey(g.t, s.f)]?.m2,
+    sheets = perSheet === undefined ? undefined : (s.n * s.f[0] * s.f[1] * perSheet) / 1e6;
+  if (full) return sheets === undefined ? undefined : { sum: sheets, sheets: s.n, cutting: true };
+  const m2 = m?.buy?.[cutKey(g.t)]?.m2,
+    wood = m2 === undefined ? sheets : (sum(g.rows, (r) => r.n * r.l * r.w) * m2) / 1e6;
+  if (wood === undefined) return undefined;
+  // laid out side by side, each part takes one cut along and one across
+  const cuts = (sum(g.rows, (r) => r.n * (r.l + r.w)) * (m.cut || 0)) / 1000,
+    total = wood + cuts;
+  return {
+    sum: total,
+    sheets: m2 === undefined ? s.n : 0,
+    cutting: m.cut !== undefined,
+    ...(m2 !== undefined && sheets < total && { cheaper: sheets }),
+  };
+}
+// rounded up, never to the cent: it is a rough figure
+const aboutPrice = (n) => {
+  const step = n < 100 ? 5 : 10;
+  return `about €${Math.ceil(n / step - 1e-9) * step}`;
+};
+function estimateAll(groups, full) {
+  const all = groups.map((g) => estimate(g, full)),
+    known = all.filter(Boolean);
+  return {
+    all,
+    sum: known.length ? sum(known, (e) => e.sum) : undefined,
+    unpriced: sum(groups.filter((g, i) => !all[i]), (g) => countPieces(g.rows.map((r) => ({ q: r.n })))), // prettier-ignore
+    cutting: known.every((e) => e.cutting),
+  };
+}
 // To paste into an email. Almost no words, so it reads the same in any language. full: whole sheets instead of cut parts
+const cutNumber = (g) => materialByName(g.m)?.buy?.[cutKey(g.t)]?.no || '';
 const shoppingText = (groups, full) =>
   groups
     .map((g) => {
       const s = full && fullSheetsFor(g);
       return [
-        pieceName(g),
+        pieceName(g) + (!full && cutNumber(g) ? `  (${cutNumber(g)})` : ''),
         ...(s
           ? [`${s.n}x  ${s.f.join(' × ')} mm${s.no ? `  (${s.no})` : ''}`]
           : g.rows.map((r) => `${r.n}x  ${r.l} × ${r.w} mm`)),

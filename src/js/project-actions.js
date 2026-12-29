@@ -329,6 +329,14 @@ Object.assign(actions, {
     state.shop = +d.v;
     go('shop');
   },
+  // straight to where the price of this material and thickness is entered
+  setprice(d) {
+    const [m, t] = d.v.split('|');
+    state.mat = m;
+    state.matT = +t;
+    state.add = {};
+    go(materialByName(m).t.includes(+t) ? 'thickness' : 'mat');
+  },
   shopas(d) {
     state.shopFull = d.v ? 1 : 0;
     render();

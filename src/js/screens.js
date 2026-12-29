@@ -369,6 +369,7 @@ ${priceInput('cut', '', 'Price per cut metre, €', m.cut)}
           return `<section class="field">${m.full.length ? `<h2>${f ? f.join(' × ') + ' mm' : 'Other sizes'}</h2>` : ''}${priceInput('m2', k, 'Price per m², €', b.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}"></label></section>`;
         })
         .join('')}
+<section class="field"><h2>Cut to size</h2>${priceInput('m2', cutKey(t), 'Price per m², €', m.buy?.[cutKey(t)]?.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${cutKey(t)}" data-re="no" data-v="${cutKey(t)}" value="${esc(m.buy?.[cutKey(t)]?.no || '')}"></label></section>
 <button data-a="del" data-k="t" data-v="${t}">Remove this thickness</button>`,
     };
   },
