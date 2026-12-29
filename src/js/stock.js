@@ -49,6 +49,27 @@ function learnPresets(p, typed) {
   }
   return out;
 }
+// An entry just like this new piece, which can then simply count one more. The location is part of it, or he looks in the wrong place.
+// A note or a photo belongs to one piece, so a piece that has one always stays an entry of its own.
+const twinOf = (p) =>
+  p.note || p.photos.length
+    ? undefined
+    : state.stock.find(
+        (x) =>
+          ['m', 't', 'l', 'w', 'loc'].every((k) => x[k] === p[k]) &&
+          !x.g === !p.g &&
+          x.q + p.q <= MOST &&
+          x.id !== p.id,
+      );
+function addToTwin(x, p) {
+  if (!(isSample(x) && isSample(p))) {
+    const n = samplesIn(x) + samplesIn(p);
+    delete x.s;
+    if (n) x.sq = n;
+  }
+  x.q += p.q;
+  x.ed = Date.now();
+}
 const hasFullSheet = (m, l, w) => m.full.some((f) => f[0] === Math.max(l, w) && f[1] === Math.min(l, w));
 // long side against long side, so turning a piece is allowed
 const neededSize = () => {

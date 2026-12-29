@@ -2,7 +2,7 @@
 //
 //   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in cm, q how many,
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
-//            s = still a sample piece, no = the number written on the wood, see numbers.js
+//            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
 //   locs     places, lastLoc the one used last
 //   pics     photos as data URLs; kept in IndexedDB, everything else in localStorage
@@ -12,7 +12,7 @@
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples; noNumbers 1 = they are switched off
-//   label    the new piece whose number is on show, to be written on it: id, left = an offcut, old = number of the piece it came from
+//   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   r2..r5   which one-time conversions of older data are done
 //

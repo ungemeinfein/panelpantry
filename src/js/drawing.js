@@ -319,7 +319,7 @@ function paintBox(cv) {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.lineWidth = 4;
-      g.strokeStyle = live || cv.dataset.big ? css.getPropertyValue('--bg') : bg;
+      g.strokeStyle = cv.closest('.card') ? bg : css.getPropertyValue('--bg');
       g.strokeText(s, 0, 0);
       g.fillStyle = c;
       g.fillText(s, 0, 0);
@@ -418,6 +418,7 @@ function paintBox(cv) {
   g.fillText('mm', x + 10 + tw, ty + 1);
   // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
   // where it would be too small to read, none: then the card says it next to the count.
+  let sizeAt;
   if (P[0]) {
     const s = `${n[0]} × ${n[1]}`,
       long = Math.max(...n),
@@ -426,29 +427,49 @@ function paintBox(cv) {
     const wide = g.measureText(s).width / 100, // in font sizes
       cm = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
       fits = cm * k >= 13;
-    if (fits) for (const c of P) writeOnTop(s, c, cm);
+    if (fits)
+      for (const [x, y, l, b] of P)
+        writeOnTop(s, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], cm, red, ((big ? 3 : 2.4) * 100) / (cm * k));
+    sizeAt = fits && [wide * cm, cm];
     const beside = cv.closest('.card')?.querySelector('.cutsize');
     if (beside) beside.hidden = fits;
   }
+  // The number, where it belongs on the wood: with the long side upright like a book, in the top right corner. Like
+  // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
+  if (!live && p.no && showsNumbers()) {
+    g.font = font(100, 650);
+    const wide = g.measureText(p.no).width / 100,
+      cm = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),
+      m = Math.min(cm * 0.55, W * 0.12),
+      box = [L - m - cm * 0.75, m, L - m, m + wide * cm], // x and y from, x and y to
+      hits = ([x1, y1, x2, y2]) =>
+        x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2,
+      crossed = P.some(([x, y, l, b]) => {
+        const whole = x <= box[0] && y <= box[1] && x + l >= box[2] && y + b >= box[3];
+        if (!whole) return hits([x, y, x + l, y + b]);
+        const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
+        return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
+      });
+    if (cm * k >= 10 && !crossed)
+      writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], cm, '#2b211b');
+  }
   // Letter by letter, each one leaning the way the wood leans at that spot. Red like the cuts, with a thin white
   // outline as on a map, so it reads on any wood.
-  function writeOnTop(s, [x, y, l, b], cm) {
-    const mx = x + l / 2,
-      my = y + b / 2;
-    let [rx, ry] = l >= b ? [1, 0] : [0, 1]; // reading direction on the sheet
+  function writeOnTop(s, [mx, my], [rx, ry], cm, colour, outline) {
+    // rx, ry: reading direction on the sheet; without an outline it is handwriting, which stays as it is
     const from = at(mx - rx, T, my - ry),
       to = at(mx + rx, T, my + ry),
       slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
-    if (slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
+    if (outline && slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
     g.save();
-    if (big) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
+    if (big && outline) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
     g.font = font(100, 650);
     g.textAlign = 'left';
     g.textBaseline = 'alphabetic';
-    g.fillStyle = red;
+    g.fillStyle = colour;
     g.strokeStyle = '#fff';
     g.lineJoin = 'round';
-    g.lineWidth = ((big ? 3 : 2.4) * 100) / (cm * k); // a good pixel showing on each side
+    g.lineWidth = outline || 0; // a good pixel showing on each side
     const f = cm / 100,
       start = -g.measureText(s).width / 2;
     const each = (put) =>
@@ -465,7 +486,7 @@ function paintBox(cv) {
         put(letter, -w / 2, 36);
         g.restore();
       });
-    each((...a) => g.strokeText(...a)); // all outlines first, so none covers the letter before it
+    if (outline) each((...a) => g.strokeText(...a)); // all outlines first, so none covers the letter before it
     each((...a) => g.fillText(...a));
     g.restore();
   }

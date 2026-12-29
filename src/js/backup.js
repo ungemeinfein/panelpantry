@@ -74,6 +74,7 @@ async function readBackup(file) {
           ...(toNumber(p.on) > 0 && { on: toNumber(p.on) }),
           ...(toNumber(p.ed) > 0 && { ed: toNumber(p.ed) }),
           photos: (p.photos || []).filter((k) => pics[k]),
+          ...(toNumber(p.sq) > 0 && { sq: Math.floor(toNumber(p.sq)) }),
           ...(Array.isArray(p.s) && { s: [String(p.s[0] || '').slice(0, 300)] }),
         }))
         .filter((p) => p.l && p.w && p.t),

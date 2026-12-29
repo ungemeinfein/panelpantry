@@ -75,6 +75,8 @@ const addFullSheet = async (page) => {
   await page.locator('[data-a=full]').first().tap();
   await page.locator('[data-a=al]').first().tap();
   await page.tap('#next');
+  await page.waitForSelector('.write, #b-twin-apart');
+  if (await page.locator('#b-twin-apart').count()) await page.tap('#b-twin-apart');
   await page.waitForSelector('.write');
   await page.tap('#next');
   await page.waitForSelector('#b-start-stock');
@@ -539,6 +541,7 @@ test('a new piece says which number to write on it, every piece shows one, and t
     await page.locator('[data-a=full]').first().tap();
     await page.locator('[data-a=al]').first().tap();
     await page.tap('#next');
+    await page.tap('#b-twin-apart');
     assert.equal(await page.locator('.number').innerText(), 'M' + (last + 1));
     await page.tap('#next');
     // taken back and added again: the old number is not given a second time
@@ -618,6 +621,49 @@ test('a near miss names each problem on a label of its own, on one line', () =>
     const tags = page.locator('.misses .tag');
     assert.deepEqual(await tags.allInnerTexts(), ['68 cm too short', '31 cm too narrow']);
     for (const t of await tags.all()) assert.ok((await t.boundingBox()).height < 36);
+  }));
+
+test('a piece just like one that is there can be counted with it, and Undo takes back only that', () =>
+  phone(async (page) => {
+    const before = (await stored(page)).stock,
+      twin = before.find((p) => p.m === 'MDF' && p.t === 6 && p.l === 280 && p.w === 207);
+    const add = async (note) => {
+      await page.tap('#b-start-add');
+      await page.tap('#b-am-MDF');
+      await page.tap('#b-at-6');
+      await page.locator('[data-a=full]').first().tap();
+      await page.locator(`[data-a=al][data-v="${twin.loc}"]`).tap();
+      if (note) {
+        if (await page.locator('#view [data-a=note]').count()) await page.locator('#view [data-a=note]').tap();
+        await page.locator('#view textarea').fill(note);
+        await page.evaluate(() => document.activeElement.blur());
+        await page.waitForSelector('#phone:not(.typing) #next');
+      }
+      await page.tap('#next');
+    };
+    await add();
+    assert.match(await page.locator('h1').innerText(), /already\s+have 2 of these/);
+    await page.tap('#next');
+    assert.match(await page.locator('h1').innerText(), /new one/);
+    assert.equal(await page.locator('.number').innerText(), twin.no);
+    await page.tap('#next');
+    let { stock } = await stored(page);
+    assert.equal(stock.length, before.length);
+    assert.equal(stock.find((p) => p.id === twin.id).q, 3);
+    await page.tap('#undoit');
+    assert.deepEqual((await stored(page)).stock, before);
+    // kept separate
+    await add();
+    await page.tap('#b-twin-apart');
+    await page.tap('#next');
+    assert.equal((await stored(page)).stock.length, before.length + 1);
+    // a note belongs to one piece, so there is nothing to ask
+    await add('Scratched');
+    assert.equal(await page.locator('.number').count(), 1);
+    await page.tap('#next');
+    ({ stock } = await stored(page));
+    assert.equal(stock.length, before.length + 2);
+    assert.equal(stock.at(-1).note, 'Scratched');
   }));
 
 test('pulling past the end stretches every screen and lets go again', () =>

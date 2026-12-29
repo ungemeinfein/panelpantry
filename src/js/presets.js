@@ -64,3 +64,5 @@ const samplePieces = () => {
   return a;
 };
 const isSample = (p) => !!p.s && p.s[0] === (p.note || '');
+// how many of these came with the samples; own ones can have been added to them, see addToTwin()
+const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));

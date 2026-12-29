@@ -87,16 +87,17 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   // after adding a piece: its number, to be written on the wood
   label() {
     const p = pieceById(state.label.id),
-      { left, old } = state.label;
+      { left, old, n = p.q } = state.label,
+      more = p.q > n;
     return {
-      h: `<div class="write"><h1>Write this on ${p.q === 1 ? `the ${left ? 'offcut' : 'piece'}` : p.q === 2 ? 'both of them' : `all ${p.q} of them`}</h1><p class="number">${p.no}</p><p>Best on the edge, so you can read it in a stack.</p>${old ? `<p>If ${old} is still on it, cross that out.</p>` : ''}</div>`,
+      h: `<div class="write"><h1>Write this on ${n === 1 ? `the ${more ? 'new one' : left ? 'offcut' : 'piece'}` : n === 2 ? `both ${more ? 'new ones' : 'of them'}` : `all ${n} ${more ? 'new ones' : 'of them'}`}</h1><p class="number">${p.no}</p>${drawingHtml(p)}<p>Top right corner, with the long side upright. On the edge too, so you can read it in a stack.</p>${old ? `<p>If ${old} is still on it, cross that out.</p>` : ''}</div>`,
       b: '<button class="main" id="next" data-a="written">Done</button>',
       nobar: 1,
     };
   },
   used() {
     const p = state.used,
-      k = (p.kept || []).map(pieceById).filter(Boolean);
+      k = (p.kept || []).map(([id, q]) => ({ ...pieceById(id), q })).filter((x) => x.l);
     return {
       h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
       nobar: 1,
@@ -183,6 +184,30 @@ ${
 ${noteField('form.note', f.note, 'Note')}
 ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" class="${f.rem ? 'on' : ''}" aria-pressed="${!!f.rem}">${f.rem ? 'Will be remembered as a full sheet' : `Remember ${sizeText({ l: L, w: W })} as a full sheet`}</button>` : ''}`,
       b: nextButton('Save'),
+    };
+  },
+  // a new piece just like one that is there
+  a_twin() {
+    const f = state.form,
+      l = toNumber(f.l),
+      w = toNumber(f.w),
+      n = pieceCount(f.q),
+      x = twinOf({
+        ...f,
+        t: toNumber(f.t),
+        l: Math.max(l, w),
+        w: Math.min(l, w),
+        g: f.g && showsGrain(f.m),
+        note: '',
+        q: n,
+      });
+    return {
+      h: x
+        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div><ul class="rows"><li><div class="piece"><span>${factsHtml(x, pieceName(x), 1)}</span><span class="pic">${miniDrawing(x)}${amountHtml(x)}</span></div></li></ul><p class="soft">Together that makes ${x.q + n}.</p>`
+        : '',
+      b:
+        actionButton('twin', 'apart', 'Keep separate', 'link') +
+        `<button class="main" id="next" data-a="twin" data-v="join">Add to ${x?.q === 1 ? 'it' : 'them'}</button>`,
     };
   },
   // only for an offcut, and only if the piece it came from had a note
@@ -365,6 +390,7 @@ const screenIsStale = () =>
   (state.v === 'used' && !state.used) ||
   (state.v === 'label' && !pieceById(state.label?.id)) ||
   (state.v.startsWith('a_') && !state.form) ||
+  (state.v === 'a_twin' && !screens.a_twin().h) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
   (state.v === 'moveto' && !state.locs.includes(state.from)) ||

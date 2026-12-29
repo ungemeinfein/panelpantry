@@ -187,7 +187,7 @@ const actions = {
       return;
     }
     if (state.form?.list) {
-      const n = state.form.id || state.stock.at(-1).id;
+      const n = state.form.id || state.form.at || state.stock.at(-1).id;
       if (!state.form.id) state.sf = freshNavigation().sf;
       state.form = state.used = null;
       state.job = 0;
@@ -213,7 +213,7 @@ const actions = {
       render();
     }
     const d = $('sheet'),
-      n = countPieces(state.stock.filter(isSample)),
+      n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
       unsaved = notBackedUp(),
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
@@ -550,23 +550,31 @@ const actions = {
         ...(f.id ? { ...(f.on && { on: f.on }), ed: Date.now() } : { on: Date.now() }),
       };
     if (f.left && state.used?.s) p.s = [p.note]; // what is left of a sample is a sample too
-    rememberUndo(f.id ? 'Changes saved.' : `Saved: ${pieceName(p)}, ${sizeText(p)}, ${p.loc}.`);
+    const twin = !f.id && !f.apart && twinOf(p);
+    if (twin && !f.join) return go('a_twin');
+    rememberUndo(
+      f.id
+        ? 'Changes saved.'
+        : `${twin ? 'Added' : 'Saved'}: ${p.q > 1 ? p.q + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}, ${p.loc}.`,
+    );
     learnPresets(p, f.own === p.t);
     if (f.rem && !hasFullSheet(materialByName(p.m), l, w)) materialByName(p.m).full.push([p.l, p.w]);
-    p.no = pieceById(f.id)?.no || newNumber(p.m);
+    if (!twin) p.no = pieceById(f.id)?.no || newNumber(p.m);
     const at = state.stock.findIndex((s) => s.id === f.id);
-    if (at >= 0) state.stock[at] = p;
+    if (twin) addToTwin(twin, p);
+    else if (at >= 0) state.stock[at] = p;
     else state.stock.push(p);
     state.lastLoc = p.loc;
     if (!p.s) state.ownNo = 1;
     if (at >= 0) return actions.finish();
-    const left = !!(f.left && state.used);
+    const left = !!(f.left && state.used),
+      id = (twin || p).id;
     if (left) {
-      state.used.kept = [...(state.used.kept || []), p.id];
+      state.used.kept = [...(state.used.kept || []), [id, p.q]];
       state.hist = state.job ? ['home'] : [];
     }
-    state.label = { id: p.id, left, old: left ? state.used.no : '' };
-    state.form = f.list ? { id: 0, list: 1 } : null; // all that finish() still needs to know
+    state.label = { id, n: p.q, left, old: left ? state.used.no : '' };
+    state.form = f.list ? { id: 0, list: 1, at: id } : null; // all that finish() still needs to know
     showsNumbers() ? go('label', 1) : actions.written();
   },
   // the number is on the wood, or not, or numbers are off: on to where saving leads
@@ -574,6 +582,11 @@ const actions = {
     const { left } = state.label;
     state.label = null;
     left && state.used ? go('used', 1) : actions.finish();
+  },
+  // "You already have 2 of these": count them together, or keep the new one apart
+  twin(d) {
+    state.form[d.v] = 1;
+    actions.save();
   },
   edit() {
     state.form = { ...pieceById(state.id), photos: [...pieceById(state.id).photos] };
@@ -661,7 +674,11 @@ const actions = {
   // takes out only what the samples brought: own and edited pieces stay, and so does every material and location in use
   nosamples() {
     rememberUndo('Sample stock removed.');
-    state.stock = state.stock.filter((p) => !isSample(p));
+    state.stock = state.stock.filter((p) => samplesIn(p) < p.q);
+    for (const p of state.stock) {
+      p.q -= samplesIn(p);
+      delete p.sq;
+    }
     if (!state.ownNo) state.lastNo = 0; // nobody wrote those on anything, so the first real piece gets number 1
     const x = state.smp || { locs: [], mats: [] };
     state.smp = null;

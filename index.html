@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LPsR+ThfZsPxu7F4OfMVepeqpiXqV9RN1pqzzHDtQ0c='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yK+eZNcDml8R8/jNlVuaLTah0mIOLe6jZCK69e/btsU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2533,13 +2533,15 @@ const samplePieces = () => {
   return a;
 };
 const isSample = (p) => !!p.s && p.s[0] === (p.note || '');
+// how many of these came with the samples; own ones can have been added to them, see addToTwin()
+const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 
 /* ==== state.js ==== */
 // Everything the app knows sits in one object, state, which is saved after every change.
 //
 //   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in cm, q how many,
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
-//            s = still a sample piece, no = the number written on the wood, see numbers.js
+//            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
 //   locs     places, lastLoc the one used last
 //   pics     photos as data URLs; kept in IndexedDB, everything else in localStorage
@@ -2549,7 +2551,7 @@ const isSample = (p) => !!p.s && p.s[0] === (p.note || '');
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples; noNumbers 1 = they are switched off
-//   label    the new piece whose number is on show, to be written on it: id, left = an offcut, old = number of the piece it came from
+//   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   r2..r5   which one-time conversions of older data are done
 //
@@ -2804,6 +2806,27 @@ function learnPresets(p, typed) {
     out.push(p.loc);
   }
   return out;
+}
+// An entry just like this new piece, which can then simply count one more. The location is part of it, or he looks in the wrong place.
+// A note or a photo belongs to one piece, so a piece that has one always stays an entry of its own.
+const twinOf = (p) =>
+  p.note || p.photos.length
+    ? undefined
+    : state.stock.find(
+        (x) =>
+          ['m', 't', 'l', 'w', 'loc'].every((k) => x[k] === p[k]) &&
+          !x.g === !p.g &&
+          x.q + p.q <= MOST &&
+          x.id !== p.id,
+      );
+function addToTwin(x, p) {
+  if (!(isSample(x) && isSample(p))) {
+    const n = samplesIn(x) + samplesIn(p);
+    delete x.s;
+    if (n) x.sq = n;
+  }
+  x.q += p.q;
+  x.ed = Date.now();
 }
 const hasFullSheet = (m, l, w) => m.full.some((f) => f[0] === Math.max(l, w) && f[1] === Math.min(l, w));
 // long side against long side, so turning a piece is allowed
@@ -4572,7 +4595,7 @@ function paintBox(cv) {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.lineWidth = 4;
-      g.strokeStyle = live || cv.dataset.big ? css.getPropertyValue('--bg') : bg;
+      g.strokeStyle = cv.closest('.card') ? bg : css.getPropertyValue('--bg');
       g.strokeText(s, 0, 0);
       g.fillStyle = c;
       g.fillText(s, 0, 0);
@@ -4671,6 +4694,7 @@ function paintBox(cv) {
   g.fillText('mm', x + 10 + tw, ty + 1);
   // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
   // where it would be too small to read, none: then the card says it next to the count.
+  let sizeAt;
   if (P[0]) {
     const s = `${n[0]} × ${n[1]}`,
       long = Math.max(...n),
@@ -4679,29 +4703,49 @@ function paintBox(cv) {
     const wide = g.measureText(s).width / 100, // in font sizes
       cm = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
       fits = cm * k >= 13;
-    if (fits) for (const c of P) writeOnTop(s, c, cm);
+    if (fits)
+      for (const [x, y, l, b] of P)
+        writeOnTop(s, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], cm, red, ((big ? 3 : 2.4) * 100) / (cm * k));
+    sizeAt = fits && [wide * cm, cm];
     const beside = cv.closest('.card')?.querySelector('.cutsize');
     if (beside) beside.hidden = fits;
   }
+  // The number, where it belongs on the wood: with the long side upright like a book, in the top right corner. Like
+  // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
+  if (!live && p.no && showsNumbers()) {
+    g.font = font(100, 650);
+    const wide = g.measureText(p.no).width / 100,
+      cm = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),
+      m = Math.min(cm * 0.55, W * 0.12),
+      box = [L - m - cm * 0.75, m, L - m, m + wide * cm], // x and y from, x and y to
+      hits = ([x1, y1, x2, y2]) =>
+        x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2,
+      crossed = P.some(([x, y, l, b]) => {
+        const whole = x <= box[0] && y <= box[1] && x + l >= box[2] && y + b >= box[3];
+        if (!whole) return hits([x, y, x + l, y + b]);
+        const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
+        return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
+      });
+    if (cm * k >= 10 && !crossed)
+      writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], cm, '#2b211b');
+  }
   // Letter by letter, each one leaning the way the wood leans at that spot. Red like the cuts, with a thin white
   // outline as on a map, so it reads on any wood.
-  function writeOnTop(s, [x, y, l, b], cm) {
-    const mx = x + l / 2,
-      my = y + b / 2;
-    let [rx, ry] = l >= b ? [1, 0] : [0, 1]; // reading direction on the sheet
+  function writeOnTop(s, [mx, my], [rx, ry], cm, colour, outline) {
+    // rx, ry: reading direction on the sheet; without an outline it is handwriting, which stays as it is
     const from = at(mx - rx, T, my - ry),
       to = at(mx + rx, T, my + ry),
       slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
-    if (slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
+    if (outline && slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
     g.save();
-    if (big) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
+    if (big && outline) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
     g.font = font(100, 650);
     g.textAlign = 'left';
     g.textBaseline = 'alphabetic';
-    g.fillStyle = red;
+    g.fillStyle = colour;
     g.strokeStyle = '#fff';
     g.lineJoin = 'round';
-    g.lineWidth = ((big ? 3 : 2.4) * 100) / (cm * k); // a good pixel showing on each side
+    g.lineWidth = outline || 0; // a good pixel showing on each side
     const f = cm / 100,
       start = -g.measureText(s).width / 2;
     const each = (put) =>
@@ -4718,7 +4762,7 @@ function paintBox(cv) {
         put(letter, -w / 2, 36);
         g.restore();
       });
-    each((...a) => g.strokeText(...a)); // all outlines first, so none covers the letter before it
+    if (outline) each((...a) => g.strokeText(...a)); // all outlines first, so none covers the letter before it
     each((...a) => g.fillText(...a));
     g.restore();
   }
@@ -4873,9 +4917,11 @@ const setHomePhoto = (k) => {
 // The version in the small print of the home screen, and what the app can do, in the words of someone who uses it.
 // With every update the number goes up: the last part for a repair or a small change (0.9.1), the middle one for something new (0.10).
 // A feature shows as new for as long as the version it came with is the current one, apart from the last part.
-const VERSION = '0.10.4';
+const VERSION = '0.11';
 // [since, icon, title, text], the most useful first
 const FEATURES = [
+  ['0.11', 'stock', 'Identical pieces', 'Add one just like those you have, and it offers to count them together.'],
+  ['0.11', 'tag', 'Number on the drawing', 'It shows where to write it: top right, with the long side upright.'],
   [
     '0.10',
     'tag',
@@ -5904,16 +5950,17 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   // after adding a piece: its number, to be written on the wood
   label() {
     const p = pieceById(state.label.id),
-      { left, old } = state.label;
+      { left, old, n = p.q } = state.label,
+      more = p.q > n;
     return {
-      h: `<div class="write"><h1>Write this on ${p.q === 1 ? `the ${left ? 'offcut' : 'piece'}` : p.q === 2 ? 'both of them' : `all ${p.q} of them`}</h1><p class="number">${p.no}</p><p>Best on the edge, so you can read it in a stack.</p>${old ? `<p>If ${old} is still on it, cross that out.</p>` : ''}</div>`,
+      h: `<div class="write"><h1>Write this on ${n === 1 ? `the ${more ? 'new one' : left ? 'offcut' : 'piece'}` : n === 2 ? `both ${more ? 'new ones' : 'of them'}` : `all ${n} ${more ? 'new ones' : 'of them'}`}</h1><p class="number">${p.no}</p>${drawingHtml(p)}<p>Top right corner, with the long side upright. On the edge too, so you can read it in a stack.</p>${old ? `<p>If ${old} is still on it, cross that out.</p>` : ''}</div>`,
       b: '<button class="main" id="next" data-a="written">Done</button>',
       nobar: 1,
     };
   },
   used() {
     const p = state.used,
-      k = (p.kept || []).map(pieceById).filter(Boolean);
+      k = (p.kept || []).map(([id, q]) => ({ ...pieceById(id), q })).filter((x) => x.l);
     return {
       h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
       nobar: 1,
@@ -6000,6 +6047,30 @@ ${
 ${noteField('form.note', f.note, 'Note')}
 ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" class="${f.rem ? 'on' : ''}" aria-pressed="${!!f.rem}">${f.rem ? 'Will be remembered as a full sheet' : `Remember ${sizeText({ l: L, w: W })} as a full sheet`}</button>` : ''}`,
       b: nextButton('Save'),
+    };
+  },
+  // a new piece just like one that is there
+  a_twin() {
+    const f = state.form,
+      l = toNumber(f.l),
+      w = toNumber(f.w),
+      n = pieceCount(f.q),
+      x = twinOf({
+        ...f,
+        t: toNumber(f.t),
+        l: Math.max(l, w),
+        w: Math.min(l, w),
+        g: f.g && showsGrain(f.m),
+        note: '',
+        q: n,
+      });
+    return {
+      h: x
+        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div><ul class="rows"><li><div class="piece"><span>${factsHtml(x, pieceName(x), 1)}</span><span class="pic">${miniDrawing(x)}${amountHtml(x)}</span></div></li></ul><p class="soft">Together that makes ${x.q + n}.</p>`
+        : '',
+      b:
+        actionButton('twin', 'apart', 'Keep separate', 'link') +
+        `<button class="main" id="next" data-a="twin" data-v="join">Add to ${x?.q === 1 ? 'it' : 'them'}</button>`,
     };
   },
   // only for an offcut, and only if the piece it came from had a note
@@ -6182,6 +6253,7 @@ const screenIsStale = () =>
   (state.v === 'used' && !state.used) ||
   (state.v === 'label' && !pieceById(state.label?.id)) ||
   (state.v.startsWith('a_') && !state.form) ||
+  (state.v === 'a_twin' && !screens.a_twin().h) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
   (state.v === 'moveto' && !state.locs.includes(state.from)) ||
@@ -6653,7 +6725,7 @@ const actions = {
       return;
     }
     if (state.form?.list) {
-      const n = state.form.id || state.stock.at(-1).id;
+      const n = state.form.id || state.form.at || state.stock.at(-1).id;
       if (!state.form.id) state.sf = freshNavigation().sf;
       state.form = state.used = null;
       state.job = 0;
@@ -6679,7 +6751,7 @@ const actions = {
       render();
     }
     const d = $('sheet'),
-      n = countPieces(state.stock.filter(isSample)),
+      n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
       unsaved = notBackedUp(),
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
@@ -7016,23 +7088,31 @@ const actions = {
         ...(f.id ? { ...(f.on && { on: f.on }), ed: Date.now() } : { on: Date.now() }),
       };
     if (f.left && state.used?.s) p.s = [p.note]; // what is left of a sample is a sample too
-    rememberUndo(f.id ? 'Changes saved.' : `Saved: ${pieceName(p)}, ${sizeText(p)}, ${p.loc}.`);
+    const twin = !f.id && !f.apart && twinOf(p);
+    if (twin && !f.join) return go('a_twin');
+    rememberUndo(
+      f.id
+        ? 'Changes saved.'
+        : `${twin ? 'Added' : 'Saved'}: ${p.q > 1 ? p.q + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}, ${p.loc}.`,
+    );
     learnPresets(p, f.own === p.t);
     if (f.rem && !hasFullSheet(materialByName(p.m), l, w)) materialByName(p.m).full.push([p.l, p.w]);
-    p.no = pieceById(f.id)?.no || newNumber(p.m);
+    if (!twin) p.no = pieceById(f.id)?.no || newNumber(p.m);
     const at = state.stock.findIndex((s) => s.id === f.id);
-    if (at >= 0) state.stock[at] = p;
+    if (twin) addToTwin(twin, p);
+    else if (at >= 0) state.stock[at] = p;
     else state.stock.push(p);
     state.lastLoc = p.loc;
     if (!p.s) state.ownNo = 1;
     if (at >= 0) return actions.finish();
-    const left = !!(f.left && state.used);
+    const left = !!(f.left && state.used),
+      id = (twin || p).id;
     if (left) {
-      state.used.kept = [...(state.used.kept || []), p.id];
+      state.used.kept = [...(state.used.kept || []), [id, p.q]];
       state.hist = state.job ? ['home'] : [];
     }
-    state.label = { id: p.id, left, old: left ? state.used.no : '' };
-    state.form = f.list ? { id: 0, list: 1 } : null; // all that finish() still needs to know
+    state.label = { id, n: p.q, left, old: left ? state.used.no : '' };
+    state.form = f.list ? { id: 0, list: 1, at: id } : null; // all that finish() still needs to know
     showsNumbers() ? go('label', 1) : actions.written();
   },
   // the number is on the wood, or not, or numbers are off: on to where saving leads
@@ -7040,6 +7120,11 @@ const actions = {
     const { left } = state.label;
     state.label = null;
     left && state.used ? go('used', 1) : actions.finish();
+  },
+  // "You already have 2 of these": count them together, or keep the new one apart
+  twin(d) {
+    state.form[d.v] = 1;
+    actions.save();
   },
   edit() {
     state.form = { ...pieceById(state.id), photos: [...pieceById(state.id).photos] };
@@ -7127,7 +7212,11 @@ const actions = {
   // takes out only what the samples brought: own and edited pieces stay, and so does every material and location in use
   nosamples() {
     rememberUndo('Sample stock removed.');
-    state.stock = state.stock.filter((p) => !isSample(p));
+    state.stock = state.stock.filter((p) => samplesIn(p) < p.q);
+    for (const p of state.stock) {
+      p.q -= samplesIn(p);
+      delete p.sq;
+    }
     if (!state.ownNo) state.lastNo = 0; // nobody wrote those on anything, so the first real piece gets number 1
     const x = state.smp || { locs: [], mats: [] };
     state.smp = null;
@@ -7454,6 +7543,7 @@ async function readBackup(file) {
           ...(toNumber(p.on) > 0 && { on: toNumber(p.on) }),
           ...(toNumber(p.ed) > 0 && { ed: toNumber(p.ed) }),
           photos: (p.photos || []).filter((k) => pics[k]),
+          ...(toNumber(p.sq) > 0 && { sq: Math.floor(toNumber(p.sq)) }),
           ...(Array.isArray(p.s) && { s: [String(p.s[0] || '').slice(0, 300)] }),
         }))
         .filter((p) => p.l && p.w && p.t),
@@ -7944,7 +8034,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-c21268e6') {
+    if (all.length && all.at(-1) !== 'sheet-stock-d8f910d6') {
       due = true;
       swap();
     }

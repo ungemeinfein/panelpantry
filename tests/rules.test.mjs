@@ -18,7 +18,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber KERF MARGIN';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -107,6 +107,17 @@ test('every piece gets a number of its own, and none is given twice', () => {
   fresh([piece(1, 'MDF', 6, 280, 207), { ...piece(2, 'MDF', 6, 280, 60), no: 'M4' }]);
   app.numberStock();
   assert.deepEqual(app.now().stock.map((p) => p.no), ['M5', 'M4'], 'given numbers stay, a full sheet gets the next one');
+}); // prettier-ignore
+
+test('only the very same piece counts as a twin, and samples can still be told apart', () => {
+  const add = (o) => ({ ...piece(9, 'Birch ply', 18, 90, 45), loc: 'A', g: 0, photos: [], note: '', q: 1, ...o });
+  const there = { ...add(), id: 1, q: 2, s: [''], note: '' };
+  fresh([there]);
+  assert.equal(app.twinOf(add()), there);
+  for (const o of [{ m: 'MDF' }, { t: 12 }, { l: 91 }, { loc: 'B' }, { g: 1 }, { note: 'x' }, { photos: ['p1'] }, { q: 199 }])
+    assert.equal(app.twinOf(add(o)), undefined);
+  app.addToTwin(there, add());
+  assert.deepEqual([there.q, there.s, app.samplesIn(there)], [3, undefined, 2]);
 }); // prettier-ignore
 
 test('the table for Excel: decimal commas, quotes, and no formulas', () => {
