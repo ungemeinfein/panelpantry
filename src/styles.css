@@ -338,10 +338,6 @@ textarea:focus-visible {
   gap: 12px;
   padding-bottom: 20px;
 }
-#phone .home > .link {
-  justify-self: center;
-  margin-block: -4px -12px;
-}
 #bar {
   position: relative;
   z-index: 2;
@@ -1688,6 +1684,36 @@ button.stage {
   width: 28px;
   height: 28px;
   margin-right: -4px;
+}
+/* something is waiting: a dot on the menu icon, and the same dot on the entry it is about */
+.due::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mark);
+}
+#head #opts.due {
+  position: relative;
+}
+#head #opts.due::after {
+  position: absolute;
+  top: 12px;
+  right: 9px;
+}
+#phone.athome #opts.due::after {
+  right: 17px;
+  background: #ff5348; /* on the dark photo in every colour scheme */
+}
+#sheet li .due {
+  background: var(--fill);
+}
+#sheet li .due::after {
+  flex: none;
+  margin-left: auto;
+}
+#sheet li .due small {
+  color: var(--ink);
 }
 #sheet li .soon,
 #sheet li .soon:active {

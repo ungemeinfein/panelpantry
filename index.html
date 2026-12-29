@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gDr2ICWxEN64Uy4E1hKOPvt2GBzF13XER93+lu+zGtY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dxz+2L7lDjTKhSNwFd/4OMfIZMW9o991KGPGEhMaBe0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -354,10 +354,6 @@ textarea:focus-visible {
   grid-auto-rows: auto;
   gap: 12px;
   padding-bottom: 20px;
-}
-#phone .home > .link {
-  justify-self: center;
-  margin-block: -4px -12px;
 }
 #bar {
   position: relative;
@@ -1706,6 +1702,36 @@ button.stage {
   height: 28px;
   margin-right: -4px;
 }
+/* something is waiting: a dot on the menu icon, and the same dot on the entry it is about */
+.due::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mark);
+}
+#head #opts.due {
+  position: relative;
+}
+#head #opts.due::after {
+  position: absolute;
+  top: 12px;
+  right: 9px;
+}
+#phone.athome #opts.due::after {
+  right: 17px;
+  background: #ff5348; /* on the dark photo in every colour scheme */
+}
+#sheet li .due {
+  background: var(--fill);
+}
+#sheet li .due::after {
+  flex: none;
+  margin-left: auto;
+}
+#sheet li .due small {
+  color: var(--ink);
+}
 #sheet li .soon,
 #sheet li .soon:active {
   background: none;
@@ -2429,7 +2455,7 @@ const notBackedUp = () => {
   const last = state.backedAt || Date.parse(state.backed) || 0;
   return state.stock.filter((p) => !isSample(p) && (!last || Math.max(p.on || 0, p.ed || 0) > last));
 };
-// a few of them, or one that has waited for a week, are worth a line on the home screen
+// a few of them, or one that has waited for a week, are worth a dot on the menu icon
 const backupIsDue = (list) =>
   list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
 const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
@@ -5120,10 +5146,9 @@ const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irr
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
   home() {
-    const tot = countPieces(state.stock),
-      unsaved = notBackedUp();
+    const tot = countPieces(state.stock);
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div>${backupIsDue(unsaved) ? actionButton('go', 'files', `${piecesText(countPieces(unsaved))} not backed up yet`, 'link') : ''}`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div>`,
     };
   },
   // find a piece
@@ -5423,7 +5448,11 @@ const STEPS = {
   a_locnew: 4,
   a_done: 5,
 };
-const menuButton = () => `<button id="opts" data-a="opts"><span class="vh">Menu</span>${icon('menu')}</button>`;
+// a dot on the icon says that something in the menu is waiting: so far only an overdue backup
+const menuButton = () => {
+  const due = backupIsDue(notBackedUp());
+  return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', backup needed' : ''}</span>${icon('menu')}</button>`;
+};
 const addButton = `<button id="addhere" data-a="addhere"><span class="vh">Add a piece</span>${icon('add')}</button>`;
 function headerHtml(stay) {
   if (state.v === 'home') return menuButton();
@@ -5935,10 +5964,11 @@ const actions = {
     }
     const d = $('sheet'),
       n = countPieces(state.stock.filter(isSample)),
-      it = (v, i, t, small) =>
-        `<li><button data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
+      unsaved = notBackedUp(),
+      it = (v, i, t, small, due) =>
+        `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('files', 'down', 'Backup and export')}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stock check')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stock check')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
@@ -7068,7 +7098,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-ecc55733') {
+    if (all.length && all.at(-1) !== 'sheet-stock-6e9a5be9') {
       due = true;
       swap();
     }

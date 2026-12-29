@@ -105,13 +105,14 @@ test('find a piece, use it, undo it', () =>
     assert.deepEqual((await stored(page)).stock, before);
   }));
 
-test('a line on the home screen asks for a backup, until there is one', () =>
+test('a dot on the menu icon asks for a backup, until there is one', () =>
   phone(async (page) => {
     for (let i = 0; i < 4; i++) await addFullSheet(page);
-    assert.equal(await page.locator('#b-go-files').count(), 0);
+    assert.equal(await page.locator('#opts.due').count(), 0);
     await addFullSheet(page);
-    assert.equal(await page.locator('#b-go-files').innerText(), '5 pieces not backed up yet');
-    await page.tap('#b-go-files');
+    await page.tap('#opts.due');
+    assert.equal(await page.locator('#o-files.due small').innerText(), '5 pieces not backed up');
+    await page.tap('#o-files');
     // as a phone without a share sheet: a download
     await page.evaluate(() => (navigator.canShare = undefined));
     const download = page.waitForEvent('download');
@@ -119,7 +120,8 @@ test('a line on the home screen asks for a backup, until there is one', () =>
     await download;
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('sheet-stock')).backedAt);
     await page.tap('#back');
-    assert.equal(await page.locator('#b-go-files').count(), 0);
+    assert.equal(await page.locator('#opts').count(), 1);
+    assert.equal(await page.locator('#opts.due').count(), 0);
   }));
 
 test('a cancelled backup leaves everything working', () =>
