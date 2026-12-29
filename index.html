@@ -6,8 +6,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Panel Pantry">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#2A0606">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ky54nLOd3eHolL2SaqfTCnIaHIgAMWh35WScfh+zYik=' 'sha256-ZWkaqdg08vfmgkJxGsna9fbFVJkkBm6pcpDrlMFpc5s='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#211716">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ky54nLOd3eHolL2SaqfTCnIaHIgAMWh35WScfh+zYik=' 'sha256-w3zb/c8/0iq3C6JnRUMrO1h4pS7IayZeE34itqK9hSE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <style>
 /* ---- Restyle here: every colour, font, corner and size in the app comes from this block ---- */
@@ -15,12 +15,12 @@
 --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 --font-title:var(--font);
 --title-weight:600;
-/* two brand colours: maroon #2A0606 and mint #E0EDE4; the rest are tints of them. One background from the home screen through every flow */
---bg:#2A0606;
---card:#3B1212;       /* what can be tapped, and lists */
---fill:#552424;       /* quieter buttons */
---line:#B89494;       /* focus, small marks */
---hair:#552A2A;       /* thin lines inside a card */
+/* brand colours: maroon #2A0606 and mint #E0EDE4. The background is a charcoal with a hint of the maroon; the full maroon stays on the mint buttons. One background from the home screen through every flow */
+--bg:#211716;
+--card:#2E2221;       /* what can be tapped, and lists */
+--fill:#443534;       /* quieter buttons */
+--line:#A89A97;       /* focus, small marks */
+--hair:#423332;       /* thin lines inside a card */
 --rim:rgba(224,237,228,.2);
 --lift:none;
 --ink:#E0EDE4;
@@ -28,8 +28,8 @@
 --accent:#E0EDE4;     /* the main button and whatever is chosen */
 --on-accent:#2A0606;
 --cut:#C70016;        /* where to cut, on the wood and on light labels */
---cut-ink:#FF8D84;    /* the same red as text or a mark on the maroon */
---desk:#1C0303;
+--cut-ink:#FF8D84;    /* the same red as text or a mark on the dark background */
+--desk:#161010;
 --radius:12px;--gap:12px;--side:16px;
 --text:20px;      /* everything reads at arm's length */
 --tap:76px}       /* smallest height of a main button */
@@ -81,7 +81,7 @@ input[type=text]:focus-visible,textarea:focus-visible{outline:0;border-color:var
 /* the sort switch sits on the line of the first heading */
 .links.sort{position:relative;z-index:1;align-items:center;margin-block:-8px}.sort.alone{justify-content:flex-end;pointer-events:none;margin-bottom:-67px}.withicon{display:flex;align-items:center;justify-content:center;gap:10px}#phone .quiet.withicon{font-size:18px;padding-inline:10px;text-align:left}.withicon .ic{flex:none;width:24px;height:24px}.sort.alone+section h2{padding-right:170px}#phone #sort{pointer-events:auto;display:flex;align-items:center;gap:6px;margin-left:auto;text-decoration:none}#sort .ic{width:20px;height:20px}
 .withicon small{display:block;font-size:15px;font-weight:400;color:var(--soft)}
-.menu{position:absolute;right:0;top:100%;z-index:4;width:min(270px,100%);padding:6px;border-radius:var(--radius);background:#4A1C1C;box-shadow:0 0 0 1px var(--rim),0 14px 40px rgba(0,0,0,.5);pointer-events:auto}#phone .menu button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:58px;padding:6px 14px;border:0;border-radius:12px;background:none;box-shadow:none;color:var(--ink);font-size:18px;font-weight:600;text-align:left}#phone .menu .on{background:#6A3232}.menu small{display:block;font-size:15px;font-weight:400;color:var(--soft)}.menu .ic{width:24px;height:24px}
+.menu{position:absolute;right:0;top:100%;z-index:4;width:min(270px,100%);padding:6px;border-radius:var(--radius);background:#3B2D2C;box-shadow:0 0 0 1px var(--rim),0 14px 40px rgba(0,0,0,.5);pointer-events:auto}#phone .menu button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:58px;padding:6px 14px;border:0;border-radius:12px;background:none;box-shadow:none;color:var(--ink);font-size:18px;font-weight:600;text-align:left}#phone .menu .on{background:#544341}.menu small{display:block;font-size:15px;font-weight:400;color:var(--soft)}.menu .ic{width:24px;height:24px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:var(--radius);background:var(--fill)}.seg button{min-height:60px;border:0;border-radius:12px;background:none;box-shadow:none;font-size:19px;color:var(--soft)}.seg .on{background:var(--accent);color:var(--on-accent)}
 
 .ticks button{position:relative}.ticks .ic{position:absolute;top:7px;right:7px;width:22px;height:22px}
@@ -137,13 +137,13 @@ button.stage,.gal>button{background:none!important;border:0!important;box-shadow
 .pics{align-items:end}.pics>div{display:grid;gap:6px}.pics button[data-a=look]{padding:0;border:0;overflow:hidden;background:none;box-shadow:none}.pics img{display:block;width:auto;height:auto;max-width:100%;max-height:170px;border-radius:8px}.pics button[data-a=look]{justify-self:start;min-height:0;border-radius:8px}
 .gal{gap:12px;margin:0 calc(-1*var(--side));padding:0 var(--side) 6px;scroll-padding-inline:var(--side)}.gal>button{flex:0 0 calc(100% - 28px);height:290px;padding:0;transform:none!important}.gal>button:not(.stage){display:grid;place-items:center}.gal img{width:auto;height:auto;max-width:100%;max-height:290px;border-radius:8px}
 button.stage{display:flex;flex-direction:column;justify-content:center;width:100%}.gal .stage{padding-block:6px 14px}.gal canvas.big{touch-action:auto;cursor:pointer}.stage .cutkey{margin:0;font-size:18px}
-#sheet{position:fixed;inset:auto auto 0 0;max-width:none;max-height:85%;margin:0;padding:0;border:0;border-radius:16px 16px 0 0;background:var(--card);color:var(--ink);box-shadow:0 -1px 0 var(--rim);overflow:hidden;touch-action:none;animation:rise .22s ease-out}#sheet.out{transition:transform .18s ease-in}#sheet::backdrop{background:rgba(12,1,1,.66)}@keyframes rise{from{transform:translateY(100%)}}@media(prefers-reduced-motion:reduce){#sheet{animation:none}}
+#sheet{position:fixed;inset:auto auto 0 0;max-width:none;max-height:85%;margin:0;padding:0;border:0;border-radius:16px 16px 0 0;background:var(--card);color:var(--ink);box-shadow:0 -1px 0 var(--rim);overflow:hidden;touch-action:none;animation:rise .22s ease-out}#sheet.out{transition:transform .18s ease-in}#sheet::backdrop{background:rgba(8,5,5,.66)}@keyframes rise{from{transform:translateY(100%)}}@media(prefers-reduced-motion:reduce){#sheet{animation:none}}
 #sheet>div{padding:10px 0 max(12px,env(safe-area-inset-bottom))}#sheet>div::before{content:'';display:block;width:40px;height:5px;margin:0 auto 8px;border-radius:3px;background:rgba(224,237,228,.35)}#sheet ul{list-style:none;margin:0;padding:0}#sheet li+li{border-top:1px solid var(--hair);margin-left:68px}#sheet li+li button{margin-left:-68px;width:calc(100% + 68px)}
 #sheet li button{display:flex;align-items:center;gap:20px;width:100%;min-height:72px;padding:10px 24px;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;font:inherit;font-size:19px;font-weight:550;text-align:left}#sheet li button:active{background:var(--fill);transform:none}#sheet .ic{width:28px;height:28px;margin-right:-4px}#sheet small{display:block;margin-top:2px;font-size:15px;font-weight:400;color:var(--soft)}
 /* a row of My stock, pushed aside to show what can be done with it */
 .rows li.swiped{position:relative;overflow:hidden}.rows .piece{touch-action:pan-y}.swiped .piece{position:relative;z-index:1}.swiped .piece.back{transition:transform .2s ease-out}
 .acts{position:absolute;inset:0 0 0 auto;width:176px;display:grid;grid-template-columns:1fr 1fr}#phone .acts button{display:grid;place-content:center;justify-items:center;gap:4px;min-height:0;padding:0;border:0;border-radius:0;box-shadow:none;font-size:17px;font-weight:600;background:var(--fill);color:var(--ink)}#phone .acts #q-used{background:var(--accent);color:var(--on-accent)}.acts .ic{width:28px;height:28px}
-#full{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#160303;color:var(--ink);overflow:hidden}#full[open]{display:flex;flex-direction:column}#full::backdrop{background:#160303}
+#full{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#120C0C;color:var(--ink);overflow:hidden}#full[open]{display:flex;flex-direction:column}#full::backdrop{background:#120C0C}
 #full.draw,#full.draw::backdrop{background:var(--bg);color:var(--ink)}#full canvas.box{flex:1;min-height:0;height:auto;touch-action:none}
 .reel{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.reel::-webkit-scrollbar{display:none}.reel img{flex:0 0 100%;width:100%;height:100%;object-fit:contain;scroll-snap-align:start;scroll-snap-stop:always}
 #full .seg{flex:none;margin:0 var(--side) 6px}#full .dots{padding:12px}#full .dots i{background:var(--ink)}#shut{flex:none;min-height:64px;margin:8px var(--side) max(16px,env(safe-area-inset-bottom));background:var(--fill);color:var(--ink);border-color:transparent}
@@ -1020,6 +1020,6 @@ start();
 </script><script>if('serviceWorker'in navigator){const w=navigator.serviceWorker;let due=0;
 // a new version starts by itself: looked for whenever the app comes back into view, and never while someone is typing or looking at a photo full screen
 const swap=()=>{if(due&&!document.activeElement?.matches('input,textarea')&&!document.querySelector('dialog[open]'))location.reload()};
-w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-a0e7b01d'){due=1;swap()}});
+w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-35a9c805'){due=1;swap()}});
 w.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden){swap();r.update().catch(()=>{})}}))}
 navigator.storage?.persist?.()</script></body></html>
