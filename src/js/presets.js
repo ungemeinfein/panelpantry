@@ -1,3 +1,5 @@
+// What a fresh app starts with.
+
 // Starting presets: thicknesses (mm) and full sheets (cm) from the Holz Possling online price list.
 // They are copied into the saved state, where the user adds, renames and removes them.
 const startMaterials = () => [

@@ -1,3 +1,5 @@
+// Loads what was saved, converts older data, and keeps the phone's back button in step.
+
 try {
   setLook(localStorage.getItem(STORAGE_KEY + '-look') || '');
 } catch {
@@ -22,6 +24,7 @@ const start = async (d) => {
     state.stock.forEach((p) => learnPresets(p));
   }
   if (!state.r3) Object.assign(state, freshNavigation());
+  delete state.load; // earlier versions kept a backup in here that was never loaded
   state.sf ??= freshNavigation().sf;
   for (const o of [state.sf, state.find])
     for (const k of ['m', 't']) if (!Array.isArray(o[k])) o[k] = o[k] ? [o[k]] : []; // one choice each in earlier versions
@@ -64,6 +67,15 @@ function syncHistory() {
     ignorePops = 1;
     history.go(want - cur);
   }
+}
+// The menu and the full-screen view add a step of their own, so the back button closes them.
+function historyForOverlay() {
+  if (HOSTED) history.pushState({ d: (history.state?.d || 0) + 1, full: 1 }, '');
+}
+function historyAfterOverlay() {
+  if (!HOSTED || !history.state?.full) return;
+  ignorePops = 1;
+  history.back();
 }
 if (HOSTED)
   addEventListener('popstate', () => {

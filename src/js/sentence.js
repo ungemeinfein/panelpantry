@@ -1,6 +1,5 @@
 // While the phone's keyboard is open, only the field being typed in stays, at the top, with the buttons right under it.
 // The page sits in a frame and can't measure the keyboard, so nothing important may be further down.
-/* ---- one sentence instead of the questions ---- */
 // "a piece of 12 mil ply, roughly 2 by 1 metre" becomes the same answers the questions would give.
 // No server and no language model: numbers, units, roles (long, wide, thick), amounts and his own materials.
 // Whatever isn't mentioned stays open. Whatever is unclear stays open too, and is said so. Metric only.
@@ -179,8 +178,21 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
   }
   R.m = names.filter((n) => (yes.length ? yes.includes(n) && !no.includes(n) : no.length && !no.includes(n)));
   // words to numbers
-  const U = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 },
+  const U = {
+      __proto__: null,
+      zero: 0,
+      one: 1,
+      two: 2,
+      three: 3,
+      four: 4,
+      five: 5,
+      six: 6,
+      seven: 7,
+      eight: 8,
+      nine: 9,
+    },
     T = {
+      __proto__: null,
       ten: 10,
       eleven: 11,
       twelve: 12,
@@ -192,12 +204,24 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
       eighteen: 18,
       nineteen: 19,
     },
-    D = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+    D = {
+      __proto__: null,
+      twenty: 20,
+      thirty: 30,
+      forty: 40,
+      fourty: 40,
+      fifty: 50,
+      sixty: 60,
+      seventy: 70,
+      eighty: 80,
+      ninety: 90,
+    };
   const NOUN =
       /^(pieces?|pcs|pc|bits?|sheets?|boards?|panels?|shelf|shelves|shells|selves|doors?|sides?|strips?|parts?|lengths|off|offcuts?|backs?|tops?|drawers?|fronts?|squares|cuts|copies|planks?|slabs?|identical|matching|equal)$/,
     MANY =
       /^(pieces|pcs|bits|sheets|boards|panels|shelves|doors|sides|strips|parts|drawers|fronts|squares|planks|slabs|tops|backs)$/;
   const UN = {
+    __proto__: null,
     mm: 'mm',
     mil: 'mm',
     mils: 'mm',
@@ -556,7 +580,7 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
   const say1 = (i) => `${o[i].n}${o[i].u && o[i].u !== 'in' ? ' ' + o[i].u : ''}`,
     mmOf = (x) => (x.u ? cm(x.n, x.u) * 10 : x.n < 3 && x.n % 1 ? x.n * 10 : x.n),
     known = (n) => thickOf([]).includes(n);
-  const pair = (a, b, where) => {
+  const pair = (a, b) => {
     // two sizes in cm, or nothing when no reading makes sense for a sheet
     if (a.u && b.u) return [cm(a.n, a.u), cm(b.n, b.u)];
     if (a.u || b.u) {
@@ -859,10 +883,7 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
 };
 // one sentence, read with his own materials and sheet sizes
 const parseSearch = (x) => {
-  const all = [
-    ...state.mats.flatMap((m) => m.full),
-    ...state.stock.map((p) => [Math.max(p.l, p.w), Math.min(p.l, p.w)]),
-  ];
+  const all = [...state.mats.flatMap((m) => m.full), ...state.stock.map((p) => [longSide(p), shortSide(p)])];
   return readSentence(
     x,
     state.mats,

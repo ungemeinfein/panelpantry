@@ -1,3 +1,5 @@
+// Shows the current screen. Everything is drawn anew after each change; the stock is small enough for that.
+
 const UNDO_SCREENS = ['home', 'results', 'used', 'stock', 'presets', 'mat', 'piece'];
 function render() {
   if (shownScreen !== state.v) {

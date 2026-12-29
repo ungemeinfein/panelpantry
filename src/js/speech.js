@@ -50,7 +50,6 @@ const closeNote = () => {
   n.outerHTML = noteField(k, o[p], 'Note');
 };
 /* ---- end of sentence ---- */
-/* ---- speaking a note ---- */
 // The browser's own speech recognition. iPhone home screen apps don't get it, and it needs a connection on many phones:
 // then the field opens instead, because the microphone on the phone's keyboard does the same job.
 let noSpeech = navigator.standalone === true;

@@ -1,4 +1,6 @@
-/* ---- a piece in 3D ----
+// What wood looks like: surfaces and edges, painted by hand onto small canvases.
+
+/* A piece in 3D.
    WebGL draws the textured board, a normal canvas adds shadow, red cuts and sizes on top, so text stays sharp.
    All drawings share one WebGL canvas. Without WebGL the board gets plain colours instead. */
 const nameHas = (n, ...w) => w.some((x) => n.toLowerCase().includes(x));

@@ -1,5 +1,7 @@
+// What happens on a tap: a button with data-a="name" calls actions.name with its other data attributes.
+
 // after answering: on to the next question, or back to the check screen when fixing one answer
-// Fixing one answer: fix remembers the screen it started from, and on() returns there once the answer is given.
+// Fixing one answer: fix remembers the screen it started from, and answerGiven() returns there once the answer is given.
 const answerGiven = (o, v) => {
   let x = o.fix;
   if (!x) return go(v);
@@ -57,7 +59,7 @@ const actions = {
       state.find = blankSearch();
       go('f_mat');
     } else if (d.v === 'add') {
-      state.form = { id: 0, m: '', t: 0, l: '', w: '', q: 1, loc: '', photos: [] };
+      state.form = blankForm();
       go('a_mat');
     } else go('stock');
   },
@@ -152,13 +154,13 @@ const actions = {
     state.cut = +d.n || 0;
     go('piece');
   },
-  // several pieces are one job: after each sheet, go back to what is still needed
   // added straight from the list: back to the list, at the new piece
   addhere() {
     state.undo = null;
-    state.form = { id: 0, m: '', t: 0, l: '', w: '', q: 1, loc: '', photos: [], list: 1 };
+    state.form = { ...blankForm(), list: 1 };
     go('a_mat');
   },
+  // several pieces are one job: after each sheet, go back to what is still needed
   finish() {
     if (state.used?.list) {
       const t = state.used.top;
@@ -196,26 +198,26 @@ const actions = {
       render();
     }
     const d = $('sheet'),
-      n = state.stock.filter(isSample).reduce((a, p) => a + p.q, 0),
+      n = countPieces(state.stock.filter(isSample)),
       it = (v, i, t, small) =>
         `<li><button data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) =>
         `<li><button disabled class="soon">${icon(i)}<span>${t}<small>Coming soon</small></span></button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('files', 'down', 'Backup and export')}${n ? it('nosamples', 'stock', 'Remove sample stock', n === 1 ? '1 piece' : n + ' pieces') : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stock check')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('files', 'down', 'Backup and export')}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stock check')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
-    if (HOSTED) history.pushState({ d: (history.state?.d || 0) + 1, full: 1 }, '');
+    historyForOverlay();
   },
   shutsheet() {
     const d = $('sheet');
     if (!d.open || d.style.transform) return;
-    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return d.close();
+    if (reducedMotion()) return d.close();
     d.className = 'out';
     d.style.transform = 'translateY(100%)';
     setTimeout(() => d.close(), 180);
   },
-  // the step that opening the sheet added to the phone's history is used up by the next screen, or taken back by trail()
+  // the step that opening the sheet added to the phone's history is used up by the next screen, or taken back by syncHistory()
   looks() {
     const d = $('sheet'),
       now = document.documentElement.dataset.look || '';
@@ -246,12 +248,6 @@ const actions = {
     }
     render();
     $('sort')?.focus({ preventScroll: true });
-  },
-  put(d) {
-    const [o, k] = fieldAt(d.k);
-    o[k] = d.v;
-    state.err = '';
-    render();
   },
   bump(d) {
     const [o, k] = fieldAt(d.k);
@@ -337,7 +333,7 @@ const actions = {
       : `<div class="reel" tabindex="0">${a.map((x, i) => `<img src="${esc(x)}" data-a="nextpic" alt="Photo ${i + 1} of ${a.length}">`).join('')}</div>${a.length > 1 ? dotsHtml(a.length) : '<div class="dots"></div>'}${shut}`;
     f.showModal();
     $('shut').focus();
-    if (HOSTED) history.pushState({ d: (history.state?.d || 0) + 1, full: 1 }, '');
+    historyForOverlay();
     if (draw) {
       yaw = YAW;
       lean = 0;
@@ -497,7 +493,7 @@ const actions = {
     const l = toNumber(f.l),
       w = toNumber(f.w),
       p = {
-        id: f.id || Math.max(0, ...state.stock.map((s) => s.id)) + 1,
+        id: f.id || nextId(),
         m: f.m,
         t: toNumber(f.t),
         l: Math.max(l, w),
@@ -512,10 +508,9 @@ const actions = {
     if (f.left && state.used?.s) p.s = [p.note]; // what is left of a sample is a sample too
     rememberUndo(f.id ? 'Changes saved.' : `Saved: ${pieceName(p)}, ${sizeText(p)}, ${p.loc}.`);
     learnPresets(p, f.own === p.t);
-    if (!state.locs.includes(p.loc)) state.locs.push(p.loc); // removed or renamed back meanwhile
-
     if (f.rem && !hasFullSheet(materialByName(p.m), l, w)) materialByName(p.m).full.push([p.l, p.w]);
-    if (f.id) state.stock[state.stock.findIndex((s) => s.id === f.id)] = p;
+    const at = state.stock.findIndex((s) => s.id === f.id);
+    if (at >= 0) state.stock[at] = p;
     else state.stock.push(p);
     state.lastLoc = p.loc;
     if (f.left && state.used) {
@@ -546,7 +541,7 @@ const actions = {
   },
   left() {
     const p = state.used;
-    state.form = { id: 0, m: p.m, t: p.t, l: '', w: '', q: 1, loc: p.loc, photos: [], left: 1, max: p.l };
+    state.form = { ...blankForm(), m: p.m, t: p.t, loc: p.loc, left: 1, max: p.l };
     go('a_len');
   },
   // the two shortcuts behind a row of My stock; both come back to the list
@@ -626,29 +621,31 @@ const actions = {
           pics: state.pics,
         }),
       ],
-      `panel-pantry-${new Date().toISOString().slice(0, 10)}.json`,
+      fileName('json'),
       { type: 'application/json' },
     );
     if (await saveFile(f)) done();
   },
   csv() {
-    saveFile(new File([stockCsv()], `panel-pantry-${new Date().toISOString().slice(0, 10)}.csv`, { type: 'text/csv' }));
+    saveFile(new File([stockCsv()], fileName('csv'), { type: 'text/csv' }));
   },
-  doload() {
-    const d = state.load,
-      old = JSON.stringify(state);
+  async doload() {
+    const before = state,
+      d = pendingBackup;
     state = {
-      ...state,
+      ...before,
       ...freshNavigation(),
       ...d,
       picNo: Object.keys(d.pics).reduce((n, k) => Math.max(n, +k.slice(1) || 0), 0),
     };
     delete state.at;
-    delete state.load;
-    if (!save()) {
-      state = JSON.parse(old);
+    state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere
+    if (!save() || !(await savePhotos())) {
+      state = before;
+      save();
       return showError('No room for this backup in this browser.');
     }
+    pendingBackup = null;
     render();
   },
   mat(d) {
@@ -703,7 +700,7 @@ const actions = {
     state.err = '';
     if (d.k === 't' && state.stock.some((p) => p.m === m.n && p.t === +v))
       return showError(`You have ${v} mm in stock, so it stays.`);
-    const n = (k) => state.stock.filter((p) => p[k] === v).reduce((a, p) => a + p.q, 0);
+    const n = (k) => countPieces(state.stock.filter((p) => p[k] === v));
     if (d.k === 'mat' && n('m'))
       return showError(`You still have ${n('m') === 1 ? 'a piece' : n('m') + ' pieces'} of ${v}, so it stays.`);
     if (d.k === 'loc' && n('loc')) {

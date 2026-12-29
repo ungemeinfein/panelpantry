@@ -1,3 +1,5 @@
+// Typing on a phone: makes room for the phone's keyboard.
+
 const touchScreen = matchMedia('(pointer:coarse)'),
   TEXT_FIELDS = '#view input[type=text],#view textarea';
 let scrollBeforeTyping = null;

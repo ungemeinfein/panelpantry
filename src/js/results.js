@@ -1,3 +1,4 @@
+// What fits: whole pieces, several cuts from as few sheets as possible, and near misses.
 function resultsHtml() {
   // when any material will do, solid wood goes last, so a quick jig doesn't eat the oak
   const f = state.find,
@@ -8,8 +9,7 @@ function resultsHtml() {
     ul = (a) => `<ul class="list">${a.join('')}</ul>`;
   // once part of a job is cut, the rest has to come from the same material and thickness
   const lock = f.got && f.lock,
-    pool = state.stock.filter(suitsFilter(f)).filter((p) => !lock || (p.m === lock.m && p.t === lock.t)),
-    pcs = (k) => (k === 1 ? '1 piece' : k + ' pieces');
+    pool = state.stock.filter(suitsFilter(f)).filter((p) => !lock || (p.m === lock.m && p.t === lock.t));
   const ok = pool.filter((p) => slack(p, n) >= MARGIN).sort(asc),
     tight = pool.filter((p) => slack(p, n) < MARGIN && slack(p, n) >= -TIGHT).sort(asc);
   const close = () =>
@@ -39,7 +39,7 @@ function resultsHtml() {
         ? `<p class="where">${f.got} of ${f.q} done<i style="--p:${Math.min(100, (f.got / f.q) * 100)}%"></i></p>`
         : '') +
       `<h1>${!have ? `Nothing more in stock` : b.missing ? `You get ${have} of ${want}` : `${want === 1 ? 'The last one' : (f.got ? 'The other ' : 'All ') + want} from ${b.sheets === 1 ? 'one sheet' : b.sheets + ' sheets'}`}</h1>`;
-    if (b.missing) h += `<p class="hint"><strong>${pcs(b.missing)} missing</strong></p>`;
+    if (b.missing) h += `<p class="hint"><strong>${piecesText(b.missing)} missing</strong></p>`;
     h += ul(
       b.cuts.map((c) =>
         resultCard(
@@ -82,7 +82,7 @@ function resultsHtml() {
           .slice(0, 2)
       : [];
     // what is missing on each side; far too small is no help and stays away
-    const gap = (p) => [Math.max(0, n[0] - Math.max(p.l, p.w)), Math.max(0, (n[1] || 0) - Math.min(p.l, p.w))],
+    const gap = (p) => [Math.max(0, n[0] - longSide(p)), Math.max(0, (n[1] || 0) - shortSide(p))],
       says = (p) => {
         const [a, b] = gap(p);
         return [a && `${toNumber(a)} cm too short`, b && `${toNumber(b)} cm too narrow`].filter(Boolean).join(', ');
@@ -94,9 +94,8 @@ function resultsHtml() {
         })
         .sort((a, b) => slack(b, n) - slack(a, n))
         .slice(0, 2),
-      k = pool.reduce((a, p) => a + (p.q || 1), 0);
-    const miss = (p, t, c) =>
-      `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}" data-n="${c}"><span>${factsHtml(p, pieceName(p).replace(/ mm$/, '\u00a0mm'), 1)}<span class="tag">${t}</span></span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
+      k = countPieces(pool);
+    const miss = (p, tag, count) => stockRow(p, pieceName(p), { tag, count });
     h = `<div class="nofit">${SADWOOD}<h1>Nothing fits</h1><p>${!pool.length ? 'None of that in your stock' : k === 1 ? 'The only one you have is too small' : k === 2 ? 'Both you have are too small' : `All ${k} you have are too small`}</p></div>`;
     if (small.length || other.length)
       h += `<section class="misses"><h2>Close, but not a match</h2><ul class="rows">${small.map((p) => miss(p, says(p), 0)).join('')}${other.map((p) => miss(p, off1(p), n[1] ? 1 : 0)).join('')}</ul></section>`;

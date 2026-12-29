@@ -1,17 +1,19 @@
+// the drawing first, then the photos; a tap shows either full screen
 const galleryHtml = (a, draw) => {
   const d = `<button class="stage" data-a="look" data-v="-1" aria-label="Show the drawing full screen">${draw}</button>`;
   return a.length
     ? `<div><div class="swipe gal">${d}${a.map((x, i) => `<button data-a="look" data-v="${i}" aria-label="Show photo ${i + 1} of ${a.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${dotsHtml(a.length + 1)}</div>`
     : d;
 };
-/* ---- screens: h = content, b = right-hand button in the bottom bar ---- */
+// One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
   home() {
-    const tot = state.stock.reduce((a, p) => a + p.q, 0);
+    const tot = countPieces(state.stock);
     return {
       h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div>`,
     };
   },
+  // find a piece
   f_mat() {
     const a = materialsInStock(),
       f = state.find;
@@ -67,7 +69,7 @@ const screens = {
       c = state.cut;
     return {
       h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain along ${grainLength(p)} cm`) : ''}</p></div>
-${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${c === 1 ? '1 piece' : c + ' pieces'}, ${n[0]} × ${n[1]} cm</p>` : ''))}
+${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} cm</p>` : ''))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
       b: `<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`,
@@ -81,6 +83,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
       nobar: 1,
     };
   },
+  // add or edit a piece
   a_mat() {
     const f = state.form;
     return {
@@ -115,7 +118,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   },
   a_len() {
     const f = state.form;
-    return { h: `${formPills(2)}<h1>Specify length</h1>${sizeInput('form.l', f.l, f.max)}`, b: nextButton() };
+    return { h: `${formPills(2)}<h1>Specify length</h1>${sizeInput('form.l', f.l)}`, b: nextButton() };
   },
   a_wid() {
     const f = state.form;
@@ -128,7 +131,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
               [mmText(f.t), 'a_thick'],
               [toNumber(f.l) + ' cm long', 'a_len'],
             ]),
-      )}<div class="ask"><h1>Specify width</h1>${showsGrain(f.m) ? `<button class="pill" id="swap" data-a="swap" aria-pressed="${!!f.g}">${icon('swap')}Switch grain</button>` : ''}</div>${sizeInput('form.w', f.w, f.max)}`,
+      )}<div class="ask"><h1>Specify width</h1>${showsGrain(f.m) ? `<button class="pill" id="swap" data-a="swap" aria-pressed="${!!f.g}">${icon('swap')}Switch grain</button>` : ''}</div>${sizeInput('form.w', f.w)}`,
       b: nextButton(),
     };
   },
@@ -172,6 +175,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       h: `<div><h1>Keep the original note?</h1><p class="quote">${esc(state.used?.note || '')}</p></div><div class="big">${actionButton('keep', '1', 'Yes, keep it')}${actionButton('keep', '', 'No, leave it out')}</div>`,
     };
   },
+  // my stock and its filters
   stock() {
     const k = state.by,
       f = state.sf,
@@ -180,11 +184,11 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       cmp = (a, b) => (typeof a === 'string' ? a.localeCompare(b) : a - b),
       flat = k !== 'm' && k !== 'loc',
       g = flat ? [] : [...(k === 'm' ? materialNames() : state.locs)].sort((a, b) => dir * cmp(a, b)),
-      cnt = (a) => a.reduce((n, p) => n + p.q, 0),
-      all = state.stock.filter(suitsFilter(f)).filter((p) => Math.max(p.l, p.w) >= toNumber(f.l)),
+      row = (p) => stockRow(p, k === 'm' ? p.t + ' mm' : pieceName(p), { place: k !== 'loc' }),
+      all = state.stock.filter(suitsFilter(f)).filter((p) => longSide(p) >= toNumber(f.l)),
       any = f.m.length || f.t.length || toNumber(f.l);
     return {
-      h: `<div class="ask"><h1>${any ? `${cnt(all)} of ` : ''}${cnt(state.stock) === 1 ? '1 piece' : cnt(state.stock) + ' pieces'}</h1><button class="pill" id="addhere" data-a="addhere" aria-label="Add a piece">${icon('add')}Add</button></div><div class="field"><div class="col3 filters">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('slen', '', toNumber(f.l) ? `${toNumber(f.l)} cm or longer` : 'Length', toNumber(f.l) ? 'on' : '')}</div></div>
+      h: `<div class="ask"><h1>${any ? `${countPieces(all)} of ` : ''}${piecesText(countPieces(state.stock))}</h1><button class="pill" id="addhere" data-a="addhere" aria-label="Add a piece">${icon('add')}Add</button></div><div class="field"><div class="col3 filters">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('slen', '', toNumber(f.l) ? `${toNumber(f.l)} cm or longer` : 'Length', toNumber(f.l) ? 'on' : '')}</div></div>
 <div class="links sort${any || flat ? '' : ' alone'}">${any ? actionButton('sall', '', 'Show all', 'link') : ''}${
         state.stock.length > 1
           ? `<button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}" aria-label="Sorted by ${SORTS[k][0]}, ${SORTS[k][state.rev ? 3 : 2]}">Sort: ${SORTS[k][0]}${sortArrow()}</button>${
@@ -203,7 +207,7 @@ ${
   flat && all.length
     ? `<ul class="rows">${[...all]
         .sort((a, b) => dir * cmp(by(a), by(b)) || area(b) - area(a))
-        .map((p) => stockRow(p, null, '', 'size'))
+        .map(row)
         .join('')}</ul>`
     : g
         .map((x) => {
@@ -211,7 +215,7 @@ ${
             .filter((p) => p[k] === x)
             .sort((p, q) => (k === 'm' ? p.t - q.t || area(q) - area(p) : area(q) - area(p)));
           return a.length
-            ? `<section class="field"><h2>${esc(x)}</h2><ul class="rows">${a.map((p) => stockRow(p, null, '', 'size')).join('')}</ul></section>`
+            ? `<section class="field"><h2>${esc(x)}</h2><ul class="rows">${a.map(row).join('')}</ul></section>`
             : '';
         })
         .join('') || `<h2>${any ? 'No piece like that in stock.' : 'No stock yet.'}</h2>`
@@ -239,6 +243,7 @@ ${
       b: nextButton('Show pieces'),
     };
   },
+  // settings and backup
   presets() {
     return {
       h: `<h1>Materials and locations</h1><section class="field"><h2>Locations</h2><ul class="edit">${state.locs
@@ -256,17 +261,13 @@ ${
     };
   },
   load() {
-    const d = state.load,
-      n = (a) => {
-        const k = a.reduce((k, p) => k + p.q, 0);
-        return k === 1 ? '1 piece' : k + ' pieces';
-      };
+    const d = pendingBackup;
     return {
-      h: `<h1>Replace your stock?</h1><p>Now: ${n(state.stock)}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${n(d.stock)}.</p><p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
+      h: `<h1>Replace your stock?</h1><p>Now: ${piecesText(countPieces(state.stock))}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${piecesText(countPieces(d.stock))}.</p><p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
     };
   },
   moveto() {
-    const n = state.stock.filter((p) => p.loc === state.from).reduce((a, p) => a + p.q, 0);
+    const n = countPieces(state.stock.filter((p) => p.loc === state.from));
     return {
       h: `${answerPills('Removing ' + state.from)}<h1>Where ${n === 1 ? 'does its piece' : `do its ${n} pieces`} go?</h1><div class="col1">${state.locs
         .filter((l) => l !== state.from)
@@ -276,7 +277,6 @@ ${
   },
   mat() {
     const m = materialByName(state.mat),
-      n = state.stock.filter((p) => p.m === m.n).length,
       x = (k, v, t) =>
         `<button class="x" data-a="del" data-k="${k}" data-v="${v}" aria-label="Remove ${t}">${t} <span aria-hidden="true">✕</span></button>`,
       inp = (k, go, ph) =>
@@ -335,7 +335,7 @@ const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
   (state.v === 'used' && !state.used) ||
   (state.v.startsWith('a_') && !state.form) ||
-  (state.v === 'load' && !state.load) ||
+  (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
   (state.v === 'moveto' && !state.locs.includes(state.from)) ||
   !screens[state.v];

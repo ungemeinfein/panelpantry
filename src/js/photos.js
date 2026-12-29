@@ -1,3 +1,5 @@
+// Taking photos and making them small.
+
 const shrinkPhoto = (file) =>
   new Promise((ok, no) => {
     const url = URL.createObjectURL(file),

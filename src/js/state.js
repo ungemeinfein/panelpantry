@@ -1,3 +1,22 @@
+// Everything the app knows sits in one object, state, which is saved after every change.
+//
+//   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in cm, q how many,
+//            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
+//            s = still a sample piece
+//   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
+//   locs     places, lastLoc the one used last
+//   pics     photos as data URLs; kept in IndexedDB, everything else in localStorage
+//   v, hist  the screen on show and the ones before it
+//   find     the search: m, t, l, w, q as above, got = pieces already cut
+//   form     the piece being added or edited; used = the piece just used, while offcuts are added
+//   sf, by, rev  filters and sorting of My stock
+//   undo     what the undo bar brings back
+//   r2..r5   which one-time conversions of older data are done
+//
+// These short names are in saved data and backup files, so they have to stay.
+
+// the backup someone is about to load. Not part of state: with its photos it would not fit into localStorage
+let pendingBackup = null;
 let state,
   shownScreen = '',
   recogniser = null,
@@ -14,6 +33,8 @@ const freshState = () => ({
 });
 // m and t hold every material and thickness that will do; empty means it doesn't matter
 const blankSearch = () => ({ m: [], t: [], l: '', w: '', q: 1, got: 0 });
+// what the add and edit screens fill in; id 0 = not saved yet. Later also: g, note, left (an offcut), list (came from My stock), fix and old (one answer is being changed)
+const blankForm = () => ({ id: 0, m: '', t: 0, l: '', w: '', q: 1, loc: '', photos: [] });
 const freshNavigation = () => ({
   r3: 1,
   v: 'home',
@@ -97,7 +118,7 @@ const warnNoRoom = () => {
       '<p class="err" id="noroom" role="alert">This phone has no room left, so the last change is not saved. Remove some photos.</p>',
     );
 };
-// photos are kept once in S.pics; pieces hold their ids, so undo copies stay small
+// photos are kept once in state.pics; pieces hold their ids, so undo copies stay small
 const MAXPICS = 6,
   addPic = (d) => {
     const old = Object.keys(state.pics).find((k) => state.pics[k] === d);

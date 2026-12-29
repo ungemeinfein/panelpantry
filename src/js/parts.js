@@ -1,3 +1,5 @@
+// Pieces of screen that several screens share. Everything here returns HTML text, with esc() around whatever a person typed.
+
 const actionButton = (a, v, text, c = '') =>
   `<button id="b-${a}-${esc(v)}" class="${c}"${c === 'on' ? ' aria-pressed="true"' : ''} data-a="${a}" data-v="${esc(v)}">${text}</button>`;
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
@@ -6,21 +8,22 @@ const amountHtml = (p) => (p.q > 1 ? `<span class="amount" aria-label="${p.q} of
 const remarkHtml = (p) =>
   p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
 const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> cm</span>`;
-// the size leads, material or thickness follows, everything else is quieter
 // sorting the stock: label, usual direction (1 up, -1 down), its two names, and what is compared
 const SORTS = {
   m: ['Material', 1, 'A to Z', 'Z to A', (p) => p.m],
   loc: ['Location', 1, 'A to Z', 'Z to A', (p) => p.loc],
   t: ['Thickness', -1, 'Thickest first', 'Thinnest first', (p) => p.t],
-  l: ['Length', -1, 'Longest first', 'Shortest first', (p) => Math.max(p.l, p.w)],
+  l: ['Length', -1, 'Longest first', 'Shortest first', longSide],
   id: ['Recently added', -1, 'Newest first', 'Oldest first', (p) => p.id],
 };
 let sortMenuOpen = 0;
 const sortArrow = () => icon(SORTS[state.by][1] * (state.rev ? -1 : 1) > 0 ? 'up' : 'down');
+// the size leads, material or thickness follows, everything else is quieter
 const factsHtml = (p, mat, loc, n) =>
   `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || (n && p.q > 1) ? `<span class="facts">${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${remarkHtml(p)}`;
-const stockRow = (p, n, note, head) =>
-  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"><span>${factsHtml(p, head === 'size' ? (state.by === 'm' ? p.t + ' mm' : pieceName(p).replace(/ mm$/, '\u00a0mm')) : '', !(head === 'size' && state.by === 'loc'))}${note ? `<span class="tag">${note}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
+// one piece in a list; what = its second line, count = how many cuts were asked for
+const stockRow = (p, what, { place = true, tag = '', count } = {}) =>
+  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tag ? `<span class="tag">${tag}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
 // "Added 3 months ago, edited last week", only where the date is known
 const timeAgo = (t) => {
   const a = new Date(t),
@@ -57,7 +60,7 @@ const sinceHtml = (p) => {
 const similarHtml = (p) => {
   const a = similarPieces(p);
   return a.length
-    ? `<section class="alike"><h2>Similar pieces</h2><ul class="rows">${a.map((x) => `<li><button class="piece" id="p-${x.id}" data-a="open" data-v="${x.id}"><span>${factsHtml(x, pieceName(x).replace(/ mm$/, '\u00a0mm'), 1)}</span><span class="pic">${miniDrawing(x)}${amountHtml(x)}</span></button></li>`).join('')}</ul></section>`
+    ? `<section class="alike"><h2>Similar pieces</h2><ul class="rows">${a.map((x) => stockRow(x, pieceName(x))).join('')}</ul></section>`
     : '';
 };
 // one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
@@ -125,7 +128,6 @@ const tickButtons = (path, all, on, label, has = all) =>
     )
     .join('')}</div>`;
 const nextButton = (t = 'Next') => `<button class="main" id="next" data-a="next">${t}</button>`;
-// the drawing first, then the photos; a tap shows either full screen
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 const pieceCount = (v) => Math.min(200, Math.max(1, Math.round(toNumber(v))));

@@ -1,3 +1,5 @@
+// Taps, typing and keys, handed on to actions.
+
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]');
   if (sortMenuOpen && !e.target.closest('.menu,#sort,#head')) {

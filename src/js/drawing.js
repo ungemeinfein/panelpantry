@@ -84,8 +84,8 @@ function paintBox(cv) {
   cv.height = h * d;
   const g = cv.getContext('2d');
   g.scale(d, d);
-  const L = live ? p.l : Math.max(p.l, p.w),
-    W = live ? p.w : Math.min(p.l, p.w),
+  const L = live ? p.l : longSide(p),
+    W = live ? p.w : shortSide(p),
     D = Math.max(L, W) * 3.2,
     pad = mini ? [3, 3, 3, 3] : [34, 8, 66, cv.dataset.big || live ? 40 : 24]; // left, top, right, bottom: room for the sizes
   const turn = showsGrain(p.m) && !!p.g === L >= W; // grain runs across L
@@ -410,7 +410,7 @@ function paintDrawings(fresh) {
   document.querySelectorAll('canvas.box').forEach((c) => (c.dataset.big ? 0 : paintWhenSeen.observe(c)));
   const b = document.querySelector('canvas.box[data-big]');
   if (!b) return;
-  if (!fresh || matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  if (!fresh || reducedMotion()) {
     if (fresh) {
       yaw = YAW;
       lean = 0;
@@ -466,8 +466,7 @@ document.addEventListener('pointerdown', (e) => {
     removeEventListener('pointerup', up);
     removeEventListener('pointercancel', up);
     // let go while moving: it rolls on a little and slows down
-    if (m.type === 'pointercancel' || m.timeStamp - at > 60 || matchMedia('(prefers-reduced-motion:reduce)').matches)
-      return;
+    if (m.type === 'pointercancel' || m.timeStamp - at > 60 || reducedMotion()) return;
     let t0 = performance.now();
     const roll = (t) => {
       const dt = Math.min(40, Math.max(0, t - t0));

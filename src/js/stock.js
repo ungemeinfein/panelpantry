@@ -1,9 +1,17 @@
+// Questions about the stock and its presets.
+
 const allows = (a, x) => !a.length || a.includes(x),
   suitsFilter = (f) => (p) => allows(f.m, p.m) && allows(f.t, p.t);
 const pieceById = (id) => state.stock.find((p) => p.id === id);
 const materialNames = () => state.mats.map((m) => m.n),
   materialByName = (n) => state.mats.find((m) => m.n === n);
-const sizeText = (p) => `${Math.max(p.l, p.w)} × ${Math.min(p.l, p.w)} cm`,
+// saved pieces always have the longer side in l; sizes still being typed may not
+const longSide = (p) => Math.max(p.l, p.w),
+  shortSide = (p) => Math.min(p.l, p.w);
+// identical pieces share one entry, with their number in q
+const countPieces = (list) => list.reduce((n, p) => n + p.q, 0);
+const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
+const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} cm`,
   pieceName = (p) => `${p.m}, ${p.t} mm`;
 // Whatever is new on a saved piece becomes a preset; returns what was learned.
 // A typed thickness first stays with its piece only, as it may be a one-off, such as a board sanded thin. Typed a second time, it joins the list.
@@ -35,7 +43,7 @@ const neededSize = () => {
     b = toNumber(state.find.w);
   return [Math.max(a, b), Math.min(a, b)];
 };
-const slack = (p, [a, b]) => Math.min(Math.max(p.l, p.w) - a, b ? Math.min(p.l, p.w) - b : 1e9);
+const slack = (p, [a, b]) => Math.min(longSide(p) - a, b ? shortSide(p) - b : 1e9);
 const area = (p) => p.l * p.w;
 const materialsInStock = () => materialNames().filter((m) => state.stock.some((p) => p.m === m)),
   thicknessesInStock = (ms) => sortedUnique(state.stock.filter((p) => allows(ms, p.m)).map((p) => p.t)),
@@ -43,14 +51,12 @@ const materialsInStock = () => materialNames().filter((m) => state.stock.some((p
     sortedUnique([...state.mats.filter((m) => allows(ms, m.n)).flatMap((m) => m.t), ...thicknessesInStock(ms)]);
 // up to three pieces much like this one: thickness counts most, then size, then material; the same location only decides between equals
 const similarPieces = (p) => {
-  const L = (x) => Math.max(x.l, x.w),
-    W = (x) => Math.min(x.l, x.w),
-    off = (a, b) => Math.abs(a - b) / Math.max(a, b);
+  const off = (a, b) => Math.abs(a - b) / Math.max(a, b);
   return state.stock
     .filter((x) => x.id !== p.id)
     .map((x) => {
       const t = Math.abs(x.t - p.t),
-        d = Math.max(off(L(x), L(p)), off(W(x), W(p))),
+        d = Math.max(off(longSide(x), longSide(p)), off(shortSide(x), shortSide(p))),
         m = x.m === p.m ? 0 : 1,
         o = x.loc === p.loc ? 0 : 1;
       return { x, k: [t > 0.5 ? (t <= 3 ? 1 : 9) : 0, d <= 0.15 ? 0 : d <= 0.4 ? 1 : t <= 0.5 && !m ? 2 : 9, m, o, d] };

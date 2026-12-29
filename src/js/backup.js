@@ -1,3 +1,5 @@
+// Export as a table, and loading a backup.
+
 // The stock as a table. Semicolons, decimal commas and the mark at the start are what a German Excel expects.
 // Text that starts like a formula gets an apostrophe, so it stays text.
 function stockCsv() {
@@ -29,6 +31,7 @@ function stockCsv() {
     '\r\n'
   );
 }
+const fileName = (type) => `panel-pantry-${new Date().toISOString().slice(0, 10)}.${type}`;
 // a backup is somebody's file: keep only what the app knows, with the right types
 async function readBackup(file) {
   if (!file) return;
@@ -51,7 +54,7 @@ async function readBackup(file) {
           l: toNumber(p.l),
           w: toNumber(p.w),
           g: p.g ? 1 : 0,
-          q: Math.max(1, Math.round(toNumber(p.q))),
+          q: pieceCount(p.q),
           loc: str(p.loc),
           note: String(p.note || '').slice(0, 300),
           ...(toNumber(p.on) > 0 && { on: toNumber(p.on) }),
@@ -73,6 +76,6 @@ async function readBackup(file) {
   } catch {
     return showError('This file is not a backup of this app.');
   }
-  state.load = d;
+  pendingBackup = d;
   go('load');
 }

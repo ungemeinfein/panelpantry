@@ -1,3 +1,5 @@
+// Photos and the drawing: swiping, dots, full screen.
+
 const currentSlide = (w) => {
   if (w.scrollLeft >= w.scrollWidth - w.clientWidth - 4) return w.children.length - 1;
   const c = [...w.children],
@@ -18,10 +20,7 @@ document.addEventListener(
 );
 $('full').addEventListener('close', () => {
   $('full').innerHTML = '';
-  if (HOSTED && history.state?.full) {
-    ignorePops = 1;
-    history.back();
-  }
+  historyAfterOverlay();
   const b = document.querySelector('#view canvas.box[data-big]');
   if (b) {
     yaw = YAW;

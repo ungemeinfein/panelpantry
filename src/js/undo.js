@@ -1,3 +1,5 @@
+// The bar with Undo.
+
 // the undo bar leaves by itself, or with a swipe to either side or down
 const UNDO_MS = 8000;
 let undoTimer = 0,

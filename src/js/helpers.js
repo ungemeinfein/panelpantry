@@ -1,3 +1,4 @@
+// Small tools without any knowledge of the app.
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const escNoBreak = (s) => esc(s).replace(/-/g, '\u2011'); // no line break inside "3-ply"
@@ -8,3 +9,5 @@ const toNumber = (x) => {
 const unique = (a) => [...new Set(a)],
   sortedUnique = (a) => unique(a).sort((x, y) => x - y);
 const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"
+const piecesText = (n) => (n === 1 ? '1 piece' : n + ' pieces');
+const reducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;

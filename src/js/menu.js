@@ -1,10 +1,9 @@
+// The menu that slides up from the bottom.
+
 const sheet = $('sheet');
 sheet.addEventListener('close', () => {
   sheet.innerHTML = sheet.className = sheet.style.cssText = '';
-  if (HOSTED && history.state?.full) {
-    ignorePops = 1;
-    history.back();
-  }
+  historyAfterOverlay();
 });
 sheet.addEventListener('click', (e) => {
   if (e.target === sheet) actions.shutsheet();
