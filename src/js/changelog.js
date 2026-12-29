@@ -5,6 +5,11 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.18.2',
+    '30 Dec 2026, 00:41',
+    ['Menu: “Share with your workshop” is now “Sync between devices”, with a new icon. It is still marked Soon.'],
+  ],
+  [
     '0.18.1',
     '30 Dec 2026, 00:40',
     [
