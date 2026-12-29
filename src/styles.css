@@ -4,13 +4,13 @@
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-title: var(--font);
   --title-weight: 600;
-  /* brand colours: maroon #2A0606 and mint #E0EDE4. The background is a charcoal with a hint of the maroon; the full maroon stays on the mint buttons. One background from the home screen through every flow */
-  --bg: #211716;
-  --card: #2e2221; /* what can be tapped, and lists */
-  --fill: #443534; /* quieter buttons */
-  --line: #a89a97; /* focus, small marks */
-  --hair: #423332; /* thin lines inside a card */
-  --rim: #524b48; /* outlines are solid: a see-through one shines where it crosses something */
+  /* brand colours: maroon #2A0606 and mint #E0EDE4. The background is a softened maroon; the full maroon stays on the mint buttons. One background from the home screen through every flow */
+  --bg: #271413;
+  --card: #352120; /* what can be tapped, and lists */
+  --fill: #4c3432; /* quieter buttons */
+  --line: #b39a97; /* focus, small marks */
+  --hair: #4a3331; /* thin lines inside a card */
+  --rim: #574a47; /* outlines are solid: a see-through one shines where it crosses something */
   --lift: none;
   --ink: #e0ede4;
   --soft: #d3c1bd;
@@ -21,9 +21,9 @@
   --warn: #f4b93a; /* careful: something is missing or tight. Red is for cuts only */
   --on-warn: #2a1a00;
   --warn-ink: #f4b93a; /* the same amber as text on the background */
-  --desk: #161010;
-  --pop: #3b2d2c;
-  --pop-on: #544341; /* the sort menu, which lies on top of cards */
+  --desk: #1b0d0c;
+  --pop: #432c2a;
+  --pop-on: #5c4340; /* the sort menu, which lies on top of cards */
   --tag: #6a1519;
   --on-tag: #ffd0cb;
   --mark: #ff5348;
@@ -39,17 +39,17 @@
   --text: 20px; /* everything reads at arm's length */
   --tap: 76px;
 } /* smallest height of a main button */
-/* other colour schemes, to be chosen in the menu; charcoal above is the standard one */
-[data-look='soft'] {
-  --rim: #574a47;
-  --bg: #271413;
-  --card: #352120;
-  --fill: #4c3432;
-  --hair: #4a3331;
-  --line: #b39a97;
-  --desk: #1b0d0c;
-  --pop: #432c2a;
-  --pop-on: #5c4340;
+/* other colour schemes, to be chosen in the menu; softened maroon above is the standard one (the manifest and the icons have its background too) */
+[data-look='charcoal'] {
+  --rim: #524b48;
+  --bg: #211716;
+  --card: #2e2221;
+  --fill: #443534;
+  --hair: #423332;
+  --line: #a89a97;
+  --desk: #161010;
+  --pop: #3b2d2c;
+  --pop-on: #544341;
 }
 [data-look='mahogany'] {
   --rim: #635754;

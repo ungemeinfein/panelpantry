@@ -223,8 +223,8 @@ const actions = {
   looks() {
     const d = $('sheet'),
       now = document.documentElement.dataset.look || '';
-    d.innerHTML = `<div><h2 class="vh">Colour scheme</h2><ul class="looks">${LOOKS.map(([k, t, c]) => `<li><button data-a="setlook" data-v="${k}" id="l-${k || 'charcoal'}" aria-pressed="${k === now}"><i style="background:${c}"></i><span>${t}</span>${k === now ? icon('tick') : ''}</button></li>`).join('')}</ul><button class="vh" data-a="shutsheet">Close</button></div>`;
-    $('l-' + (now || 'charcoal')).focus({ preventScroll: true });
+    d.innerHTML = `<div><h2 class="vh">Colour scheme</h2><ul class="looks">${LOOKS.map(([k, t, c]) => `<li><button data-a="setlook" data-v="${k}" id="l-${k || 'standard'}" aria-pressed="${k === now}"><i style="background:${c}"></i><span>${t}</span>${k === now ? icon('tick') : ''}</button></li>`).join('')}</ul><button class="vh" data-a="shutsheet">Close</button></div>`;
+    $('l-' + (now || 'standard')).focus({ preventScroll: true });
   },
   pickopt(d) {
     if (d.v === 'looks') return actions.looks();
