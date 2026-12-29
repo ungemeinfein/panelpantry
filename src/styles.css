@@ -1817,12 +1817,14 @@ button.stage {
   right: 20px;
   background: #ff5348; /* on the dark photo in every colour scheme */
 }
+/* the entry keeps its plain background, because the lines between entries are narrower than that */
 #sheet li .due {
-  background: var(--fill);
+  position: relative;
 }
 #sheet li .due::after {
-  flex: none;
-  margin-left: auto;
+  position: absolute;
+  left: 42px; /* the top right corner of the icon */
+  top: calc(50% - 18px);
 }
 #sheet li .due small {
   color: var(--ink);

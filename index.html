@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TmKhLEyiJVvrtBJG7LdOghatMRZL8tDZ63Nec6ycMZ0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Y0X8PaDElSkTq7jL8UH5+aDMkbmgjkEecOgFdhjpWBc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1834,12 +1834,14 @@ button.stage {
   right: 20px;
   background: #ff5348; /* on the dark photo in every colour scheme */
 }
+/* the entry keeps its plain background, because the lines between entries are narrower than that */
 #sheet li .due {
-  background: var(--fill);
+  position: relative;
 }
 #sheet li .due::after {
-  flex: none;
-  margin-left: auto;
+  position: absolute;
+  left: 42px; /* the top right corner of the icon */
+  top: calc(50% - 18px);
 }
 #sheet li .due small {
   color: var(--ink);
@@ -7498,7 +7500,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-e115a880') {
+    if (all.length && all.at(-1) !== 'sheet-stock-399d6971') {
       due = true;
       swap();
     }
