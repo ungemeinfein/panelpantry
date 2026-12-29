@@ -328,13 +328,13 @@ test('the grain direction is also said in words', () =>
     await set('90');
     await page.tap('#next');
     await set('6');
-    assert.match(await swap.innerText(), /Grain along length, 90 cm/);
+    assert.match(await swap.innerText(), /Grain along the 90 cm side/);
     await swap.tap();
-    assert.match(await swap.innerText(), /Grain along width, 6 cm/);
+    assert.match(await swap.innerText(), /Grain along the 6 cm side/);
     await set('7');
-    assert.match(await swap.innerText(), /Grain along width, 7 cm/, 'follows the size');
+    assert.match(await swap.innerText(), /Grain along the 7 cm side/, 'follows the size');
     await set('90');
-    assert.match(await swap.innerText(), /along width, 90 cm/, 'also clear when both sides are the same');
+    assert.match(await swap.innerText(), /Grain along the width/, 'also clear when both sides are the same');
   }));
 
 test('my stock filters by size: length, width or both', () =>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KUYcHA9KjNyevzlZgZ/hECZ+cqC88kOHrTsj85dbtsQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zhGgLc+bwj+MYPSBo8T+bdrz/PYQwlFPQTRMg46sUcc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -618,7 +618,27 @@ textarea:focus-visible {
   justify-self: start;
   margin-block: -4px;
 }
-.pill .ic {
+.along .ic,
+.check .along .ic {
+  width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  color: inherit;
+  fill: currentColor;
+  vertical-align: -4px;
+  transform: rotate(-22deg);
+}
+.across .ic,
+.check .across .ic {
+  transform: rotate(52deg);
+}
+@media (max-width: 345px) {
+  #swap {
+    padding-inline: 10px 12px;
+    font-size: 16px;
+  }
+}
+.pill > .ic {
   width: 24px;
   height: 24px;
 }
@@ -3660,6 +3680,7 @@ const ICONS = {
     home: 'M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z',
     edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
     swap: 'M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z',
+    along: 'M7 7.5 2.5 12 7 16.5v-3.4h10v3.4l4.5-4.5L17 7.5v3.4H7z',
     grain: 'M3 6.5h18v1.8H3zM3 11.1h12v1.8H3zM17 11.1h4v1.8h-4zM3 15.7h7v1.8H3zM12 15.7h9v1.8h-9z',
     back: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
     more: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
@@ -3714,9 +3735,14 @@ const grainLength = (p) => {
     b = toNumber(p.w);
   return p.g ? Math.min(a, b) : Math.max(a, b);
 };
-// in words, for thin strips and small pieces where the drawing doesn't show it; naming the side helps when both are equally long
+// in words, for thin strips and small pieces where the drawing doesn't show it. Always the real size of the side;
+// on an exact square both are the same, so there it is the side entered first (length) or second (width)
+const isSquare = (p) => toNumber(p.l) === toNumber(p.w);
 const grainSide = (p) =>
-  `along ${!!p.g === toNumber(p.l) >= toNumber(p.w) ? 'width' : 'length'}, ${toNumber(grainLength(p))} cm`;
+  isSquare(p) ? `along the ${p.g ? 'width' : 'length'}` : `along the ${toNumber(grainLength(p))} cm side`;
+// the same with a small arrow for squares, sloping like that side in the drawing
+const grainHtml = (p) =>
+  grainSide(p) + (isSquare(p) ? `<span class="along${p.g ? ' across' : ''}">${icon('along')}</span>` : '');
 /* Species: colour, then how the grain is drawn.
    ring: distance between growth rings, late: how dark the late wood is, sharp: how suddenly a ring ends,
    pore: short dark pores (oak, ash, walnut), fleck: tiny flecks (beech), cloud: slow changes of colour, knot: knots per board */
@@ -4605,7 +4631,7 @@ const drawingHtml = (p, n, count, big) =>
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');
   if (c && !c.closest('.hid')) paintBox(c);
-  if ($('grainside')) $('grainside').textContent = grainSide(state.form);
+  if ($('grainside')) $('grainside').innerHTML = grainHtml(state.form);
 };
 const miniDrawing = (p) => `<canvas class="box mini" data-mini="1" data-p="${p.id}" aria-hidden="true"></canvas>`;
 // Paints the surfaces of everything in stock ahead of time, one per pause, so no list has to wait for them
@@ -5570,7 +5596,7 @@ const screens = {
       n = neededSize(),
       c = state.cut;
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainSide(p)}`) : ''}</p></div>
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p></div>
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} cm</p>${sawNote(p, n, c)}` : ''))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
@@ -5643,7 +5669,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
               [mmText(f.t), 'a_thick'],
               [toNumber(f.l) + ' cm long', 'a_len'],
             ]),
-      )}<h1>Specify width</h1>${showsGrain(f.m) ? `<button class="pill" id="swap" data-a="swap">${icon('swap')}<span><span class="vh">Switch, now: </span>Grain <span id="grainside">${grainSide(f)}</span></span></button>` : ''}${sizeInput('form.w', f.w)}`,
+      )}<h1>Specify width</h1>${showsGrain(f.m) ? `<button class="pill" id="swap" data-a="swap">${icon('swap')}<span><span class="vh">Switch, now: </span>Grain <span id="grainside">${grainHtml(f)}</span></span></button>` : ''}${sizeInput('form.w', f.w)}`,
       b: nextButton(),
     };
   },
@@ -5661,11 +5687,11 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
       m = materialByName(f.m),
       L = toNumber(f.l),
       W = toNumber(f.w),
-      grain = grainSide({ l: Math.max(L, W), w: Math.min(L, W), g: f.g }), // the longer side is the length, as on the saved piece
+      grain = { l: L, w: W, g: f.g },
       r = (v, k, t) =>
         `<button id="r-${v}" data-a="fix" data-v="${v}" aria-label="Change ${k}: ${esc(t)}"><small>${k}</small><span>${esc(t)}</span>${icon('more')}</button>`;
     return {
-      h: `<h1>${f.id ? 'Edit piece' : 'Check and save'}</h1><div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain ${grain}. Switch"><small>Grain</small><span>${grain.replace('a', 'A')}</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}</div>
+      h: `<h1>${f.id ? 'Edit piece' : 'Check and save'}</h1><div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain ${grainSide(grain)}. Switch"><small>Grain</small><span>${grainHtml(grain).replace('a', 'A')}</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}</div>
 <h2>Quantity</h2>${countInput('form.q', f.q, 'typed')}
 ${
   photosOf(f).length
@@ -7552,7 +7578,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-befc69ee') {
+    if (all.length && all.at(-1) !== 'sheet-stock-ba14e06d') {
       due = true;
       swap();
     }

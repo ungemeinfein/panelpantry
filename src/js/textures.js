@@ -29,9 +29,14 @@ const grainLength = (p) => {
     b = toNumber(p.w);
   return p.g ? Math.min(a, b) : Math.max(a, b);
 };
-// in words, for thin strips and small pieces where the drawing doesn't show it; naming the side helps when both are equally long
+// in words, for thin strips and small pieces where the drawing doesn't show it. Always the real size of the side;
+// on an exact square both are the same, so there it is the side entered first (length) or second (width)
+const isSquare = (p) => toNumber(p.l) === toNumber(p.w);
 const grainSide = (p) =>
-  `along ${!!p.g === toNumber(p.l) >= toNumber(p.w) ? 'width' : 'length'}, ${toNumber(grainLength(p))} cm`;
+  isSquare(p) ? `along the ${p.g ? 'width' : 'length'}` : `along the ${toNumber(grainLength(p))} cm side`;
+// the same with a small arrow for squares, sloping like that side in the drawing
+const grainHtml = (p) =>
+  grainSide(p) + (isSquare(p) ? `<span class="along${p.g ? ' across' : ''}">${icon('along')}</span>` : '');
 /* Species: colour, then how the grain is drawn.
    ring: distance between growth rings, late: how dark the late wood is, sharp: how suddenly a ring ends,
    pore: short dark pores (oak, ash, walnut), fleck: tiny flecks (beech), cloud: slow changes of colour, knot: knots per board */

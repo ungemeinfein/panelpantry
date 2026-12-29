@@ -601,7 +601,27 @@ textarea:focus-visible {
   justify-self: start;
   margin-block: -4px;
 }
-.pill .ic {
+.along .ic,
+.check .along .ic {
+  width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  color: inherit;
+  fill: currentColor;
+  vertical-align: -4px;
+  transform: rotate(-22deg);
+}
+.across .ic,
+.check .across .ic {
+  transform: rotate(52deg);
+}
+@media (max-width: 345px) {
+  #swap {
+    padding-inline: 10px 12px;
+    font-size: 16px;
+  }
+}
+.pill > .ic {
   width: 24px;
   height: 24px;
 }
