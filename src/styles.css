@@ -425,7 +425,7 @@ textarea:focus-visible {
   max-width: 210px;
   margin: auto;
 }
-/* the workshop photo behind the logo: src/home-workshop.jpg, built into the page. It runs up under the status bar and has faded into the background a little below the top edge of the first button */
+/* the workshop photo behind the logo: src/home-workshop.jpg, built into the page. It runs up under the status bar and fades into the background beside the first button, gone at about half the screen */
 .athome {
   isolation: isolate;
   --top-fade: 60px; /* out of the phone's status bar, which has the colour of the background */
@@ -442,9 +442,9 @@ textarea:focus-visible {
   position: absolute;
   z-index: -1;
   inset: 0 0 auto;
-  height: calc(max(34%, 100% - 520px) + 64px);
+  height: 58%;
   background:
-    linear-gradient(transparent calc(100% - 125px), var(--bg) calc(100% - 8px)),
+    linear-gradient(transparent 52%, color-mix(in srgb, var(--bg) 60%, transparent) 76%, var(--bg) 97%),
     linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 45%, transparent) 40%, transparent) 0 0 / 100%
       var(--top-fade) no-repeat,
     radial-gradient(62% 26% at 50% 36%, rgba(20, 10, 9, 0.5), transparent),

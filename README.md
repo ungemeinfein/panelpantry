@@ -13,7 +13,7 @@ Live: https://ungemeinfein.github.io/panelpantry/
 
 `npx prettier --write src tests build.mjs` keeps the formatting the same.
 
-The photos behind the logo are `src/home-workshop.jpg` (the standard one) and `src/home.jpg` (a placeholder from Unsplash); the menu entry "Home photo" switches between them, see `HOME_PHOTOS` in `look.js`. To swap one, save another under that name and build: roughly square, about 840 px wide, around 100 KB, already dark, calm in the middle, and without location or camera data. The page darkens it a little more and fades it out by itself.
+The photos behind the logo are `src/home-workshop.jpg` (the standard one) and `src/home.jpg` (a placeholder from Unsplash); the menu entry "Home photo" switches between them, see `HOME_PHOTOS` in `look.js`. To swap one, save another under that name and build: a little higher than wide, about 860 px wide, around 100 KB, already dark, calm in the middle, and without location or camera data. The page darkens it a little more and fades it out by itself.
 
 ## Where things are
 
