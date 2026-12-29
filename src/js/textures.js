@@ -29,6 +29,9 @@ const grainLength = (p) => {
     b = toNumber(p.w);
   return p.g ? Math.min(a, b) : Math.max(a, b);
 };
+// in words, for thin strips and small pieces where the drawing doesn't show it; naming the side helps when both are equally long
+const grainSide = (p) =>
+  `along ${!!p.g === toNumber(p.l) >= toNumber(p.w) ? 'width' : 'length'}, ${toNumber(grainLength(p))} cm`;
 /* Species: colour, then how the grain is drawn.
    ring: distance between growth rings, late: how dark the late wood is, sharp: how suddenly a ring ends,
    pore: short dark pores (oak, ash, walnut), fleck: tiny flecks (beech), cloud: slow changes of colour, knot: knots per board */

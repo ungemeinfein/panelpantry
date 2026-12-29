@@ -576,6 +576,7 @@ const drawingHtml = (p, n, count, big) =>
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');
   if (c && !c.closest('.hid')) paintBox(c);
+  if ($('grainside')) $('grainside').textContent = grainSide(state.form);
 };
 const miniDrawing = (p) => `<canvas class="box mini" data-mini="1" data-p="${p.id}" aria-hidden="true"></canvas>`;
 // Paints the surfaces of everything in stock ahead of time, one per pause, so no list has to wait for them

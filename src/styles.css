@@ -565,12 +565,6 @@ textarea:focus-visible {
     grid-template-columns: 1fr 1fr;
   }
 }
-.ask {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
 .soonshape {
   justify-self: center;
   display: flex;
@@ -602,6 +596,10 @@ textarea:focus-visible {
   font-size: 17px;
   border-radius: 99px;
   margin-block: -8px;
+}
+#swap {
+  justify-self: start;
+  margin-block: -4px;
 }
 .pill .ic {
   width: 24px;

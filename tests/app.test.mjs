@@ -314,6 +314,29 @@ test('the ruler settles on a full centimetre, a typed half centimetre stays', ()
     assert.equal(await at(), 625);
   }));
 
+test('the grain direction is also said in words', () =>
+  phone(async (page) => {
+    const swap = page.locator('#swap'),
+      set = async (number) => {
+        await page.fill('.num input', number);
+        await page.locator('.num input').blur();
+      };
+    await page.tap('#b-start-add');
+    await page.tap('[id="b-am-Birch ply"]');
+    await page.locator('[data-a=at]').first().tap();
+    await page.tap('#b-cut-');
+    await set('90');
+    await page.tap('#next');
+    await set('6');
+    assert.match(await swap.innerText(), /Grain along length, 90 cm/);
+    await swap.tap();
+    assert.match(await swap.innerText(), /Grain along width, 6 cm/);
+    await set('7');
+    assert.match(await swap.innerText(), /Grain along width, 7 cm/, 'follows the size');
+    await set('90');
+    assert.match(await swap.innerText(), /along width, 90 cm/, 'also clear when both sides are the same');
+  }));
+
 test('my stock filters by size: length, width or both', () =>
   phone(async (page) => {
     const chip = page.locator('#b-ssize-'),

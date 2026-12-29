@@ -70,7 +70,7 @@ const screens = {
       n = neededSize(),
       c = state.cut;
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain along ${grainLength(p)} cm`) : ''}</p></div>
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainSide(p)}`) : ''}</p></div>
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} cm</p>${sawNote(p, n, c)}` : ''))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
@@ -143,7 +143,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
               [mmText(f.t), 'a_thick'],
               [toNumber(f.l) + ' cm long', 'a_len'],
             ]),
-      )}<div class="ask"><h1>Specify width</h1>${showsGrain(f.m) ? `<button class="pill" id="swap" data-a="swap" aria-pressed="${!!f.g}">${icon('swap')}Switch grain</button>` : ''}</div>${sizeInput('form.w', f.w)}`,
+      )}<h1>Specify width</h1>${showsGrain(f.m) ? `<button class="pill" id="swap" data-a="swap">${icon('swap')}<span><span class="vh">Switch, now: </span>Grain <span id="grainside">${grainSide(f)}</span></span></button>` : ''}${sizeInput('form.w', f.w)}`,
       b: nextButton(),
     };
   },
@@ -161,10 +161,11 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
       m = materialByName(f.m),
       L = toNumber(f.l),
       W = toNumber(f.w),
+      grain = grainSide({ l: Math.max(L, W), w: Math.min(L, W), g: f.g }), // the longer side is the length, as on the saved piece
       r = (v, k, t) =>
         `<button id="r-${v}" data-a="fix" data-v="${v}" aria-label="Change ${k}: ${esc(t)}"><small>${k}</small><span>${esc(t)}</span>${icon('more')}</button>`;
     return {
-      h: `<h1>${f.id ? 'Edit piece' : 'Check and save'}</h1><div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain along ${grainLength(f)} cm. Switch"><small>Grain</small><span>Along ${grainLength(f)} cm</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}</div>
+      h: `<h1>${f.id ? 'Edit piece' : 'Check and save'}</h1><div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain ${grain}. Switch"><small>Grain</small><span>${grain.replace('a', 'A')}</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}</div>
 <h2>Quantity</h2>${countInput('form.q', f.q, 'typed')}
 ${
   photosOf(f).length
