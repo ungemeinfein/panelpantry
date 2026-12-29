@@ -17,17 +17,17 @@ The photo behind the logo is `src/home-workshop.jpg`. To swap it, save another u
 
 ## Where things are
 
-| Files in `src/js`                                                                                                                | What they do                                                                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `state.js`                                                                                                                       | All data in one object, how it is saved, and what every short field name means. **Start here.**                                         |
-| `stock.js`, `numbers.js`, `cutting.js`, `projects.js`, `sentence.js`                                                             | The rules: what fits, how many cuts a sheet gives, what a spoken sentence means. No screen involved, covered by `tests/rules.test.mjs`. |
-| `screens.js`, `project-screens.js`, `results.js`, `parts.js`, `ruler.js`, `icons.js`                                             | What is on each screen, as HTML text                                                                                                    |
-| `actions.js`, `project-actions.js`                                                                                               | What a tap does: `data-a="use"` on a button calls `actions.use`                                                                         |
-| `render.js`, `undo.js`, `events.js`, `start.js`, `resume.js`                                                                     | Drawing the current screen, the undo bar, listeners, start-up and conversion of old data, what shows when the app is opened again       |
-| `drawing.js`, `textures.js`                                                                                                      | The 3D piece                                                                                                                            |
-| `keyboard.js`, `speech.js`, `haptics.js`, `hold.js`, `swipe.js`, `stretch.js`, `menu.js`, `gallery.js`, `photos.js`, `backup.js` | One phone feature each                                                                                                                  |
-| `changelog.js`                                                                                                                   | The version number and what changed in each                                                                                             |
-| `platform.js`, `update.js`                                                                                                       | What depends on where the app runs                                                                                                      |
+| Files in `src/js`                                                                                                                               | What they do                                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `state.js`                                                                                                                                      | All data in one object, how it is saved, and what every short field name means. **Start here.**                                         |
+| `stock.js`, `numbers.js`, `cutting.js`, `projects.js`, `sentence.js`                                                                            | The rules: what fits, how many cuts a sheet gives, what a spoken sentence means. No screen involved, covered by `tests/rules.test.mjs`. |
+| `screens.js`, `project-screens.js`, `results.js`, `parts.js`, `ruler.js`, `icons.js`                                                            | What is on each screen, as HTML text                                                                                                    |
+| `actions.js`, `project-actions.js`                                                                                                              | What a tap does: `data-a="use"` on a button calls `actions.use`                                                                         |
+| `render.js`, `undo.js`, `events.js`, `start.js`, `resume.js`                                                                                    | Drawing the current screen, the undo bar, listeners, start-up and conversion of old data, what shows when the app is opened again       |
+| `drawing.js`, `textures.js`                                                                                                                     | The 3D piece                                                                                                                            |
+| `keyboard.js`, `speech.js`, `haptics.js`, `hold.js`, `swipe.js`, `stretch.js`, `menu.js`, `gallery.js`, `photos.js`, `receipts.js`, `backup.js` | One phone feature each                                                                                                                  |
+| `changelog.js`                                                                                                                                  | The version number and what changed in each                                                                                             |
+| `platform.js`, `update.js`                                                                                                                      | What depends on where the app runs                                                                                                      |
 
 `build.mjs` lists the files in the order they run. They share one scope, so a name may exist only once.
 
@@ -43,6 +43,8 @@ A tap goes this way: `events.js` finds the button's `data-a`, the action changes
 - **Every update raises the version** with an entry on top of `changelog.js`, in the same commit: the last part for a small change, the middle one for a new feature. One line per change, small ones too, saying where to look and what should happen.
 - **Big and simple.** Main buttons are at least 76 px high, and each screen asks one question.
 - Other apps share this address. Storage and cache names keep their own prefix, and only those are touched.
+
+- **Receipts have a database of their own** (`receipts.js`) and are read one at a time: there will be hundreds, while the photos of pieces are all in memory. No real receipts in this repository, its files or its tests.
 
 ## Oddities that are there on purpose
 

@@ -13,6 +13,7 @@
 //   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
 //            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets,
 //            work = the project he is working on (0 = none): Reserve in Find goes straight to it
+//   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
@@ -37,6 +38,7 @@ const freshState = () => ({
   mats: startMaterials(),
   projects: [],
   work: 0,
+  receipts: [],
   ...(HOSTED
     ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
     : { locs: startLocations(), lastLoc: 'Rack 2' }),

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S8Iq7FRVfnKrWm5ZlCZN1NGHdGC59Mo5qiK7JgyDSUY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-11JqmW/nkggNK8zR/2ovdJfnoG1gQyOLXiK5txMYYzM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2580,6 +2580,105 @@ input[type='date'] {
     border-radius: 28px;
   }
 }
+/* receipts: each keeps its own shape, like every photo */
+.receipts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px var(--gap);
+  align-items: end;
+}
+.receipts button {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+.receipts img,
+.paper img {
+  display: block;
+  max-width: 100%;
+  border-radius: 8px;
+}
+.receipts img {
+  max-height: 240px;
+}
+.receipts small {
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.pdf {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 150px;
+  padding: 16px;
+  border: 1px solid var(--rim);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 16px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.pdf .ic {
+  width: 32px;
+  height: 32px;
+}
+.name {
+  overflow-wrap: anywhere;
+}
+#view > button.paper {
+  justify-self: start;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#bar label.link {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+#bar .pick.main {
+  background: var(--accent);
+  justify-content: center;
+  padding-inline: 12px;
+}
+.link input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.sheetview {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: 100% / 100%;
+  overflow: auto;
+}
+.sheetview:has(img[style*='width']) {
+  grid-template: auto / auto;
+}
+.sheetview img {
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+.sheetview img[style*='width'] {
+  max-width: none;
+  max-height: none;
+}
 </style>
   </head>
   <body>
@@ -2734,6 +2833,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
 //            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets,
 //            work = the project he is working on (0 = none): Reserve in Find goes straight to it
+//   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
@@ -2758,6 +2858,7 @@ const freshState = () => ({
   mats: startMaterials(),
   projects: [],
   work: 0,
+  receipts: [],
   ...(HOSTED
     ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
     : { locs: startLocations(), lastLoc: 'Rack 2' }),
@@ -2998,8 +3099,9 @@ const notBackedUp = () => {
   const last = state.backedAt || Date.parse(state.backed) || 0;
   return state.stock.filter((p) => !isSample(p) && (!last || Math.max(p.on || 0, p.ed || 0) > last));
 };
-// a few of them, or one that has waited for a week, are worth a dot on the menu icon
-const backupIsDue = (list) =>
+const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0));
+// a few pieces and receipts, or one that has waited for a week, are worth a dot on the menu icon
+const backupIsDue = (list = [...notBackedUp(), ...receiptsNotBackedUp()]) =>
   list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
 const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,
@@ -4510,6 +4612,8 @@ const ICONS = {
       'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z',
     mic: 'M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z',
     stop: 'M6 6h12v12H6z',
+    receipt:
+      'M18 17H6v-2h12v2zm0-4H6v-2h12v2zm0-4H6V7h12v2zM3 22l1.5-1.5L6 22l1.5-1.5L9 22l1.5-1.5L12 22l1.5-1.5L15 22l1.5-1.5L18 22l1.5-1.5L21 22V2l-1.5 1.5L18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2 4.5 3.5 3 2v20z',
     note: 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z',
     place:
       'M12 2c-4.2 0-8 3.22-8 8.2 0 3.18 2.45 6.92 7.34 11.23.38.33.95.33 1.33 0C17.55 17.12 20 13.38 20 10.2 20 5.22 16.2 2 12 2zm0 10c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
@@ -5639,6 +5743,22 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.21',
+    '30 Dec 2026, 00:55',
+    [
+      'Menu > Receipts, new: photos of receipts and invoices in one place, the newest first, by month.',
+      '“Take a photo” opens the camera. The receipt is saved at once, without any questions.',
+      '“Choose a picture or PDF” takes files that are already on the phone, such as an invoice from an email; several at once too.',
+      'The date is the day it was added to the app, not the date printed on it.',
+      'Tap a receipt: it opens on its own page. Tap it again for full screen, and once more to get close to that spot.',
+      'Photos of receipts are kept sharper than those of pieces, so that small print stays readable.',
+      'A PDF shows as a tile with its file name, without a preview. “Open PDF” on its page hands it to the phone.',
+      '“Send or save” passes a receipt on as a file. “Remove” can be undone.',
+      'Backups include all receipts, PDFs too. The menu counts those not backed up yet, and they count for the red dot.',
+      'Loading a backup replaces the receipts as well; the question before that says how many there are now and in the backup.',
+    ],
+  ],
   [
     '0.20',
     '30 Dec 2026, 00:46',
@@ -7220,7 +7340,7 @@ ${
   load() {
     const d = pendingBackup;
     return {
-      h: `<h1>Replace your stock?</h1><p>Now: ${piecesText(countPieces(state.stock))}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${piecesText(countPieces(d.stock))}.</p>${state.projects.length || d.projects.length ? `<p>Projects now: ${state.projects.length}, in the backup: ${d.projects.length}.</p>` : ''}<p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
+      h: `<h1>Replace your stock?</h1><p>Now: ${piecesText(countPieces(state.stock))}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${piecesText(countPieces(d.stock))}.</p>${state.projects.length || d.projects.length ? `<p>Projects now: ${state.projects.length}, in the backup: ${d.projects.length}.</p>` : ''}${state.receipts.length || d.receipts.length ? `<p>Receipts now: ${state.receipts.length}, in the backup: ${d.receipts.length}.</p>` : ''}<p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
     };
   },
   moveto() {
@@ -7294,7 +7414,7 @@ const STEPS = {
 };
 // a dot on the icon says that something in the menu is waiting: so far only an overdue backup
 const menuButton = () => {
-  const due = backupIsDue(notBackedUp());
+  const due = backupIsDue();
   return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', backup needed' : ''}</span>${icon('menu')}</button>`;
 };
 const addButton = `<button id="addhere" data-a="addhere"><span class="vh">Add a piece</span>${icon('add')}</button>`;
@@ -7311,23 +7431,25 @@ function headerHtml(stay) {
       : PROJECT_SCREENS.includes(state.v) ||
           (state.flow === 'projects' && ['piece', 'used', 'howmany', 'whichproject'].includes(state.v))
         ? 'My projects'
-        : a
-          ? f.left
-            ? 'Add an offcut'
-            : f.id
-              ? 'Edit a piece'
-              : 'Add a piece'
-          : state.v === 'label'
-            ? state.label.left
+        : RECEIPT_SCREENS.includes(state.v)
+          ? 'Receipts'
+          : a
+            ? f.left
               ? 'Add an offcut'
-              : 'Add a piece'
-            : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
-              ? 'Panel Pantry'
-              : state.flow === 'add'
-                ? 'Add a piece'
-                : find
-                  ? 'Find a piece'
-                  : 'My stock';
+              : f.id
+                ? 'Edit a piece'
+                : 'Add a piece'
+            : state.v === 'label'
+              ? state.label.left
+                ? 'Add an offcut'
+                : 'Add a piece'
+              : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
+                ? 'Panel Pantry'
+                : state.flow === 'add'
+                  ? 'Add a piece'
+                  : find
+                    ? 'Find a piece'
+                    : 'My stock';
   const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
@@ -7347,6 +7469,7 @@ const screenIsStale = () =>
   (state.v === 'p_name' && !state.np) ||
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
+  (state.v === 'receipt' && !receiptById(state.receipt)) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
   (state.v === 'thickness' && !materialByName(state.mat)?.t.includes(state.matT)) ||
@@ -7863,6 +7986,7 @@ const UNDO_SCREENS = [
   'project',
   'p_stock',
   'shop',
+  'receipts',
 ];
 function render() {
   if (shownScreen !== state.v) {
@@ -7916,6 +8040,7 @@ function render() {
   syncTape();
   if (fresh) glideTape();
   paintDrawings(fresh);
+  paintReceipts();
   if (!save()) warnNoRoom();
   syncHistory();
   // a new screen starts at its heading, for screen readers and keyboards
@@ -8020,7 +8145,15 @@ let undoPulledAt = 0; // a swipe that ends on the Undo button is not a tap on it
 const rememberUndo = (t) => {
   state.undo = {
     text: t,
-    data: JSON.stringify([state.stock, state.mats, state.locs, state.lastLoc, state.find.got || 0, state.projects]),
+    data: JSON.stringify([
+      state.stock,
+      state.mats,
+      state.locs,
+      state.lastLoc,
+      state.find.got || 0,
+      state.projects,
+      state.receipts,
+    ]),
     ...(state.form?.left && state.used && { used: JSON.stringify(state.used), prev: state.undo }),
   };
 };
@@ -8090,6 +8223,7 @@ const actions = {
     const used = new Set([...state.stock, ...(state.undo ? [state.undo.draft.form] : [])].flatMap((p) => p.photos));
     for (const pr of state.projects) used.add(pr.pic);
     for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
+    emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     state.job = 0;
     state.find.got = 0;
@@ -8266,11 +8400,13 @@ const actions = {
     const d = $('sheet'),
       n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
       unsaved = notBackedUp(),
+      loose = receiptsNotBackedUp().length,
+      waiting = [unsaved.length && piecesText(countPieces(unsaved)), loose && receiptsText(loose)].filter(Boolean),
       active = activeProjects().length,
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('projects', 'list', 'My projects', active ? (active === 1 ? '1 project' : active + ' projects') : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('projects', 'list', 'My projects', active ? (active === 1 ? '1 project' : active + ' projects') : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
@@ -8288,7 +8424,7 @@ const actions = {
   pickopt(d) {
     if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
     $('sheet').close();
-    if (d.v === 'projects') return actions.start(d);
+    if (['projects', 'receipts'].includes(d.v)) return actions.start(d);
     screens[d.v] ? go(d.v) : actions[d.v]();
   },
   menu() {
@@ -8686,10 +8822,11 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g, projects;
+    let g, projects, receipts;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g, projects] = JSON.parse(u.data);
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts] = JSON.parse(u.data);
     if (projects) state.projects = projects;
+    if (receipts) state.receipts = receipts;
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
@@ -8741,6 +8878,7 @@ const actions = {
       state.backed = new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
       render();
     };
+    const { receipts, files } = await receiptsForBackup();
     const f = new File(
       [
         JSON.stringify({
@@ -8754,7 +8892,10 @@ const actions = {
           lastNo: state.lastNo,
           projects: state.projects,
           pics: state.pics,
-        }),
+          receipts,
+        }).slice(0, -1),
+        ...files,
+        '}',
       ],
       fileName('json'),
       { type: 'application/json' },
@@ -8766,7 +8907,8 @@ const actions = {
   },
   async doload() {
     const before = state,
-      d = pendingBackup;
+      { files, ...d } = pendingBackup;
+    if (!(await writeReceipts('files', files))) return showError('No room for this backup in this browser.');
     state = {
       ...before,
       ...freshNavigation(),
@@ -8782,9 +8924,12 @@ const actions = {
     if (!save() || !(await savePhotos())) {
       state = before;
       save();
+      deleteReceiptFiles(files.map(([id]) => id).filter((id) => !receiptById(id)));
       return showError('No room for this backup in this browser.');
     }
     pendingBackup = null;
+    state.binned = [...(before.binned || []), ...before.receipts.map((r) => r.id)];
+    emptyReceiptBin(); // except those that are in the backup too
     render();
   },
   mat(d) {
@@ -8942,6 +9087,7 @@ const actions = {
     }, 200);
   },
   reset() {
+    deleteReceiptFiles(state.receipts.map((r) => r.id));
     state = freshState();
     migratePhotos();
     addDemoPhotos();
@@ -9363,6 +9509,276 @@ Object.assign(actions, {
   },
 });
 
+/* ==== receipts.js ==== */
+// Receipts and invoices: a photo or a file each, kept in the order they were added.
+//
+//   state.receipts   id (unique across phones), on when added, type of the file, name of a file that was chosen
+//   state.binned     ids of removed ones, whose files go once Undo is over
+//
+// The files are far bigger than the photos of pieces and never stop growing in number. So they have a database of their own and
+// are read one at a time, when they are looked at: "files" as they are sent on, "thumbs" the small pictures of the list.
+
+const RECEIPT_SCREENS = ['receipts', 'receipt'];
+// longest side in pixels: keeps the small print of an A4 page clear, which blurs at the 1280 of a piece's photo
+const RECEIPT_SIDE = 2400,
+  THUMB_SIDE = 640,
+  MOST_MB = 15;
+const PDF = 'application/pdf';
+const receiptById = (id) => state.receipts.find((r) => r.id === id);
+const receiptsText = (n) => (n === 1 ? '1 receipt' : n + ' receipts');
+const monthOf = (r) => dayOf(new Date(r.on)).slice(0, 7);
+const receiptDay = (r) => dayText(dayOf(new Date(r.on)));
+
+// ---- the files
+
+let receiptDb = null;
+const openReceipts = () =>
+  (receiptDb ??= new Promise((ok) => {
+    const none = () => {
+      receiptDb = null; // the next try may work
+      ok(null);
+    };
+    try {
+      const q = indexedDB.open(STORAGE_KEY + '-receipts', 1);
+      q.onupgradeneeded = () => ['files', 'thumbs'].forEach((s) => q.result.createObjectStore(s));
+      q.onsuccess = () => ok(q.result);
+      q.onerror = none;
+    } catch {
+      none();
+    }
+  }));
+async function readReceipt(store, id) {
+  const db = await openReceipts();
+  return new Promise((ok) => {
+    if (!db) return ok();
+    const q = db.transaction(store).objectStore(store).get(id);
+    q.onsuccess = () => ok(q.result);
+    q.onerror = () => ok();
+  });
+}
+// All of it or nothing; false when there is no room. Without a file, the entry of that id is deleted.
+async function writeReceipts(store, entries) {
+  const db = await openReceipts();
+  if (!db) return !entries.length;
+  return new Promise((ok) => {
+    try {
+      const t = db.transaction(store, 'readwrite'),
+        o = t.objectStore(store);
+      for (const [id, file] of entries) file ? o.put(file, id) : o.delete(id);
+      t.oncomplete = () => ok(true);
+      t.onabort = () => ok(false);
+    } catch {
+      ok(false);
+    }
+  });
+}
+async function deleteReceiptFiles(ids) {
+  const gone = ids.map((id) => [id]);
+  for (const id of ids) {
+    URL.revokeObjectURL(thumbUrls.get(id));
+    thumbUrls.delete(id);
+  }
+  if (gone.length && (await writeReceipts('files', gone))) await writeReceipts('thumbs', gone);
+}
+function emptyReceiptBin() {
+  const ids = (state.binned || []).filter((id) => !receiptById(id));
+  state.binned = [];
+  deleteReceiptFiles(ids);
+}
+
+// ---- adding
+
+const toJpeg = (canvas, quality) =>
+  new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no()), 'image/jpeg', quality));
+const receiptThumb = async (file) => toJpeg(await shrinkImage(file, THUMB_SIDE), 0.75);
+const isPdf = async (file) => (await file.slice(0, 1024).text()).includes('%PDF-');
+async function addReceipts(files) {
+  let err = '';
+  for (const file of files) {
+    let kept, thumb;
+    try {
+      if (await isPdf(file)) kept = new Blob([file], { type: PDF });
+      else {
+        kept = await toJpeg(await shrinkImage(file, RECEIPT_SIDE), 0.8);
+        thumb = await receiptThumb(kept);
+      }
+    } catch {
+      err = 'That file could not be read. It has to be a picture or a PDF.';
+      continue;
+    }
+    if (kept.size > MOST_MB * 1e6) {
+      err = `That PDF is too big. ${MOST_MB} MB is the most.`;
+      continue;
+    }
+    const id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    if (!(await writeReceipts('files', [[id, kept]]))) {
+      err = 'No room for more receipts in this browser.';
+      break;
+    }
+    if (thumb) await writeReceipts('thumbs', [[id, thumb]]);
+    dropUndo();
+    state.receipts.push({
+      id,
+      on: Math.max(Date.now(), (state.receipts.at(-1)?.on || 0) + 1), // no two alike, so the order is clear
+      type: kept.type,
+      name: kept.type === PDF ? String(file.name || '').slice(0, 80) : '',
+    });
+    if (!save()) {
+      state.receipts.pop();
+      deleteReceiptFiles([id]);
+      err = 'No room for more receipts in this browser.';
+      break;
+    }
+    if (state.v === 'receipts') {
+      state.err = '';
+      shownScreen = ''; // back to the top, where the new one is
+      render();
+    }
+  }
+  if (state.v !== 'receipts') return; // left the screen meanwhile
+  state.err = err;
+  render();
+}
+
+// ---- showing. Pictures come in after the screen is drawn; those of the list are kept, so it doesn't flicker
+
+const thumbUrls = new Map();
+let openReceipt = { id: '', url: '' }; // the one on show, full size
+async function thumbUrl(id) {
+  if (thumbUrls.has(id)) return thumbUrls.get(id);
+  let b = await readReceipt('thumbs', id);
+  if (!b) {
+    // from a backup, which has none
+    const file = await readReceipt('files', id);
+    if (!file) return '';
+    b = await receiptThumb(file).catch(() => null);
+    if (!b) return '';
+    writeReceipts('thumbs', [[id, b]]);
+  }
+  if (!thumbUrls.has(id)) thumbUrls.set(id, URL.createObjectURL(b));
+  return thumbUrls.get(id);
+}
+async function receiptUrl(id) {
+  if (openReceipt.id === id) return openReceipt.url;
+  const file = await readReceipt('files', id);
+  if (!file) return '';
+  URL.revokeObjectURL(openReceipt.url);
+  openReceipt = { id, url: URL.createObjectURL(file) };
+  return openReceipt.url;
+}
+async function paintReceipts() {
+  for (const im of document.querySelectorAll('#view img[data-receipt]:not([src])')) {
+    if (!im.isConnected) continue; // another screen by now
+    const { receipt, full } = im.dataset,
+      url = await (full ? receiptUrl(receipt) : thumbUrl(receipt));
+    if (url) im.src = url;
+    else im.closest('button').innerHTML = '<span class="soft">This picture is no longer on the phone.</span>';
+  }
+}
+const receiptImage = (r, full) => {
+  const url = full ? openReceipt.id === r.id && openReceipt.url : thumbUrls.get(r.id);
+  return `<img data-receipt="${esc(r.id)}"${full ? ' data-full="1"' : ''}${url ? ` src="${url}"` : ''} alt="">`;
+};
+const receiptTile = (r) =>
+  `<button data-a="receipt" data-v="${esc(r.id)}" aria-label="Receipt, added ${receiptDay(r)}${r.name ? ', ' + esc(r.name) : ''}">${
+    r.type === PDF ? `<span class="pdf">${icon('receipt')}<b>PDF</b>${esc(r.name)}</span>` : receiptImage(r)
+  }<small>${receiptDay(r).replace(/ \d+$/, '')}</small></button>`;
+
+Object.assign(screens, {
+  receipts() {
+    const all = [...state.receipts].sort((a, b) => b.on - a.on);
+    return {
+      h: `<h1 class="vh">Receipts</h1>${
+        unique(all.map(monthOf))
+          .map(
+            (m) =>
+              `<section class="field"><h2>${dayText(m + '-01').replace(/^\d+ /, '')}</h2><div class="receipts">${all
+                .filter((r) => monthOf(r) === m)
+                .map(receiptTile)
+                .join('')}</div></section>`,
+          )
+          .join('') || '<h2>No receipts yet.</h2>'
+      }`,
+      b: `<label class="link">Choose a picture or PDF<input type="file" accept="image/*,application/pdf" multiple data-receipts id="receiptfile"></label><label class="pick main">${icon('camera')}Take a photo<input type="file" accept="image/*" capture="environment" data-receipts id="receiptcamera"></label>`,
+    };
+  },
+  receipt() {
+    const r = receiptById(state.receipt);
+    return {
+      h: `<div><h1>${receiptDay(r)}</h1>${r.name ? `<p class="soft name">${esc(r.name)}</p>` : ''}</div>${
+        r.type === PDF
+          ? actionButton('openpdf', '', `${icon('receipt')}Open PDF`, 'withicon')
+          : `<button class="paper" data-a="readreceipt" aria-label="Show the receipt full screen">${receiptImage(r, 1)}</button>`
+      }<div class="links">${actionButton('sendreceipt', '', 'Send or save', 'link')}${actionButton('binreceipt', '', 'Remove', 'link')}</div>`,
+    };
+  },
+});
+
+// ---- what a tap does
+
+async function receiptFile() {
+  const r = receiptById(state.receipt),
+    b = await readReceipt('files', r.id);
+  if (b)
+    return new File([b], r.name || `receipt-${dayOf(new Date(r.on))}.${r.type === PDF ? 'pdf' : 'jpg'}`, {
+      type: r.type,
+    });
+  showError('This file is no longer on the phone.');
+}
+Object.assign(actions, {
+  receipt(d) {
+    state.receipt = d.v;
+    go('receipt');
+  },
+  async sendreceipt() {
+    const f = await receiptFile();
+    if (f) saveFile(f);
+  },
+  // A computer shows it in a new tab. A phone's home screen app has no tabs: there it is a download, which the phone offers to open.
+  async openpdf() {
+    const f = await receiptFile();
+    if (!f) return;
+    if (!HOSTED) return saveFile(f);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f);
+    if (touchScreen.matches) a.download = f.name;
+    else a.target = '_blank';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+  },
+  binreceipt() {
+    const id = state.receipt;
+    rememberUndo('Receipt removed.');
+    state.receipts = state.receipts.filter((r) => r.id !== id);
+    state.binned = [...(state.binned || []), id];
+    actions.back();
+  },
+  // full screen; a tap goes close to that spot, another one back
+  async readreceipt() {
+    const url = await receiptUrl(state.receipt),
+      f = $('full');
+    if (!url || state.v !== 'receipt' || f.open) return;
+    f.className = '';
+    f.setAttribute('aria-label', 'Receipt');
+    f.innerHTML = `<div class="sheetview" tabindex="0"><img src="${url}" data-a="closer" alt="Receipt"></div><button id="shut" data-a="shut">Close</button>`;
+    f.showModal();
+    $('shut').focus();
+    historyForOverlay();
+  },
+  closer(d, e) {
+    const im = e.target,
+      box = im.parentElement,
+      r = im.getBoundingClientRect(),
+      x = (e.clientX - r.left) / r.width,
+      y = (e.clientY - r.top) / r.height,
+      near = im.style.width;
+    im.style.width = near ? '' : Math.max(r.width * 2.5, box.clientWidth * 1.5) + 'px';
+    if (near) return;
+    box.scrollLeft = x * im.offsetWidth - box.clientWidth / 2;
+    box.scrollTop = y * im.offsetHeight - box.clientHeight / 2;
+  },
+});
+
 /* ==== events.js ==== */
 // Taps, typing and keys, handed on to actions.
 
@@ -9395,7 +9811,7 @@ document.addEventListener('click', (e) => {
     n.blur();
     if (state.err) return;
   } // finish a rename before leaving
-  actions[b.dataset.a](b.dataset);
+  actions[b.dataset.a](b.dataset, e);
 });
 document.addEventListener('input', (e) => {
   const p = e.target.dataset.in;
@@ -9438,6 +9854,7 @@ document.addEventListener('change', (e) => {
   }
   if (e.target.id === 'restore') return readBackup(e.target.files[0]);
   if (e.target.id === 'picture') return addProjectPicture(e.target.files[0]);
+  if ('receipts' in e.target.dataset) return addReceipts([...e.target.files]);
   if (e.target.type === 'file') addPhotos([...e.target.files]);
 });
 
@@ -9500,6 +9917,42 @@ function readBuying(m) {
   const cut = price(m.cut);
   return { ...(cut !== undefined && { cut }), ...(Object.keys(buy).length && { buy }) };
 }
+// Receipts in a backup: "receipts" is the list, "files" holds each one as a data URL. They go into the file one by one, so
+// that a phone never has to hold all of them as one text.
+async function receiptsForBackup() {
+  const receipts = [],
+    files = [];
+  for (const r of state.receipts) {
+    const b = await readReceipt('files', r.id);
+    if (!b) continue;
+    files.push(new Blob([`${files.length ? ',' : ',"files":{'}"${r.id}":"${await dataUrl(b)}"`]));
+    receipts.push(r);
+  }
+  if (files.length) files.push('}');
+  return { receipts, files };
+}
+const dataUrl = (blob) =>
+  new Promise((ok, no) => {
+    const f = new FileReader();
+    f.onload = () => ok(f.result);
+    f.onerror = no;
+    f.readAsDataURL(blob);
+  });
+// files: [id, file] each, as writeReceipts() takes them; an entry without a proper file is left out
+function readReceipts(list, all) {
+  const receipts = [],
+    files = [];
+  for (const r of Array.isArray(list) ? list : []) {
+    const id = String(r?.id),
+      [, type, text] =
+        /^data:(image\/jpeg|application\/pdf);base64,([\w+/]+=*)$/.exec(Object.hasOwn(all || {}, id) ? all[id] : '') ||
+        [];
+    if (!/^r[a-z0-9]{8,30}$/.test(id) || !type || !(toNumber(r.on) > 0) || receipts.some((x) => x.id === id)) continue;
+    files.push([id, new Blob([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], { type })]);
+    receipts.push({ id, on: Math.min(toNumber(r.on), 8e15), type, name: String(r.name || '').slice(0, 80) });
+  }
+  return { receipts, files };
+}
 // a backup is somebody's file: keep only what the app knows, with the right types
 async function readBackup(file) {
   if (!file) return;
@@ -9548,6 +10001,7 @@ async function readBackup(file) {
       projects: readProjects(o.projects, new Map(o.stock.map((p, i) => [p.id, i + 1])), pics),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
+    Object.assign(d, readReceipts(o.receipts, o.files));
     if (!d.locs.length) throw 0;
     if (!o.mm) toMillimetres(d);
   } catch {
@@ -9560,18 +10014,23 @@ async function readBackup(file) {
 /* ==== photos.js ==== */
 // Taking photos and making them small.
 
-const shrinkPhoto = (file) =>
+// the picture on a canvas, its longest side no longer than that
+const shrinkImage = (file, side) =>
   new Promise((ok, no) => {
     const url = URL.createObjectURL(file),
       im = new Image();
     im.onload = () => {
-      const k = Math.min(1, (photoDb ? 1280 : 640) / Math.max(im.width, im.height)),
-        c = document.createElement('canvas');
+      const k = Math.min(1, side / Math.max(im.width, im.height)),
+        c = document.createElement('canvas'),
+        x = c.getContext('2d');
       c.width = im.width * k;
       c.height = im.height * k;
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      x.fillStyle = '#fff'; // behind a see-through picture, which a JPEG would turn black
+      x.fillRect(0, 0, c.width, c.height);
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(im, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      ok(c.toDataURL('image/jpeg', photoDb ? 0.7 : 0.6));
+      ok(c);
     };
     im.onerror = () => {
       URL.revokeObjectURL(url);
@@ -9579,6 +10038,8 @@ const shrinkPhoto = (file) =>
     };
     im.src = url;
   });
+const shrinkPhoto = async (file) =>
+  (await shrinkImage(file, photoDb ? 1280 : 640)).toDataURL('image/jpeg', photoDb ? 0.7 : 0.6);
 // the one picture of a project; from the photo library too, as it may well be a drawing
 async function addProjectPicture(file) {
   const np = state.np;
@@ -9983,6 +10444,7 @@ const start = async (d) => {
   }
   state.projects ??= [];
   completeProjects();
+  state.receipts ??= [];
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.noNumbers; // and piece numbers could be switched off
   delete state.load; // earlier versions kept a backup in here that was never loaded
@@ -10068,7 +10530,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-980500f0') {
+    if (all.length && all.at(-1) !== 'sheet-stock-b6562e95') {
       due = true;
       swap();
     }

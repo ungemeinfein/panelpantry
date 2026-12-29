@@ -29,7 +29,7 @@ document.addEventListener('click', (e) => {
     n.blur();
     if (state.err) return;
   } // finish a rename before leaving
-  actions[b.dataset.a](b.dataset);
+  actions[b.dataset.a](b.dataset, e);
 });
 document.addEventListener('input', (e) => {
   const p = e.target.dataset.in;
@@ -72,5 +72,6 @@ document.addEventListener('change', (e) => {
   }
   if (e.target.id === 'restore') return readBackup(e.target.files[0]);
   if (e.target.id === 'picture') return addProjectPicture(e.target.files[0]);
+  if ('receipts' in e.target.dataset) return addReceipts([...e.target.files]);
   if (e.target.type === 'file') addPhotos([...e.target.files]);
 });

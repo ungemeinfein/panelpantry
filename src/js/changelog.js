@@ -5,6 +5,22 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.21',
+    '30 Dec 2026, 00:55',
+    [
+      'Menu > Receipts, new: photos of receipts and invoices in one place, the newest first, by month.',
+      '“Take a photo” opens the camera. The receipt is saved at once, without any questions.',
+      '“Choose a picture or PDF” takes files that are already on the phone, such as an invoice from an email; several at once too.',
+      'The date is the day it was added to the app, not the date printed on it.',
+      'Tap a receipt: it opens on its own page. Tap it again for full screen, and once more to get close to that spot.',
+      'Photos of receipts are kept sharper than those of pieces, so that small print stays readable.',
+      'A PDF shows as a tile with its file name, without a preview. “Open PDF” on its page hands it to the phone.',
+      '“Send or save” passes a receipt on as a file. “Remove” can be undone.',
+      'Backups include all receipts, PDFs too. The menu counts those not backed up yet, and they count for the red dot.',
+      'Loading a backup replaces the receipts as well; the question before that says how many there are now and in the backup.',
+    ],
+  ],
+  [
     '0.20',
     '30 Dec 2026, 00:46',
     [

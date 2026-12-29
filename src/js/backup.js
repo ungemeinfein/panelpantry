@@ -56,6 +56,42 @@ function readBuying(m) {
   const cut = price(m.cut);
   return { ...(cut !== undefined && { cut }), ...(Object.keys(buy).length && { buy }) };
 }
+// Receipts in a backup: "receipts" is the list, "files" holds each one as a data URL. They go into the file one by one, so
+// that a phone never has to hold all of them as one text.
+async function receiptsForBackup() {
+  const receipts = [],
+    files = [];
+  for (const r of state.receipts) {
+    const b = await readReceipt('files', r.id);
+    if (!b) continue;
+    files.push(new Blob([`${files.length ? ',' : ',"files":{'}"${r.id}":"${await dataUrl(b)}"`]));
+    receipts.push(r);
+  }
+  if (files.length) files.push('}');
+  return { receipts, files };
+}
+const dataUrl = (blob) =>
+  new Promise((ok, no) => {
+    const f = new FileReader();
+    f.onload = () => ok(f.result);
+    f.onerror = no;
+    f.readAsDataURL(blob);
+  });
+// files: [id, file] each, as writeReceipts() takes them; an entry without a proper file is left out
+function readReceipts(list, all) {
+  const receipts = [],
+    files = [];
+  for (const r of Array.isArray(list) ? list : []) {
+    const id = String(r?.id),
+      [, type, text] =
+        /^data:(image\/jpeg|application\/pdf);base64,([\w+/]+=*)$/.exec(Object.hasOwn(all || {}, id) ? all[id] : '') ||
+        [];
+    if (!/^r[a-z0-9]{8,30}$/.test(id) || !type || !(toNumber(r.on) > 0) || receipts.some((x) => x.id === id)) continue;
+    files.push([id, new Blob([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], { type })]);
+    receipts.push({ id, on: Math.min(toNumber(r.on), 8e15), type, name: String(r.name || '').slice(0, 80) });
+  }
+  return { receipts, files };
+}
 // a backup is somebody's file: keep only what the app knows, with the right types
 async function readBackup(file) {
   if (!file) return;
@@ -104,6 +140,7 @@ async function readBackup(file) {
       projects: readProjects(o.projects, new Map(o.stock.map((p, i) => [p.id, i + 1])), pics),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
+    Object.assign(d, readReceipts(o.receipts, o.files));
     if (!d.locs.length) throw 0;
     if (!o.mm) toMillimetres(d);
   } catch {

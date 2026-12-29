@@ -2563,3 +2563,102 @@ input[type='date'] {
     border-radius: 28px;
   }
 }
+/* receipts: each keeps its own shape, like every photo */
+.receipts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px var(--gap);
+  align-items: end;
+}
+.receipts button {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+.receipts img,
+.paper img {
+  display: block;
+  max-width: 100%;
+  border-radius: 8px;
+}
+.receipts img {
+  max-height: 240px;
+}
+.receipts small {
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.pdf {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 150px;
+  padding: 16px;
+  border: 1px solid var(--rim);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 16px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.pdf .ic {
+  width: 32px;
+  height: 32px;
+}
+.name {
+  overflow-wrap: anywhere;
+}
+#view > button.paper {
+  justify-self: start;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#bar label.link {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+#bar .pick.main {
+  background: var(--accent);
+  justify-content: center;
+  padding-inline: 12px;
+}
+.link input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.sheetview {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: 100% / 100%;
+  overflow: auto;
+}
+.sheetview:has(img[style*='width']) {
+  grid-template: auto / auto;
+}
+.sheetview img {
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+.sheetview img[style*='width'] {
+  max-width: none;
+  max-height: none;
+}

@@ -1262,3 +1262,154 @@ test('a price entered from the shopping list shows up there as a rough total', (
     assert.match(await page.locator('.cost').innerText(), /priced as \d full sheets/);
     await page.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png' });
   }));
+
+// made up on the spot: no real receipt belongs in this repository
+const madeUpReceipt = async (page, width = 1500, height = 3000) =>
+  Buffer.from(
+    await page.evaluate(
+      ([w, h]) => {
+        const c = Object.assign(document.createElement('canvas'), { width: w, height: h }),
+          x = c.getContext('2d');
+        x.fillStyle = '#fff';
+        x.fillRect(0, 0, w, h);
+        x.fillStyle = '#222';
+        x.font = '60px sans-serif';
+        for (let y = 200; y < h; y += 120) x.fillText('Sample shop, item 12.50', 100, y);
+        return c.toDataURL('image/jpeg').split(',')[1];
+      },
+      [width, height],
+    ),
+    'base64',
+  );
+const madeUpPdf = { name: 'Invoice <b>7.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') };
+const openReceiptList = async (page) => {
+  await page.tap('#opts');
+  await page.tap('#o-receipts');
+  await page.waitForSelector('#receiptcamera', { state: 'attached' });
+};
+const receiptShown = (page, where) =>
+  page.waitForFunction((w) => document.querySelector(w)?.naturalWidth > 0, `${where} img`);
+
+test('receipts: photo and PDF are kept, open full screen, and can be removed with Undo', () =>
+  phone(async (page) => {
+    await openReceiptList(page);
+    assert.match(await page.locator('#view').innerText(), /No receipts yet/);
+    const photo = await madeUpReceipt(page, 2000, 4000);
+    await page.setInputFiles('#receiptcamera', { name: 'x.jpg', mimeType: 'image/jpeg', buffer: photo });
+    await receiptShown(page, '.receipts');
+    await page.setInputFiles('#receiptfile', [
+      madeUpPdf,
+      { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('nothing') },
+    ]);
+    await page.waitForSelector('.err');
+    assert.match(await page.locator('.err').innerText(), /picture or a PDF/);
+    assert.equal(await page.locator('.receipts button').count(), 2);
+    assert.match(await page.locator('.receipts button').first().innerText(), /PDF\s+Invoice <b>7\.pdf/);
+    await page.reload();
+    await page.waitForSelector('.receipts');
+    await receiptShown(page, '.receipts button:last-child');
+    await page.locator('.receipts button').last().tap();
+    await receiptShown(page, '.paper');
+    assert.equal(await page.locator('.paper img').evaluate((i) => i.naturalHeight), 2400);
+    await page.tap('.paper');
+    const paper = page.locator('.sheetview img');
+    await page.waitForFunction(() => document.querySelector('.sheetview img').offsetWidth > 0);
+    const fitted = await paper.evaluate((i) => i.offsetWidth);
+    assert.ok(await paper.evaluate((i) => i.offsetHeight <= i.parentElement.clientHeight));
+    await paper.tap();
+    assert.ok((await paper.evaluate((i) => i.offsetWidth)) > fitted * 2);
+    assert.ok((await page.locator('.sheetview').evaluate((b) => b.scrollTop)) > 0);
+    await paper.tap({ position: { x: 300, y: 700 } });
+    assert.equal(await paper.evaluate((i) => i.offsetWidth), fitted);
+    await page.tap('#shut');
+    await page.tap('#b-binreceipt-');
+    assert.equal(await page.locator('.receipts button').count(), 1);
+    await page.tap('#undoit');
+    await receiptShown(page, '.receipts button:last-child');
+    await page.locator('.receipts button').last().tap();
+    await page.tap('#b-binreceipt-');
+    // the file itself goes once Undo is over
+    await page.tap('#back');
+    await page.tap('#b-start-stock');
+    await page.waitForFunction(
+      () =>
+        new Promise((ok) => {
+          const q = indexedDB.open('sheet-stock-receipts');
+          q.onsuccess = () => {
+            const n = q.result.transaction('files').objectStore('files').count();
+            n.onsuccess = () => {
+              q.result.close();
+              ok(n.result === 1);
+            };
+          };
+        }),
+    );
+  }));
+
+test('receipts: a new one ends an older Undo, which would have taken it away', () =>
+  phone(async (page) => {
+    await openReceiptList(page);
+    await page.setInputFiles('#receiptfile', madeUpPdf);
+    await page.waitForSelector('.pdf');
+    await page.tap('.receipts button');
+    await page.tap('#b-binreceipt-');
+    await page.waitForSelector('#undoit');
+    await page.setInputFiles('#receiptfile', { ...madeUpPdf, name: 'second.pdf' });
+    await page.waitForSelector('.pdf');
+    assert.equal(await page.locator('#undoit').count(), 0);
+    assert.equal((await stored(page)).receipts.length, 1);
+  }));
+
+test('receipts are in the backup, come back on another phone, and count as not backed up', async () => {
+  let text;
+  await phone(async (page) => {
+    await openReceiptList(page);
+    for (let i = 0; i < 4; i++) {
+      await page.setInputFiles('#receiptfile', { ...madeUpPdf, name: `${i}.pdf` });
+      await page.waitForFunction((n) => document.querySelectorAll('.pdf').length === n, i + 1);
+    }
+    const buffer = await madeUpReceipt(page);
+    await page.setInputFiles('#receiptcamera', { name: 'x.jpg', mimeType: 'image/jpeg', buffer });
+    await receiptShown(page, '.receipts');
+    await page.tap('#back');
+    await page.tap('#opts.due');
+    assert.equal(await page.locator('#o-files.due small').innerText(), '5 receipts not backed up');
+    await page.tap('#o-files');
+    await page.evaluate(() => (navigator.canShare = undefined));
+    const download = page.waitForEvent('download');
+    await page.tap('#b-backup-');
+    text = readFileSync(await (await download).path(), 'utf8');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('sheet-stock')).backedAt);
+    await page.tap('#back');
+    assert.equal(await page.locator('#opts.due').count(), 0);
+  });
+  const saved = JSON.parse(text);
+  assert.equal(Object.keys(saved.files).length, 5);
+  await phone(async (page) => {
+    await openReceiptList(page);
+    await page.setInputFiles('#receiptfile', madeUpPdf);
+    await page.waitForSelector('.pdf');
+    await page.tap('#back');
+    await openFiles(page);
+    saved.receipts.push({ id: 'rhostile0001', on: 5, name: 'x' }, { id: '"><i>', on: 5 });
+    saved.files.rhostile0001 = 'data:text/html;base64,PGI+';
+    await give(page, saved);
+    await page.waitForSelector('#b-doload-');
+    assert.match(await page.locator('#view').innerText(), /Receipts now: 1, in the backup: 5/);
+    await page.tap('#b-doload-');
+    await page.waitForSelector('#b-start-stock');
+    await openReceiptList(page);
+    assert.equal(await page.locator('.receipts button').count(), 5);
+    await receiptShown(page, '.receipts');
+    await page.locator('.receipts button').first().tap();
+    await receiptShown(page, '.paper');
+    // a backup from before there were receipts
+    await page.tap('#back');
+    await page.tap('#back');
+    await openFiles(page);
+    await give(page, backup());
+    await page.tap('#b-doload-');
+    await page.waitForSelector('#b-start-stock');
+    assert.deepEqual((await stored(page)).receipts, []);
+  });
+});

@@ -320,7 +320,7 @@ ${
   load() {
     const d = pendingBackup;
     return {
-      h: `<h1>Replace your stock?</h1><p>Now: ${piecesText(countPieces(state.stock))}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${piecesText(countPieces(d.stock))}.</p>${state.projects.length || d.projects.length ? `<p>Projects now: ${state.projects.length}, in the backup: ${d.projects.length}.</p>` : ''}<p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
+      h: `<h1>Replace your stock?</h1><p>Now: ${piecesText(countPieces(state.stock))}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${piecesText(countPieces(d.stock))}.</p>${state.projects.length || d.projects.length ? `<p>Projects now: ${state.projects.length}, in the backup: ${d.projects.length}.</p>` : ''}${state.receipts.length || d.receipts.length ? `<p>Receipts now: ${state.receipts.length}, in the backup: ${d.receipts.length}.</p>` : ''}<p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
     };
   },
   moveto() {
@@ -394,7 +394,7 @@ const STEPS = {
 };
 // a dot on the icon says that something in the menu is waiting: so far only an overdue backup
 const menuButton = () => {
-  const due = backupIsDue(notBackedUp());
+  const due = backupIsDue();
   return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', backup needed' : ''}</span>${icon('menu')}</button>`;
 };
 const addButton = `<button id="addhere" data-a="addhere"><span class="vh">Add a piece</span>${icon('add')}</button>`;
@@ -411,23 +411,25 @@ function headerHtml(stay) {
       : PROJECT_SCREENS.includes(state.v) ||
           (state.flow === 'projects' && ['piece', 'used', 'howmany', 'whichproject'].includes(state.v))
         ? 'My projects'
-        : a
-          ? f.left
-            ? 'Add an offcut'
-            : f.id
-              ? 'Edit a piece'
-              : 'Add a piece'
-          : state.v === 'label'
-            ? state.label.left
+        : RECEIPT_SCREENS.includes(state.v)
+          ? 'Receipts'
+          : a
+            ? f.left
               ? 'Add an offcut'
-              : 'Add a piece'
-            : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
-              ? 'Panel Pantry'
-              : state.flow === 'add'
-                ? 'Add a piece'
-                : find
-                  ? 'Find a piece'
-                  : 'My stock';
+              : f.id
+                ? 'Edit a piece'
+                : 'Add a piece'
+            : state.v === 'label'
+              ? state.label.left
+                ? 'Add an offcut'
+                : 'Add a piece'
+              : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
+                ? 'Panel Pantry'
+                : state.flow === 'add'
+                  ? 'Add a piece'
+                  : find
+                    ? 'Find a piece'
+                    : 'My stock';
   const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
@@ -447,6 +449,7 @@ const screenIsStale = () =>
   (state.v === 'p_name' && !state.np) ||
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
+  (state.v === 'receipt' && !receiptById(state.receipt)) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
   (state.v === 'thickness' && !materialByName(state.mat)?.t.includes(state.matT)) ||

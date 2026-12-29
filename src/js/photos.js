@@ -1,17 +1,22 @@
 // Taking photos and making them small.
 
-const shrinkPhoto = (file) =>
+// the picture on a canvas, its longest side no longer than that
+const shrinkImage = (file, side) =>
   new Promise((ok, no) => {
     const url = URL.createObjectURL(file),
       im = new Image();
     im.onload = () => {
-      const k = Math.min(1, (photoDb ? 1280 : 640) / Math.max(im.width, im.height)),
-        c = document.createElement('canvas');
+      const k = Math.min(1, side / Math.max(im.width, im.height)),
+        c = document.createElement('canvas'),
+        x = c.getContext('2d');
       c.width = im.width * k;
       c.height = im.height * k;
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      x.fillStyle = '#fff'; // behind a see-through picture, which a JPEG would turn black
+      x.fillRect(0, 0, c.width, c.height);
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(im, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      ok(c.toDataURL('image/jpeg', photoDb ? 0.7 : 0.6));
+      ok(c);
     };
     im.onerror = () => {
       URL.revokeObjectURL(url);
@@ -19,6 +24,8 @@ const shrinkPhoto = (file) =>
     };
     im.src = url;
   });
+const shrinkPhoto = async (file) =>
+  (await shrinkImage(file, photoDb ? 1280 : 640)).toDataURL('image/jpeg', photoDb ? 0.7 : 0.6);
 // the one picture of a project; from the photo library too, as it may well be a drawing
 async function addProjectPicture(file) {
   const np = state.np;

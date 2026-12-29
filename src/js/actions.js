@@ -62,6 +62,7 @@ const actions = {
     const used = new Set([...state.stock, ...(state.undo ? [state.undo.draft.form] : [])].flatMap((p) => p.photos));
     for (const pr of state.projects) used.add(pr.pic);
     for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
+    emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     state.job = 0;
     state.find.got = 0;
@@ -238,11 +239,13 @@ const actions = {
     const d = $('sheet'),
       n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
       unsaved = notBackedUp(),
+      loose = receiptsNotBackedUp().length,
+      waiting = [unsaved.length && piecesText(countPieces(unsaved)), loose && receiptsText(loose)].filter(Boolean),
       active = activeProjects().length,
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('projects', 'list', 'My projects', active ? (active === 1 ? '1 project' : active + ' projects') : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('projects', 'list', 'My projects', active ? (active === 1 ? '1 project' : active + ' projects') : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
@@ -260,7 +263,7 @@ const actions = {
   pickopt(d) {
     if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
     $('sheet').close();
-    if (d.v === 'projects') return actions.start(d);
+    if (['projects', 'receipts'].includes(d.v)) return actions.start(d);
     screens[d.v] ? go(d.v) : actions[d.v]();
   },
   menu() {
@@ -658,10 +661,11 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g, projects;
+    let g, projects, receipts;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g, projects] = JSON.parse(u.data);
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts] = JSON.parse(u.data);
     if (projects) state.projects = projects;
+    if (receipts) state.receipts = receipts;
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
@@ -713,6 +717,7 @@ const actions = {
       state.backed = new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
       render();
     };
+    const { receipts, files } = await receiptsForBackup();
     const f = new File(
       [
         JSON.stringify({
@@ -726,7 +731,10 @@ const actions = {
           lastNo: state.lastNo,
           projects: state.projects,
           pics: state.pics,
-        }),
+          receipts,
+        }).slice(0, -1),
+        ...files,
+        '}',
       ],
       fileName('json'),
       { type: 'application/json' },
@@ -738,7 +746,8 @@ const actions = {
   },
   async doload() {
     const before = state,
-      d = pendingBackup;
+      { files, ...d } = pendingBackup;
+    if (!(await writeReceipts('files', files))) return showError('No room for this backup in this browser.');
     state = {
       ...before,
       ...freshNavigation(),
@@ -754,9 +763,12 @@ const actions = {
     if (!save() || !(await savePhotos())) {
       state = before;
       save();
+      deleteReceiptFiles(files.map(([id]) => id).filter((id) => !receiptById(id)));
       return showError('No room for this backup in this browser.');
     }
     pendingBackup = null;
+    state.binned = [...(before.binned || []), ...before.receipts.map((r) => r.id)];
+    emptyReceiptBin(); // except those that are in the backup too
     render();
   },
   mat(d) {
@@ -914,6 +926,7 @@ const actions = {
     }, 200);
   },
   reset() {
+    deleteReceiptFiles(state.receipts.map((r) => r.id));
     state = freshState();
     migratePhotos();
     addDemoPhotos();

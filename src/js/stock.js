@@ -20,8 +20,9 @@ const notBackedUp = () => {
   const last = state.backedAt || Date.parse(state.backed) || 0;
   return state.stock.filter((p) => !isSample(p) && (!last || Math.max(p.on || 0, p.ed || 0) > last));
 };
-// a few of them, or one that has waited for a week, are worth a dot on the menu icon
-const backupIsDue = (list) =>
+const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0));
+// a few pieces and receipts, or one that has waited for a week, are worth a dot on the menu icon
+const backupIsDue = (list = [...notBackedUp(), ...receiptsNotBackedUp()]) =>
   list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
 const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,

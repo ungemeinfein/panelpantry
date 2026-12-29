@@ -13,6 +13,7 @@ const UNDO_SCREENS = [
   'project',
   'p_stock',
   'shop',
+  'receipts',
 ];
 function render() {
   if (shownScreen !== state.v) {
@@ -66,6 +67,7 @@ function render() {
   syncTape();
   if (fresh) glideTape();
   paintDrawings(fresh);
+  paintReceipts();
   if (!save()) warnNoRoom();
   syncHistory();
   // a new screen starts at its heading, for screen readers and keyboards
