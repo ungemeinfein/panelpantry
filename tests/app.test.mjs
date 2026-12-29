@@ -275,6 +275,74 @@ test('no number changes without a word', () =>
     assert.equal(await limit.isVisible(), false);
   }));
 
+test('holding −1 or +1 keeps counting until the finger lifts or slides off, and a tap still counts one', () =>
+  phone(async (page, context) => {
+    const input = page.locator('.num input'),
+      value = async () => +(await input.inputValue()),
+      touch = await context.newCDPSession(page),
+      send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints }),
+      middle = async (id) => {
+        const r = await page.locator(id).boundingBox();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      },
+      hold = async (id, ms) => {
+        await send('touchStart', await middle(id));
+        await page.waitForTimeout(ms);
+      },
+      stays = async (n) => {
+        await page.waitForTimeout(500);
+        assert.equal(await value(), n);
+      };
+    await page.tap('#b-start-find');
+    await page.tap('#b-skip-');
+    await page.tap('#b-skip-');
+    // the millimetres beside the ruler
+    await hold('#more', 1500);
+    await send('touchEnd');
+    const size = await value();
+    assert.ok(size > 1005, `counted to ${size}`);
+    await stays(size);
+    assert.equal((await stored(page)).find.l, String(size), 'saved');
+    assert.equal(await page.locator('#tape').evaluate((t) => t.scrollLeft), size, 'the ruler goes along');
+    await page.tap('#minus');
+    assert.equal(await value(), size - 1);
+    await page.tap('#next');
+    await page.tap('#next');
+    // the quantity
+    await page.tap('#plus');
+    assert.equal(await value(), 2);
+    await hold('#plus', 2000);
+    const at = await middle('#plus');
+    await send('touchMove', { x: at.x, y: at.y + 25 }); // a finger is never quite still
+    const before = await value();
+    await page.waitForTimeout(300);
+    assert.ok((await value()) > before, 'goes on while the finger stays on the button');
+    await send('touchMove', { x: at.x, y: at.y + 150 });
+    const off = await value();
+    await stays(off);
+    await send('touchEnd');
+    await stays(off);
+    await hold('#less', 6000);
+    await send('touchEnd');
+    assert.equal(await value(), 1, 'never below one');
+    await input.fill('195');
+    await input.blur();
+    await hold('#plus', 1800);
+    await send('touchEnd');
+    assert.equal(await value(), 200);
+    assert.equal(await page.locator('#limit').innerText(), '200 pieces is the most');
+    await page.tap('#less');
+    assert.equal(await value(), 199);
+    // with a mouse
+    await page.hover('#less');
+    await page.mouse.down();
+    await page.waitForTimeout(1000);
+    await page.mouse.up();
+    const mouse = await value();
+    assert.ok(mouse < 197);
+    await stays(mouse);
+  }));
+
 // leaves the app and opens it again as if that many minutes had passed
 const reopen = async (page, minutes) => {
   await page.goto('about:blank');

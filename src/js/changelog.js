@@ -4,7 +4,16 @@
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
-  ['0.16.4', '30 Dec 2026, 00:23', ['Home, light colour scheme: the thin grey line where the photo ends is gone.']],
+  [
+    '0.18',
+    '30 Dec 2026, 00:25',
+    [
+      'Quantity in Find, in Add a piece and in “How many did you use?”: hold −1 or +1 down and it keeps counting, slowly at first, then faster. A tap still counts one.',
+      'Length and width: −1 and +1 beside the size do the same, 1 mm at a time, and the ruler moves along.',
+      'It stops when the finger lifts or slides off the button, and at the lowest and highest number.',
+      'Android: a short tick for each number while it counts, a stronger one at every ten.',
+    ],
+  ],
   [
     '0.17',
     '30 Dec 2026, 00:23',
@@ -25,6 +34,7 @@ const RELEASES = [
       'Menu: “Cutting and shopping lists, Soon” is gone.',
     ],
   ],
+  ['0.16.4', '30 Dec 2026, 00:23', ['Home, light colour scheme: the thin grey line where the photo ends is gone.']],
   [
     '0.16.3',
     '30 Dec 2026, 00:25',

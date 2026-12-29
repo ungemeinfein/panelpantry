@@ -1241,6 +1241,11 @@ canvas.box[data-corner] {
   background: var(--fill);
   border-color: transparent;
   box-shadow: none;
+  /* held down it keeps counting (hold.js): no scrolling, selecting or menu under the finger */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .num button:active {
   background: var(--hair);

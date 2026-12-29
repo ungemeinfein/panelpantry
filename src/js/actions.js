@@ -30,6 +30,16 @@ const fieldAt = (k) => {
   const [o, p] = k.split('.');
   return [o === 'piece' ? pieceById(state.id) : state[o], p];
 };
+// one more or one fewer, of pieces or millimetres; false when it can't go any further
+const countOne = (d) => {
+  const [o, k] = fieldAt(d.k),
+    was = String(o[k]);
+  o[k] =
+    d.a === 'step'
+      ? pieceCount(pieceCount(o[k]) + +d.v, mostOf(d.k))
+      : String(Math.max(0, Math.round((toNumber(o[k]) + +d.v) * 10) / 10) || '');
+  return String(o[k]) !== was;
+};
 // a misheard word, put right once with a pill, is known the next time; the newest thirty are kept
 const learnMishearing = () => {
   const f = state.find,
@@ -297,8 +307,7 @@ const actions = {
     $('flip')?.focus({ preventScroll: true });
   },
   bump(d) {
-    const [o, k] = fieldAt(d.k);
-    o[k] = String(Math.max(0, Math.round((toNumber(o[k]) + +d.v) * 10) / 10) || '');
+    countOne(d);
     state.err = '';
     render();
   },
@@ -356,8 +365,7 @@ const actions = {
     render();
   },
   step(d) {
-    const [o, k] = fieldAt(d.k);
-    o[k] = pieceCount(pieceCount(o[k]) + +d.v, mostOf(d.k));
+    countOne(d);
     render();
   },
   nophoto(d) {

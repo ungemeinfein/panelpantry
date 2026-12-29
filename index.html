@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-T7h+iIo1giJ/awMOlJYxHQAJkHyss5SVD7APf1x8M8Y='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yFkejenwOas4EwspgCGmrwwrwbH1FVwm7w3kAspmZrA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1258,6 +1258,11 @@ canvas.box[data-corner] {
   background: var(--fill);
   border-color: transparent;
   box-shadow: none;
+  /* held down it keeps counting (hold.js): no scrolling, selecting or menu under the finger */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .num button:active {
   background: var(--hair);
@@ -5573,7 +5578,16 @@ const setHomePhoto = (k) => {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
-  ['0.16.4', '30 Dec 2026, 00:23', ['Home, light colour scheme: the thin grey line where the photo ends is gone.']],
+  [
+    '0.18',
+    '30 Dec 2026, 00:25',
+    [
+      'Quantity in Find, in Add a piece and in “How many did you use?”: hold −1 or +1 down and it keeps counting, slowly at first, then faster. A tap still counts one.',
+      'Length and width: −1 and +1 beside the size do the same, 1 mm at a time, and the ruler moves along.',
+      'It stops when the finger lifts or slides off the button, and at the lowest and highest number.',
+      'Android: a short tick for each number while it counts, a stronger one at every ten.',
+    ],
+  ],
   [
     '0.17',
     '30 Dec 2026, 00:23',
@@ -5594,6 +5608,7 @@ const RELEASES = [
       'Menu: “Cutting and shopping lists, Soon” is gone.',
     ],
   ],
+  ['0.16.4', '30 Dec 2026, 00:23', ['Home, light colour scheme: the thin grey line where the photo ends is gone.']],
   [
     '0.16.3',
     '30 Dec 2026, 00:25',
@@ -6178,6 +6193,60 @@ document.addEventListener('pointerdown', (e) => {
     { once: true },
   );
 });
+
+/* ==== hold.js ==== */
+// Holding down -1 or +1 keeps counting, faster and faster. A tap still counts one, on the click.
+// While it counts, only the number changes: a full render() would take the button away from under the finger.
+
+const HOLD_AFTER = 400, // ms until a press is a hold
+  HOLD_SLOWEST = 150, // ms between two steps at first
+  HOLD_FASTEST = 50; // still slow enough to let go close to the right number
+let holding = 0, // the button that is held down
+  countedBy = 0, // the button that has counted: letting go of it is not a tap as well
+  holdTimer;
+function stopHolding() {
+  clearTimeout(holdTimer);
+  if (holding && holding === countedBy) save();
+  holding = 0;
+}
+function holdStep(b, wait) {
+  const { k } = b.dataset,
+    input = $('n-' + k);
+  if (!b.isConnected || b.disabled || !input || !countOne(b.dataset)) return stopHolding();
+  countedBy = b;
+  const [o, field] = fieldAt(k);
+  input.value = o[field];
+  sayLimits(input);
+  syncTape();
+  rulerTick(toNumber(o[field]));
+  holdTimer = setTimeout(holdStep, wait, b, Math.max(HOLD_FASTEST, wait * 0.93));
+}
+document.addEventListener('pointerdown', (e) => {
+  stopHolding();
+  countedBy = 0;
+  const b = e.target.closest?.('.num button');
+  if (!b || b.disabled || e.button || !e.isPrimary) return;
+  holding = b;
+  holdTimer = setTimeout(holdStep, HOLD_AFTER, b, HOLD_SLOWEST);
+});
+// sliding off the button stops it, as letting go does
+document.addEventListener('pointermove', (e) => {
+  if (holding && e.isPrimary && !holding.contains(document.elementFromPoint(e.clientX, e.clientY))) stopHolding();
+});
+for (const w of ['pointerup', 'pointercancel', 'visibilitychange']) document.addEventListener(w, stopHolding);
+for (const w of ['blur', 'pagehide']) addEventListener(w, stopHolding);
+document.addEventListener('contextmenu', (e) => {
+  if (e.target.closest?.('.num button')) e.preventDefault(); // a long press on Android
+});
+document.addEventListener(
+  'click',
+  (e) => {
+    if (!countedBy || !e.detail || !countedBy.contains(e.target)) return;
+    countedBy = 0;
+    e.stopImmediatePropagation();
+  },
+  true,
+);
 
 /* ==== haptics.js ==== */
 // Feeling it. Android: a short tick for every tap, and on the ruler for every 10 mm, a stronger one every 100 mm. A fast pull skips some instead of buzzing.
@@ -7678,6 +7747,16 @@ const fieldAt = (k) => {
   const [o, p] = k.split('.');
   return [o === 'piece' ? pieceById(state.id) : state[o], p];
 };
+// one more or one fewer, of pieces or millimetres; false when it can't go any further
+const countOne = (d) => {
+  const [o, k] = fieldAt(d.k),
+    was = String(o[k]);
+  o[k] =
+    d.a === 'step'
+      ? pieceCount(pieceCount(o[k]) + +d.v, mostOf(d.k))
+      : String(Math.max(0, Math.round((toNumber(o[k]) + +d.v) * 10) / 10) || '');
+  return String(o[k]) !== was;
+};
 // a misheard word, put right once with a pill, is known the next time; the newest thirty are kept
 const learnMishearing = () => {
   const f = state.find,
@@ -7945,8 +8024,7 @@ const actions = {
     $('flip')?.focus({ preventScroll: true });
   },
   bump(d) {
-    const [o, k] = fieldAt(d.k);
-    o[k] = String(Math.max(0, Math.round((toNumber(o[k]) + +d.v) * 10) / 10) || '');
+    countOne(d);
     state.err = '';
     render();
   },
@@ -8004,8 +8082,7 @@ const actions = {
     render();
   },
   step(d) {
-    const [o, k] = fieldAt(d.k);
-    o[k] = pieceCount(pieceCount(o[k]) + +d.v, mostOf(d.k));
+    countOne(d);
     render();
   },
   nophoto(d) {
@@ -9289,7 +9366,7 @@ if (!CSS.supports('-webkit-touch-callout', 'none')) {
       cancelAnimationFrame(frame);
       // these have a use of their own for the finger
       from =
-        e.touches.length > 1 || reducedMotion() || e.target.closest('textarea, .tapebox, canvas[data-big]')
+        e.touches.length > 1 || reducedMotion() || e.target.closest('textarea, .tapebox, .num button, canvas[data-big]')
           ? null
           : { x: e.touches[0].clientX, y: e.touches[0].clientY, edge: 0, down: 0 };
       if (!from && pull) letGo();
@@ -9506,7 +9583,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-a571631d') {
+    if (all.length && all.at(-1) !== 'sheet-stock-18fb7fea') {
       due = true;
       swap();
     }

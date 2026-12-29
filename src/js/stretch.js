@@ -34,7 +34,7 @@ if (!CSS.supports('-webkit-touch-callout', 'none')) {
       cancelAnimationFrame(frame);
       // these have a use of their own for the finger
       from =
-        e.touches.length > 1 || reducedMotion() || e.target.closest('textarea, .tapebox, canvas[data-big]')
+        e.touches.length > 1 || reducedMotion() || e.target.closest('textarea, .tapebox, .num button, canvas[data-big]')
           ? null
           : { x: e.touches[0].clientX, y: e.touches[0].clientY, edge: 0, down: 0 };
       if (!from && pull) letGo();
