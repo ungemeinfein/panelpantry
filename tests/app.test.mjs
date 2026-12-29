@@ -549,6 +549,12 @@ test('a new piece says which number to write on it, every piece shows one, and t
     await page.tap('#next');
     await page.tap('#b-twin-apart');
     assert.equal(await page.locator('.number').innerText(), 'M' + (last + 1));
+    const wood = () =>
+      page.evaluate(() => {
+        const c = document.querySelector('.corner canvas');
+        return c.getContext('2d').getImageData(4, c.height - 4, 1, 1).data[3];
+      });
+    assert.equal(await wood(), 255, 'the close-up of the corner is drawn and runs off the picture');
     await page.tap('#next');
     // taken back and added again: the old number is not given a second time
     await page.tap('#undoit');

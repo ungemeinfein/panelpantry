@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.13',
+    '29 Dec 2026, 19:32',
+    [
+      'Add a piece > last step: the text about where to write the number is gone. A close-up of the top right corner shows it instead, on the face and on the edge beside it.',
+      'Same close-up: it is in the wood of the piece, and turns into view once. It stands still if the phone is set to less motion.',
+      'Same close-up: always the same shape and thickness, whatever the piece. No sizes.',
+      'Offcuts, and pieces counted together with others, get the same close-up. “Cross out P2 if it’s still there” is now above it.',
+      'Dark wood such as walnut: the number is white, here and on the 3D drawing.',
+      'Small screens: the framed number is a little smaller, so the close-up and Done fit.',
+    ],
+  ],
+  [
     '0.12',
     '29 Dec 2026, 19:18',
     [

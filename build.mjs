@@ -17,7 +17,7 @@ export const SCRIPTS = [
   // no screen involved
   'platform', 'helpers', 'presets', 'state', 'stock', 'numbers', 'cutting', 'sentence',
   // pieces of screen
-  'icons', 'textures', 'drawing', 'look', 'changelog', 'parts', 'ruler', 'haptics', 'speech', 'results', 'screens',
+  'icons', 'textures', 'drawing', 'corner', 'look', 'changelog', 'parts', 'ruler', 'haptics', 'speech', 'results', 'screens',
   // what happens on a tap
   'keyboard', 'render', 'undo', 'actions', 'events', 'backup', 'photos', 'gallery', 'menu', 'swipe', 'stretch', 'resume',
   // last, as start.js sets everything going
@@ -35,6 +35,10 @@ export function build({ overlay, out = root } = {}) {
   if (forgotten.length) throw new Error(`Not in the list of scripts: ${forgotten}`);
 
   const code = SCRIPTS.map((name) => `/* ==== ${name}.js ==== */\n${read(`js/${name}.js`)}`).join('\n');
+  // one shared scope: a second function of the same name would quietly replace the first
+  const names = [...code.matchAll(/^(?:async )?function\*? (\w+)/gm)].map((x) => x[1]),
+    twice = names.filter((n, i) => names.indexOf(n) !== i);
+  if (twice.length) throw new Error(`Two functions with the same name: ${twice}`);
   let script = `(() => {\n'use strict';\n${code}})();\n`;
   const styles = (
     read('styles.css') + (overlay && existsSync(join(overlay, 'extra.css')) ? read('extra.css') : '')

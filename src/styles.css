@@ -473,21 +473,50 @@ textarea:focus-visible {
 .write {
   display: grid;
   gap: 14px;
-  align-content: center;
   text-align: center;
-  min-height: 100%;
+  align-content: start;
 }
 .write p {
   color: var(--soft);
 }
 .write .number {
   justify-self: center;
-  margin-block: 14px;
-  padding: 14px 36px;
+  margin-block: min(14px, 1.2vh);
+  padding: 0.15em 0.39em;
   border: 4px solid var(--ink);
   border-radius: 18px;
   color: var(--ink);
-  font: var(--title-weight) 92px/1.05 var(--font-title);
+  font: var(--title-weight) min(92px, 11.8vh) / 1.05 var(--font-title);
+}
+/* the close-up takes what is left, from edge to edge */
+.corner {
+  position: relative;
+  margin-inline: calc(var(--side) * -1);
+  min-height: 150px;
+}
+.write {
+  grid-template-rows: repeat(2, max-content) 1fr;
+}
+.write:has(p + p) {
+  grid-template-rows: repeat(3, max-content) 1fr;
+}
+.write p + p + .corner {
+  min-height: 112px;
+}
+#view:has(.corner) {
+  align-content: stretch;
+  grid-auto-rows: minmax(max-content, 1fr);
+  padding-bottom: 0;
+}
+canvas.box[data-corner] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+/* the far corner of the piece rises beside the number */
+.number + .corner canvas.box[data-corner] {
+  top: -44px;
+  height: calc(100% + 44px);
 }
 /* the small print: tiny to read, but the version is as big as a fingertip to tap */
 .home footer {

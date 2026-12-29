@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3WIobyD3AwiHJJJxqLDt0qT4nvyfBwGdjO6/aKksgy4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xy1oDjoRqG++FboPD97ajz32jt6ILa2Xa+9SjhBOel4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -490,21 +490,50 @@ textarea:focus-visible {
 .write {
   display: grid;
   gap: 14px;
-  align-content: center;
   text-align: center;
-  min-height: 100%;
+  align-content: start;
 }
 .write p {
   color: var(--soft);
 }
 .write .number {
   justify-self: center;
-  margin-block: 14px;
-  padding: 14px 36px;
+  margin-block: min(14px, 1.2vh);
+  padding: 0.15em 0.39em;
   border: 4px solid var(--ink);
   border-radius: 18px;
   color: var(--ink);
-  font: var(--title-weight) 92px/1.05 var(--font-title);
+  font: var(--title-weight) min(92px, 11.8vh) / 1.05 var(--font-title);
+}
+/* the close-up takes what is left, from edge to edge */
+.corner {
+  position: relative;
+  margin-inline: calc(var(--side) * -1);
+  min-height: 150px;
+}
+.write {
+  grid-template-rows: repeat(2, max-content) 1fr;
+}
+.write:has(p + p) {
+  grid-template-rows: repeat(3, max-content) 1fr;
+}
+.write p + p + .corner {
+  min-height: 112px;
+}
+#view:has(.corner) {
+  align-content: stretch;
+  grid-auto-rows: minmax(max-content, 1fr);
+  padding-bottom: 0;
+}
+canvas.box[data-corner] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+/* the far corner of the piece rises beside the number */
+.number + .corner canvas.box[data-corner] {
+  top: -44px;
+  height: calc(100% + 44px);
 }
 /* the small print: tiny to read, but the version is as big as a fingertip to tap */
 .home footer {
@@ -4339,7 +4368,112 @@ const stackStyle = (p, big) => {
 let yaw = YAW,
   lean = 0; // the way the big drawing is turned, and how far it is tipped from its usual tilt
 const fraction = (v, a) => Math.max(0, Math.min(1, v / a)); // 0 to 1, for fading
+// The surfaces, in perspective. Each: name, corners top left, top right, bottom right, bottom left (x, y, distance), brightness,
+// size in percent of the longer side, and whether it is seen from behind. turn: the grain runs across the long side.
+function paintFaces(g, w, h, faces, m, t, turn) {
+  if (getWebgl()) {
+    const { cv: c, gl } = webgl,
+      pw = g.canvas.width,
+      ph2 = g.canvas.height;
+    if (c.width < pw) c.width = pw;
+    if (c.height < ph2) c.height = ph2;
+    gl.viewport(0, c.height - ph2, pw, ph2);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    for (const [f0, q, s, w0, h0, back] of faces) {
+      const top = f0 === 'top',
+        f = turn && !top ? (f0 === 'long' ? 'end' : 'long') : f0,
+        [tw, th] = turn && top ? [h0, w0] : [w0, h0],
+        tex = paintTexture(m, t, f, tw, th),
+        [su, sv] = [tw / tex.w, tex.top ? th / tex.h : 1], // the share of the picture this face shows
+        // the first board lies at the front, or at the left when the grain runs across
+        uv = (
+          turn && top
+            ? [
+                [0, 0],
+                [0, 1],
+                [1, 1],
+                [1, 0],
+              ]
+            : top
+              ? [
+                  [0, 1],
+                  [1, 1],
+                  [1, 0],
+                  [0, 0],
+                ]
+              : back
+                ? [
+                    [1, 0],
+                    [0, 0],
+                    [0, 1],
+                    [1, 1],
+                  ]
+                : [
+                    [0, 0],
+                    [1, 0],
+                    [1, 1],
+                    [0, 1],
+                  ]
+        ).map(([u, v]) => [u * su, v * sv]),
+        o = [];
+      for (const i of [0, 1, 3, 2]) {
+        const [x, y, z] = q[i];
+        o.push(((x * 2) / w - 1) * z, (1 - (y * 2) / h) * z, 0, z, ...uv[i]);
+      }
+      useTexture(tex);
+      gl.uniform1f(webgl.k, s);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.STREAM_DRAW);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    g.drawImage(c, 0, 0, pw, ph2, 0, 0, w, h);
+  } else
+    for (const [f, q, s, tw, th] of faces) {
+      path(q);
+      g.fillStyle = paintTexture(m, t, f, tw, th).avg;
+      g.fill();
+      g.fillStyle = `rgba(0,0,0,${1 - s})`;
+      g.fill();
+    }
+}
+const LETTERING = '650 100px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+// Writes on a surface letter by letter, each one leaning the way the wood leans at that spot.
+// spot(u, v): where a point lands on the screen; u along the line, v up from the middle of the letters, in a 100 px font
+function writeLetters(g, s, spot, colour, outline) {
+  g.save();
+  g.font = LETTERING;
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = colour;
+  g.strokeStyle = '#fff';
+  g.lineJoin = 'round';
+  g.lineWidth = outline || 0; // a good pixel showing on each side
+  const start = -g.measureText(s).width / 2;
+  const each = (put) =>
+    [...s].forEach((letter, i) => {
+      const w = g.measureText(letter).width,
+        u = start + g.measureText(s.slice(0, i)).width + w / 2,
+        o = spot(u, 0),
+        e = spot(u + 50, 0),
+        up = spot(u, 50);
+      g.save();
+      g.transform((e[0] - o[0]) / 50, (e[1] - o[1]) / 50, (o[0] - up[0]) / 50, (o[1] - up[1]) / 50, o[0], o[1]);
+      put(letter, -w / 2, 36);
+      g.restore();
+    });
+  if (outline) each((...a) => g.strokeText(...a)); // all outlines first, so none covers the letter before it
+  each((...a) => g.fillText(...a));
+  g.restore();
+}
+// a dark pen, or chalk where the wood itself is dark
+const penFor = (p) => {
+  const [r, g, b] = paintTexture(p.m, p.t, 'top', 100, 100)
+    .avg.match(/[\d.]+/g)
+    .map(Number);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 110 ? '#2b211b' : '#fff';
+};
 function paintBox(cv) {
+  if (cv.dataset.corner) return paintCorner(cv);
   const live = cv.dataset.live,
     p = live
       ? state.form && {
@@ -4508,70 +4642,7 @@ function paintBox(cv) {
   // from the lowest sheet up, so each one covers what it hides
   const faces = [];
   for (let n = sheets - 1; n >= 0; n--) faces.push(...facesAt(-n * drop));
-  if (getWebgl()) {
-    const { cv: c, gl } = webgl,
-      pw = cv.width,
-      ph2 = cv.height;
-    if (c.width < pw) c.width = pw;
-    if (c.height < ph2) c.height = ph2;
-    gl.viewport(0, c.height - ph2, pw, ph2);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    for (const [f0, q, s, w0, h0, back] of faces) {
-      const top = f0 === 'top',
-        f = turn && !top ? (f0 === 'long' ? 'end' : 'long') : f0,
-        [tw, th] = turn && top ? [h0, w0] : [w0, h0],
-        tex = paintTexture(p.m, p.t, f, tw, th),
-        [su, sv] = [tw / tex.w, tex.top ? th / tex.h : 1], // the share of the picture this face shows
-        // the first board lies at the front, or at the left when the grain runs across
-        uv = (
-          turn && top
-            ? [
-                [0, 0],
-                [0, 1],
-                [1, 1],
-                [1, 0],
-              ]
-            : top
-              ? [
-                  [0, 1],
-                  [1, 1],
-                  [1, 0],
-                  [0, 0],
-                ]
-              : back
-                ? [
-                    [1, 0],
-                    [0, 0],
-                    [0, 1],
-                    [1, 1],
-                  ]
-                : [
-                    [0, 0],
-                    [1, 0],
-                    [1, 1],
-                    [0, 1],
-                  ]
-        ).map(([u, v]) => [u * su, v * sv]),
-        o = [];
-      for (const i of [0, 1, 3, 2]) {
-        const [x, y, z] = q[i];
-        o.push(((x * 2) / w - 1) * z, (1 - (y * 2) / h) * z, 0, z, ...uv[i]);
-      }
-      useTexture(tex);
-      gl.uniform1f(webgl.k, s);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.STREAM_DRAW);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    }
-    g.drawImage(c, 0, 0, pw, ph2, 0, 0, w, h);
-  } else
-    for (const [f, q, s, tw, th] of faces) {
-      path(q);
-      g.fillStyle = paintTexture(p.m, p.t, f, tw, th).avg;
-      g.fill();
-      g.fillStyle = `rgba(0,0,0,${1 - s})`;
-      g.fill();
-    }
+  paintFaces(g, w, h, faces, p.m, p.t, turn);
   g.lineJoin = 'round';
   g.strokeStyle = 'rgba(42,6,6,.55)';
   g.lineWidth = mini ? 0.8 : 1.2;
@@ -4766,43 +4837,19 @@ function paintBox(cv) {
         return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
       });
     if (cm * k >= 10 && !crossed)
-      writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], cm, '#2b211b');
+      writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], cm, penFor(p));
   }
-  // Letter by letter, each one leaning the way the wood leans at that spot. Red like the cuts, with a thin white
-  // outline as on a map, so it reads on any wood.
+  // cut sizes are red like the cuts, with a thin white outline as on a map, so they read on any wood
   function writeOnTop(s, [mx, my], [rx, ry], cm, colour, outline) {
     // rx, ry: reading direction on the sheet; without an outline it is handwriting, which stays as it is
     const from = at(mx - rx, T, my - ry),
       to = at(mx + rx, T, my + ry),
       slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
     if (outline && slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
+    const f = cm / 100;
     g.save();
     if (big && outline) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
-    g.font = font(100, 650);
-    g.textAlign = 'left';
-    g.textBaseline = 'alphabetic';
-    g.fillStyle = colour;
-    g.strokeStyle = '#fff';
-    g.lineJoin = 'round';
-    g.lineWidth = outline || 0; // a good pixel showing on each side
-    const f = cm / 100,
-      start = -g.measureText(s).width / 2;
-    const each = (put) =>
-      [...s].forEach((letter, i) => {
-        const w = g.measureText(letter).width,
-          u = start + g.measureText(s.slice(0, i)).width + w / 2;
-        const spot = (du, dv) =>
-          at(mx + (rx * (u + du) - ry * (dv - 36)) * f, T, my + (ry * (u + du) + rx * (dv - 36)) * f);
-        const o = spot(0, 36),
-          e = spot(50, 36),
-          up = spot(0, 86);
-        g.save();
-        g.transform((e[0] - o[0]) / 50, (e[1] - o[1]) / 50, (o[0] - up[0]) / 50, (o[1] - up[1]) / 50, o[0], o[1]);
-        put(letter, -w / 2, 36);
-        g.restore();
-      });
-    if (outline) each((...a) => g.strokeText(...a)); // all outlines first, so none covers the letter before it
-    each((...a) => g.fillText(...a));
+    writeLetters(g, s, (u, v) => at(mx + (rx * u - ry * v) * f, T, my + (ry * u + rx * v) * f), colour, outline);
     g.restore();
   }
 }
@@ -4818,35 +4865,38 @@ const paintWhenSeen = new IntersectionObserver(
     }),
   { rootMargin: '200px' },
 );
+// Runs once from 1 to 0, slowing down into place; with reduced motion it is there at once.
+function easeIn(cv, ms, put) {
+  if (reducedMotion()) return put(0);
+  let t0;
+  const step = (t) => {
+    if (!cv.isConnected || cv.held) return;
+    t0 ??= t;
+    const q = Math.min(1, (t - t0) / ms);
+    put((1 - q) ** 3);
+    if (q < 1) requestAnimationFrame(step);
+  };
+  put(1);
+  requestAnimationFrame(step);
+}
 function paintDrawings(fresh) {
   paintWhenSeen.disconnect();
-  document.querySelectorAll('canvas.box').forEach((c) => (c.dataset.big ? 0 : paintWhenSeen.observe(c)));
-  const b = document.querySelector('canvas.box[data-big]');
-  if (!b) return;
-  if (!fresh || reducedMotion()) {
-    if (fresh) {
-      yaw = YAW;
-      lean = 0;
-    }
-    return paintBox(b);
+  document.querySelectorAll('canvas.box:not([data-big], [data-corner])').forEach((c) => paintWhenSeen.observe(c));
+  const corner = document.querySelector('canvas.box[data-corner]'),
+    b = document.querySelector('canvas.box[data-big]');
+  if (corner) {
+    if (fresh) easeIn(corner, 1600, (e) => paintCorner(corner, e));
+    else paintCorner(corner);
   }
-  const turn = (q) => {
-    const e = (1 - q) ** 3;
+  if (!b) return;
+  if (!fresh) return paintBox(b);
+  // one turn in one direction; it stays on one side, so no measurement jumps
+  easeIn(b, 1500, (e) => {
     yaw = YAW + 0.85 * e;
     lean = 0.14 * e;
     paintBox(b);
-  };
-  let t0;
-  const step = (t) => {
-    if (!b.isConnected || b.held) return;
-    t0 ??= t;
-    const q = Math.min(1, (t - t0) / 1500);
-    turn(q);
-    if (q < 1) requestAnimationFrame(step);
-  };
-  turn(0);
-  requestAnimationFrame(step);
-} // one turn in one direction, slowing down into place; it stays on one side, so no measurement jumps
+  });
+}
 document.addEventListener('pointerdown', (e) => {
   const c = e.target;
   if (!c.matches?.('canvas.box[data-big]')) return;
@@ -4919,6 +4969,69 @@ function paintAhead() {
 }
 paintAhead.done = new Set();
 
+/* ==== corner.js ==== */
+// Where to write the number: a close-up of the piece's top right corner, standing upright, in its own wood. The number is on the
+// face and again on the edge beside it. Always the same shape and thickness, because this is about the place, not the size.
+const cornerHtml = (p) =>
+  `<div class="corner"><canvas class="box" data-corner="1" data-p="${p.id}" role="img" aria-label="Write ${p.no} in the top right corner, with the long side upright, and again on the edge beside it"></canvas></div>`;
+// away: 1 = seen almost from the front, 0 = turned into place, with the edge in view
+function paintCorner(cv, away = 0) {
+  const p = pieceById(+cv.dataset.p),
+    w = cv.clientWidth,
+    h = cv.clientHeight,
+    d = Math.min(devicePixelRatio || 1, 2.5);
+  if (!p || !w || !h) return;
+  cv.width = w * d;
+  cv.height = h * d;
+  const g = cv.getContext('2d');
+  g.scale(d, d);
+  // one unit is one pixel on a normal phone; where there is less room, everything gets smaller
+  const k = Math.min(w / 390, h / 290, 1.3),
+    FACE = Math.max(620, (1.6 * w) / k, (1.4 * h) / k), // runs off the picture to the left and at the bottom
+    EDGE = 84,
+    FAR = Math.max(1100, (2.6 * w) / k),
+    turned = 0.7 - 0.62 * away,
+    tipped = Math.min(0.42, (0.55 * h) / w) - 0.1 * away; // flatter where there is little height
+  const [cy, sy, cp, sp] = [Math.cos(turned), Math.sin(turned), Math.cos(tipped), Math.sin(tipped)],
+    ox = w * 0.68,
+    oy = Math.min(h * 0.5, 164 * k);
+  // x to the right, y up, z towards the viewer, all from the front corner
+  const at = (x, y, z) => {
+    const near = x * sy + z * cy,
+      q = 1 - (near * cp + y * sp) / FAR;
+    return [ox + ((x * cy - z * sy) * k) / q, oy - ((y * cp - near * sp) * k) / q, q];
+  };
+  const F = -FACE,
+    B = -EDGE,
+    thick = (EDGE / FACE) * 100,
+    faces = [
+      ['top', [at(F, F, 0), at(F, 0, 0), at(0, 0, 0), at(0, F, 0)], 1, 100, 100],
+      ['end', [at(0, 0, 0), at(F, 0, 0), at(F, 0, B), at(0, 0, B)], 0.82, 100, thick],
+      ['long', [at(0, F, 0), at(0, 0, 0), at(0, 0, B), at(0, F, B)], 0.94, 100, thick],
+    ];
+  paintFaces(g, w, h, faces, p.m, 18, showsGrain(p.m) && !!p.g);
+  g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(42,6,6,.55)';
+  g.lineWidth = 1.2;
+  for (const [, q] of faces) {
+    g.beginPath();
+    q.forEach((v) => g.lineTo(v[0], v[1]));
+    g.closePath();
+    g.stroke();
+  }
+  g.font = LETTERING;
+  const wide = g.measureText(p.no).width / 100,
+    big = Math.min(96, 235 / wide),
+    small = Math.min(64, 235 / wide, ((h - oy) / k - 44) / wide),
+    pen = penFor(p);
+  const X = -30 - (big * wide) / 2,
+    Y = -34 - big * 0.36,
+    up = -30 - (small * wide) / 2;
+  writeLetters(g, p.no, (u, v) => at(X + (u * big) / 100, Y + (v * big) / 100, 0), pen);
+  // from bottom to top, as on the spine of a book
+  writeLetters(g, p.no, (u, v) => at(0, up + (u * small) / 100, B / 2 + (v * small) / 100), pen);
+}
+
 /* ==== look.js ==== */
 // the colour scheme belongs to the phone, not to the stock, so it has its own place
 const LOOKS = [
@@ -4959,6 +5072,18 @@ const setHomePhoto = (k) => {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.13',
+    '29 Dec 2026, 19:32',
+    [
+      'Add a piece > last step: the text about where to write the number is gone. A close-up of the top right corner shows it instead, on the face and on the edge beside it.',
+      'Same close-up: it is in the wood of the piece, and turns into view once. It stands still if the phone is set to less motion.',
+      'Same close-up: always the same shape and thickness, whatever the piece. No sizes.',
+      'Offcuts, and pieces counted together with others, get the same close-up. “Cross out P2 if it’s still there” is now above it.',
+      'Dark wood such as walnut: the number is white, here and on the 3D drawing.',
+      'Small screens: the framed number is a little smaller, so the close-up and Done fit.',
+    ],
+  ],
   [
     '0.12',
     '29 Dec 2026, 19:18',
@@ -6074,7 +6199,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
       { left, old, n = p.q } = state.label,
       more = p.q > n;
     return {
-      h: `<div class="write"><h1>Write this on ${n === 1 ? `the ${more ? 'new one' : left ? 'offcut' : 'piece'}` : n === 2 ? `both ${more ? 'new ones' : 'of them'}` : `all ${n} ${more ? 'new ones' : 'of them'}`}</h1><p class="number">${p.no}</p>${drawingHtml(p)}<p>Top right corner, with the long side upright. On the edge too, so you can read it in a stack.</p>${old ? `<p>If ${old} is still on it, cross that out.</p>` : ''}</div>`,
+      h: `<div class="write"><h1>Write this on ${n === 1 ? `the ${more ? 'new one' : left ? 'offcut' : 'piece'}` : n === 2 ? `both ${more ? 'new ones' : 'of them'}` : `all ${n} ${more ? 'new ones' : 'of them'}`}</h1><p class="number">${p.no}</p>${old ? `<p>Cross out ${old} if it’s still there.</p>` : ''}${cornerHtml(p)}</div>`,
       b: '<button class="main" id="next" data-a="written">Done</button>',
       nobar: 1,
     };
@@ -8157,7 +8282,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-ff13eacc') {
+    if (all.length && all.at(-1) !== 'sheet-stock-b3efbb54') {
       due = true;
       swap();
     }

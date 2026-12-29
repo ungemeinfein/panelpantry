@@ -90,7 +90,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
       { left, old, n = p.q } = state.label,
       more = p.q > n;
     return {
-      h: `<div class="write"><h1>Write this on ${n === 1 ? `the ${more ? 'new one' : left ? 'offcut' : 'piece'}` : n === 2 ? `both ${more ? 'new ones' : 'of them'}` : `all ${n} ${more ? 'new ones' : 'of them'}`}</h1><p class="number">${p.no}</p>${drawingHtml(p)}<p>Top right corner, with the long side upright. On the edge too, so you can read it in a stack.</p>${old ? `<p>If ${old} is still on it, cross that out.</p>` : ''}</div>`,
+      h: `<div class="write"><h1>Write this on ${n === 1 ? `the ${more ? 'new one' : left ? 'offcut' : 'piece'}` : n === 2 ? `both ${more ? 'new ones' : 'of them'}` : `all ${n} ${more ? 'new ones' : 'of them'}`}</h1><p class="number">${p.no}</p>${old ? `<p>Cross out ${old} if it’s still there.</p>` : ''}${cornerHtml(p)}</div>`,
       b: '<button class="main" id="next" data-a="written">Done</button>',
       nobar: 1,
     };
