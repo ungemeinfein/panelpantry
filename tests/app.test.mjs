@@ -61,7 +61,8 @@ const give = (page, backup) =>
   });
 const backup = (more) => ({
   app: 'sheet-stock',
-  stock: [{ m: 'MDF', t: 6, l: 100, w: 50, q: 1, loc: 'Workshop', photos: [] }],
+  mm: 1,
+  stock: [{ m: 'MDF', t: 6, l: 1000, w: 500, q: 1, loc: 'Workshop', photos: [] }],
   mats: [{ n: 'MDF', t: [6], full: [] }],
   locs: ['Workshop'],
   lastLoc: 'Workshop',
@@ -90,7 +91,7 @@ test('add a full sheet, and it is still there after a restart', () =>
     await page.waitForSelector('#b-start-stock');
     const { stock } = await stored(page);
     assert.equal(stock.length, before + 1);
-    assert.deepEqual([stock.at(-1).l, stock.at(-1).w], [280, 207]);
+    assert.deepEqual([stock.at(-1).l, stock.at(-1).w], [2800, 2070]);
   }));
 
 test('find a piece, use it, undo it', () =>
@@ -188,7 +189,7 @@ test('results: least waste first, sorted on their own, and no such choice withou
     await page.locator('[data-a=tick]:has-text("MDF")').tap();
     await page.tap('#next');
     await page.tap('#b-skip-');
-    await page.locator('.num input').fill('50');
+    await page.locator('.num input').fill('500');
     await page.locator('.num input').blur();
     await page.tap('#next');
     await page.tap('#b-skip-');
@@ -212,7 +213,7 @@ test('a job that is only partly covered says so at the top of the results', asyn
     await page.tap('#b-start-find');
     await page.tap('#b-skip-');
     await page.tap('#b-skip-');
-    for (const number of ['120', '60', count]) {
+    for (const number of ['1200', '600', count]) {
       await page.fill('.num input', number);
       await page.locator('.num input').blur();
       await page.tap('#next');
@@ -240,7 +241,7 @@ test('no number changes without a word', () =>
     await page.tap('#b-skip-');
     await page.tap('#b-skip-');
     await input.fill('62.5');
-    assert.equal(await limit.innerText(), 'Will be rounded to 63 cm');
+    assert.equal(await limit.innerText(), 'Will be rounded to 63 mm');
     await input.fill('62');
     assert.equal(await limit.isVisible(), false);
     await input.blur();
@@ -299,7 +300,7 @@ test('coming back after a while closes the menu and shows the home screen', () =
     await page.waitForSelector('#b-start-stock');
   }));
 
-test('the ruler settles on a full centimetre, a typed half centimetre stays', () =>
+test('the ruler settles on full 10 mm, a typed size stays exact to the millimetre', () =>
   phone(async (page) => {
     await page.tap('#b-start-find');
     await page.tap('#b-skip-');
@@ -309,14 +310,28 @@ test('the ruler settles on a full centimetre, a typed half centimetre stays', ()
     await page.waitForTimeout(1000);
     await page.locator('#tape').evaluate((t) => (t.scrollLeft = 1234));
     await page.waitForTimeout(500);
-    assert.equal(await size.inputValue(), '123');
+    assert.equal(await size.inputValue(), '1230');
     assert.equal(await at(), 1230);
-    await size.fill('62.5');
+    await size.fill('625');
     await size.blur(); // the ruler makes room while the keyboard is open
     await page.waitForTimeout(500);
-    assert.equal(await size.inputValue(), '62.5');
+    assert.equal(await size.inputValue(), '625');
     assert.equal(await at(), 625);
   }));
+
+test('a size with four digits is readable on a narrow phone', () =>
+  phone(
+    async (page) => {
+      await page.tap('#b-start-find');
+      await page.tap('#b-skip-');
+      await page.tap('#b-skip-');
+      const size = page.locator('.num input');
+      await size.fill('2888');
+      await size.blur();
+      assert.ok(await size.evaluate((e) => e.scrollWidth <= e.clientWidth));
+    },
+    { viewport: { width: 320, height: 600 } },
+  ));
 
 test('the grain direction is also said in words', () =>
   phone(async (page) => {
@@ -329,15 +344,15 @@ test('the grain direction is also said in words', () =>
     await page.tap('[id="b-am-Birch ply"]');
     await page.locator('[data-a=at]').first().tap();
     await page.tap('#b-cut-');
-    await set('90');
+    await set('900');
     await page.tap('#next');
-    await set('6');
-    assert.match(await swap.innerText(), /Grain along the 90 cm side/);
+    await set('60');
+    assert.match(await swap.innerText(), /Grain along the 900 mm side/);
     await swap.tap();
-    assert.match(await swap.innerText(), /Grain along the 6 cm side/);
-    await set('7');
-    assert.match(await swap.innerText(), /Grain along the 7 cm side/, 'follows the size');
-    await set('90');
+    assert.match(await swap.innerText(), /Grain along the 60 mm side/);
+    await set('70');
+    assert.match(await swap.innerText(), /Grain along the 70 mm side/, 'follows the size');
+    await set('900');
     assert.match(await swap.innerText(), /Grain along the width/, 'also clear when both sides are the same');
   }));
 
@@ -357,10 +372,10 @@ test('my stock filters by size: length, width or both', () =>
     };
     await page.tap('#b-start-stock');
     for (const [l, w, says] of [
-      ['120', '', '120+ cm long'],
-      ['', '70', '70+ cm wide'],
-      ['120', '70', '120+ × 70+ cm'],
-      ['70', '120', '70+ × 120+ cm'],
+      ['1200', '', '1200+ mm long'],
+      ['', '700', '700+ mm wide'],
+      ['1200', '700', '1200+ × 700+ mm'],
+      ['700', '1200', '700+ × 1200+ mm'],
     ]) {
       await chip.tap();
       await set(l);
@@ -433,8 +448,8 @@ test('a loaded backup shows every piece and keeps its photos', () =>
   phone(async (page) => {
     const pics = { p1: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' };
     const stock = [
-      { m: 'MDF', t: 6, l: 100, w: 50, q: 1, loc: 'Workshop', photos: ['p1'] },
-      { m: 'Cork', t: 5, l: 90, w: 40, q: 1, loc: 'Attic', photos: [] },
+      { m: 'MDF', t: 6, l: 1000, w: 500, q: 1, loc: 'Workshop', photos: ['p1'] },
+      { m: 'Cork', t: 5, l: 900, w: 400, q: 1, loc: 'Attic', photos: [] },
     ];
     await openFiles(page);
     await give(page, backup({ stock, pics }));
@@ -447,6 +462,39 @@ test('a loaded backup shows every piece and keeps its photos', () =>
     await page.waitForSelector('.gal img');
   }));
 
+test('stock and backups from before 0.15, saved in cm, keep their real sizes', () =>
+  phone(async (page) => {
+    const now = (await stored(page)).stock.map((p) => [p.l, p.w]);
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('sheet-stock'));
+      delete s.mm;
+      for (const p of s.stock) [p.l, p.w] = [p.l / 10, p.w / 10];
+      for (const m of s.mats) m.full = m.full.map((f) => f.map((x) => x / 10));
+      addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+    });
+    for (let i = 0; i < 2; i++) {
+      await page.reload(); // the second time nothing is converted again
+      await page.waitForSelector('#b-start-stock');
+      const s = await stored(page);
+      assert.deepEqual(s.stock.map((p) => [p.l, p.w]), now); // prettier-ignore
+      assert.deepEqual(s.mats[0].full, [[2800, 2070]]);
+    }
+    const old = backup({
+      stock: [{ m: 'MDF', t: 6, l: 199, w: 102, q: 1, loc: 'Workshop', photos: [] }],
+      mm: undefined,
+    });
+    old.mats[0] = { n: 'MDF', t: [6], full: [[280, 207]], buy: { '6|280x207': { m2: 9.5 } } };
+    await openFiles(page);
+    await give(page, old);
+    await page.tap('#b-doload-');
+    await page.waitForSelector('#b-start-stock');
+    const s = await stored(page);
+    assert.deepEqual([s.stock[0].l, s.stock[0].w, s.stock[0].t], [1990, 1020, 6]);
+    assert.deepEqual(s.mats[0].buy, { '6|2800x2070': { m2: 9.5 } });
+    await page.tap('#b-start-stock');
+    assert.match(await page.locator('.rows .piece').innerText(), /1990 × 1020 mm/);
+  }));
+
 test('a hostile backup file runs nothing', () =>
   phone(async (page) => {
     const bad = `"><img src=x onerror="window.hacked=1"><b id="hacked">`;
@@ -455,7 +503,7 @@ test('a hostile backup file runs nothing', () =>
       page,
       backup({
         at: bad,
-        stock: [{ m: bad, t: 6, l: 100, w: 50, q: bad, loc: bad, note: bad, photos: ['p1'], s: [bad] }],
+        stock: [{ m: bad, t: 6, l: 1000, w: 500, q: bad, loc: bad, note: bad, photos: ['p1'], s: [bad] }],
         mats: [{ n: bad, t: [6, bad], full: [[bad, 1]] }],
         locs: [bad],
         lastLoc: bad,
@@ -492,7 +540,7 @@ test('speaking shows what is going on at every moment and searches by itself', (
     await page.evaluate(() => window.mic.onspeechstart());
     assert.equal(await now(), 'hears');
     await page.evaluate(() => {
-      window.mic.onresult({ results: [[{ transcript: '12 mil birch ply 80 by 60' }]] });
+      window.mic.onresult({ results: [[{ transcript: '12 mil birch ply 800 by 600' }]] });
       window.mic.onspeechend();
     });
     assert.deepEqual([await now(), await button()], ['words', 'Show pieces now']);
@@ -626,19 +674,19 @@ test('a near miss names each problem on a label of its own, on one line', () =>
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('sheet-stock'));
       Object.assign(s, { v: 'results', hist: ['home'] });
-      Object.assign(s.find, { m: ['Birch ply'], t: [12], l: '228', w: '156' });
+      Object.assign(s.find, { m: ['Birch ply'], t: [12], l: '2280', w: '1560' });
       addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
     });
     await page.reload();
     const tags = page.locator('.misses .tag');
-    assert.deepEqual(await tags.allInnerTexts(), ['68 cm too short', '31 cm too narrow']);
+    assert.deepEqual(await tags.allInnerTexts(), ['680 mm too short', '310 mm too narrow']);
     for (const t of await tags.all()) assert.ok((await t.boundingBox()).height < 36);
   }));
 
 test('a piece just like one that is there can be counted with it, and Undo takes back only that', () =>
   phone(async (page) => {
     const before = (await stored(page)).stock,
-      twin = before.find((p) => p.m === 'MDF' && p.t === 6 && p.l === 280 && p.w === 207);
+      twin = before.find((p) => p.m === 'MDF' && p.t === 6 && p.l === 2800 && p.w === 2070);
     const add = async (note) => {
       await page.tap('#b-start-add');
       await page.tap('#b-am-MDF');
@@ -730,8 +778,8 @@ test('prices and product numbers of a material, for each thickness and sheet siz
     await page.waitForFunction(() => localStorage.getItem('sheet-stock').includes('400544'));
     assert.equal((await ply()).cut, 1.2);
     assert.deepEqual((await ply()).buy, {
-      '9|250x125': { m2: 43.5, no: '400072' },
-      '9|300x150': { m2: 26.5, no: '400544' },
+      '9|2500x1250': { m2: 43.5, no: '400072' },
+      '9|3000x1500': { m2: 26.5, no: '400544' },
     });
     // unclear: said, not guessed, and the old price stays
     await field(m2).fill('1.234');
@@ -742,7 +790,7 @@ test('prices and product numbers of a material, for each thickness and sheet siz
     await field(m2).press('Enter');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => !document.querySelector('.err'));
-    assert.deepEqual((await ply()).buy['9|250x125'], { no: '400072' });
+    assert.deepEqual((await ply()).buy['9|2500x1250'], { no: '400072' });
     await page.tap('#back');
     assert.equal(await page.locator('#b-thickness-9 small').innerText(), '26.50 €/m²');
     // removing the thickness takes its prices along, Undo brings both back
@@ -751,7 +799,7 @@ test('prices and product numbers of a material, for each thickness and sheet siz
     assert.equal(await title(page), 'Birch ply');
     assert.deepEqual((await ply()).buy, {});
     await page.tap('#undoit');
-    assert.equal((await ply()).buy['9|300x150'].no, '400544');
+    assert.equal((await ply()).buy['9|3000x1500'].no, '400544');
     // a material without sheet sizes has one of each
     await page.tap('#back');
     await page.locator('[data-a=mat]', { hasText: 'Oak panel' }).tap();

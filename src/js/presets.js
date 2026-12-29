@@ -1,40 +1,40 @@
 // What a fresh app starts with.
 
-// Starting presets: thicknesses (mm) and full sheets (cm) from the Holz Possling online price list.
+// Starting presets: thicknesses (mm) and full sheets (mm) from the Holz Possling online price list.
 // They are copied into the saved state, where the user adds, renames and removes them.
 const startMaterials = () => [
-  { n: 'MDF', t: [3, 4, 5, 6, 8, 10, 12, 16, 19, 22, 25], full: [[280, 207]] },
+  { n: 'MDF', t: [3, 4, 5, 6, 8, 10, 12, 16, 19, 22, 25], full: [[2800, 2070]] },
   {
     n: 'Birch ply',
     t: [4, 6.5, 9, 12, 15, 18, 21, 24, 27, 30],
     full: [
-      [250, 125],
-      [300, 150],
+      [2500, 1250],
+      [3000, 1500],
     ],
   },
-  { n: 'Chipboard', t: [8, 10, 13, 16, 19, 22, 25], full: [[280, 207]] },
-  { n: 'White chipboard', t: [12, 16, 19, 22, 25], full: [[280, 207]] },
-  { n: 'OSB', t: [12, 15, 18, 22], full: [[250, 125]] },
-  { n: 'Spruce 3-ply', t: [19, 22, 27], full: [[500, 205]] },
+  { n: 'Chipboard', t: [8, 10, 13, 16, 19, 22, 25], full: [[2800, 2070]] },
+  { n: 'White chipboard', t: [12, 16, 19, 22, 25], full: [[2800, 2070]] },
+  { n: 'OSB', t: [12, 15, 18, 22], full: [[2500, 1250]] },
+  { n: 'Spruce 3-ply', t: [19, 22, 27], full: [[5000, 2050]] },
   { n: 'Oak panel', t: [19, 26, 27, 38], full: [] },
 ];
 const startLocations = () => ['Rack 1', 'Rack 2', 'Storage across town'];
 const sampleRows = () =>
   [
-    ['MDF', 6, 207, 140, 1, 'Rack 2'],
-    ['MDF', 6, 280, 207, 2, 'Rack 1'],
-    ['MDF', 6, 199, 102, 1, 'Rack 1'],
-    ['MDF', 6, 120, 60, 3, 'Rack 2'],
-    ['MDF', 12, 140, 100, 1, 'Rack 2'],
-    ['MDF', 19, 280, 207, 1, 'Rack 1'],
-    ['MDF', 19, 90, 45, 2, 'Storage across town'],
-    ['Birch ply', 18, 250, 125, 1, 'Rack 1'],
-    ['Birch ply', 18, 125, 80, 1, 'Rack 2'],
-    ['Birch ply', 12, 160, 125, 1, 'Rack 2'],
-    ['Birch ply', 6.5, 125, 60, 2, 'Storage across town'],
-    ['White chipboard', 19, 280, 60, 2, 'Rack 1'],
-    ['Spruce 3-ply', 19, 180, 125, 1, 'Rack 2'],
-    ['Oak panel', 27, 110, 62, 1, 'Storage across town'],
+    ['MDF', 6, 2070, 1400, 1, 'Rack 2'],
+    ['MDF', 6, 2800, 2070, 2, 'Rack 1'],
+    ['MDF', 6, 1990, 1020, 1, 'Rack 1'],
+    ['MDF', 6, 1200, 600, 3, 'Rack 2'],
+    ['MDF', 12, 1400, 1000, 1, 'Rack 2'],
+    ['MDF', 19, 2800, 2070, 1, 'Rack 1'],
+    ['MDF', 19, 900, 450, 2, 'Storage across town'],
+    ['Birch ply', 18, 2500, 1250, 1, 'Rack 1'],
+    ['Birch ply', 18, 1250, 800, 1, 'Rack 2'],
+    ['Birch ply', 12, 1600, 1250, 1, 'Rack 2'],
+    ['Birch ply', 6.5, 1250, 600, 2, 'Storage across town'],
+    ['White chipboard', 19, 2800, 600, 2, 'Rack 1'],
+    ['Spruce 3-ply', 19, 1800, 1250, 1, 'Rack 2'],
+    ['Oak panel', 27, 1100, 620, 1, 'Storage across town'],
   ].map((a, i) => ({ id: i + 1, m: a[0], t: a[1], l: a[2], w: a[3], q: a[4], loc: a[5], photo: '' }));
 const addLookalike = (S) => {
   const a = S.stock.find((p) => p.id === 1);
@@ -45,8 +45,8 @@ const addLookalike = (S) => {
     id: Math.max(0, ...S.stock.map((p) => p.id)) + 1,
     m: 'MDF',
     t: 6,
-    l: 210,
-    w: 132,
+    l: 2100,
+    w: 1320,
     q: 1,
     loc: 'Rack 2',
     photo: '',

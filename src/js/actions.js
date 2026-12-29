@@ -45,7 +45,7 @@ const learnMishearing = () => {
 };
 const roundSize = (o, k) => {
   o[k] = String(Math.round(toNumber(o[k])) || '');
-}; // typed sizes are rounded to the centimetre
+}; // typed sizes are rounded to the millimetre
 const actions = {
   start(d) {
     if (!state.undo?.stays || d.v === 'add') state.undo = null;
@@ -493,7 +493,7 @@ const actions = {
       micMessage =
         'I got \u201c' +
         (say1.length > 60 ? say1.slice(0, 60) + '\u2026' : say1) +
-        '\u201d. Try it like \u201c12 mil ply, 2 by 1 metre\u201d.';
+        '\u201d. Try it like \u201c12 mil ply, 1200 by 600\u201d.';
       updateMic();
       return;
     }
@@ -703,6 +703,7 @@ const actions = {
       [
         JSON.stringify({
           app: 'sheet-stock',
+          mm: 1,
           at: new Date().toLocaleDateString('en-GB'),
           stock: state.stock,
           mats: state.mats,
@@ -814,7 +815,7 @@ const actions = {
       m = materialByName(state.mat);
     if (!(l && w)) return $(l ? 'add-w' : 'add-l').focus();
     if (!hasFullSheet(m, l, w)) {
-      rememberUndo(`Added ${l} × ${w} cm.`);
+      rememberUndo(`Added ${l} × ${w} mm.`);
       m.full.push([Math.max(l, w), Math.min(l, w)]);
     }
     state.add.l = state.add.w = '';
@@ -835,7 +836,7 @@ const actions = {
       state.from = v;
       return go('moveto');
     }
-    rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' cm' : v}.`);
+    rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' mm' : v}.`);
     if (d.k === 'loc') state.locs = state.locs.filter((l) => l !== v);
     if (d.k === 't') {
       m.t = m.t.filter((t) => t !== +v);

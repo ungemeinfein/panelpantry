@@ -1,4 +1,4 @@
-// Feeling it. Android: a short tick for every tap, and on the ruler for every centimetre, a stronger one every ten. A fast pull skips some instead of buzzing.
+// Feeling it. Android: a short tick for every tap, and on the ruler for every 10 mm, a stronger one every 100 mm. A fast pull skips some instead of buzzing.
 const vibrate = (ms) => {
   try {
     navigator.vibrate?.(ms);

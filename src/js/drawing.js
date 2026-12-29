@@ -58,7 +58,7 @@ function useTexture(t) {
 const YAW = 0.52,
   PITCH = 0.66;
 // how high the big drawing floats above the floor, as a share of its longer side. Real pieces would
-// float about 50 cm high; a share looks the same for a sheet and for a small offcut
+// float about 500 mm high; a share looks the same for a sheet and for a small offcut
 const FLOAT = 0.3;
 // Several alike: the big drawing shows every sheet, up to this many and then "+40". The small ones only say "a stack"
 // with two lines under the piece, the same for any count, so nobody counts sheets there.
@@ -188,8 +188,8 @@ function paintBox(cv) {
           m: state.form.m,
           g: state.form.g,
           t: toNumber(state.form.t),
-          l: toNumber(state.form.l) || 1,
-          w: toNumber(state.form.w) || 50,
+          l: toNumber(state.form.l) || 10,
+          w: toNumber(state.form.w) || 500,
         }
       : pieceById(+cv.dataset.p);
   if (!p || !cv.clientWidth) return;
@@ -261,7 +261,7 @@ function paintBox(cv) {
   else {
     k = size(fit(0));
     for (let i = 0; i < 4; i++) {
-      T = Math.max(p.t / 10, edge / k / cp);
+      T = Math.max(p.t, edge / k / cp);
       below = (sheets - 1) * (T * k * cp + gap) + lines * lineGap;
       k = size(fit(T));
     }
@@ -447,7 +447,7 @@ function paintBox(cv) {
   g.font = font(F);
   for (const f of facesAt(bottom))
     if (f[0] !== 'top' && !(live && f[0] === 'end' && !toNumber(state.form.w)))
-      measure(f[1], (f[0] === 'long' ? L : W) + ' cm', f[0] === 'long' ? L : W);
+      measure(f[1], (f[0] === 'long' ? L : W) + ' mm', f[0] === 'long' ? L : W);
   // thickness, at the corner furthest right
   const c = [
       [0, 0],
@@ -519,12 +519,19 @@ function paintBox(cv) {
       short = Math.min(...n);
     g.font = font(100, 650);
     const wide = g.measureText(s).width / 100, // in font sizes
-      cm = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
-      fits = cm * k >= 13;
+      high = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
+      fits = high * k >= 13;
     if (fits)
       for (const [x, y, l, b] of P)
-        writeOnTop(s, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], cm, red, ((big ? 3 : 2.4) * 100) / (cm * k));
-    sizeAt = fits && [wide * cm, cm];
+        writeOnTop(
+          s,
+          [x + l / 2, y + b / 2],
+          l >= b ? [1, 0] : [0, 1],
+          high,
+          red,
+          ((big ? 3 : 2.4) * 100) / (high * k),
+        );
+    sizeAt = fits && [wide * high, high];
     const beside = cv.closest('.card')?.querySelector('.cutsize');
     if (beside) beside.hidden = fits;
   }
@@ -533,9 +540,9 @@ function paintBox(cv) {
   if (!live && p.no && showsNumbers()) {
     g.font = font(100, 650);
     const wide = g.measureText(p.no).width / 100,
-      cm = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),
-      m = Math.min(cm * 0.55, W * 0.12),
-      box = [L - m - cm * 0.75, m, L - m, m + wide * cm], // x and y from, x and y to
+      high = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),
+      m = Math.min(high * 0.55, W * 0.12),
+      box = [L - m - high * 0.75, m, L - m, m + wide * high], // x and y from, x and y to
       hits = ([x1, y1, x2, y2]) =>
         x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2,
       crossed = P.some(([x, y, l, b]) => {
@@ -544,17 +551,17 @@ function paintBox(cv) {
         const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
         return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
       });
-    if (cm * k >= 10 && !crossed)
-      writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], cm, penFor(p));
+    if (high * k >= 10 && !crossed)
+      writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], high, penFor(p));
   }
   // cut sizes are red like the cuts, with a thin white outline as on a map, so they read on any wood
-  function writeOnTop(s, [mx, my], [rx, ry], cm, colour, outline) {
+  function writeOnTop(s, [mx, my], [rx, ry], high, colour, outline) {
     // rx, ry: reading direction on the sheet; without an outline it is handwriting, which stays as it is
     const from = at(mx - rx, T, my - ry),
       to = at(mx + rx, T, my + ry),
       slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
     if (outline && slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
-    const f = cm / 100;
+    const f = high / 100;
     g.save();
     if (big && outline) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
     writeLetters(g, s, (u, v) => at(mx + (rx * u - ry * v) * f, T, my + (ry * u + rx * v) * f), colour, outline);
@@ -659,7 +666,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
 const drawingHtml = (p, n, count, big) =>
-  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} cm marked in red` : ''}`)}"></canvas>`;
+  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');

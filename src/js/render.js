@@ -20,12 +20,12 @@ function render() {
   }
   // a size screen opens on a sensible value, never on zero
   const sz = {
-    s_long: ['sf', 'tmp', 100],
-    s_wide: ['sf', 'tmpw', 50],
-    f_len: ['find', 'l', 100],
-    f_wid: ['find', 'w', 50],
-    a_len: ['form', 'l', 100],
-    a_wid: ['form', 'w', 50],
+    s_long: ['sf', 'tmp', 1000],
+    s_wide: ['sf', 'tmpw', 500],
+    f_len: ['find', 'l', 1000],
+    f_wid: ['find', 'w', 500],
+    a_len: ['form', 'l', 1000],
+    a_wid: ['form', 'w', 500],
   }[state.v];
   if (sz && shownScreen !== state.v && !toNumber(state[sz[0]][sz[1]]))
     state[sz[0]][sz[1]] = String(Math.min(sz[2], state[sz[0]].max || sz[2]));

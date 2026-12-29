@@ -1,6 +1,6 @@
 // Everything the app knows sits in one object, state, which is saved after every change.
 //
-//   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in cm, q how many,
+//   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in mm, q how many,
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
 //            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
@@ -15,6 +15,7 @@
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples; noNumbers 1 = they are switched off
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
+//   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14
 //   r2..r5   which one-time conversions of older data are done
 //
 // These short names are in saved data and backup files, so they have to stay.
@@ -28,6 +29,7 @@ let state,
 const freshState = () => ({
   r2: 1,
   r5: 1,
+  mm: 1,
   stock: samplePieces(),
   mats: startMaterials(),
   ...(HOSTED
@@ -135,6 +137,35 @@ const MAXPICS = 6,
     return id;
   };
 const photosOf = (p) => (p.photos || []).map((i) => state.pics[i]).filter(Boolean);
+// Up to version 0.14 sizes were kept in cm. Converts a saved state or a backup once, also the sizes inside what Undo and a
+// half-changed answer remember as text. Older sizes were whole centimetres, so nothing is lost.
+const SIZE_FIELDS = ['l', 'w', 'tmp', 'tmpw', 'max'];
+function toMillimetres(saved) {
+  const mm = (v) =>
+    typeof v === 'number' ? Math.round(v * 10) : /^\d/.test(v) ? String(Math.round(toNumber(v) * 10) || '') : v;
+  const convert = (o) => {
+    if (!o || typeof o !== 'object') return;
+    for (const [k, v] of Object.entries(o)) {
+      if (k === 'pics') continue;
+      if (SIZE_FIELDS.includes(k)) o[k] = mm(v);
+      else if (k === 'full') o[k] = v.map((f) => f.map(mm));
+      else if (k === 'buy')
+        o[k] = Object.fromEntries(
+          Object.entries(v).map(([key, x]) => {
+            const [t, size] = key.split('|');
+            return [`${t}|${size.split('x').map(mm).join('x')}`, x];
+          }),
+        );
+      else if (typeof v === 'string' && /^[[{]/.test(v) && ['data', 'used', 'old'].includes(k)) {
+        const inside = JSON.parse(v);
+        convert(inside);
+        o[k] = JSON.stringify(inside);
+      } else convert(v);
+    }
+  };
+  convert(saved);
+  saved.mm = 1;
+}
 // pieces saved by earlier versions had one photo each
 function migratePhotos() {
   state.pics ??= {};
@@ -170,7 +201,7 @@ function addDemoPhotos() {
       DEMO_PHOTOS[p.id] &&
       !p.photos.length &&
       (p.id === 15
-        ? p.l === 210
+        ? p.l === 2100
         : sampleRows().some((q) => q.id === p.id && q.m === p.m && q.t === p.t && q.l === p.l && q.w === p.w))
     )
       p.photos = DEMO_PHOTOS[p.id].map(addPic);

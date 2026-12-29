@@ -1,9 +1,9 @@
 // How many identical pieces come out of a sheet, and which sheets to take.
 
-const TIGHT = 1; // sizes are to the centimetre, so 1 cm short may just be rounding
+const TIGHT = 10; // mm; sizes are often measured roughly, so 10 mm short may still do
 // Cautious on purpose: better to promise one piece too few than one too many.
-const KERF = 0.5; // cm lost per saw cut
-const MARGIN = 1; // cm kept free on each sheet, for rough edges, sanding and rounded sizes
+const KERF = 5; // mm lost per saw cut
+const MARGIN = 10; // mm kept free on each sheet, for rough edges, sanding and rounded sizes
 const fitCount = (len, a) => Math.max(0, Math.floor((len + KERF + 1e-6) / (a + KERF)));
 // One grid, or two grids side by side with the second one turned. Straight cuts only.
 // It finds a good layout, not a proven maximum. cap = pieces per sheet, blocks = grids in drawing order.
@@ -46,7 +46,7 @@ function cutPlaces(lay, n) {
       }
   return out;
 }
-// cm left over beside the first n cuts, on the side where it is tightest
+// mm left over beside the first n cuts, on the side where it is tightest
 const spareBeside = (p, n, count) => {
   const cuts = cutPlaces(cutLayout(p, n), count);
   if (!cuts.length) return Infinity;

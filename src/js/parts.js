@@ -8,18 +8,18 @@ const placeButton = (a, l, c) =>
 // what the size filter of My stock asks for
 const minSizeText = (l, w) =>
   toNumber(l) && toNumber(w)
-    ? `${toNumber(l)}+ × ${toNumber(w)}+ cm`
+    ? `${toNumber(l)}+ × ${toNumber(w)}+ mm`
     : toNumber(l)
-      ? `${toNumber(l)}+ cm long`
+      ? `${toNumber(l)}+ mm long`
       : toNumber(w)
-        ? `${toNumber(w)}+ cm wide`
+        ? `${toNumber(w)}+ mm wide`
         : '';
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
 const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
 const amountHtml = (p) => (p.q > 1 ? `<span class="amount" aria-label="${p.q} of these">${p.q}×</span>` : '');
 const remarkHtml = (p) =>
   p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
-const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> cm</span>`;
+const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> mm</span>`;
 // sorting the stock: label, usual direction (1 up, -1 down), its two names, and what is compared
 const SORTS = {
   m: ['Material', 1, 'A to Z', 'Z to A', (p) => p.m],
@@ -106,18 +106,18 @@ const similarHtml = (p) => {
     : '';
 };
 // under a drawing with cuts: what the saw takes is counted in, and a warning when hardly anything stays beside the cuts
-const TIGHT_FIT = 3; // cm
+const TIGHT_FIT = 30; // mm
 const sawNote = (p, n, count) => {
   if (!count) return '';
-  const left = Math.floor(spareBeside(p, n, count) * 10) / 10;
-  const warning = left < TIGHT_FIT ? `<b>${icon('warn')}Tight fit, ${left} cm to spare</b>` : '';
-  return `<span class="saw">${warning}Includes ${KERF * 10} mm per saw cut</span>`;
+  const left = Math.floor(spareBeside(p, n, count) + 1e-6);
+  const warning = left < TIGHT_FIT ? `<b>${icon('warn')}Tight fit, ${left} mm to spare</b>` : '';
+  return `<span class="saw">${warning}Includes ${KERF} mm per saw cut</span>`;
 };
 // one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
 const resultCard = (p, n, count, tag, extra) => {
   const a = photosOf(p),
     k = a.length + 1;
-  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} cm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div></li>`;
+  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div></li>`;
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
@@ -127,7 +127,7 @@ const answerPills = (...a) => {
   if (!a.length) return '';
   const f = (x) =>
     esc(x)
-      .replace(/ (×|cm|mm|pieces) ?/g, (m) => m.replace(/ /g, '\u00a0'))
+      .replace(/ (×|mm|pieces) ?/g, (m) => m.replace(/ /g, '\u00a0'))
       .replace(/\u00a0$/, '');
   return a.some(Array.isArray)
     ? `<div class="chosen">${a.map(([t, v, now]) => `<button id="j-${v}" data-a="jump" data-v="${v}" ${now ? 'class="now" aria-current="step"' : `aria-label="Change ${esc(t)}"`}>${f(t)}</button>`).join('')}</div>`
@@ -145,7 +145,7 @@ const STEP_ORDER = ['mat', 'thick', 'len', 'wid', 'qty', 'loc'],
 const sizePill = (o) => {
   const l = toNumber(o.l),
     w = toNumber(o.w);
-  return l ? (w ? sizeText({ l, w }) : l + ' cm long') : '';
+  return l ? (w ? sizeText({ l, w }) : l + ' mm long') : '';
 };
 // three or more would take a line of their own
 const several = (a, what) => a.length > 2 && `${a.length} ${what}`;
@@ -165,7 +165,7 @@ const searchPills = (k) => {
         'f_thick',
         now === 'f_thick',
       ],
-      [long ? toNumber(f.l) + ' cm long' : sizePill(f) || 'Any size', 'f_len', /_(len|wid)$/.test(now)],
+      [long ? toNumber(f.l) + ' mm long' : sizePill(f) || 'Any size', 'f_len', /_(len|wid)$/.test(now)],
       [f.q > 1 ? f.q + ' pieces' : now === 'f_qty' && '1 piece', 'f_qty', now === 'f_qty'],
     ].slice(0, n);
   return answerPills(...(f.got ? a.map((x) => x[0]) : a));
@@ -178,7 +178,7 @@ const formPills = (k) => {
       [f.m || 'Material', 'a_mat', now === 0],
       [(!lostThickness(f) && mmText(f.t)) || 'Thickness', 'a_thick', now === 1],
       long
-        ? [toNumber(f.l) + ' cm long', 'a_len']
+        ? [toNumber(f.l) + ' mm long', 'a_len']
         : [sizePill(f) || 'Size', f.fix ? 'a_len' : 'a_size', now === 2 || now === 3],
     ].slice(0, answeredBefore(f, k));
   return answerPills(...(f.left ? a.map((x) => x[0]) : a));

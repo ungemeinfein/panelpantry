@@ -63,7 +63,7 @@ const fixMishearings = (s) => {
   to(' (9|1\\d|2\\d) of (?=(?:1\\d|2\\d|30) (?:mil|mm) )', ' $1 or ');
   return s;
 };
-const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
+const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}) => {
   const names0 = mats.map((m) => m.n),
     R = { m: [], t: [], l: '', w: '', q: 1, open: [] },
     open = (x) => {
@@ -306,6 +306,17 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
     } else if (x in D) {
       v = D[x];
       if (U[at(j + 1)]) v += U[at(++j)];
+      // "twenty four hundred and forty"
+      if (at(j + 1) === 'hundred') {
+        v *= 100;
+        j++;
+        const n = at(j + 1) === 'and' ? j + 2 : j + 1;
+        if (at(n) in D) {
+          v += D[at(n)];
+          j = n;
+          if (U[at(j + 1)]) v += U[at(++j)];
+        }
+      }
     } else if (x in T || x in U) {
       v = x in T ? T[x] : U[x];
       const h = at(j + 1);
@@ -426,7 +437,8 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
           (unit(z) === 'cm' || (y.n >= 10 && !unit(z) && !num1(z) && !/^§/.test(z || '') && !NOUN.test(z || ''))) &&
           Number.isInteger(x.n)
         ) {
-          x.n += y.n / 100;
+          x.n = x.n * 100 + y.n; // said in centimetres, so what follows without a unit is too
+          x.u = 'cm';
           i = n + (unit(z) ? 1 : 0);
         }
       }
@@ -564,7 +576,9 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
       .slice(a + 1, b)
       .filter((x) => !is(x, 'maybe', 'about', 'even'))
       .join(' ');
-  const cm = (n, u) => (u === 'mm' ? n / 10 : u === 'm' ? n * 100 : n),
+  const mm = (n, u) => (u === 'cm' ? n * 10 : u === 'm' ? n * 1000 : n),
+    saidCm = N.some((i) => o[i].u === 'cm'),
+    LEAST = 10, // mm; anything smaller is no size for a piece of wood
     [LL, WW] = big;
   let q = 0,
     t = null;
@@ -584,48 +598,30 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
       }
     };
   const say1 = (i) => `${o[i].n}${o[i].u && o[i].u !== 'in' ? ' ' + o[i].u : ''}`,
-    mmOf = (x) => (x.u ? cm(x.n, x.u) * 10 : x.n < 3 && x.n % 1 ? x.n * 10 : x.n),
+    mmOf = (x) => (x.u ? mm(x.n, x.u) : x.n < 3 && x.n % 1 ? x.n * 10 : x.n),
     known = (n) => thickOf([]).includes(n);
+  // Everything is in millimetres unless a unit was said. Two exceptions: numbers as small as "2 by 1" can only be metres,
+  // and after "1 metre 20" or "80 centimetres" the other numbers are centimetres as well.
+  const bare = (n) => [saidCm && n <= 310 && n * 10, n].find((v) => v >= LEAST && v <= LL + 1500) || 0;
+  // two sizes in mm, or nothing when no reading makes sense for a sheet
   const pair = (a, b) => {
-    // two sizes in cm, or nothing when no reading makes sense for a sheet
-    if (a.u && b.u) return [cm(a.n, a.u), cm(b.n, b.u)];
+    if (a.u && b.u) return [mm(a.n, a.u), mm(b.n, b.u)];
     if (a.u || b.u) {
       const k = a.u ? a : b,
         n = a.u ? b.n : a.n,
-        ok = (v) => v >= 3 && v <= LL + 150;
-      if (k.u === 'mm' && a.n < 100 && b.n < 100) return [a.n, b.n];
-      const v = [cm(n, k.u), n, n * 100, n / 10].find(ok);
+        v = (k.u === 'm' || n <= 3.1) && n * 1000 <= LL ? n * 1000 : bare(n);
       if (!v) return null;
-      return a.u ? [cm(a.n, a.u), v] : [v, cm(b.n, b.u)];
+      return a.u ? [mm(a.n, a.u), v] : [v, mm(b.n, b.u)];
     }
     const x = Math.max(a.n, b.n),
       y = Math.min(a.n, b.n);
-    let f;
-    if (x * 100 <= LL && y * 100 <= WW) f = (n) => n * 100;
-    else if (x < 10) return null;
-    else if (y <= 3.1 && x >= 20) f = (n) => (n === y ? n * 100 : n <= 310 ? n : n / 10);
-    else if (x <= 310 && y <= WW) f = (n) => n;
-    else if (x <= LL * 10 && y >= 20) f = (n) => n / 10;
-    else return null;
-    return [f(a.n), f(b.n)];
+    if (x * 1000 <= LL && y * 1000 <= WW) return [a.n * 1000, b.n * 1000];
+    const size = (n) => (n <= 3.1 && x >= 20 ? n * 1000 : bare(n)),
+      v = [size(a.n), size(b.n)];
+    return v[0] && v[1] ? v : null;
   };
   // a length on its own
-  const lone = (x) => {
-    if (x.u) return cm(x.n, x.u);
-    const n = x.n;
-    if (n >= 100 && N.some((i) => !o[i].u && !o[i].done && o[i].n > 310)) return n / 10;
-    return n <= 3.1 || (n % 1 && n <= 6.5)
-      ? n * 100
-      : n < 10
-        ? x.r
-          ? n
-          : 0
-        : n <= 310
-          ? n
-          : n <= LL * 10
-            ? n / 10
-            : 0;
-  };
+  const lone = (x) => (x.u ? mm(x.n, x.u) : x.n <= 3.1 || (x.n % 1 && x.n <= 6.5) ? x.n * 1000 : bare(x.n));
   const thick0 = (i, to) => {
     (t ??= []).push({ n: mmOf(o[i]), mode: o[i].mode, to });
     o[i].done = 1;
@@ -799,7 +795,7 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
     }
     if (size.some((x) => x[3])) continue;
     a.forEach((i, n) => {
-      if (o[i].u === 'mm' && p[n] < 3 && !t && known(p[n] * 10) && o[a[1 - n]].n >= 100) return thick0(i);
+      if (o[i].u === 'mm' && p[n] < 30 && !t && known(p[n]) && o[a[1 - n]].n >= 100) return thick0(i);
       size.push([o[i].r || (o[a[1 - n]].r === 'l' ? 'w' : o[a[1 - n]].r === 'w' ? 'l' : n ? 'w' : 'l'), p[n], o[i], 1]);
     });
   }
@@ -836,7 +832,7 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
   }
   const cap = size.find((x) => x[2].mode === 'max'),
     pick = (r) => {
-      const a = size.filter((x) => x[0] === r && x[2].mode !== 'max' && x[1] >= 0.5);
+      const a = size.filter((x) => x[0] === r && x[2].mode !== 'max' && x[1] >= 5);
       return a.length ? Math.ceil(a[0][1] - 1e-6) : 0;
     };
   if (cap) open('I can only look for a minimum size, so “at most” is left out');
@@ -894,7 +890,7 @@ const parseSearch = (x) => {
     x,
     state.mats,
     allThicknesses,
-    [Math.max(250, ...all.map((x) => x[0])), Math.max(125, ...all.map((x) => x[1]))],
+    [Math.max(2500, ...all.map((x) => x[0])), Math.max(1250, ...all.map((x) => x[1]))],
     state.words || {},
   );
 };

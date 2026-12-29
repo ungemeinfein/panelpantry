@@ -71,7 +71,7 @@ const screens = {
       c = state.cut;
     return {
       h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p></div>
-${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} cm</p>${sawNote(p, n, c)}` : ''))}
+${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>${sawNote(p, n, c)}` : ''))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
       b: `<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`,
@@ -134,7 +134,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   a_size() {
     const f = state.form;
     return {
-      h: `${formPills(2)}<h1>Specify size</h1><div class="col1">${(materialByName(f.m)?.full || []).map(([l, w]) => actionButton('full', l + 'x' + w, `Full sheet<br><span style="font-weight:400">${l} × ${w} cm</span>`)).join('')}${actionButton('cut', '', 'Cut piece')}</div>`,
+      h: `${formPills(2)}<h1>Specify size</h1><div class="col1">${(materialByName(f.m)?.full || []).map(([l, w]) => actionButton('full', l + 'x' + w, `Full sheet<br><span style="font-weight:400">${l} × ${w} mm</span>`)).join('')}${actionButton('cut', '', 'Cut piece')}</div>`,
     };
   },
   a_len() {
@@ -338,7 +338,7 @@ ${priceInput('cut', '', 'Price per cut metre, €', m.cut)}
         .join(
           '',
         )}</div><ul class="edit"><li>${inp('t', 'addt', 'New, in mm')}<button data-a="addt" id="addt">Add</button></li></ul></section>
-<section class="field"><h2>Full sheet sizes</h2><div class="col1">${m.full.map((f, i) => x('full', i, f.join(' × ') + ' cm')).join('')}</div><div class="col2">${inp('l', 'addfull', 'Length, cm')}${inp('w', 'addfull', 'Width, cm')}</div><button data-a="addfull" id="addfull">Add sheet size</button></section>
+<section class="field"><h2>Full sheet sizes</h2><div class="col1">${m.full.map((f, i) => x('full', i, f.join(' × ') + ' mm')).join('')}</div><div class="col2">${inp('l', 'addfull', 'Length, mm')}${inp('w', 'addfull', 'Width, mm')}</div><button data-a="addfull" id="addfull">Add sheet size</button></section>
 <button data-a="del" data-k="mat" data-v="${esc(m.n)}">Remove this material</button>`,
     };
   },
@@ -351,7 +351,7 @@ ${priceInput('cut', '', 'Price per cut metre, €', m.cut)}
         .map((f) => {
           const k = buyKey(t, f),
             b = m.buy?.[k] || {};
-          return `<section class="field">${m.full.length ? `<h2>${f ? f.join(' × ') + ' cm' : 'Other sizes'}</h2>` : ''}${priceInput('m2', k, 'Price per m², €', b.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}"></label></section>`;
+          return `<section class="field">${m.full.length ? `<h2>${f ? f.join(' × ') + ' mm' : 'Other sizes'}</h2>` : ''}${priceInput('m2', k, 'Price per m², €', b.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}"></label></section>`;
         })
         .join('')}
 <button data-a="del" data-k="t" data-v="${t}">Remove this thickness</button>`,

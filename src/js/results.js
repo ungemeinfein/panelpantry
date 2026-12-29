@@ -1,3 +1,6 @@
+// what to say about a piece with hardly anything to spare, or slightly too small
+const tightText = (mm) =>
+  mm < 0 ? `${-mm} mm short, measure first` : mm ? `${mm} mm to spare, measure first` : 'Exact fit, measure first';
 // What fits: whole pieces, several cuts from as few sheets as possible, and near misses.
 function resultsHtml() {
   // when any material will do, solid wood goes last, so a quick jig doesn't eat the oak
@@ -12,12 +15,7 @@ function resultsHtml() {
     pool = state.stock.filter(suitsFilter(f)).filter((p) => !lock || (p.m === lock.m && p.t === lock.t));
   const ok = pool.filter((p) => slack(p, n) >= MARGIN).sort(asc),
     tight = pool.filter((p) => slack(p, n) < MARGIN && slack(p, n) >= -TIGHT).sort(asc);
-  const close = () =>
-    ul(
-      tight.map((p) =>
-        resultCard(p, n, 0, slack(p, n) < 0 ? `${-slack(p, n)} cm short, measure first` : 'Exact fit, measure first'),
-      ),
-    );
+  const close = () => ul(tight.map((p) => resultCard(p, n, 0, tightText(slack(p, n)))));
   if (f.q > 1 && (ok.length || f.got)) {
     // one job, one material and thickness: if either doesn't matter, take the pair that covers most with the fewest sheets
     const ts = unique(ok.map(pieceName))
@@ -90,7 +88,7 @@ function resultsHtml() {
     const gap = (p) => [Math.max(0, n[0] - longSide(p)), Math.max(0, (n[1] || 0) - shortSide(p))],
       says = (p) => {
         const [a, b] = gap(p);
-        return [a && `${toNumber(a)} cm too short`, b && `${toNumber(b)} cm too narrow`].filter(Boolean);
+        return [a && `${toNumber(a)} mm too short`, b && `${toNumber(b)} mm too narrow`].filter(Boolean);
       };
     const small = pool
         .filter((p) => {

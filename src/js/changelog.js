@@ -5,6 +5,21 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.15',
+    '29 Dec 2026, 23:38',
+    [
+      'All sizes are in millimetres now, never centimetres: lists, piece page, 3D drawing, cut sizes, filters, full sheet sizes, messages and the CSV.',
+      'Stock already on the phone keeps its real sizes: 207 × 140 cm now reads 2070 × 1400 mm. Prices per sheet size stay with their size. Worth a look at a few pieces.',
+      'Backups saved before this version still load, and are converted the same way.',
+      'Find or Add > length or width: typed sizes are exact to the millimetre, such as 1235.',
+      'Same screens: the ruler moves in steps of 10 mm, and −1 and +1 change the size by 1 mm. It starts at 1000 and 500.',
+      'Find > Say what you need: numbers without a unit are millimetres, so “800 by 300” is 800 × 300 mm. Very small ones, such as “2 by 1”, are still metres.',
+      'Same place: a unit that is said still counts. “80 centimetres by 30” is 800 × 300 mm, “1 metre 20 by 60” is 1200 × 600 mm.',
+      'What fits is worked out as before: 5 mm per saw cut and 10 mm spare per sheet. With less to spare the result says how much: “4 mm to spare, measure first”.',
+      'Backup > CSV: the length and width columns are in mm.',
+    ],
+  ],
+  [
     '0.14',
     '29 Dec 2026, 22:21',
     [

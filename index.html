@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zHo4VcoasDcaS/zdg/hsgWCIfuI4YaL7SSryO1Uv+to='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WbrpIWFakggJe7YCJWVpF+IaUzkZt85wJkNsePWqoGY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1351,6 +1351,15 @@ textarea {
   text-align: center;
   padding: 0 4px 18px;
 }
+/* room for four digits, such as 2800 */
+@media (max-width: 345px) {
+  .num {
+    grid-template-columns: 76px minmax(0, 1fr) 76px;
+  }
+  .num input {
+    font-size: 38px;
+  }
+}
 input::placeholder,
 textarea::placeholder {
   color: var(--soft);
@@ -2500,41 +2509,41 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matche
 /* ==== presets.js ==== */
 // What a fresh app starts with.
 
-// Starting presets: thicknesses (mm) and full sheets (cm) from the Holz Possling online price list.
+// Starting presets: thicknesses (mm) and full sheets (mm) from the Holz Possling online price list.
 // They are copied into the saved state, where the user adds, renames and removes them.
 const startMaterials = () => [
-  { n: 'MDF', t: [3, 4, 5, 6, 8, 10, 12, 16, 19, 22, 25], full: [[280, 207]] },
+  { n: 'MDF', t: [3, 4, 5, 6, 8, 10, 12, 16, 19, 22, 25], full: [[2800, 2070]] },
   {
     n: 'Birch ply',
     t: [4, 6.5, 9, 12, 15, 18, 21, 24, 27, 30],
     full: [
-      [250, 125],
-      [300, 150],
+      [2500, 1250],
+      [3000, 1500],
     ],
   },
-  { n: 'Chipboard', t: [8, 10, 13, 16, 19, 22, 25], full: [[280, 207]] },
-  { n: 'White chipboard', t: [12, 16, 19, 22, 25], full: [[280, 207]] },
-  { n: 'OSB', t: [12, 15, 18, 22], full: [[250, 125]] },
-  { n: 'Spruce 3-ply', t: [19, 22, 27], full: [[500, 205]] },
+  { n: 'Chipboard', t: [8, 10, 13, 16, 19, 22, 25], full: [[2800, 2070]] },
+  { n: 'White chipboard', t: [12, 16, 19, 22, 25], full: [[2800, 2070]] },
+  { n: 'OSB', t: [12, 15, 18, 22], full: [[2500, 1250]] },
+  { n: 'Spruce 3-ply', t: [19, 22, 27], full: [[5000, 2050]] },
   { n: 'Oak panel', t: [19, 26, 27, 38], full: [] },
 ];
 const startLocations = () => ['Rack 1', 'Rack 2', 'Storage across town'];
 const sampleRows = () =>
   [
-    ['MDF', 6, 207, 140, 1, 'Rack 2'],
-    ['MDF', 6, 280, 207, 2, 'Rack 1'],
-    ['MDF', 6, 199, 102, 1, 'Rack 1'],
-    ['MDF', 6, 120, 60, 3, 'Rack 2'],
-    ['MDF', 12, 140, 100, 1, 'Rack 2'],
-    ['MDF', 19, 280, 207, 1, 'Rack 1'],
-    ['MDF', 19, 90, 45, 2, 'Storage across town'],
-    ['Birch ply', 18, 250, 125, 1, 'Rack 1'],
-    ['Birch ply', 18, 125, 80, 1, 'Rack 2'],
-    ['Birch ply', 12, 160, 125, 1, 'Rack 2'],
-    ['Birch ply', 6.5, 125, 60, 2, 'Storage across town'],
-    ['White chipboard', 19, 280, 60, 2, 'Rack 1'],
-    ['Spruce 3-ply', 19, 180, 125, 1, 'Rack 2'],
-    ['Oak panel', 27, 110, 62, 1, 'Storage across town'],
+    ['MDF', 6, 2070, 1400, 1, 'Rack 2'],
+    ['MDF', 6, 2800, 2070, 2, 'Rack 1'],
+    ['MDF', 6, 1990, 1020, 1, 'Rack 1'],
+    ['MDF', 6, 1200, 600, 3, 'Rack 2'],
+    ['MDF', 12, 1400, 1000, 1, 'Rack 2'],
+    ['MDF', 19, 2800, 2070, 1, 'Rack 1'],
+    ['MDF', 19, 900, 450, 2, 'Storage across town'],
+    ['Birch ply', 18, 2500, 1250, 1, 'Rack 1'],
+    ['Birch ply', 18, 1250, 800, 1, 'Rack 2'],
+    ['Birch ply', 12, 1600, 1250, 1, 'Rack 2'],
+    ['Birch ply', 6.5, 1250, 600, 2, 'Storage across town'],
+    ['White chipboard', 19, 2800, 600, 2, 'Rack 1'],
+    ['Spruce 3-ply', 19, 1800, 1250, 1, 'Rack 2'],
+    ['Oak panel', 27, 1100, 620, 1, 'Storage across town'],
   ].map((a, i) => ({ id: i + 1, m: a[0], t: a[1], l: a[2], w: a[3], q: a[4], loc: a[5], photo: '' }));
 const addLookalike = (S) => {
   const a = S.stock.find((p) => p.id === 1);
@@ -2545,8 +2554,8 @@ const addLookalike = (S) => {
     id: Math.max(0, ...S.stock.map((p) => p.id)) + 1,
     m: 'MDF',
     t: 6,
-    l: 210,
-    w: 132,
+    l: 2100,
+    w: 1320,
     q: 1,
     loc: 'Rack 2',
     photo: '',
@@ -2570,7 +2579,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 /* ==== state.js ==== */
 // Everything the app knows sits in one object, state, which is saved after every change.
 //
-//   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in cm, q how many,
+//   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in mm, q how many,
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
 //            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
@@ -2585,6 +2594,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples; noNumbers 1 = they are switched off
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
+//   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14
 //   r2..r5   which one-time conversions of older data are done
 //
 // These short names are in saved data and backup files, so they have to stay.
@@ -2598,6 +2608,7 @@ let state,
 const freshState = () => ({
   r2: 1,
   r5: 1,
+  mm: 1,
   stock: samplePieces(),
   mats: startMaterials(),
   ...(HOSTED
@@ -2705,6 +2716,35 @@ const MAXPICS = 6,
     return id;
   };
 const photosOf = (p) => (p.photos || []).map((i) => state.pics[i]).filter(Boolean);
+// Up to version 0.14 sizes were kept in cm. Converts a saved state or a backup once, also the sizes inside what Undo and a
+// half-changed answer remember as text. Older sizes were whole centimetres, so nothing is lost.
+const SIZE_FIELDS = ['l', 'w', 'tmp', 'tmpw', 'max'];
+function toMillimetres(saved) {
+  const mm = (v) =>
+    typeof v === 'number' ? Math.round(v * 10) : /^\d/.test(v) ? String(Math.round(toNumber(v) * 10) || '') : v;
+  const convert = (o) => {
+    if (!o || typeof o !== 'object') return;
+    for (const [k, v] of Object.entries(o)) {
+      if (k === 'pics') continue;
+      if (SIZE_FIELDS.includes(k)) o[k] = mm(v);
+      else if (k === 'full') o[k] = v.map((f) => f.map(mm));
+      else if (k === 'buy')
+        o[k] = Object.fromEntries(
+          Object.entries(v).map(([key, x]) => {
+            const [t, size] = key.split('|');
+            return [`${t}|${size.split('x').map(mm).join('x')}`, x];
+          }),
+        );
+      else if (typeof v === 'string' && /^[[{]/.test(v) && ['data', 'used', 'old'].includes(k)) {
+        const inside = JSON.parse(v);
+        convert(inside);
+        o[k] = JSON.stringify(inside);
+      } else convert(v);
+    }
+  };
+  convert(saved);
+  saved.mm = 1;
+}
 // pieces saved by earlier versions had one photo each
 function migratePhotos() {
   state.pics ??= {};
@@ -2740,7 +2780,7 @@ function addDemoPhotos() {
       DEMO_PHOTOS[p.id] &&
       !p.photos.length &&
       (p.id === 15
-        ? p.l === 210
+        ? p.l === 2100
         : sampleRows().some((q) => q.id === p.id && q.m === p.m && q.t === p.t && q.l === p.l && q.w === p.w))
     )
       p.photos = DEMO_PHOTOS[p.id].map(addPic);
@@ -2815,7 +2855,7 @@ const notBackedUp = () => {
 const backupIsDue = (list) =>
   list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
 const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
-const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} cm`,
+const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,
   pieceName = (p) => `${p.m}, ${p.t} mm`;
 // Whatever is new on a saved piece becomes a preset; returns what was learned.
 // A typed thickness first stays with its piece only, as it may be a one-off, such as a board sanded thin. Typed a second time, it joins the list.
@@ -2939,10 +2979,10 @@ const plateHtml = (p) =>
 /* ==== cutting.js ==== */
 // How many identical pieces come out of a sheet, and which sheets to take.
 
-const TIGHT = 1; // sizes are to the centimetre, so 1 cm short may just be rounding
+const TIGHT = 10; // mm; sizes are often measured roughly, so 10 mm short may still do
 // Cautious on purpose: better to promise one piece too few than one too many.
-const KERF = 0.5; // cm lost per saw cut
-const MARGIN = 1; // cm kept free on each sheet, for rough edges, sanding and rounded sizes
+const KERF = 5; // mm lost per saw cut
+const MARGIN = 10; // mm kept free on each sheet, for rough edges, sanding and rounded sizes
 const fitCount = (len, a) => Math.max(0, Math.floor((len + KERF + 1e-6) / (a + KERF)));
 // One grid, or two grids side by side with the second one turned. Straight cuts only.
 // It finds a good layout, not a proven maximum. cap = pieces per sheet, blocks = grids in drawing order.
@@ -2985,7 +3025,7 @@ function cutPlaces(lay, n) {
       }
   return out;
 }
-// cm left over beside the first n cuts, on the side where it is tightest
+// mm left over beside the first n cuts, on the side where it is tightest
 const spareBeside = (p, n, count) => {
   const cuts = cutPlaces(cutLayout(p, n), count);
   if (!cuts.length) return Infinity;
@@ -3079,7 +3119,7 @@ const fixMishearings = (s) => {
   to(' (9|1\\d|2\\d) of (?=(?:1\\d|2\\d|30) (?:mil|mm) )', ' $1 or ');
   return s;
 };
-const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
+const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}) => {
   const names0 = mats.map((m) => m.n),
     R = { m: [], t: [], l: '', w: '', q: 1, open: [] },
     open = (x) => {
@@ -3322,6 +3362,17 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
     } else if (x in D) {
       v = D[x];
       if (U[at(j + 1)]) v += U[at(++j)];
+      // "twenty four hundred and forty"
+      if (at(j + 1) === 'hundred') {
+        v *= 100;
+        j++;
+        const n = at(j + 1) === 'and' ? j + 2 : j + 1;
+        if (at(n) in D) {
+          v += D[at(n)];
+          j = n;
+          if (U[at(j + 1)]) v += U[at(++j)];
+        }
+      }
     } else if (x in T || x in U) {
       v = x in T ? T[x] : U[x];
       const h = at(j + 1);
@@ -3442,7 +3493,8 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
           (unit(z) === 'cm' || (y.n >= 10 && !unit(z) && !num1(z) && !/^§/.test(z || '') && !NOUN.test(z || ''))) &&
           Number.isInteger(x.n)
         ) {
-          x.n += y.n / 100;
+          x.n = x.n * 100 + y.n; // said in centimetres, so what follows without a unit is too
+          x.u = 'cm';
           i = n + (unit(z) ? 1 : 0);
         }
       }
@@ -3580,7 +3632,9 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
       .slice(a + 1, b)
       .filter((x) => !is(x, 'maybe', 'about', 'even'))
       .join(' ');
-  const cm = (n, u) => (u === 'mm' ? n / 10 : u === 'm' ? n * 100 : n),
+  const mm = (n, u) => (u === 'cm' ? n * 10 : u === 'm' ? n * 1000 : n),
+    saidCm = N.some((i) => o[i].u === 'cm'),
+    LEAST = 10, // mm; anything smaller is no size for a piece of wood
     [LL, WW] = big;
   let q = 0,
     t = null;
@@ -3600,48 +3654,30 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
       }
     };
   const say1 = (i) => `${o[i].n}${o[i].u && o[i].u !== 'in' ? ' ' + o[i].u : ''}`,
-    mmOf = (x) => (x.u ? cm(x.n, x.u) * 10 : x.n < 3 && x.n % 1 ? x.n * 10 : x.n),
+    mmOf = (x) => (x.u ? mm(x.n, x.u) : x.n < 3 && x.n % 1 ? x.n * 10 : x.n),
     known = (n) => thickOf([]).includes(n);
+  // Everything is in millimetres unless a unit was said. Two exceptions: numbers as small as "2 by 1" can only be metres,
+  // and after "1 metre 20" or "80 centimetres" the other numbers are centimetres as well.
+  const bare = (n) => [saidCm && n <= 310 && n * 10, n].find((v) => v >= LEAST && v <= LL + 1500) || 0;
+  // two sizes in mm, or nothing when no reading makes sense for a sheet
   const pair = (a, b) => {
-    // two sizes in cm, or nothing when no reading makes sense for a sheet
-    if (a.u && b.u) return [cm(a.n, a.u), cm(b.n, b.u)];
+    if (a.u && b.u) return [mm(a.n, a.u), mm(b.n, b.u)];
     if (a.u || b.u) {
       const k = a.u ? a : b,
         n = a.u ? b.n : a.n,
-        ok = (v) => v >= 3 && v <= LL + 150;
-      if (k.u === 'mm' && a.n < 100 && b.n < 100) return [a.n, b.n];
-      const v = [cm(n, k.u), n, n * 100, n / 10].find(ok);
+        v = (k.u === 'm' || n <= 3.1) && n * 1000 <= LL ? n * 1000 : bare(n);
       if (!v) return null;
-      return a.u ? [cm(a.n, a.u), v] : [v, cm(b.n, b.u)];
+      return a.u ? [mm(a.n, a.u), v] : [v, mm(b.n, b.u)];
     }
     const x = Math.max(a.n, b.n),
       y = Math.min(a.n, b.n);
-    let f;
-    if (x * 100 <= LL && y * 100 <= WW) f = (n) => n * 100;
-    else if (x < 10) return null;
-    else if (y <= 3.1 && x >= 20) f = (n) => (n === y ? n * 100 : n <= 310 ? n : n / 10);
-    else if (x <= 310 && y <= WW) f = (n) => n;
-    else if (x <= LL * 10 && y >= 20) f = (n) => n / 10;
-    else return null;
-    return [f(a.n), f(b.n)];
+    if (x * 1000 <= LL && y * 1000 <= WW) return [a.n * 1000, b.n * 1000];
+    const size = (n) => (n <= 3.1 && x >= 20 ? n * 1000 : bare(n)),
+      v = [size(a.n), size(b.n)];
+    return v[0] && v[1] ? v : null;
   };
   // a length on its own
-  const lone = (x) => {
-    if (x.u) return cm(x.n, x.u);
-    const n = x.n;
-    if (n >= 100 && N.some((i) => !o[i].u && !o[i].done && o[i].n > 310)) return n / 10;
-    return n <= 3.1 || (n % 1 && n <= 6.5)
-      ? n * 100
-      : n < 10
-        ? x.r
-          ? n
-          : 0
-        : n <= 310
-          ? n
-          : n <= LL * 10
-            ? n / 10
-            : 0;
-  };
+  const lone = (x) => (x.u ? mm(x.n, x.u) : x.n <= 3.1 || (x.n % 1 && x.n <= 6.5) ? x.n * 1000 : bare(x.n));
   const thick0 = (i, to) => {
     (t ??= []).push({ n: mmOf(o[i]), mode: o[i].mode, to });
     o[i].done = 1;
@@ -3815,7 +3851,7 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
     }
     if (size.some((x) => x[3])) continue;
     a.forEach((i, n) => {
-      if (o[i].u === 'mm' && p[n] < 3 && !t && known(p[n] * 10) && o[a[1 - n]].n >= 100) return thick0(i);
+      if (o[i].u === 'mm' && p[n] < 30 && !t && known(p[n]) && o[a[1 - n]].n >= 100) return thick0(i);
       size.push([o[i].r || (o[a[1 - n]].r === 'l' ? 'w' : o[a[1 - n]].r === 'w' ? 'l' : n ? 'w' : 'l'), p[n], o[i], 1]);
     });
   }
@@ -3852,7 +3888,7 @@ const readSentence = (said, mats, thickOf, big = [500, 207], own = {}) => {
   }
   const cap = size.find((x) => x[2].mode === 'max'),
     pick = (r) => {
-      const a = size.filter((x) => x[0] === r && x[2].mode !== 'max' && x[1] >= 0.5);
+      const a = size.filter((x) => x[0] === r && x[2].mode !== 'max' && x[1] >= 5);
       return a.length ? Math.ceil(a[0][1] - 1e-6) : 0;
     };
   if (cap) open('I can only look for a minimum size, so “at most” is left out');
@@ -3910,7 +3946,7 @@ const parseSearch = (x) => {
     x,
     state.mats,
     allThicknesses,
-    [Math.max(250, ...all.map((x) => x[0])), Math.max(125, ...all.map((x) => x[1]))],
+    [Math.max(2500, ...all.map((x) => x[0])), Math.max(1250, ...all.map((x) => x[1]))],
     state.words || {},
   );
 };
@@ -4008,7 +4044,7 @@ const grainLength = (p) => {
 // on an exact square both are the same, so there it is the side entered first (length) or second (width)
 const isSquare = (p) => toNumber(p.l) === toNumber(p.w);
 const grainSide = (p) =>
-  isSquare(p) ? `along the ${p.g ? 'width' : 'length'}` : `along the ${toNumber(grainLength(p))} cm side`;
+  isSquare(p) ? `along the ${p.g ? 'width' : 'length'}` : `along the ${toNumber(grainLength(p))} mm side`;
 // the same with a small arrow for squares, sloping like that side in the drawing
 const grainHtml = (p) =>
   grainSide(p) + (isSquare(p) ? `<span class="along${p.g ? ' across' : ''}">${icon('along')}</span>` : '');
@@ -4382,7 +4418,7 @@ function useTexture(t) {
 const YAW = 0.52,
   PITCH = 0.66;
 // how high the big drawing floats above the floor, as a share of its longer side. Real pieces would
-// float about 50 cm high; a share looks the same for a sheet and for a small offcut
+// float about 500 mm high; a share looks the same for a sheet and for a small offcut
 const FLOAT = 0.3;
 // Several alike: the big drawing shows every sheet, up to this many and then "+40". The small ones only say "a stack"
 // with two lines under the piece, the same for any count, so nobody counts sheets there.
@@ -4512,8 +4548,8 @@ function paintBox(cv) {
           m: state.form.m,
           g: state.form.g,
           t: toNumber(state.form.t),
-          l: toNumber(state.form.l) || 1,
-          w: toNumber(state.form.w) || 50,
+          l: toNumber(state.form.l) || 10,
+          w: toNumber(state.form.w) || 500,
         }
       : pieceById(+cv.dataset.p);
   if (!p || !cv.clientWidth) return;
@@ -4585,7 +4621,7 @@ function paintBox(cv) {
   else {
     k = size(fit(0));
     for (let i = 0; i < 4; i++) {
-      T = Math.max(p.t / 10, edge / k / cp);
+      T = Math.max(p.t, edge / k / cp);
       below = (sheets - 1) * (T * k * cp + gap) + lines * lineGap;
       k = size(fit(T));
     }
@@ -4771,7 +4807,7 @@ function paintBox(cv) {
   g.font = font(F);
   for (const f of facesAt(bottom))
     if (f[0] !== 'top' && !(live && f[0] === 'end' && !toNumber(state.form.w)))
-      measure(f[1], (f[0] === 'long' ? L : W) + ' cm', f[0] === 'long' ? L : W);
+      measure(f[1], (f[0] === 'long' ? L : W) + ' mm', f[0] === 'long' ? L : W);
   // thickness, at the corner furthest right
   const c = [
       [0, 0],
@@ -4843,12 +4879,19 @@ function paintBox(cv) {
       short = Math.min(...n);
     g.font = font(100, 650);
     const wide = g.measureText(s).width / 100, // in font sizes
-      cm = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
-      fits = cm * k >= 13;
+      high = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
+      fits = high * k >= 13;
     if (fits)
       for (const [x, y, l, b] of P)
-        writeOnTop(s, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], cm, red, ((big ? 3 : 2.4) * 100) / (cm * k));
-    sizeAt = fits && [wide * cm, cm];
+        writeOnTop(
+          s,
+          [x + l / 2, y + b / 2],
+          l >= b ? [1, 0] : [0, 1],
+          high,
+          red,
+          ((big ? 3 : 2.4) * 100) / (high * k),
+        );
+    sizeAt = fits && [wide * high, high];
     const beside = cv.closest('.card')?.querySelector('.cutsize');
     if (beside) beside.hidden = fits;
   }
@@ -4857,9 +4900,9 @@ function paintBox(cv) {
   if (!live && p.no && showsNumbers()) {
     g.font = font(100, 650);
     const wide = g.measureText(p.no).width / 100,
-      cm = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),
-      m = Math.min(cm * 0.55, W * 0.12),
-      box = [L - m - cm * 0.75, m, L - m, m + wide * cm], // x and y from, x and y to
+      high = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),
+      m = Math.min(high * 0.55, W * 0.12),
+      box = [L - m - high * 0.75, m, L - m, m + wide * high], // x and y from, x and y to
       hits = ([x1, y1, x2, y2]) =>
         x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2,
       crossed = P.some(([x, y, l, b]) => {
@@ -4868,17 +4911,17 @@ function paintBox(cv) {
         const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
         return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
       });
-    if (cm * k >= 10 && !crossed)
-      writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], cm, penFor(p));
+    if (high * k >= 10 && !crossed)
+      writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], high, penFor(p));
   }
   // cut sizes are red like the cuts, with a thin white outline as on a map, so they read on any wood
-  function writeOnTop(s, [mx, my], [rx, ry], cm, colour, outline) {
+  function writeOnTop(s, [mx, my], [rx, ry], high, colour, outline) {
     // rx, ry: reading direction on the sheet; without an outline it is handwriting, which stays as it is
     const from = at(mx - rx, T, my - ry),
       to = at(mx + rx, T, my + ry),
       slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
     if (outline && slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
-    const f = cm / 100;
+    const f = high / 100;
     g.save();
     if (big && outline) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
     writeLetters(g, s, (u, v) => at(mx + (rx * u - ry * v) * f, T, my + (ry * u + rx * v) * f), colour, outline);
@@ -4983,7 +5026,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
 const drawingHtml = (p, n, count, big) =>
-  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} cm marked in red` : ''}`)}"></canvas>`;
+  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');
@@ -5104,6 +5147,21 @@ const setHomePhoto = (k) => {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.15',
+    '29 Dec 2026, 23:38',
+    [
+      'All sizes are in millimetres now, never centimetres: lists, piece page, 3D drawing, cut sizes, filters, full sheet sizes, messages and the CSV.',
+      'Stock already on the phone keeps its real sizes: 207 × 140 cm now reads 2070 × 1400 mm. Prices per sheet size stay with their size. Worth a look at a few pieces.',
+      'Backups saved before this version still load, and are converted the same way.',
+      'Find or Add > length or width: typed sizes are exact to the millimetre, such as 1235.',
+      'Same screens: the ruler moves in steps of 10 mm, and −1 and +1 change the size by 1 mm. It starts at 1000 and 500.',
+      'Find > Say what you need: numbers without a unit are millimetres, so “800 by 300” is 800 × 300 mm. Very small ones, such as “2 by 1”, are still metres.',
+      'Same place: a unit that is said still counts. “80 centimetres by 30” is 800 × 300 mm, “1 metre 20 by 60” is 1200 × 600 mm.',
+      'What fits is worked out as before: 5 mm per saw cut and 10 mm spare per sheet. With less to spare the result says how much: “4 mm to spare, measure first”.',
+      'Backup > CSV: the length and width columns are in mm.',
+    ],
+  ],
   [
     '0.14',
     '29 Dec 2026, 22:21',
@@ -5258,18 +5316,18 @@ const placeButton = (a, l, c) =>
 // what the size filter of My stock asks for
 const minSizeText = (l, w) =>
   toNumber(l) && toNumber(w)
-    ? `${toNumber(l)}+ × ${toNumber(w)}+ cm`
+    ? `${toNumber(l)}+ × ${toNumber(w)}+ mm`
     : toNumber(l)
-      ? `${toNumber(l)}+ cm long`
+      ? `${toNumber(l)}+ mm long`
       : toNumber(w)
-        ? `${toNumber(w)}+ cm wide`
+        ? `${toNumber(w)}+ mm wide`
         : '';
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
 const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
 const amountHtml = (p) => (p.q > 1 ? `<span class="amount" aria-label="${p.q} of these">${p.q}×</span>` : '');
 const remarkHtml = (p) =>
   p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
-const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> cm</span>`;
+const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> mm</span>`;
 // sorting the stock: label, usual direction (1 up, -1 down), its two names, and what is compared
 const SORTS = {
   m: ['Material', 1, 'A to Z', 'Z to A', (p) => p.m],
@@ -5356,18 +5414,18 @@ const similarHtml = (p) => {
     : '';
 };
 // under a drawing with cuts: what the saw takes is counted in, and a warning when hardly anything stays beside the cuts
-const TIGHT_FIT = 3; // cm
+const TIGHT_FIT = 30; // mm
 const sawNote = (p, n, count) => {
   if (!count) return '';
-  const left = Math.floor(spareBeside(p, n, count) * 10) / 10;
-  const warning = left < TIGHT_FIT ? `<b>${icon('warn')}Tight fit, ${left} cm to spare</b>` : '';
-  return `<span class="saw">${warning}Includes ${KERF * 10} mm per saw cut</span>`;
+  const left = Math.floor(spareBeside(p, n, count) + 1e-6);
+  const warning = left < TIGHT_FIT ? `<b>${icon('warn')}Tight fit, ${left} mm to spare</b>` : '';
+  return `<span class="saw">${warning}Includes ${KERF} mm per saw cut</span>`;
 };
 // one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
 const resultCard = (p, n, count, tag, extra) => {
   const a = photosOf(p),
     k = a.length + 1;
-  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} cm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div></li>`;
+  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div></li>`;
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
@@ -5377,7 +5435,7 @@ const answerPills = (...a) => {
   if (!a.length) return '';
   const f = (x) =>
     esc(x)
-      .replace(/ (×|cm|mm|pieces) ?/g, (m) => m.replace(/ /g, '\u00a0'))
+      .replace(/ (×|mm|pieces) ?/g, (m) => m.replace(/ /g, '\u00a0'))
       .replace(/\u00a0$/, '');
   return a.some(Array.isArray)
     ? `<div class="chosen">${a.map(([t, v, now]) => `<button id="j-${v}" data-a="jump" data-v="${v}" ${now ? 'class="now" aria-current="step"' : `aria-label="Change ${esc(t)}"`}>${f(t)}</button>`).join('')}</div>`
@@ -5395,7 +5453,7 @@ const STEP_ORDER = ['mat', 'thick', 'len', 'wid', 'qty', 'loc'],
 const sizePill = (o) => {
   const l = toNumber(o.l),
     w = toNumber(o.w);
-  return l ? (w ? sizeText({ l, w }) : l + ' cm long') : '';
+  return l ? (w ? sizeText({ l, w }) : l + ' mm long') : '';
 };
 // three or more would take a line of their own
 const several = (a, what) => a.length > 2 && `${a.length} ${what}`;
@@ -5415,7 +5473,7 @@ const searchPills = (k) => {
         'f_thick',
         now === 'f_thick',
       ],
-      [long ? toNumber(f.l) + ' cm long' : sizePill(f) || 'Any size', 'f_len', /_(len|wid)$/.test(now)],
+      [long ? toNumber(f.l) + ' mm long' : sizePill(f) || 'Any size', 'f_len', /_(len|wid)$/.test(now)],
       [f.q > 1 ? f.q + ' pieces' : now === 'f_qty' && '1 piece', 'f_qty', now === 'f_qty'],
     ].slice(0, n);
   return answerPills(...(f.got ? a.map((x) => x[0]) : a));
@@ -5428,7 +5486,7 @@ const formPills = (k) => {
       [f.m || 'Material', 'a_mat', now === 0],
       [(!lostThickness(f) && mmText(f.t)) || 'Thickness', 'a_thick', now === 1],
       long
-        ? [toNumber(f.l) + ' cm long', 'a_len']
+        ? [toNumber(f.l) + ' mm long', 'a_len']
         : [sizePill(f) || 'Size', f.fix ? 'a_len' : 'a_size', now === 2 || now === 3],
     ].slice(0, answeredBefore(f, k));
   return answerPills(...(f.left ? a.map((x) => x[0]) : a));
@@ -5509,18 +5567,19 @@ function sayLimits(input) {
 /* ==== ruler.js ==== */
 // Setting a size: the tape measure, -1 and +1, or typing.
 
-const PX_PER_CM = 10,
-  TAPE_CM = 600; // px per cm on the tape, longest size in cm
+const PX_PER_MM = 1,
+  TAPE_MM = 6000, // the longest size on the tape
+  TAPE_STEP = 10; // dragging counts in these, the last few millimetres come from -1 and +1 or typing
 const numberInput = (path, val, unit) =>
-  `<div class="num"><button data-a="bump" data-k="${path}" data-v="-1" id="minus" aria-label="1 ${unit} less">−1</button><label><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="0" aria-label="${unit === 'mm' ? 'Thickness in mm' : 'Size in cm'}"><span>${unit}</span></label><button data-a="bump" data-k="${path}" data-v="1" id="more" aria-label="1 ${unit} more">+1</button></div>`;
-// sizes are kept in full centimetres
-const roundedText = (v) => (v % 1 && Math.round(v) ? `Will be rounded to ${Math.round(v)} cm` : '');
-// drag the tape for the rough size, tap -1 and +1 for the last centimetres
+  `<div class="num"><button data-a="bump" data-k="${path}" data-v="-1" id="minus" aria-label="1 ${unit} less">−1</button><label><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="0" aria-label="${path === 'form.t' ? 'Thickness in mm' : 'Size in mm'}"><span>${unit}</span></label><button data-a="bump" data-k="${path}" data-v="1" id="more" aria-label="1 ${unit} more">+1</button></div>`;
+// sizes are kept in full millimetres
+const roundedText = (v) => (v % 1 && Math.round(v) ? `Will be rounded to ${Math.round(v)} mm` : '');
+// drag the tape for the rough size, tap -1 and +1 for the last millimetres
 const sizeInput = (path, val) =>
   (path.startsWith('form.') ? '<canvas class="box live" data-live="1" aria-hidden="true"></canvas>' : '') +
-  numberInput(path, val, 'cm') +
+  numberInput(path, val, 'mm') +
   `<p class="limit" id="limit" role="status"${roundedText(toNumber(val)) ? '' : ' hidden'}>${roundedText(toNumber(val))}</p>` +
-  `<div class="tapebox" aria-hidden="true"><div class="tape" id="tape" data-k="${path}" tabindex="-1"><div>${Array.from({ length: TAPE_CM / 10 + 1 }, (_, i) => `<i style="left:calc(50cqw + ${i * 10 * PX_PER_CM}px)">${i * 10}</i>`).join('')}</div></div></div>`;
+  `<div class="tapebox" aria-hidden="true"><div class="tape" id="tape" data-k="${path}" tabindex="-1"><div>${Array.from({ length: TAPE_MM / 100 + 1 }, (_, i) => `<i style="left:calc(50cqw + ${i * 100 * PX_PER_MM}px)">${i * 100}</i>`).join('')}</div></div></div>`;
 const syncTape = () => {
   paintLive();
   const t = $('tape');
@@ -5528,7 +5587,7 @@ const syncTape = () => {
   const [o, k] = fieldAt(t.dataset.k);
   if (!o) return;
   gliding = 0;
-  t.scrollLeft = toNumber(o[k]) * PX_PER_CM;
+  t.scrollLeft = toNumber(o[k]) * PX_PER_MM;
   t.at = t.scrollLeft;
 };
 // moves the ruler by itself, which never changes the number
@@ -5547,12 +5606,12 @@ function glide(t, from, end, ms) {
   };
   step(performance.now());
 }
-// on arrival it glides the last 5 cm into place, to show that it can be moved
+// on arrival it glides the last 50 mm into place, to show that it can be moved
 function glideTape() {
   const t = $('tape');
-  if (t) glide(t, t.scrollLeft - 5 * PX_PER_CM, t.scrollLeft, 900);
+  if (t) glide(t, t.scrollLeft - 50 * PX_PER_MM, t.scrollLeft, 900);
 }
-// let go between two centimetres, it settles on the one the number shows
+// let go between two steps, it settles on the one the number shows
 let held = 0,
   settling;
 function settleSoon(t) {
@@ -5560,7 +5619,7 @@ function settleSoon(t) {
   settling = setTimeout(() => {
     if (held || t.at !== -9 || !t.isConnected) return;
     const [o, k] = fieldAt(t.dataset.k);
-    if (o) glide(t, t.scrollLeft, toNumber(o[k]) * PX_PER_CM, 160);
+    if (o) glide(t, t.scrollLeft, toNumber(o[k]) * PX_PER_MM, 160);
   }, 90);
 }
 for (const w of ['touchstart', 'touchend', 'touchcancel'])
@@ -5591,10 +5650,10 @@ document.addEventListener(
     t.at = -9; // moved by hand
     settleSoon(t);
     const [o, k] = fieldAt(t.dataset.k),
-      v = String(Math.max(1, Math.round(t.scrollLeft / PX_PER_CM)));
+      v = String(Math.max(1, Math.round(t.scrollLeft / PX_PER_MM / TAPE_STEP)) * TAPE_STEP);
     if (o[k] === v) return;
     o[k] = v;
-    rulerTick(+v);
+    rulerTick(+v / TAPE_STEP);
     $('n-' + t.dataset.k).value = v;
     sayLimits($('n-' + t.dataset.k));
     paintLive();
@@ -5624,7 +5683,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 /* ==== haptics.js ==== */
-// Feeling it. Android: a short tick for every tap, and on the ruler for every centimetre, a stronger one every ten. A fast pull skips some instead of buzzing.
+// Feeling it. Android: a short tick for every tap, and on the ruler for every 10 mm, a stronger one every 100 mm. A fast pull skips some instead of buzzing.
 const vibrate = (ms) => {
   try {
     navigator.vibrate?.(ms);
@@ -5657,7 +5716,7 @@ let noteOpen = '';
 const HINTS = {
   'piece.note': 'e.g. one edge chipped',
   'form.note': 'e.g. one edge chipped',
-  'find.say': 'e.g. 12 mil ply, 2 by 1 metre',
+  'find.say': 'e.g. 12 mil ply, 1200 by 600',
 };
 // Find starts with one big button to speak. Only where the phone can't listen does a tap open a field, for the keyboard's own microphone
 let searchByKeyboard = 0;
@@ -5665,7 +5724,7 @@ let searchByKeyboard = 0;
 // would cut off the recognition on Android), but they follow what the phone reports: louder while it hears something.
 const VOICE = {
   wait: ['One moment\u2026', 'Start speaking when the waves move.'],
-  ready: ['Listening, go ahead', 'Try \u201c12 mil ply, 2 by 1 metre\u201d.'],
+  ready: ['Listening, go ahead', 'Try \u201c12 mil ply, 1200 by 600\u201d.'],
   hears: ['I can hear you\u2026', 'Your words are on their way.'],
   silent: ['I can\u2019t hear you yet', 'Speak up a bit, or hold the phone closer.'],
   words: ['Listening\u2026', 'Stop talking and it searches by itself.'],
@@ -6043,6 +6102,9 @@ function listen(path) {
 }
 
 /* ==== results.js ==== */
+// what to say about a piece with hardly anything to spare, or slightly too small
+const tightText = (mm) =>
+  mm < 0 ? `${-mm} mm short, measure first` : mm ? `${mm} mm to spare, measure first` : 'Exact fit, measure first';
 // What fits: whole pieces, several cuts from as few sheets as possible, and near misses.
 function resultsHtml() {
   // when any material will do, solid wood goes last, so a quick jig doesn't eat the oak
@@ -6057,12 +6119,7 @@ function resultsHtml() {
     pool = state.stock.filter(suitsFilter(f)).filter((p) => !lock || (p.m === lock.m && p.t === lock.t));
   const ok = pool.filter((p) => slack(p, n) >= MARGIN).sort(asc),
     tight = pool.filter((p) => slack(p, n) < MARGIN && slack(p, n) >= -TIGHT).sort(asc);
-  const close = () =>
-    ul(
-      tight.map((p) =>
-        resultCard(p, n, 0, slack(p, n) < 0 ? `${-slack(p, n)} cm short, measure first` : 'Exact fit, measure first'),
-      ),
-    );
+  const close = () => ul(tight.map((p) => resultCard(p, n, 0, tightText(slack(p, n)))));
   if (f.q > 1 && (ok.length || f.got)) {
     // one job, one material and thickness: if either doesn't matter, take the pair that covers most with the fewest sheets
     const ts = unique(ok.map(pieceName))
@@ -6135,7 +6192,7 @@ function resultsHtml() {
     const gap = (p) => [Math.max(0, n[0] - longSide(p)), Math.max(0, (n[1] || 0) - shortSide(p))],
       says = (p) => {
         const [a, b] = gap(p);
-        return [a && `${toNumber(a)} cm too short`, b && `${toNumber(b)} cm too narrow`].filter(Boolean);
+        return [a && `${toNumber(a)} mm too short`, b && `${toNumber(b)} mm too narrow`].filter(Boolean);
       };
     const small = pool
         .filter((p) => {
@@ -6227,7 +6284,7 @@ const screens = {
       c = state.cut;
     return {
       h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p></div>
-${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} cm</p>${sawNote(p, n, c)}` : ''))}
+${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>${sawNote(p, n, c)}` : ''))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
       b: `<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`,
@@ -6290,7 +6347,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
   a_size() {
     const f = state.form;
     return {
-      h: `${formPills(2)}<h1>Specify size</h1><div class="col1">${(materialByName(f.m)?.full || []).map(([l, w]) => actionButton('full', l + 'x' + w, `Full sheet<br><span style="font-weight:400">${l} × ${w} cm</span>`)).join('')}${actionButton('cut', '', 'Cut piece')}</div>`,
+      h: `${formPills(2)}<h1>Specify size</h1><div class="col1">${(materialByName(f.m)?.full || []).map(([l, w]) => actionButton('full', l + 'x' + w, `Full sheet<br><span style="font-weight:400">${l} × ${w} mm</span>`)).join('')}${actionButton('cut', '', 'Cut piece')}</div>`,
     };
   },
   a_len() {
@@ -6494,7 +6551,7 @@ ${priceInput('cut', '', 'Price per cut metre, €', m.cut)}
         .join(
           '',
         )}</div><ul class="edit"><li>${inp('t', 'addt', 'New, in mm')}<button data-a="addt" id="addt">Add</button></li></ul></section>
-<section class="field"><h2>Full sheet sizes</h2><div class="col1">${m.full.map((f, i) => x('full', i, f.join(' × ') + ' cm')).join('')}</div><div class="col2">${inp('l', 'addfull', 'Length, cm')}${inp('w', 'addfull', 'Width, cm')}</div><button data-a="addfull" id="addfull">Add sheet size</button></section>
+<section class="field"><h2>Full sheet sizes</h2><div class="col1">${m.full.map((f, i) => x('full', i, f.join(' × ') + ' mm')).join('')}</div><div class="col2">${inp('l', 'addfull', 'Length, mm')}${inp('w', 'addfull', 'Width, mm')}</div><button data-a="addfull" id="addfull">Add sheet size</button></section>
 <button data-a="del" data-k="mat" data-v="${esc(m.n)}">Remove this material</button>`,
     };
   },
@@ -6507,7 +6564,7 @@ ${priceInput('cut', '', 'Price per cut metre, €', m.cut)}
         .map((f) => {
           const k = buyKey(t, f),
             b = m.buy?.[k] || {};
-          return `<section class="field">${m.full.length ? `<h2>${f ? f.join(' × ') + ' cm' : 'Other sizes'}</h2>` : ''}${priceInput('m2', k, 'Price per m², €', b.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}"></label></section>`;
+          return `<section class="field">${m.full.length ? `<h2>${f ? f.join(' × ') + ' mm' : 'Other sizes'}</h2>` : ''}${priceInput('m2', k, 'Price per m², €', b.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}"></label></section>`;
         })
         .join('')}
 <button data-a="del" data-k="t" data-v="${t}">Remove this thickness</button>`,
@@ -6713,12 +6770,12 @@ function render() {
   }
   // a size screen opens on a sensible value, never on zero
   const sz = {
-    s_long: ['sf', 'tmp', 100],
-    s_wide: ['sf', 'tmpw', 50],
-    f_len: ['find', 'l', 100],
-    f_wid: ['find', 'w', 50],
-    a_len: ['form', 'l', 100],
-    a_wid: ['form', 'w', 50],
+    s_long: ['sf', 'tmp', 1000],
+    s_wide: ['sf', 'tmpw', 500],
+    f_len: ['find', 'l', 1000],
+    f_wid: ['find', 'w', 500],
+    a_len: ['form', 'l', 1000],
+    a_wid: ['form', 'w', 500],
   }[state.v];
   if (sz && shownScreen !== state.v && !toNumber(state[sz[0]][sz[1]]))
     state[sz[0]][sz[1]] = String(Math.min(sz[2], state[sz[0]].max || sz[2]));
@@ -6902,7 +6959,7 @@ const learnMishearing = () => {
 };
 const roundSize = (o, k) => {
   o[k] = String(Math.round(toNumber(o[k])) || '');
-}; // typed sizes are rounded to the centimetre
+}; // typed sizes are rounded to the millimetre
 const actions = {
   start(d) {
     if (!state.undo?.stays || d.v === 'add') state.undo = null;
@@ -7350,7 +7407,7 @@ const actions = {
       micMessage =
         'I got \u201c' +
         (say1.length > 60 ? say1.slice(0, 60) + '\u2026' : say1) +
-        '\u201d. Try it like \u201c12 mil ply, 2 by 1 metre\u201d.';
+        '\u201d. Try it like \u201c12 mil ply, 1200 by 600\u201d.';
       updateMic();
       return;
     }
@@ -7560,6 +7617,7 @@ const actions = {
       [
         JSON.stringify({
           app: 'sheet-stock',
+          mm: 1,
           at: new Date().toLocaleDateString('en-GB'),
           stock: state.stock,
           mats: state.mats,
@@ -7671,7 +7729,7 @@ const actions = {
       m = materialByName(state.mat);
     if (!(l && w)) return $(l ? 'add-w' : 'add-l').focus();
     if (!hasFullSheet(m, l, w)) {
-      rememberUndo(`Added ${l} × ${w} cm.`);
+      rememberUndo(`Added ${l} × ${w} mm.`);
       m.full.push([Math.max(l, w), Math.min(l, w)]);
     }
     state.add.l = state.add.w = '';
@@ -7692,7 +7750,7 @@ const actions = {
       state.from = v;
       return go('moveto');
     }
-    rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' cm' : v}.`);
+    rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' mm' : v}.`);
     if (d.k === 'loc') state.locs = state.locs.filter((l) => l !== v);
     if (d.k === 't') {
       m.t = m.t.filter((t) => t !== +v);
@@ -7859,11 +7917,11 @@ function stockCsv() {
         ...(showsNumbers() ? ['Number'] : []),
         'Material',
         'Thickness (mm)',
-        'Length (cm)',
-        'Width (cm)',
+        'Length (mm)',
+        'Width (mm)',
         'Quantity',
         'Location',
-        'Grain along (cm)',
+        'Grain along (mm)',
         'Note',
       ],
       ...state.stock.map((p) => [
@@ -7944,6 +8002,7 @@ async function readBackup(file) {
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     if (!d.locs.length) throw 0;
+    if (!o.mm) toMillimetres(d);
   } catch {
     return showError('This file is not a backup of this app.');
   }
@@ -8332,6 +8391,7 @@ const start = async (d) => {
         if (raw) localStorage.setItem(STORAGE_KEY + '-damaged', raw);
       } catch {}
     } // never overwrite what could still be rescued
+  if (o?.stock && !o.mm) toMillimetres(o);
   state = o && o.stock ? (o.r2 ? o : addLookalike(o)) : freshState();
   if (!state.mats) {
     state.mats = startMaterials();
@@ -8420,7 +8480,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-c80e1aa5') {
+    if (all.length && all.at(-1) !== 'sheet-stock-a1594058') {
       due = true;
       swap();
     }

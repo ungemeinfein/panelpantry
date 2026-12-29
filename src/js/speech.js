@@ -4,7 +4,7 @@ let noteOpen = '';
 const HINTS = {
   'piece.note': 'e.g. one edge chipped',
   'form.note': 'e.g. one edge chipped',
-  'find.say': 'e.g. 12 mil ply, 2 by 1 metre',
+  'find.say': 'e.g. 12 mil ply, 1200 by 600',
 };
 // Find starts with one big button to speak. Only where the phone can't listen does a tap open a field, for the keyboard's own microphone
 let searchByKeyboard = 0;
@@ -12,7 +12,7 @@ let searchByKeyboard = 0;
 // would cut off the recognition on Android), but they follow what the phone reports: louder while it hears something.
 const VOICE = {
   wait: ['One moment\u2026', 'Start speaking when the waves move.'],
-  ready: ['Listening, go ahead', 'Try \u201c12 mil ply, 2 by 1 metre\u201d.'],
+  ready: ['Listening, go ahead', 'Try \u201c12 mil ply, 1200 by 600\u201d.'],
   hears: ['I can hear you\u2026', 'Your words are on their way.'],
   silent: ['I can\u2019t hear you yet', 'Speak up a bit, or hold the phone closer.'],
   words: ['Listening\u2026', 'Stop talking and it searches by itself.'],

@@ -18,11 +18,11 @@ function stockCsv() {
         ...(showsNumbers() ? ['Number'] : []),
         'Material',
         'Thickness (mm)',
-        'Length (cm)',
-        'Width (cm)',
+        'Length (mm)',
+        'Width (mm)',
         'Quantity',
         'Location',
-        'Grain along (cm)',
+        'Grain along (mm)',
         'Note',
       ],
       ...state.stock.map((p) => [
@@ -103,6 +103,7 @@ async function readBackup(file) {
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     if (!d.locs.length) throw 0;
+    if (!o.mm) toMillimetres(d);
   } catch {
     return showError('This file is not a backup of this app.');
   }

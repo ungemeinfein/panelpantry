@@ -24,7 +24,7 @@ const notBackedUp = () => {
 const backupIsDue = (list) =>
   list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
 const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
-const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} cm`,
+const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,
   pieceName = (p) => `${p.m}, ${p.t} mm`;
 // Whatever is new on a saved piece becomes a preset; returns what was learned.
 // A typed thickness first stays with its piece only, as it may be a one-off, such as a board sanded thin. Typed a second time, it joins the list.

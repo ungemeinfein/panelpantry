@@ -1334,6 +1334,15 @@ textarea {
   text-align: center;
   padding: 0 4px 18px;
 }
+/* room for four digits, such as 2800 */
+@media (max-width: 345px) {
+  .num {
+    grid-template-columns: 76px minmax(0, 1fr) 76px;
+  }
+  .num input {
+    font-size: 38px;
+  }
+}
 input::placeholder,
 textarea::placeholder {
   color: var(--soft);

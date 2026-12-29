@@ -1,17 +1,18 @@
 // Setting a size: the tape measure, -1 and +1, or typing.
 
-const PX_PER_CM = 10,
-  TAPE_CM = 600; // px per cm on the tape, longest size in cm
+const PX_PER_MM = 1,
+  TAPE_MM = 6000, // the longest size on the tape
+  TAPE_STEP = 10; // dragging counts in these, the last few millimetres come from -1 and +1 or typing
 const numberInput = (path, val, unit) =>
-  `<div class="num"><button data-a="bump" data-k="${path}" data-v="-1" id="minus" aria-label="1 ${unit} less">−1</button><label><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="0" aria-label="${unit === 'mm' ? 'Thickness in mm' : 'Size in cm'}"><span>${unit}</span></label><button data-a="bump" data-k="${path}" data-v="1" id="more" aria-label="1 ${unit} more">+1</button></div>`;
-// sizes are kept in full centimetres
-const roundedText = (v) => (v % 1 && Math.round(v) ? `Will be rounded to ${Math.round(v)} cm` : '');
-// drag the tape for the rough size, tap -1 and +1 for the last centimetres
+  `<div class="num"><button data-a="bump" data-k="${path}" data-v="-1" id="minus" aria-label="1 ${unit} less">−1</button><label><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="0" aria-label="${path === 'form.t' ? 'Thickness in mm' : 'Size in mm'}"><span>${unit}</span></label><button data-a="bump" data-k="${path}" data-v="1" id="more" aria-label="1 ${unit} more">+1</button></div>`;
+// sizes are kept in full millimetres
+const roundedText = (v) => (v % 1 && Math.round(v) ? `Will be rounded to ${Math.round(v)} mm` : '');
+// drag the tape for the rough size, tap -1 and +1 for the last millimetres
 const sizeInput = (path, val) =>
   (path.startsWith('form.') ? '<canvas class="box live" data-live="1" aria-hidden="true"></canvas>' : '') +
-  numberInput(path, val, 'cm') +
+  numberInput(path, val, 'mm') +
   `<p class="limit" id="limit" role="status"${roundedText(toNumber(val)) ? '' : ' hidden'}>${roundedText(toNumber(val))}</p>` +
-  `<div class="tapebox" aria-hidden="true"><div class="tape" id="tape" data-k="${path}" tabindex="-1"><div>${Array.from({ length: TAPE_CM / 10 + 1 }, (_, i) => `<i style="left:calc(50cqw + ${i * 10 * PX_PER_CM}px)">${i * 10}</i>`).join('')}</div></div></div>`;
+  `<div class="tapebox" aria-hidden="true"><div class="tape" id="tape" data-k="${path}" tabindex="-1"><div>${Array.from({ length: TAPE_MM / 100 + 1 }, (_, i) => `<i style="left:calc(50cqw + ${i * 100 * PX_PER_MM}px)">${i * 100}</i>`).join('')}</div></div></div>`;
 const syncTape = () => {
   paintLive();
   const t = $('tape');
@@ -19,7 +20,7 @@ const syncTape = () => {
   const [o, k] = fieldAt(t.dataset.k);
   if (!o) return;
   gliding = 0;
-  t.scrollLeft = toNumber(o[k]) * PX_PER_CM;
+  t.scrollLeft = toNumber(o[k]) * PX_PER_MM;
   t.at = t.scrollLeft;
 };
 // moves the ruler by itself, which never changes the number
@@ -38,12 +39,12 @@ function glide(t, from, end, ms) {
   };
   step(performance.now());
 }
-// on arrival it glides the last 5 cm into place, to show that it can be moved
+// on arrival it glides the last 50 mm into place, to show that it can be moved
 function glideTape() {
   const t = $('tape');
-  if (t) glide(t, t.scrollLeft - 5 * PX_PER_CM, t.scrollLeft, 900);
+  if (t) glide(t, t.scrollLeft - 50 * PX_PER_MM, t.scrollLeft, 900);
 }
-// let go between two centimetres, it settles on the one the number shows
+// let go between two steps, it settles on the one the number shows
 let held = 0,
   settling;
 function settleSoon(t) {
@@ -51,7 +52,7 @@ function settleSoon(t) {
   settling = setTimeout(() => {
     if (held || t.at !== -9 || !t.isConnected) return;
     const [o, k] = fieldAt(t.dataset.k);
-    if (o) glide(t, t.scrollLeft, toNumber(o[k]) * PX_PER_CM, 160);
+    if (o) glide(t, t.scrollLeft, toNumber(o[k]) * PX_PER_MM, 160);
   }, 90);
 }
 for (const w of ['touchstart', 'touchend', 'touchcancel'])
@@ -82,10 +83,10 @@ document.addEventListener(
     t.at = -9; // moved by hand
     settleSoon(t);
     const [o, k] = fieldAt(t.dataset.k),
-      v = String(Math.max(1, Math.round(t.scrollLeft / PX_PER_CM)));
+      v = String(Math.max(1, Math.round(t.scrollLeft / PX_PER_MM / TAPE_STEP)) * TAPE_STEP);
     if (o[k] === v) return;
     o[k] = v;
-    rulerTick(+v);
+    rulerTick(+v / TAPE_STEP);
     $('n-' + t.dataset.k).value = v;
     sayLimits($('n-' + t.dataset.k));
     paintLive();
