@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Panel Pantry">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#2A0606">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-U4oonHdEaHM4YoxJ2EFIWmsRpyr6NcCb+xS5RAH1WQc=' 'sha256-dsY+MUIPbgAMiqRFzd8oMYrsf7cYAf7lHEAQ34kG+eM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ky54nLOd3eHolL2SaqfTCnIaHIgAMWh35WScfh+zYik=' 'sha256-ZWkaqdg08vfmgkJxGsna9fbFVJkkBm6pcpDrlMFpc5s='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <style>
 /* ---- Restyle here: every colour, font, corner and size in the app comes from this block ---- */
@@ -95,10 +95,10 @@ input[type=text]:focus-visible,textarea:focus-visible{outline:0;border-color:var
 input[type=text],textarea{width:100%;height:var(--tap);border:1.5px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--ink);padding:0 16px;font-size:22px}
 textarea{font:inherit;font-size:20px;line-height:1.3;height:auto;min-height:var(--tap);max-height:210px;field-sizing:content;padding-block:12px;resize:none;display:block}
 .notein{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;margin-top:4px}.notein button{padding:0;display:grid;place-items:center;align-self:end;min-height:0;height:76px}.notein .ic{width:36px;height:36px}.notef p:empty{display:none}.notef p{margin-top:8px}
-#done,.typing #done~#use{display:none}.typing #done{display:block}
+#done,.typing #done~#use{display:none}.typing #done{display:block}.typing #done~#next{display:none}.heard{color:var(--soft);font-size:18px;font-style:italic;overflow-wrap:anywhere;margin-bottom:-6px}.since{margin-top:4px;color:var(--soft);font-size:15px}.typing .since,.typing .alike{display:none}
 .piece .note .fact span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .num input{height:88px;font-size:42px;font-weight:700;letter-spacing:-.02em;text-align:center;padding:0 4px 18px}
-input::placeholder{color:var(--soft)}
+input::placeholder,textarea::placeholder{color:var(--soft);opacity:.85}
 .tapebox{position:relative;container-type:inline-size;margin-inline:calc(var(--side)*-1)}
 .tapebox::after{content:"";position:absolute;left:50%;top:0;height:62px;width:4px;margin-left:-2px;border-radius:0 0 3px 3px;background:#FF5348;pointer-events:none}
 .tape{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-x;background:var(--card);box-shadow:inset 0 1px 0 var(--rim),inset 0 -1px 0 var(--rim)}
@@ -440,6 +440,10 @@ const row=(p,n,note,head)=>`<li><button class="piece" id="p-${p.id}" data-a="ope
 const similar=p=>{const L=x=>Math.max(x.l,x.w),W=x=>Math.min(x.l,x.w),off=(a,b)=>Math.abs(a-b)/Math.max(a,b);
  return S.stock.filter(x=>x.id!==p.id).map(x=>{const t=Math.abs(x.t-p.t),d=Math.max(off(L(x),L(p)),off(W(x),W(p))),m=x.m===p.m?0:1,o=x.loc===p.loc?0:1;return{x,k:[t>.5?t<=3?1:9:0,d<=.15?0:d<=.4?1:t<=.5&&!m?2:9,m,o,d]}})
  .filter(a=>!a.k.includes(9)).sort((a,b)=>{const i=a.k.findIndex((v,j)=>v!==b.k[j]);return i<0?0:a.k[i]-b.k[i]}).slice(0,3).map(a=>a.x)};
+// "Added 3 months ago, edited last week", only where the date is known
+const ago=t=>{const a=new Date(t),b=new Date(),d=Math.round((new Date(b.getFullYear(),b.getMonth(),b.getDate())-new Date(a.getFullYear(),a.getMonth(),a.getDate()))/864e5),m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()-(b.getDate()<a.getDate()?1:0);
+ return d<1?'today':d<2?'yesterday':d<7?d+' days ago':d<14?'last week':m<1||d<45?Math.floor(d/7)+' weeks ago':m<12?(m<2?'last month':m+' months ago'):m<24?'over a year ago':Math.floor(m/12)+' years ago'};
+const since=p=>{const a=p.on?ago(p.on):'',e=p.ed?ago(p.ed):'',t=[a&&'added '+a,e&&e!==a&&'edited '+e].filter(Boolean).join(', ');return t?`<p class="since">${t[0].toUpperCase()+t.slice(1)}</p>`:''};
 const alike=p=>{const a=similar(p);return a.length?`<section class="alike"><h2>Similar pieces</h2><ul class="rows">${a.map(x=>`<li><button class="piece" id="p-${x.id}" data-a="open" data-v="${x.id}"><span>${facts(x,name(x).replace(/ mm$/,'\u00a0mm'),1)}</span><span class="pic">${mini(x)}${amount(x)}</span></button></li>`).join('')}</ul></section>`:''};
 // one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
 const card=(p,n,count,tag,extra)=>{const a=pics(p),k=a.length+1;return`<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${facts(p,S.find.m.length===1?S.find.t.length===1?'':p.t+' mm':name(p),1,1)}${tag||extra?`<span>${tag?`<span class="tag${/^Cut/.test(tag)?' red':''}">${tag}</span>`:''}${extra?`<span class="extra">${extra}</span>`:''}</span>`:''}</button>${a.length?`<div class="swipe">${box(p,n,count)}${a.map((d,i)=>`<img src="${esc(d)}" alt="Photo ${i+1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`:box(p,n,count)}</div></li>`};
@@ -459,10 +463,12 @@ const text=(path,val,ph)=>`<input type="text" autocomplete="off" enterkeyhint="n
 // type it, or tap the microphone and say it
 // a note that is there reads as plain text; the field only shows while it is being written
 let noteOpen='';
+const HINT={'piece.note':'e.g. one edge chipped','form.note':'e.g. one edge chipped','find.say':'e.g. 12 mil ply, 2 by 1 metre'};
+const askField=()=>`<div class="notef"><label class="lab" for="n-find.say">Say or type what you need</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="search" maxlength="300" id="n-find.say" data-in="find.say" data-go="ask" placeholder="${rec?'Listening…':HINT['find.say']}">${esc(S.find.say||'')}</textarea><button data-a="mic" data-k="find.say" id="mic" class="${rec?'on':''}" aria-label="${rec?'Stop listening':'Say what you need'}">${icon(rec?'stop':'mic')}</button></div><p class="soft" id="micmsg" role="status">${esc(micMsg)}</p></div>`;
 const noteField=(path,val,head)=>noteOpen!==path&&(val||'').trim()?`<div class="notef said"><p class="lab">${head}</p><div><p>${esc(val.trim())}</p><button class="link" id="b-note" data-a="note" data-k="${path}" aria-label="Edit the note">Edit</button></div></div>`
  :noteOpen!==path&&path==='piece.note'?`<div class="notef said"><button class="link" id="b-note" data-a="note" data-k="${path}">+ Add a note</button></div>`
- :`<div class="notef"><label class="lab" for="n-${path}">${head}</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="300" id="n-${path}" data-in="${path}" data-go="typed" placeholder="${rec?'Listening…':''}">${esc(val||'')}</textarea><button data-a="mic" data-k="${path}" id="mic" class="${rec?'on':''}" aria-label="${rec?'Stop listening':'Speak the note'}">${icon(rec?'stop':'mic')}</button></div><p class="soft" id="micmsg" role="status">${esc(micMsg)}</p></div>`;
-const noteDone=()=>{const n=document.querySelector('.notef:not(.said)'),t=n?.querySelector('textarea');if(!t||rec||micMsg||document.activeElement===t||n.querySelector('#mic:active'))return;
+ :`<div class="notef"><label class="lab" for="n-${path}">${head}</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="300" id="n-${path}" data-in="${path}" data-go="typed" placeholder="${rec?'Listening…':HINT[path]||''}">${esc(val||'')}</textarea><button data-a="mic" data-k="${path}" id="mic" class="${rec?'on':''}" aria-label="${rec?'Stop listening':'Speak the note'}">${icon(rec?'stop':'mic')}</button></div><p class="soft" id="micmsg" role="status">${esc(micMsg)}</p></div>`;
+const noteDone=()=>{const n=document.querySelector('.notef:not(.said)'),t=n?.querySelector('textarea');if(!t||t.dataset.in==='find.say'||rec||micMsg||document.activeElement===t||n.querySelector('#mic:active'))return;
  const k=t.dataset.in,[o,p]=get(k);if(!o)return;noteOpen='';n.outerHTML=noteField(k,o[p],'Note')};
 // what has been answered so far; [text, screen] is a pill that jumps back to that question
 const sum=(...a)=>{a=a.filter(x=>Array.isArray(x)?x[0]:x);if(!a.length)return'';const f=x=>esc(x).replace(/ (×|cm|mm|pieces) ?/g,m=>m.replace(/ /g,'\u00a0')).replace(/\u00a0$/,'');
@@ -515,17 +521,17 @@ const gallery=(a,draw)=>{const d=`<button class="stage" data-a="look" data-v="-1
 /* ---- screens: h = content, b = right-hand button in the bottom bar ---- */
 const V={
 home(){const tot=S.stock.reduce((a,p)=>a+p.q,0);return{h:`<h1 class="brand">${LOGO}</h1><div class="big">${btn('start','find',icon('find')+'<span>Find a piece<small>I need material</small></span>')}${btn('start','add',icon('add')+'<span>Add a piece<small>New sheet or offcut</small></span>')}${btn('start','stock',`${icon('stock')}<span>See my stock<small>${tot} ${tot===1?'piece':'pieces'}</small></span>`)}</div>`}},
-f_mat(){const a=inStock(),f=S.find;return{h:`<div><h1>Specify material</h1>${a.length?'':'<p class="soft">No stock yet. Add a piece first.</p>'}</div>${a.length?ticks('find.m',mats(),f.m,nb,a):''}`,b:a.length?next(f.m.length?'Next':"Doesn't matter"):''}},
-f_thick(){const f=S.find;return{h:`${found(1)}<h1>Specify thickness</h1>${ticks('find.t',allThick(f.m),f.t,t=>t+' mm',thick(f.m))}`,b:next(f.t.length?'Next':"Doesn't matter")}},
+f_mat(){const a=inStock(),f=S.find;return{h:`${a.length&&!f.fix&&!f.got?askField():''}<div><h1>Specify material</h1>${a.length?'':'<p class="soft">No stock yet. Add a piece first.</p>'}</div>${a.length?ticks('find.m',mats(),f.m,nb,a):''}`,b:a.length?(f.fix||f.got?'':`<button class="main" id="done" data-a="ask">Show pieces</button>`)+next(f.m.length?'Next':"Doesn't matter"):''}},
+f_thick(){const f=S.find;return{h:`${found(1)}<h1>Specify thickness</h1>${ticks('find.t',up([...allThick(f.m),...f.t]),f.t,t=>t+' mm',thick(f.m))}`,b:next(f.t.length?'Next':"Doesn't matter")}},
 f_len(){const f=S.find;return{h:`${found(2)}<h1>Specify length</h1>${size('find.l',f.l)}${btn('anysize','',"Doesn't matter, show all",'quiet')}`,b:next()}},
 f_wid(){const f=S.find;return{h:`${foundLong()}<h1>Specify width</h1>${size('find.w',f.w)}${btn('anywidth','',"Doesn't matter",'quiet')}`,b:next()}},
 f_qty(){const f=S.find;return{h:`${found(3)}<h1>Specify quantity</h1>${btn('fq',1,'Just one')}<div class="col3">${[2,3,4,5,6,7,8,9,10].map(n=>btn('fq',n,n)).join('')}</div>${btn('more10','','More than 10','quiet')}`}},
 f_many(){const f=S.find;return{h:`${found(3)}<h1>Specify quantity</h1>${numRow('find.q',f.q,'pcs')}<div class="col3">${[12,15,20,25,30,40].map(n=>btn('fq',n,n)).join('')}</div>`,b:next('Show pieces')}},
-results(){return{h:found(4)+results()}},
+results(){const f=S.find;return{h:(f.heard&&!f.got?`<p class="heard">“${esc(f.say.trim())}”</p>`:'')+found(4)+(f.heard&&!f.got?f.open.map(x=>`<p class="hint">${esc(x)}.</p>`).join(''):'')+results()}},
 piece(){const p=by(S.id),n=need(),c=S.cut;return{h:`<div><h1 class="dim">${big2(p)}</h1><p class="mat">${esc(name(p))}</p><p class="facts">${fact('place',esc(p.loc))}${amount(p)}${grainy(p.m)?fact('grain',`Grain along ${grainOf(p)} cm`):''}</p></div>
 ${gallery(pics(p),box(p,c?n:0,c,1)+(c?`<p class="cutkey">Cut ${c===1?'1 piece':c+' pieces'}, ${n[0]} × ${n[1]} cm</p>`:''))}
 ${noteField('piece.note',p.note,'Note')}
-${btn('edit','','Change something','quiet')}${alike(p)}`,b:`<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`}},
+${btn('edit','','Change something','quiet')}${alike(p)}${since(p)}`,b:`<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`}},
 used(){const p=S.used,k=(p.kept||[]).map(by).filter(Boolean);return{h:`<div><h1>${k.length?'Any more offcuts?':'Any offcuts?'}</h1>${k.length?`<p style="margin-top:8px">Added: ${k.map(x=>nb(dims(x))+(x.q>1?` (${x.q} pieces)`:'')).join(', ')}</p>`:p.q>1?`<p style="margin-top:8px">${p.q-1} still there</p>`:''}</div><div class="big">${btn('left','',k.length?'Add another offcut':'Yes, add an offcut')}${btn('finish','',k.length?'Done':'No, all used')}</div>`,nobar:1}},
 a_mat(){const f=S.form;return{h:`<h1>Specify material</h1><div class="col2">${mats().map(m=>btn('am',m,nb(m),f.m===m?'on':'')).join('')}</div><div class="links">${btn('anew','a_matnew','+ New material','link')}${btn('go','presets','Rename or remove','link')}</div>`}},
 a_matnew(){return{h:`<h1>New material</h1>${text('form.m',S.form.m,'New material')}`,b:next()}},
@@ -577,23 +583,158 @@ const bad=()=>S.v==='piece'&&!by(S.id)||S.v==='used'&&!S.used||S.v.startsWith('a
 const UNDO=['home','results','used','stock','presets','mat','piece'];
 // While the phone's keyboard is open, only the field being typed in stays, at the top, with the buttons right under it.
 // The page sits in a frame and can't measure the keyboard, so nothing important may be further down.
+/* ---- one sentence instead of the questions ---- */
+// "a piece of 12 mil ply, roughly 2 by 1 metre" becomes the same answers the questions would give.
+// No server and no language model: numbers, units, roles (long, wide, thick), amounts and his own materials.
+// Whatever isn't mentioned stays open. Whatever is unclear stays open too, and is said so. Metric only.
+const brief=(said,mats,thickOf,big=[500,207])=>{
+ const R={m:[],t:[],l:'',w:'',q:1,open:[]},open=x=>{if(!R.open.includes(x))R.open.push(x)};
+ let s=' '+said.toLowerCase().replace(/[’‘`]/g,"'").replace(/(\d)\s*½/g,'$1.5').replace(/½/g,'0.5').replace(/(\d)\s*¼/g,'$1.25').replace(/¼/g,'0.25').replace(/(\d)\s*¾/g,'$1.75').replace(/¾/g,'0.75')
+  .replace(/(\d) (\d)\/([2-8])\b/g,(_,a,b,c)=>+a+b/c).replace(/\b([1-7])\/([2-8])\b/g,(_,b,c)=>b/c).replace(/(\d)[, ](\d{3})(?=\D|$)(?!\s*\d)/g,(x,a,b)=>x.includes(',')?a+b:x).replace(/(\d),(\d{1,2})(?!\d)/g,'$1.$2')
+  .replace(/(\d)\s*(?:"|″|'')/g,'$1 inch ').replace(/(\d)\s*(?:'|′)(?![a-z])/g,'$1 foot ')
+  .replace(/(\d\s*(?:mm|cm|m|mils?|mill)?)\s*[x×*]\s*(?=[\d.])/g,'$1 by ').replace(/(\d)\s*[-–—]\s*(?=\d)/g,'$1 to ').replace(/(\d)([a-z])/g,'$1 $2').replace(/([a-z])(\d)/g,'$1 $2')
+  .replace(/[-–—/]/g,' ').replace(/[,;:!?]|\.(?!\d)/g,' , ').replace(/[^a-z0-9äöüß.,' ]/g,' ').replace(/\s+/g,' ').replace(/(?:^| )osb [234] (?!(?:by|pieces|bits|sheets|boards|panels|shelves|strips) )/g,' osb ')+' ';
+ // materials first, as "3 ply" and the like hold numbers; each becomes a mark in the sentence
+ const flat=n=>n.toLowerCase().replace(/[-–‑/]/g,' ').replace(/[^a-z0-9äöüß ]/g,'').replace(/(\d)([a-z])/g,'$1 $2').replace(/\s+/g,' ').trim(),names=mats.map(m=>m.n),of=(...k)=>names.filter(n=>k.includes(kind(n))),marks=[],reg=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const swap=(re,f)=>{s=s.replace(new RegExp(`(?<= )(?:${re})(?= )`,'g'),x=>{const a=f(x);if(!a)return x;marks.push({x,a});return`§${marks.length-1}`})};
+ for(const n of[...names].sort((a,b)=>b.length-a.length))swap(reg(flat(n)).replace(/^3 | 3 /,x=>x.replace('3','(?:3|three)'))+'s?',()=>names.filter(x=>x===n||flat(x).endsWith(' '+flat(n)))); // "chipboard" also means the white one
+ const dull=/^(ply|plywood|panels?|boards?|sheets?|chipboard|white|the|and|wood|solid|\d+)$/,kinds=uniq([...names.flatMap(n=>flat(n).split(' ')).filter(x=>x.length>2&&!dull.test(x)),...'birch oak beech ash pine spruce larch walnut maple cherry teak cedar mahogany poplar hardboard plasterboard perspex acrylic plexiglass cork hdf bamboo veneer'.split(' ')]).sort((a,b)=>b.length-a.length).map(reg).join('|');
+ swap(`(?:${kinds}) (?:3 ply|three ply|ply ?wood|ply)`,x=>{const a=x.split(' ')[0];return names.filter(n=>flat(n).split(' ').includes(a)&&/ply|3/.test(kind(n)))});
+ swap(kinds,x=>names.filter(n=>flat(n).split(' ').includes(x)));
+ swap('(?:3|three|tri) ply',()=>of('ply3'));
+ swap('ply ?woods?|play ?wood|ply|plies|multiplex',()=>of('ply')[0]?of('ply'):of('ply3'));
+ swap('(?:white|faced|coated|laminated|melamine)(?: faced| coated| melamine)? (?:chip ?board|board|mfc)|melamine|conti ?board|mfc',()=>of('white'));
+ swap('chip ?boards?|particle ?board',()=>of('chip','white'));
+ swap('osb ?\\d?|o s b|sterling ?board|oriented strand(?: board)?',()=>of('osb'));
+ swap('m ?d ?f|medium density(?: fibre ?board)?',()=>of('mdf'));
+ swap('solid (?:wood|timber|oak)|hard ?wood|real wood|solid',()=>of('solid'));
+ swap('white',()=>of('white'));
+ const no=[],yes=[];let skip=false;
+ for(const m of s.matchAll(/§(\d+)/g)){const x=marks[m[1]],b=s.slice(0,m.index);skip=/ (?:not|no|nor|except(?: for)?|(?:anything|everything|all) but|without|other than|don't want)(?: any| the| in)? $/.test(b)||skip&&/§\d+ (?:or|and|nor) $/.test(b);
+  if(!x.a.length){if(!skip)open(`There is no ${x.x} in your materials`)}else(skip?no:yes).push(...x.a)}
+ R.m=names.filter(n=>yes.length?yes.includes(n)&&!no.includes(n):no.length&&!no.includes(n));
+ // words to numbers
+ const U={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9},T={ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19},D={twenty:20,thirty:30,forty:40,fourty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+ const NOUN=/^(pieces?|pcs|pc|bits?|sheets?|boards?|panels?|shelf|shelves|shells|selves|doors?|sides?|strips?|parts?|lengths|off|offcuts?|backs?|tops?|drawers?|fronts?|squares|cuts|copies|planks?|slabs?|identical|matching|equal)$/,MANY=/^(pieces|pcs|bits|sheets|boards|panels|shelves|doors|sides|strips|parts|drawers|fronts|squares|planks|slabs|tops|backs)$/;
+ const UN={mm:'mm',mil:'mm',mils:'mm',mill:'mm',mills:'mm',ml:'mm',mls:'mm',milli:'mm',millimetre:'mm',millimetres:'mm',millimeter:'mm',millimeters:'mm',million:'mm',mile:'mm',miles:'mm',cm:'cm',cms:'cm',centi:'cm',cents:'cm',cent:'cm',centimetre:'cm',centimetres:'cm',centimeter:'cm',centimeters:'cm',m:'m',mtr:'m',mtrs:'m',metre:'m',metres:'m',meter:'m',meters:'m',inch:'in',inches:'in',foot:'in',feet:'in',ft:'in'};
+ s=s.replace(/ (?:buy|bye|times) (?=[\d.]|a |half|to |too |for |zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|\w+ty )/g,' by ').replace(/ (?:to|too) by /g,' 2 by ').replace(/ for by /g,' 4 by ').replace(/ by (?:to|too) /g,' by 2 ').replace(/ by for /g,' by 4 ')
+  .replace(/ (need|want|get|cut|find|have|makes?) (?:for|fore) (?=(?:pieces|bits|shelves|sheets|panels|boards|strips|doors|sides) )/g,' $1 4 ').replace(/ (need|want|get|cut|find|have) (?:to|too) (?=(?:pieces|bits|shelves|sheets|panels|boards|strips|doors|sides) )/g,' $1 2 ')
+  .replace(/ half a dozen /g,' 6 ').replace(/ (?:a )?(?:couple|pair)(?: of)? /g,' 2 ').replace(/ (?:a )?dozen /g,' 12 ').replace(/ square (?:metres?|meters?|centimetres?|centimeters?) /g,' area ');
+ const w=s.trim().split(' '),k=[];
+ for(let i=0;i<w.length;i++){const x=w[i];let v=null,split=null,j=i;const at=n=>w[n]??'';
+  if(/^\d*\.?\d+$/.test(x)){v=+x;if(at(j+1)==='hundred'||at(j+1)==='thousand'){v*=at(j+1)==='hundred'?100:1e3;j++}}
+  else if(x==='hundred'||x==='thousand'&&k.length||x==='a'&&at(i+1)==='hundred'){v=x==='thousand'?1e3:100;if(x==='a')j++;const n=at(j+1)==='and'?j+2:j+1;if(at(n)in D){v+=D[at(n)];j=n;if(U[at(j+1)])v+=U[at(++j)]}}
+  else if(x in D){v=D[x];if(U[at(j+1)])v+=U[at(++j)]}
+  else if(x in T||x in U){v=x in T?T[x]:U[x];const h=at(j+1);
+   if(h==='hundred'||h==='thousand'){v*=h==='hundred'?100:1e3;j++;if(h==='thousand'&&at(j+1)in U&&at(j+2)==='hundred'){v+=U[at(j+1)]*100;j+=2}const n=at(j+1)==='and'?j+2:j+1,y=at(n);if(y in D){v+=D[y];j=n;if(U[at(j+1)])v+=U[at(++j)]}else if(y in T||y in U&&n===j+2){v+=T[y]??U[y];j=n}}
+   else if(x in U&&v&&(h in D||h in T)){let r=D[h]??T[h];j++;if(h in D&&U[at(j+1)])r+=U[at(++j)];split=[v,r];v=v*100+r}}
+  if(v!==null&&at(j+1)==='point'){let d='',n=j+2;for(;at(n)in U||/^(oh|o|\d+)$/.test(at(n))||at(n)in D||at(n)in T;n++)d+=/^o/.test(at(n))&&!(at(n)in U)?0:U[at(n)]??T[at(n)]??D[at(n)]??at(n);if(d){v=+(v+'.'+d);j=n-1;split=null}}
+  else if(v===null&&x==='point'&&at(i+1)in U){v=U[at(i+1)]/10;j=i+1}
+  if(v===null){k.push(x);continue}k.push({n:v,split});i=j}
+ // halves, units, "a metre 20"
+ const is=(x,...a)=>a.includes(x),num1=x=>x&&typeof x==='object',unit=x=>typeof x==='string'&&Object.hasOwn(UN,x)?UN[x]:'',o=[];
+ for(let i=0;i<k.length;i++){let x=k[i];
+  const part=n=>{let c=is(k[n],'a')?n+1:n,v=0;if(k[c]==='half')v=.5;else if(k[c]==='quarter')v=.25;else if(num1(k[n])&&k[n].n===3&&/^quarters?$/.test(k[n+1]))return[.75,n+1];return v?[v,c]:null};
+  const p=part(i);if(p){let n=p[1]+1;while(is(k[n],'of','a'))n++;if(unit(k[n])&&k[n]!=='m'){o.push({n:p[0],u:unit(k[n])});i=n;continue}if(is(k[n],'sheet','board')){o.push('halfsheet');i=n;continue}if(num1(x)){/* 3 quarters of something else */}else{o.push(x);continue}}
+  if(is(x,'a','one')&&/^(met(re|er)|foot)$/.test(k[i+1])||/^met(re|er)$/.test(x)){x={n:1};if(is(k[i],'a','one'))i++;x.u=UN[k[i]]}
+  else if(num1(x)){x={...x};if(k[i+1]==='and'){const q=part(i+2);if(q&&!(num1(k[i+2])&&!/^quarter/.test(k[i+3]))){x.n+=q[0];x.split=null;i=q[1]}}if(unit(k[i+1]))x.u=unit(k[++i])}
+  else{o.push(x);continue}
+  if(x.u==='m'||x.u==='in'){if(k[i+1]==='and'&&part(i+2)){const q=part(i+2);x.n+=q[0];i=q[1]}
+   else if(x.u==='m'){const n=k[i+1]==='and'&&unit(k[i+3])==='cm'?i+2:i+1,y=k[n],z=k[n+1];if(num1(y)&&y.n>=1&&y.n<100&&(unit(z)==='cm'||y.n>=10&&!unit(z)&&!num1(z)&&!/^§/.test(z||'')&&!NOUN.test(z||''))&&Number.isInteger(x.n)){x.n+=y.n/100;i=n+(unit(z)?1:0)}}}
+  // "three eighteen mil shelves" is three pieces, "one twenty" is 120
+  if(x.split&&x.u==='mm'&&x.split[1]<=45){o.push({n:x.split[0],amount:1});x={n:x.split[1],u:'mm'}}
+  o.push(x)}
+ // "80, no, 90 centimetres": the later one counts
+ for(let i=0;i<o.length;i++)if(num1(o[i])){let n=i+1;while(is(o[n],','))n++;const a=n;while(/^(no|sorry|wait|actually|rather|i|mean|make|that|it|or|well|er|erm|um|uh|,)$/.test(o[n]))n++;if(n>a&&num1(o[n])&&/(no|sorry|wait|actually|rather|mean|make)/.test(o.slice(a,n).join(' '))){if(!o[n].u&&o[i].u)o[n].u=o[i].u;o.splice(i,n-i);i--}}
+ const N=o.map((x,i)=>i).filter(i=>num1(o[i])),used=new Set,TH=/^(thick|thickness|gauge)$/,LO=/^(long|length|tall|high|height|lengthways)$/,WI=/^(wide|width|across|broad|deep|depth)$/,role=x=>TH.test(x)?'t':LO.test(x)?'l':WI.test(x)?'w':'';
+ const after=i=>{const a=[];for(let n=i+1;n<o.length&&!num1(o[n]);n++)a.push(o[n]);return a},before=i=>{const a=[];for(let n=i-1;n>=0&&!num1(o[n]);n--)a.unshift(o[n]);return a};
+ for(const i of N){const c=is(o[i-1],'of','is','about','at')?i-2:i-1;if(/^(thickness|length|width|height|depth)$/.test(o[c])&&!used.has(c)){o[i].r=role(o[c]);used.add(c);continue}
+  const a=after(i);for(let n=0;n<Math.min(5,a.length);n++){const x=a[n];if(role(x)){o[i].r=role(x);used.add(i+1+n);break}if(is(x,'by',',','with','that','for','to')||/^§/.test(x)||NOUN.test(x)||is(x,'and')&&!is(a[n+1],'more','up'))break}}
+ for(const i of N)if(!o[i].r){for(let n=i-1,c=0;n>=0&&!num1(o[n])&&c<5;n--,c++){if(role(o[n])&&!used.has(n)&&!is(o[n],'long','deep')){o[i].r=role(o[n]);used.add(n);break}if(is(o[n],',','by')||/^§/.test(o[n]))break}}
+ for(const i of N){const b=' '+before(i).slice(-6).join(' ').replace(/.*,(?! ?$)/,'')+' ',a=' '+after(i).slice(0,4).join(' ')+' ';
+  if(/ (at most|(no|not|nothing) (more|longer|wider|thicker|bigger|larger|over)|max|maximum|up to|under|below|less than|(smaller|shorter|thinner|narrower) than)( \S+)? /.test(b)||/^( (?:thick|long|wide))? (or (less|thinner|smaller|under|shorter)|max|maximum|tops|at most) /.test(a))o[i].mode='max';
+  if(/ (at least|min|minimum|(no|not|nothing) (less|thinner|smaller|shorter|narrower|under)|over|more than|(thicker|longer|wider|bigger|larger) than)( \S+)? /.test(b)&&!/ (no|not|nothing) (more|longer|wider|thicker|bigger|larger|over)/.test(b)||/^( (?:thick|long|wide))? (or (more|thicker|bigger|longer|over|above|wider|larger)|plus|min|minimum|at least|and up|upwards|and over) /.test(a))o[i].mode='min';
+  else if(!o[i].mode&&(/ (about|roughly|around|approx|approximately|circa|ish|like|nearly|almost)( \S+)? $/.test(b)||/^ (ish|ishy|or so|or thereabouts|give or take) /.test(a)))o[i].mode='about'}
+ // which numbers belong together
+ const G=[];for(const i of N){const g=G.at(-1),p=g?.at(-1),mid=p===undefined?'':o.slice(p+1,i).filter(x=>!role(x)&&!is(x,'in','about','roughly','around','of')).join(' ');
+  if(g&&mid==='by')g.push(i);else G.push([i])}
+ const join=(a,b)=>o.slice(a+1,b).filter(x=>!is(x,'maybe','about','even')).join(' ');
+ const cm=(n,u)=>u==='mm'?n/10:u==='m'?n*100:n,[LL,WW]=big;let q=0,t=null;const size=[],amount=i=>{const x=o[i];if(Number.isInteger(x.n)&&x.n>0&&x.n<=200){q=Math.max(q,x.n);x.done=1;return true}};
+ const say1=i=>`${o[i].n}${o[i].u&&o[i].u!=='in'?' '+o[i].u:''}`,mmOf=x=>x.u?cm(x.n,x.u)*10:x.n<3&&x.n%1?x.n*10:x.n,known=n=>thickOf([]).includes(n);
+ const pair=(a,b,where)=>{ // two sizes in cm, or nothing when no reading makes sense for a sheet
+  if(a.u&&b.u)return[cm(a.n,a.u),cm(b.n,b.u)];
+  if(a.u||b.u){const k=a.u?a:b,n=a.u?b.n:a.n,ok=v=>v>=3&&v<=LL+150,v=[cm(n,k.u),n,n*100,n/10].find(ok);if(!v)return null;return a.u?[cm(a.n,a.u),v]:[v,cm(b.n,b.u)]}
+  const x=Math.max(a.n,b.n),y=Math.min(a.n,b.n);let f;
+  if(x*100<=LL&&y*100<=WW)f=n=>n*100;else if(x<10)return null;
+  else if(y<=3.1&&x>=20)f=n=>n===y?n*100:n<=310?n:n/10;
+  else if(x<=310&&y<=WW)f=n=>n;else if(x<=LL*10&&y>=20)f=n=>n/10;else return null;
+  return[f(a.n),f(b.n)]};
+ // a length on its own
+ const lone=x=>{if(x.u)return cm(x.n,x.u);const n=x.n;if(n>=100&&N.some(i=>!o[i].u&&!o[i].done&&o[i].n>310))return n/10;return n<=3.1||n%1&&n<=6.5?n*100:n<10?x.r?n:0:n<=310?n:n<=LL*10?n/10:0};
+ const thick0=(i,to)=>{(t??=[]).push({n:mmOf(o[i]),mode:o[i].mode,to});o[i].done=1};
+ for(const g of G)for(const i of g)if(o[i].u==='in'){for(const j of g)o[j].done=1;open('Metric only, so I left out feet and inches')}
+ // amounts and lone thicknesses before sizes, as they decide how three numbers in a row are read
+ for(const g of G){if(g.length>1)continue;const i=g[0],x=o[i],a=after(i),nx=N[N.indexOf(i)+1];if(x.done||x.r==='l'||x.r==='w')continue;
+  if(x.amount){amount(i);continue}
+  if(x.r==='t'){const j=nx!==undefined&&G.some(h=>h.length===1&&h[0]===nx)?join(i,nx):'';if(!(!o[nx]?.r&&(/^(or|to)$/.test(j)||j==='and'&&/between/.test(before(i).join(' ')))))thick0(i);continue}
+  if(!x.u){
+   if(nx===i+1&&x.n<=200){if(amount(i))continue}
+   if(/(quantity|qty)( of)?$/.test(before(i).join(' '))){amount(i);continue}
+   const link=nx!==undefined&&/^(or|to|and)$/.test(join(i,nx));
+   if(!link){const c=a.findIndex(y=>is(y,'by',',','and','that','with','from','in')),b=(c<0?a:a.slice(0,c)).slice(0,5),h=b.findIndex((y,k)=>NOUN.test(y)||k<2&&x.n<=20&&/^[a-z]{2,}[^s]s$/.test(y)&&!/^(this|does|please|perhaps)$/.test(y)),wood=/^§/.test(b[0]||'');
+    if(h>=0&&!(wood&&x.n>10&&!MANY.test(b[h]))||/^of (them|those|these|the same)/.test(a.join(' '))){if(amount(i))continue}
+    if(wood&&x.n<=10){if(x.n>=1&&amount(i))continue}
+    if(wood&&x.n<=45||/^§/.test(before(i).filter(y=>y!==',').at(-1)||'')&&x.n<=45&&x.n>2||known(x.n)&&x.n>10&&!G.some(g=>g.length>2)&&(N.length===1||G.some(g=>g.length===2)&&is(o[i+1],',',undefined))){thick0(i);continue}
+    if(x.n===1){x.done=1;continue}}}}
+ // "12 or 15 mil", "12 to 18 mil", "between 12 and 18": the first takes unit and role from the second
+ for(let n=G.length-2;n>=0;n--){const g=G[n],h=G[n+1];if(g.length>1||h.length>1)continue;const x=o[g[0]],y=o[h[0]],j=join(g[0],h[0]);if(x.done||y.r==='l'&&!x.u&&j==='and'||!(j==='or'||j==='to'||j==='and'&&/between/.test(before(g[0]).join(' '))))continue;
+  x.u??=y.u;x.r??=y.r;x.link=j;if(!y.done||t){const small=x.r==='t'||y.done||x.r===undefined&&x.u==='mm'&&y.u==='mm'&&mmOf(y)<=60;if(small){if(!y.done)y.done=1;t=t?.filter(e=>e.n!==mmOf(y))||[];if(j==='or'){t.push({n:mmOf(x)},{n:mmOf(y),mode:y.mode})}else t.push({n:mmOf(x),to:mmOf(y),mode:'range'});x.done=1}else if(!y.done){y.done=1}}}
+ for(const g of G){if(g.length>1)continue;const i=g[0],x=o[i];if(x.done||x.r)continue;if((x.u==='mm'&&x.n<=60||x.u==='cm'&&x.n<=4)&&!/^square/.test(after(i).join(' '))&&!t)thick0(i)}
+ for(const g of G){if(g.length<2||o[g[0]].done)continue;let a=[...g];
+  for(const i of a)if(o[i].r==='t'&&a.length>1){thick0(i);a=a.filter(j=>j!==i)}
+  if(a.length>2){const f=a[0],z=a.at(-1),fits=i=>{const v=mmOf(o[i]);return v>=2&&v<=45&&(o[i].u==='mm'||o[i].u==='cm'&&v<=45||!o[i].u)},few=!o[f].u&&Number.isInteger(o[f].n)&&o[f].n<=12;
+   if(few&&(t||o.some(x=>MANY.test(x)))&&!q&&amount(f))a.shift();else if(t&&!q&&!o[z].u&&o[z].n<=12&&amount(z))a.pop();
+   else{const c=[z,f].filter(fits),d=c.find(i=>known(mmOf(o[i])))??c[0];if(d!==undefined&&!t){thick0(d);a=a.filter(i=>i!==d)}}
+   a=a.slice(0,2)}
+  if(a.length===1){size.push([o[a[0]].r||'l',lone(o[a[0]]),o[a[0]]]);continue}
+  const p=pair(o[a[0]],o[a[1]]);if(!p){open(`“${o[a[0]].n} by ${o[a[1]].n}”: not sure which unit, so size is open`);continue}
+  if(size.some(x=>x[3]))continue;
+  a.forEach((i,n)=>{if(o[i].u==='mm'&&p[n]<3&&!t&&known(p[n]*10)&&o[a[1-n]].n>=100)return thick0(i);size.push([o[i].r||(o[a[1-n]].r==='l'?'w':o[a[1-n]].r==='w'?'l':n?'w':'l'),p[n],o[i],1])})}
+ for(const g of G){if(g.length>1)continue;const i=g[0],x=o[i];if(x.done)continue;const v=lone(x),a=after(i).slice(0,3).join(' ');
+  if(!v){open(`“${say1(i)}”: not sure what that is`);continue}
+  if(/^(area|square)/.test(a)&&!/^square/.test(a)){open('An area alone says nothing about the shape, so size is open');continue}
+  if(/^square/.test(a)||/(round|circle|disc|disk|diameter|circular|square)/.test(o.slice(Math.max(0,i-5),i+5).filter(y=>!num1(y)).join(' '))&&!x.r&&!size.length){size.push(['l',v,x],['w',v,x]);continue}
+  size.push([x.r||(size.some(y=>y[0]==='l')?'w':'l'),v,x])}
+ const cap=size.find(x=>x[2].mode==='max'),pick=r=>{const a=size.filter(x=>x[0]===r&&x[2].mode!=='max'&&x[1]>=.5);return a.length?Math.ceil(a[0][1]-1e-6):0};if(cap)open('I can only look for a minimum size, so “at most” is left out');
+ let l=pick('l'),W=pick('w');
+ if(!l&&!W&&/ (full|whole|half)( size)? (sheet|board|panel)|halfsheet/.test(' '+o.join(' '))){const f=R.m.length===1&&mats.find(m=>m.n===R.m[0])?.full[0];if(f)[l,W]=/ half (sheet|board|panel)|halfsheet/.test(' '+o.join(' '))?[f[1],Math.ceil(f[0]/2)]:f;else open('A full sheet of what? Size is open')}
+ if(W&&!l)l=W; // only a width: the short side has to be at least that, so both sides do
+ if(l)R.l=String(l);if(W)R.w=String(W);
+ if(q)R.q=q;
+ if(t){const all=thickOf(R.m),near=a=>a.sort((x,y)=>x-y);let r=[];for(const e of t){const n=Math.round(e.n*10)/10;if(!n)continue;
+   if(e.mode==='min')r.push(...all.filter(x=>x>=n-.01));else if(e.mode==='max')r.push(...all.filter(x=>x<=n+.01));else if(e.mode==='range')r.push(...all.filter(x=>x>=Math.min(n,e.to)-.01&&x<=Math.max(n,e.to)+.01));
+   else{const d=all.filter(x=>Math.abs(x-n)<=(e.mode==='about'?Math.max(1,n*.1):0)+.01),c=near([...all]).filter(x=>Math.abs(x-n)<=.5).sort((x,y)=>Math.abs(x-n)-Math.abs(y-n))[0];r.push(...d.length?d:[c??n])}}
+  R.t=near(uniq(r));if(!R.t.length)open('No thickness like that in your materials, so it is open')}
+ R.got=!!(R.m.length||R.t.length||R.l||q||R.open.length);
+ return R};
+/* ---- end of sentence ---- */
 /* ---- speaking a note ---- */
 // The browser's own speech recognition. iPhone home screen apps don't get it, and it needs a connection on many phones:
 // then the field opens instead, because the microphone on the phone's keyboard does the same job.
 let deaf=navigator.standalone===true;
 const KEYMIC='Tap the microphone on your keyboard to speak.';
 function hush(){if(rec){const r=rec;rec=null;r.onresult=r.onerror=r.onend=r.onstart=null;clearTimeout(r.wait);try{r.abort()}catch{}}}
-function micUI(){const b=$('mic');if(!b)return;b.className=rec?'on':'';b.innerHTML=icon(rec?'stop':'mic');b.setAttribute('aria-label',rec?'Stop listening':'Speak the note');$('n-'+b.dataset.k).placeholder=rec?(rec.live?'Listening…':'One moment…'):'';$('micmsg').textContent=micMsg}
+function micUI(){const b=$('mic');if(!b)return;b.className=rec?'on':'';b.innerHTML=icon(rec?'stop':'mic');b.setAttribute('aria-label',rec?'Stop listening':b.dataset.k==='find.say'?'Say what you need':'Speak the note');$('n-'+b.dataset.k).placeholder=rec?(rec.live?'Listening…':'One moment…'):HINT[b.dataset.k]||'';$('micmsg').textContent=micMsg}
 function listen(path){
  if(rec){const r=rec;r.live?r.stop():hush();return micUI()}
  const R=window.SpeechRecognition||window.webkitSpeechRecognition,field=()=>$('n-'+path),byKeys=m=>{hush();micMsg=m;micUI();field()?.focus()};
  if(!R||deaf)return byKeys(KEYMIC);
- const[o,k]=get(path),base=(o[k]||'').trim(),r=new R;rec=r;micMsg='';
- r.lang=navigator.language||'en-GB';r.interimResults=true;r.continuous=false;
+ const[o,k]=get(path),find=path==='find.say',base=find?'':(o[k]||'').trim(),r=new R;let got=0;rec=r;micMsg='';
+ r.lang=find?'en-GB':navigator.language||'en-GB';r.interimResults=true;r.continuous=false;
  r.onstart=()=>{r.live=1;clearTimeout(r.wait);micUI()};
- r.onresult=e=>{const t=[...e.results].map(x=>x[0].transcript.trim()).join(' ');o[k]=[base,t].filter(Boolean).join(base&&!/[.,;!?]$/.test(base)?', ':' ').slice(0,300);const f=field();if(f)f.value=o[k];save()};
+ r.onresult=e=>{const t=[...e.results].map(x=>x[0].transcript.trim()).join(' ');o[k]=[base,t].filter(Boolean).join(base&&!/[.,;!?]$/.test(base)?', ':' ').slice(0,300);const f=field();if(f)f.value=o[k];got=1;if(path==='piece.note')o.ed=Date.now();save()};
  r.onerror=e=>{if(e.error==='no-speech'){micMsg='I heard nothing. Try again.';return}if(e.error==='network')return byKeys('No connection for that. '+KEYMIC);deaf=true;byKeys(KEYMIC)};
- r.onend=()=>{clearTimeout(r.wait);if(rec===r)rec=null;micUI();noteDone()};
+ r.onend=()=>{clearTimeout(r.wait);if(rec===r)rec=null;micUI();if(find&&got&&S.v==='f_mat')return A.ask();noteDone()};
  r.wait=setTimeout(()=>byKeys(KEYMIC),15000); // long enough to answer the permission question
  try{r.start();micUI()}catch{deaf=true;byKeys(KEYMIC)}}
 const touch=matchMedia('(pointer:coarse)'),TXT='#view input[type=text],#view textarea';let top0=null;
@@ -706,7 +847,7 @@ const A={
  full(d){[S.form.l,S.form.w]=d.v.split('x');on('a_loc')},cut(){S.form.l=S.form.w='';go('a_len')},
  al(d){S.form.loc=d.v;on('a_done')},
  fix(d){const f=S.form;if(!f.fix)f.old=JSON.stringify({g:f.g||0,m:f.m,t:f.t,l:f.l,w:f.w,loc:f.loc});f.fix=f.fix||{v:S.v,hist:[...S.hist]};go(d.v)},
- jump(d){if(d.v[0]==='a')return A.fix(d);const f=S.find;if(!f.fix){f.old=JSON.stringify({m:f.m,t:f.t,l:f.l,w:f.w,q:f.q});f.fix={v:S.v,hist:[...S.hist]}}go(d.v)},
+ jump(d){if(d.v[0]==='a')return A.fix(d);const f=S.find;f.heard=0;if(!f.fix){f.old=JSON.stringify({m:f.m,t:f.t,l:f.l,w:f.w,q:f.q});f.fix={v:S.v,hist:[...S.hist]}}go(d.v)},
  swap(){S.form.g=S.form.g?0:1;render()},
  less(){S.form.q=Math.max(1,S.form.q-1);render()},plus(){S.form.q++;render()},nophoto(d){S.form.photos.splice(+d.v,1);render()},
  // full screen: photos to swipe through, or the drawing, where dragging turns the piece
@@ -720,7 +861,7 @@ const A={
  rem(){S.form.rem=!S.form.rem;render()},
  next(){const f=S.form,s=S.find,c=S.v.startsWith('f_')?s:f;if(S.v.endsWith('_len'))whole(c,'l');if(S.v.endsWith('_wid'))whole(c,'w');({
   // a thickness that the chosen materials don't come in is dropped
-  f_mat:()=>{const n=s.t.length;s.t=s.t.filter(t=>thick(s.m).includes(t));n&&!s.t.length&&s.fix&&s.fix.v!=='f_thick'?go('f_thick'):ret(s,'f_thick')},f_thick:()=>ret(s,'f_len'),
+  f_mat:()=>{s.heard=0;const n=s.t.length;s.t=s.t.filter(t=>thick(s.m).includes(t));n&&!s.t.length&&s.fix&&s.fix.v!=='f_thick'?go('f_thick'):ret(s,'f_thick')},f_thick:()=>ret(s,'f_len'),
   s_mat:()=>{const o=S.sf;o.m=o.pick;o.t=o.t.filter(t=>thick(o.m).includes(t));A.back()},s_thick:()=>{S.sf.t=S.sf.pick;A.back()},
   s_long:()=>{S.sf.l=String(Math.round(num(S.sf.tmp))||'');A.back()},
   f_len:()=>num(s.l)?go('f_wid'):say('Pick a length first.'),
@@ -732,9 +873,14 @@ const A={
   a_wid:()=>num(f.w)?(f.left?go('a_done'):on('a_loc')):say('Pick a width first.'),
   a_locnew:()=>{f.loc=same(S.locs,f.loc.trim());f.loc?on('a_done'):say('Give it a name first.')},
   a_done:A.save}[S.v]||(()=>{}))()},
+ // one sentence fills in the answers; the pills above the results show what was understood
+ ask(){const f=S.find,say1=(f.say||'').trim();if(!say1){if($('phone').classList.contains('typing'))document.activeElement.blur();return}
+  const all=[...S.mats.flatMap(m=>m.full),...S.stock.map(p=>[Math.max(p.l,p.w),Math.min(p.l,p.w)])],r=brief(say1,S.mats,allThick,[Math.max(250,...all.map(x=>x[0])),Math.max(125,...all.map(x=>x[1]))]);
+  if(!r.got){micMsg='I couldn\u2019t make that out. Try it like \u201c12 mil ply, 2 by 1 metre\u201d.';micUI();return}
+  document.activeElement?.blur();micMsg='';S.find={...blank(),say:say1,heard:1,m:r.m,t:r.t,l:r.l,w:r.w,q:r.q,open:r.open};S.err='';go('results')},
  mic(d){noteOpen=d.k;listen(d.k)},note(d){noteOpen=d.k;micMsg='';render();const t=$('n-'+d.k);t.focus();t.setSelectionRange(t.value.length,t.value.length)},typed(){document.activeElement.blur()},
  keep(d){const f=S.form;f.asked=1;if(d.v)f.note=[S.used.note,(f.note||'').trim()].filter(Boolean).join(', ').slice(0,300);A.save()},
- save(){const f=S.form;if(f.left&&S.used?.note&&!f.asked)return go('a_note');const l=num(f.l),w=num(f.w),p={id:f.id||Math.max(0,...S.stock.map(s=>s.id))+1,m:f.m,t:num(f.t),l:Math.max(l,w),w:Math.min(l,w),g:f.g&&grainy(f.m)?1:0,q:f.q,loc:f.loc,photos:f.photos,note:(f.note||'').trim()};
+ save(){const f=S.form;if(f.left&&S.used?.note&&!f.asked)return go('a_note');const l=num(f.l),w=num(f.w),p={id:f.id||Math.max(0,...S.stock.map(s=>s.id))+1,m:f.m,t:num(f.t),l:Math.max(l,w),w:Math.min(l,w),g:f.g&&grainy(f.m)?1:0,q:f.q,loc:f.loc,photos:f.photos,note:(f.note||'').trim(),...f.id?{...f.on&&{on:f.on},ed:Date.now()}:{on:Date.now()}};
   if(f.left&&S.used?.s)p.s=[p.note]; // what is left of a sample is a sample too
   mark(f.id?'Changes saved.':`Saved: ${name(p)}, ${dims(p)}, ${p.loc}.`);learn(p,f.own===p.t);if(!S.locs.includes(p.loc))S.locs.push(p.loc); // removed or renamed back meanwhile
  
@@ -793,7 +939,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');
  if(b.id==='undoit'&&Date.now()-pulled<400)return;
  const n=document.activeElement;if(n?.dataset.re&&b.dataset.a!=='del'){S.err='';n.blur();if(S.err)return} // finish a rename before leaving
  A[b.dataset.a](b.dataset)});
-document.addEventListener('input',e=>{const p=e.target.dataset.in;if(!p)return;const[o,k]=get(p);o[k]=e.target.value;syncTape();save()});
+document.addEventListener('input',e=>{const p=e.target.dataset.in;if(!p)return;const[o,k]=get(p);o[k]=e.target.value;if(p==='piece.note')o.ed=Date.now();syncTape();save()});
 document.addEventListener('scroll',e=>{const t=e.target;if(t.id!=='tape'||Math.abs(t.scrollLeft-t.at)<1)return;t.at=-9;
  const[o,k]=get(t.dataset.k),v=String(Math.max(1,Math.round(t.scrollLeft/CM)));if(o[k]===v)return;o[k]=v;$('n-'+t.dataset.k).value=v;live();
  document.querySelectorAll('[data-a=put]').forEach(b=>b.className=b.dataset.v===v?'on':'');save()},true);
@@ -813,7 +959,7 @@ function table(){const q=v=>{let t=String(v??'').replace(/\s+/g,' ').trim();if(/
 async function restore(file){if(!file)return;let d;
  try{const o=JSON.parse(await file.text()),str=x=>String(x).slice(0,80);if(o.app!=='sheet-stock'||!Array.isArray(o.stock))throw 0;
   const pics=Object.fromEntries(Object.entries(o.pics||{}).filter(([k,v])=>/^p\d+$/.test(k)&&/^data:image\//.test(v)));
-  d={at:str(o.at||''),pics,stock:o.stock.map((p,i)=>({id:i+1,m:str(p.m),t:num(p.t),l:num(p.l),w:num(p.w),g:p.g?1:0,q:Math.max(1,Math.round(num(p.q))),loc:str(p.loc),note:String(p.note||'').slice(0,300),photos:(p.photos||[]).filter(k=>pics[k]),...Array.isArray(p.s)&&{s:[String(p.s[0]||'').slice(0,300)]}})).filter(p=>p.l&&p.w&&p.t),
+  d={at:str(o.at||''),pics,stock:o.stock.map((p,i)=>({id:i+1,m:str(p.m),t:num(p.t),l:num(p.l),w:num(p.w),g:p.g?1:0,q:Math.max(1,Math.round(num(p.q))),loc:str(p.loc),note:String(p.note||'').slice(0,300),...num(p.on)>0&&{on:num(p.on)},...num(p.ed)>0&&{ed:num(p.ed)},photos:(p.photos||[]).filter(k=>pics[k]),...Array.isArray(p.s)&&{s:[String(p.s[0]||'').slice(0,300)]}})).filter(p=>p.l&&p.w&&p.t),
    mats:o.mats.map(m=>({n:str(m.n),t:up(m.t.map(num)),odd:(m.odd||[]).map(num),full:m.full.map(f=>[num(f[0]),num(f[1])])})),locs:uniq(o.locs.map(str)),lastLoc:str(o.lastLoc||'')};if(!d.locs.length)throw 0
  }catch{return say('This file is not a backup of this app.')}
  S.load=d;go('load')}
@@ -874,6 +1020,6 @@ start();
 </script><script>if('serviceWorker'in navigator){const w=navigator.serviceWorker;let due=0;
 // a new version starts by itself: looked for whenever the app comes back into view, and never while someone is typing or looking at a photo full screen
 const swap=()=>{if(due&&!document.activeElement?.matches('input,textarea')&&!document.querySelector('dialog[open]'))location.reload()};
-w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-33b9258c'){due=1;swap()}});
+w.addEventListener('controllerchange',async()=>{const all=(await caches.keys()).filter(n=>n.startsWith('sheet-stock-'));if(all.length&&all.at(-1)!=='sheet-stock-a0e7b01d'){due=1;swap()}});
 w.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden){swap();r.update().catch(()=>{})}}))}
 navigator.storage?.persist?.()</script></body></html>
