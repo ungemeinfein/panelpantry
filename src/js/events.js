@@ -1,0 +1,62 @@
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-a]');
+  if (sortMenuOpen && !e.target.closest('.menu,#sort,#head')) {
+    sortMenuOpen = 0;
+    return render();
+  } // a tap anywhere else only closes the sort menu
+  if (!b) return;
+  // a tap on a photo that only peeks in brings it into view instead of opening the piece
+  const w = e.target.closest('.swipe'),
+    i = w ? [...w.children].findIndex((c) => c.contains(e.target)) : -1;
+  if (
+    i >= 0 &&
+    i !== currentSlide(w) &&
+    e.detail &&
+    ((q) => q.left < w.getBoundingClientRect().left - 8 || q.right > w.getBoundingClientRect().right + 8)(
+      w.children[i].getBoundingClientRect(),
+    )
+  ) {
+    w.scrollTo({ left: w.children[i].offsetLeft - w.children[0].offsetLeft });
+    return;
+  }
+  if (b.dataset.a === 'look' && Date.now() - lastTurnAt < 400) return; // the end of a drag is not a tap
+  if (b.id === 'undoit' && Date.now() - undoPulledAt < 400) return;
+  const n = document.activeElement;
+  if (n?.dataset.re && b.dataset.a !== 'del') {
+    state.err = '';
+    n.blur();
+    if (state.err) return;
+  } // finish a rename before leaving
+  actions[b.dataset.a](b.dataset);
+});
+document.addEventListener('input', (e) => {
+  const p = e.target.dataset.in;
+  if (!p) return;
+  const [o, k] = fieldAt(p);
+  o[k] = e.target.value;
+  if (p === 'piece.note') o.ed = Date.now();
+  syncTape();
+  save();
+});
+document.addEventListener('keydown', (e) => {
+  const d = e.target.dataset;
+  if (e.key === 'Escape') document.body.classList.remove('shownotes');
+  if (e.key === 'Enter' && d?.go) {
+    e.preventDefault();
+    actions[d.go]();
+  } else if (e.key === 'Enter' && d?.re) e.target.blur();
+});
+document.addEventListener('change', (e) => {
+  if (e.target.dataset.re) return actions.rename(e.target.dataset.re, e.target.dataset.v, e.target.value);
+  if (/\.q$/.test(e.target.dataset.in)) {
+    const [o, k] = fieldAt(e.target.dataset.in);
+    if (o) {
+      e.target.value = o[k] = pieceCount(o[k]);
+      $('less').disabled = o[k] < 2;
+      save();
+    }
+    return;
+  }
+  if (e.target.id === 'restore') return readBackup(e.target.files[0]);
+  if (e.target.type === 'file') addPhotos([...e.target.files]);
+});

@@ -1,0 +1,64 @@
+// Starting presets: thicknesses (mm) and full sheets (cm) from the Holz Possling online price list.
+// They are copied into the saved state, where the user adds, renames and removes them.
+const startMaterials = () => [
+  { n: 'MDF', t: [3, 4, 5, 6, 8, 10, 12, 16, 19, 22, 25], full: [[280, 207]] },
+  {
+    n: 'Birch ply',
+    t: [4, 6.5, 9, 12, 15, 18, 21, 24, 27, 30],
+    full: [
+      [250, 125],
+      [300, 150],
+    ],
+  },
+  { n: 'Chipboard', t: [8, 10, 13, 16, 19, 22, 25], full: [[280, 207]] },
+  { n: 'White chipboard', t: [12, 16, 19, 22, 25], full: [[280, 207]] },
+  { n: 'OSB', t: [12, 15, 18, 22], full: [[250, 125]] },
+  { n: 'Spruce 3-ply', t: [19, 22, 27], full: [[500, 205]] },
+  { n: 'Oak panel', t: [19, 26, 27, 38], full: [] },
+];
+const startLocations = () => ['Rack 1', 'Rack 2', 'Storage across town'];
+const sampleRows = () =>
+  [
+    ['MDF', 6, 207, 140, 1, 'Rack 2'],
+    ['MDF', 6, 280, 207, 2, 'Rack 1'],
+    ['MDF', 6, 199, 102, 1, 'Rack 1'],
+    ['MDF', 6, 120, 60, 3, 'Rack 2'],
+    ['MDF', 12, 140, 100, 1, 'Rack 2'],
+    ['MDF', 19, 280, 207, 1, 'Rack 1'],
+    ['MDF', 19, 90, 45, 2, 'Storage across town'],
+    ['Birch ply', 18, 250, 125, 1, 'Rack 1'],
+    ['Birch ply', 18, 125, 80, 1, 'Rack 2'],
+    ['Birch ply', 12, 160, 125, 1, 'Rack 2'],
+    ['Birch ply', 6.5, 125, 60, 2, 'Storage across town'],
+    ['White chipboard', 19, 280, 60, 2, 'Rack 1'],
+    ['Spruce 3-ply', 19, 180, 125, 1, 'Rack 2'],
+    ['Oak panel', 27, 110, 62, 1, 'Storage across town'],
+  ].map((a, i) => ({ id: i + 1, m: a[0], t: a[1], l: a[2], w: a[3], q: a[4], loc: a[5], photo: '' }));
+const addLookalike = (S) => {
+  const a = S.stock.find((p) => p.id === 1);
+  if (a) {
+    a.note ??= 'One corner is missing';
+  }
+  S.stock.push({
+    id: Math.max(0, ...S.stock.map((p) => p.id)) + 1,
+    m: 'MDF',
+    t: 6,
+    l: 210,
+    w: 132,
+    q: 1,
+    loc: 'Rack 2',
+    photo: '',
+  });
+  S.r2 = 1;
+  return S;
+};
+// Sample pieces carry s, with the note they came with. Once someone edits one or changes its note, it counts as their own.
+const samplePieces = () => {
+  const a = addLookalike({ stock: sampleRows() }).stock;
+  for (const p of a) {
+    p.s = [p.note || ''];
+    if (HOSTED) p.loc = p.loc.startsWith('Rack') ? 'Workshop' : 'Storage shed';
+  }
+  return a;
+};
+const isSample = (p) => !!p.s && p.s[0] === (p.note || '');

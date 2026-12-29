@@ -1,0 +1,78 @@
+// The stock as a table. Semicolons, decimal commas and the mark at the start are what a German Excel expects.
+// Text that starts like a formula gets an apostrophe, so it stays text.
+function stockCsv() {
+  const q = (v) => {
+      let t = String(v ?? '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (/^[=+\-@]/.test(t)) t = "'" + t;
+      return /[;"]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    },
+    n = (x) => String(x).replace('.', ',');
+  return (
+    '\ufeff' +
+    [
+      ['Material', 'Thickness (mm)', 'Length (cm)', 'Width (cm)', 'Quantity', 'Location', 'Grain along (cm)', 'Note'],
+      ...state.stock.map((p) => [
+        q(p.m),
+        n(p.t),
+        n(p.l),
+        n(p.w),
+        p.q,
+        q(p.loc),
+        showsGrain(p.m) ? n(grainLength(p)) : '',
+        q(p.note),
+      ]),
+    ]
+      .map((r) => r.join(';'))
+      .join('\r\n') +
+    '\r\n'
+  );
+}
+// a backup is somebody's file: keep only what the app knows, with the right types
+async function readBackup(file) {
+  if (!file) return;
+  let d;
+  try {
+    const o = JSON.parse(await file.text()),
+      str = (x) => String(x).slice(0, 80);
+    if (o.app !== 'sheet-stock' || !Array.isArray(o.stock)) throw 0;
+    const pics = Object.fromEntries(
+      Object.entries(o.pics || {}).filter(([k, v]) => /^p\d+$/.test(k) && /^data:image\//.test(v)),
+    );
+    d = {
+      at: str(o.at || ''),
+      pics,
+      stock: o.stock
+        .map((p, i) => ({
+          id: i + 1,
+          m: str(p.m),
+          t: toNumber(p.t),
+          l: toNumber(p.l),
+          w: toNumber(p.w),
+          g: p.g ? 1 : 0,
+          q: Math.max(1, Math.round(toNumber(p.q))),
+          loc: str(p.loc),
+          note: String(p.note || '').slice(0, 300),
+          ...(toNumber(p.on) > 0 && { on: toNumber(p.on) }),
+          ...(toNumber(p.ed) > 0 && { ed: toNumber(p.ed) }),
+          photos: (p.photos || []).filter((k) => pics[k]),
+          ...(Array.isArray(p.s) && { s: [String(p.s[0] || '').slice(0, 300)] }),
+        }))
+        .filter((p) => p.l && p.w && p.t),
+      mats: o.mats.map((m) => ({
+        n: str(m.n),
+        t: sortedUnique(m.t.map(toNumber)),
+        odd: (m.odd || []).map(toNumber),
+        full: m.full.map((f) => [toNumber(f[0]), toNumber(f[1])]),
+      })),
+      locs: unique(o.locs.map(str)),
+      lastLoc: str(o.lastLoc || ''),
+    };
+    if (!d.locs.length) throw 0;
+  } catch {
+    return showError('This file is not a backup of this app.');
+  }
+  state.load = d;
+  go('load');
+}

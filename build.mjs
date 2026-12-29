@@ -1,0 +1,89 @@
+// Puts src/ together into the one page that is served: index.html, plus sw.js for offline use.
+//
+//   node build.mjs                                    writes index.html and sw.js next to this file
+//   node build.mjs --overlay <folder> --out <folder>  builds another edition: files in the overlay
+//                                                     (same paths as in src/) take the place of ours
+//
+// No dependencies. The scripts share one scope and run in the order below.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = dirname(fileURLToPath(import.meta.url));
+
+// prettier-ignore
+export const SCRIPTS = [
+  // no screen involved
+  'platform', 'helpers', 'presets', 'state', 'stock', 'cutting', 'sentence',
+  // pieces of screen
+  'icons', 'textures', 'drawing', 'look', 'parts', 'ruler', 'haptics', 'speech', 'results', 'screens',
+  // what happens on a tap
+  'keyboard', 'render', 'undo', 'actions', 'events', 'backup', 'photos', 'gallery', 'menu', 'swipe',
+  // last, as start.js sets everything going
+  'start', 'update',
+];
+
+const hash = (text, how, as) => createHash(how).update(text).digest(as);
+
+export function build({ overlay, out = root } = {}) {
+  const read = (path) => {
+    const own = overlay && join(overlay, path);
+    return readFileSync(own && existsSync(own) ? own : join(root, 'src', path), 'utf8');
+  };
+  const forgotten = readdirSync(join(root, 'src/js')).filter((f) => !SCRIPTS.includes(f.replace(/\.js$/, '')));
+  if (forgotten.length) throw new Error(`Not in the list of scripts: ${forgotten}`);
+
+  const code = SCRIPTS.map((name) => `/* ==== ${name}.js ==== */\n${read(`js/${name}.js`)}`).join('\n');
+  let script = `(() => {\n'use strict';\n${code}})();\n`;
+  const styles = read('styles.css') + (overlay && existsSync(join(overlay, 'extra.css')) ? read('extra.css') : '');
+  const extra = overlay && existsSync(join(overlay, 'extra.html')) ? read('extra.html') : '';
+  const page = read('index.html');
+  const worker = read('sw.js');
+
+  // the version covers everything that is saved for offline use, icons included
+  const saved = readdirSync(root)
+    .filter((f) => /\.(png|webmanifest)$/.test(f))
+    .sort();
+  const version = hash(
+    [page, styles, extra, script, worker, ...saved.map((f) => hash(readFileSync(join(root, f)), 'sha1', 'hex'))].join(
+      '\n',
+    ),
+    'sha1',
+    'hex',
+  ).slice(0, 8);
+  script = script.replaceAll('__VERSION__', version);
+
+  // only this very script may run, and the page may talk to nothing but its own address
+  const csp = [
+    "default-src 'none'",
+    `script-src 'sha256-${hash(script, 'sha256', 'base64')}'`,
+    "style-src 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "connect-src 'self'",
+    "manifest-src 'self'",
+    "worker-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ');
+
+  const parts = {
+    csp: `<meta http-equiv="Content-Security-Policy" content="${csp}" />`,
+    styles: `<style>\n${styles}</style>`,
+    extra,
+    script: `<script>${script}</script>`,
+  };
+  const html = page.replace(/<!-- (csp|styles|extra|script) -->/g, (_, name) => parts[name]);
+
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, 'index.html'), html);
+  writeFileSync(join(out, 'sw.js'), worker.replaceAll('__VERSION__', version));
+  return { version, size: html.length };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const arg = (name) =>
+    process.argv.includes(name) ? resolve(process.argv[process.argv.indexOf(name) + 1]) : undefined;
+  const { version, size } = build({ overlay: arg('--overlay'), out: arg('--out') });
+  console.log(`Built version ${version}, ${Math.round(size / 1024)} KB`);
+}

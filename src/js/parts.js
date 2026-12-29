@@ -1,0 +1,133 @@
+const actionButton = (a, v, text, c = '') =>
+  `<button id="b-${a}-${esc(v)}" class="${c}"${c === 'on' ? ' aria-pressed="true"' : ''} data-a="${a}" data-v="${esc(v)}">${text}</button>`;
+// one fact per icon: size as the title, then material, place and how many (only when there is more than one)
+const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
+const amountHtml = (p) => (p.q > 1 ? `<span class="amount" aria-label="${p.q} of these">${p.q}×</span>` : '');
+const remarkHtml = (p) =>
+  p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
+const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> cm</span>`;
+// the size leads, material or thickness follows, everything else is quieter
+// sorting the stock: label, usual direction (1 up, -1 down), its two names, and what is compared
+const SORTS = {
+  m: ['Material', 1, 'A to Z', 'Z to A', (p) => p.m],
+  loc: ['Location', 1, 'A to Z', 'Z to A', (p) => p.loc],
+  t: ['Thickness', -1, 'Thickest first', 'Thinnest first', (p) => p.t],
+  l: ['Length', -1, 'Longest first', 'Shortest first', (p) => Math.max(p.l, p.w)],
+  id: ['Recently added', -1, 'Newest first', 'Oldest first', (p) => p.id],
+};
+let sortMenuOpen = 0;
+const sortArrow = () => icon(SORTS[state.by][1] * (state.rev ? -1 : 1) > 0 ? 'up' : 'down');
+const factsHtml = (p, mat, loc, n) =>
+  `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || (n && p.q > 1) ? `<span class="facts">${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${remarkHtml(p)}`;
+const stockRow = (p, n, note, head) =>
+  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"><span>${factsHtml(p, head === 'size' ? (state.by === 'm' ? p.t + ' mm' : pieceName(p).replace(/ mm$/, '\u00a0mm')) : '', !(head === 'size' && state.by === 'loc'))}${note ? `<span class="tag">${note}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
+// "Added 3 months ago, edited last week", only where the date is known
+const timeAgo = (t) => {
+  const a = new Date(t),
+    b = new Date(),
+    d = Math.round(
+      (new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) /
+        864e5,
+    ),
+    m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0);
+  return d < 1
+    ? 'today'
+    : d < 2
+      ? 'yesterday'
+      : d < 7
+        ? d + ' days ago'
+        : d < 14
+          ? 'last week'
+          : m < 1 || d < 45
+            ? Math.floor(d / 7) + ' weeks ago'
+            : m < 12
+              ? m < 2
+                ? 'last month'
+                : m + ' months ago'
+              : m < 24
+                ? 'over a year ago'
+                : Math.floor(m / 12) + ' years ago';
+};
+const sinceHtml = (p) => {
+  const a = p.on ? timeAgo(p.on) : '',
+    e = p.ed ? timeAgo(p.ed) : '',
+    t = [a && 'added ' + a, e && e !== a && 'edited ' + e].filter(Boolean).join(', ');
+  return t ? `<p class="since">${t[0].toUpperCase() + t.slice(1)}</p>` : '';
+};
+const similarHtml = (p) => {
+  const a = similarPieces(p);
+  return a.length
+    ? `<section class="alike"><h2>Similar pieces</h2><ul class="rows">${a.map((x) => `<li><button class="piece" id="p-${x.id}" data-a="open" data-v="${x.id}"><span>${factsHtml(x, pieceName(x).replace(/ mm$/, '\u00a0mm'), 1)}</span><span class="pic">${miniDrawing(x)}${amountHtml(x)}</span></button></li>`).join('')}</ul></section>`
+    : '';
+};
+// one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
+const resultCard = (p, n, count, tag, extra) => {
+  const a = photosOf(p),
+    k = a.length + 1;
+  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra ? `<span>${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}</div></li>`;
+};
+const textInput = (path, val, ph) =>
+  `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
+// what has been answered so far; [text, screen] is a pill that jumps back to that question
+const answerPills = (...a) => {
+  a = a.filter((x) => (Array.isArray(x) ? x[0] : x));
+  if (!a.length) return '';
+  const f = (x) =>
+    esc(x)
+      .replace(/ (×|cm|mm|pieces) ?/g, (m) => m.replace(/ /g, '\u00a0'))
+      .replace(/\u00a0$/, '');
+  return a.some(Array.isArray)
+    ? `<div class="chosen">${a.map(([t, v]) => `<button id="j-${v}" data-a="jump" data-v="${v}" aria-label="Change ${esc(t)}">${f(t)}</button>`).join('')}</div>`
+    : `<p class="sum">${a.map(f).join(' · ')}</p>`;
+};
+const searchPills = (k) => {
+  const f = state.find,
+    l = toNumber(f.l),
+    w = toNumber(f.w),
+    a = [
+      [materialsText(f), 'f_mat'],
+      [thicknessesText(f) || 'Any thickness', 'f_thick'],
+      [k > 2 && (l ? (w ? sizeText({ l, w }) : l + ' cm long') : 'Any size'), 'f_len'],
+      [k > 3 && f.q > 1 && f.q + ' pieces', 'f_qty'],
+    ].slice(0, k);
+  return answerPills(...(f.got ? a.map((x) => x[0]) : a));
+};
+const searchPillsLong = () => {
+  const f = state.find;
+  return answerPills(
+    [materialsText(f), 'f_mat'],
+    [thicknessesText(f) || 'Any thickness', 'f_thick'],
+    [toNumber(f.l) + ' cm long', 'f_len'],
+  );
+};
+const formPills = (k) => {
+  const f = state.form,
+    a = [
+      [f.m, 'a_mat'],
+      [mmText(f.t), 'a_thick'],
+      [sizeText({ l: toNumber(f.l), w: toNumber(f.w) }), 'a_size'],
+    ].slice(0, k);
+  return answerPills(...(f.left ? a.map((x) => x[0]) : a));
+};
+const mmText = (t) => (t ? toNumber(t) + ' mm' : '');
+const orList = (a, none = '') =>
+    a.length ? a.slice(0, -1).join(', ') + (a.length > 1 ? ' or ' : '') + a.at(-1) : none,
+  materialsText = (f) => orList(f.m, 'Any material'),
+  thicknessesText = (f) => (f.t.length ? orList(sortedUnique(f.t)) + ' mm' : '');
+// tap as many as will do; only the picked ones carry a check mark
+const tickButtons = (path, all, on, label, has = all) =>
+  `<div class="col2 ticks">${[...all]
+    .sort((a, b) => has.includes(b) - has.includes(a))
+    .map((x) =>
+      !has.includes(x) && !on.includes(x)
+        ? `<button disabled class="none">${label(x)}<small>none left</small></button>`
+        : `<button id="k-${esc(x)}" data-a="tick" data-k="${path}" data-v="${esc(x)}" class="${on.includes(x) ? 'on' : ''}" role="checkbox" aria-checked="${on.includes(x)}">${label(x)}${on.includes(x) ? icon('tick') : ''}</button>`,
+    )
+    .join('')}</div>`;
+const nextButton = (t = 'Next') => `<button class="main" id="next" data-a="next">${t}</button>`;
+// the drawing first, then the photos; a tap shows either full screen
+const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
+// how many: at least one, so an empty field counts as one. Tap the number to type it.
+const pieceCount = (v) => Math.min(200, Math.max(1, Math.round(toNumber(v))));
+const countInput = (path, q, go) =>
+  `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${pieceCount(q) < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="3" id="n-${path}" data-in="${path}" data-go="${go}" value="${pieceCount(q)}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more">+1</button></div>`;

@@ -1,0 +1,72 @@
+const UNDO_SCREENS = ['home', 'results', 'used', 'stock', 'presets', 'mat', 'piece'];
+function render() {
+  if (shownScreen !== state.v) {
+    sortMenuOpen = 0;
+    stopListening();
+    micMessage = noteOpen = '';
+    searchByKeyboard = 0;
+  }
+  const el = document.activeElement,
+    typed = $('phone').classList.contains('typing') && el?.matches(TEXT_FIELDS);
+  stopTyping();
+  const act = typed && !state.err ? '' : el?.id,
+    v = $('view'),
+    top = v.scrollTop;
+  if (screenIsStale()) {
+    state.v = 'home';
+    state.hist = [];
+  }
+  // a size screen opens on a sensible value, never on zero
+  const sz = {
+    s_long: ['sf', 'tmp', 100],
+    f_len: ['find', 'l', 100],
+    f_wid: ['find', 'w', 50],
+    a_len: ['form', 'l', 100],
+    a_wid: ['form', 'w', 50],
+  }[state.v];
+  if (sz && shownScreen !== state.v && !toNumber(state[sz[0]][sz[1]]))
+    state[sz[0]][sz[1]] = String(Math.min(sz[2], state[sz[0]].max || sz[2]));
+  const o = screens[state.v](),
+    again = shownScreen === state.v,
+    first = !shownScreen;
+  $('head').innerHTML = headerHtml(o.nobar);
+  v.className = state.v === 'home' ? 'home' : '';
+  $('phone').className = state.v === 'home' ? 'athome' : '';
+  v.innerHTML = (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
+  $('bar').innerHTML = o.b || '';
+  const u = $('undo');
+  u.hidden = !(state.undo && UNDO_SCREENS.includes(state.v));
+  u.innerHTML = u.hidden
+    ? ''
+    : `<p>${esc(state.undo.text)}</p><button id="undoit" data-a="undo">${state.undo.draft ? 'Carry on' : 'Undo'}</button>`;
+  u.className = '';
+  u.style.cssText = '';
+  startUndoTimer();
+  v.scrollTop = again && !state.err ? top : 0;
+  if (again && act && $(act)) $(act).focus({ preventScroll: true });
+  const fresh = shownScreen !== state.v;
+  shownScreen = state.v;
+  syncTape();
+  if (fresh) glideTape();
+  paintDrawings(fresh);
+  if (!save()) warnNoRoom();
+  syncHistory();
+  // a new screen starts at its heading, for screen readers and keyboards
+  if (fresh && !first) {
+    const h = v.querySelector('h1');
+    if (h) {
+      h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+    }
+  }
+}
+const go = (v, replace) => {
+  if (!replace && state.v !== v) state.hist.push(state.v);
+  state.v = v;
+  state.err = '';
+  render();
+};
+const showError = (t) => {
+  state.err = t;
+  render();
+};

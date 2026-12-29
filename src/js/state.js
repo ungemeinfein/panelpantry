@@ -1,0 +1,190 @@
+let state,
+  shownScreen = '',
+  recogniser = null,
+  micMessage = '';
+const freshState = () => ({
+  r2: 1,
+  r5: 1,
+  stock: samplePieces(),
+  mats: startMaterials(),
+  ...(HOSTED
+    ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
+    : { locs: startLocations(), lastLoc: 'Rack 2' }),
+  ...freshNavigation(),
+});
+// m and t hold every material and thickness that will do; empty means it doesn't matter
+const blankSearch = () => ({ m: [], t: [], l: '', w: '', q: 1, got: 0 });
+const freshNavigation = () => ({
+  r3: 1,
+  v: 'home',
+  hist: [],
+  find: blankSearch(),
+  cut: 0,
+  job: 0,
+  sf: { m: [], t: [], l: '', tmp: '', pick: [] },
+  by: 'm',
+  id: 0,
+  form: null,
+  used: null,
+  err: '',
+  mat: '',
+  add: {},
+  undo: null,
+});
+// Photos live in the browser's database, which has far more room; everything else is small and stays in localStorage.
+let photoDb = null,
+  savedPhotos = new Map();
+const openDb = () =>
+  new Promise((ok) => {
+    setTimeout(() => ok(null), 3000);
+    try {
+      const q = indexedDB.open(STORAGE_KEY, 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('pics');
+      q.onsuccess = () => ok(q.result);
+      q.onerror = () => ok(null);
+    } catch {
+      ok(null);
+    }
+  });
+const readPics = () =>
+  new Promise((ok) => {
+    const out = {},
+      q = photoDb.transaction('pics').objectStore('pics').openCursor();
+    q.onsuccess = () => {
+      const c = q.result;
+      if (!c) return ok(out);
+      out[c.key] = c.value;
+      c.continue();
+    };
+    q.onerror = () => ok(null);
+  });
+// writes what changed; false when the phone has no room
+const savePhotos = () =>
+  new Promise((ok) => {
+    if (!photoDb) return ok(true);
+    const now = state.pics,
+      add = Object.keys(now).filter((k) => savedPhotos.get(k) !== now[k]),
+      gone = [...savedPhotos.keys()].filter((k) => !(k in now));
+    if (!add.length && !gone.length) return ok(true);
+    try {
+      const t = photoDb.transaction('pics', 'readwrite'),
+        o = t.objectStore('pics');
+      add.forEach((k) => o.put(now[k], k));
+      gone.forEach((k) => o.delete(k));
+      t.oncomplete = () => {
+        add.forEach((k) => savedPhotos.set(k, now[k]));
+        gone.forEach((k) => savedPhotos.delete(k));
+        ok(true);
+      };
+      t.onabort = () => ok(false);
+    } catch {
+      ok(false);
+    }
+  });
+const save = () => {
+  savePhotos().then((ok) => ok || warnNoRoom());
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(photoDb ? { ...state, pics: undefined } : state));
+    return 1;
+  } catch {
+    return 0;
+  }
+};
+const warnNoRoom = () => {
+  if (!$('noroom'))
+    $('view').insertAdjacentHTML(
+      'afterbegin',
+      '<p class="err" id="noroom" role="alert">This phone has no room left, so the last change is not saved. Remove some photos.</p>',
+    );
+};
+// photos are kept once in S.pics; pieces hold their ids, so undo copies stay small
+const MAXPICS = 6,
+  addPic = (d) => {
+    const old = Object.keys(state.pics).find((k) => state.pics[k] === d);
+    if (old) return old;
+    const id = 'p' + (state.picNo = (state.picNo || 0) + 1);
+    state.pics[id] = d;
+    return id;
+  };
+const photosOf = (p) => (p.photos || []).map((i) => state.pics[i]).filter(Boolean);
+// pieces saved by earlier versions had one photo each
+function migratePhotos() {
+  state.pics ??= {};
+  const fix = (p) => {
+    if (p && 'photo' in p) {
+      p.photos = p.photo ? [addPic(p.photo)] : [];
+      delete p.photo;
+    }
+  };
+  state.stock.forEach(fix);
+  fix(state.form);
+  fix(state.used);
+  if (state.undo) {
+    const d = JSON.parse(state.undo.data);
+    d[0].forEach(fix);
+    state.undo.data = JSON.stringify(d);
+  }
+}
+// They also take the place of the grey drawings that earlier versions used. Photos someone took themselves stay.
+function addDemoPhotos() {
+  if (HOSTED || state.r4) return;
+  state.r4 = 1;
+  const old = Object.keys(state.pics).filter((k) => state.pics[k].startsWith('data:image/svg')),
+    tidy = (p) => {
+      if (p?.photos) p.photos = p.photos.filter((k) => !old.includes(k));
+    };
+  state.stock.forEach(tidy);
+  tidy(state.form);
+  tidy(state.used);
+  old.forEach((k) => delete state.pics[k]);
+  for (const p of state.stock)
+    if (
+      DEMO_PHOTOS[p.id] &&
+      !p.photos.length &&
+      (p.id === 15
+        ? p.l === 210
+        : sampleRows().some((q) => q.id === p.id && q.m === p.m && q.t === p.t && q.l === p.l && q.w === p.w))
+    )
+      p.photos = DEMO_PHOTOS[p.id].map(addPic);
+}
+function addSamples() {
+  const last = Math.max(0, ...state.stock.map((p) => p.id)),
+    new_ = { locs: [], mats: [] };
+  for (const p of samplePieces()) {
+    p.photos = (DEMO_PHOTOS[p.id] || []).map(addPic);
+    delete p.photo;
+    p.id += last;
+    if (!state.locs.includes(p.loc)) {
+      state.locs.push(p.loc);
+      new_.locs.push(p.loc);
+    }
+    if (!materialByName(p.m)) new_.mats.push(p.m);
+    learnPresets(p);
+    state.stock.push(p);
+  }
+  state.smp = new_;
+}
+// Once per phone. Hosted copies from the first hour started empty: they get the samples next to whatever is there, unless someone already loaded or removed them.
+// Elsewhere the samples were there, but not marked yet.
+function markSamplesOnce() {
+  if (state.r5) return;
+  state.r5 = 1;
+  if (HOSTED) {
+    if (!('smp' in state) && !state.stock.some(isSample)) addSamples();
+    return;
+  }
+  const a = samplePieces();
+  for (const p of state.stock)
+    if (
+      a.some(
+        (q) =>
+          q.id === p.id &&
+          q.m === p.m &&
+          q.t === p.t &&
+          q.l === p.l &&
+          q.w === p.w &&
+          (q.note || '') === (p.note || ''),
+      )
+    )
+      p.s = [p.note || ''];
+}

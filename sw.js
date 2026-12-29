@@ -1,10 +1,61 @@
+// Written by build.mjs from src/sw.js.
 // Network first, so a new upload shows at once; the saved copy is used when there is no connection.
-const C='sheet-stock-45a3b161',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','favicon-32.png','apple-touch-icon.png'];
-addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>skipWaiting())));
-addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('sheet-stock-')&&n!==C).map(n=>caches.delete(n)))).then(()=>clients.claim())));
 // Other apps on the same address keep their own caches: only names starting with sheet-stock- are ever touched.
-// On a weak signal the saved copy answers after 2.5 seconds; the new one is stored for next time.
-addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
- const saved=()=>caches.open(C).then(c=>c.match(e.request,{ignoreSearch:true}).then(r=>r||(e.request.mode==='navigate'?c.match('./'):null)));
- const net=fetch(e.request.mode==='navigate'?new Request(e.request.url,{cache:'no-cache'}):e.request).then(r=>{if(r.ok){const k=r.clone();caches.open(C).then(c=>c.put(e.request,k))}return r});e.waitUntil(net.catch(()=>{}));
- e.respondWith(Promise.race([net,new Promise(ok=>setTimeout(ok,2500))]).catch(()=>null).then(r=>r||saved().then(c=>c||net)))});
+const CACHE = 'sheet-stock-ec3917da';
+const FILES = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'icon-192.png',
+  'icon-512.png',
+  'favicon-32.png',
+  'apple-touch-icon.png',
+];
+const PATIENCE = 2500; // ms to wait on a weak signal before the saved copy answers
+
+addEventListener('install', (e) =>
+  e.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(FILES.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => skipWaiting()),
+  ),
+);
+
+addEventListener('activate', (e) =>
+  e.waitUntil(
+    caches
+      .keys()
+      .then((names) =>
+        Promise.all(names.filter((n) => n.startsWith('sheet-stock-') && n !== CACHE).map((n) => caches.delete(n))),
+      )
+      .then(() => clients.claim()),
+  ),
+);
+
+addEventListener('fetch', (e) => {
+  const { request } = e;
+  if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  const page = request.mode === 'navigate';
+  const saved = async () => {
+    const cache = await caches.open(CACHE);
+    return (await cache.match(request, { ignoreSearch: true })) || (page ? cache.match('./') : null);
+  };
+  const net = fetch(page ? new Request(request.url, { cache: 'no-cache' }) : request);
+  // whatever arrives is stored for next time, even when the saved copy has already answered
+  e.waitUntil(
+    net
+      .then(async (r) => {
+        if (!r.ok) return;
+        const copy = r.clone();
+        await (await caches.open(CACHE)).put(request, copy);
+      })
+      .catch(() => {}),
+  );
+  const late = new Promise((ok) => setTimeout(ok, PATIENCE));
+  e.respondWith(
+    Promise.race([net, late])
+      .catch(() => null)
+      .then((r) => r || saved().then((c) => c || net)),
+  );
+});

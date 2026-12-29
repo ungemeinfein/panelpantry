@@ -1,0 +1,774 @@
+// after answering: on to the next question, or back to the check screen when fixing one answer
+// Fixing one answer: fix remembers the screen it started from, and on() returns there once the answer is given.
+const answerGiven = (o, v) => {
+  let x = o.fix;
+  if (!x) return go(v);
+  if (!x.v) x = { v: 'a_done', hist: state.hist.slice(0, state.hist.lastIndexOf('a_done')) };
+  o.fix = 0;
+  state.hist = x.hist;
+  if (x.v === state.v) {
+    shownScreen = state.v;
+    go(v);
+  } else go(x.v, 1);
+};
+const formAnswered = (v) => answerGiven(state.form, v),
+  searchAnswered = () => {
+    const f = state.find,
+      x = f.fix;
+    if (x) {
+      f.fix = 0;
+      state.hist = x.hist;
+      if (x.v !== 'results') state.hist.push(x.v);
+      go('results', 1);
+    } else go('results');
+  };
+const fieldAt = (k) => {
+  const [o, p] = k.split('.');
+  return [o === 'piece' ? pieceById(state.id) : state[o], p];
+};
+// a misheard word, put right once with a pill, is known the next time; the newest thirty are kept
+const learnMishearing = () => {
+  const f = state.find,
+    x = f.odd,
+    v = f[x?.k];
+  if (!x || !v?.length) return;
+  if ((x.k === 'm' && v.length === 1) || x.k === 't') {
+    state.words = Object.fromEntries(
+      [...Object.entries(state.words || {}).filter((e) => e[0] !== x.w), [x.w, x.k === 'm' ? v[0] : 'mm']].slice(-30),
+    );
+  }
+  f.odd = null;
+};
+const roundSize = (o, k) => {
+  o[k] = String(Math.round(toNumber(o[k])) || '');
+}; // typed sizes are rounded to the centimetre
+const actions = {
+  start(d) {
+    state.undo = null;
+    const used = new Set(state.stock.flatMap((p) => p.photos));
+    for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
+    state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
+    state.job = 0;
+    state.find.got = 0;
+    state.hist = [];
+    state.v = 'home';
+    state.flow = d.v;
+    if (d.v === 'find') {
+      state.find = blankSearch();
+      go('f_mat');
+    } else if (d.v === 'add') {
+      state.form = { id: 0, m: '', t: 0, l: '', w: '', q: 1, loc: '', photos: [] };
+      go('a_mat');
+    } else go('stock');
+  },
+  home() {
+    const f = state.form;
+    if (f && f.m && !(f.id && JSON.stringify(f) === JSON.stringify(pieceById(f.id))))
+      state.undo = {
+        text: 'Not saved.',
+        draft: { form: f, used: state.used, job: state.job, hist: state.hist, v: state.v, flow: state.flow },
+      };
+    const list = f?.list;
+    state.hist = list ? ['home'] : [];
+    state.job = 0;
+    state.form = state.used = null;
+    go(list ? 'stock' : 'home', 1);
+  },
+  back() {
+    if (sortMenuOpen) {
+      sortMenuOpen = 0;
+      return render();
+    }
+    const f = state.form;
+    for (const o of [f, state.find])
+      if (
+        o?.fix &&
+        o.old &&
+        state.hist.at(-1) === (o.fix.v || 'a_done') &&
+        state.hist.length === (o.fix.hist?.length ?? -2) + 1
+      ) {
+        Object.assign(o, JSON.parse(o.old));
+        o.fix = 0;
+      }
+    const was = state.v;
+    state.v = state.hist.pop() || 'home';
+    if (was === 'piece' && state.v === 'piece') {
+      const x = state.trail?.pop();
+      if (x) {
+        [state.id, state.cut] = x;
+        shownScreen = 'next';
+      }
+    }
+    state.err = '';
+    if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
+    render();
+  },
+  go(d) {
+    state.add = {};
+    go(d.v);
+  },
+  notes() {
+    document.body.classList.toggle('shownotes');
+  },
+  tick(d) {
+    const [o, k] = fieldAt(d.k),
+      v = state.v.endsWith('_thick') ? +d.v : d.v;
+    o[k] = o[k].includes(v) ? o[k].filter((x) => x !== v) : [...o[k], v];
+    render();
+  },
+  anywidth() {
+    state.find.w = '';
+    state.find.q = 1;
+    searchAnswered();
+  },
+  anysize() {
+    state.find.l = state.find.w = '';
+    state.find.q = 1;
+    searchAnswered();
+  },
+  spick(d) {
+    state.sf.pick = [...state.sf[d.v]];
+    go(d.v === 'm' ? 's_mat' : 's_thick');
+  },
+  slen() {
+    state.sf.tmp = state.sf.l;
+    go('s_long');
+  },
+  sany() {
+    state.sf.l = '';
+    actions.back();
+  },
+  sall() {
+    state.sf = freshNavigation().sf;
+    render();
+  },
+  open(d) {
+    if (state.v === 'piece') {
+      (state.trail ??= []).push([state.id, state.cut]);
+      state.hist.push('piece');
+      shownScreen = 'next';
+    } else state.trail = [];
+    state.id = +d.v;
+    state.cut = +d.n || 0;
+    go('piece');
+  },
+  // several pieces are one job: after each sheet, go back to what is still needed
+  // added straight from the list: back to the list, at the new piece
+  addhere() {
+    state.undo = null;
+    state.form = { id: 0, m: '', t: 0, l: '', w: '', q: 1, loc: '', photos: [], list: 1 };
+    go('a_mat');
+  },
+  finish() {
+    if (state.used?.list) {
+      const t = state.used.top;
+      state.form = state.used = null;
+      state.job = 0;
+      state.hist = ['home'];
+      go('stock', 1);
+      $('view').scrollTop = t;
+      return;
+    }
+    if (state.form?.list) {
+      const n = state.form.id || state.stock.at(-1).id;
+      if (!state.form.id) state.sf = freshNavigation().sf;
+      state.form = state.used = null;
+      state.job = 0;
+      state.hist = ['home'];
+      go('stock', 1);
+      $('p-' + n)?.scrollIntoView({ block: 'center' });
+      return;
+    }
+    if (state.job && state.find.got < state.find.q) {
+      state.form = state.used = null;
+      state.hist = ['home'];
+      go('results', 1);
+    } else {
+      state.job = 0;
+      state.form = null;
+      actions.home();
+    }
+  },
+  // the menu slides up from the bottom, over whatever is open
+  opts() {
+    if (sortMenuOpen) {
+      sortMenuOpen = 0;
+      render();
+    }
+    const d = $('sheet'),
+      n = state.stock.filter(isSample).reduce((a, p) => a + p.q, 0),
+      it = (v, i, t, small) =>
+        `<li><button data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
+      soon = (i, t) =>
+        `<li><button disabled class="soon">${icon(i)}<span>${t}<small>Coming soon</small></span></button></li>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('looks', 'look', 'Colour scheme')}${it('files', 'down', 'Backup and export')}${n ? it('nosamples', 'stock', 'Remove sample stock', n === 1 ? '1 piece' : n + ' pieces') : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stock check')}${soon('people', 'Share with your workshop')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    const f = $('phone').getBoundingClientRect();
+    d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
+    d.showModal();
+    if (HOSTED) history.pushState({ d: (history.state?.d || 0) + 1, full: 1 }, '');
+  },
+  shutsheet() {
+    const d = $('sheet');
+    if (!d.open || d.style.transform) return;
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return d.close();
+    d.className = 'out';
+    d.style.transform = 'translateY(100%)';
+    setTimeout(() => d.close(), 180);
+  },
+  // the step that opening the sheet added to the phone's history is used up by the next screen, or taken back by trail()
+  looks() {
+    const d = $('sheet'),
+      now = document.documentElement.dataset.look || '';
+    d.innerHTML = `<div><h2 class="vh">Colour scheme</h2><ul class="looks">${LOOKS.map(([k, t, c]) => `<li><button data-a="setlook" data-v="${k}" id="l-${k || 'charcoal'}" aria-pressed="${k === now}"><i style="background:${c}"></i><span>${t}</span>${k === now ? icon('tick') : ''}</button></li>`).join('')}</ul><button class="vh" data-a="shutsheet">Close</button></div>`;
+    $('l-' + (now || 'charcoal')).focus({ preventScroll: true });
+  },
+  pickopt(d) {
+    if (d.v === 'looks') return actions.looks();
+    if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
+    $('sheet').close();
+    screens[d.v] ? go(d.v) : actions[d.v]();
+  },
+  // the colours change at once, with the screen still in view above the sheet
+  setlook(d) {
+    setLook(d.v);
+    actions.looks();
+  },
+  menu() {
+    sortMenuOpen = !sortMenuOpen;
+    render();
+  },
+  by(d) {
+    sortMenuOpen = 0;
+    if (state.by === d.v) state.rev = !state.rev;
+    else {
+      state.by = d.v;
+      state.rev = false;
+    }
+    render();
+    $('sort')?.focus({ preventScroll: true });
+  },
+  put(d) {
+    const [o, k] = fieldAt(d.k);
+    o[k] = d.v;
+    state.err = '';
+    render();
+  },
+  bump(d) {
+    const [o, k] = fieldAt(d.k);
+    o[k] = String(Math.max(0, Math.round((toNumber(o[k]) + +d.v) * 10) / 10) || '');
+    state.err = '';
+    render();
+  },
+  am(d) {
+    const f = state.form,
+      ch = f.m !== d.v;
+    f.m = d.v;
+    if (ch) f.own = 0;
+    if (f.fix && ch && !materialByName(f.m).t.includes(toNumber(f.t))) return go('a_thick');
+    formAnswered('a_thick');
+  },
+  anew(d) {
+    const f = state.form;
+    if (d.v === 'a_matnew' && materialByName(f.m)) f.m = '';
+    if (d.v === 'a_locnew' && state.locs.includes(f.loc)) f.loc = '';
+    if (d.v === 'a_thicknew') f.t = '';
+    go(d.v);
+    const e = document.querySelector('#view input');
+    if (e && d.v !== 'a_thicknew') e.focus();
+  },
+  at(d) {
+    state.form.t = +d.v;
+    formAnswered('a_size');
+  },
+  full(d) {
+    [state.form.l, state.form.w] = d.v.split('x');
+    formAnswered('a_loc');
+  },
+  cut() {
+    state.form.l = state.form.w = '';
+    go('a_len');
+  },
+  al(d) {
+    state.form.loc = d.v;
+    formAnswered('a_done');
+  },
+  fix(d) {
+    const f = state.form;
+    if (!f.fix) f.old = JSON.stringify({ g: f.g || 0, m: f.m, t: f.t, l: f.l, w: f.w, loc: f.loc });
+    f.fix = f.fix || { v: state.v, hist: [...state.hist] };
+    go(d.v);
+  },
+  jump(d) {
+    if (d.v[0] === 'a') return actions.fix(d);
+    const f = state.find;
+    f.heard = 0;
+    if (!f.fix) {
+      f.old = JSON.stringify({ m: f.m, t: f.t, l: f.l, w: f.w, q: f.q });
+      f.fix = { v: state.v, hist: [...state.hist] };
+    }
+    go(d.v);
+  },
+  swap() {
+    state.form.g = state.form.g ? 0 : 1;
+    render();
+  },
+  step(d) {
+    const [o, k] = fieldAt(d.k);
+    o[k] = pieceCount(pieceCount(o[k]) + +d.v);
+    render();
+  },
+  nophoto(d) {
+    state.form.photos.splice(+d.v, 1);
+    render();
+  },
+  // full screen: photos to swipe through, or the drawing, where dragging turns the piece
+  look(d) {
+    const f = $('full'),
+      draw = +d.v < 0,
+      p = state.v === 'a_done' ? state.form : pieceById(state.id),
+      a = photosOf(p),
+      shut = '<button id="shut" data-a="shut">Close</button>';
+    f.className = draw ? 'draw' : '';
+    f.setAttribute('aria-label', draw ? 'Drawing' : 'Photos');
+    f.innerHTML = draw
+      ? drawingHtml(p, state.cut ? neededSize() : 0, state.cut, 1) +
+        `<div class="seg"><button data-a="real" data-v="1">Real thickness</button><button data-a="real" data-v="">Exaggerated</button></div>` +
+        shut
+      : `<div class="reel" tabindex="0">${a.map((x, i) => `<img src="${esc(x)}" data-a="nextpic" alt="Photo ${i + 1} of ${a.length}">`).join('')}</div>${a.length > 1 ? dotsHtml(a.length) : '<div class="dots"></div>'}${shut}`;
+    f.showModal();
+    $('shut').focus();
+    if (HOSTED) history.pushState({ d: (history.state?.d || 0) + 1, full: 1 }, '');
+    if (draw) {
+      yaw = YAW;
+      lean = 0;
+      actions.real({ v: '1' });
+    } else {
+      const t = f.firstChild;
+      t.scrollLeft = +d.v * t.clientWidth;
+      updateDots(t);
+    }
+  },
+  real(d) {
+    const c = $('full').querySelector('canvas');
+    c.dataset.real = d.v;
+    $('full')
+      .querySelectorAll('.seg button')
+      .forEach((b) => {
+        const on = b.dataset.v === d.v;
+        b.className = on ? 'on' : '';
+        b.setAttribute('aria-pressed', on);
+      });
+    paintBox(c);
+  },
+  shut() {
+    $('full').close();
+  },
+  nextpic() {
+    const t = document.querySelector('.reel'),
+      n = t.children.length;
+    t.scrollTo({ left: ((currentSlide(t) + 1) % n) * t.clientWidth, behavior: 'smooth' });
+  },
+  rem() {
+    state.form.rem = !state.form.rem;
+    render();
+  },
+  next() {
+    const f = state.form,
+      s = state.find,
+      c = state.v.startsWith('f_') ? s : f;
+    if (state.v.endsWith('_len')) roundSize(c, 'l');
+    if (state.v.endsWith('_wid')) roundSize(c, 'w');
+    (
+      ({
+        // a thickness that the chosen materials don't come in is dropped
+        f_mat: () => {
+          s.heard = 0;
+          learnMishearing();
+          const n = s.t.length;
+          s.t = s.t.filter((t) => thicknessesInStock(s.m).includes(t));
+          n && !s.t.length && s.fix && s.fix.v !== 'f_thick' ? go('f_thick') : answerGiven(s, 'f_thick');
+        },
+        f_thick: () => {
+          learnMishearing();
+          answerGiven(s, 'f_len');
+        },
+        s_mat: () => {
+          const o = state.sf;
+          o.m = o.pick;
+          o.t = o.t.filter((t) => thicknessesInStock(o.m).includes(t));
+          actions.back();
+        },
+        s_thick: () => {
+          state.sf.t = state.sf.pick;
+          actions.back();
+        },
+        s_long: () => {
+          state.sf.l = String(Math.round(toNumber(state.sf.tmp)) || '');
+          actions.back();
+        },
+        f_len: () => (toNumber(s.l) ? go('f_wid') : showError('Pick a length first.')),
+        f_wid: () => (toNumber(s.w) ? answerGiven(s, 'f_qty') : showError('Pick a width first.')),
+        f_qty: () => {
+          s.q = pieceCount(s.q);
+          s.got = 0;
+          searchAnswered();
+        },
+        a_matnew: () => {
+          f.m = matchName(materialNames(), f.m.trim());
+          if (!f.m) return showError('Give it a name first.');
+          if (f.fix && materialByName(f.m)?.t.includes(toNumber(f.t))) return formAnswered();
+          go(materialByName(f.m)?.t.length ? 'a_thick' : 'a_thicknew');
+        },
+        a_thicknew: () => {
+          f.own = f.t = toNumber(f.t);
+          f.t ? formAnswered('a_size') : showError('Enter the thickness first.');
+        },
+        a_len: () => (toNumber(f.l) ? go('a_wid') : showError('Pick a length first.')),
+        a_wid: () =>
+          toNumber(f.w) ? (f.left ? go('a_done') : formAnswered('a_loc')) : showError('Pick a width first.'),
+        a_locnew: () => {
+          f.loc = matchName(state.locs, f.loc.trim());
+          f.loc ? formAnswered('a_done') : showError('Give it a name first.');
+        },
+        a_done: actions.save,
+      })[state.v] || (() => {})
+    )();
+  },
+  // one sentence fills in the answers; the pills above the results show what was understood
+  ask() {
+    if (recogniser?.quit) return recogniser.quit();
+    if (recogniser) stopListening();
+    const f = state.find,
+      say1 = (f.say || '').trim();
+    if (!say1) {
+      if ($('phone').classList.contains('typing')) document.activeElement.blur();
+      return;
+    }
+    const r = parseSearch(say1);
+    if (!r.got) {
+      micMessage =
+        'I got \u201c' +
+        (say1.length > 60 ? say1.slice(0, 60) + '\u2026' : say1) +
+        '\u201d. Try it like \u201c12 mil ply, 2 by 1 metre\u201d.';
+      updateMic();
+      return;
+    }
+    document.activeElement?.blur();
+    micMessage = '';
+    state.find = {
+      ...blankSearch(),
+      say: say1,
+      heard: 1,
+      m: r.m,
+      t: r.t,
+      l: r.l,
+      w: r.w,
+      q: r.q,
+      open: r.open,
+      odd: r.odd,
+    };
+    state.err = '';
+    go('results');
+  },
+  mic(d) {
+    noteOpen = d.k;
+    listen(d.k);
+  },
+  note(d) {
+    noteOpen = d.k;
+    micMessage = '';
+    render();
+    const t = $('n-' + d.k);
+    t.focus();
+    t.setSelectionRange(t.value.length, t.value.length);
+  },
+  typed() {
+    document.activeElement.blur();
+  },
+  keep(d) {
+    const f = state.form;
+    f.asked = 1;
+    if (d.v) f.note = [state.used.note, (f.note || '').trim()].filter(Boolean).join(', ').slice(0, 300);
+    actions.save();
+  },
+  save() {
+    const f = state.form;
+    if (f.left && state.used?.note && !f.asked) return go('a_note');
+    const l = toNumber(f.l),
+      w = toNumber(f.w),
+      p = {
+        id: f.id || Math.max(0, ...state.stock.map((s) => s.id)) + 1,
+        m: f.m,
+        t: toNumber(f.t),
+        l: Math.max(l, w),
+        w: Math.min(l, w),
+        g: f.g && showsGrain(f.m) ? 1 : 0,
+        q: pieceCount(f.q),
+        loc: f.loc,
+        photos: f.photos,
+        note: (f.note || '').trim(),
+        ...(f.id ? { ...(f.on && { on: f.on }), ed: Date.now() } : { on: Date.now() }),
+      };
+    if (f.left && state.used?.s) p.s = [p.note]; // what is left of a sample is a sample too
+    rememberUndo(f.id ? 'Changes saved.' : `Saved: ${pieceName(p)}, ${sizeText(p)}, ${p.loc}.`);
+    learnPresets(p, f.own === p.t);
+    if (!state.locs.includes(p.loc)) state.locs.push(p.loc); // removed or renamed back meanwhile
+
+    if (f.rem && !hasFullSheet(materialByName(p.m), l, w)) materialByName(p.m).full.push([p.l, p.w]);
+    if (f.id) state.stock[state.stock.findIndex((s) => s.id === f.id)] = p;
+    else state.stock.push(p);
+    state.lastLoc = p.loc;
+    if (f.left && state.used) {
+      state.used.kept = [...(state.used.kept || []), p.id];
+      state.form = null;
+      state.hist = state.job ? ['home'] : [];
+      go('used', 1);
+    } else actions.finish();
+  },
+  edit() {
+    state.form = { ...pieceById(state.id), photos: [...pieceById(state.id).photos] };
+    go('a_done');
+  },
+  use() {
+    const p = pieceById(state.id);
+    state.used = state.form = null;
+    rememberUndo(`Used: ${pieceName(p)}, ${sizeText(p)}.`);
+    state.used = { ...p };
+    if (state.cut && state.find.q > 1) {
+      state.job = 1;
+      if (!state.find.got) state.find.lock = { m: p.m, t: p.t };
+      state.find.got += state.cut;
+    }
+    if (p.q > 1) p.q--;
+    else state.stock.splice(state.stock.indexOf(p), 1);
+    state.hist = state.job ? ['home'] : [];
+    go('used', 1);
+  },
+  left() {
+    const p = state.used;
+    state.form = { id: 0, m: p.m, t: p.t, l: '', w: '', q: 1, loc: p.loc, photos: [], left: 1, max: p.l };
+    go('a_len');
+  },
+  // the two shortcuts behind a row of My stock; both come back to the list
+  quickedit(d) {
+    state.id = +d.v;
+    state.cut = 0;
+    actions.edit();
+    state.form.list = 1;
+    save();
+  },
+  quickused(d) {
+    const top = $('view').scrollTop;
+    state.id = +d.v;
+    state.cut = 0;
+    actions.use();
+    state.used.list = 1;
+    state.used.top = top;
+    save();
+  },
+  undo() {
+    if (state.undo.draft) {
+      Object.assign(state, state.undo.draft);
+      state.undo = null;
+      return render();
+    }
+    let g;
+    const u = state.undo;
+    [state.stock, state.mats, state.locs, state.lastLoc, g] = JSON.parse(u.data);
+    state.find.got = g || 0;
+    if (state.v === 'used' && u.used) {
+      state.used = JSON.parse(u.used);
+      state.undo = u.prev;
+      return render();
+    }
+    if (state.job && state.v === 'used') state.v = 'results';
+    const top = state.v === 'used' && state.used?.list ? state.used.top : null;
+    if (top !== null) {
+      state.v = 'stock';
+      state.hist = ['home'];
+    }
+    state.undo = null;
+    state.used = null;
+    render();
+    if (top !== null) $('view').scrollTop = top;
+  },
+  samples() {
+    rememberUndo('Sample stock added.');
+    addSamples();
+    render();
+  },
+  // takes out only what the samples brought: own and edited pieces stay, and so does every material and location in use
+  nosamples() {
+    rememberUndo('Sample stock removed.');
+    state.stock = state.stock.filter((p) => !isSample(p));
+    const x = state.smp || { locs: [], mats: [] };
+    state.smp = null;
+    const locs = state.locs.filter((l) => !x.locs.includes(l) || state.stock.some((p) => p.loc === l));
+    if (locs.length) state.locs = locs;
+    if (!state.locs.includes(state.lastLoc)) state.lastLoc = state.locs[0];
+    state.mats = state.mats.filter((m) => !x.mats.includes(m.n) || state.stock.some((p) => p.m === m.n));
+    render();
+  },
+  async backup() {
+    const done = () => {
+      state.backed = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      render();
+    };
+    const f = new File(
+      [
+        JSON.stringify({
+          app: 'sheet-stock',
+          at: new Date().toLocaleDateString('en-GB'),
+          stock: state.stock,
+          mats: state.mats,
+          locs: state.locs,
+          lastLoc: state.lastLoc,
+          pics: state.pics,
+        }),
+      ],
+      `panel-pantry-${new Date().toISOString().slice(0, 10)}.json`,
+      { type: 'application/json' },
+    );
+    if (await saveFile(f)) done();
+  },
+  csv() {
+    saveFile(new File([stockCsv()], `panel-pantry-${new Date().toISOString().slice(0, 10)}.csv`, { type: 'text/csv' }));
+  },
+  doload() {
+    const d = state.load,
+      old = JSON.stringify(state);
+    state = {
+      ...state,
+      ...freshNavigation(),
+      ...d,
+      picNo: Object.keys(d.pics).reduce((n, k) => Math.max(n, +k.slice(1) || 0), 0),
+    };
+    delete state.at;
+    delete state.load;
+    if (!save()) {
+      state = JSON.parse(old);
+      return showError('No room for this backup in this browser.');
+    }
+    render();
+  },
+  mat(d) {
+    state.mat = d.v;
+    state.add = {};
+    go('mat');
+  },
+  addloc() {
+    const v = (state.add.loc || '').trim();
+    if (!v) return $('add-loc').focus();
+    if (state.locs.includes(matchName(state.locs, v))) return showError('You already have that location.');
+    rememberUndo(`Added ${v}.`);
+    state.locs.push(v);
+    state.add.loc = '';
+    state.err = '';
+    render();
+  },
+  addmat() {
+    const v = (state.add.mat || '').trim();
+    if (!v) return $('add-mat').focus();
+    if (materialByName(matchName(materialNames(), v))) return showError('You already have that material.');
+    rememberUndo(`Added ${v}.`);
+    state.mats.push({ n: v, t: [], full: [] });
+    actions.mat({ v });
+  },
+  addt() {
+    const v = toNumber(state.add.t),
+      m = materialByName(state.mat);
+    if (!v) return $('add-t').focus();
+    rememberUndo(`Added ${v} mm.`);
+    m.t = sortedUnique([...m.t, v]);
+    state.add.t = '';
+    state.err = '';
+    render();
+  },
+  addfull() {
+    const l = toNumber(state.add.l),
+      w = toNumber(state.add.w),
+      m = materialByName(state.mat);
+    if (!(l && w)) return $(l ? 'add-w' : 'add-l').focus();
+    if (!hasFullSheet(m, l, w)) {
+      rememberUndo(`Added ${l} × ${w} cm.`);
+      m.full.push([Math.max(l, w), Math.min(l, w)]);
+    }
+    state.add.l = state.add.w = '';
+    state.err = '';
+    render();
+  },
+  del(d) {
+    const m = materialByName(state.mat),
+      v = d.v;
+    state.err = '';
+    if (d.k === 't' && state.stock.some((p) => p.m === m.n && p.t === +v))
+      return showError(`You have ${v} mm in stock, so it stays.`);
+    const n = (k) => state.stock.filter((p) => p[k] === v).reduce((a, p) => a + p.q, 0);
+    if (d.k === 'mat' && n('m'))
+      return showError(`You still have ${n('m') === 1 ? 'a piece' : n('m') + ' pieces'} of ${v}, so it stays.`);
+    if (d.k === 'loc' && n('loc')) {
+      if (state.locs.length < 2) return showError('Add another location first, so the pieces have somewhere to go.');
+      state.from = v;
+      return go('moveto');
+    }
+    rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' cm' : v}.`);
+    if (d.k === 'loc') state.locs = state.locs.filter((l) => l !== v);
+    if (d.k === 't') m.t = m.t.filter((t) => t !== +v);
+    if (d.k === 'full') m.full.splice(+v, 1);
+    if (d.k === 'mat') {
+      state.mats = state.mats.filter((x) => x.n !== v);
+      state.v = state.hist.pop() || 'home';
+    }
+    render();
+  },
+  moveto(d) {
+    rememberUndo(`Removed ${state.from}. Its pieces are in ${d.v} now.`);
+    state.stock.forEach((p) => {
+      if (p.loc === state.from) p.loc = d.v;
+    });
+    state.locs = state.locs.filter((l) => l !== state.from);
+    if (state.lastLoc === state.from) state.lastLoc = d.v;
+    if (state.form?.loc === state.from) state.form.loc = d.v;
+    actions.back();
+  },
+  rename(k, old, v) {
+    v = v.trim();
+    const list = k === 'loc' ? state.locs : materialNames(),
+      hit = matchName(list, v);
+    if (v && v !== old) {
+      if (list.includes(hit) && hit !== old) state.err = 'That name is already taken.';
+      else {
+        rememberUndo(`Renamed ${old} to ${v}.`);
+        state.err = '';
+        if (k === 'loc') {
+          state.locs[state.locs.indexOf(old)] = v;
+          if (state.form?.loc === old) state.form.loc = v;
+          if (state.lastLoc === old) state.lastLoc = v;
+          state.stock.forEach((p) => {
+            if (p.loc === old) p.loc = v;
+          });
+        } else {
+          materialByName(old).n = v;
+          if (state.form?.m === old) state.form.m = v;
+          for (const o of [state.sf, state.find]) o.m = o.m.map((x) => (x === old ? v : x));
+          if (state.mat === old) state.mat = v;
+          state.stock.forEach((p) => {
+            if (p.m === old) p.m = v;
+          });
+        }
+      }
+    }
+    // let the tap that ended the edit land before the screen is redrawn
+    setTimeout(() => {
+      if (state.v === 'presets' || state.v === 'mat') render();
+    }, 200);
+  },
+  reset() {
+    state = freshState();
+    migratePhotos();
+    addDemoPhotos();
+    document.body.classList.remove('shownotes');
+    shownScreen = '';
+    render();
+  },
+};

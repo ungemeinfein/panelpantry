@@ -1,0 +1,78 @@
+try {
+  setLook(localStorage.getItem(STORAGE_KEY + '-look') || '');
+} catch {
+  setLook('');
+}
+const start = async (d) => {
+  let o = d && d.stock ? d : null,
+    raw = null;
+  if (!o)
+    try {
+      raw = localStorage.getItem(STORAGE_KEY);
+      o = JSON.parse(raw);
+    } catch {
+      try {
+        if (raw) localStorage.setItem(STORAGE_KEY + '-damaged', raw);
+      } catch {}
+    } // never overwrite what could still be rescued
+  state = o && o.stock ? (o.r2 ? o : addLookalike(o)) : freshState();
+  if (!state.mats) {
+    state.mats = startMaterials();
+    state.locs = startLocations();
+    state.stock.forEach((p) => learnPresets(p));
+  }
+  if (!state.r3) Object.assign(state, freshNavigation());
+  state.sf ??= freshNavigation().sf;
+  for (const o of [state.sf, state.find])
+    for (const k of ['m', 't']) if (!Array.isArray(o[k])) o[k] = o[k] ? [o[k]] : []; // one choice each in earlier versions
+  state.sf.pick ??= [];
+  migratePhotos();
+  photoDb ??= await openDb();
+  if (photoDb) {
+    const got = await readPics();
+    if (got) {
+      savedPhotos = new Map(Object.entries(got));
+      state.pics = { ...got, ...state.pics };
+      if (!(await savePhotos())) photoDb = null;
+    } // photos from earlier versions move over first, and only then leave localStorage
+    else photoDb = null;
+  }
+  addDemoPhotos();
+  markSamplesOnce();
+  render();
+};
+// the same app open twice: the older window catches up when it is looked at again
+let changedElsewhere = 0;
+addEventListener('storage', (e) => {
+  if (e.key === STORAGE_KEY) changedElsewhere = 1;
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && changedElsewhere) {
+    changedElsewhere = 0;
+    shownScreen = '';
+    start();
+  }
+});
+// In the installed app, the phone's own back button goes one screen back instead of closing the app.
+let ignorePops = 0;
+function syncHistory() {
+  if (!HOSTED) return;
+  const cur = history.state?.d || 0,
+    want = state.v === 'home' ? 0 : Math.max(1, state.hist.length);
+  for (let i = cur + 1; i <= want; i++) history.pushState({ d: i }, '');
+  if (want < cur) {
+    ignorePops = 1;
+    history.go(want - cur);
+  }
+}
+if (HOSTED)
+  addEventListener('popstate', () => {
+    if (ignorePops) {
+      ignorePops = 0;
+      return;
+    }
+    if (sheet.open) return sheet.close();
+    if ($('full').open) return $('full').close();
+    if (state && state.v !== 'home') actions.back();
+  });
+boot();

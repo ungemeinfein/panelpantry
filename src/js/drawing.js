@@ -1,0 +1,498 @@
+let webgl = null;
+function getWebgl() {
+  if (webgl && !webgl.gl.isContextLost()) return webgl;
+  if (webgl === 0) return 0;
+  const cv = document.createElement('canvas'),
+    gl = cv.getContext('webgl', { antialias: true, alpha: true });
+  if (!gl) return (webgl = 0);
+  const pr = gl.createProgram();
+  for (const [t, src] of [
+    [gl.VERTEX_SHADER, 'attribute vec4 p;attribute vec2 u;varying vec2 v;void main(){gl_Position=p;v=u;}'],
+    [
+      gl.FRAGMENT_SHADER,
+      'precision mediump float;varying vec2 v;uniform sampler2D s;uniform float k;void main(){gl_FragColor=vec4(texture2D(s,v).rgb*k,1.);}',
+    ],
+  ]) {
+    const h = gl.createShader(t);
+    gl.shaderSource(h, src);
+    gl.compileShader(h);
+    gl.attachShader(pr, h);
+  }
+  gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return (webgl = 0);
+  gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  [
+    ['p', 4, 0],
+    ['u', 2, 16],
+  ].forEach(([n, c, o]) => {
+    const l = gl.getAttribLocation(pr, n);
+    gl.enableVertexAttribArray(l);
+    gl.vertexAttribPointer(l, c, gl.FLOAT, false, 24, o);
+  });
+  return (webgl = {
+    cv,
+    gl,
+    k: gl.getUniformLocation(pr, 'k'),
+    tx: new Map(),
+    an: gl.getExtension('EXT_texture_filter_anisotropic'),
+  });
+}
+function useTexture(t) {
+  let x = webgl.tx.get(t);
+  const gl = webgl.gl;
+  if (x) {
+    gl.bindTexture(gl.TEXTURE_2D, x);
+    return;
+  }
+  x = gl.createTexture();
+  webgl.tx.set(t, x);
+  gl.bindTexture(gl.TEXTURE_2D, x);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, t.c);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  if (webgl.an) gl.texParameterf(gl.TEXTURE_2D, webgl.an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+}
+const YAW = 0.52,
+  PITCH = 0.66;
+let yaw = YAW,
+  lean = 0; // the way the big drawing is turned, and how far it is tipped from its usual tilt
+const fraction = (v, a) => Math.max(0, Math.min(1, v / a)); // 0 to 1, for fading
+function paintBox(cv) {
+  const live = cv.dataset.live,
+    p = live
+      ? state.form && {
+          m: state.form.m,
+          g: state.form.g,
+          t: toNumber(state.form.t),
+          l: toNumber(state.form.l) || 1,
+          w: toNumber(state.form.w) || 50,
+        }
+      : pieceById(+cv.dataset.p);
+  if (!p || !cv.clientWidth) return;
+  const w = cv.clientWidth,
+    h = cv.clientHeight,
+    d = Math.min(devicePixelRatio || 1, 2.5),
+    mini = cv.dataset.mini,
+    big = cv.dataset.big,
+    reach = cv.closest('#full') ? 0.32 : 0.17;
+  let ph = big ? yaw : YAW,
+    tip = big ? PITCH + reach * Math.tanh(lean / reach) : PITCH; // tipping gets heavier towards its limit
+  cv.width = w * d;
+  cv.height = h * d;
+  const g = cv.getContext('2d');
+  g.scale(d, d);
+  const L = live ? p.l : Math.max(p.l, p.w),
+    W = live ? p.w : Math.min(p.l, p.w),
+    D = Math.max(L, W) * 3.2,
+    pad = mini ? [3, 3, 3, 3] : [34, 8, 66, cv.dataset.big || live ? 40 : 24]; // left, top, right, bottom: room for the sizes
+  const turn = showsGrain(p.m) && !!p.g === L >= W; // grain runs across L
+  let cy, sy, cp, sp;
+  const pose = (a, b) => {
+    cy = Math.cos(a);
+    sy = Math.sin(a);
+    cp = Math.cos(b);
+    sp = Math.sin(b);
+  };
+  pose(ph, tip);
+  const raw = (X, Y, Z) => {
+    const x = X * cy + Z * sy,
+      z = Z * cy - X * sy,
+      q = D - (Y * sp + z * cp);
+    return [(x * D) / q, (-(Y * cp - z * sp) * D) / q, q];
+  };
+  const fit1 = (T, a = [1e9, 1e9, -1e9, -1e9]) => {
+    for (const X of [-L / 2, L / 2])
+      for (const Z of [-W / 2, W / 2])
+        for (const Y of [0, T]) {
+          const [x, y] = raw(X, Y, Z);
+          a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
+        }
+    return a;
+  };
+  // The big drawing can be turned, so it gets one size and one centre that suit every angle. Fitting each angle anew made it grow and jump.
+  const fit = (T) => {
+    if (!big) return fit1(T);
+    let a;
+    for (const b of [PITCH - reach, PITCH + reach])
+      for (let i = 0; i < 24; i++) {
+        pose((i * Math.PI) / 12, b);
+        a = fit1(T, a);
+      }
+    pose(ph, PITCH);
+    return a;
+  };
+  const size = (a) => Math.min((w - pad[0] - pad[2]) / (a[2] - a[0]), (h - pad[1] - pad[3]) / (a[3] - a[1]));
+  // Real edges would be about a pixel high on a big sheet. Every edge gets a height from its thickness alone, so pieces can be compared.
+  // Full screen starts with the real thickness, never thinner than a fine line.
+  const edge = cv.dataset.real ? 1.5 : (1.5 + p.t * 0.42) * (mini ? 0.6 : live ? 0.8 : 1);
+  const key = [L, W, p.t, w, h, cv.dataset.real].join();
+  let T = 0,
+    k,
+    a;
+  if (big && cv.fits?.key === key) ({ T, k, a } = cv.fits);
+  else {
+    k = size(fit(0));
+    for (let i = 0; i < 4; i++) {
+      T = Math.max(p.t / 10, edge / k / cp);
+      k = size(fit(T));
+    }
+    a = fit(T);
+    cv.fits = { key, T, k, a };
+  }
+  pose(ph, tip);
+  const ox = pad[0] + (w - pad[0] - pad[2] - (a[2] - a[0]) * k) / 2 - a[0] * k,
+    oy = pad[1] + (h - pad[1] - pad[3] - (a[3] - a[1]) * k) / 2 - a[1] * k;
+  const at = (x, Y, y) => {
+    const r = raw(x - L / 2, Y, W / 2 - y);
+    return [r[0] * k + ox, r[1] * k + oy, r[2] / D];
+  }; // x, y as on the cutting plan
+  const path = (q) => {
+    g.beginPath();
+    q.forEach((v, i) => (i ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1])));
+    g.closePath();
+  };
+  const seen = (q) =>
+    q.reduce((s, v, i) => {
+      const n = q[(i + 1) % q.length];
+      return s + v[0] * n[1] - n[0] * v[1];
+    }, 0) > 0;
+  // each side: corners top left, top right, bottom right, bottom left as seen from outside
+  const side = (x1, y1, x2, y2) => [at(x1, T, y1), at(x2, T, y2), at(x2, 0, y2), at(x1, 0, y1)];
+  const U = Math.max(L, W),
+    Tu = (T / U) * 100,
+    faces = [
+      ['top', [at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)], 1, (L / U) * 100, (W / U) * 100],
+      ['long', side(0, 0, L, 0), 0.88, (L / U) * 100, Tu],
+      ['end', side(0, W, 0, 0), 0.76, (W / U) * 100, Tu],
+      ['long', side(L, W, 0, W), 0.88, (L / U) * 100, Tu],
+      ['end', side(L, 0, L, W), 0.76, (W / U) * 100, Tu],
+    ].filter((f) => seen(f[1]));
+  g.save();
+  g.shadowColor = getComputedStyle(cv).getPropertyValue('--shade') || 'rgba(0,0,0,.5)';
+  g.shadowBlur = (mini ? 5 : cv.dataset.big ? 22 : 14) * d;
+  g.shadowOffsetY = (mini ? 2 : cv.dataset.big ? 12 : 7) * d;
+  g.fillStyle = '#8a7a6a';
+  path([at(0, 0, W), at(L, 0, W), at(L, 0, 0), at(0, 0, 0)]);
+  g.fill();
+  g.restore();
+  if (getWebgl()) {
+    const { cv: c, gl } = webgl,
+      pw = cv.width,
+      ph2 = cv.height;
+    if (c.width < pw) c.width = pw;
+    if (c.height < ph2) c.height = ph2;
+    gl.viewport(0, c.height - ph2, pw, ph2);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    for (const [f0, q, s, w0, h0] of faces) {
+      const top = f0 === 'top',
+        f = turn && !top ? (f0 === 'long' ? 'end' : 'long') : f0,
+        [tw, th] = turn && top ? [h0, w0] : [w0, h0],
+        uv =
+          turn && top
+            ? [
+                [0, 0],
+                [0, 1],
+                [1, 1],
+                [1, 0],
+              ]
+            : [
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 1],
+              ],
+        o = [];
+      for (const i of [0, 1, 3, 2]) {
+        const [x, y, z] = q[i];
+        o.push(((x * 2) / w - 1) * z, (1 - (y * 2) / h) * z, 0, z, ...uv[i]);
+      }
+      useTexture(paintTexture(p.m, p.t, f, tw, th));
+      gl.uniform1f(webgl.k, s);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.STREAM_DRAW);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    g.drawImage(c, 0, 0, pw, ph2, 0, 0, w, h);
+  } else
+    for (const [f, q, s, tw, th] of faces) {
+      path(q);
+      g.fillStyle = paintTexture(p.m, p.t, f, tw, th).avg;
+      g.fill();
+      g.fillStyle = `rgba(0,0,0,${1 - s})`;
+      g.fill();
+    }
+  g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(42,6,6,.55)';
+  g.lineWidth = mini ? 0.8 : 1.2;
+  for (const f of faces) {
+    path(f[1]);
+    g.stroke();
+  }
+  // the pieces to cut, in red, also down the edges they touch
+  const css = getComputedStyle(cv),
+    red = css.getPropertyValue('--cut'),
+    ink = css.getPropertyValue('--ink'),
+    bg = css.getPropertyValue('--card');
+  const n = cv.dataset.need ? cv.dataset.need.split(',').map(Number) : [0, 0],
+    P = cutPlaces(cutLayout(p, n), +cv.dataset.n || 0);
+  for (const [x, y, l, b] of P)
+    for (const [q, o] of [
+      [[at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)], 0.24],
+      ...(y === 0 ? [[side(x, 0, x + l, 0), 0.42]] : []),
+      ...(x === 0 ? [[side(0, y + b, 0, y), 0.42]] : []),
+    ]) {
+      if (!seen(q)) continue;
+      path(q);
+      g.globalAlpha = o;
+      g.fillStyle = red;
+      g.fill();
+      g.globalAlpha = 1;
+      g.strokeStyle = red;
+      g.lineWidth = 2;
+      g.stroke();
+    }
+  if (mini) return;
+  const F = 16,
+    font = (s) => `650 ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`,
+    text = (s, x, y, r = 0, c = ink) => {
+      g.save();
+      g.translate(x, y);
+      g.rotate(r);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 4;
+      g.strokeStyle = live || cv.dataset.big ? css.getPropertyValue('--bg') : bg;
+      g.strokeText(s, 0, 0);
+      g.fillStyle = c;
+      g.fillText(s, 0, 0);
+      g.restore();
+    };
+  // a size line outside an edge, with the text along it
+  const measure = (q, s, full) => {
+    let [a, b] = [q[3], q[2]],
+      dx = b[0] - a[0],
+      dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    if (len < 34) return;
+    if (big) {
+      const area =
+        Math.abs(
+          q.reduce((n, v, i) => {
+            const m = q[(i + 1) % 4];
+            return n + v[0] * m[1] - m[0] * v[1];
+          }, 0),
+        ) / 2;
+      g.globalAlpha = fraction(area / (full * k * T * k * cp) - 0.06, 0.22) * fraction(len - 34, 16);
+    }
+    const nx = -dy / len,
+      ny = dx / len,
+      o = 11;
+    const A = [a[0] + nx * o, a[1] + ny * o],
+      B = [b[0] + nx * o, b[1] + ny * o];
+    g.strokeStyle = ink;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(...A);
+    g.lineTo(...B);
+    for (const e of [A, B]) {
+      g.moveTo(e[0] - nx * 5, e[1] - ny * 5);
+      g.lineTo(e[0] + nx * 5, e[1] + ny * 5);
+    }
+    g.stroke();
+    let r = Math.atan2(dy, dx);
+    if (r > 1.6) r -= Math.PI;
+    if (r < -1.6) r += Math.PI;
+    text(s, (A[0] + B[0]) / 2 + nx * 14, (A[1] + B[1]) / 2 + ny * 14, r);
+    g.globalAlpha = 1;
+  };
+  g.font = font(F);
+  for (const f of faces)
+    if (f[0] !== 'top' && !(live && f[0] === 'end' && !toNumber(state.form.w)))
+      measure(f[1], (f[0] === 'long' ? L : W) + ' cm', f[0] === 'long' ? L : W);
+  // thickness, at the corner furthest right
+  const c = [
+      [0, 0],
+      [L, 0],
+      [L, W],
+      [0, W],
+    ]
+      .map(([x, y]) => [at(x, T, y), at(x, 0, y)])
+      .sort((a, b) => b[0][0] - a[0][0])[0],
+    x = c[0][0] + 7;
+  if (big) {
+    let n = 0,
+      u = 0,
+      v = 0;
+    for (const [X, Y] of [
+      [0, 0],
+      [L, 0],
+      [L, W],
+      [0, W],
+    ]) {
+      const e = at(X, T, Y),
+        q = Math.exp((e[0] - c[0][0]) / 5);
+      n += q;
+      u += q * e[1];
+      v += q * at(X, 0, Y)[1];
+    }
+    c[0][1] = u / n;
+    c[1][1] = v / n;
+  } // glides from corner to corner
+  g.strokeStyle = ink;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(x, c[0][1]);
+  g.lineTo(x, c[1][1]);
+  g.moveTo(x - 4, c[0][1]);
+  g.lineTo(x + 4, c[0][1]);
+  g.moveTo(x - 4, c[1][1]);
+  g.lineTo(x + 4, c[1][1]);
+  g.stroke();
+  g.font = font(F);
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillStyle = ink;
+  const tt = String(p.t),
+    ty = (c[0][1] + c[1][1]) / 2;
+  g.fillText(tt, x + 8, ty);
+  const tw = g.measureText(tt).width;
+  g.font = font(12);
+  g.fillText('mm', x + 10 + tw, ty + 1);
+  // size of one cut, only where it fits
+  if (P[0]) {
+    const [x, y, l, b] = P[0],
+      m = at(x + l / 2, T, y + b / 2),
+      e = at(x, T, y + b / 2),
+      f = at(x + l, T, y + b / 2),
+      u = at(x + l / 2, T, y),
+      v = at(x + l / 2, T, y + b),
+      r = Math.atan2(f[1] - e[1], f[0] - e[0]);
+    g.font = font(F);
+    const s = `${l} × ${b}`;
+    if (
+      cv.dataset.big
+        ? l / L > 0.45 && b / L > 0.3
+        : Math.hypot(f[0] - e[0], f[1] - e[1]) > g.measureText(s).width + 10 &&
+          Math.hypot(u[0] - v[0], u[1] - v[1]) > 42
+    ) {
+      g.save();
+      if (big) g.globalAlpha = fraction(Math.abs(Math.cos(r)), 0.3);
+      g.translate(m[0], m[1]);
+      g.rotate(Math.abs(r) > 1.6 ? r + Math.PI : r);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const q = g.measureText(s).width / 2 + 6;
+      g.fillStyle = 'rgba(255,255,255,.88)';
+      g.fillRect(-q, -12, 2 * q, 24);
+      g.fillStyle = red;
+      g.fillText(s, 0, 1);
+      g.restore();
+    }
+  }
+}
+let lastTurnAt = 0;
+// drawings are painted when they come into view
+const paintWhenSeen = new IntersectionObserver(
+  (es) =>
+    es.forEach((e) => {
+      if (e.isIntersecting) {
+        paintWhenSeen.unobserve(e.target);
+        paintBox(e.target);
+      }
+    }),
+  { rootMargin: '200px' },
+);
+function paintDrawings(fresh) {
+  paintWhenSeen.disconnect();
+  document.querySelectorAll('canvas.box').forEach((c) => (c.dataset.big ? 0 : paintWhenSeen.observe(c)));
+  const b = document.querySelector('canvas.box[data-big]');
+  if (!b) return;
+  if (!fresh || matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    if (fresh) {
+      yaw = YAW;
+      lean = 0;
+    }
+    return paintBox(b);
+  }
+  const turn = (q) => {
+    const e = (1 - q) ** 3;
+    yaw = YAW + 0.85 * e;
+    lean = 0.14 * e;
+    paintBox(b);
+  };
+  let t0;
+  const step = (t) => {
+    if (!b.isConnected || b.held) return;
+    t0 ??= t;
+    const q = Math.min(1, (t - t0) / 1500);
+    turn(q);
+    if (q < 1) requestAnimationFrame(step);
+  };
+  turn(0);
+  requestAnimationFrame(step);
+} // one turn in one direction, slowing down into place; it stays on one side, so no measurement jumps
+document.addEventListener('pointerdown', (e) => {
+  const c = e.target;
+  if (!c.matches?.('canvas.box[data-big]') || c.closest('.swipe')) return;
+  const me = (c.held = (c.held || 0) + 1);
+  let x = e.clientX,
+    y = e.clientY,
+    at = e.timeStamp,
+    far = 0,
+    vx = 0,
+    vy = 0;
+  const mv = (m) => {
+    if (m.pointerId !== e.pointerId) return;
+    const dx = (m.clientX - x) * 0.009,
+      dy = (m.clientY - y) * 0.005,
+      dt = Math.max(1, m.timeStamp - at);
+    far += Math.abs(m.clientX - x) + Math.abs(m.clientY - y);
+    x = m.clientX;
+    y = m.clientY;
+    at = m.timeStamp;
+    yaw += dx;
+    lean = Math.max(-0.6, Math.min(0.6, lean + dy));
+    vx = vx * 0.6 + (dx / dt) * 0.4;
+    vy = vy * 0.6 + (dy / dt) * 0.4;
+    paintBox(c);
+  };
+  const up = (m) => {
+    if (m.pointerId !== e.pointerId) return;
+    if (far > 6) lastTurnAt = Date.now();
+    removeEventListener('pointermove', mv);
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
+    // let go while moving: it rolls on a little and slows down
+    if (m.type === 'pointercancel' || m.timeStamp - at > 60 || matchMedia('(prefers-reduced-motion:reduce)').matches)
+      return;
+    let t0 = performance.now();
+    const roll = (t) => {
+      const dt = Math.min(40, Math.max(0, t - t0));
+      t0 = t;
+      if (!c.isConnected || c.held !== me || Math.abs(vx) + Math.abs(vy) < 2e-5) return;
+      yaw += vx * dt;
+      lean = Math.max(-0.6, Math.min(0.6, lean + vy * dt));
+      const f = Math.exp(-dt / 150);
+      vx *= f;
+      vy *= f;
+      paintBox(c);
+      requestAnimationFrame(roll);
+    };
+    requestAnimationFrame(roll);
+  };
+  addEventListener('pointermove', mv);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+});
+addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
+const drawingHtml = (p, n, count, big) =>
+  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} cm marked in red` : ''}`)}"></canvas>`;
+// while a size is being set, the piece changes with it
+const paintLive = () => {
+  const c = document.querySelector('canvas.box[data-live]');
+  if (c && !c.closest('.hid')) paintBox(c);
+};
+const miniDrawing = (p) => `<canvas class="box mini" data-mini="1" data-p="${p.id}" aria-hidden="true"></canvas>`;
