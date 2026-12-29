@@ -1,15 +1,37 @@
 // What a tap does in projects and shopping lists, see projects.js.
 
 const blankPart = (from) => ({ id: 0, name: '', m: from?.m || '', t: from?.t || 0, l: '', w: '', n: '', added: '' });
+// how many is settled, now which project; without any project there is nothing to ask when a piece was used
+const askProject = (n) => {
+  const { then, pr } = state.take;
+  state.take.q = n;
+  state.part = null;
+  if (pr) return actions.forproject({ v: pr });
+  if (activeProjects().length) return go('whichproject');
+  then === 'reserve' ? actions.newproject({ v: 'keep' }) : actions.take(n);
+};
 // anything that Undo doesn't know about ends it, or it would bring back an older list
 const dropUndo = () => {
   if (state.undo && !state.undo.draft) state.undo = null;
 };
 const openProject = (id) => {
   state.pr = id;
-  state.hist = ['home', 'projects'];
+  state.hist = ['home', 'projects', ...(projectById(id).done ? ['archive'] : [])];
   go('project', 1);
 };
+const blankProject = () => ({
+  id: Math.max(0, ...state.projects.map((pr) => pr.id)) + 1,
+  name: '',
+  client: '',
+  date: dayOf(),
+  due: '',
+  pic: '',
+  done: 0,
+  parts: [],
+  plan: [],
+  used: [],
+  skip: [],
+});
 const addPart = (pr, x) => {
   pr.parts.push({ cut: 0, got: 0, buy: 0, ...x, id: Math.max(0, ...pr.parts.map((y) => y.id)) + 1 });
 };
@@ -39,42 +61,65 @@ Object.assign(actions, {
   openproject(d) {
     openProject(+d.v);
   },
-  // d.v = keep: a part from Find is waiting for its project
+  // d.v = keep: a part from Find or a piece is waiting for its project
   newproject(d) {
-    if (!d.v) state.part = null;
-    state.np = { id: 0, name: '' };
+    if (!d.v) state.part = state.take = null;
+    state.np = { id: 0, name: '', client: '', date: dayOf(), due: '', pic: '' };
     go('p_name');
     $('n-np.name').focus();
   },
-  renameproject() {
-    const pr = currentProject();
-    state.np = { id: pr.id, name: pr.name };
+  editproject() {
+    const { id, name, client, date, due, pic } = currentProject();
+    state.np = { id, name, client, date, due, pic };
     go('p_name');
   },
-  nameproject() {
-    const name = state.np.name.trim();
-    if (!name) return $('n-np.name').focus();
-    if (state.projects.some((pr) => pr.id !== state.np.id && pr.name.toLowerCase() === name.toLowerCase()))
-      return showError('That name is already taken.');
+  nextdetail() {
+    $('n-np.client').focus();
+  },
+  nopicture() {
+    state.np.pic = '';
+    render();
+  },
+  saveproject() {
+    const np = state.np,
+      details = { name: np.name.trim(), client: np.client.trim(), due: isDay(np.due) ? np.due : '', pic: np.pic };
+    if (!details.name) return $('n-np.name').focus();
+    if (isDay(np.date)) details.date = np.date; // an emptied field keeps the date there was
     dropUndo();
-    if (state.np.id) {
-      projectById(state.np.id).name = name;
-      return openProject(state.np.id);
+    if (np.id) {
+      Object.assign(projectById(np.id), details);
+      return openProject(np.id);
     }
-    const id = Math.max(0, ...state.projects.map((pr) => pr.id)) + 1;
-    state.projects.push({ id, name, parts: [], plan: [], skip: [] });
+    const pr = { ...blankProject(), ...details },
+      { id } = pr;
+    state.projects.push(pr);
     if (state.part?.buy) return actions.pickproject({ v: id });
-    state.pr = id;
-    state.hist = ['home', 'projects'];
-    state.v = 'project';
-    actions.addparts();
+    if (state.take?.then) return actions.forproject({ v: id });
+    openProject(id);
+  },
+  // into the archive: its reserved pieces are free again, and nothing of it is on the shopping list any more
+  finishproject() {
+    const pr = currentProject(),
+      free = pr.plan.length;
+    rememberUndo(`Finished: ${pr.name}.${free ? ` ${piecesText(free)} no longer reserved.` : ''}`);
+    pr.done = 1;
+    pr.plan = [];
+    for (const x of pr.parts) x.buy = 0;
+    state.hist = ['home'];
+    go('projects', 1);
+  },
+  reopenproject() {
+    dropUndo();
+    currentProject().done = 0;
+    openProject(state.pr);
   },
   dropproject() {
     const pr = currentProject();
     rememberUndo(`Deleted ${pr.name}.`);
     state.projects = state.projects.filter((x) => x !== pr);
-    state.hist = ['home'];
-    go('projects', 1);
+    const inArchive = pr.done && archivedProjects().length;
+    state.hist = ['home', ...(inArchive ? ['projects'] : [])];
+    go(inArchive ? 'archive' : 'projects', 1);
   },
   // goes on with the material of the last part
   addparts() {
@@ -165,16 +210,16 @@ Object.assign(actions, {
   },
   plan() {
     const pr = currentProject(),
-      { sheets, missing } = checkProject(pr);
+      { sheets, missing, kept } = checkProject(pr);
     rememberUndo(
       [
-        sheets.length && `${piecesText(sheets.length)} planned.`,
+        sheets.length && `${piecesText(sheets.length)} reserved.`,
         Object.keys(missing).length && `${sum(Object.values(missing), (n) => n)} on the shopping list.`,
       ]
         .filter(Boolean)
         .join(' '),
     );
-    pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: s.cuts }));
+    pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: s.cuts, ...(s.whole && { whole: 1 }) })).concat(kept); // prettier-ignore
     for (const x of pr.parts) x.buy = missing[x.id] || 0;
     openProject(pr.id);
   },
@@ -187,12 +232,98 @@ Object.assign(actions, {
     rememberUndo(`Cut: ${partsText(s.cuts.length)} from ${pieceName(p)}, ${sizeText(p)}.`);
     for (const c of s.cuts) pr.parts.find((x) => x.id === c[4]).cut++;
     pr.plan.splice(+d.v, 1);
+    noteUsed(pr, p, 1);
     state.used = { ...p, n: 1, pr: pr.id };
     state.job = 0;
     if (p.q > 1) p.q--;
     else state.stock.splice(state.stock.indexOf(p), 1);
     state.hist = [];
     go('used', 1);
+  },
+  // from Find, with Back leading there again
+  openwork() {
+    state.pr = state.work;
+    go('project');
+  },
+  workon() {
+    state.part = null;
+    state.take = { q: 1, then: 'work' }; // for a project that is made on the way
+    go('workon');
+  },
+  setwork(d) {
+    state.work = +d.v;
+    state.take = null;
+    const at = state.hist.lastIndexOf('workon');
+    if (state.v !== 'workon' && at < 0) return render();
+    const before = at < 0 ? state.hist : state.hist.slice(0, at),
+      inFind = (v) => v === 'f_mat' || v === 'results';
+    if (before.at(-1) === 'project' && !inFind(before.at(-2))) return openProject(state.work || state.pr);
+    if (before.at(-1) === 'project') before.pop();
+    state.hist = before.slice(0, -1);
+    go(before.at(-1) || 'home', 1);
+  },
+  fromstock() {
+    go('p_stock');
+  },
+  held() {
+    openProject(state.pr);
+  },
+  hold(d) {
+    const pr = currentProject(),
+      p = pieceById(+d.v);
+    if (heldCount(pr, p.id)) return actions.releasefrom({ v: pr.id, id: p.id });
+    state.id = p.id;
+    state.take = { q: 1, then: 'reserve', pr: pr.id };
+    freeCount(p) > 1 ? go('howmany') : askProject(1);
+  },
+  reserve() {
+    const n = freeCount(pieceById(state.id));
+    state.take = { q: 1, then: 'reserve', pr: findProject()?.id };
+    n > 1 ? go('howmany') : askProject(1);
+  },
+  // the project was picked, 0 = none
+  forproject(d) {
+    const { q, then } = state.take;
+    if (then === 'work') return actions.setwork(d);
+    if (then !== 'reserve') return actions.take(q, projectById(+d.v));
+    const pr = projectById(+d.v),
+      p = pieceById(state.id),
+      from = Math.max(state.hist.lastIndexOf('piece'), state.hist.lastIndexOf('p_stock'));
+    rememberUndo(`${q > 1 ? piecesText(q) : 'Piece'} reserved for ${pr.name}.`);
+    reservePiece(pr, p, q);
+    state.take = null;
+    if (from >= 0) {
+      const v = state.hist[from];
+      state.hist = state.hist.slice(0, from);
+      if (v !== state.v) {
+        go(v, 1);
+        $('hold-' + p.id)?.scrollIntoView({ block: 'center' });
+        return;
+      }
+    }
+    render();
+  },
+  release(d) {
+    const pr = currentProject(),
+      { key, times } = groupSheets(pr.plan).find((s) => s.at === +d.v);
+    rememberUndo(`${times > 1 ? piecesText(times) : 'Piece'} no longer reserved.`);
+    pr.plan = pr.plan.filter((s) => groupSheets([s])[0].key !== key);
+    render();
+  },
+  releasefrom(d) {
+    const pr = projectById(+d.v),
+      id = d.id || state.id,
+      n = heldCount(pr, id);
+    rememberUndo(`${n > 1 ? piecesText(n) : 'Piece'} no longer reserved for ${pr.name}.`);
+    pr.plan = pr.plan.filter((s) => s.p !== id);
+    render();
+  },
+  useheld(d) {
+    const pr = currentProject();
+    state.id = pr.plan[+d.v].p;
+    state.cut = 0;
+    state.flow = 'projects';
+    actions.take(1, pr);
   },
   shop(d) {
     state.shop = +d.v;
@@ -203,8 +334,14 @@ Object.assign(actions, {
     render();
   },
   bought(d) {
-    dropUndo();
-    for (const x of partsOnLine(d.v)) {
+    const parts = partsOnLine(d.v),
+      loose = shoppingScope().find((pr) => pr.loose);
+    // nothing keeps a part without a project once it is bought
+    if (loose?.parts.some((x) => parts.includes(x))) {
+      rememberUndo('Bought, and off the list.');
+      loose.parts = loose.parts.filter((x) => !parts.includes(x));
+    } else dropUndo();
+    for (const x of parts) {
       x.got += x.buy;
       x.buy = 0;
     }
@@ -236,9 +373,23 @@ Object.assign(actions, {
     const f = state.find,
       [l, w] = neededSize(),
       n = missingInSearch();
+    state.take = null;
     state.part = { ...blankPart(), m: f.m[0], t: f.t[0], l, w, q: n, buy: n };
-    if (state.projects.length) go('p_pick');
-    else actions.newproject({ v: 'keep' });
+    if (workProject()) actions.pickproject({ v: state.work });
+    else go('p_pick');
+  },
+  // on the list without a project
+  noproject() {
+    const { name, m, t, l, w, q, buy } = state.part;
+    rememberUndo(`${partsText(q)} on the shopping list.`);
+    let pr = state.projects.find((x) => x.loose);
+    if (!pr) state.projects.push((pr = { ...blankProject(), name: 'No project', loose: 1 }));
+    addPart(pr, { name, m, t, l, w, q, buy });
+    state.part = null;
+    state.flow = 'projects';
+    state.hist = ['home', 'projects'];
+    state.shop = 0;
+    go('shop', 1);
   },
   pickproject(d) {
     const { name, m, t, l, w, q, buy } = state.part;

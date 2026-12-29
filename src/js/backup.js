@@ -100,7 +100,8 @@ async function readBackup(file) {
       })),
       locs: unique(o.locs.map(str)),
       lastLoc: str(o.lastLoc || ''),
-      projects: readProjects(o.projects, new Map(o.stock.map((p, i) => [p.id, i + 1]))),
+      work: 0, // the projects get new ids
+      projects: readProjects(o.projects, new Map(o.stock.map((p, i) => [p.id, i + 1])), pics),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     if (!d.locs.length) throw 0;

@@ -757,7 +757,7 @@ test('changing one answer in Find keeps the others in view, and only an impossib
     await page.locator('[id="k-Birch ply"]').tap();
     await page.locator('[id="k-Oak panel"]').tap();
     await page.tap('#next');
-    assert.match(await page.locator('#view').innerText(), /No 12.mm Oak panel in stock/);
+    assert.match(await page.locator('#view').innerText(), /No 12.mm in Oak panel/);
     assert.deepEqual(await pills(), ['Oak panel', 'Thickness', ...all.slice(2)]);
     // past it by another pill: still asked, never quietly dropped
     await page.tap('#j-f_qty');
@@ -927,11 +927,16 @@ test('prices and product numbers of a material, for each thickness and sheet siz
     assert.equal(await page.getByLabel(no).count(), 1);
   }));
 
+const openProjects = async (page) => {
+  await page.tap('#opts');
+  await page.tap('#o-projects');
+};
 const newProject = async (page, name, parts) => {
-  await page.tap('#b-start-projects');
+  await openProjects(page);
   await page.tap('#next');
   await page.fill('[id="n-np.name"]', name);
-  await page.keyboard.press('Enter');
+  await page.tap('#next');
+  await page.tap('#b-addparts-');
   await page.tap('#b-partmat-MDF');
   await page.tap('#b-partthick-19');
   for (const numbers of parts)
@@ -1010,8 +1015,9 @@ test('what Find can not cover goes on the shopping list of a project', () =>
       await page.tap('#next');
     }
     await page.tap('[data-a=tolist]');
+    await page.tap('#b-newproject-keep');
     await page.fill('[id="n-np.name"]', 'Stage');
-    await page.keyboard.press('Enter');
+    await page.tap('#next');
     assert.equal(await title(page), 'Stage');
     const [x] = (await stored(page)).projects[0].parts;
     assert.deepEqual([x.m, x.t, x.l, x.w, x.q, x.buy], ['MDF', 19, 2700, 2000, 3, 3]);
@@ -1036,5 +1042,200 @@ test('phones without projects start with none, and a backup brings them back', (
     await page.tap('#b-doload-');
     await page.waitForSelector('#b-start-stock');
     await page.tap('#b-start-stock');
-    assert.match(await page.locator('#p-1').innerText(), /Planned for Box/);
+    assert.match(await page.locator('#p-1').innerText(), /Reserved for Box/);
+  }));
+
+test('a project has a client, a date and a picture, and goes to the archive when finished', () =>
+  phone(async (page) => {
+    await newProject(page, 'Shelves', [['850', '400', '1']]);
+    // as saved by version 0.17
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('sheet-stock'));
+      for (const k of ['client', 'date', 'pic', 'done', 'due', 'used']) delete s.projects[0][k];
+      addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+    });
+    await page.reload();
+    await page.waitForSelector('#b-editproject-');
+    const today = await page.evaluate(() => new Date().toLocaleDateString('sv'));
+    assert.equal((await stored(page)).projects[0].date, today);
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.tap('#b-editproject-');
+    await page.fill('[id="n-np.client"]', 'Ms <i>Oak');
+    await page.locator('[id="n-np.client"]').blur();
+    await page.fill('[id="n-np.date"]', '2025-03-04');
+    await page.fill('[id="n-np.due"]', '2025-04-05');
+    await page.setInputFiles('#picture', new URL('../icon-192.png', import.meta.url).pathname);
+    await page.waitForSelector('.pics img');
+    await page.tap('#next');
+    assert.match(await page.locator('#view').innerText(), /Ms <i>Oak\n+4 March 2025\n+Delivery 5 April 2025/);
+    await page.tap('.projectpic');
+    await page.tap('#shut');
+    await page.tap('#b-finishproject-');
+    let s = await stored(page);
+    assert.deepEqual([s.projects[0].done, s.projects[0].plan, s.projects[0].name], [1, [], 'Shelves']);
+    await page.tap('#undoit');
+    assert.equal((await stored(page)).projects[0].plan.length, 1);
+    await page.tap('#project-1');
+    await page.tap('#b-finishproject-');
+    // going elsewhere clears unused photos, but not this one
+    await page.tap('#back');
+    await page.tap('#b-start-stock');
+    await page.tap('#back');
+    await page.reload();
+    await openProjects(page);
+    await page.tap('#b-go-archive');
+    assert.match(await page.locator('#view').innerText(), /2025/);
+    assert.ok(await page.locator('#project-1 img').evaluate((i) => i.naturalWidth > 0));
+    await page.tap('#project-1');
+    await page.tap('#b-reopenproject-');
+    assert.equal((await stored(page)).projects[0].done, 0);
+  }));
+
+test('reserve a piece, use it for a project, and no question without projects', () =>
+  phone(async (page) => {
+    const start = (await stored(page)).stock,
+      single = start.find((p) => p.q === 1),
+      many = start.find((p) => p.q > 2);
+    const openPiece = async (p) => {
+      await page.tap('#b-start-stock');
+      await page.locator(`#p-${p.id}`).click();
+    };
+    // nothing to ask yet
+    await openPiece(single);
+    await page.tap('#use');
+    assert.match(await title(page), /offcuts/);
+    await page.tap('#undoit');
+    await page.waitForSelector('#b-start-stock');
+    // the first project is made on the way
+    await openPiece(many);
+    await page.tap('#reserve');
+    await page.tap('#plus');
+    await page.tap('#next');
+    await page.fill('[id="n-np.name"]', 'Bed');
+    await page.tap('#next');
+    assert.match(await page.locator('#view').innerText(), /2 reserved for Bed/);
+    let s = await stored(page);
+    assert.deepEqual(s.projects[0].plan, Array(2).fill({ p: many.id, cuts: [], whole: 1 }));
+    assert.deepEqual(s.stock, start);
+    await page.tap('#undoit');
+    assert.deepEqual((await stored(page)).projects[0].plan, []);
+    // from inside the project: tap to reserve, tap to release
+    await page.tap('#back');
+    await page.tap('#back');
+    await openProjects(page);
+    await page.tap('#project-1');
+    await page.tap('#b-fromstock-');
+    await page.tap(`#hold-${single.id}`);
+    assert.equal(await page.getAttribute(`#hold-${single.id}`, 'aria-pressed'), 'true');
+    await page.locator(`#hold-${single.id}`).click();
+    assert.deepEqual((await stored(page)).projects[0].plan, []);
+    await page.locator(`#hold-${single.id}`).click();
+    await page.tap(`#hold-${many.id}`);
+    await page.tap('#b-takeall-');
+    await page.tap('#next');
+    assert.equal((await stored(page)).projects[0].plan.length, many.q + 1);
+    // used on the project's page: back to it
+    await page.locator('[data-a=useheld]').first().tap();
+    await page.tap('#b-finish-');
+    assert.equal(await title(page), 'Bed');
+    s = await stored(page);
+    assert.equal(s.stock.length, start.length - 1);
+    assert.equal(s.projects[0].used[0].q, 1);
+    // used from the stock: asked, with a way out
+    await page.tap('#back');
+    await page.tap('#back');
+    await openPiece(many);
+    assert.equal(await page.locator('#reserve').count(), 0, 'all of them are reserved');
+    await page.tap('#use');
+    await page.tap('#next');
+    assert.match(await title(page), /which project/);
+    await page.tap('#next');
+    assert.match(await page.locator('#undo').innerText(), /was reserved for Bed/);
+    s = await stored(page);
+    assert.equal(s.projects[0].plan.length, many.q - 1);
+    assert.equal(s.projects[0].used.length, 1);
+    await page.tap('#undoit');
+    await page.waitForSelector('#b-start-stock');
+    await openPiece(many);
+    await page.tap('#use');
+    await page.tap('#next');
+    await page.tap('#b-forproject-1');
+    s = await stored(page);
+    assert.deepEqual([s.projects[0].plan.length, s.projects[0].used.length], [many.q - 1, 2]);
+  }));
+
+test('the project he is working on: picked in Find, reserved for in one tap, changed and cleared', () =>
+  phone(async (page) => {
+    assert.equal(await page.locator('.big button').count(), 3);
+    await page.tap('#b-start-find');
+    assert.equal(await page.locator('.work').count(), 0, 'nothing about projects as long as there are none');
+    await page.tap('#back');
+    await newProject(page, 'Bed', []);
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#b-start-find');
+    await page.tap('.work button');
+    await page.tap('#b-newproject-keep');
+    await page.fill('[id="n-np.name"]', 'Desk');
+    await page.tap('#next');
+    assert.equal(await title(page), 'Specify material');
+    assert.equal(await page.locator('.work').innerText(), 'Desk');
+    await page.locator('[data-a=tick]:has-text("MDF")').first().tap();
+    for (let i = 0; i < 5 && !(await page.locator('[data-a=open]').count()); i++)
+      await page.tap(i ? '#b-skip-, #next' : '#next');
+    await page.waitForSelector('.work');
+    await page.locator('[data-a=open]').first().tap();
+    assert.match(await page.locator('#reserve').innerText(), /Reserve for\s+Desk/);
+    await page.tap('#reserve');
+    if (await page.locator('#b-takeall-').count()) await page.tap('#next');
+    let s = await stored(page);
+    const desk = s.projects.find((pr) => pr.name === 'Desk');
+    assert.deepEqual([desk.plan.length, s.v], [1, 'piece']);
+    await page.tap('#back');
+    // the chip opens the project, and Back leads to the search again
+    await page.tap('.work button');
+    assert.equal(await title(page), 'Desk');
+    await page.tap('#back');
+    assert.equal((await stored(page)).v, 'results');
+    await page.tap('.work button');
+    await page.tap('#b-workon-');
+    await page.locator('[data-a=setwork]', { hasText: 'Bed' }).tap();
+    assert.equal(await page.locator('.work').innerText(), 'Bed');
+    await page.tap('.work button');
+    await page.tap('#b-setwork-0');
+    assert.equal(await title(page), 'Bed');
+    await page.tap('#back');
+    assert.equal(await page.locator('.work').innerText(), 'Choose project');
+  }));
+
+test('what is not in stock can be searched for, and goes on the shopping list without a project', () =>
+  phone(async (page) => {
+    await page.tap('#b-start-find');
+    await page.locator('[data-a=tick]:has-text("MDF")').first().tap();
+    await page.tap('#next');
+    const none = page.locator('.ticks .none').first(),
+      t = +(await none.getAttribute('data-v'));
+    assert.match(await none.innerText(), /none in stock/);
+    await none.tap();
+    await page.tap('#next');
+    for (const number of ['800', '400', '3']) {
+      await page.fill('.num input', number);
+      await page.locator('.num input').blur();
+      await page.tap('#next');
+    }
+    await page.tap('[data-a=tolist]');
+    await page.tap('#next');
+    assert.equal(await title(page), 'Shopping list');
+    let [pr] = (await stored(page)).projects;
+    assert.deepEqual([pr.loose, pr.parts.map((x) => [x.m, x.t, x.l, x.w, x.buy])], [1, [['MDF', t, 800, 400, 3]]]);
+    await page.tap('[data-a=bought]');
+    assert.deepEqual((await stored(page)).projects, []);
+    await page.tap('#undoit');
+    assert.equal((await stored(page)).projects[0].parts.length, 1);
+    // no project of its own, only the list
+    await page.tap('#back');
+    assert.equal(await page.locator('[data-a=openproject]').count(), 0);
+    await page.tap('[data-a=shop]');
+    assert.equal(await page.locator('[data-a=bought]').count(), 1);
   }));

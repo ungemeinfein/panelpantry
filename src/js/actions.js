@@ -60,6 +60,7 @@ const actions = {
   start(d) {
     if (!state.undo?.stays || d.v === 'add') state.undo = null;
     const used = new Set([...state.stock, ...(state.undo ? [state.undo.draft.form] : [])].flatMap((p) => p.photos));
+    for (const pr of state.projects) used.add(pr.pic);
     for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     state.job = 0;
@@ -118,7 +119,9 @@ const actions = {
     state.err = '';
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
-    if (was === 'howmany' && state.take?.top) $('view').scrollTop = state.take.top;
+    if (['howmany', 'whichproject'].includes(was) && state.v === 'stock' && state.take?.top)
+      $('view').scrollTop = state.take.top;
+    if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
   },
   go(d) {
     state.add = {};
@@ -235,10 +238,11 @@ const actions = {
     const d = $('sheet'),
       n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
       unsaved = notBackedUp(),
+      active = activeProjects().length,
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('projects', 'list', 'My projects', active ? (active === 1 ? '1 project' : active + ' projects') : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
@@ -256,6 +260,7 @@ const actions = {
   pickopt(d) {
     if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
     $('sheet').close();
+    if (d.v === 'projects') return actions.start(d);
     screens[d.v] ? go(d.v) : actions[d.v]();
   },
   menu() {
@@ -347,7 +352,12 @@ const actions = {
   look(d) {
     const f = $('full'),
       draw = +d.v < 0,
-      p = state.v === 'a_done' ? state.form : pieceById(state.id),
+      p =
+        state.v === 'a_done'
+          ? state.form
+          : state.v === 'project'
+            ? { photos: [currentProject().pic] }
+            : pieceById(state.id),
       a = photosOf(p),
       shut = '<button id="shut" data-a="shut">Close</button>';
     f.className = draw ? 'draw' : '';
@@ -407,7 +417,7 @@ const actions = {
           s.heard = 0;
           learnMishearing();
           const all = s.was || s.t;
-          s.t = all.filter((t) => thicknessesInStock(s.m).includes(t));
+          s.t = all.filter((t) => allThicknesses(s.m).includes(t));
           s.was = s.t.length < all.length ? all : null;
           answerGiven(s, 'f_thick');
         },
@@ -436,7 +446,7 @@ const actions = {
         },
         f_len: () => (toNumber(s.l) ? go('f_wid') : showError('Pick a length first.')),
         f_wid: () => (toNumber(s.w) ? answerGiven(s, 'f_qty') : showError('Pick a width first.')),
-        howmany: () => actions.take(pieceCount(state.take.q, mostOf('take.q'))),
+        howmany: () => askProject(pieceCount(state.take.q, mostOf('take.q'))),
         f_qty: () => {
           s.q = pieceCount(s.q);
           s.got = 0;
@@ -583,24 +593,35 @@ const actions = {
   },
   // several alike: first ask how many are gone
   use() {
-    if (pieceById(state.id).q < 2) return actions.take(1);
-    state.take = { q: 1 };
-    go('howmany');
+    state.take = { q: 1, then: 'use' };
+    pieceById(state.id).q > 1 ? go('howmany') : askProject(1);
   },
   takeall() {
-    actions.take(pieceById(state.id).q);
+    askProject(mostOf('take.q'));
   },
-  take(n) {
+  // pr = the project it was used for, if any
+  take(n, pr) {
     const p = pieceById(state.id),
       top = state.take?.top;
     state.take = null;
     state.used = state.form = null;
     const planned = plannedFor(p.id),
-      lost = p.q - n < sum(planned, (x) => x.n);
+      own = pr ? Math.min(n, heldCount(pr, p.id)) : 0,
+      lost = p.q - n < sum(planned, (x) => x.n) - own,
+      others = planned.filter((x) => x.pr !== pr || x.n > own);
     rememberUndo(
-      `Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.${lost ? ` It was planned for ${planned.map((x) => x.pr.name).join(' and ')}.` : ''}`,
+      `Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.${lost ? ` It was reserved for ${others.map((x) => x.pr.name).join(' and ')}.` : ''}`,
     );
-    state.used = { ...p, n, ...(top !== undefined && { list: 1, top }) };
+    if (pr) {
+      const cut = useForProject(pr, p, n);
+      if (cut) state.undo.text += ` ${partsText(cut)} marked as cut.`;
+    }
+    state.used = {
+      ...p,
+      n,
+      ...(top !== undefined && { list: 1, top }),
+      ...(pr && state.flow === 'projects' && pr.id === state.pr && { pr: pr.id }), // it started on the project's page
+    };
     if (state.cut && state.find.q > 1) {
       state.job = 1;
       if (!state.find.got) state.find.lock = { m: p.m, t: p.t };
@@ -628,9 +649,8 @@ const actions = {
     const top = $('view').scrollTop;
     state.id = +d.v;
     state.cut = 0;
-    state.take = { q: 1, top };
-    if (pieceById(state.id).q < 2) actions.take(1);
-    else go('howmany');
+    state.take = { q: 1, then: 'use', top };
+    pieceById(state.id).q > 1 ? go('howmany') : askProject(1);
   },
   undo() {
     if (state.undo.draft) {
@@ -831,7 +851,7 @@ const actions = {
       state.from = v;
       return go('moveto');
     }
-    const needs = d.k === 'mat' && state.projects.find((pr) => pr.parts.some((x) => x.m === v));
+    const needs = d.k === 'mat' && activeProjects().find((pr) => pr.parts.some((x) => x.m === v));
     if (needs) return showError(`${needs.name} needs ${v}, so it stays.`);
     rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' mm' : v}.`);
     if (d.k === 'loc') state.locs = state.locs.filter((l) => l !== v);

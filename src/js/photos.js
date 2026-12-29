@@ -19,6 +19,29 @@ const shrinkPhoto = (file) =>
     };
     im.src = url;
   });
+// the one picture of a project; from the photo library too, as it may well be a drawing
+async function addProjectPicture(file) {
+  const np = state.np;
+  if (!file || !np) return;
+  let id,
+    err = '';
+  try {
+    const d = await shrinkPhoto(file),
+      had = Object.values(state.pics).includes(d);
+    id = addPic(d);
+    if (!save() || !(await savePhotos())) {
+      if (!had) delete state.pics[id];
+      id = '';
+      err = 'No room for more photos in this browser.';
+    }
+  } catch {
+    err = 'That photo could not be read.';
+  }
+  if (state.np !== np || state.v !== 'p_name') return; // left the screen meanwhile
+  if (id) np.pic = id;
+  state.err = err;
+  render();
+}
 async function addPhotos(files) {
   const f = state.form;
   let err = '';

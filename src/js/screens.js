@@ -12,7 +12,7 @@ const screens = {
   home() {
     const tot = countPieces(state.stock);
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}${actionButton('start', 'projects', `${icon('list')}<span>My projects<small>${state.projects.length ? state.projects.length + (state.projects.length === 1 ? ' project' : ' projects') : 'Parts and shopping'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
   },
   // find a piece
@@ -20,11 +20,10 @@ const screens = {
     const a = materialsInStock(),
       f = state.find;
     return {
-      h: `${a.length && !f.fix && !f.got ? searchField() : ''}${f.fix ? searchPills(0) : ''}<div><h1>Specify material</h1>${a.length ? '' : '<p class="soft">No stock yet. Add a piece first.</p>'}</div>${a.length ? tickButtons('find.m', materialNames(), f.m, escNoBreak, a) : ''}`,
-      b: a.length
-        ? (f.fix || f.got ? '' : `<button class="main" id="done" data-a="ask">Show pieces</button>`) +
-          nextOrSkip(f.m.length)
-        : '',
+      h: `${f.fix ? '' : workChip()}${!f.fix && !f.got ? searchField() : ''}${f.fix ? searchPills(0) : ''}<h1>Specify material</h1>${tickButtons('find.m', materialNames(), f.m, escNoBreak, a)}`,
+      b:
+        (f.fix || f.got ? '' : `<button class="main" id="done" data-a="ask">Show pieces</button>`) +
+        nextOrSkip(f.m.length),
     };
   },
   f_thick() {
@@ -59,6 +58,7 @@ const screens = {
     const f = state.find;
     return {
       h:
+        workChip() +
         (f.heard && !f.got ? `<p class="heard">“${esc(f.say.trim())}”</p>` : '') +
         searchPills(4) +
         (f.heard && !f.got ? f.open.map((x) => `<p class="hint">${esc(x)}.</p>`).join('') : '') +
@@ -69,20 +69,34 @@ const screens = {
   piece() {
     const p = pieceById(state.id),
       n = neededSize(),
-      c = state.cut;
+      c = state.cut,
+      free = freeCount(p);
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>${
+        free < p.q
+          ? `<div class="links">${plannedFor(p.id)
+              .map(({ pr }) => actionButton('releasefrom', pr.id, `Release from ${esc(pr.name)}`, 'link'))
+              .join('')}</div>`
+          : ''
+      }
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>${sawNote(p, n, c)}` : ''))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
-      b: `<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`,
+      b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 ? `<button id="reserve" data-a="reserve"><span>Reserve for ${findProject() ? `<small>${esc(findProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
     };
   },
   howmany() {
-    const p = pieceById(state.id);
+    const p = pieceById(state.id),
+      most = mostOf('take.q');
     return {
-      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>How many did you use?</h1>${countInput('take.q', state.take.q, 'typed')}`,
-      b: actionButton('takeall', '', p.q === 2 ? 'Both of them' : `All ${p.q} of them`, 'link') + nextButton(),
+      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>${state.take.then === 'reserve' ? 'How many to reserve?' : 'How many did you use?'}</h1>${countInput('take.q', state.take.q, 'typed')}`,
+      b:
+        actionButton(
+          'takeall',
+          '',
+          most < p.q ? `All ${most} that are free` : most === 2 ? 'Both of them' : `All ${most} of them`,
+          'link',
+        ) + nextButton(),
     };
   },
   // after adding a piece: its number, to be written on the wood
@@ -393,7 +407,8 @@ function headerHtml(stay) {
       ? state.part.id
         ? 'Edit part'
         : 'Add parts'
-      : PROJECT_SCREENS.includes(state.v) || (state.flow === 'projects' && ['piece', 'used'].includes(state.v))
+      : PROJECT_SCREENS.includes(state.v) ||
+          (state.flow === 'projects' && ['piece', 'used', 'howmany', 'whichproject'].includes(state.v))
         ? 'My projects'
         : a
           ? f.left
@@ -421,14 +436,15 @@ function headerHtml(stay) {
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
-  (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
+  (['howmany', 'whichproject'].includes(state.v) && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
   (state.v === 'label' && !pieceById(state.label?.id)) ||
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'a_twin' && !screens.a_twin().h) ||
-  (['project', 'p_mat', 'p_thick', 'p_part', 'check'].includes(state.v) && !currentProject()) ||
+  (['project', 'p_stock', 'p_mat', 'p_thick', 'p_part', 'check'].includes(state.v) && !currentProject()) ||
   (['p_mat', 'p_thick', 'p_part', 'p_pick'].includes(state.v) && !state.part) ||
   (state.v === 'p_name' && !state.np) ||
+  (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||

@@ -11,7 +11,8 @@
 //   find     the search: m, t, l, w, q as above, got = pieces already cut, was = thicknesses the new material doesn't come in, by and rev = sorting of the results
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
-//            np = the name being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets
+//            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets,
+//            work = the project he is working on (0 = none): Reserve in Find goes straight to it
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
@@ -35,6 +36,7 @@ const freshState = () => ({
   stock: samplePieces(),
   mats: startMaterials(),
   projects: [],
+  work: 0,
   ...(HOSTED
     ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
     : { locs: startLocations(), lastLoc: 'Rack 2' }),

@@ -26,6 +26,7 @@ const start = async (d) => {
     state.stock.forEach((p) => learnPresets(p));
   }
   state.projects ??= [];
+  completeProjects();
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.noNumbers; // and piece numbers could be switched off
   delete state.load; // earlier versions kept a backup in here that was never loaded

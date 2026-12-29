@@ -1,10 +1,23 @@
 // The screens of projects and shopping lists, see projects.js.
 
-const PROJECT_SCREENS = ['projects', 'p_name', 'project', 'p_mat', 'p_thick', 'p_part', 'check', 'shop', 'p_pick'];
+const PROJECT_SCREENS = [
+  'projects',
+  'archive',
+  'p_name',
+  'project',
+  'p_stock',
+  'workon',
+  'p_mat',
+  'p_thick',
+  'p_part',
+  'check',
+  'shop',
+  'p_pick',
+];
 const partsText = (n) => (n === 1 ? '1 part' : n + ' parts');
 const plannedText = (p) =>
   plannedFor(p.id, PROJECT_SCREENS.includes(state.v) ? state.pr : 0)
-    .map(({ pr, n }) => `${p.q > 1 ? n + ' planned' : 'Planned'} for ${pr.name}`)
+    .map(({ pr, n }) => `${p.q > 1 ? n + ' reserved' : 'Reserved'} for ${pr.name}`)
     .join(', ');
 const plannedHtml = (p) => {
   const t = plannedText(p);
@@ -14,7 +27,7 @@ const plannedHtml = (p) => {
 const statusTags = (s, q) => {
   const tag = (n, word, c = '') =>
     n ? `<span class="tag ${c}">${n === q ? word[0].toUpperCase() + word.slice(1) : `${n} ${word}`}</span>` : '';
-  const a = tag(s.buy, 'to buy', 'tobuy') + tag(s.planned, 'planned') + tag(s.got, 'bought') + tag(s.cut, 'cut');
+  const a = tag(s.buy, 'to buy', 'tobuy') + tag(s.planned, 'from stock') + tag(s.got, 'bought') + tag(s.cut, 'cut');
   return a ? `<span class="tags">${a}</span>` : '';
 };
 const partRow = (pr, x) =>
@@ -35,14 +48,32 @@ const sheetCard = (pr, s, links) => {
   const p = typeof s.p === 'object' ? s.p : pieceById(s.p),
     parts = unique(s.cuts.map((c) => c[4])).map((id) => pr.parts.find((x) => x.id === id)),
     count = (x) => s.cuts.filter((c) => c[4] === x.id).length;
-  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span></button>${cutsDrawing(p, s.cuts)}<ul class="cutlist">${parts.map((x) => `<li><b>${count(x)}×</b> ${escNoBreak(sizeText(x))}${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span><div class="cardlinks">${links}</div></div></li>`;
+  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(p, s.cuts)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li><b>${count(x)}×</b> ${escNoBreak(sizeText(x))}${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
 };
-const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : state.projects);
+const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
+const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
 const shopButton = (id, n) =>
   actionButton('shop', id, `${icon('list')}<span>Shopping list<small>${n} to buy</small></span>`, 'withicon entry');
 // a text field that may stay empty; go = what Enter does
 const partField = (k, label, value, go, numeric) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" ${numeric ? 'inputmode="numeric" maxlength="6"' : 'maxlength="60"'} enterkeyhint="next" id="n-part.${k}" data-in="part.${k}" data-go="${go}" value="${esc(value ?? '')}"></label>`;
+const dueText = (pr) => (pr.due ? `Delivery ${dayText(pr.due)}` : '');
+const reservedText = (pr) => (pr.plan.length ? `${piecesText(pr.plan.length)} reserved` : '');
+// at the top of Find: the project he is working on, a tap opens it; without one a way to pick it
+const workChip = () => {
+  const pr = workProject();
+  return pr || activeProjects().length
+    ? `<div class="chosen work">${actionButton(pr ? 'openwork' : 'workon', '', `${icon('list')}<span>${pr ? esc(pr.name) : 'Choose project'}</span>`, pr ? 'now' : '')}</div>`
+    : '';
+};
+// one project in a list, with its picture on the right
+const projectRow = (pr) => {
+  const s = projectStatus(pr),
+    facts = [esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q), reservedText(pr)].filter(Boolean);
+  return `<li><button class="piece plain" id="project-${pr.id}" data-a="openproject" data-v="${pr.id}"><span><b class="name">${esc(pr.name)}</b><span class="facts lines">${facts.map((x) => `<span>${x}</span>`).join('')}</span>${pr.done ? '' : statusTags(s, s.q)}</span>${state.pics[pr.pic] ? `<img src="${esc(state.pics[pr.pic])}" alt="">` : icon('more')}</button></li>`;
+};
+const projectField = (k, label, value, go) =>
+  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="60" enterkeyhint="next" id="n-np.${k}" data-in="np.${k}" data-go="${go}" value="${esc(value)}"></label>`;
 let copiedText = '';
 // how many pieces of a search can't come from stock; 0 as long as the answers don't say exactly what to buy
 const missingInSearch = () => {
@@ -55,44 +86,138 @@ const missingInSearch = () => {
 
 Object.assign(screens, {
   projects() {
-    const buy = sum(state.projects, (pr) => projectStatus(pr).buy);
+    const active = activeProjects(),
+      archived = archivedProjects().length,
+      buy = sum(everyList(), (pr) => projectStatus(pr).buy);
     return {
       h: `<h1 class="vh">My projects</h1>${buy ? shopButton(0, buy) : ''}${
-        state.projects.length
-          ? `<ul class="rows">${[...state.projects]
-              .reverse()
-              .map((pr) => {
-                const s = projectStatus(pr);
-                return `<li><button class="piece plain" id="project-${pr.id}" data-a="openproject" data-v="${pr.id}"><span><b class="name">${esc(pr.name)}</b><span class="facts">${s.q ? partsText(s.q) : 'No parts yet'}</span>${statusTags(s, s.q)}</span>${icon('more')}</button></li>`;
-              })
-              .join('')}</ul>`
-          : '<h2>No projects yet.</h2>'
-      }`,
+        active.length
+          ? `<ul class="rows">${active.map(projectRow).join('')}</ul>`
+          : `<h2>${archived ? 'Nothing in progress.' : 'No projects yet.'}</h2>`
+      }${archived ? actionButton('go', 'archive', `${icon('stock')}<span>Finished<small>${archived === 1 ? '1 project' : archived + ' projects'}</small></span>`, 'withicon entry') : ''}`,
       b: '<button class="main" id="next" data-a="newproject">New project</button>',
     };
   },
-  p_name() {
+  // every finished project, by year
+  archive() {
+    const all = archivedProjects();
     return {
-      h: `<h1>${state.np.id ? 'Rename project' : 'New project'}</h1><input type="text" autocomplete="off" maxlength="60" enterkeyhint="done" id="n-np.name" data-in="np.name" data-go="nameproject" value="${esc(state.np.name)}" placeholder="Project name" aria-label="Project name">`,
-      b: `<button class="main" id="next" data-a="nameproject">${state.np.id ? 'Save' : 'Next'}</button>`,
+      h: `<h1>Finished projects</h1>${unique(all.map((pr) => pr.date.slice(0, 4)))
+        .map(
+          (y) =>
+            `<section class="field"><h2>${y}</h2><ul class="rows">${all
+              .filter((pr) => pr.date.startsWith(y))
+              .map(projectRow)
+              .join('')}</ul></section>`,
+        )
+        .join('')}`,
+    };
+  },
+  p_name() {
+    const np = state.np,
+      pic = state.pics[np.pic];
+    return {
+      h: `<h1>${np.id ? 'Edit project' : 'New project'}</h1><div class="partin details">${projectField('name', 'Project title', np.name, 'nextdetail')}${projectField('client', 'Client (optional)', np.client, 'saveproject')}</div>
+<label class="lab">Date<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
+<label class="lab">Delivery date (optional)<input type="date" id="n-np.due" data-in="np.due" value="${esc(np.due)}"></label>
+${
+  pic
+    ? `<div class="pics"><div><img src="${esc(pic)}" alt="Picture of the project"><button data-a="nopicture">Remove picture</button></div></div>`
+    : ''
+}<label class="pick">${icon('camera')}${pic ? 'Choose another picture' : 'Add a picture'}<input type="file" accept="image/*" id="picture"></label>`,
+      b: `<button class="main" id="next" data-a="saveproject">${np.id ? 'Save' : 'Next'}</button>`,
     };
   },
   project() {
     const pr = currentProject(),
       s = projectStatus(pr),
-      plan = groupSheets(pr.plan);
+      all = groupSheets(pr.plan),
+      plan = all.filter((x) => x.cuts.length),
+      held = all.filter((x) => !x.cuts.length),
+      release = (x) =>
+        actionButton(
+          'release',
+          x.at,
+          x.times > 2 ? `Release all ${x.times}` : x.times > 1 ? 'Release both' : 'Release',
+          'link',
+        ),
+      ready = s.q > 0 && s.cut + s.got === s.q, // nothing left to plan, buy or cut
+      pic = state.pics[pr.pic];
     return {
-      h: `<div><h1>${esc(pr.name)}</h1>${s.q ? `<p class="soft">${partsText(s.q)}</p>` : ''}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
+      h: `<div><h1>${esc(pr.name)}</h1><p class="soft">${[esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q), pr.done && 'Finished'].filter(Boolean).join('<br>')}</p></div>${
+        pr.done
+          ? ''
+          : pr.id === state.work
+            ? `<div class="working"><p>${icon('tick')}Working on this</p><div class="links">${actionButton('workon', '', 'Change', 'link')}${actionButton('setwork', 0, 'Clear', 'link')}</div></div>`
+            : `<div class="links">${actionButton('setwork', pr.id, 'Work on this project', 'link')}</div>`
+      }${pic ? `<button class="projectpic" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
-          ? `<section class="field"><h2>Cut from stock</h2><ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : 'I cut this', 'quiet'))).join('')}</ul></section>`
+          ? `<section class="field"><h2>Cut from stock</h2><ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : 'I cut this', 'quiet') + release(x))).join('')}</ul></section>`
           : ''
-      }${partsHtml(pr)}
-${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'quiet withicon') : ''}${s.planned || s.buy ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('renameproject', '', 'Rename', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
-      b: !pr.parts.length
-        ? '<button class="main" id="next" data-a="addparts">Add parts</button>'
-        : s.open
-          ? '<button class="main" id="next" data-a="check">Check my stock</button>'
-          : '',
+      }${
+        held.length
+          ? `<section class="field"><h2>Reserved</h2><ul class="list">${held.map((x) => sheetCard(pr, x, actionButton('useheld', x.at, x.times > 1 ? 'I used one of these' : 'I used it', 'quiet') + release(x))).join('')}</ul></section>`
+          : ''
+      }${partsHtml(pr)}${
+        pr.used.length
+          ? `<section class="field"><h2>Used from stock</h2><ul class="rows">${pr.used.map((x) => `<li><div class="piece plain"><span><b>${bigSizeHtml(x)}</b><span class="what">${esc(pieceName(x))}</span></span><span class="times">${x.q}×</span></div></li>`).join('')}</ul></section>`
+          : ''
+      }
+${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${pr.done ? actionButton('reopenproject', '', 'Reopen', 'link') : ready ? '' : actionButton('finishproject', '', 'Finish project', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
+      b: pr.done
+        ? ''
+        : ready
+          ? '<button class="main" id="next" data-a="finishproject">Finish project</button>'
+          : s.open
+            ? '<button class="main" id="next" data-a="check">Check my stock</button>'
+            : '',
+    };
+  },
+  // which project Find works for
+  workon() {
+    return {
+      h: `<h1>Working on which project?</h1><div class="col1">${activeProjects()
+        .map((pr) => actionButton('setwork', pr.id, esc(pr.name), pr.id === state.work ? 'on' : ''))
+        .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>`,
+      b: '<button class="main" id="next" data-a="setwork" data-v="0">No project</button>',
+    };
+  },
+  // the whole stock: a tap reserves a piece for the project, or releases it again
+  p_stock() {
+    const pr = currentProject(),
+      wanted = pr.parts.map(kindOf),
+      row = (p) => {
+        const own = heldCount(pr, p.id);
+        return `<li><button class="piece plain${own ? ' held' : ''}" id="hold-${p.id}" data-a="hold" data-v="${p.id}" aria-pressed="${!!own}"${own || freeCount(p) > 0 ? '' : ' disabled'}><span>${factsHtml(p, '', 1)}${own ? `<span class="tags"><span class="tag">${p.q > 1 ? own + ' reserved' : 'Reserved'}</span></span>` : ''}</span>${own ? icon('tick') : ''}</button></li>`;
+      };
+    return {
+      h: `<div><h1>Reserve from my stock</h1><p class="soft">${esc(pr.name)}</p></div>${
+        byKind(state.stock)
+          .sort((a, b) => wanted.includes(kindOf(b[0])) - wanted.includes(kindOf(a[0])))
+          .map(
+            (a) =>
+              `<section class="field"><h2>${esc(pieceName(a[0]))}</h2><ul class="rows">${a
+                .sort((x, y) => area(y) - area(x))
+                .map(row)
+                .join('')}</ul></section>`,
+          )
+          .join('') || '<h2>No stock yet.</h2>'
+      }`,
+      b: '<button class="main" id="next" data-a="held">Done</button>',
+    };
+  },
+  // after "I used it" or "Reserve for a project"; the project that has the piece reserved comes first
+  whichproject() {
+    const p = pieceById(state.id),
+      { q, then } = state.take,
+      mine = plannedFor(p.id).map((x) => x.pr);
+    return {
+      h: `${answerPills(pieceName(p), sizeText(p), ...(q > 1 ? [piecesText(q)] : []))}<h1>${then === 'reserve' ? 'Reserve for which project?' : 'Used for which project?'}</h1><div class="col1">${unique(
+        [...(then === 'reserve' ? [] : mine), workProject(), ...activeProjects()].filter(Boolean),
+      )
+        .map((pr) => actionButton('forproject', pr.id, esc(pr.name)))
+        .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>`,
+      b: then === 'reserve' ? '' : '<button class="main" id="next" data-a="forproject" data-v="0">No project</button>',
     };
   },
   p_mat() {
@@ -132,7 +257,7 @@ ${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'qui
           : buy
             ? `<div class="short">${icon('warn')}<div><h1>${have} of ${all} from stock</h1><p>${buy} to buy</p></div></div>`
             : `<h1>${all === 1 ? 'It is' : `All ${all} are`} in stock</h1>`
-      }${elsewhere ? `<p class="soft">${piecesText(elsewhere)} left out, planned for another project</p>` : ''}${
+      }${elsewhere ? `<p class="soft">${piecesText(elsewhere)} left out, reserved for another project</p>` : ''}${
         pr.skip.length
           ? `<div class="links"><p class="soft">${piecesText(pr.skip.length)} left out by you</p>${actionButton('unskip', '', 'Use again', 'link')}</div>`
           : ''
@@ -153,7 +278,7 @@ ${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'qui
               .join('')}</ul>`
           : ''
       }`,
-      b: `<button class="main" id="next" data-a="plan">${have ? 'Plan it like this' : 'Put it on the shopping list'}</button>`,
+      b: `<button class="main" id="next" data-a="plan">${have ? 'Reserve these pieces' : 'Put it on the shopping list'}</button>`,
     };
   },
   shop() {
@@ -184,7 +309,7 @@ ${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'qui
     const share = touchScreen.matches && navigator.share,
       copy = copiedText && copiedText === shoppingText(groups, full) ? 'Copied' : 'Copy list';
     return {
-      h: `<div><h1>Shopping list</h1><p class="soft">${state.shop ? esc(scope[0].name) : 'All projects'}</p></div>${
+      h: `<div><h1>Shopping list</h1><p class="soft">${state.shop ? esc(scope[0].name) : everyList().length > 1 ? 'All projects' : esc(everyList()[0]?.name ?? '')}</p></div>${
         groups.length
           ? `<div class="seg" role="group" aria-label="Order as">${[
               ['', 'Cut to size'],
@@ -209,12 +334,10 @@ ${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'qui
   p_pick() {
     const x = state.part;
     return {
-      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1><div class="col1">${[
-        ...state.projects,
-      ]
-        .reverse()
+      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1><div class="col1">${activeProjects()
         .map((pr) => actionButton('pickproject', pr.id, esc(pr.name)))
         .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>`,
+      b: '<button class="main" id="next" data-a="noproject">No project</button>',
     };
   },
 });

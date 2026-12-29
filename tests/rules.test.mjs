@@ -19,7 +19,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece useForProject freeCount';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -245,7 +245,20 @@ test('the look of a material comes from its name, and unclear names stay plain',
 });
 
 const part = (id, l, w, q, more) => ({ id, name: '', m: 'MDF', t: 19, l, w, q, cut: 0, got: 0, buy: 0, ...more });
-const project = (id, parts, more) => ({ id, name: `Job ${id}`, parts, plan: [], skip: [], ...more });
+const project = (id, parts, more) => ({
+  id,
+  name: `Job ${id}`,
+  client: '',
+  date: '2026-12-29',
+  pic: '',
+  done: 0,
+  due: '',
+  parts,
+  plan: [],
+  used: [],
+  skip: [],
+  ...more,
+});
 const plan = (pr) => {
   const { sheets, missing } = app.checkProject(pr);
   pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: s.cuts }));
@@ -297,6 +310,30 @@ test('two projects never count on the same piece, and a plan follows the stock',
   assert.deepEqual(a.plan, []);
 });
 
+test('a reserved piece stays reserved, is cut first, and using it is recorded', () => {
+  const p = piece(1, 'MDF', 19, 900, 450, 3),
+    small = piece(2, 'MDF', 19, 870, 420),
+    a = project(1, [part(1, 850, 400, 1)], { skip: [1] }),
+    b = project(2, [part(1, 850, 400, 4)]);
+  app.use({ ...app.freshState(), stock: [p, small], projects: [a, b] });
+  app.reservePiece(a, p, 2);
+  app.tidyProjects();
+  assert.deepEqual([a.plan.length, a.skip, app.freeCount(p)], [2, [], 1]);
+  assert.equal(app.checkProject(b).elsewhere, 2);
+  const { sheets, kept, missing } = app.checkProject(a);
+  assert.deepEqual([sheets.map((s) => [s.p.id, s.whole]), kept.map((s) => s.p), missing], [[[1, 1]], [1], {}]);
+  a.plan = [...sheets.map((s) => ({ p: s.p.id, cuts: s.cuts, whole: 1 })), ...kept];
+  assert.equal(app.useForProject(a, p, 1), 0, 'the one without cuts goes first');
+  p.q--;
+  assert.equal(app.useForProject(a, p, 1), 1);
+  p.q--;
+  assert.deepEqual([a.parts[0].cut, a.plan, a.used], [1, [], [{ m: 'MDF', t: 19, l: 900, w: 450, q: 2 }]]);
+  app.reservePiece(b, p, 1);
+  p.q = 0;
+  app.tidyProjects();
+  assert.deepEqual(b.plan, []);
+});
+
 test('the shopping list adds up projects, as parts or as full sheets', () => {
   const list = [project(1, [part(1, 800, 400, 2, { buy: 2 })]), project(2, [part(1, 800, 400, 3, { buy: 1 }), part(2, 3000, 100, 1, { m: 'Oak panel', t: 27, buy: 1 })])]; // prettier-ignore
   app.use({ ...app.freshState(), stock: [], projects: list });
@@ -307,10 +344,20 @@ test('the shopping list adds up projects, as parts or as full sheets', () => {
 });
 
 test('projects in a backup keep their plan, and nothing malformed gets through', () => {
-  const good = project(7, [part(3, 850, 400, 2)], { plan: [{ p: 12, cuts: [[0, 0, 850, 400, 3]] }], skip: [12, 99] });
-  const [pr] = app.readProjects([good], new Map([[12, 1]]));
-  assert.deepEqual(pr, { ...good, id: 1, plan: [{ ...good.plan[0], p: 1 }], skip: [1] });
-  const bad = app.readProjects([{ parts: [{ id: 1 }, part(2, 500, 'x', 1)], plan: [{ p: 12, cuts: [['a', 0, 1, 1, 1]] }] }], new Map([[12, 1]])); // prettier-ignore
-  assert.deepEqual([bad[0].parts, bad[0].plan[0].cuts], [[], []]);
-  assert.deepEqual(app.readProjects(undefined, new Map()), []);
+  const good = project(7, [part(3, 850, 400, 2)], {
+    plan: [{ p: 12, cuts: [[0, 0, 850, 400, 3]] }],
+    skip: [12, 99],
+    client: 'Ms Oak',
+    pic: 'p1',
+    done: 1,
+    due: '2027-01-05',
+    used: [{ m: 'MDF', t: 19, l: 900, w: 450, q: 2 }],
+  });
+  good.plan.push({ p: 12, cuts: [], whole: 1 });
+  const [pr] = app.readProjects([good], new Map([[12, 1]]), { p1: 'x' });
+  assert.deepEqual(pr, { ...good, id: 1, plan: good.plan.map((s) => ({ ...s, p: 1 })), skip: [1] });
+  const bad = app.readProjects([{ date: '2026-99-01', pic: 'constructor', parts: [{ id: 1 }, part(2, 500, 'x', 1)], plan: [{ p: 12, cuts: [['a', 0, 1, 1, 1]] }] }], new Map([[12, 1]]), {}); // prettier-ignore
+  assert.deepEqual([bad[0].parts, bad[0].plan[0].cuts, bad[0].pic], [[], [], '']);
+  assert.match(bad[0].date, /^\d{4}-\d\d-\d\d$/);
+  assert.deepEqual(app.readProjects(undefined, new Map(), {}), []);
 });

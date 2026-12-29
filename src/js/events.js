@@ -71,5 +71,6 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (e.target.id === 'restore') return readBackup(e.target.files[0]);
+  if (e.target.id === 'picture') return addProjectPicture(e.target.files[0]);
   if (e.target.type === 'file') addPhotos([...e.target.files]);
 });

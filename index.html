@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oz2FVfHkFKUCC7FXoH6aP2vkLE92CQlqu3W1EdZaJrQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bxdhr8fXrdvoOXOR/wmkGo+syYQsAW1hI7kzerfghSA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1144,9 +1144,8 @@ canvas.box[data-corner] {
   flex-direction: column;
   gap: 0;
   font-weight: 500;
-  cursor: default;
 }
-.ticks .none small {
+.ticks small {
   display: block;
   font-size: 15px;
   font-weight: 400;
@@ -1262,8 +1261,16 @@ textarea {
   margin-top: 8px;
 }
 #done,
-.typing #done ~ #use {
+.typing #done ~ #use,
+.typing #reserve {
   display: none;
+}
+#phone:not(.typing) #bar:has(#reserve) {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+#reserve {
+  padding-inline: 10px;
 }
 .typing #bar .link,
 .hearing #bar .link {
@@ -2354,6 +2361,87 @@ button.stage {
 .added span {
   overflow-wrap: anywhere;
 }
+.held .ic:last-child {
+  color: var(--ink);
+}
+.piece.plain:disabled {
+  opacity: 0.55;
+}
+.work button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.work span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work .ic {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.working p {
+  font-weight: 600;
+}
+.working .ic {
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  vertical-align: -5px;
+}
+#reserve span {
+  min-width: 0;
+}
+#reserve small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+}
+.working {
+  display: grid;
+  gap: 8px;
+}
+.facts.lines {
+  display: grid;
+  gap: 2px;
+}
+.plain img {
+  width: auto;
+  height: auto;
+  max-width: 92px;
+  max-height: 92px;
+}
+input[type='date'] {
+  width: 100%;
+  height: 60px;
+  padding: 0 16px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 20px;
+  text-align: left;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#view > .projectpic {
+  justify-self: start;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: none;
+}
+.projectpic img {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+}
 #view > h2.part {
   margin-top: 24px;
 }
@@ -2628,7 +2716,8 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   find     the search: m, t, l, w, q as above, got = pieces already cut, was = thicknesses the new material doesn't come in, by and rev = sorting of the results
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
-//            np = the name being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets
+//            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets,
+//            work = the project he is working on (0 = none): Reserve in Find goes straight to it
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
@@ -2652,6 +2741,7 @@ const freshState = () => ({
   stock: samplePieces(),
   mats: startMaterials(),
   projects: [],
+  work: 0,
   ...(HOSTED
     ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
     : { locs: startLocations(), lastLoc: 'Rack 2' }),
@@ -3094,14 +3184,41 @@ function planCuts(pool, n, want) {
 /* ==== projects.js ==== */
 // Projects: the parts one build needs, which sheets they are cut from, and what has to be bought.
 //
-//   state.projects  id, name, parts, plan, skip = ids of pieces he doesn't want to use for it
+//   state.projects  id, name, client, date as 2026-12-31 (the day it was created, until someone changes it), pic = key of its picture in
+//                   state.pics, due = promised delivery, a day or empty, done 1 = finished and in the archive, parts, plan,
+//                   used = what was taken from the stock for it, skip = ids of pieces he doesn't want to use for it
+//                   loose 1 = no project at all: it only holds what is on the shopping list for nothing in particular
 //   a part          id, name, m, t, l, w, q as for pieces, l the longer side; cut = how many are cut from stock, got = how many
 //                   are bought, buy = how many are on the shopping list. What is left over was not checked against the stock yet.
-//   plan            one entry per sheet: p = id of the piece, cuts = [x, y, length along it, width across it, id of the part]
+//   plan            one entry per sheet: p = id of the piece, cuts = [x, y, length along it, width across it, id of the part].
+//                   whole 1 = reserved by hand: stays in the plan with or without cuts
 //
-// "Planned" is never a state of a piece, only this link to it. So 2 of 5 alike can be planned, and nothing has to be kept in step.
+// "Reserved" is never a state of a piece, only this link to it. So 2 of 5 alike can be reserved, and nothing has to be kept in step.
 
 const projectById = (id) => state.projects.find((pr) => pr.id === id);
+// today, or another moment, as the phone's own calendar has it
+const dayOf = (at = new Date()) =>
+  [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+const isDay = (x) => /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x));
+const dayText = (day) =>
+  new Date(day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const newestFirst = (list) => [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+const activeProjects = () => newestFirst(state.projects.filter((pr) => !pr.done && !pr.loose)),
+  archivedProjects = () => newestFirst(state.projects.filter((pr) => pr.done));
+// projects from earlier versions had less, at first only a name
+function completeProjects() {
+  for (const pr of state.projects) {
+    pr.client ??= '';
+    pr.pic ??= '';
+    pr.done ??= 0;
+    pr.due ??= '';
+    pr.used ??= [];
+    pr.date ??= dayOf();
+  }
+}
+// the one he is working on, and the same only while he is in Find: elsewhere "Reserve" asks
+const workProject = () => projectById(state.work);
+const findProject = () => (state.flow === 'find' ? workProject() : undefined);
 const currentProject = () => projectById(state.pr);
 const sum = (list, value) => list.reduce((n, x) => n + value(x), 0);
 const plannedCount = (pr, id) => sum(pr.plan, (s) => s.cuts.filter((c) => c[4] === id).length);
@@ -3117,15 +3234,40 @@ const projectStatus = (pr) => {
       .concat([['q', countPieces(pr.parts)]]),
   );
 };
-// which projects a piece is planned for, and how many of it
+// which projects a piece is reserved for, and how many of it
 const plannedFor = (id, except) =>
   state.projects
     .filter((pr) => pr.id !== except)
     .map((pr) => ({ pr, n: pr.plan.filter((s) => s.p === id).length }))
     .filter((x) => x.n);
 
+// how many of a piece no project has reserved
+const freeCount = (p) => p.q - sum(plannedFor(p.id), (x) => x.n);
+const heldCount = (pr, id) => pr.plan.filter((s) => s.p === id).length;
+function reservePiece(pr, p, n) {
+  for (let i = 0; i < n; i++) pr.plan.push({ p: p.id, cuts: [], whole: 1 });
+  pr.skip = pr.skip.filter((id) => id !== p.id);
+}
+// for the record: the same size again counts up
+function noteUsed(pr, { m, t, l, w }, n) {
+  const same = pr.used.find((x) => x.m === m && x.t === t && x.l === l && x.w === w);
+  if (same) same.q += n;
+  else pr.used.push({ m, t, l, w, q: n });
+}
+// n of a piece were used for the project: those it had reserved go first, and parts planned on them are cut. Returns how many parts.
+function useForProject(pr, p, n) {
+  const own = pr.plan.filter((s) => s.p === p.id).sort((a, b) => a.cuts.length - b.cuts.length).slice(0, n), // prettier-ignore
+    cuts = own.flatMap((s) => s.cuts);
+  for (const c of cuts) pr.parts.find((x) => x.id === c[4]).cut++;
+  pr.plan = pr.plan.filter((s) => !own.includes(s));
+  noteUsed(pr, p, n);
+  return cuts.length;
+}
+
 // Pieces get used, edited and removed, and parts change. Whatever no longer holds leaves the plan, and its parts have to be checked again.
 function tidyProjects() {
+  if (workProject()?.done ?? 1) state.work = 0;
+  state.projects = state.projects.filter((pr) => !pr.loose || pr.parts.length);
   const taken = {};
   for (const pr of state.projects) {
     for (const x of pr.parts) {
@@ -3149,7 +3291,7 @@ function tidyProjects() {
           room[id]-- > 0
         );
       });
-      if (!s.cuts.length) return false;
+      if (!s.cuts.length && !s.whole) return false;
       taken[p.id] = (taken[p.id] || 0) + 1;
       return true;
     });
@@ -3234,10 +3376,13 @@ function planParts(pool, want) {
   return { sheets, missing: Object.fromEntries(want.map((x) => [x.id, x.n])) };
 }
 const kindOf = (x) => `${x.m}|${x.t}`;
-// everything that isn't cut or bought yet, checked against what no other project has planned
+// Everything that isn't cut or bought yet, checked against what no other project has reserved. What this one has reserved by hand is
+// cut first; kept = those of them that nothing is cut from.
 function checkProject(pr) {
   const sheets = [],
-    missing = {};
+    missing = {},
+    held = {};
+  for (const s of pr.plan) if (s.whole) held[s.p] = (held[s.p] || 0) + 1;
   let elsewhere = 0;
   for (const kind of unique(pr.parts.map(kindOf))) {
     const parts = pr.parts.filter((x) => kindOf(x) === kind),
@@ -3246,13 +3391,17 @@ function checkProject(pr) {
         .map((p) => {
           const other = sum(plannedFor(p.id, pr.id), (x) => x.n);
           elsewhere += other;
-          return { p, q: p.q - other };
+          return { p, q: p.q - other - (held[p.id] || 0) };
         }),
-      plan = planParts(pool, parts.map((x) => ({ id: x.id, l: x.l, w: x.w, n: x.q - x.cut - x.got }))); // prettier-ignore
-    sheets.push(...plan.sheets);
+      want = parts.map((x) => ({ id: x.id, l: x.l, w: x.w, n: x.q - x.cut - x.got })),
+      own = planParts(pool.filter(({ p }) => held[p.id]).map(({ p }) => ({ p, q: held[p.id] })), want), // prettier-ignore
+      plan = planParts(pool, want.map((x) => ({ ...x, n: own.missing[x.id] || 0 }))); // prettier-ignore
+    for (const s of own.sheets) held[s.p.id]--;
+    sheets.push(...own.sheets.map((s) => ({ ...s, whole: 1 })), ...plan.sheets);
     Object.assign(missing, plan.missing);
   }
-  return { sheets, missing, elsewhere };
+  const kept = Object.entries(held).flatMap(([id, n]) => Array.from({ length: n }, () => ({ p: +id, cuts: [], whole: 1 }))); // prettier-ignore
+  return { sheets, missing, elsewhere, kept };
 }
 // a piece without the spare room that a plan asks for, which may still do
 const nearFit = (pr, x) =>
@@ -3264,7 +3413,7 @@ const nearFit = (pr, x) =>
 const groupSheets = (sheets) => {
   const out = [];
   sheets.forEach((s, at) => {
-    const key = (s.p.id ?? s.p) + JSON.stringify(s.cuts),
+    const key = (s.p.id ?? s.p) + JSON.stringify(s.cuts) + (s.whole || ''),
       same = out.find((o) => o.key === key);
     if (same) same.times++;
     else out.push({ ...s, at, key, times: 1 });
@@ -3315,8 +3464,8 @@ const shoppingText = (groups, full) =>
     })
     .join('\n\n');
 
-// from a backup file: only what the app knows. ids = the new id of each piece in that file
-function readProjects(list, ids) {
+// from a backup file: only what the app knows. ids = the new id of each piece in that file, pics = its photos
+function readProjects(list, ids, pics) {
   const count = (x, most = MOST) => Math.min(most, Math.floor(toNumber(x))),
     text = (x) => String(x ?? '').slice(0, 80);
   return (Array.isArray(list) ? list : []).map((pr, i) => {
@@ -3341,6 +3490,15 @@ function readProjects(list, ids) {
     return {
       id: i + 1,
       name: text(pr.name) || 'Project',
+      client: text(pr.client),
+      date: isDay(pr.date) ? pr.date : dayOf(),
+      pic: typeof pr.pic === 'string' && Object.hasOwn(pics, pr.pic) ? pr.pic : '',
+      done: pr.done ? 1 : 0,
+      ...(pr.loose && { loose: 1 }),
+      due: isDay(pr.due) ? pr.due : '',
+      used: (Array.isArray(pr.used) ? pr.used : [])
+        .map((x) => ({ m: text(x.m), t: toNumber(x.t), l: toNumber(x.l), w: toNumber(x.w), q: count(x.q, 1e6) }))
+        .filter((x) => x.m && x.t && x.l && x.w && x.q),
       parts,
       plan: (pr.plan || [])
         .filter((s) => ids.has(s.p) && Array.isArray(s.cuts))
@@ -3349,6 +3507,7 @@ function readProjects(list, ids) {
           cuts: s.cuts.filter(
             (c) => Array.isArray(c) && c.length === 5 && c.every((v) => Number.isFinite(v) && v >= 0),
           ),
+          ...(s.whole && { whole: 1 }),
         })),
       skip: (pr.skip || []).map((id) => ids.get(id)).filter(Boolean),
     };
@@ -5425,6 +5584,36 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.19',
+    '30 Dec 2026, 00:42',
+    [
+      'Home screen: back to three buttons. My projects is now the first entry in the menu.',
+      'Find a piece: once there is a project, a chip at the top of the first step and of the results says “Choose project”. The one picked stays until it is changed, cleared, finished or deleted.',
+      'With a project picked, the button on a piece opened in Find names it, such as “Reserve for Kitchen”, and one tap is enough. In My stock it still asks, with that project first.',
+      'Find: materials and thicknesses with none in stock keep their thin line, now say “none in stock”, and can be picked. The result then offers the shopping list for what is missing.',
+      'That list asks for a project; “No project” puts it on the overall list only (My projects > Shopping list). “Got it” takes such a line off.',
+      'With a project picked, “Put it on a shopping list” in Find goes straight to that project’s list.',
+      'Tapping the chip opens the project; “Change” and “Clear” are at the top there, and Back returns to the search. “Work on this project” picks it from My projects.',
+      'Every piece has “Reserve for a project” beside “I used it”. It asks for the project, or makes the first one on the way. Of several alike it asks how many, up to what no project has reserved yet.',
+      'A reserved piece says so in My stock, in Find and on its page, with “Release from …” there. “Planned” is now called “reserved” everywhere.',
+      '“I used it”, and “Used” after a swipe in My stock, ask for the project once there is one. “No project” is the big button at the bottom. A project that has the piece reserved comes first. Without projects nothing is asked.',
+      'A project > Reserve from my stock: the whole stock as a list, a tap reserves a piece, another tap releases it. The materials of the project’s parts come first.',
+      'A project > Add parts to cut: what “Add parts” was. A new project now opens on its own page with both buttons, instead of asking for a material straight away.',
+      'A project lists its reserved pieces, each with “I used it” and “Release”, and what was used from stock for it. That record stays in the archive.',
+      '“Check my stock” cuts from the pieces reserved for the project first. Reserved pieces that nothing is cut from stay reserved.',
+      'Using a piece that has cuts planned for that project marks those parts as cut; the message says how many.',
+      'My projects > New project: besides the title there is now a client, a date, a delivery date and one picture. Only the title is needed; Enter goes on to the client, and Next works straight away.',
+      'The date is the day the project was created, and can be changed. Projects from before this version get today’s date.',
+      'The picture can come from the camera or the photo library, such as a drawing. It is shown whole, never cropped; tap it on the project’s page for full screen.',
+      'My projects: each project shows client, dates and picture, the newest date first.',
+      'A project > Edit details, at the bottom: changes all of them. It replaces “Rename”.',
+      'A project > Finish project: moves it to “Finished” at the end of My projects, sorted by year. It is the main button once every part is cut or bought. Undo and “Reopen” bring it back.',
+      'Finishing releases its reserved pieces, and takes its parts off the shopping list.',
+      'Two projects may have the same title.',
+      'Backups include all of this, pictures too.',
+    ],
+  ],
+  [
     '0.18.2',
     '30 Dec 2026, 00:41',
     ['Menu: “Share with your workshop” is now “Sync between devices”, with a new icon. It is still marked Soon.'],
@@ -5871,7 +6060,7 @@ const lostThicknessHtml = (o) =>
   lostThickness(o)
     ? `<p class="soft">${
         o === state.find
-          ? `No ${thicknessesText({ t: o.was })} ${esc(orList(o.m))} in stock`
+          ? `No ${thicknessesText({ t: o.was })} in ${esc(orList(o.m))}`
           : `No ${mmText(o.t)} in ${esc(o.m)}`
       }</p>`
     : '';
@@ -5886,14 +6075,13 @@ const orList = (a, none = '') =>
     a.length ? a.slice(0, -1).join(', ') + (a.length > 1 ? ' or ' : '') + a.at(-1) : none,
   materialsText = (f) => orList(f.m, 'Any material'),
   thicknessesText = (f) => (f.t.length ? orList(sortedUnique(f.t)) + ' mm' : '');
-// tap as many as will do; only the picked ones carry a check mark
+// Tap as many as will do; only the picked ones carry a check mark. What isn't in stock can be picked too, to end up on a shopping list.
 const tickButtons = (path, all, on, label, has = all) =>
   `<div class="col2 ticks">${[...all]
     .sort((a, b) => has.includes(b) - has.includes(a))
-    .map((x) =>
-      !has.includes(x) && !on.includes(x)
-        ? `<button disabled class="none">${label(x)}<small>none left</small></button>`
-        : `<button id="k-${esc(x)}" data-a="tick" data-k="${path}" data-v="${esc(x)}" class="${on.includes(x) ? 'on' : ''}" role="checkbox" aria-checked="${on.includes(x)}">${label(x)}${on.includes(x) ? icon('tick') : ''}</button>`,
+    .map(
+      (x) =>
+        `<button id="k-${esc(x)}" data-a="tick" data-k="${path}" data-v="${esc(x)}" class="${on.includes(x) ? 'on' : has.includes(x) ? '' : 'none'}" role="checkbox" aria-checked="${on.includes(x)}">${has.includes(x) ? label(x) : `<span>${label(x)}<small>none in stock</small></span>`}${on.includes(x) ? icon('tick') : ''}</button>`,
     )
     .join('')}</div>`;
 // on whatever is planned but can't be used yet
@@ -5911,12 +6099,16 @@ const priceInput = (k, v, label, price) =>
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 // The most is what the app allows, or for "How many did you use?" what is there.
-const mostOf = (path) => (path === 'take.q' ? pieceById(state.id)?.q || 1 : MOST);
+const mostOf = (path) => {
+  if (path !== 'take.q') return MOST;
+  const p = pieceById(state.id);
+  return (p && (state.take?.then === 'reserve' ? freeCount(p) : p.q)) || 1;
+};
 const pieceCount = (v, most = MOST) => Math.min(most, Math.max(1, Math.round(toNumber(v))));
 const countInput = (path, q, go) => {
   const most = mostOf(path),
     n = pieceCount(q, most);
-  return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most ? ' hidden' : ''}>${path === 'take.q' ? 'That’s all of them' : MOST_TEXT}</p>`;
+  return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most ? ' hidden' : ''}>${path === 'take.q' ? (most < pieceById(state.id).q ? 'The others are reserved' : 'That’s all of them') : MOST_TEXT}</p>`;
 };
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {
@@ -6650,7 +6842,7 @@ const screens = {
   home() {
     const tot = countPieces(state.stock);
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}${actionButton('start', 'projects', `${icon('list')}<span>My projects<small>${state.projects.length ? state.projects.length + (state.projects.length === 1 ? ' project' : ' projects') : 'Parts and shopping'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
   },
   // find a piece
@@ -6658,11 +6850,10 @@ const screens = {
     const a = materialsInStock(),
       f = state.find;
     return {
-      h: `${a.length && !f.fix && !f.got ? searchField() : ''}${f.fix ? searchPills(0) : ''}<div><h1>Specify material</h1>${a.length ? '' : '<p class="soft">No stock yet. Add a piece first.</p>'}</div>${a.length ? tickButtons('find.m', materialNames(), f.m, escNoBreak, a) : ''}`,
-      b: a.length
-        ? (f.fix || f.got ? '' : `<button class="main" id="done" data-a="ask">Show pieces</button>`) +
-          nextOrSkip(f.m.length)
-        : '',
+      h: `${f.fix ? '' : workChip()}${!f.fix && !f.got ? searchField() : ''}${f.fix ? searchPills(0) : ''}<h1>Specify material</h1>${tickButtons('find.m', materialNames(), f.m, escNoBreak, a)}`,
+      b:
+        (f.fix || f.got ? '' : `<button class="main" id="done" data-a="ask">Show pieces</button>`) +
+        nextOrSkip(f.m.length),
     };
   },
   f_thick() {
@@ -6697,6 +6888,7 @@ const screens = {
     const f = state.find;
     return {
       h:
+        workChip() +
         (f.heard && !f.got ? `<p class="heard">“${esc(f.say.trim())}”</p>` : '') +
         searchPills(4) +
         (f.heard && !f.got ? f.open.map((x) => `<p class="hint">${esc(x)}.</p>`).join('') : '') +
@@ -6707,20 +6899,34 @@ const screens = {
   piece() {
     const p = pieceById(state.id),
       n = neededSize(),
-      c = state.cut;
+      c = state.cut,
+      free = freeCount(p);
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>${
+        free < p.q
+          ? `<div class="links">${plannedFor(p.id)
+              .map(({ pr }) => actionButton('releasefrom', pr.id, `Release from ${esc(pr.name)}`, 'link'))
+              .join('')}</div>`
+          : ''
+      }
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>${sawNote(p, n, c)}` : ''))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
-      b: `<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`,
+      b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 ? `<button id="reserve" data-a="reserve"><span>Reserve for ${findProject() ? `<small>${esc(findProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
     };
   },
   howmany() {
-    const p = pieceById(state.id);
+    const p = pieceById(state.id),
+      most = mostOf('take.q');
     return {
-      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>How many did you use?</h1>${countInput('take.q', state.take.q, 'typed')}`,
-      b: actionButton('takeall', '', p.q === 2 ? 'Both of them' : `All ${p.q} of them`, 'link') + nextButton(),
+      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>${state.take.then === 'reserve' ? 'How many to reserve?' : 'How many did you use?'}</h1>${countInput('take.q', state.take.q, 'typed')}`,
+      b:
+        actionButton(
+          'takeall',
+          '',
+          most < p.q ? `All ${most} that are free` : most === 2 ? 'Both of them' : `All ${most} of them`,
+          'link',
+        ) + nextButton(),
     };
   },
   // after adding a piece: its number, to be written on the wood
@@ -7031,7 +7237,8 @@ function headerHtml(stay) {
       ? state.part.id
         ? 'Edit part'
         : 'Add parts'
-      : PROJECT_SCREENS.includes(state.v) || (state.flow === 'projects' && ['piece', 'used'].includes(state.v))
+      : PROJECT_SCREENS.includes(state.v) ||
+          (state.flow === 'projects' && ['piece', 'used', 'howmany', 'whichproject'].includes(state.v))
         ? 'My projects'
         : a
           ? f.left
@@ -7059,14 +7266,15 @@ function headerHtml(stay) {
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
-  (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
+  (['howmany', 'whichproject'].includes(state.v) && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
   (state.v === 'label' && !pieceById(state.label?.id)) ||
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'a_twin' && !screens.a_twin().h) ||
-  (['project', 'p_mat', 'p_thick', 'p_part', 'check'].includes(state.v) && !currentProject()) ||
+  (['project', 'p_stock', 'p_mat', 'p_thick', 'p_part', 'check'].includes(state.v) && !currentProject()) ||
   (['p_mat', 'p_thick', 'p_part', 'p_pick'].includes(state.v) && !state.part) ||
   (state.v === 'p_name' && !state.np) ||
+  (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
@@ -7077,11 +7285,24 @@ const screenIsStale = () =>
 /* ==== project-screens.js ==== */
 // The screens of projects and shopping lists, see projects.js.
 
-const PROJECT_SCREENS = ['projects', 'p_name', 'project', 'p_mat', 'p_thick', 'p_part', 'check', 'shop', 'p_pick'];
+const PROJECT_SCREENS = [
+  'projects',
+  'archive',
+  'p_name',
+  'project',
+  'p_stock',
+  'workon',
+  'p_mat',
+  'p_thick',
+  'p_part',
+  'check',
+  'shop',
+  'p_pick',
+];
 const partsText = (n) => (n === 1 ? '1 part' : n + ' parts');
 const plannedText = (p) =>
   plannedFor(p.id, PROJECT_SCREENS.includes(state.v) ? state.pr : 0)
-    .map(({ pr, n }) => `${p.q > 1 ? n + ' planned' : 'Planned'} for ${pr.name}`)
+    .map(({ pr, n }) => `${p.q > 1 ? n + ' reserved' : 'Reserved'} for ${pr.name}`)
     .join(', ');
 const plannedHtml = (p) => {
   const t = plannedText(p);
@@ -7091,7 +7312,7 @@ const plannedHtml = (p) => {
 const statusTags = (s, q) => {
   const tag = (n, word, c = '') =>
     n ? `<span class="tag ${c}">${n === q ? word[0].toUpperCase() + word.slice(1) : `${n} ${word}`}</span>` : '';
-  const a = tag(s.buy, 'to buy', 'tobuy') + tag(s.planned, 'planned') + tag(s.got, 'bought') + tag(s.cut, 'cut');
+  const a = tag(s.buy, 'to buy', 'tobuy') + tag(s.planned, 'from stock') + tag(s.got, 'bought') + tag(s.cut, 'cut');
   return a ? `<span class="tags">${a}</span>` : '';
 };
 const partRow = (pr, x) =>
@@ -7112,14 +7333,32 @@ const sheetCard = (pr, s, links) => {
   const p = typeof s.p === 'object' ? s.p : pieceById(s.p),
     parts = unique(s.cuts.map((c) => c[4])).map((id) => pr.parts.find((x) => x.id === id)),
     count = (x) => s.cuts.filter((c) => c[4] === x.id).length;
-  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span></button>${cutsDrawing(p, s.cuts)}<ul class="cutlist">${parts.map((x) => `<li><b>${count(x)}×</b> ${escNoBreak(sizeText(x))}${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span><div class="cardlinks">${links}</div></div></li>`;
+  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(p, s.cuts)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li><b>${count(x)}×</b> ${escNoBreak(sizeText(x))}${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
 };
-const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : state.projects);
+const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
+const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
 const shopButton = (id, n) =>
   actionButton('shop', id, `${icon('list')}<span>Shopping list<small>${n} to buy</small></span>`, 'withicon entry');
 // a text field that may stay empty; go = what Enter does
 const partField = (k, label, value, go, numeric) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" ${numeric ? 'inputmode="numeric" maxlength="6"' : 'maxlength="60"'} enterkeyhint="next" id="n-part.${k}" data-in="part.${k}" data-go="${go}" value="${esc(value ?? '')}"></label>`;
+const dueText = (pr) => (pr.due ? `Delivery ${dayText(pr.due)}` : '');
+const reservedText = (pr) => (pr.plan.length ? `${piecesText(pr.plan.length)} reserved` : '');
+// at the top of Find: the project he is working on, a tap opens it; without one a way to pick it
+const workChip = () => {
+  const pr = workProject();
+  return pr || activeProjects().length
+    ? `<div class="chosen work">${actionButton(pr ? 'openwork' : 'workon', '', `${icon('list')}<span>${pr ? esc(pr.name) : 'Choose project'}</span>`, pr ? 'now' : '')}</div>`
+    : '';
+};
+// one project in a list, with its picture on the right
+const projectRow = (pr) => {
+  const s = projectStatus(pr),
+    facts = [esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q), reservedText(pr)].filter(Boolean);
+  return `<li><button class="piece plain" id="project-${pr.id}" data-a="openproject" data-v="${pr.id}"><span><b class="name">${esc(pr.name)}</b><span class="facts lines">${facts.map((x) => `<span>${x}</span>`).join('')}</span>${pr.done ? '' : statusTags(s, s.q)}</span>${state.pics[pr.pic] ? `<img src="${esc(state.pics[pr.pic])}" alt="">` : icon('more')}</button></li>`;
+};
+const projectField = (k, label, value, go) =>
+  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="60" enterkeyhint="next" id="n-np.${k}" data-in="np.${k}" data-go="${go}" value="${esc(value)}"></label>`;
 let copiedText = '';
 // how many pieces of a search can't come from stock; 0 as long as the answers don't say exactly what to buy
 const missingInSearch = () => {
@@ -7132,44 +7371,138 @@ const missingInSearch = () => {
 
 Object.assign(screens, {
   projects() {
-    const buy = sum(state.projects, (pr) => projectStatus(pr).buy);
+    const active = activeProjects(),
+      archived = archivedProjects().length,
+      buy = sum(everyList(), (pr) => projectStatus(pr).buy);
     return {
       h: `<h1 class="vh">My projects</h1>${buy ? shopButton(0, buy) : ''}${
-        state.projects.length
-          ? `<ul class="rows">${[...state.projects]
-              .reverse()
-              .map((pr) => {
-                const s = projectStatus(pr);
-                return `<li><button class="piece plain" id="project-${pr.id}" data-a="openproject" data-v="${pr.id}"><span><b class="name">${esc(pr.name)}</b><span class="facts">${s.q ? partsText(s.q) : 'No parts yet'}</span>${statusTags(s, s.q)}</span>${icon('more')}</button></li>`;
-              })
-              .join('')}</ul>`
-          : '<h2>No projects yet.</h2>'
-      }`,
+        active.length
+          ? `<ul class="rows">${active.map(projectRow).join('')}</ul>`
+          : `<h2>${archived ? 'Nothing in progress.' : 'No projects yet.'}</h2>`
+      }${archived ? actionButton('go', 'archive', `${icon('stock')}<span>Finished<small>${archived === 1 ? '1 project' : archived + ' projects'}</small></span>`, 'withicon entry') : ''}`,
       b: '<button class="main" id="next" data-a="newproject">New project</button>',
     };
   },
-  p_name() {
+  // every finished project, by year
+  archive() {
+    const all = archivedProjects();
     return {
-      h: `<h1>${state.np.id ? 'Rename project' : 'New project'}</h1><input type="text" autocomplete="off" maxlength="60" enterkeyhint="done" id="n-np.name" data-in="np.name" data-go="nameproject" value="${esc(state.np.name)}" placeholder="Project name" aria-label="Project name">`,
-      b: `<button class="main" id="next" data-a="nameproject">${state.np.id ? 'Save' : 'Next'}</button>`,
+      h: `<h1>Finished projects</h1>${unique(all.map((pr) => pr.date.slice(0, 4)))
+        .map(
+          (y) =>
+            `<section class="field"><h2>${y}</h2><ul class="rows">${all
+              .filter((pr) => pr.date.startsWith(y))
+              .map(projectRow)
+              .join('')}</ul></section>`,
+        )
+        .join('')}`,
+    };
+  },
+  p_name() {
+    const np = state.np,
+      pic = state.pics[np.pic];
+    return {
+      h: `<h1>${np.id ? 'Edit project' : 'New project'}</h1><div class="partin details">${projectField('name', 'Project title', np.name, 'nextdetail')}${projectField('client', 'Client (optional)', np.client, 'saveproject')}</div>
+<label class="lab">Date<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
+<label class="lab">Delivery date (optional)<input type="date" id="n-np.due" data-in="np.due" value="${esc(np.due)}"></label>
+${
+  pic
+    ? `<div class="pics"><div><img src="${esc(pic)}" alt="Picture of the project"><button data-a="nopicture">Remove picture</button></div></div>`
+    : ''
+}<label class="pick">${icon('camera')}${pic ? 'Choose another picture' : 'Add a picture'}<input type="file" accept="image/*" id="picture"></label>`,
+      b: `<button class="main" id="next" data-a="saveproject">${np.id ? 'Save' : 'Next'}</button>`,
     };
   },
   project() {
     const pr = currentProject(),
       s = projectStatus(pr),
-      plan = groupSheets(pr.plan);
+      all = groupSheets(pr.plan),
+      plan = all.filter((x) => x.cuts.length),
+      held = all.filter((x) => !x.cuts.length),
+      release = (x) =>
+        actionButton(
+          'release',
+          x.at,
+          x.times > 2 ? `Release all ${x.times}` : x.times > 1 ? 'Release both' : 'Release',
+          'link',
+        ),
+      ready = s.q > 0 && s.cut + s.got === s.q, // nothing left to plan, buy or cut
+      pic = state.pics[pr.pic];
     return {
-      h: `<div><h1>${esc(pr.name)}</h1>${s.q ? `<p class="soft">${partsText(s.q)}</p>` : ''}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
+      h: `<div><h1>${esc(pr.name)}</h1><p class="soft">${[esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q), pr.done && 'Finished'].filter(Boolean).join('<br>')}</p></div>${
+        pr.done
+          ? ''
+          : pr.id === state.work
+            ? `<div class="working"><p>${icon('tick')}Working on this</p><div class="links">${actionButton('workon', '', 'Change', 'link')}${actionButton('setwork', 0, 'Clear', 'link')}</div></div>`
+            : `<div class="links">${actionButton('setwork', pr.id, 'Work on this project', 'link')}</div>`
+      }${pic ? `<button class="projectpic" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
-          ? `<section class="field"><h2>Cut from stock</h2><ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : 'I cut this', 'quiet'))).join('')}</ul></section>`
+          ? `<section class="field"><h2>Cut from stock</h2><ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : 'I cut this', 'quiet') + release(x))).join('')}</ul></section>`
           : ''
-      }${partsHtml(pr)}
-${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'quiet withicon') : ''}${s.planned || s.buy ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('renameproject', '', 'Rename', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
-      b: !pr.parts.length
-        ? '<button class="main" id="next" data-a="addparts">Add parts</button>'
-        : s.open
-          ? '<button class="main" id="next" data-a="check">Check my stock</button>'
-          : '',
+      }${
+        held.length
+          ? `<section class="field"><h2>Reserved</h2><ul class="list">${held.map((x) => sheetCard(pr, x, actionButton('useheld', x.at, x.times > 1 ? 'I used one of these' : 'I used it', 'quiet') + release(x))).join('')}</ul></section>`
+          : ''
+      }${partsHtml(pr)}${
+        pr.used.length
+          ? `<section class="field"><h2>Used from stock</h2><ul class="rows">${pr.used.map((x) => `<li><div class="piece plain"><span><b>${bigSizeHtml(x)}</b><span class="what">${esc(pieceName(x))}</span></span><span class="times">${x.q}×</span></div></li>`).join('')}</ul></section>`
+          : ''
+      }
+${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${pr.done ? actionButton('reopenproject', '', 'Reopen', 'link') : ready ? '' : actionButton('finishproject', '', 'Finish project', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
+      b: pr.done
+        ? ''
+        : ready
+          ? '<button class="main" id="next" data-a="finishproject">Finish project</button>'
+          : s.open
+            ? '<button class="main" id="next" data-a="check">Check my stock</button>'
+            : '',
+    };
+  },
+  // which project Find works for
+  workon() {
+    return {
+      h: `<h1>Working on which project?</h1><div class="col1">${activeProjects()
+        .map((pr) => actionButton('setwork', pr.id, esc(pr.name), pr.id === state.work ? 'on' : ''))
+        .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>`,
+      b: '<button class="main" id="next" data-a="setwork" data-v="0">No project</button>',
+    };
+  },
+  // the whole stock: a tap reserves a piece for the project, or releases it again
+  p_stock() {
+    const pr = currentProject(),
+      wanted = pr.parts.map(kindOf),
+      row = (p) => {
+        const own = heldCount(pr, p.id);
+        return `<li><button class="piece plain${own ? ' held' : ''}" id="hold-${p.id}" data-a="hold" data-v="${p.id}" aria-pressed="${!!own}"${own || freeCount(p) > 0 ? '' : ' disabled'}><span>${factsHtml(p, '', 1)}${own ? `<span class="tags"><span class="tag">${p.q > 1 ? own + ' reserved' : 'Reserved'}</span></span>` : ''}</span>${own ? icon('tick') : ''}</button></li>`;
+      };
+    return {
+      h: `<div><h1>Reserve from my stock</h1><p class="soft">${esc(pr.name)}</p></div>${
+        byKind(state.stock)
+          .sort((a, b) => wanted.includes(kindOf(b[0])) - wanted.includes(kindOf(a[0])))
+          .map(
+            (a) =>
+              `<section class="field"><h2>${esc(pieceName(a[0]))}</h2><ul class="rows">${a
+                .sort((x, y) => area(y) - area(x))
+                .map(row)
+                .join('')}</ul></section>`,
+          )
+          .join('') || '<h2>No stock yet.</h2>'
+      }`,
+      b: '<button class="main" id="next" data-a="held">Done</button>',
+    };
+  },
+  // after "I used it" or "Reserve for a project"; the project that has the piece reserved comes first
+  whichproject() {
+    const p = pieceById(state.id),
+      { q, then } = state.take,
+      mine = plannedFor(p.id).map((x) => x.pr);
+    return {
+      h: `${answerPills(pieceName(p), sizeText(p), ...(q > 1 ? [piecesText(q)] : []))}<h1>${then === 'reserve' ? 'Reserve for which project?' : 'Used for which project?'}</h1><div class="col1">${unique(
+        [...(then === 'reserve' ? [] : mine), workProject(), ...activeProjects()].filter(Boolean),
+      )
+        .map((pr) => actionButton('forproject', pr.id, esc(pr.name)))
+        .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>`,
+      b: then === 'reserve' ? '' : '<button class="main" id="next" data-a="forproject" data-v="0">No project</button>',
     };
   },
   p_mat() {
@@ -7209,7 +7542,7 @@ ${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'qui
           : buy
             ? `<div class="short">${icon('warn')}<div><h1>${have} of ${all} from stock</h1><p>${buy} to buy</p></div></div>`
             : `<h1>${all === 1 ? 'It is' : `All ${all} are`} in stock</h1>`
-      }${elsewhere ? `<p class="soft">${piecesText(elsewhere)} left out, planned for another project</p>` : ''}${
+      }${elsewhere ? `<p class="soft">${piecesText(elsewhere)} left out, reserved for another project</p>` : ''}${
         pr.skip.length
           ? `<div class="links"><p class="soft">${piecesText(pr.skip.length)} left out by you</p>${actionButton('unskip', '', 'Use again', 'link')}</div>`
           : ''
@@ -7230,7 +7563,7 @@ ${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'qui
               .join('')}</ul>`
           : ''
       }`,
-      b: `<button class="main" id="next" data-a="plan">${have ? 'Plan it like this' : 'Put it on the shopping list'}</button>`,
+      b: `<button class="main" id="next" data-a="plan">${have ? 'Reserve these pieces' : 'Put it on the shopping list'}</button>`,
     };
   },
   shop() {
@@ -7261,7 +7594,7 @@ ${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'qui
     const share = touchScreen.matches && navigator.share,
       copy = copiedText && copiedText === shoppingText(groups, full) ? 'Copied' : 'Copy list';
     return {
-      h: `<div><h1>Shopping list</h1><p class="soft">${state.shop ? esc(scope[0].name) : 'All projects'}</p></div>${
+      h: `<div><h1>Shopping list</h1><p class="soft">${state.shop ? esc(scope[0].name) : everyList().length > 1 ? 'All projects' : esc(everyList()[0]?.name ?? '')}</p></div>${
         groups.length
           ? `<div class="seg" role="group" aria-label="Order as">${[
               ['', 'Cut to size'],
@@ -7286,12 +7619,10 @@ ${pr.parts.length ? actionButton('addparts', '', icon('add') + 'Add parts', 'qui
   p_pick() {
     const x = state.part;
     return {
-      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1><div class="col1">${[
-        ...state.projects,
-      ]
-        .reverse()
+      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1><div class="col1">${activeProjects()
         .map((pr) => actionButton('pickproject', pr.id, esc(pr.name)))
         .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>`,
+      b: '<button class="main" id="next" data-a="noproject">No project</button>',
     };
   },
 });
@@ -7411,7 +7742,20 @@ visualViewport?.addEventListener('resize', () => {
 /* ==== render.js ==== */
 // Shows the current screen. Everything is drawn anew after each change; the stock is small enough for that.
 
-const UNDO_SCREENS = ['home', 'results', 'used', 'stock', 'presets', 'mat', 'piece', 'projects', 'project', 'shop'];
+const UNDO_SCREENS = [
+  'home',
+  'results',
+  'used',
+  'stock',
+  'presets',
+  'mat',
+  'piece',
+  'projects',
+  'archive',
+  'project',
+  'p_stock',
+  'shop',
+];
 function render() {
   if (shownScreen !== state.v) {
     sortMenuOpen = 0;
@@ -7636,6 +7980,7 @@ const actions = {
   start(d) {
     if (!state.undo?.stays || d.v === 'add') state.undo = null;
     const used = new Set([...state.stock, ...(state.undo ? [state.undo.draft.form] : [])].flatMap((p) => p.photos));
+    for (const pr of state.projects) used.add(pr.pic);
     for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     state.job = 0;
@@ -7694,7 +8039,9 @@ const actions = {
     state.err = '';
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
-    if (was === 'howmany' && state.take?.top) $('view').scrollTop = state.take.top;
+    if (['howmany', 'whichproject'].includes(was) && state.v === 'stock' && state.take?.top)
+      $('view').scrollTop = state.take.top;
+    if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
   },
   go(d) {
     state.add = {};
@@ -7811,10 +8158,11 @@ const actions = {
     const d = $('sheet'),
       n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
       unsaved = notBackedUp(),
+      active = activeProjects().length,
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
+    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('projects', 'list', 'My projects', active ? (active === 1 ? '1 project' : active + ' projects') : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', unsaved.length ? `${piecesText(countPieces(unsaved))} not backed up` : '', backupIsDue(unsaved))}${n ? it('nosamples', 'stock', 'Remove sample stock', piecesText(n)) : it('samples', 'stock', 'Load sample stock')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
     const f = $('phone').getBoundingClientRect();
     d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
     d.showModal();
@@ -7832,6 +8180,7 @@ const actions = {
   pickopt(d) {
     if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
     $('sheet').close();
+    if (d.v === 'projects') return actions.start(d);
     screens[d.v] ? go(d.v) : actions[d.v]();
   },
   menu() {
@@ -7923,7 +8272,12 @@ const actions = {
   look(d) {
     const f = $('full'),
       draw = +d.v < 0,
-      p = state.v === 'a_done' ? state.form : pieceById(state.id),
+      p =
+        state.v === 'a_done'
+          ? state.form
+          : state.v === 'project'
+            ? { photos: [currentProject().pic] }
+            : pieceById(state.id),
       a = photosOf(p),
       shut = '<button id="shut" data-a="shut">Close</button>';
     f.className = draw ? 'draw' : '';
@@ -7983,7 +8337,7 @@ const actions = {
           s.heard = 0;
           learnMishearing();
           const all = s.was || s.t;
-          s.t = all.filter((t) => thicknessesInStock(s.m).includes(t));
+          s.t = all.filter((t) => allThicknesses(s.m).includes(t));
           s.was = s.t.length < all.length ? all : null;
           answerGiven(s, 'f_thick');
         },
@@ -8012,7 +8366,7 @@ const actions = {
         },
         f_len: () => (toNumber(s.l) ? go('f_wid') : showError('Pick a length first.')),
         f_wid: () => (toNumber(s.w) ? answerGiven(s, 'f_qty') : showError('Pick a width first.')),
-        howmany: () => actions.take(pieceCount(state.take.q, mostOf('take.q'))),
+        howmany: () => askProject(pieceCount(state.take.q, mostOf('take.q'))),
         f_qty: () => {
           s.q = pieceCount(s.q);
           s.got = 0;
@@ -8159,24 +8513,35 @@ const actions = {
   },
   // several alike: first ask how many are gone
   use() {
-    if (pieceById(state.id).q < 2) return actions.take(1);
-    state.take = { q: 1 };
-    go('howmany');
+    state.take = { q: 1, then: 'use' };
+    pieceById(state.id).q > 1 ? go('howmany') : askProject(1);
   },
   takeall() {
-    actions.take(pieceById(state.id).q);
+    askProject(mostOf('take.q'));
   },
-  take(n) {
+  // pr = the project it was used for, if any
+  take(n, pr) {
     const p = pieceById(state.id),
       top = state.take?.top;
     state.take = null;
     state.used = state.form = null;
     const planned = plannedFor(p.id),
-      lost = p.q - n < sum(planned, (x) => x.n);
+      own = pr ? Math.min(n, heldCount(pr, p.id)) : 0,
+      lost = p.q - n < sum(planned, (x) => x.n) - own,
+      others = planned.filter((x) => x.pr !== pr || x.n > own);
     rememberUndo(
-      `Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.${lost ? ` It was planned for ${planned.map((x) => x.pr.name).join(' and ')}.` : ''}`,
+      `Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.${lost ? ` It was reserved for ${others.map((x) => x.pr.name).join(' and ')}.` : ''}`,
     );
-    state.used = { ...p, n, ...(top !== undefined && { list: 1, top }) };
+    if (pr) {
+      const cut = useForProject(pr, p, n);
+      if (cut) state.undo.text += ` ${partsText(cut)} marked as cut.`;
+    }
+    state.used = {
+      ...p,
+      n,
+      ...(top !== undefined && { list: 1, top }),
+      ...(pr && state.flow === 'projects' && pr.id === state.pr && { pr: pr.id }), // it started on the project's page
+    };
     if (state.cut && state.find.q > 1) {
       state.job = 1;
       if (!state.find.got) state.find.lock = { m: p.m, t: p.t };
@@ -8204,9 +8569,8 @@ const actions = {
     const top = $('view').scrollTop;
     state.id = +d.v;
     state.cut = 0;
-    state.take = { q: 1, top };
-    if (pieceById(state.id).q < 2) actions.take(1);
-    else go('howmany');
+    state.take = { q: 1, then: 'use', top };
+    pieceById(state.id).q > 1 ? go('howmany') : askProject(1);
   },
   undo() {
     if (state.undo.draft) {
@@ -8407,7 +8771,7 @@ const actions = {
       state.from = v;
       return go('moveto');
     }
-    const needs = d.k === 'mat' && state.projects.find((pr) => pr.parts.some((x) => x.m === v));
+    const needs = d.k === 'mat' && activeProjects().find((pr) => pr.parts.some((x) => x.m === v));
     if (needs) return showError(`${needs.name} needs ${v}, so it stays.`);
     rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' mm' : v}.`);
     if (d.k === 'loc') state.locs = state.locs.filter((l) => l !== v);
@@ -8483,15 +8847,37 @@ const actions = {
 // What a tap does in projects and shopping lists, see projects.js.
 
 const blankPart = (from) => ({ id: 0, name: '', m: from?.m || '', t: from?.t || 0, l: '', w: '', n: '', added: '' });
+// how many is settled, now which project; without any project there is nothing to ask when a piece was used
+const askProject = (n) => {
+  const { then, pr } = state.take;
+  state.take.q = n;
+  state.part = null;
+  if (pr) return actions.forproject({ v: pr });
+  if (activeProjects().length) return go('whichproject');
+  then === 'reserve' ? actions.newproject({ v: 'keep' }) : actions.take(n);
+};
 // anything that Undo doesn't know about ends it, or it would bring back an older list
 const dropUndo = () => {
   if (state.undo && !state.undo.draft) state.undo = null;
 };
 const openProject = (id) => {
   state.pr = id;
-  state.hist = ['home', 'projects'];
+  state.hist = ['home', 'projects', ...(projectById(id).done ? ['archive'] : [])];
   go('project', 1);
 };
+const blankProject = () => ({
+  id: Math.max(0, ...state.projects.map((pr) => pr.id)) + 1,
+  name: '',
+  client: '',
+  date: dayOf(),
+  due: '',
+  pic: '',
+  done: 0,
+  parts: [],
+  plan: [],
+  used: [],
+  skip: [],
+});
 const addPart = (pr, x) => {
   pr.parts.push({ cut: 0, got: 0, buy: 0, ...x, id: Math.max(0, ...pr.parts.map((y) => y.id)) + 1 });
 };
@@ -8521,42 +8907,65 @@ Object.assign(actions, {
   openproject(d) {
     openProject(+d.v);
   },
-  // d.v = keep: a part from Find is waiting for its project
+  // d.v = keep: a part from Find or a piece is waiting for its project
   newproject(d) {
-    if (!d.v) state.part = null;
-    state.np = { id: 0, name: '' };
+    if (!d.v) state.part = state.take = null;
+    state.np = { id: 0, name: '', client: '', date: dayOf(), due: '', pic: '' };
     go('p_name');
     $('n-np.name').focus();
   },
-  renameproject() {
-    const pr = currentProject();
-    state.np = { id: pr.id, name: pr.name };
+  editproject() {
+    const { id, name, client, date, due, pic } = currentProject();
+    state.np = { id, name, client, date, due, pic };
     go('p_name');
   },
-  nameproject() {
-    const name = state.np.name.trim();
-    if (!name) return $('n-np.name').focus();
-    if (state.projects.some((pr) => pr.id !== state.np.id && pr.name.toLowerCase() === name.toLowerCase()))
-      return showError('That name is already taken.');
+  nextdetail() {
+    $('n-np.client').focus();
+  },
+  nopicture() {
+    state.np.pic = '';
+    render();
+  },
+  saveproject() {
+    const np = state.np,
+      details = { name: np.name.trim(), client: np.client.trim(), due: isDay(np.due) ? np.due : '', pic: np.pic };
+    if (!details.name) return $('n-np.name').focus();
+    if (isDay(np.date)) details.date = np.date; // an emptied field keeps the date there was
     dropUndo();
-    if (state.np.id) {
-      projectById(state.np.id).name = name;
-      return openProject(state.np.id);
+    if (np.id) {
+      Object.assign(projectById(np.id), details);
+      return openProject(np.id);
     }
-    const id = Math.max(0, ...state.projects.map((pr) => pr.id)) + 1;
-    state.projects.push({ id, name, parts: [], plan: [], skip: [] });
+    const pr = { ...blankProject(), ...details },
+      { id } = pr;
+    state.projects.push(pr);
     if (state.part?.buy) return actions.pickproject({ v: id });
-    state.pr = id;
-    state.hist = ['home', 'projects'];
-    state.v = 'project';
-    actions.addparts();
+    if (state.take?.then) return actions.forproject({ v: id });
+    openProject(id);
+  },
+  // into the archive: its reserved pieces are free again, and nothing of it is on the shopping list any more
+  finishproject() {
+    const pr = currentProject(),
+      free = pr.plan.length;
+    rememberUndo(`Finished: ${pr.name}.${free ? ` ${piecesText(free)} no longer reserved.` : ''}`);
+    pr.done = 1;
+    pr.plan = [];
+    for (const x of pr.parts) x.buy = 0;
+    state.hist = ['home'];
+    go('projects', 1);
+  },
+  reopenproject() {
+    dropUndo();
+    currentProject().done = 0;
+    openProject(state.pr);
   },
   dropproject() {
     const pr = currentProject();
     rememberUndo(`Deleted ${pr.name}.`);
     state.projects = state.projects.filter((x) => x !== pr);
-    state.hist = ['home'];
-    go('projects', 1);
+    const inArchive = pr.done && archivedProjects().length;
+    state.hist = ['home', ...(inArchive ? ['projects'] : [])];
+    go(inArchive ? 'archive' : 'projects', 1);
   },
   // goes on with the material of the last part
   addparts() {
@@ -8647,16 +9056,16 @@ Object.assign(actions, {
   },
   plan() {
     const pr = currentProject(),
-      { sheets, missing } = checkProject(pr);
+      { sheets, missing, kept } = checkProject(pr);
     rememberUndo(
       [
-        sheets.length && `${piecesText(sheets.length)} planned.`,
+        sheets.length && `${piecesText(sheets.length)} reserved.`,
         Object.keys(missing).length && `${sum(Object.values(missing), (n) => n)} on the shopping list.`,
       ]
         .filter(Boolean)
         .join(' '),
     );
-    pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: s.cuts }));
+    pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: s.cuts, ...(s.whole && { whole: 1 }) })).concat(kept); // prettier-ignore
     for (const x of pr.parts) x.buy = missing[x.id] || 0;
     openProject(pr.id);
   },
@@ -8669,12 +9078,98 @@ Object.assign(actions, {
     rememberUndo(`Cut: ${partsText(s.cuts.length)} from ${pieceName(p)}, ${sizeText(p)}.`);
     for (const c of s.cuts) pr.parts.find((x) => x.id === c[4]).cut++;
     pr.plan.splice(+d.v, 1);
+    noteUsed(pr, p, 1);
     state.used = { ...p, n: 1, pr: pr.id };
     state.job = 0;
     if (p.q > 1) p.q--;
     else state.stock.splice(state.stock.indexOf(p), 1);
     state.hist = [];
     go('used', 1);
+  },
+  // from Find, with Back leading there again
+  openwork() {
+    state.pr = state.work;
+    go('project');
+  },
+  workon() {
+    state.part = null;
+    state.take = { q: 1, then: 'work' }; // for a project that is made on the way
+    go('workon');
+  },
+  setwork(d) {
+    state.work = +d.v;
+    state.take = null;
+    const at = state.hist.lastIndexOf('workon');
+    if (state.v !== 'workon' && at < 0) return render();
+    const before = at < 0 ? state.hist : state.hist.slice(0, at),
+      inFind = (v) => v === 'f_mat' || v === 'results';
+    if (before.at(-1) === 'project' && !inFind(before.at(-2))) return openProject(state.work || state.pr);
+    if (before.at(-1) === 'project') before.pop();
+    state.hist = before.slice(0, -1);
+    go(before.at(-1) || 'home', 1);
+  },
+  fromstock() {
+    go('p_stock');
+  },
+  held() {
+    openProject(state.pr);
+  },
+  hold(d) {
+    const pr = currentProject(),
+      p = pieceById(+d.v);
+    if (heldCount(pr, p.id)) return actions.releasefrom({ v: pr.id, id: p.id });
+    state.id = p.id;
+    state.take = { q: 1, then: 'reserve', pr: pr.id };
+    freeCount(p) > 1 ? go('howmany') : askProject(1);
+  },
+  reserve() {
+    const n = freeCount(pieceById(state.id));
+    state.take = { q: 1, then: 'reserve', pr: findProject()?.id };
+    n > 1 ? go('howmany') : askProject(1);
+  },
+  // the project was picked, 0 = none
+  forproject(d) {
+    const { q, then } = state.take;
+    if (then === 'work') return actions.setwork(d);
+    if (then !== 'reserve') return actions.take(q, projectById(+d.v));
+    const pr = projectById(+d.v),
+      p = pieceById(state.id),
+      from = Math.max(state.hist.lastIndexOf('piece'), state.hist.lastIndexOf('p_stock'));
+    rememberUndo(`${q > 1 ? piecesText(q) : 'Piece'} reserved for ${pr.name}.`);
+    reservePiece(pr, p, q);
+    state.take = null;
+    if (from >= 0) {
+      const v = state.hist[from];
+      state.hist = state.hist.slice(0, from);
+      if (v !== state.v) {
+        go(v, 1);
+        $('hold-' + p.id)?.scrollIntoView({ block: 'center' });
+        return;
+      }
+    }
+    render();
+  },
+  release(d) {
+    const pr = currentProject(),
+      { key, times } = groupSheets(pr.plan).find((s) => s.at === +d.v);
+    rememberUndo(`${times > 1 ? piecesText(times) : 'Piece'} no longer reserved.`);
+    pr.plan = pr.plan.filter((s) => groupSheets([s])[0].key !== key);
+    render();
+  },
+  releasefrom(d) {
+    const pr = projectById(+d.v),
+      id = d.id || state.id,
+      n = heldCount(pr, id);
+    rememberUndo(`${n > 1 ? piecesText(n) : 'Piece'} no longer reserved for ${pr.name}.`);
+    pr.plan = pr.plan.filter((s) => s.p !== id);
+    render();
+  },
+  useheld(d) {
+    const pr = currentProject();
+    state.id = pr.plan[+d.v].p;
+    state.cut = 0;
+    state.flow = 'projects';
+    actions.take(1, pr);
   },
   shop(d) {
     state.shop = +d.v;
@@ -8685,8 +9180,14 @@ Object.assign(actions, {
     render();
   },
   bought(d) {
-    dropUndo();
-    for (const x of partsOnLine(d.v)) {
+    const parts = partsOnLine(d.v),
+      loose = shoppingScope().find((pr) => pr.loose);
+    // nothing keeps a part without a project once it is bought
+    if (loose?.parts.some((x) => parts.includes(x))) {
+      rememberUndo('Bought, and off the list.');
+      loose.parts = loose.parts.filter((x) => !parts.includes(x));
+    } else dropUndo();
+    for (const x of parts) {
       x.got += x.buy;
       x.buy = 0;
     }
@@ -8718,9 +9219,23 @@ Object.assign(actions, {
     const f = state.find,
       [l, w] = neededSize(),
       n = missingInSearch();
+    state.take = null;
     state.part = { ...blankPart(), m: f.m[0], t: f.t[0], l, w, q: n, buy: n };
-    if (state.projects.length) go('p_pick');
-    else actions.newproject({ v: 'keep' });
+    if (workProject()) actions.pickproject({ v: state.work });
+    else go('p_pick');
+  },
+  // on the list without a project
+  noproject() {
+    const { name, m, t, l, w, q, buy } = state.part;
+    rememberUndo(`${partsText(q)} on the shopping list.`);
+    let pr = state.projects.find((x) => x.loose);
+    if (!pr) state.projects.push((pr = { ...blankProject(), name: 'No project', loose: 1 }));
+    addPart(pr, { name, m, t, l, w, q, buy });
+    state.part = null;
+    state.flow = 'projects';
+    state.hist = ['home', 'projects'];
+    state.shop = 0;
+    go('shop', 1);
   },
   pickproject(d) {
     const { name, m, t, l, w, q, buy } = state.part;
@@ -8806,6 +9321,7 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (e.target.id === 'restore') return readBackup(e.target.files[0]);
+  if (e.target.id === 'picture') return addProjectPicture(e.target.files[0]);
   if (e.target.type === 'file') addPhotos([...e.target.files]);
 });
 
@@ -8912,7 +9428,8 @@ async function readBackup(file) {
       })),
       locs: unique(o.locs.map(str)),
       lastLoc: str(o.lastLoc || ''),
-      projects: readProjects(o.projects, new Map(o.stock.map((p, i) => [p.id, i + 1]))),
+      work: 0, // the projects get new ids
+      projects: readProjects(o.projects, new Map(o.stock.map((p, i) => [p.id, i + 1])), pics),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     if (!d.locs.length) throw 0;
@@ -8946,6 +9463,29 @@ const shrinkPhoto = (file) =>
     };
     im.src = url;
   });
+// the one picture of a project; from the photo library too, as it may well be a drawing
+async function addProjectPicture(file) {
+  const np = state.np;
+  if (!file || !np) return;
+  let id,
+    err = '';
+  try {
+    const d = await shrinkPhoto(file),
+      had = Object.values(state.pics).includes(d);
+    id = addPic(d);
+    if (!save() || !(await savePhotos())) {
+      if (!had) delete state.pics[id];
+      id = '';
+      err = 'No room for more photos in this browser.';
+    }
+  } catch {
+    err = 'That photo could not be read.';
+  }
+  if (state.np !== np || state.v !== 'p_name') return; // left the screen meanwhile
+  if (id) np.pic = id;
+  state.err = err;
+  render();
+}
 async function addPhotos(files) {
   const f = state.form;
   let err = '';
@@ -9326,6 +9866,7 @@ const start = async (d) => {
     state.stock.forEach((p) => learnPresets(p));
   }
   state.projects ??= [];
+  completeProjects();
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.noNumbers; // and piece numbers could be switched off
   delete state.load; // earlier versions kept a backup in here that was never loaded
@@ -9411,7 +9952,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-9104460c') {
+    if (all.length && all.at(-1) !== 'sheet-stock-94d08ea9') {
       due = true;
       swap();
     }

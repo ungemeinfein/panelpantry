@@ -192,7 +192,7 @@ const lostThicknessHtml = (o) =>
   lostThickness(o)
     ? `<p class="soft">${
         o === state.find
-          ? `No ${thicknessesText({ t: o.was })} ${esc(orList(o.m))} in stock`
+          ? `No ${thicknessesText({ t: o.was })} in ${esc(orList(o.m))}`
           : `No ${mmText(o.t)} in ${esc(o.m)}`
       }</p>`
     : '';
@@ -207,14 +207,13 @@ const orList = (a, none = '') =>
     a.length ? a.slice(0, -1).join(', ') + (a.length > 1 ? ' or ' : '') + a.at(-1) : none,
   materialsText = (f) => orList(f.m, 'Any material'),
   thicknessesText = (f) => (f.t.length ? orList(sortedUnique(f.t)) + ' mm' : '');
-// tap as many as will do; only the picked ones carry a check mark
+// Tap as many as will do; only the picked ones carry a check mark. What isn't in stock can be picked too, to end up on a shopping list.
 const tickButtons = (path, all, on, label, has = all) =>
   `<div class="col2 ticks">${[...all]
     .sort((a, b) => has.includes(b) - has.includes(a))
-    .map((x) =>
-      !has.includes(x) && !on.includes(x)
-        ? `<button disabled class="none">${label(x)}<small>none left</small></button>`
-        : `<button id="k-${esc(x)}" data-a="tick" data-k="${path}" data-v="${esc(x)}" class="${on.includes(x) ? 'on' : ''}" role="checkbox" aria-checked="${on.includes(x)}">${label(x)}${on.includes(x) ? icon('tick') : ''}</button>`,
+    .map(
+      (x) =>
+        `<button id="k-${esc(x)}" data-a="tick" data-k="${path}" data-v="${esc(x)}" class="${on.includes(x) ? 'on' : has.includes(x) ? '' : 'none'}" role="checkbox" aria-checked="${on.includes(x)}">${has.includes(x) ? label(x) : `<span>${label(x)}<small>none in stock</small></span>`}${on.includes(x) ? icon('tick') : ''}</button>`,
     )
     .join('')}</div>`;
 // on whatever is planned but can't be used yet
@@ -232,12 +231,16 @@ const priceInput = (k, v, label, price) =>
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 // The most is what the app allows, or for "How many did you use?" what is there.
-const mostOf = (path) => (path === 'take.q' ? pieceById(state.id)?.q || 1 : MOST);
+const mostOf = (path) => {
+  if (path !== 'take.q') return MOST;
+  const p = pieceById(state.id);
+  return (p && (state.take?.then === 'reserve' ? freeCount(p) : p.q)) || 1;
+};
 const pieceCount = (v, most = MOST) => Math.min(most, Math.max(1, Math.round(toNumber(v))));
 const countInput = (path, q, go) => {
   const most = mostOf(path),
     n = pieceCount(q, most);
-  return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most ? ' hidden' : ''}>${path === 'take.q' ? 'That’s all of them' : MOST_TEXT}</p>`;
+  return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most ? ' hidden' : ''}>${path === 'take.q' ? (most < pieceById(state.id).q ? 'The others are reserved' : 'That’s all of them') : MOST_TEXT}</p>`;
 };
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {
