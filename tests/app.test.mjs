@@ -139,6 +139,39 @@ test('of several alike it asks how many were used, and never takes more than the
     assert.equal(await left(), 0);
   }));
 
+test('a finger on the drawing turns it, beside it the page scrolls', () =>
+  phone(
+    async (page, context) => {
+      await page.tap('#b-start-stock');
+      await page.locator('#view .piece').first().tap();
+      await page.waitForTimeout(1700); // its own turn on arrival
+      const drawing = page.locator('canvas.big'),
+        box = await drawing.boundingBox(),
+        picture = () => drawing.evaluate((c) => c.toDataURL()),
+        scrolled = () => page.locator('#view').evaluate((v) => v.scrollTop);
+      const cdp = await context.newCDPSession(page);
+      const pullUp = async (x) => {
+        const touch = (type, y) =>
+          cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+        const y = box.y + box.height * 0.8;
+        await touch('touchStart', y);
+        for (let i = 1; i <= 8; i++) await touch('touchMove', y - i * 14);
+        await touch('touchEnd');
+        await page.waitForTimeout(500);
+      };
+      const before = await picture();
+      await pullUp(box.x + box.width / 2);
+      assert.equal(await scrolled(), 0);
+      assert.notEqual(await picture(), before);
+      assert.equal(await page.locator('#full').evaluate((d) => d.open), false, 'turning is not a tap');
+      const turned = await picture();
+      await pullUp(box.x + 3);
+      assert.ok((await scrolled()) > 0);
+      assert.equal(await picture(), turned);
+    },
+    { viewport: { width: 360, height: 560 } },
+  ));
+
 test('results: least waste first, sorted on their own, and no such choice without a size', () =>
   phone(async (page) => {
     const areas = async () =>

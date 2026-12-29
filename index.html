@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p6sQczD8nBcof36m7o0cisP30+DYS0jQS5MDEl21aIc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TmKhLEyiJVvrtBJG7LdOghatMRZL8tDZ63Nec6ycMZ0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1414,7 +1414,7 @@ canvas.box {
 canvas.big {
   height: 215px;
   pointer-events: auto;
-  touch-action: pan-y;
+  touch-action: none; /* a finger on the drawing turns and tips it, and never scrolls */
   cursor: grab;
 }
 canvas.live {
@@ -1678,18 +1678,33 @@ button.stage,
   max-height: 290px;
   border-radius: 8px;
 }
+/* free strips over both ends of the drawing, so there is always a place to scroll from */
+.stage::before,
+.stage::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  left: 0;
+  width: 28px;
+}
+.stage::after {
+  left: auto;
+  right: 0;
+}
 button.stage {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   width: 100%;
 }
+/* swiping on the drawing turns it, so more of the first photo shows, to pull it in by */
+.gal > .stage {
+  flex-basis: calc(100% - 64px);
+}
 .gal .stage {
   padding-block: 6px 14px;
-}
-.gal canvas.big {
-  touch-action: auto;
-  cursor: pointer;
 }
 .stage .cutkey {
   margin: 0;
@@ -4071,7 +4086,7 @@ function paintBox(cv) {
     d = Math.min(devicePixelRatio || 1, 2.5),
     mini = cv.dataset.mini,
     big = cv.dataset.big,
-    reach = cv.closest('#full') ? 0.32 : 0.17;
+    reach = cv.closest('#full') ? 0.32 : 0.26;
   let ph = big ? yaw : YAW,
     tip = big ? PITCH + reach * Math.tanh(lean / reach) : PITCH; // tipping gets heavier towards its limit
   cv.width = w * d;
@@ -4513,7 +4528,7 @@ function paintDrawings(fresh) {
 } // one turn in one direction, slowing down into place; it stays on one side, so no measurement jumps
 document.addEventListener('pointerdown', (e) => {
   const c = e.target;
-  if (!c.matches?.('canvas.box[data-big]') || c.closest('.swipe')) return;
+  if (!c.matches?.('canvas.box[data-big]')) return;
   const me = (c.held = (c.held || 0) + 1);
   let x = e.clientX,
     y = e.clientY,
@@ -7483,7 +7498,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-0cdbc367') {
+    if (all.length && all.at(-1) !== 'sheet-stock-e115a880') {
       due = true;
       swap();
     }

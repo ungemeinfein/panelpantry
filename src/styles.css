@@ -1397,7 +1397,7 @@ canvas.box {
 canvas.big {
   height: 215px;
   pointer-events: auto;
-  touch-action: pan-y;
+  touch-action: none; /* a finger on the drawing turns and tips it, and never scrolls */
   cursor: grab;
 }
 canvas.live {
@@ -1661,18 +1661,33 @@ button.stage,
   max-height: 290px;
   border-radius: 8px;
 }
+/* free strips over both ends of the drawing, so there is always a place to scroll from */
+.stage::before,
+.stage::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  left: 0;
+  width: 28px;
+}
+.stage::after {
+  left: auto;
+  right: 0;
+}
 button.stage {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   width: 100%;
 }
+/* swiping on the drawing turns it, so more of the first photo shows, to pull it in by */
+.gal > .stage {
+  flex-basis: calc(100% - 64px);
+}
 .gal .stage {
   padding-block: 6px 14px;
-}
-.gal canvas.big {
-  touch-action: auto;
-  cursor: pointer;
 }
 .stage .cutkey {
   margin: 0;

@@ -77,7 +77,7 @@ function paintBox(cv) {
     d = Math.min(devicePixelRatio || 1, 2.5),
     mini = cv.dataset.mini,
     big = cv.dataset.big,
-    reach = cv.closest('#full') ? 0.32 : 0.17;
+    reach = cv.closest('#full') ? 0.32 : 0.26;
   let ph = big ? yaw : YAW,
     tip = big ? PITCH + reach * Math.tanh(lean / reach) : PITCH; // tipping gets heavier towards its limit
   cv.width = w * d;
@@ -519,7 +519,7 @@ function paintDrawings(fresh) {
 } // one turn in one direction, slowing down into place; it stays on one side, so no measurement jumps
 document.addEventListener('pointerdown', (e) => {
   const c = e.target;
-  if (!c.matches?.('canvas.box[data-big]') || c.closest('.swipe')) return;
+  if (!c.matches?.('canvas.box[data-big]')) return;
   const me = (c.held = (c.held || 0) + 1);
   let x = e.clientX,
     y = e.clientY,
