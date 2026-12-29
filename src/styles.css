@@ -372,6 +372,27 @@ textarea:focus-visible {
   max-width: 210px;
   margin: auto;
 }
+/* the workshop photo behind the logo: src/home.jpg, built into the page. It runs up under the status bar and has faded into the background a little below the top edge of the first button */
+.athome {
+  isolation: isolate;
+  --photo-ink: #e0ede4; /* the photo is dark in every colour scheme, so what lies on it is always light */
+}
+.athome::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: calc(max(34%, 100% - 520px) + 64px);
+  background:
+    linear-gradient(transparent calc(100% - 125px), var(--bg) calc(100% - 8px)),
+    radial-gradient(62% 26% at 50% 46%, rgba(20, 10, 9, 0.5), transparent),
+    linear-gradient(rgba(20, 10, 9, 0.42), rgba(20, 10, 9, 0.38)),
+    url('home.jpg') 50% 40% / cover;
+}
+.athome .brand,
+.athome #head {
+  color: var(--photo-ink);
+}
 .big {
   display: grid;
   gap: 14px;

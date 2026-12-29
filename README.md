@@ -13,6 +13,8 @@ Live: https://ungemeinfein.github.io/panelpantry/
 
 `npx prettier --write src tests build.mjs` keeps the formatting the same.
 
+The photo behind the logo is `src/home.jpg`. To swap it, save another one under that name and build: roughly square, about 840 px wide, under 100 KB, and calm in the middle. The page darkens it a little and fades it out by itself. The one there now is a placeholder from Unsplash.
+
 ## Where things are
 
 | Files in `src/js`                                                                                                  | What they do                                                                                                                            |

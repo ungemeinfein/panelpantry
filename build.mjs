@@ -36,7 +36,10 @@ export function build({ overlay, out = root } = {}) {
 
   const code = SCRIPTS.map((name) => `/* ==== ${name}.js ==== */\n${read(`js/${name}.js`)}`).join('\n');
   let script = `(() => {\n'use strict';\n${code}})();\n`;
-  const styles = read('styles.css') + (overlay && existsSync(join(overlay, 'extra.css')) ? read('extra.css') : '');
+  const photo = readFileSync(join(root, 'src/home.jpg'), 'base64');
+  const styles =
+    read('styles.css').replace("'home.jpg'", `'data:image/jpeg;base64,${photo}'`) +
+    (overlay && existsSync(join(overlay, 'extra.css')) ? read('extra.css') : '');
   const extra = overlay && existsSync(join(overlay, 'extra.html')) ? read('extra.html') : '';
   const page = read('index.html');
   const worker = read('sw.js');
