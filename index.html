@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2nu4FH4BpnMrP2SO/JveeL9Hc+Ew2bNodOawvlkIa80='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aO0CmqW86USs1blyzmP9fteF+qybo4FlO8iOTr71r+U='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2299,8 +2299,44 @@ button.stage {
   background: var(--warn);
   color: var(--on-warn);
 }
-.planned {
-  color: var(--ink);
+.reserved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 8px;
+  font-size: 17px;
+  font-weight: 400;
+}
+.reserved > span {
+  overflow-wrap: anywhere;
+}
+.reserved .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 3px 12px 3px 8px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.reserved .ic {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 345px) {
+  .reserved .tag {
+    gap: 3px;
+    padding-inline: 5px 8px;
+    font-size: 14px;
+  }
+}
+.pic.taken svg,
+.pic.taken img,
+.pic.taken canvas {
+  opacity: 0.4;
 }
 #phone .entry {
   justify-content: flex-start;
@@ -2503,6 +2539,9 @@ input[type='date'] {
   bottom: 12px;
 }
 /* here the message stays, so the last button can be scrolled clear of it */
+.links .link {
+  text-align: left;
+}
 #view.used,
 #view:has(.seg.three) {
   padding-bottom: 110px;
@@ -2866,7 +2905,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets,
 //            work = the project he is working on (0 = none): Reserve in Find goes straight to it
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
-//   sf, by, rev  filters and sorting of My stock
+//   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
@@ -2907,7 +2946,7 @@ const freshNavigation = () => ({
   find: blankSearch(),
   cut: 0,
   job: 0,
-  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [] },
+  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [], free: 0 },
   by: 'm',
   id: 0,
   form: null,
@@ -4650,6 +4689,7 @@ const ICONS = {
     along: 'M7 7.5 2.5 12 7 16.5v-3.4h10v3.4l4.5-4.5L17 7.5v3.4H7z',
     turn: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
     cut: 'M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3z',
+    mark: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z',
     list: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
     grain: 'M3 6.5h18v1.8H3zM3 11.1h12v1.8H3zM17 11.1h4v1.8h-4zM3 15.7h7v1.8H3zM12 15.7h9v1.8h-9z',
     back: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
@@ -5791,6 +5831,15 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.23',
+    '30 Dec 2026, 00:54',
+    [
+      'My stock: reserved pieces carry an outlined “Reserved” label with a bookmark and the project’s name, and their drawing is faded. Of several alike it says “1 of 3 reserved”, and the drawing stays as it was.',
+      'The same label appears in Find, on a piece’s page and in “Reserve from my stock”.',
+      'My stock: new filter “Hide reserved”, there as soon as something is reserved. Of several alike the entry stays as long as one is free, and the number of pieces counts only the free ones. “Show all” takes it off, and so does leaving My stock.',
+    ],
+  ],
+  [
     '0.22',
     '30 Dec 2026, 00:56',
     [
@@ -6177,7 +6226,7 @@ const factsHtml = (p, mat, loc, n) =>
   `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${plannedHtml(p)}${remarkHtml(p)}`;
 // one piece in a list; what = its second line, count = how many cuts were asked for
 const stockRow = (p, what, { place = true, tags = [], count } = {}) =>
-  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
+  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic${freeCount(p) > 0 ? '' : ' taken'}">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
 // The same card with nothing in it, for when nothing fits: the markup of stockRow, with a bar where each line of text would be.
 // It never moves, or it would look like loading.
 const emptyCard = () => {
@@ -7318,12 +7367,16 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       flat = k !== 'm' && k !== 'loc',
       g = flat ? [] : [...(k === 'm' ? materialNames() : state.locs)].sort(cmp),
       row = (p) => stockRow(p, k === 'm' ? p.t + ' mm' : pieceName(p), { place: k !== 'loc' }),
-      all = state.stock.filter(suitsFilter(f)).filter(atLeast(toNumber(f.l), toNumber(f.w))),
+      all = state.stock
+        .filter(suitsFilter(f))
+        .filter(atLeast(toNumber(f.l), toNumber(f.w)))
+        .filter((p) => !f.free || freeCount(p) > 0),
+      held = state.stock.some((p) => freeCount(p) < p.q), // nothing reserved, nothing to hide
       size = minSizeText(f.l, f.w),
-      any = f.m.length || f.t.length || size;
+      any = f.m.length || f.t.length || size || f.free;
     return {
-      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}</div></div></div>
-<div class="links sort">${state.stock.length ? `<p id="count">${any ? `${countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
+      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${held || f.free ? actionButton('sfree', '', 'Hide reserved', f.free ? 'on' : '') : ''}</div></div></div>
+<div class="links sort">${state.stock.length ? `<p id="count">${any ? `${f.free ? sum(all, freeCount) : countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
 ${
   flat && all.length
     ? `<ul class="rows">${[...all]
@@ -7555,13 +7608,13 @@ const PROJECT_SCREENS = [
 ];
 const projectsText = (n) => (n === 1 ? '1 project' : n + ' projects');
 const partsText = (n) => (n === 1 ? '1 part' : n + ' parts');
-const plannedText = (p) =>
-  plannedFor(p.id, PROJECT_SCREENS.includes(state.v) ? state.pr : 0)
-    .map(({ pr, n }) => `${p.q > 1 ? n + ' reserved' : 'Reserved'} for ${pr.name}`)
-    .join(', ');
+// the mark of a reserved piece, and for whom; on a project's own pages only what others have reserved
 const plannedHtml = (p) => {
-  const t = plannedText(p);
-  return t ? `<span class="facts planned">${factHtml('list', esc(t))}</span>` : '';
+  const by = plannedFor(p.id, PROJECT_SCREENS.includes(state.v) ? state.pr : 0),
+    n = sum(by, (x) => x.n);
+  return n
+    ? `<span class="reserved"><span class="tag">${icon('mark')}${n < p.q ? `${n} of ${p.q} reserved` : 'Reserved'}</span><span>${esc(by.map(({ pr }) => pr.name).join(', '))}</span></span>`
+    : '';
 };
 // what has become of parts, one label each; nothing for what is still open
 const statusTags = (s, q) => {
@@ -8426,6 +8479,10 @@ const actions = {
     f.w = f.tmpw;
     state.hist.pop(); // past the length, straight back to the list
     actions.back();
+  },
+  sfree() {
+    state.sf.free = state.sf.free ? 0 : 1;
+    render();
   },
   sall() {
     state.sf = freshNavigation().sf;
@@ -10646,7 +10703,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-65ef9713') {
+    if (all.length && all.at(-1) !== 'sheet-stock-d8bc62a0') {
       due = true;
       swap();
     }

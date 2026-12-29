@@ -173,6 +173,10 @@ const actions = {
     state.hist.pop(); // past the length, straight back to the list
     actions.back();
   },
+  sfree() {
+    state.sf.free = state.sf.free ? 0 : 1;
+    render();
+  },
   sall() {
     state.sf = freshNavigation().sf;
     render();

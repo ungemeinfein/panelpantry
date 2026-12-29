@@ -1054,7 +1054,7 @@ test('phones without projects start with none, and a backup brings them back', (
     await page.tap('#b-doload-');
     await page.waitForSelector('#b-start-stock');
     await page.tap('#b-start-stock');
-    assert.match(await page.locator('#p-1').innerText(), /Reserved for Box/);
+    assert.match(await page.locator('#p-1').innerText(), /Reserved\s+Box/);
   }));
 
 test('a project has a client, a date and a picture, and goes to the archive when finished', () =>
@@ -1127,7 +1127,7 @@ test('reserve a piece, use it for a project, and no question without projects', 
     await page.tap('#next');
     await page.fill('[id="n-np.name"]', 'Bed');
     await page.tap('#next');
-    assert.match(await page.locator('#view').innerText(), /2 reserved for Bed/);
+    assert.match(await page.locator('#view').innerText(), /2 of 3 reserved\s+Bed/);
     let s = await stored(page);
     assert.deepEqual(s.projects[0].plan, Array(2).fill({ p: many.id, cuts: [], whole: 1 }));
     assert.deepEqual(s.stock, start);
@@ -1476,4 +1476,32 @@ test('a project that is done can still be picked, and is in progress again', () 
     const [pr] = (await stored(page)).projects;
     assert.deepEqual([pr.done, pr.on, pr.plan.length], [0, 1, 1]);
     assert.match(await page.locator('#undo').innerText(), /in progress again/);
+  }));
+
+test('My stock marks what is reserved, and can hide it', () =>
+  phone(async (page) => {
+    await page.tap('#b-start-stock');
+    assert.equal(await page.locator('#b-sfree-').count(), 0, 'nothing to hide yet');
+    await page.tap('#back');
+    await newProject(page, 'Bed', []);
+    const { stock } = await stored(page),
+      single = stock.find((p) => p.q === 1),
+      many = stock.find((p) => p.q === 3),
+      all = stock.reduce((n, p) => n + p.q, 0);
+    await page.tap('#b-fromstock-');
+    await page.tap(`#hold-${single.id}`);
+    await page.tap(`#hold-${many.id}`);
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#b-start-stock');
+    assert.match(await page.locator(`#p-${single.id}`).innerText(), /Reserved\s+Bed/);
+    assert.match(await page.locator(`#p-${many.id}`).innerText(), /1 of 3 reserved\s+Bed/);
+    await page.tap('#b-sfree-');
+    assert.equal(await page.locator(`#p-${single.id}`).count(), 0);
+    assert.equal(await page.locator(`#p-${many.id}`).count(), 1);
+    assert.equal(await page.locator('#count').innerText(), `${all - 2} of ${all}`);
+    await page.tap('#b-sall-');
+    assert.equal(await page.locator(`#p-${single.id}`).count(), 1);
   }));

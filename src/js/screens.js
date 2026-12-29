@@ -238,12 +238,16 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       flat = k !== 'm' && k !== 'loc',
       g = flat ? [] : [...(k === 'm' ? materialNames() : state.locs)].sort(cmp),
       row = (p) => stockRow(p, k === 'm' ? p.t + ' mm' : pieceName(p), { place: k !== 'loc' }),
-      all = state.stock.filter(suitsFilter(f)).filter(atLeast(toNumber(f.l), toNumber(f.w))),
+      all = state.stock
+        .filter(suitsFilter(f))
+        .filter(atLeast(toNumber(f.l), toNumber(f.w)))
+        .filter((p) => !f.free || freeCount(p) > 0),
+      held = state.stock.some((p) => freeCount(p) < p.q), // nothing reserved, nothing to hide
       size = minSizeText(f.l, f.w),
-      any = f.m.length || f.t.length || size;
+      any = f.m.length || f.t.length || size || f.free;
     return {
-      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}</div></div></div>
-<div class="links sort">${state.stock.length ? `<p id="count">${any ? `${countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
+      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${held || f.free ? actionButton('sfree', '', 'Hide reserved', f.free ? 'on' : '') : ''}</div></div></div>
+<div class="links sort">${state.stock.length ? `<p id="count">${any ? `${f.free ? sum(all, freeCount) : countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
 ${
   flat && all.length
     ? `<ul class="rows">${[...all]

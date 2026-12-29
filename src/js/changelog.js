@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.23',
+    '30 Dec 2026, 00:54',
+    [
+      'My stock: reserved pieces carry an outlined “Reserved” label with a bookmark and the project’s name, and their drawing is faded. Of several alike it says “1 of 3 reserved”, and the drawing stays as it was.',
+      'The same label appears in Find, on a piece’s page and in “Reserve from my stock”.',
+      'My stock: new filter “Hide reserved”, there as soon as something is reserved. Of several alike the entry stays as long as one is free, and the number of pieces counts only the free ones. “Show all” takes it off, and so does leaving My stock.',
+    ],
+  ],
+  [
     '0.22',
     '30 Dec 2026, 00:56',
     [

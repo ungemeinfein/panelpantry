@@ -14,7 +14,7 @@
 //            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets,
 //            work = the project he is working on (0 = none): Reserve in Find goes straight to it
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
-//   sf, by, rev  filters and sorting of My stock
+//   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
@@ -55,7 +55,7 @@ const freshNavigation = () => ({
   find: blankSearch(),
   cut: 0,
   job: 0,
-  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [] },
+  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [], free: 0 },
   by: 'm',
   id: 0,
   form: null,
