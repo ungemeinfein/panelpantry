@@ -171,10 +171,52 @@ function paintBox(cv) {
       ['long', side(L, W, 0, W), 0.88, (L / U) * 100, Tu, turn],
       ['end', side(L, 0, L, W), 0.76, (W / U) * 100, Tu],
     ].filter((f) => seen(f[1]));
+  const look = getComputedStyle(cv);
   g.save();
-  g.shadowColor = getComputedStyle(cv).getPropertyValue('--shade') || 'rgba(0,0,0,.5)';
-  g.shadowBlur = (mini ? 5 : cv.dataset.big ? 22 : 14) * d;
-  g.shadowOffsetY = (mini ? 2 : cv.dataset.big ? 12 : 7) * d;
+  if (big) {
+    // The big drawing floats above a floor: light falls on it, and the shadow lies on it and turns along with the piece.
+    // On a dark background a shadow only shows where there is some light around it.
+    const u = U * k,
+      [mx, my] = at(L / 2, -0.12 * U, W / 2),
+      rx = Math.min(mx, w - mx, u * 0.95),
+      ry = Math.min(h - my, my, rx * 0.7),
+      glow = +look.getPropertyValue('--glow');
+    if (glow) {
+      g.save();
+      g.translate(mx, my);
+      g.scale(1, ry / rx);
+      const light = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      for (let i = 0; i <= 8; i++)
+        light.addColorStop(i / 8, `rgba(255,226,214,${(glow * (1 + Math.cos((Math.PI * i) / 8))) / 2})`);
+      g.fillStyle = light;
+      g.fillRect(-rx, -rx, rx * 2, rx * 2);
+      g.restore();
+    }
+    // only the blurred shadow is wanted, so what casts it is drawn far outside
+    const FAR = 4000;
+    for (const [height, blur, shift] of [
+      [0.05, 0.05, 0.015],
+      [0.15, 0.1, 0.05],
+    ]) {
+      g.shadowColor = look.getPropertyValue('--cast');
+      g.shadowBlur = blur * u * d;
+      g.shadowOffsetX = (FAR + shift * u) * d;
+      g.shadowOffsetY = 0;
+      g.fillStyle = '#000';
+      path(
+        [at(0, -height * U, W), at(L, -height * U, W), at(L, -height * U, 0), at(0, -height * U, 0)].map(([x, y]) => [
+          x - FAR,
+          y,
+        ]),
+      );
+      g.fill();
+    }
+    g.shadowColor = 'transparent';
+  } else {
+    g.shadowColor = look.getPropertyValue('--shade');
+    g.shadowBlur = (mini ? 5 : 14) * d;
+    g.shadowOffsetY = (mini ? 2 : 7) * d;
+  }
   g.fillStyle = '#8a7a6a';
   path([at(0, 0, W), at(L, 0, W), at(L, 0, 0), at(0, 0, 0)]);
   g.fill();

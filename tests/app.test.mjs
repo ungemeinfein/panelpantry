@@ -105,10 +105,38 @@ test('find a piece, use it, undo it', () =>
     await page.tap('#b-skip-');
     await page.locator('#view .piece').first().tap();
     await page.tap('#use');
+    if (/How many/.test(await title(page))) await page.tap('#next');
     assert.match(await title(page), /offcuts/);
     assert.notDeepEqual((await stored(page)).stock, before);
     await page.tap('#undoit');
     assert.deepEqual((await stored(page)).stock, before);
+  }));
+
+test('of several alike it asks how many were used, and never takes more than there are', () =>
+  phone(async (page) => {
+    const several = (await stored(page)).stock.find((p) => p.q > 2);
+    const left = async () => (await stored(page)).stock.find((p) => p.id === several.id)?.q || 0;
+    const use = async () => {
+      await page.locator(`#p-${several.id}`).tap();
+      await page.tap('#use');
+      assert.match(await title(page), /How many/);
+    };
+    await page.tap('#b-start-stock');
+    await use();
+    assert.equal(await left(), several.q, 'nothing is gone before the answer');
+    await page.tap('#plus');
+    await page.tap('#next');
+    assert.equal(await left(), several.q - 2);
+    assert.match(await page.locator('#view').innerText(), new RegExp(`${several.q - 2} still there`));
+    await page.tap('#undoit');
+    assert.equal(await left(), several.q);
+    await page.tap('#b-start-stock');
+    await use();
+    await page.fill('.num input', '99');
+    assert.equal(await page.inputValue('.num input'), String(several.q));
+    await page.locator('.num input').blur();
+    await page.tap('#b-takeall-');
+    assert.equal(await left(), 0);
   }));
 
 test('results: least waste first, sorted on their own, and no such choice without a size', () =>

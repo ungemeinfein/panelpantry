@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iGLpHWESuhR5sgbjnw7ApabASBpvWpL11BYWlJTJzlQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cnyLqV4uZV2e3y5GSjIcF03eXLGM+5A9TW7SFoYvOYg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -47,6 +47,8 @@
   --dim: rgba(8, 5, 5, 0.66);
   --float: 0 14px 40px rgba(0, 0, 0, 0.5);
   --shade: rgba(0, 0, 0, 0.5);
+  --glow: 0.3; /* how much light lies on the floor under the big drawing, and the shadow on it */
+  --cast: rgba(0, 0, 0, 0.6);
   --radius: 12px;
   --gap: 12px;
   --side: 16px;
@@ -111,6 +113,8 @@
   --dim: rgba(22, 3, 3, 0.5);
   --float: 0 14px 40px rgba(42, 6, 6, 0.28);
   --shade: rgba(42, 6, 6, 0.35);
+  --glow: 0;
+  --cast: rgba(42, 6, 6, 0.3);
 }
 /* which job am I in, and how far along */
 /* one bar for everything about moving around: back, where you are, home */
@@ -2329,7 +2333,7 @@ const isSample = (p) => !!p.s && p.s[0] === (p.note || '');
 //   pics     photos as data URLs; kept in IndexedDB, everything else in localStorage
 //   v, hist  the screen on show and the ones before it
 //   find     the search: m, t, l, w, q as above, got = pieces already cut, by and rev = sorting of the results
-//   form     the piece being added or edited; used = the piece just used, while offcuts are added
+//   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
@@ -2369,6 +2373,7 @@ const freshNavigation = () => ({
   id: 0,
   form: null,
   used: null,
+  take: null,
   err: '',
   mat: '',
   add: {},
@@ -4160,10 +4165,52 @@ function paintBox(cv) {
       ['long', side(L, W, 0, W), 0.88, (L / U) * 100, Tu, turn],
       ['end', side(L, 0, L, W), 0.76, (W / U) * 100, Tu],
     ].filter((f) => seen(f[1]));
+  const look = getComputedStyle(cv);
   g.save();
-  g.shadowColor = getComputedStyle(cv).getPropertyValue('--shade') || 'rgba(0,0,0,.5)';
-  g.shadowBlur = (mini ? 5 : cv.dataset.big ? 22 : 14) * d;
-  g.shadowOffsetY = (mini ? 2 : cv.dataset.big ? 12 : 7) * d;
+  if (big) {
+    // The big drawing floats above a floor: light falls on it, and the shadow lies on it and turns along with the piece.
+    // On a dark background a shadow only shows where there is some light around it.
+    const u = U * k,
+      [mx, my] = at(L / 2, -0.12 * U, W / 2),
+      rx = Math.min(mx, w - mx, u * 0.95),
+      ry = Math.min(h - my, my, rx * 0.7),
+      glow = +look.getPropertyValue('--glow');
+    if (glow) {
+      g.save();
+      g.translate(mx, my);
+      g.scale(1, ry / rx);
+      const light = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      for (let i = 0; i <= 8; i++)
+        light.addColorStop(i / 8, `rgba(255,226,214,${(glow * (1 + Math.cos((Math.PI * i) / 8))) / 2})`);
+      g.fillStyle = light;
+      g.fillRect(-rx, -rx, rx * 2, rx * 2);
+      g.restore();
+    }
+    // only the blurred shadow is wanted, so what casts it is drawn far outside
+    const FAR = 4000;
+    for (const [height, blur, shift] of [
+      [0.05, 0.05, 0.015],
+      [0.15, 0.1, 0.05],
+    ]) {
+      g.shadowColor = look.getPropertyValue('--cast');
+      g.shadowBlur = blur * u * d;
+      g.shadowOffsetX = (FAR + shift * u) * d;
+      g.shadowOffsetY = 0;
+      g.fillStyle = '#000';
+      path(
+        [at(0, -height * U, W), at(L, -height * U, W), at(L, -height * U, 0), at(0, -height * U, 0)].map(([x, y]) => [
+          x - FAR,
+          y,
+        ]),
+      );
+      g.fill();
+    }
+    g.shadowColor = 'transparent';
+  } else {
+    g.shadowColor = look.getPropertyValue('--shade');
+    g.shadowBlur = (mini ? 5 : 14) * d;
+    g.shadowOffsetY = (mini ? 2 : 7) * d;
+  }
   g.fillStyle = '#8a7a6a';
   path([at(0, 0, W), at(L, 0, W), at(L, 0, 0), at(0, 0, 0)]);
   g.fill();
@@ -4733,19 +4780,25 @@ const nextOrSkip = (picked) =>
     : actionButton('skip', '', "Doesn't matter", 'link')) + nextButton('Next', picked !== 0);
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
-const pieceCount = (v) => Math.min(MOST, Math.max(1, Math.round(toNumber(v))));
-const countInput = (path, q, go) =>
-  `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${pieceCount(q) < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${pieceCount(q)}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${pieceCount(q) >= MOST ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${pieceCount(q) < MOST ? ' hidden' : ''}>${MOST_TEXT}</p>`;
+// The most is what the app allows, or for "How many did you use?" what is there.
+const mostOf = (path) => (path === 'take.q' ? pieceById(state.id)?.q || 1 : MOST);
+const pieceCount = (v, most = MOST) => Math.min(most, Math.max(1, Math.round(toNumber(v))));
+const countInput = (path, q, go) => {
+  const most = mostOf(path),
+    n = pieceCount(q, most);
+  return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most ? ' hidden' : ''}>${path === 'take.q' ? 'That’s all of them' : MOST_TEXT}</p>`;
+};
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {
   const v = toNumber(input.value),
     p = $('limit');
   if (!p) return;
   if (/\.q$/.test(input.dataset.in)) {
-    if (v > MOST) input.value = MOST;
+    const most = mostOf(input.dataset.in);
+    if (v > most) input.value = most;
     $('less').disabled = v < 2;
-    $('plus').disabled = v >= MOST;
-    p.hidden = v < MOST;
+    $('plus').disabled = v >= most;
+    p.hidden = v < most;
   } else {
     p.textContent = roundedText(v);
     p.hidden = !p.textContent;
@@ -5479,11 +5532,18 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
       b: `<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`,
     };
   },
+  howmany() {
+    const p = pieceById(state.id);
+    return {
+      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>How many did you use?</h1>${countInput('take.q', state.take.q, 'typed')}`,
+      b: actionButton('takeall', '', p.q === 2 ? 'Both of them' : `All ${p.q} of them`, 'link') + nextButton(),
+    };
+  },
   used() {
     const p = state.used,
       k = (p.kept || []).map(pieceById).filter(Boolean);
     return {
-      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > 1 ? `<p style="margin-top:8px">${p.q - 1} still there</p>` : ''}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
+      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
       nobar: 1,
     };
   },
@@ -5729,6 +5789,7 @@ function headerHtml(stay) {
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
+  (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'load' && !pendingBackup) ||
@@ -6115,6 +6176,7 @@ const actions = {
     state.err = '';
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
+    if (was === 'howmany' && state.take?.top) $('view').scrollTop = state.take.top;
   },
   go(d) {
     state.add = {};
@@ -6330,7 +6392,7 @@ const actions = {
   },
   step(d) {
     const [o, k] = fieldAt(d.k);
-    o[k] = pieceCount(pieceCount(o[k]) + +d.v);
+    o[k] = pieceCount(pieceCount(o[k]) + +d.v, mostOf(d.k));
     render();
   },
   nophoto(d) {
@@ -6424,6 +6486,7 @@ const actions = {
         },
         f_len: () => (toNumber(s.l) ? go('f_wid') : showError('Pick a length first.')),
         f_wid: () => (toNumber(s.w) ? answerGiven(s, 'f_qty') : showError('Pick a width first.')),
+        howmany: () => actions.take(pieceCount(state.take.q, mostOf('take.q'))),
         f_qty: () => {
           s.q = pieceCount(s.q);
           s.got = 0;
@@ -6544,17 +6607,28 @@ const actions = {
     state.form = { ...pieceById(state.id), photos: [...pieceById(state.id).photos] };
     go('a_done');
   },
+  // several alike: first ask how many are gone
   use() {
-    const p = pieceById(state.id);
+    if (pieceById(state.id).q < 2) return actions.take(1);
+    state.take = { q: 1 };
+    go('howmany');
+  },
+  takeall() {
+    actions.take(pieceById(state.id).q);
+  },
+  take(n) {
+    const p = pieceById(state.id),
+      top = state.take?.top;
+    state.take = null;
     state.used = state.form = null;
-    rememberUndo(`Used: ${pieceName(p)}, ${sizeText(p)}.`);
-    state.used = { ...p };
+    rememberUndo(`Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.`);
+    state.used = { ...p, n, ...(top !== undefined && { list: 1, top }) };
     if (state.cut && state.find.q > 1) {
       state.job = 1;
       if (!state.find.got) state.find.lock = { m: p.m, t: p.t };
-      state.find.got += state.cut;
+      state.find.got = Math.min(state.find.q, state.find.got + state.cut * n); // the last sheet may give more than needed
     }
-    if (p.q > 1) p.q--;
+    if (p.q > n) p.q -= n;
     else state.stock.splice(state.stock.indexOf(p), 1);
     state.hist = state.job ? ['home'] : [];
     go('used', 1);
@@ -6576,10 +6650,9 @@ const actions = {
     const top = $('view').scrollTop;
     state.id = +d.v;
     state.cut = 0;
-    actions.use();
-    state.used.list = 1;
-    state.used.top = top;
-    save();
+    state.take = { q: 1, top };
+    if (pieceById(state.id).q < 2) actions.take(1);
+    else go('howmany');
   },
   undo() {
     if (state.undo.draft) {
@@ -6850,7 +6923,7 @@ document.addEventListener('change', (e) => {
   if (/\.q$/.test(e.target.dataset.in)) {
     const [o, k] = fieldAt(e.target.dataset.in);
     if (o) {
-      e.target.value = o[k] = pieceCount(o[k]);
+      e.target.value = o[k] = pieceCount(o[k], mostOf(e.target.dataset.in));
       sayLimits(e.target);
       save();
     }
@@ -7410,7 +7483,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-2dae7993') {
+    if (all.length && all.at(-1) !== 'sheet-stock-b45ceef2') {
       due = true;
       swap();
     }

@@ -77,11 +77,18 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
       b: `<button class="main" id="done" data-a="typed">Done</button><button class="main" id="use" data-a="use">I used it</button>`,
     };
   },
+  howmany() {
+    const p = pieceById(state.id);
+    return {
+      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>How many did you use?</h1>${countInput('take.q', state.take.q, 'typed')}`,
+      b: actionButton('takeall', '', p.q === 2 ? 'Both of them' : `All ${p.q} of them`, 'link') + nextButton(),
+    };
+  },
   used() {
     const p = state.used,
       k = (p.kept || []).map(pieceById).filter(Boolean);
     return {
-      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > 1 ? `<p style="margin-top:8px">${p.q - 1} still there</p>` : ''}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
+      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
       nobar: 1,
     };
   },
@@ -327,6 +334,7 @@ function headerHtml(stay) {
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
+  (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'load' && !pendingBackup) ||

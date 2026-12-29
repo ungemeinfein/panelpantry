@@ -54,7 +54,7 @@ document.addEventListener('change', (e) => {
   if (/\.q$/.test(e.target.dataset.in)) {
     const [o, k] = fieldAt(e.target.dataset.in);
     if (o) {
-      e.target.value = o[k] = pieceCount(o[k]);
+      e.target.value = o[k] = pieceCount(o[k], mostOf(e.target.dataset.in));
       sayLimits(e.target);
       save();
     }

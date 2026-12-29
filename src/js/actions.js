@@ -101,6 +101,7 @@ const actions = {
     state.err = '';
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
+    if (was === 'howmany' && state.take?.top) $('view').scrollTop = state.take.top;
   },
   go(d) {
     state.add = {};
@@ -316,7 +317,7 @@ const actions = {
   },
   step(d) {
     const [o, k] = fieldAt(d.k);
-    o[k] = pieceCount(pieceCount(o[k]) + +d.v);
+    o[k] = pieceCount(pieceCount(o[k]) + +d.v, mostOf(d.k));
     render();
   },
   nophoto(d) {
@@ -410,6 +411,7 @@ const actions = {
         },
         f_len: () => (toNumber(s.l) ? go('f_wid') : showError('Pick a length first.')),
         f_wid: () => (toNumber(s.w) ? answerGiven(s, 'f_qty') : showError('Pick a width first.')),
+        howmany: () => actions.take(pieceCount(state.take.q, mostOf('take.q'))),
         f_qty: () => {
           s.q = pieceCount(s.q);
           s.got = 0;
@@ -530,17 +532,28 @@ const actions = {
     state.form = { ...pieceById(state.id), photos: [...pieceById(state.id).photos] };
     go('a_done');
   },
+  // several alike: first ask how many are gone
   use() {
-    const p = pieceById(state.id);
+    if (pieceById(state.id).q < 2) return actions.take(1);
+    state.take = { q: 1 };
+    go('howmany');
+  },
+  takeall() {
+    actions.take(pieceById(state.id).q);
+  },
+  take(n) {
+    const p = pieceById(state.id),
+      top = state.take?.top;
+    state.take = null;
     state.used = state.form = null;
-    rememberUndo(`Used: ${pieceName(p)}, ${sizeText(p)}.`);
-    state.used = { ...p };
+    rememberUndo(`Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.`);
+    state.used = { ...p, n, ...(top !== undefined && { list: 1, top }) };
     if (state.cut && state.find.q > 1) {
       state.job = 1;
       if (!state.find.got) state.find.lock = { m: p.m, t: p.t };
-      state.find.got += state.cut;
+      state.find.got = Math.min(state.find.q, state.find.got + state.cut * n); // the last sheet may give more than needed
     }
-    if (p.q > 1) p.q--;
+    if (p.q > n) p.q -= n;
     else state.stock.splice(state.stock.indexOf(p), 1);
     state.hist = state.job ? ['home'] : [];
     go('used', 1);
@@ -562,10 +575,9 @@ const actions = {
     const top = $('view').scrollTop;
     state.id = +d.v;
     state.cut = 0;
-    actions.use();
-    state.used.list = 1;
-    state.used.top = top;
-    save();
+    state.take = { q: 1, top };
+    if (pieceById(state.id).q < 2) actions.take(1);
+    else go('howmany');
   },
   undo() {
     if (state.undo.draft) {

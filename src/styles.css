@@ -30,6 +30,8 @@
   --dim: rgba(8, 5, 5, 0.66);
   --float: 0 14px 40px rgba(0, 0, 0, 0.5);
   --shade: rgba(0, 0, 0, 0.5);
+  --glow: 0.3; /* how much light lies on the floor under the big drawing, and the shadow on it */
+  --cast: rgba(0, 0, 0, 0.6);
   --radius: 12px;
   --gap: 12px;
   --side: 16px;
@@ -94,6 +96,8 @@
   --dim: rgba(22, 3, 3, 0.5);
   --float: 0 14px 40px rgba(42, 6, 6, 0.28);
   --shade: rgba(42, 6, 6, 0.35);
+  --glow: 0;
+  --cast: rgba(42, 6, 6, 0.3);
 }
 /* which job am I in, and how far along */
 /* one bar for everything about moving around: back, where you are, home */

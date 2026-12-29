@@ -8,7 +8,7 @@
 //   pics     photos as data URLs; kept in IndexedDB, everything else in localStorage
 //   v, hist  the screen on show and the ones before it
 //   find     the search: m, t, l, w, q as above, got = pieces already cut, by and rev = sorting of the results
-//   form     the piece being added or edited; used = the piece just used, while offcuts are added
+//   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   sf, by, rev  filters and sorting of My stock
 //   undo     what the undo bar brings back
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
@@ -48,6 +48,7 @@ const freshNavigation = () => ({
   id: 0,
   form: null,
   used: null,
+  take: null,
   err: '',
   mat: '',
   add: {},
