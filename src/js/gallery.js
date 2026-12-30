@@ -18,9 +18,87 @@ document.addEventListener(
   },
   true,
 );
+// The drawing in full screen, taken from the page behind it with everything marked on it. With cuts the switch comes along, and the
+// cutting plan can also be swiped away to the right. In 3D a finger turns the piece, so there it is the switch that takes the swipe.
+let switchedInFull = false; // the page behind is only drawn anew once full screen is closed
+const showDrawing = (from) => {
+  const f = $('full'),
+    c = from.cloneNode();
+  c.classList.add('big');
+  c.dataset.big = 1;
+  f.className = 'draw';
+  f.setAttribute('aria-label', 'Drawing');
+  f.innerHTML = `${c.dataset.plan ? planSwitch('fullflat') : ''}<button id="shut" data-a="shut">Close</button>`;
+  f.prepend(c);
+  f.showModal();
+  $('shut').focus();
+  historyForOverlay();
+  yaw = YAW;
+  lean = 0;
+  paintBox(c);
+};
+const switchInFull = (flat) => {
+  const c = document.querySelector('#full canvas[data-plan]');
+  if (!c || flat === +!!state.flat) return;
+  state.flat = flat;
+  save();
+  switchedInFull = true;
+  c.dataset.plan = flat ? 'flat' : '3d';
+  c.classList.toggle('flat', !!flat);
+  c.areas = [];
+  for (const b of document.querySelectorAll('#full .seg button')) {
+    const on = +b.dataset.v === flat;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  }
+  paintBox(c);
+  if (!reducedMotion())
+    c.animate(
+      [
+        { opacity: 0, translate: `${flat ? 40 : -40}px 0` },
+        { opacity: 1, translate: '0 0' },
+      ],
+      {
+        duration: 200,
+        easing: 'ease-out',
+      },
+    );
+};
+$('full').addEventListener('pointerdown', (e) => {
+  const c = document.querySelector('#full canvas[data-plan]');
+  if (!c || !e.target.closest('canvas.flat, .planswitch')) return;
+  const up = (m) => {
+    if (m.pointerId !== e.pointerId) return;
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
+    if (m.type === 'pointercancel') return;
+    const dx = m.clientX - e.clientX,
+      dy = m.clientY - e.clientY,
+      // a plan that is turned is read with the phone on its side, where a swipe to the right runs down the screen
+      far = c.turned && e.target === c && Math.abs(dy) > Math.abs(dx) ? dy : Math.abs(dx) > Math.abs(dy) ? dx : 0;
+    if (Math.abs(far) < 50) return;
+    lastTurnAt = Date.now(); // so it is no tap on a grey area
+    switchInFull(far < 0 ? 1 : 0);
+  };
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+});
+Object.assign(actions, {
+  fullflat(d) {
+    if (Date.now() - lastTurnAt > 400) switchInFull(+d.v); // the end of a swipe is not a tap
+  },
+  // from a card in a list
+  enlarge(d, e) {
+    showDrawing(e.target.closest('li').querySelector('canvas.box'));
+  },
+});
 $('full').addEventListener('close', () => {
   $('full').innerHTML = '';
   historyAfterOverlay();
+  if (switchedInFull) {
+    switchedInFull = false;
+    render();
+  }
   const b = document.querySelector('#view canvas.box[data-big]');
   if (b) {
     yaw = YAW;

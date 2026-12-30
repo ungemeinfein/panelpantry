@@ -14,13 +14,18 @@ const planShape = (p) => {
     sheet = ((wide - PLAN_ROOM.left - PLAN_ROOM.right) * shortSide(p)) / longSide(p);
   return `--shape:${wide}/${Math.round(Math.max(sheet, 44) + PLAN_ROOM.top + PLAN_ROOM.bottom)}`;
 };
-const planSwitch = () =>
-  `<div class="planswitch">${settingSwitch('flat', 'Drawing', state.flat, [
+const planSwitch = (action = 'flat') =>
+  `<div class="planswitch">${settingSwitch(action, 'Drawing', state.flat, [
     [0, '3D view'],
     [1, 'Cutting plan'],
   ])}</div>`;
 // the switch, if there is a plan among these drawings
 const planSwitchFor = (html) => (html.includes(' data-plan=') ? planSwitch() : '');
+// below the drawing on the page of a piece: the switch, and always a button for full screen, as a tap on a grey area does something else
+const drawingTools = (html) => {
+  const choice = planSwitchFor(html);
+  return `<div class="drawtools${choice ? '' : ' alone'}">${choice}<button id="enlarge" data-a="look" data-v="-1" class="quiet withicon"${choice ? ' aria-label="Full screen"' : ''}>${icon('enlarge')}${choice ? '' : 'Full screen'}</button></div>`;
+};
 
 // What stays free along one side of the sheet, and where the cuts beside it begin and end. spans = [from, to] of what lies at that side
 function sideOf(spans, whole) {
@@ -56,6 +61,7 @@ function paintPlan(cv, p) {
     [ink, soft, red, bg, sheetColour] = ['--ink', '--soft', '--cut-ink', '--bg', '--fill'].map((c) => css.getPropertyValue(c)), // prettier-ignore
     base = full ? 16 : cv.dataset.big ? 15 : 14,
     g = cv.getContext('2d');
+  cv.turned = turned;
   cv.width = seenW * d;
   cv.height = seenH * d;
   g.scale(d, d);

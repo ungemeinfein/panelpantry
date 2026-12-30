@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VOdWyzqWCLy60MxHHSbzursXxBZ5UCJtrF55BO6FZzo=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-W/9cxMcahW4zyNVShvAJlTb5glyofbZi0/8pra9BsKo=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1735,6 +1735,27 @@ canvas.flat {
 .planswitch .seg button {
   min-height: 52px;
   font-size: 17px;
+}
+/* below the drawing of a piece: the switch and full screen, or only the latter */
+.drawtools {
+  display: grid;
+  grid-template-columns: 1fr 60px;
+  gap: var(--gap);
+}
+.drawtools.alone {
+  display: flex;
+  justify-content: center;
+}
+#phone .drawtools > button {
+  min-height: 60px;
+}
+#phone .drawtools.alone > button {
+  padding-inline: var(--inset);
+}
+#full .planswitch {
+  flex: none;
+  margin: 8px var(--side) 0;
+  touch-action: none; /* it can be swiped, see gallery.js */
 }
 canvas.live {
   height: clamp(112px, 20vh, 180px);
@@ -7565,6 +7586,7 @@ const ICONS = {
     turn: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
     cut: 'M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3z',
     cart: 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1.003 1.003 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z',
+    enlarge: 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z',
     share:
       'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z',
     mark: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z',
@@ -9198,6 +9220,16 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.73',
+    '30 Dec 2026, 17:57',
+    [
+      'New button for full screen below the drawing on the page of a piece, beside “3D view” and “Cutting plan”. Where nothing is cut or reserved it reads “Full screen”. A tap on a grey area still opens its options.',
+      'Full screen has the switch between “3D view” and “Cutting plan” too, just above “Close”. What you pick there is also what the page behind it shows afterwards.',
+      'In full screen the cutting plan can be swiped to the right to get to 3D. In 3D a finger turns the piece, so swipe across the switch, or tap it, to get back to the plan.',
+      'The sheets in “Check my stock” and under “Reserved cuts” of a project have “Full screen” as well.',
+    ],
+  ],
   [
     '0.72',
     '30 Dec 2026, 17:39',
@@ -11489,7 +11521,7 @@ const screens = {
       drawing = drawingHtml(p, c ? n : 0, c, 1);
     return {
       h: `${summaryHtml(p, cut)}
-${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}${planSwitchFor(drawing)}
+${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}${drawingTools(drawing)}
 ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(p)}`,
       b: cut
         ? `${reservable(p, c).can ? `<button id="reserve" data-a="reserve" class="main">${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`
@@ -12045,7 +12077,7 @@ const sheetCard = (pr, s, links) => {
     p,
     s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
     s.taken,
-  )}${s.tight ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
+  )}${s.tight ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${s.cuts.length ? actionButton('enlarge', '', `${icon('enlarge')}Full screen`, 'link withicon') : ''}${links}</div></div></li>`;
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 // The filter of the shopping list. What belongs to no project, 0, is also hardware and paint and what was typed in
@@ -13250,8 +13282,8 @@ const actions = {
   },
   // full screen: photos to swipe through, or the drawing, where dragging turns the piece
   look(d) {
+    if (+d.v < 0) return showDrawing(document.querySelector('#view canvas[data-big]'));
     const f = $('full'),
-      draw = +d.v < 0,
       p =
         state.v === 'a_done'
           ? state.form
@@ -13262,23 +13294,15 @@ const actions = {
               : pieceById(state.id),
       a = photosOf(p),
       shut = '<button id="shut" data-a="shut">Close</button>';
-    f.className = draw ? 'draw' : '';
-    f.setAttribute('aria-label', draw ? 'Drawing' : 'Photos');
-    f.innerHTML = draw
-      ? drawingHtml(p, state.cut ? neededSize() : 0, state.cut, 1) + shut
-      : `<div class="reel" tabindex="0">${a.map((x, i) => `<img src="${esc(x)}" data-a="nextpic" alt="Photo ${i + 1} of ${a.length}">`).join('')}</div>${a.length > 1 ? dotsHtml(a.length) : '<div class="dots"></div>'}${shut}`;
+    f.className = '';
+    f.setAttribute('aria-label', 'Photos');
+    f.innerHTML = `<div class="reel" tabindex="0">${a.map((x, i) => `<img src="${esc(x)}" data-a="nextpic" alt="Photo ${i + 1} of ${a.length}">`).join('')}</div>${a.length > 1 ? dotsHtml(a.length) : '<div class="dots"></div>'}${shut}`;
     f.showModal();
     $('shut').focus();
     historyForOverlay();
-    if (draw) {
-      yaw = YAW;
-      lean = 0;
-      paintBox(f.querySelector('canvas'));
-    } else {
-      const t = f.firstChild;
-      t.scrollLeft = +d.v * t.clientWidth;
-      updateDots(t);
-    }
+    const t = f.firstChild;
+    t.scrollLeft = +d.v * t.clientWidth;
+    updateDots(t);
   },
   shut() {
     $('full').close();
@@ -16920,9 +16944,87 @@ document.addEventListener(
   },
   true,
 );
+// The drawing in full screen, taken from the page behind it with everything marked on it. With cuts the switch comes along, and the
+// cutting plan can also be swiped away to the right. In 3D a finger turns the piece, so there it is the switch that takes the swipe.
+let switchedInFull = false; // the page behind is only drawn anew once full screen is closed
+const showDrawing = (from) => {
+  const f = $('full'),
+    c = from.cloneNode();
+  c.classList.add('big');
+  c.dataset.big = 1;
+  f.className = 'draw';
+  f.setAttribute('aria-label', 'Drawing');
+  f.innerHTML = `${c.dataset.plan ? planSwitch('fullflat') : ''}<button id="shut" data-a="shut">Close</button>`;
+  f.prepend(c);
+  f.showModal();
+  $('shut').focus();
+  historyForOverlay();
+  yaw = YAW;
+  lean = 0;
+  paintBox(c);
+};
+const switchInFull = (flat) => {
+  const c = document.querySelector('#full canvas[data-plan]');
+  if (!c || flat === +!!state.flat) return;
+  state.flat = flat;
+  save();
+  switchedInFull = true;
+  c.dataset.plan = flat ? 'flat' : '3d';
+  c.classList.toggle('flat', !!flat);
+  c.areas = [];
+  for (const b of document.querySelectorAll('#full .seg button')) {
+    const on = +b.dataset.v === flat;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  }
+  paintBox(c);
+  if (!reducedMotion())
+    c.animate(
+      [
+        { opacity: 0, translate: `${flat ? 40 : -40}px 0` },
+        { opacity: 1, translate: '0 0' },
+      ],
+      {
+        duration: 200,
+        easing: 'ease-out',
+      },
+    );
+};
+$('full').addEventListener('pointerdown', (e) => {
+  const c = document.querySelector('#full canvas[data-plan]');
+  if (!c || !e.target.closest('canvas.flat, .planswitch')) return;
+  const up = (m) => {
+    if (m.pointerId !== e.pointerId) return;
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
+    if (m.type === 'pointercancel') return;
+    const dx = m.clientX - e.clientX,
+      dy = m.clientY - e.clientY,
+      // a plan that is turned is read with the phone on its side, where a swipe to the right runs down the screen
+      far = c.turned && e.target === c && Math.abs(dy) > Math.abs(dx) ? dy : Math.abs(dx) > Math.abs(dy) ? dx : 0;
+    if (Math.abs(far) < 50) return;
+    lastTurnAt = Date.now(); // so it is no tap on a grey area
+    switchInFull(far < 0 ? 1 : 0);
+  };
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+});
+Object.assign(actions, {
+  fullflat(d) {
+    if (Date.now() - lastTurnAt > 400) switchInFull(+d.v); // the end of a swipe is not a tap
+  },
+  // from a card in a list
+  enlarge(d, e) {
+    showDrawing(e.target.closest('li').querySelector('canvas.box'));
+  },
+});
 $('full').addEventListener('close', () => {
   $('full').innerHTML = '';
   historyAfterOverlay();
+  if (switchedInFull) {
+    switchedInFull = false;
+    render();
+  }
   const b = document.querySelector('#view canvas.box[data-big]');
   if (b) {
     yaw = YAW;
@@ -18260,13 +18362,18 @@ const planShape = (p) => {
     sheet = ((wide - PLAN_ROOM.left - PLAN_ROOM.right) * shortSide(p)) / longSide(p);
   return `--shape:${wide}/${Math.round(Math.max(sheet, 44) + PLAN_ROOM.top + PLAN_ROOM.bottom)}`;
 };
-const planSwitch = () =>
-  `<div class="planswitch">${settingSwitch('flat', 'Drawing', state.flat, [
+const planSwitch = (action = 'flat') =>
+  `<div class="planswitch">${settingSwitch(action, 'Drawing', state.flat, [
     [0, '3D view'],
     [1, 'Cutting plan'],
   ])}</div>`;
 // the switch, if there is a plan among these drawings
 const planSwitchFor = (html) => (html.includes(' data-plan=') ? planSwitch() : '');
+// below the drawing on the page of a piece: the switch, and always a button for full screen, as a tap on a grey area does something else
+const drawingTools = (html) => {
+  const choice = planSwitchFor(html);
+  return `<div class="drawtools${choice ? '' : ' alone'}">${choice}<button id="enlarge" data-a="look" data-v="-1" class="quiet withicon"${choice ? ' aria-label="Full screen"' : ''}>${icon('enlarge')}${choice ? '' : 'Full screen'}</button></div>`;
+};
 
 // What stays free along one side of the sheet, and where the cuts beside it begin and end. spans = [from, to] of what lies at that side
 function sideOf(spans, whole) {
@@ -18302,6 +18409,7 @@ function paintPlan(cv, p) {
     [ink, soft, red, bg, sheetColour] = ['--ink', '--soft', '--cut-ink', '--bg', '--fill'].map((c) => css.getPropertyValue(c)), // prettier-ignore
     base = full ? 16 : cv.dataset.big ? 15 : 14,
     g = cv.getContext('2d');
+  cv.turned = turned;
   cv.width = seenW * d;
   cv.height = seenH * d;
   g.scale(d, d);
@@ -20220,7 +20328,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-e0a15b3e') {
+    if (all.length && all.at(-1) !== 'sheet-stock-80ace13b') {
       due = true;
       swap();
     }

@@ -420,8 +420,8 @@ const actions = {
   },
   // full screen: photos to swipe through, or the drawing, where dragging turns the piece
   look(d) {
+    if (+d.v < 0) return showDrawing(document.querySelector('#view canvas[data-big]'));
     const f = $('full'),
-      draw = +d.v < 0,
       p =
         state.v === 'a_done'
           ? state.form
@@ -432,23 +432,15 @@ const actions = {
               : pieceById(state.id),
       a = photosOf(p),
       shut = '<button id="shut" data-a="shut">Close</button>';
-    f.className = draw ? 'draw' : '';
-    f.setAttribute('aria-label', draw ? 'Drawing' : 'Photos');
-    f.innerHTML = draw
-      ? drawingHtml(p, state.cut ? neededSize() : 0, state.cut, 1) + shut
-      : `<div class="reel" tabindex="0">${a.map((x, i) => `<img src="${esc(x)}" data-a="nextpic" alt="Photo ${i + 1} of ${a.length}">`).join('')}</div>${a.length > 1 ? dotsHtml(a.length) : '<div class="dots"></div>'}${shut}`;
+    f.className = '';
+    f.setAttribute('aria-label', 'Photos');
+    f.innerHTML = `<div class="reel" tabindex="0">${a.map((x, i) => `<img src="${esc(x)}" data-a="nextpic" alt="Photo ${i + 1} of ${a.length}">`).join('')}</div>${a.length > 1 ? dotsHtml(a.length) : '<div class="dots"></div>'}${shut}`;
     f.showModal();
     $('shut').focus();
     historyForOverlay();
-    if (draw) {
-      yaw = YAW;
-      lean = 0;
-      paintBox(f.querySelector('canvas'));
-    } else {
-      const t = f.firstChild;
-      t.scrollLeft = +d.v * t.clientWidth;
-      updateDots(t);
-    }
+    const t = f.firstChild;
+    t.scrollLeft = +d.v * t.clientWidth;
+    updateDots(t);
   },
   shut() {
     $('full').close();

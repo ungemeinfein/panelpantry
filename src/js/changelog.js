@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.73',
+    '30 Dec 2026, 17:57',
+    [
+      'New button for full screen below the drawing on the page of a piece, beside “3D view” and “Cutting plan”. Where nothing is cut or reserved it reads “Full screen”. A tap on a grey area still opens its options.',
+      'Full screen has the switch between “3D view” and “Cutting plan” too, just above “Close”. What you pick there is also what the page behind it shows afterwards.',
+      'In full screen the cutting plan can be swiped to the right to get to 3D. In 3D a finger turns the piece, so swipe across the switch, or tap it, to get back to the plan.',
+      'The sheets in “Check my stock” and under “Reserved cuts” of a project have “Full screen” as well.',
+    ],
+  ],
+  [
     '0.72',
     '30 Dec 2026, 17:39',
     [

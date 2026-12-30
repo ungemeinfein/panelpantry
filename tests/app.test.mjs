@@ -249,9 +249,30 @@ test('the cutting plan: one switch for every drawing with cuts, remembered, and 
     // the plan lies fully below the card with the facts
     const [facts, plan] = await Promise.all([page.locator('.summary'), flat].map((x) => x.boundingBox()));
     assert.ok(plan.y >= facts.y + facts.height, 'no size is covered');
-    await page.locator('#view .stage').tap();
-    assert.equal(await page.locator('#full canvas[data-plan=flat]').count(), 1);
+    await page.tap('#enlarge');
+    const mode = () => page.locator('#full canvas').getAttribute('data-plan'),
+      swipe = async (selector, dx, dy = 0) => {
+        const b = await page.locator(selector).boundingBox(),
+          [x, y] = [b.x + b.width / 2 - dx / 2, b.y + b.height / 2 - dy / 2];
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + dx, y + dy, { steps: 4 });
+        await page.mouse.up();
+        await page.waitForTimeout(450);
+        return mode();
+      };
+    assert.equal(await mode(), 'flat');
+    assert.equal(await swipe('#full canvas', 120), '3d');
+    assert.equal(await swipe('#full canvas', -120), '3d', 'a finger turns the piece');
+    assert.equal(await swipe('#full .planswitch', -120), 'flat');
+    assert.equal(await swipe('#full canvas', 0, 120), '3d', 'the phone on its side');
+    await page.tap('#fullflat-1');
+    assert.equal(await mode(), 'flat');
+    await page.tap('#fullflat-0');
     await page.tap('#shut');
+    await page.waitForSelector('#view canvas[data-plan="3d"]'); // the page behind follows
+    assert.equal(await flat.count(), 0);
+    await page.tap('#flat-1');
     // reserved: a tap on the lower left corner of the sheet, where the area lies
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('sheet-stock')),

@@ -1719,6 +1719,27 @@ canvas.flat {
   min-height: 52px;
   font-size: 17px;
 }
+/* below the drawing of a piece: the switch and full screen, or only the latter */
+.drawtools {
+  display: grid;
+  grid-template-columns: 1fr 60px;
+  gap: var(--gap);
+}
+.drawtools.alone {
+  display: flex;
+  justify-content: center;
+}
+#phone .drawtools > button {
+  min-height: 60px;
+}
+#phone .drawtools.alone > button {
+  padding-inline: var(--inset);
+}
+#full .planswitch {
+  flex: none;
+  margin: 8px var(--side) 0;
+  touch-action: none; /* it can be swiped, see gallery.js */
+}
 canvas.live {
   height: clamp(112px, 20vh, 180px);
   margin-block: -8px;
