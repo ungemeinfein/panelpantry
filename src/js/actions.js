@@ -312,7 +312,7 @@ const actions = {
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
     openSheet(
       'Menu',
-      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su || sd ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su), sd && (sd === 1 ? '1 maintenance date' : `${sd} maintenance dates`)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${SYNC ? it('sync', 'sync', 'Sync between devices', state.sync ? esc(state.sync.stop ? 'Signed out' : state.sync.name) : '') : soon('sync', 'Sync between devices')}</ul>`,
+      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${it('statistics', 'chart', 'Statistics')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su || sd ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su), (n || sp || su) && 'made-up statistics', sd && (sd === 1 ? '1 maintenance date' : `${sd} maintenance dates`)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${SYNC ? it('sync', 'sync', 'Sync between devices', state.sync ? esc(state.sync.stop ? 'Signed out' : state.sync.name) : '') : soon('sync', 'Sync between devices')}</ul>`,
     );
   },
   shutsheet() {
@@ -726,9 +726,9 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g, projects, receipts, uses, supplies, extras, tasks;
+    let g, projects, receipts, uses, supplies, extras, tasks, days;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses, supplies, extras, tasks] =
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses, supplies, extras, tasks, days] =
       JSON.parse(u.data);
     if (projects) state.projects = projects;
     if (receipts) state.receipts = receipts;
@@ -737,6 +737,8 @@ const actions = {
     if (extras) state.extras = extras;
     if (tasks) state.tasks = tasks;
     if (uses) state.uses = uses;
+    if (days) restoreDays(days);
+    forgetDay();
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
@@ -770,6 +772,7 @@ const actions = {
     addSampleProjects();
     addSampleSupplies();
     addSampleTimes();
+    forgetDay();
     render();
   },
   // takes out only what the samples brought: own and edited pieces stay, and so does every material and location in use
@@ -786,6 +789,8 @@ const actions = {
     if (!state.ownNo) state.lastNo = 0; // nobody wrote those on anything, so the first real piece gets number 1
     const x = state.smp || { locs: [], mats: [] };
     state.smp = null;
+    forgetDay();
+    homeFact = null; // it may have been about them
     const locs = state.locs.filter(
       (l) => !x.locs.includes(l) || [...state.stock, ...state.supplies].some((p) => p.loc === l),
     );
@@ -823,6 +828,7 @@ const actions = {
           given: state.given,
           saw: state.saw,
           uses: state.uses,
+          days: state.days,
           pics: state.pics,
           receipts,
         }).slice(0, -1),
@@ -848,6 +854,7 @@ const actions = {
       picNo: Object.keys(d.pics).reduce((n, k) => Math.max(n, +k.slice(1) || 0), 0),
     };
     delete state.at;
+    forgetDay();
     if (!d.saw) state.saw = before.saw;
     state.backedAt = Date.now(); // all of it is in that file
     state.lastNo = Math.max(before.lastNo || 0, d.lastNo);
@@ -858,6 +865,7 @@ const actions = {
     state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere
     if (!save() || !(await savePhotos())) {
       state = before;
+      forgetDay();
       save();
       deleteReceiptFiles(files.map(([id]) => id).filter((id) => !receiptById(id)));
       return showError('No room for this backup in this browser.');

@@ -10,6 +10,7 @@
 const originOf = (p) => ({ ...(p.re !== undefined && { re: p.re }), ...(p.off && { off: 1 }) });
 // call it before the stock changes; returns what logOffcut() needs to find the entry again
 function logUse(p, n, pr) {
+  passDay(p, -n);
   const own = Math.min(n, p.q - samplesIn(p));
   if (own < 1) return 0;
   const { m, t, l, w } = p,

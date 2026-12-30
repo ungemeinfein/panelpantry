@@ -57,6 +57,7 @@ function addToSupply(s, x, id) {
   if (s.loc && !state.locs.includes(s.loc)) state.locs.push(s.loc);
   delete s.s; // his own is in it now, so it doesn't leave with the samples
   if (old) {
+    forgetDay(); // nothing new came in
     if (old.low && !s.low) Object.assign(s, { low: old.low, ...(old.want && { want: old.want }) });
     state.supplies = state.supplies.filter((y) => y !== old);
   }

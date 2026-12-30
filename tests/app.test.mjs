@@ -4379,3 +4379,63 @@ test('without the camera: a photo or the number itself, and a wrong number is re
     await page.waitForSelector('#b-scannew-');
     assert.match(await page.locator('.found').innerText(), /4003530158407/);
   }));
+
+test('statistics: pie, charts and facts, with a made-up history that goes with the samples', () =>
+  phone(
+    async (page) => {
+      // once a day below the logo, and it moves nothing
+      await page.waitForSelector('#fact');
+      const room = await page.evaluate(() => [document.querySelector('#fact').getBoundingClientRect().bottom, document.querySelector('#wheel').getBoundingClientRect().top]); // prettier-ignore
+      assert.ok(room[0] <= room[1] + 12, String(room));
+      await page.reload();
+      await page.waitForSelector('#b-start-stock');
+      assert.equal(await page.locator('#fact').count(), 0);
+
+      await page.tap('#opts');
+      await page.tap('#o-statistics');
+      assert.ok((await page.locator('.pie li').count()) >= 4);
+      const fact = () => page.locator('.didyou p').innerText(),
+        first = await fact();
+      await page.locator('[data-a=otherfact]').tap();
+      assert.notEqual(await fact(), first);
+      const said = () => page.locator('.readout').first().innerText();
+      assert.match(await said(), /^Busiest: /);
+      await page.locator('.plot').first().locator('g').nth(3).tap();
+      assert.match(await said(), /day \d+ \w+, /);
+      for (const v of ['weeks', 'months']) {
+        await page.tap(`#period-${v}`);
+        assert.match(await said(), /^Busiest: /);
+      }
+      assert.equal(await page.locator('.chart').count(), 2);
+      assert.deepEqual((await stored(page)).days, []);
+      await page.tap('#back');
+
+      await page.tap('#opts');
+      await page.tap('#o-nosamples');
+      await page.tap('#opts');
+      await page.tap('#o-statistics');
+      assert.equal(await page.locator('.madeup').count(), 0);
+      assert.equal(await page.locator('.pie').count(), 0);
+      assert.equal(await said(), 'Nothing changed so far');
+      assert.equal(await page.locator('.chart').count(), 1);
+    },
+    { samples: 1 },
+  ));
+
+test('what is used is noted for the day, and Undo takes it back', () =>
+  phone(async (page) => {
+    const s = await stored(page);
+    const own = { id: 1, m: 'MDF', t: 6, l: 1000, w: 500, g: 0, q: 1, loc: 'Workshop', photos: [], note: '', on: 1, no: 'M1' }; // prettier-ignore
+    const jar = { id: 7, k: 'bucket', name: 'Oil', q: 1, o: 1, ml: 750, len: 0, d: 0, loc: '', no: '', pics: [], low: 0, on: 1 }; // prettier-ignore
+    Object.assign(s, { stock: [own], supplies: [jar], sid: 7, tab: 'paint', v: 'supply', hist: ['home'] });
+    await page.evaluate((s) => addEventListener('pagehide', () => localStorage.setItem('sheet-stock', s)), JSON.stringify(s)); // prettier-ignore
+    await page.reload();
+    await page.waitForSelector('#u-emptied, #opts');
+    await page.evaluate(() => 0);
+    if (!(await page.locator('#u-emptied').count())) assert.fail('not on its page');
+    await page.tap('#u-emptied');
+    const day = async () => (await stored(page)).days.map((x) => x.s);
+    assert.deepEqual(await day(), [{ '7|750': -1 }]);
+    await page.tap('#undoit');
+    assert.deepEqual(await day(), [{}]);
+  }));

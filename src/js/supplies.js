@@ -43,7 +43,6 @@ const tabNow = () => (Object.hasOwn(TABS, state.tab || '') ? state.tab : 'wood')
 const suppliesIn = (tab) => state.supplies.filter((s) => inPaint(s) === (tab === 'paint'));
 const supplyById = (id) => state.supplies.find((s) => s.id === id);
 const inPaint = (s) => s.k === 'bucket';
-const supplyTotal = (s) => s.q + s.o;
 const suppliesText = (n) => (n === 1 ? '1 supply' : n + ' supplies');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word === 'box' ? 'es' : 's'}`;
 const volumeText = (ml) => (ml >= 1000 ? plural(ml / 1000, 'litre') : `${ml} ml`);
@@ -79,15 +78,6 @@ const supplyChanged = (s, before) => {
 const suppliesToBuy = (list) =>
   list.map((s) => (wanted(s) ? `${wanted(s)}x  ` : '') + supplyName(s) + (s.no ? `  (${s.no})` : '')).join('\n');
 
-// what came later is only added where there is some, so the samples on a phone are still recognised
-const supplyLook = (s) =>
-  JSON.stringify([
-    ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
-    ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
-    ...(s.base ? [s.base] : []),
-    ...(s.ral ? [s.ral] : []),
-  ]);
-const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
 // A sample that is there already keeps its counts and only gets what it lacks: samples had no pictures, types or places up to 0.47
 function addSampleSupplies() {
   for (const { pic, place, ...x } of sampleSupplies()) {

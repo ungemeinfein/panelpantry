@@ -111,7 +111,7 @@ const shared = async ({ page }) => {
     show = (k) => pics[k] || k,
     drawn = (list) => list.map((x) => ({ ...x, ...(x.photos && { photos: x.photos.map(show) }), ...(x.pics && { pics: x.pics.map(show), s: !!x.s }), ...(x.pic && { pic: show(x.pic) }) })); // prettier-ignore
   const sorted = (x) => JSON.parse(JSON.stringify(x), (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v); // prettier-ignore
-  return sorted({ stock: drawn(s.stock), projects: drawn(s.projects), supplies: drawn(s.supplies), extras: s.extras, uses: s.uses, tasks: s.tasks, mats: [...s.mats].sort((a, b) => (a.n < b.n ? -1 : 1)), locs: [...s.locs].sort() }); // prettier-ignore
+  return sorted({ stock: drawn(s.stock), projects: drawn(s.projects), supplies: drawn(s.supplies), extras: s.extras, uses: s.uses, days: [...s.days].sort((a, b) => (a.d < b.d ? -1 : 1)), tasks: s.tasks, mats: [...s.mats].sort((a, b) => (a.n < b.n ? -1 : 1)), locs: [...s.locs].sort() }); // prettier-ignore
 };
 const same = async (a, b) => assert.deepEqual(await shared(a), await shared(b));
 const numbers = (s) => s.stock.map((p) => p.no);
@@ -437,5 +437,45 @@ test('two devices with 0.52 move over: counts, new pictures and labels stay righ
       assert.ok(given >= Math.max(before[0].at(-1)[1], before[1].at(-1)[1]));
     },
     { stock: [piece({ id: 1, q: 5, no: 'M1', photos: ['p1'] })], pics: { p1: photo }, picNo: 1, lastNo: 1, projects: [project(1, 'Bed', { pic: 'p1' })] }, // prettier-ignore
+  );
+});
+
+test('the record of the day adds up from both devices, also after Undo', async () => {
+  const jar = (id) => ({ id, k: 'bucket', name: `Oil ${id}`, q: 5, o: 0, ml: 750, len: 0, d: 0, loc: '', no: '', pics: [], low: 0, on: 1 }); // prettier-ignore
+  await pair(
+    async (a, b) => {
+      await settled(b.page, 0);
+      await rounds(a, b);
+      const fewer = async (d, name) => {
+        const s = await stored(d.page),
+          { id } = s.supplies.find((x) => x.name === name);
+        await edit(d.page, (s) => Object.assign(s, { v: 'supply', sid: id, tab: 'paint', hist: ['home'] }));
+        await d.page.tap('#bar [data-a=step][data-v="-1"]');
+      };
+      await fewer(a, 'Oil 1');
+      await fewer(b, 'Oil 1');
+      await fewer(b, 'Oil 2');
+      await rounds(a, b);
+      await same(a, b);
+      const s = await stored(a.page);
+      assert.deepEqual(s.supplies.map((x) => x.q).sort(), [3, 4]);
+      assert.deepEqual(
+        s.days.map((x) => Object.values(x.s).sort()),
+        [[-1, -2]],
+      );
+      // opened and undone, with a change from the other device in between
+      await b.page.tap('#u-openone');
+      await fewer(a, 'Oil 2');
+      await compare(a);
+      await compare(b);
+      await b.page.tap('#undoit');
+      await rounds(b, a);
+      await same(a, b);
+      assert.deepEqual(
+        (await stored(b.page)).days.map((x) => Object.values(x.s)),
+        [[-2, -2]],
+      );
+    },
+    { supplies: [jar(1), jar(2)] },
   );
 });

@@ -385,6 +385,61 @@ textarea:focus-visible {
   max-width: 250px;
   margin: auto;
 }
+.brand h1 {
+  grid-row: 2;
+}
+/* now and then, below the logo, see statistics.js. It lies on the photo and takes no room, so nothing moves for it */
+.brand {
+  position: relative;
+}
+#phone #fact {
+  grid-row: 3;
+  position: absolute;
+  inset: 0 0 auto;
+  width: auto;
+  max-width: 330px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 12px 8px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--photo-ink);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow:
+    0 1px 3px rgba(20, 8, 7, 0.9),
+    0 0 14px rgba(20, 8, 7, 0.8);
+  animation: fact 16s backwards;
+}
+#fact small {
+  display: block;
+  margin-bottom: 2px;
+  color: inherit;
+  font-size: 14px;
+  opacity: 0.8;
+}
+@keyframes fact {
+  from,
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+  6%,
+  93% {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+/* no room for it between the logo and the buttons */
+@media (max-height: 619px) {
+  #phone #fact {
+    display: none;
+  }
+}
 /* the workshop photo behind the logo: src/home-workshop.jpg, built into the page. It runs up under the status bar and fades into the background beside the first button, gone at about half the screen */
 .athome {
   isolation: isolate;
@@ -4186,4 +4241,168 @@ button small > .ral {
 }
 .field .links > span {
   align-self: center;
+}
+
+/* ---- statistics, see statistics.js ---- */
+.didyou {
+  margin-bottom: 14px;
+  display: grid;
+  gap: 10px;
+  padding: 18px var(--inset) var(--inset);
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.didyou h2 {
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 500;
+}
+.didyou p {
+  min-height: 4.05em; /* three lines, so that the button stays where it is */
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.pie {
+  display: grid;
+  gap: 16px;
+}
+.pie svg {
+  width: 100%;
+  max-width: 250px;
+  margin: 0 auto;
+}
+.pie text {
+  fill: var(--ink);
+  font-size: 24px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+.pie .unit {
+  fill: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+.pie li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 2px;
+  font-size: 18px;
+}
+.pie li + li {
+  border-top: 1px solid var(--hair);
+}
+.pie i {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+.pie b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+}
+.tiles div {
+  padding: 14px 16px;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.tiles dd {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.tiles dt {
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.3;
+}
+.seg.thirds {
+  grid-template-columns: repeat(3, 1fr);
+}
+.plot {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.plot svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.plot text {
+  fill: var(--soft);
+  font-size: 13px;
+}
+.plot .hit {
+  fill: transparent;
+}
+.plot .day {
+  fill: var(--accent);
+}
+.plot .l0 {
+  fill: var(--card);
+}
+.plot .l1 {
+  fill: color-mix(in srgb, var(--accent) 28%, var(--bg));
+}
+.plot .l2 {
+  fill: color-mix(in srgb, var(--accent) 50%, var(--bg));
+}
+.plot .l3 {
+  fill: color-mix(in srgb, var(--accent) 74%, var(--bg));
+}
+.plot .on .day {
+  stroke: var(--warn);
+  stroke-width: 2.5;
+}
+.plot .bar {
+  fill: color-mix(in srgb, var(--accent) 60%, var(--bg));
+}
+.plot .on .bar {
+  fill: var(--accent);
+}
+.plot .base {
+  fill: none;
+  stroke: var(--rim);
+}
+.plot .area {
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.plot .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.plot g:not(.on) > .ruler,
+.plot g:not(.on) > circle {
+  display: none;
+}
+.plot .ruler {
+  stroke: var(--line);
+}
+.plot circle {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.readout {
+  margin-top: 10px;
+  min-height: 1.4em;
+  font-size: 18px;
+}
+.madeup {
+  font-size: 16px;
 }

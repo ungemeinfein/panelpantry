@@ -28,6 +28,11 @@ const start = async (d) => {
   state.projects ??= [];
   completeProjects();
   state.uses ??= [];
+  // written by a newer version of the app elsewhere, while this device still had one that passed over it
+  state.days ??= Object.entries(state.sync?.base || {}).flatMap(([k, x]) =>
+    k.startsWith(DAY_KEY) && x.v ? [JSON.parse(x.v)] : [],
+  );
+  forgetDay();
   state.receipts ??= [];
   state.supplies ??= [];
   migrateSupplies();

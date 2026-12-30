@@ -11,7 +11,7 @@ const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irr
 const screens = {
   home() {
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${wheelHtml()}${pagesHtml()}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
+      h: `<div class="brand"><h1>${LOGO}</h1>${factOnHome()}</div><div class="big">${wheelHtml()}${pagesHtml()}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
   },
   // find a piece
@@ -473,6 +473,7 @@ const SECTIONS = {
   load: 'Backup and export',
   news: 'What changed',
   settings: 'App settings',
+  statistics: 'Statistics',
   tasks: 'Maintenance checklist',
   sync: 'Sync between devices',
   join: 'Sync between devices',

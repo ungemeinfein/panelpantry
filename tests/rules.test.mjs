@@ -19,6 +19,7 @@ const files = [
   'projects',
   'sentence',
   'merge',
+  'days',
   'similar',
   'ral',
   'textures',
@@ -27,7 +28,7 @@ const files = [
   'barcode',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays madeUpDays';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -856,4 +857,65 @@ test('hardware and paint: similar names are worth a question, real differences a
     ['White paint', 'White paint matt', 'White paint B'],
     'the closest first, three at most',
   );
+});
+
+test('the record of each day: what was added and used, slips and samples left out, two devices added up', () => {
+  const own = (id, more) => ({ ...piece(id, 'MDF', 6, 1000, 500), on: 1, ...more }),
+    bucket = { id: 9, k: 'bucket', name: 'Oil', q: 2, o: 1, ml: 750, len: 0, d: 0, loc: '', no: '', pics: [], low: 0 },
+    s = fresh([own(1, { q: 3 })]);
+  Object.assign(s, { projects: [], tasks: [], supplies: [bucket], days: [], uses: [] });
+  app.forgetDay();
+  app.noteDay();
+  assert.deepEqual(s.days, []);
+  // two used: in the record of what was used, and not as something that went missing
+  app.logUse(s.stock[0], 2);
+  s.stock[0].q = 1;
+  app.noteDay();
+  assert.deepEqual(s.days, []);
+  // an offcut is nothing new, also when it is counted to others like it
+  s.stock.push(own(2, { off: 1 }));
+  app.addToTwin(s.stock[0], own(3, { off: 1 }));
+  app.noteDay();
+  assert.deepEqual(s.days, []);
+  // new wood, a bucket used up, a slip put right, a sample
+  s.stock.push(own(4), { ...app.samplePieces()[0], id: 5 });
+  bucket.q = 0;
+  app.noteDay();
+  bucket.q = 1;
+  bucket.low = 1;
+  app.noteDay();
+  assert.equal(s.days.length, 1);
+  const { w, s: supplies, l } = s.days[0];
+  assert.deepEqual([w, supplies, l], [{ 4: 5e5 }, { '9|750': -1 }, { u9: 1 }]);
+  // what came from elsewhere is not noted a second time
+  s.stock.push(own(6));
+  app.forgetDay();
+  app.noteDay();
+  assert.deepEqual(s.days[0].w, { 4: 5e5 });
+
+  s.stock = s.stock.filter((p) => p.id !== 5);
+  const { days, samples } = app.workshopDays(),
+    today = [...days.values()].at(-1);
+  assert.equal(samples, false);
+  assert.deepEqual([today.n, today.in, today.out, today.net, today.mlOut], [4, 5e5, 1e6, -5e5, 750]);
+
+  const day = (w) => ({ d: '2026-12-30', w, s: {}, l: {} });
+  assert.deepEqual(app.mergeDay('2026-12-30', day({ 1: 5 }), day({ 1: 7 }), day({ 1: 5, 2: 3 })), day({ 1: 7, 2: 3 }));
+  assert.deepEqual(app.mergeDay('2026-12-30', day({ 1: 5 }), day({}), day({ 1: 5 })), day({}));
+  app.restoreDays([]);
+  assert.deepEqual(
+    s.days.map((x) => [x.d.length, x.w]),
+    [[10, {}]],
+  );
+  assert.deepEqual(app.readDays([day({ 1: 5, x: 3, 2: 'a' }), { d: 'x' }, null]), [day({ 1: 5 })]);
+  assert.deepEqual(app.readDays(undefined), []);
+});
+
+test('the made-up history covers half a year, never runs out of wood, and is not saved', () => {
+  const days = [...app.madeUpDays().values()];
+  assert.ok(days.length > 90);
+  let store = 46e6;
+  for (const x of days) assert.ok((store += x.net) >= 0);
+  fresh([]);
+  assert.deepEqual(app.now().days, []);
 });

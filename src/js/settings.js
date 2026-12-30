@@ -60,7 +60,15 @@ Object.assign(screens, {
         'Saw blade width',
         sawWidth(),
         SAW_WIDTHS.map((mm) => [mm, `${mm} mm`]),
-      )}<label class="lab">Another width, mm<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(sawWidth()) ? '' : sawWidth()}"></label></section>`,
+      )}<label class="lab">Another width, mm<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(sawWidth()) ? '' : sawWidth()}"></label></section><section class="field"><h2>Fun fact on the home screen</h2>${settingSwitch(
+        'nofact',
+        'Fun fact on the home screen',
+        state.nofact,
+        [
+          [0, 'Once a day'],
+          [1, 'Never'],
+        ],
+      )}</section>`,
     };
   },
 });
@@ -83,6 +91,10 @@ Object.assign(actions, {
     if (mm) setSawWidth(mm);
     state.err = text && !mm ? 'A saw blade is between 1 and 10 mm wide.' : '';
     setTimeout(render, 200); // as in rename()
+  },
+  nofact(d) {
+    state.nofact = +d.v;
+    render();
   },
   cards(d) {
     state.swipes = +d.v;

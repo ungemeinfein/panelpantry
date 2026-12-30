@@ -70,6 +70,7 @@ function addToTwin(x, p) {
     delete x.s;
     if (n) x.sq = n;
   }
+  if (p.off) passDay(x, p.q);
   mergeOrigin(x, p);
   x.q += p.q;
   x.ed = Date.now();
@@ -146,3 +147,15 @@ const similarPieces = (p) => {
     .slice(0, 3)
     .map((a) => a.x);
 };
+
+// Hardware and paint, see supplies.js: how many there are, opened ones included
+const supplyTotal = (s) => s.q + s.o;
+// what came later is only added where there is some, so the samples on a phone are still recognised
+const supplyLook = (s) =>
+  JSON.stringify([
+    ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
+    ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
+    ...(s.base ? [s.base] : []),
+    ...(s.ral ? [s.ral] : []),
+  ]);
+const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);

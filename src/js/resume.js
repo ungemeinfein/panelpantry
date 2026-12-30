@@ -55,6 +55,7 @@ function arrive() {
       classList.remove('arriving');
       for (const type of ['animationend', 'animationcancel']) $('phone').removeEventListener(type, over);
     };
+  greetWithFact();
   classList.add('arriving');
   for (const type of ['animationend', 'animationcancel']) $('phone').addEventListener(type, over);
 }
@@ -70,8 +71,8 @@ document.addEventListener('visibilitychange', () => {
   setTimeout(
     () => {
       startAtHome();
-      render();
       arrive();
+      render();
     },
     open ? 200 : 0,
   );

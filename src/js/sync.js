@@ -21,7 +21,15 @@
 // t:<id> maintenance task, m:<name> material, l:<name> location, and c:<letters> how far the numbers of labels are given out (c:# for pieces).
 // The width of the saw blade is c:saw, because versions before 0.74 pass over everything with c: and would stumble over a new letter.
 
-const SAW_KEY = 'c:saw';
+// So are the days of the statistics, c:day-2026-12-30, since 0.75.
+
+const SAW_KEY = 'c:saw',
+  DAY_KEY = 'c:day-';
+// how two sides of one entry are brought together
+const mergeKey = (key, base, mine, theirs) =>
+  key.startsWith(DAY_KEY)
+    ? mergeDay(key.slice(DAY_KEY.length), base, mine, theirs)
+    : mergeItem(key[0], base, mine, theirs);
 const SHARED = { s: 'stock', p: 'projects', u: 'supplies', x: 'extras', e: 'uses', t: 'tasks' };
 const nameKey = (kind, x) => `${kind}:${kind === 'e' ? x.on : x.id}`;
 // everything that is shared, by key. from = the state, or what Undo would bring back
@@ -31,6 +39,7 @@ function sharedItems(from) {
     for (const x of from[SHARED[kind]]) out.set(nameKey(kind, x), JSON.parse(canon(withPictures(x, sharedName))));
   for (const m of from.mats) out.set('m:' + m.n, JSON.parse(canon(m)));
   for (const n of from.locs) out.set('l:' + n, { n });
+  for (const x of from.days || []) out.set(DAY_KEY + x.d, JSON.parse(canon(x)));
   if (from.saw) out.set(SAW_KEY, { mm: from.saw });
   return out;
 }
@@ -38,6 +47,7 @@ const sharedItem = (from, key) => {
   const kind = key[0],
     name = key.slice(2);
   if (key === SAW_KEY) return from.saw ? { mm: from.saw } : null;
+  if (key.startsWith(DAY_KEY)) return from.days?.find((x) => DAY_KEY + x.d === key) || null;
   if (kind === 'm') return from.mats.find((m) => m.n === name) || null;
   if (kind === 'l') return from.locs.includes(name) ? { n: name } : null;
   const x = from[SHARED[kind]].find((x) => nameKey(kind, x) === key);
@@ -47,6 +57,10 @@ function putItem(into, key, item) {
   const kind = key[0],
     name = key.slice(2);
   if (key === SAW_KEY) return setSawWidth(readSawWidth(item?.mm) || KERF);
+  if (key.startsWith(DAY_KEY)) {
+    if (into.days && item) into.days = [...into.days.filter((x) => x.d !== item.d), item];
+    return;
+  }
   if (kind === 'l') {
     if (!item) into.locs = into.locs.filter((l) => l !== name);
     else if (!into.locs.includes(name)) into.locs.push(name);
@@ -83,6 +97,7 @@ const UNDO_LISTS = [
   'supplies',
   'extras',
   'tasks',
+  'days',
 ]; // in the order of rememberUndo()
 // Undo puts back whole lists. What came in from elsewhere since then has to be in them, or Undo would take that back, too.
 function changeUndo(changes) {
@@ -92,7 +107,7 @@ function changeUndo(changes) {
       old = Object.fromEntries(UNDO_LISTS.map((k, i) => [k, lists[i]]));
     if (!SHARED_LISTS.every((k) => old[k])) continue;
     for (const [key, base, theirs] of changes)
-      if (key !== SAW_KEY) putItem(old, key, mergeItem(key[0], base, sharedItem(old, key), theirs));
+      if (key !== SAW_KEY) putItem(old, key, mergeKey(key, base, sharedItem(old, key), theirs));
     inOrder(old);
     u.data = JSON.stringify(UNDO_LISTS.map((k) => old[k]));
   }
@@ -125,6 +140,7 @@ function changeForms(key, base, theirs) {
 }
 // changes = [[key, base, theirs]]: puts them together with what was changed here
 function takeIn(changes) {
+  noteDay(); // what was done here, before anything from elsewhere is in it
   const planned = () =>
       state.projects.flatMap((pr) => pr.plan.map((s) => ({ pr, s, p: pieceById(s.p), n: Math.max(1, s.cuts.length) }))),
     gone = state.projects.flatMap((pr) => pr.plan.map((s) => [s.p, pieceById(s.p)]));
@@ -133,7 +149,7 @@ function takeIn(changes) {
   changes.sort(([a], [b]) => (a === SAW_KEY) - (b === SAW_KEY));
   for (const [key, base, theirs] of changes) {
     changeForms(key, base, theirs);
-    putItem(state, key, mergeItem(key[0], base, sharedItem(state, key), theirs));
+    putItem(state, key, mergeKey(key, base, sharedItem(state, key), theirs));
   }
   inOrder(state);
   // one side removed a material or location that the other side has just used
@@ -158,6 +174,8 @@ function takeIn(changes) {
         }),
     );
   if (lost.length) state.news = `No longer reserved: ${lost.join('; ')}. It was used or reserved on another device.`;
+  forgetDay();
+  noteDay();
 }
 
 // ---- talking to the server
@@ -337,7 +355,7 @@ function noteChanges(docs) {
     const mine = sent.findLast((x) => o.includes(x.op) && !old?.o.includes(x.op) && key in x.v),
       from = parsed(mine ? mine.v[key] : (old?.v ?? null));
     base[key] = { v, t, o };
-    if (key[0] === 'c' && key !== SAW_KEY) continue; // how far the numbers are given out; nothing of it shows
+    if (key[0] === 'c' && key !== SAW_KEY && !key.startsWith(DAY_KEY)) continue; // how far the numbers are given out; nothing of it shows
     changes.push([key, from, parsed(v)]);
   }
   return changes;
@@ -540,7 +558,7 @@ Object.assign(screens, {
 // ---- signing in and out
 
 const BEFORE = STORAGE_KEY + '-before-sync'; // what this device had of its own, for when he signs out
-const OWN_LISTS = [...SHARED_LISTS, 'lastLoc', 'lastNo', 'given', 'ownNo', 'smp', 'work'];
+const OWN_LISTS = [...SHARED_LISTS, 'days', 'lastLoc', 'lastNo', 'given', 'ownNo', 'smp', 'work'];
 let joining = null;
 // pictures of what comes back when he signs out; they must not be cleared away meanwhile
 const picturesBefore = () => {
@@ -618,10 +636,11 @@ async function joinNow(add) {
     }
     freshIds();
   } else {
-    for (const k of SHARED_LISTS) state[k] = [];
+    for (const k of [...SHARED_LISTS, 'days']) state[k] = [];
     state.work = 0;
     state.given = {};
   }
+  forgetDay();
   forgetScreens();
   state.sync = { ...who, form: 2, base: {}, sent: [], at: '', sure: 0, blocks: {}, last: 0, trouble: '', stop: '' };
   Object.assign(state.sync, { names: {}, up: {}, unused: {} });
@@ -640,6 +659,8 @@ function signOut() {
   for (const k of OWN_LISTS)
     if (k !== 'tasks') state[k] = old ? old[k] : fresh[k];
     else if (!old || old.tasks) state.tasks = old?.tasks || starterTasks(); // up to 0.52 they were not shared, so they stay
+  state.days ??= [];
+  forgetDay();
   delete state.sync;
   idToken = '';
   forgetScreens();

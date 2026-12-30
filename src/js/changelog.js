@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.75',
+    '30 Dec 2026, 19:06',
+    [
+      'New in the main menu: “Statistics”. On top is a fun fact, and “Tell me another” shows the next one.',
+      'Below it a pie chart shows what your wood is made of, by area. Paint, screws and other hardware are counted beside it, as litres and boxes don’t add up with square metres.',
+      '“Busy and quiet times” shows how much changed on each day, week or month: wood, hardware, paint and the shopping list. Tap a day or a bar, or draw a finger across, and the line below says what it was.',
+      '“Wood over time” shows how much wood was in stock, week by week.',
+      'Once a day, when the app is first opened, a fun fact shows below the logo for a few seconds. Tap it to get to the statistics. In App settings it can be switched off.',
+      'From now on the app notes for each day what was added, used up and put on the shopping list. It is shared between your devices and is in the backup. Something put right on the same day isn’t counted.',
+      'To have something to look at, the statistics show half a year of made-up history as long as the samples are there. It is never saved with your own data, and “Remove samples” in the menu takes it away.',
+    ],
+  ],
+  [
     '0.74',
     '30 Dec 2026, 18:02',
     [

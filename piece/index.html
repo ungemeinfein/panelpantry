@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kUGTl9yTvJjcf40WeanNwyYPN1ZdTkn9R41v4V9D6V4='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-o72LJuSLXk6qDoL309OK09OMQHdxtbMyTBw/Qn6QMEw='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -285,6 +285,7 @@ function addToTwin(x, p) {
     delete x.s;
     if (n) x.sq = n;
   }
+  if (p.off) passDay(x, p.q);
   mergeOrigin(x, p);
   x.q += p.q;
   x.ed = Date.now();
@@ -361,6 +362,18 @@ const similarPieces = (p) => {
     .slice(0, 3)
     .map((a) => a.x);
 };
+
+// Hardware and paint, see supplies.js: how many there are, opened ones included
+const supplyTotal = (s) => s.q + s.o;
+// what came later is only added where there is some, so the samples on a phone are still recognised
+const supplyLook = (s) =>
+  JSON.stringify([
+    ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
+    ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
+    ...(s.base ? [s.base] : []),
+    ...(s.ral ? [s.ral] : []),
+  ]);
+const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
 
 // How many identical pieces come out of a sheet, and which sheets to take.
 
