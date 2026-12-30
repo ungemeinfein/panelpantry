@@ -24,7 +24,6 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 
 - **What opens is a card of its own**, with a gap to the next: pieces, reserved cuts, hardware, paint, projects, parts, and the big cards of Find. Each card is built like the top of a piece's page: name and size, a line, then one fact to a cell. The state (reserved for, running low, to buy) is always the strip at the bottom.
 - **What is only ticked or read is a line** on a card it shares: shopping list, checklist, "Which did you cut?", used pieces, and the cuts on the page of a piece. They are short and read from top to bottom.
-- On trial: "Items in lists" in App settings brings back one card per group everywhere.
 
 ## Why some differ
 

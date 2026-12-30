@@ -3063,7 +3063,7 @@ test('a ticked item at the bottom stays in view when the button appears', () =>
     { viewport: { width: 360, height: 600 } },
   ));
 
-test('what opens is a card of its own, what is only ticked is a line, and App settings brings the old look back', () =>
+test('what opens is a card of its own, what is only ticked is a line, and nothing is cut off', () =>
   phone(async (page) => {
     const gap = () =>
       page.evaluate(() => {
@@ -3072,23 +3072,17 @@ test('what opens is a card of its own, what is only ticked is a line, and App se
       });
     await page.tap('#b-start-stock');
     assert.ok((await gap()) > 5);
-    const wide = await page.evaluate(() =>
+    const cut = await page.evaluate(() =>
       [...document.querySelectorAll('.apart, .apart .cells > *')]
         .filter((x) => x.scrollWidth > x.clientWidth + 1)
         .map((x) => x.innerText),
     );
-    assert.deepEqual(wide, [], 'nothing is cut off');
+    assert.deepEqual(cut, []);
     await page.tap('#back');
     await page.tap('#opts');
-    await page.tap('#o-settings');
-    await page.tap('#lines-1');
-    await page.tap('#back');
-    await page.tap('#b-start-stock');
+    await page.tap('#o-tasks');
     assert.equal(await page.locator('.apart').count(), 0);
     assert.equal(await gap(), 0);
-    await page.reload();
-    await page.waitForSelector('#head');
-    assert.equal((await stored(page)).lines, 1);
   }));
 test('the size reference can be changed in App settings, on every small drawing, and stays after a restart', () =>
   phone(async (page) => {

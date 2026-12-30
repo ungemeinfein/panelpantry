@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.54.1',
+    '30 Dec 2026, 14:04',
+    [
+      'Separate cards in lists are here to stay, so the switch for the old look is gone from App settings.',
+      'When nothing fits, the outline of an empty card shows again.',
+    ],
+  ],
+  [
     '0.54',
     '30 Dec 2026, 13:58',
     [

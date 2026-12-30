@@ -2394,25 +2394,6 @@ li:has(> .more) {
   height: 52px;
   padding: 0 0 6px 14px; /* the dots sit close to the corner, clear of the drawing, and the whole area can be tapped */
 }
-/* with a drawing: number and size have the first line to themselves, and the drawing reaches up beside them */
-.rows .piece:has(> .pic) {
-  --pic: clamp(88px, 100vw - 240px, 136px);
-  grid-template-columns: minmax(0, 1fr) var(--pic);
-  column-gap: 8px;
-  padding: 12px 8px 12px 18px;
-}
-.piece:has(> .pic) > .head {
-  grid-column: 1 / -1;
-}
-.rows .pic {
-  grid-area: 2 / 2;
-  align-self: start; /* so it is in the same place however much text there is */
-  margin: calc(60px - var(--pic) * 0.62) 0 -4px; /* two lines of text beside it, whatever its size */
-}
-/* the drawing fades out behind the dots, just in that corner: the ends of a long piece have to stay visible */
-li:has(> .more) .pic canvas {
-  mask-image: radial-gradient(circle 44px at calc(100% - 9px) -4px, transparent 38%, #000);
-}
 /* anything else at the right: a button, a picture, how many */
 .rows .piece:has(> .side) {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2438,14 +2419,6 @@ li:has(> .more) .pic canvas {
 /* the box to tick: a button of its own as high as the row where the rest opens the item, else the whole row ticks */
 .rows .piece.boxed {
   padding-left: 62px;
-}
-/* less room beside the box: a smaller drawing, all of it below the size */
-.rows .piece.boxed:has(> .pic) {
-  --pic: 92px;
-  padding-left: 62px;
-}
-.boxed > .pic {
-  margin-top: -6px;
 }
 .boxed > .tickbox {
   position: absolute;
@@ -3102,25 +3075,12 @@ input[type='date'] {
   max-height: none;
 }
 
-/* supplies: a picture instead of a drawing, clear of the dots; counting is in the options */
 .supply .tag {
   display: inline-block;
   margin: 0;
   padding: 1px 9px;
   font-size: 15px;
   white-space: nowrap;
-}
-.rows .supply:has(> .pic) {
-  --pic: 72px;
-}
-.supply > .pic {
-  margin: 10px 6px 0 0;
-}
-.supply > .pic img {
-  width: 72px;
-  height: 72px;
-  max-width: none;
-  object-fit: cover;
 }
 .counting .num {
   padding: 18px 24px;
@@ -3558,7 +3518,7 @@ dl.details dd {
   min-height: 68px;
 }
 
-/* Every item a card of its own, with lines between its facts (cardText in list-item.js) */
+/* What opens is a card of its own, with lines between its facts (cardText in list-item.js) */
 .rows:has(> .apart) {
   display: grid;
   gap: 10px;
@@ -3572,6 +3532,11 @@ dl.details dd {
   border-radius: var(--radius);
   background: var(--card);
   overflow: hidden;
+}
+/* nothing fits: only the outline of a card */
+.rows.skeleton > .apart {
+  border-style: dashed;
+  background: none;
 }
 #phone .rows > .apart > .piece {
   display: block;
@@ -3647,7 +3612,6 @@ dl.details dd {
 }
 #phone .apart .pic {
   --pic: clamp(96px, 100vw - 250px, 128px);
-  grid-area: auto;
   align-self: stretch;
   display: grid;
   place-content: center;
@@ -3657,7 +3621,6 @@ dl.details dd {
 }
 .apart .pic canvas {
   width: var(--pic) !important;
-  mask-image: none !important;
 }
 .apart .pic .amount {
   right: 6px;
