@@ -116,7 +116,8 @@
   width: 32px;
   height: 32px;
 }
-#head #opts {
+#head #opts,
+#head #pieceopts {
   grid-column: 3;
 }
 /* so has the home screen: the shopping list, and the menu */
@@ -1296,12 +1297,6 @@ textarea {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-/* right above the button it belongs to */
-#phone #bar #b-reserve-ask {
-  grid-column: 1;
-  min-width: 100%;
-  margin-bottom: -6px;
-}
 #reserve {
   grid-column: 1;
   padding-inline: 10px;
@@ -1340,12 +1335,7 @@ textarea {
   overflow-wrap: anywhere;
   margin-bottom: -6px;
 }
-.since {
-  margin-top: 4px;
-  color: var(--soft);
-  font-size: 15px;
-}
-.typing .since,
+.typing .details dl,
 .typing .alike {
   display: none;
 }
@@ -3190,4 +3180,86 @@ input[type='date'] {
   display: grid;
   gap: 16px;
   padding: 8px var(--side) 0;
+}
+/* the page of a piece: what is reserved and the details are a card each, with the title outside */
+#phone .grouphead .withicon {
+  gap: 8px;
+  margin-block: -12px;
+}
+.grouphead .withicon .ic {
+  width: 20px;
+  height: 20px;
+}
+.grouphead .saw {
+  text-align: right;
+}
+.whose {
+  padding: 14px var(--inset) 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#phone .rows .whose + li {
+  border-top: 0;
+}
+#phone .whose ~ li .line {
+  min-height: 60px;
+  padding-block: 8px;
+}
+.details {
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.details .notef {
+  margin: 0;
+  padding: 12px var(--inset);
+}
+.details dl {
+  margin: 0;
+  padding-inline: var(--inset);
+  font-size: 17px;
+}
+.details dl div {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 12px;
+  border-top: 1px solid var(--hair);
+}
+.details dt {
+  color: var(--soft);
+}
+.details dd {
+  margin: 0;
+}
+.said .link .ic {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+#reserve,
+#use {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+#reserve .ic,
+#use .ic {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+/* there the words need the room */
+@media (max-width: 380px) {
+  #reserve .ic,
+  #use .ic {
+    display: none;
+  }
+}
+/* the hidden Close button in a menu must not make it taller, or the menu scrolls its first lines out of view */
+#sheet .vh {
+  top: 0;
+  min-height: 0;
 }

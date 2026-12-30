@@ -75,7 +75,7 @@ const askByKeyboard = (m) => {
 };
 const noteField = (path, val, head) =>
   noteOpen !== path && (val || '').trim()
-    ? `<div class="notef said"><p class="lab">${head}</p><div><p>${esc(val.trim())}</p><button class="link" id="b-note" data-a="note" data-k="${path}" aria-label="Edit the note">Edit</button></div></div>`
+    ? `<div class="notef said"><p class="lab">${head}</p><div><p>${esc(val.trim())}</p><button class="link" id="b-note" data-a="note" data-k="${path}" aria-label="Edit the note">${icon('edit')}</button></div></div>`
     : noteOpen !== path && path === 'piece.note'
       ? `<div class="notef said"><button class="link" id="b-note" data-a="note" data-k="${path}">+ Add a note</button></div>`
       : `<div class="notef"><label class="lab" for="n-${path}">${head}</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="300" id="n-${path}" data-in="${path}" data-go="typed" placeholder="${recogniser ? ' ' : HINTS[path] || ''}">${esc(val || '')}</textarea><button data-a="mic" data-k="${path}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? 'Stop listening' : 'Speak the note'}">${icon(recogniser ? 'stop' : 'mic')}</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;

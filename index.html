@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zMWNyWzoVuYB1p6DZ4dO3RLEXhGsDc2Y3hAanQtx3aY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Mi9UcuYTyBtK5HdIYndvfGfqbTEhwJU+KWVZdSPb6h0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -133,7 +133,8 @@
   width: 32px;
   height: 32px;
 }
-#head #opts {
+#head #opts,
+#head #pieceopts {
   grid-column: 3;
 }
 /* so has the home screen: the shopping list, and the menu */
@@ -1313,12 +1314,6 @@ textarea {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-/* right above the button it belongs to */
-#phone #bar #b-reserve-ask {
-  grid-column: 1;
-  min-width: 100%;
-  margin-bottom: -6px;
-}
 #reserve {
   grid-column: 1;
   padding-inline: 10px;
@@ -1357,12 +1352,7 @@ textarea {
   overflow-wrap: anywhere;
   margin-bottom: -6px;
 }
-.since {
-  margin-top: 4px;
-  color: var(--soft);
-  font-size: 15px;
-}
-.typing .since,
+.typing .details dl,
 .typing .alike {
   display: none;
 }
@@ -3207,6 +3197,88 @@ input[type='date'] {
   display: grid;
   gap: 16px;
   padding: 8px var(--side) 0;
+}
+/* the page of a piece: what is reserved and the details are a card each, with the title outside */
+#phone .grouphead .withicon {
+  gap: 8px;
+  margin-block: -12px;
+}
+.grouphead .withicon .ic {
+  width: 20px;
+  height: 20px;
+}
+.grouphead .saw {
+  text-align: right;
+}
+.whose {
+  padding: 14px var(--inset) 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#phone .rows .whose + li {
+  border-top: 0;
+}
+#phone .whose ~ li .line {
+  min-height: 60px;
+  padding-block: 8px;
+}
+.details {
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.details .notef {
+  margin: 0;
+  padding: 12px var(--inset);
+}
+.details dl {
+  margin: 0;
+  padding-inline: var(--inset);
+  font-size: 17px;
+}
+.details dl div {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 12px;
+  border-top: 1px solid var(--hair);
+}
+.details dt {
+  color: var(--soft);
+}
+.details dd {
+  margin: 0;
+}
+.said .link .ic {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+#reserve,
+#use {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+#reserve .ic,
+#use .ic {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+/* there the words need the room */
+@media (max-width: 380px) {
+  #reserve .ic,
+  #use .ic {
+    display: none;
+  }
+}
+/* the hidden Close button in a menu must not make it taller, or the menu scrolls its first lines out of view */
+#sheet .vh {
+  top: 0;
+  min-height: 0;
 }
 </style>
   </head>
@@ -7058,6 +7130,18 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.37',
+    '30 Dec 2026, 11:36',
+    [
+      'The page of a piece is sorted anew. At the top only what helps to find the wood: size, material, number, how many, location, and whether something is reserved.',
+      '“Reserved” is one card, grouped by project, so a project’s name stands there once. A tap on a cut opens its options as before.',
+      '“Details” is one card with the note, the grain direction, reclaimed or not, and when it was added or edited. “Edit” is beside its title, no longer a big button in the middle of the page.',
+      '“Reserve for a project” and “I used it” look equally important now. Only for a piece from Find with a size, “Reserve” is the bright button.',
+      'New at the top right of the page: the same three dots as in the lists, with reserve, reserve for another project, “I used it” and edit. “Change project” above the buttons is gone, it is in there.',
+      'Repair: the menu behind the three dots could open with its first line cut off and an empty strip at the bottom.',
+    ],
+  ],
+  [
     '0.36',
     '30 Dec 2026, 11:31',
     [
@@ -7662,11 +7746,19 @@ const timeAgo = (t) => {
                 ? 'over a year ago'
                 : Math.floor(m / 12) + ' years ago';
 };
-const sinceHtml = (p) => {
-  const a = p.on ? timeAgo(p.on) : '',
-    e = p.ed ? timeAgo(p.ed) : '',
-    t = [a && 'added ' + a, e && e !== a && 'edited ' + e].filter(Boolean).join(', ');
-  return t ? `<p class="since">${t[0].toUpperCase() + t.slice(1)}</p>` : '';
+// Everything about a piece that he rarely needs, in one card on its page: a row for each thing that is known. The number, how many
+// and where it is are not repeated here, they are at the top.
+const detailsHtml = (p) => {
+  const upper = (t) => t[0].toUpperCase() + t.slice(1),
+    added = p.on ? timeAgo(p.on) : '',
+    edited = p.ed ? timeAgo(p.ed) : '',
+    rows = [
+      ['Grain', showsGrain(p.m) && upper(grainHtml(p))],
+      ['Origin', p.re && 'Reclaimed'],
+      ['Added', added && upper(added)],
+      ['Edited', edited && edited !== added && upper(edited)],
+    ].filter(([, t]) => t);
+  return `<section class="field"><div class="grouphead"><h2>Details</h2>${actionButton('edit', '', icon('edit') + 'Edit', 'link withicon')}</div><div class="details">${noteField('piece.note', p.note, 'Note')}${rows.length ? `<dl>${rows.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>` : ''}</div></section>`;
 };
 const similarHtml = (p) => {
   const a = similarPieces(p);
@@ -7676,18 +7768,19 @@ const similarHtml = (p) => {
 };
 // under a drawing with cuts: what the saw takes is counted in, and a warning when hardly anything stays beside the cuts
 const TIGHT_FIT = 30; // mm
-const heldNote = (held) =>
-  held?.length && !held.whole ? '<span class="saw key"><i></i>Reserved, cut it where you like</span>' : '';
+const heldNote = (held, text = 'Reserved, cut it where you like') =>
+  held?.length && !held.whole ? `<span class="saw key"><i></i>${text}</span>` : '';
 const tightNote = () => `<span class="saw"><b>${icon('warn')}May be tight</b></span>`;
 const sawNote = (p, n, count) => {
-  const { held, at, tight } = drawnAreas(p, n, count);
-  if (!count) return heldNote(held);
-  if (tight) return tightNote() + heldNote(held);
+  const { held, at, tight } = drawnAreas(p, n, count),
+    key = state.v === 'piece' ? '' : heldNote(held); // there it stands beside the list of what is reserved
+  if (!count) return key;
+  if (tight) return tightNote() + key;
   const left = at
     ? Math.min(longSide(p) - reach([...at, ...held], 0), shortSide(p) - reach([...at, ...held], 1))
     : Math.floor(spareBeside(p, n, count) + 1e-6);
   const warning = left < TIGHT_FIT ? `<b>${icon('warn')}Tight fit, ${left} mm to spare</b>` : '';
-  return `<span class="saw">${warning}Includes ${KERF} mm per saw cut</span>${heldNote(held)}`;
+  return `<span class="saw">${warning}Includes ${KERF} mm per saw cut</span>${key}`;
 };
 // one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
 const resultCard = (p, n, count, tag, extra) => {
@@ -8121,7 +8214,7 @@ const askByKeyboard = (m) => {
 };
 const noteField = (path, val, head) =>
   noteOpen !== path && (val || '').trim()
-    ? `<div class="notef said"><p class="lab">${head}</p><div><p>${esc(val.trim())}</p><button class="link" id="b-note" data-a="note" data-k="${path}" aria-label="Edit the note">Edit</button></div></div>`
+    ? `<div class="notef said"><p class="lab">${head}</p><div><p>${esc(val.trim())}</p><button class="link" id="b-note" data-a="note" data-k="${path}" aria-label="Edit the note">${icon('edit')}</button></div></div>`
     : noteOpen !== path && path === 'piece.note'
       ? `<div class="notef said"><button class="link" id="b-note" data-a="note" data-k="${path}">+ Add a note</button></div>`
       : `<div class="notef"><label class="lab" for="n-${path}">${head}</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="300" id="n-${path}" data-in="${path}" data-go="typed" placeholder="${recogniser ? ' ' : HINTS[path] || ''}">${esc(val || '')}</textarea><button data-a="mic" data-k="${path}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? 'Stop listening' : 'Speak the note'}">${icon(recogniser ? 'stop' : 'mic')}</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
@@ -8630,13 +8723,12 @@ const screens = {
     const p = pieceById(state.id),
       n = neededSize(),
       c = state.cut,
-      free = freeCount(p);
+      cut = c && n[1]; // from Find with a size: reserving that cut is what he came for, so only then is there a main button
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${reclaimedHtml(p)}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${amountHtml(p)}${factHtml('place', esc(p.loc))}</p>${plannedHtml(p, 1)}</div>
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}
-${linesHtml(p)}${noteField('piece.note', p.note, 'Note')}${sinceHtml(p)}
-${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}`,
-      b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 || (c && n[1] && !sheetsOf(p).every(isWhole)) ? `${workProject() ? actionButton('reserve', 'ask', 'Change project', 'link') : ''}<button id="reserve" data-a="reserve"><span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
+${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(p)}`,
+      b: `<button class="main" id="done" data-a="typed">Done</button>${reservable(p, c).can ? `<button id="reserve" data-a="reserve"${cut ? ' class="main"' : ''}>${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`,
     };
   },
   howmany() {
@@ -9029,7 +9121,7 @@ function headerHtml(stay) {
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' || (state.v === 'reserved' && !state.only) ? addButton + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' || (state.v === 'reserved' && !state.only) ? addButton + menuButton() : state.v === 'piece' ? pieceMenuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
@@ -9077,7 +9169,8 @@ const PROJECT_SCREENS = [
 const projectsText = (n) => (n === 1 ? '1 project' : n + ' projects');
 const partsText = (n) => (n === 1 ? '1 part' : n + ' parts');
 // the mark of a reserved piece, and for whom; on a project's own pages only what others have reserved
-const plannedHtml = (p) => {
+// short: without the names, where the page says more further down
+const plannedHtml = (p, short) => {
   const except = PROJECT_SCREENS.includes(state.v) ? state.pr : 0,
     by = plannedFor(p.id, except);
   if (!by.length) return '';
@@ -9092,7 +9185,7 @@ const plannedHtml = (p) => {
           : full && partly
             ? `${full} reserved, ${partly} partly`
             : `${full || partly} of ${p.q} ${full ? '' : 'partly '}reserved`;
-  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span><span>${esc(by.map(({ pr }) => pr.name).join(', '))}</span></span>`;
+  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span>${short ? '' : `<span>${esc(by.map(({ pr }) => pr.name).join(', '))}</span>`}</span>`;
 };
 // what has become of parts, one label each; nothing for what is still open
 const statusTags = (s, q) => {
@@ -12645,9 +12738,13 @@ const moreButton = (p, n) =>
     ? ''
     : `<button class="more" id="more-${p.id}-${n || 0}" data-a="cardmenu" data-v="${p.id}" data-n="${n || 0}" aria-label="Options for ${esc(pieceName(p))}, ${sizeText(p)}">${icon('menu')}</button>`;
 
+// the same menu at the top of the piece's own page, however the cards are set
+const pieceMenuButton = () =>
+  `<button id="pieceopts" data-a="cardmenu" data-v="${state.id}" data-n="${state.cut || 0}"><span class="vh">Options for this piece</span>${icon('menu')}</button>`;
+
 // Can it still be reserved, and what exactly: with a size from Find it is the cut and not the sheet, n = how many of them
 const reservable = (p, n) => {
-  const size = state.v === 'results' ? neededSize() : [],
+  const size = ['results', 'piece'].includes(state.v) ? neededSize() : [],
     cut = n && size[1];
   return {
     can: freeCount(p) > 0 || (cut && !sheetsOf(p).every(isWhole)),
@@ -12675,6 +12772,7 @@ Object.assign(actions, {
   cardpick(d) {
     const { go: what, v, n, ask } = d;
     leaveSheet();
+    if (state.v === 'piece') return actions[what.replace('quick', '').replace('take', 'use')]({ v: ask });
     actions[what]({ v, n, ask });
   },
   // these lead back to the list they were picked in
@@ -12782,17 +12880,28 @@ const sizeOfLine = (x) => (x.c ? { l: Math.max(x.c[2], x.c[3]), w: Math.min(x.c[
 // a small filled tag, never a frame: that is how the numbers on the wood look
 const markHtml = (label) => (label ? `<span class="mark"><span class="vh">Cut </span>${label}</span>` : '');
 const nameOfPart = (x) => x.c && x.pr.parts.find((y) => y.id === x.c[4])?.name;
-// tick = to pick several, otherwise a tap shows the options; where = say which piece it is on
+// tick = to pick several, otherwise a tap shows the options and the project stands above the line; where = say which piece it is on
 const lineRow = (x, tick, where) => {
   const on = state.picked?.includes(x.key),
     name = nameOfPart(x),
     size = sizeOfLine(x);
-  return `<li><button class="piece plain line${tick ? ' pick' : ''}" id="line-${x.key}" data-a="${tick ? 'pickline' : 'cutmenu'}" data-v="${x.key}"${tick ? ` role="checkbox" aria-checked="${!!on}"` : ''}>${tick ? `<i class="tickbox">${on ? icon('tick') : ''}</i>` : ''}<span><span class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></span>${where ? '' : `<span class="what">${esc(x.pr.name)}${name ? `, ${esc(name)}` : ''}</span>`}${x.c ? '' : `<span class="what">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}${where ? `<span class="what">${name ? `${esc(name)}, ` : ''}${esc(pieceName(x.p))}</span><span class="facts">${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>` : ''}</span>${tick ? '' : icon('more')}</button>${tick && where ? `<button class="more" data-a="cutmenu" data-v="${x.key}" aria-label="Options for ${x.label}, ${sizeText(size)}">${icon('menu')}</button>` : ''}</li>`;
+  return `<li><button class="piece plain line${tick ? ' pick' : ''}" id="line-${x.key}" data-a="${tick ? 'pickline' : 'cutmenu'}" data-v="${x.key}"${tick ? ` role="checkbox" aria-checked="${!!on}"` : ''}>${tick ? `<i class="tickbox">${on ? icon('tick') : ''}</i>` : ''}<span><span class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></span>${where ? '' : tick ? `<span class="what">${esc(x.pr.name)}${name ? `, ${esc(name)}` : ''}</span>` : name ? `<span class="what">${esc(name)}</span>` : ''}${x.c ? '' : `<span class="what">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}${where ? `<span class="what">${name ? `${esc(name)}, ` : ''}${esc(pieceName(x.p))}</span><span class="facts">${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>` : ''}</span>${tick ? '' : icon('more')}</button>${tick && where ? `<button class="more" data-a="cutmenu" data-v="${x.key}" aria-label="Options for ${x.label}, ${sizeText(size)}">${icon('menu')}</button>` : ''}</li>`;
 };
-const linesHtml = (p) => {
+// one card on the page of a piece, by project; held = what is grey in the drawing above it
+const linesHtml = (p, held) => {
   const all = onPiece(p.id);
   return all.length
-    ? `<section class="field"><h2>Reserved</h2><ul class="rows">${all.map((x) => lineRow(x)).join('')}</ul></section>`
+    ? `<section class="field"><div class="grouphead"><h2>Reserved</h2>${heldNote(held, 'Cut them where you like')}</div><ul class="rows">${unique(
+        all.map((x) => x.pr),
+      )
+        .map(
+          (pr) =>
+            `<li class="whose">${esc(pr.name)}</li>${all
+              .filter((x) => x.pr === pr)
+              .map((x) => lineRow(x))
+              .join('')}`,
+        )
+        .join('')}</ul></section>`
     : '';
 };
 // My stock has two views: every piece, or everything that is reserved
@@ -14219,7 +14328,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-3b0aed68') {
+    if (all.length && all.at(-1) !== 'sheet-stock-afc51e3b') {
       due = true;
       swap();
     }

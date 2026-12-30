@@ -20,17 +20,28 @@ const sizeOfLine = (x) => (x.c ? { l: Math.max(x.c[2], x.c[3]), w: Math.min(x.c[
 // a small filled tag, never a frame: that is how the numbers on the wood look
 const markHtml = (label) => (label ? `<span class="mark"><span class="vh">Cut </span>${label}</span>` : '');
 const nameOfPart = (x) => x.c && x.pr.parts.find((y) => y.id === x.c[4])?.name;
-// tick = to pick several, otherwise a tap shows the options; where = say which piece it is on
+// tick = to pick several, otherwise a tap shows the options and the project stands above the line; where = say which piece it is on
 const lineRow = (x, tick, where) => {
   const on = state.picked?.includes(x.key),
     name = nameOfPart(x),
     size = sizeOfLine(x);
-  return `<li><button class="piece plain line${tick ? ' pick' : ''}" id="line-${x.key}" data-a="${tick ? 'pickline' : 'cutmenu'}" data-v="${x.key}"${tick ? ` role="checkbox" aria-checked="${!!on}"` : ''}>${tick ? `<i class="tickbox">${on ? icon('tick') : ''}</i>` : ''}<span><span class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></span>${where ? '' : `<span class="what">${esc(x.pr.name)}${name ? `, ${esc(name)}` : ''}</span>`}${x.c ? '' : `<span class="what">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}${where ? `<span class="what">${name ? `${esc(name)}, ` : ''}${esc(pieceName(x.p))}</span><span class="facts">${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>` : ''}</span>${tick ? '' : icon('more')}</button>${tick && where ? `<button class="more" data-a="cutmenu" data-v="${x.key}" aria-label="Options for ${x.label}, ${sizeText(size)}">${icon('menu')}</button>` : ''}</li>`;
+  return `<li><button class="piece plain line${tick ? ' pick' : ''}" id="line-${x.key}" data-a="${tick ? 'pickline' : 'cutmenu'}" data-v="${x.key}"${tick ? ` role="checkbox" aria-checked="${!!on}"` : ''}>${tick ? `<i class="tickbox">${on ? icon('tick') : ''}</i>` : ''}<span><span class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></span>${where ? '' : tick ? `<span class="what">${esc(x.pr.name)}${name ? `, ${esc(name)}` : ''}</span>` : name ? `<span class="what">${esc(name)}</span>` : ''}${x.c ? '' : `<span class="what">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}${where ? `<span class="what">${name ? `${esc(name)}, ` : ''}${esc(pieceName(x.p))}</span><span class="facts">${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>` : ''}</span>${tick ? '' : icon('more')}</button>${tick && where ? `<button class="more" data-a="cutmenu" data-v="${x.key}" aria-label="Options for ${x.label}, ${sizeText(size)}">${icon('menu')}</button>` : ''}</li>`;
 };
-const linesHtml = (p) => {
+// one card on the page of a piece, by project; held = what is grey in the drawing above it
+const linesHtml = (p, held) => {
   const all = onPiece(p.id);
   return all.length
-    ? `<section class="field"><h2>Reserved</h2><ul class="rows">${all.map((x) => lineRow(x)).join('')}</ul></section>`
+    ? `<section class="field"><div class="grouphead"><h2>Reserved</h2>${heldNote(held, 'Cut them where you like')}</div><ul class="rows">${unique(
+        all.map((x) => x.pr),
+      )
+        .map(
+          (pr) =>
+            `<li class="whose">${esc(pr.name)}</li>${all
+              .filter((x) => x.pr === pr)
+              .map((x) => lineRow(x))
+              .join('')}`,
+        )
+        .join('')}</ul></section>`
     : '';
 };
 // My stock has two views: every piece, or everything that is reserved

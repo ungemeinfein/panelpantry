@@ -16,7 +16,8 @@ const PROJECT_SCREENS = [
 const projectsText = (n) => (n === 1 ? '1 project' : n + ' projects');
 const partsText = (n) => (n === 1 ? '1 part' : n + ' parts');
 // the mark of a reserved piece, and for whom; on a project's own pages only what others have reserved
-const plannedHtml = (p) => {
+// short: without the names, where the page says more further down
+const plannedHtml = (p, short) => {
   const except = PROJECT_SCREENS.includes(state.v) ? state.pr : 0,
     by = plannedFor(p.id, except);
   if (!by.length) return '';
@@ -31,7 +32,7 @@ const plannedHtml = (p) => {
           : full && partly
             ? `${full} reserved, ${partly} partly`
             : `${full || partly} of ${p.q} ${full ? '' : 'partly '}reserved`;
-  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span><span>${esc(by.map(({ pr }) => pr.name).join(', '))}</span></span>`;
+  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span>${short ? '' : `<span>${esc(by.map(({ pr }) => pr.name).join(', '))}</span>`}</span>`;
 };
 // what has become of parts, one label each; nothing for what is still open
 const statusTags = (s, q) => {

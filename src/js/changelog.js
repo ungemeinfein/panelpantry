@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.37',
+    '30 Dec 2026, 11:36',
+    [
+      'The page of a piece is sorted anew. At the top only what helps to find the wood: size, material, number, how many, location, and whether something is reserved.',
+      '“Reserved” is one card, grouped by project, so a project’s name stands there once. A tap on a cut opens its options as before.',
+      '“Details” is one card with the note, the grain direction, reclaimed or not, and when it was added or edited. “Edit” is beside its title, no longer a big button in the middle of the page.',
+      '“Reserve for a project” and “I used it” look equally important now. Only for a piece from Find with a size, “Reserve” is the bright button.',
+      'New at the top right of the page: the same three dots as in the lists, with reserve, reserve for another project, “I used it” and edit. “Change project” above the buttons is gone, it is in there.',
+      'Repair: the menu behind the three dots could open with its first line cut off and an empty strip at the bottom.',
+    ],
+  ],
+  [
     '0.36',
     '30 Dec 2026, 11:31',
     [

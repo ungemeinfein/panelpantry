@@ -10,9 +10,13 @@ const moreButton = (p, n) =>
     ? ''
     : `<button class="more" id="more-${p.id}-${n || 0}" data-a="cardmenu" data-v="${p.id}" data-n="${n || 0}" aria-label="Options for ${esc(pieceName(p))}, ${sizeText(p)}">${icon('menu')}</button>`;
 
+// the same menu at the top of the piece's own page, however the cards are set
+const pieceMenuButton = () =>
+  `<button id="pieceopts" data-a="cardmenu" data-v="${state.id}" data-n="${state.cut || 0}"><span class="vh">Options for this piece</span>${icon('menu')}</button>`;
+
 // Can it still be reserved, and what exactly: with a size from Find it is the cut and not the sheet, n = how many of them
 const reservable = (p, n) => {
-  const size = state.v === 'results' ? neededSize() : [],
+  const size = ['results', 'piece'].includes(state.v) ? neededSize() : [],
     cut = n && size[1];
   return {
     can: freeCount(p) > 0 || (cut && !sheetsOf(p).every(isWhole)),
@@ -40,6 +44,7 @@ Object.assign(actions, {
   cardpick(d) {
     const { go: what, v, n, ask } = d;
     leaveSheet();
+    if (state.v === 'piece') return actions[what.replace('quick', '').replace('take', 'use')]({ v: ask });
     actions[what]({ v, n, ask });
   },
   // these lead back to the list they were picked in
