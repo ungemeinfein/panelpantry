@@ -19,6 +19,7 @@
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
 //   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
+//   tasks    the maintenance checklist, see tasks.js; task = the item being typed in
 //   undo     what the undo bar brings back
 //   given    the last number of a cut for each pair of letters, see "Labels" in projects.js
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples

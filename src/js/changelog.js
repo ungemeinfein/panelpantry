@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.35',
+    '30 Dec 2026, 11:27',
+    [
+      'New in the main menu: “Maintenance checklist”, for what gets forgotten in the workshop. Seven items are there to start with, such as “Bleed the compressor”.',
+      'A tap on an item ticks it, another tap takes the tick off again. Below it stands when it was last done.',
+      'The field at the top adds your own items, typed or spoken, one after another. The newest is on top.',
+      '“Untick all” at the bottom clears the ticks for the next maintenance day. The dates stay, and there is Undo.',
+      '“Remove items” above the list takes out what doesn’t fit, also the ready-made ones, with Undo.',
+      'While something is ticked, the main menu shows how many are done.',
+      'The checklist is in the backup. Loading an older backup leaves the checklist as it is.',
+    ],
+  ],
+  [
     '0.34',
     '30 Dec 2026, 11:26',
     [

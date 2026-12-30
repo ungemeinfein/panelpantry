@@ -406,7 +406,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       h: `${
         state.shop
           ? `<div><h1>Shopping list</h1><p class="soft">${esc(scope[0].name)}</p></div>`
-          : `<h1 class="vh">Shopping list</h1>${extraField()}${extrasHtml()}`
+          : `<h1 class="vh">Shopping list</h1>${oneByOneField('extra.text', 'addextra')}${extrasHtml()}`
       }${
         !state.shop && (groups.length || bought.length)
           ? seg('Show', 'show', 'shopby', byProject, [

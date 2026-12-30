@@ -2311,3 +2311,64 @@ test('the thickness in drawings is one setting for all of them, and stays after 
     assert.notEqual(after[0], before[0]);
     assert.notEqual(after[1], before[1]);
   }));
+
+test('the maintenance checklist: tick, add, remove, untick all, and it is in the backup', () =>
+  phone(async (page) => {
+    await page.tap('#opts');
+    await page.tap('#o-tasks');
+    assert.equal(await title(page), 'Maintenance checklist');
+    const names = () => page.locator('.rows b.name').allInnerTexts(),
+      ticked = () => page.locator('[role=checkbox][aria-checked=true]').count(),
+      first = await names();
+    assert.ok(first.includes('Bleed the compressor'));
+    assert.equal(await page.locator('#next').count(), 0, 'nothing to untick yet');
+    // a tick by mistake leaves no date behind
+    await page.tap('#task-compressor');
+    assert.match(await page.locator('#task-compressor').innerText(), /Done today/);
+    await page.tap('#task-compressor');
+    assert.doesNotMatch(await page.locator('#task-compressor').innerText(), /one today/);
+    const field = page.locator('[id="n-task.text"]');
+    await field.fill('Oil <b> the bandsaw');
+    await page.tap('#addtask');
+    await field.fill('Bleed the Compressor');
+    await field.press('Enter');
+    assert.ok(await page.locator('.err', { hasText: 'already on the list' }).isVisible());
+    await field.fill('');
+    await field.evaluate((e) => e.blur());
+    await page.waitForSelector('#phone:not(.typing)');
+    assert.deepEqual(await names(), ['Oil <b> the bandsaw', ...first]);
+    await page.tap('#task-compressor');
+    await page.tap('#task-blades');
+    assert.equal(await ticked(), 2);
+    await page.tap('#next');
+    assert.equal(await ticked(), 0);
+    await page.tap('#undoit');
+    assert.equal(await ticked(), 2);
+    await page.tap('#next');
+    assert.match(await page.locator('#task-compressor').innerText(), /Done today/, 'the date stays');
+    await page.tap('#b-edittasks-');
+    await page.tap('#b-droptask-blades');
+    assert.equal((await names()).length, first.length);
+    await page.tap('#undoit');
+    await page.tap('#b-droptask-blades');
+    await page.tap('#b-edittasks-');
+    await page.tap('#task-compressor');
+    await page.tap('#back');
+    await page.tap('#opts');
+    assert.match(await page.locator('#o-tasks').innerText(), /1 of 7 done/);
+    await page.tap('#o-files');
+    const kept = (await stored(page)).tasks;
+    await give(page, backup());
+    await page.tap('#b-doload-');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('sheet-stock')).stock.length === 1);
+    assert.deepEqual((await stored(page)).tasks, kept, 'an older backup leaves it alone');
+    await page.tap('#opts');
+    await page.tap('#o-files');
+    await give(page, backup({ tasks: [kept[0], { id: 'x"y', text: 'no' }, { id: 'a1', text: ' Sweep ' }, 5] }));
+    await page.tap('#b-doload-');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('sheet-stock')).tasks.length === 2);
+    assert.deepEqual(
+      (await stored(page)).tasks.map((x) => x.text),
+      [kept[0].text, 'Sweep'],
+    );
+  }));

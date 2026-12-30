@@ -1,7 +1,7 @@
 // Written by build.mjs from src/sw.js.
 // Network first, so a new upload shows at once; the saved copy is used when there is no connection.
 // Other apps on the same address keep their own caches: only names starting with sheet-stock- are ever touched.
-const CACHE = 'sheet-stock-e571c0dc';
+const CACHE = 'sheet-stock-e1f26f7d';
 const FILES = [
   './',
   'index.html',

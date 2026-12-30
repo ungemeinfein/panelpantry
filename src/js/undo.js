@@ -90,6 +90,7 @@ const rememberUndo = (t) => {
       state.uses,
       state.supplies,
       state.extras,
+      state.tasks,
     ]),
     ...(state.form?.left && state.used && { used: JSON.stringify(state.used), prev: state.undo }),
   };

@@ -150,6 +150,7 @@ async function readBackup(file) {
         .map(([k, n]) => [k, Math.min(MOST_NUMBER, Math.floor(toNumber(n)))]),
     );
     d.extras = readExtras(o.extras);
+    Object.assign(d, readTasks(o.tasks));
     d.supplies = readSupplies(o.supplies, pics, d.locs);
     Object.assign(d, readReceipts(o.receipts, o.files));
     if (!d.locs.length) throw 0;

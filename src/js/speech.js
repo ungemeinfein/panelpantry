@@ -5,8 +5,11 @@ const HINTS = {
   'piece.note': 'e.g. one edge chipped',
   'form.note': 'e.g. one edge chipped',
   'extra.text': 'e.g. sandpaper',
+  'task.text': 'e.g. oil the bandsaw',
   'find.say': 'e.g. 12 mil ply, 1200 by 600',
 };
+// where one short item follows another, see oneByOneField()
+const ONE_BY_ONE = ['extra.text', 'task.text'];
 // Find starts with one big button to speak. Only where the phone can't listen does a tap open a field, for the keyboard's own microphone
 let searchByKeyboard = 0;
 // What he sees while the phone listens: [title, line below]. The waves are drawn, not measured (a second microphone tap
@@ -81,7 +84,7 @@ const closeNote = () => {
     t = n?.querySelector('textarea');
   if (
     !t ||
-    ['find.say', 'extra.text'].includes(t.dataset.in) ||
+    ['find.say', ...ONE_BY_ONE].includes(t.dataset.in) ||
     recogniser ||
     micMessage ||
     document.activeElement === t ||
@@ -136,7 +139,7 @@ function updateMic() {
   b.innerHTML = icon(recogniser ? 'stop' : 'mic');
   b.setAttribute(
     'aria-label',
-    recogniser ? 'Stop listening' : b.dataset.k === 'extra.text' ? 'Speak' : 'Speak the note',
+    recogniser ? 'Stop listening' : ONE_BY_ONE.includes(b.dataset.k) ? 'Speak' : 'Speak the note',
   );
   $('n-' + b.dataset.k).placeholder = recogniser ? ' ' : HINTS[b.dataset.k] || '';
   $('micmsg').textContent = micMessage;
@@ -362,7 +365,7 @@ function listen(path) {
     o[k] = [base, t]
       .filter(Boolean)
       .join(base && !/[.,;!?]$/.test(base) ? ', ' : ' ')
-      .slice(0, path === 'extra.text' ? 100 : 300);
+      .slice(0, ONE_BY_ONE.includes(path) ? 100 : 300);
     const f = field();
     if (f) f.value = o[k];
     if (path === 'piece.note') o.ed = Date.now();

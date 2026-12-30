@@ -1279,12 +1279,12 @@ textarea {
   margin-top: 8px;
 }
 /* with something in the field, Add takes the place of the microphone */
-#addextra,
+#phone .addone,
 #phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ #mic,
-.typing:has([data-in='extra.text']) #bar {
+.typing:has(.extra) #bar {
   display: none;
 }
-#phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ #addextra {
+#phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ .addone {
   display: grid;
 }
 #done,
@@ -3086,6 +3086,21 @@ input[type='date'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
+}
+.others .piece:has(small) .name {
+  display: block;
+}
+.rows .task .name,
+.others:has(#b-edittasks-) .name {
+  font-size: 21px;
+}
+.others .piece small {
+  color: var(--soft);
+}
+/* the maintenance checklist: the box stands before the words */
+.rows .piece.plain.task {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
 }
 .tickbox .ic {
   width: 22px;

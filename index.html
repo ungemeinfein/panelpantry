@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nugEM6klMtrmiXqf52VKmGvaCJf+YlDFMLkQqRaUOEc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G4TUIJq4GKWdAyBfSTt2wTd9w0Zu6XUdGcFLqoG1ZUg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1296,12 +1296,12 @@ textarea {
   margin-top: 8px;
 }
 /* with something in the field, Add takes the place of the microphone */
-#addextra,
+#phone .addone,
 #phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ #mic,
-.typing:has([data-in='extra.text']) #bar {
+.typing:has(.extra) #bar {
   display: none;
 }
-#phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ #addextra {
+#phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ .addone {
   display: grid;
 }
 #done,
@@ -3104,6 +3104,21 @@ input[type='date'] {
   background: var(--accent);
   color: var(--on-accent);
 }
+.others .piece:has(small) .name {
+  display: block;
+}
+.rows .task .name,
+.others:has(#b-edittasks-) .name {
+  font-size: 21px;
+}
+.others .piece small {
+  color: var(--soft);
+}
+/* the maintenance checklist: the box stands before the words */
+.rows .piece.plain.task {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+}
 .tickbox .ic {
   width: 22px;
   height: 22px;
@@ -3333,6 +3348,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
 //   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
+//   tasks    the maintenance checklist, see tasks.js; task = the item being typed in
 //   undo     what the undo bar brings back
 //   given    the last number of a cut for each pair of letters, see "Labels" in projects.js
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
@@ -5593,6 +5609,8 @@ const ICONS = {
       'M18 17H6v-2h12v2zm0-4H6v-2h12v2zm0-4H6V7h12v2zM3 22l1.5-1.5L6 22l1.5-1.5L9 22l1.5-1.5L12 22l1.5-1.5L15 22l1.5-1.5L18 22l1.5-1.5L21 22V2l-1.5 1.5L18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2 4.5 3.5 3 2v20z',
     reclaimed:
       'M5.77 7.15 7.2 4.78l1.03-1.71c.39-.65 1.33-.65 1.72 0l1.48 2.46-1.23 2.06-1 1.62-3.43-2.06zm15.95 5.82-1.6-2.66-3.46 2L18.87 16H20a2 2 0 0 0 2-2c0-.36-.1-.71-.28-1.03zM16 21h1.5a2 2 0 0 0 1.79-1.11L20.74 17H16v-2l-4 4 4 4v-2zm-6-4H5.7l-.84 1.41c-.3.5-.32 1.12-.06 1.65.28.57.87.94 1.52.94H10v-4zm-3.88-2.65 1.73 1.04L6.48 9.9 1 11.27l1.7 1.02-.41.69c-.35.59-.38 1.31-.07 1.92l1.63 3.26 2.27-3.81zm10.9-9.21-1.3-2.17C15.35 2.37 14.7 2 14 2h-3.53l3.12 5.2-1.72 1.03 5.49 1.37 1.37-5.49-1.71 1.03z',
+    wrench:
+      'M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z',
     note: 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z',
     place:
       'M12 2c-4.2 0-8 3.22-8 8.2 0 3.18 2.45 6.92 7.34 11.23.38.33.95.33 1.33 0C17.55 17.12 20 13.38 20 10.2 20 5.22 16.2 2 12 2zm0 10c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
@@ -6824,6 +6842,19 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.35',
+    '30 Dec 2026, 11:27',
+    [
+      'New in the main menu: “Maintenance checklist”, for what gets forgotten in the workshop. Seven items are there to start with, such as “Bleed the compressor”.',
+      'A tap on an item ticks it, another tap takes the tick off again. Below it stands when it was last done.',
+      'The field at the top adds your own items, typed or spoken, one after another. The newest is on top.',
+      '“Untick all” at the bottom clears the ticks for the next maintenance day. The dates stay, and there is Undo.',
+      '“Remove items” above the list takes out what doesn’t fit, also the ready-made ones, with Undo.',
+      'While something is ticked, the main menu shows how many are done.',
+      'The checklist is in the backup. Loading an older backup leaves the checklist as it is.',
+    ],
+  ],
+  [
     '0.34',
     '30 Dec 2026, 11:26',
     [
@@ -7797,8 +7828,11 @@ const HINTS = {
   'piece.note': 'e.g. one edge chipped',
   'form.note': 'e.g. one edge chipped',
   'extra.text': 'e.g. sandpaper',
+  'task.text': 'e.g. oil the bandsaw',
   'find.say': 'e.g. 12 mil ply, 1200 by 600',
 };
+// where one short item follows another, see oneByOneField()
+const ONE_BY_ONE = ['extra.text', 'task.text'];
 // Find starts with one big button to speak. Only where the phone can't listen does a tap open a field, for the keyboard's own microphone
 let searchByKeyboard = 0;
 // What he sees while the phone listens: [title, line below]. The waves are drawn, not measured (a second microphone tap
@@ -7873,7 +7907,7 @@ const closeNote = () => {
     t = n?.querySelector('textarea');
   if (
     !t ||
-    ['find.say', 'extra.text'].includes(t.dataset.in) ||
+    ['find.say', ...ONE_BY_ONE].includes(t.dataset.in) ||
     recogniser ||
     micMessage ||
     document.activeElement === t ||
@@ -7928,7 +7962,7 @@ function updateMic() {
   b.innerHTML = icon(recogniser ? 'stop' : 'mic');
   b.setAttribute(
     'aria-label',
-    recogniser ? 'Stop listening' : b.dataset.k === 'extra.text' ? 'Speak' : 'Speak the note',
+    recogniser ? 'Stop listening' : ONE_BY_ONE.includes(b.dataset.k) ? 'Speak' : 'Speak the note',
   );
   $('n-' + b.dataset.k).placeholder = recogniser ? ' ' : HINTS[b.dataset.k] || '';
   $('micmsg').textContent = micMessage;
@@ -8154,7 +8188,7 @@ function listen(path) {
     o[k] = [base, t]
       .filter(Boolean)
       .join(base && !/[.,;!?]$/.test(base) ? ', ' : ' ')
-      .slice(0, path === 'extra.text' ? 100 : 300);
+      .slice(0, ONE_BY_ONE.includes(path) ? 100 : 300);
     const f = field();
     if (f) f.value = o[k];
     if (path === 'piece.note') o.ed = Date.now();
@@ -8749,7 +8783,9 @@ function headerHtml(stay) {
                     ? state.label.left
                       ? 'Add an offcut'
                       : 'Add a piece'
-                    : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news', 'settings'].includes(state.v)
+                    : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news', 'settings', 'tasks'].includes(
+                          state.v,
+                        )
                       ? 'Panel Pantry'
                       : state.flow === 'add'
                         ? 'Add a piece'
@@ -9197,7 +9233,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       h: `${
         state.shop
           ? `<div><h1>Shopping list</h1><p class="soft">${esc(scope[0].name)}</p></div>`
-          : `<h1 class="vh">Shopping list</h1>${extraField()}${extrasHtml()}`
+          : `<h1 class="vh">Shopping list</h1>${oneByOneField('extra.text', 'addextra')}${extrasHtml()}`
       }${
         !state.shop && (groups.length || bought.length)
           ? seg('Show', 'show', 'shopby', byProject, [
@@ -9398,6 +9434,7 @@ const UNDO_SCREENS = [
   'shop',
   'receipts',
   'supplies',
+  'tasks',
 ];
 function render() {
   if (shownScreen !== state.v) {
@@ -9568,6 +9605,7 @@ const rememberUndo = (t) => {
       state.uses,
       state.supplies,
       state.extras,
+      state.tasks,
     ]),
     ...(state.form?.left && state.used && { used: JSON.stringify(state.used), prev: state.undo }),
   };
@@ -9862,7 +9900,7 @@ const actions = {
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
     openSheet(
       'Menu',
-      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul>`,
+      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul>`,
     );
   },
   shutsheet() {
@@ -10256,16 +10294,16 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g, projects, receipts, uses, supplies, extras;
+    let g, projects, receipts, uses, supplies, extras, tasks;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses, supplies, extras] = JSON.parse(
-      u.data,
-    );
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses, supplies, extras, tasks] =
+      JSON.parse(u.data);
     if (projects) state.projects = projects;
     if (receipts) state.receipts = receipts;
     if (supplies) state.supplies = supplies;
     migrateSupplies();
     if (extras) state.extras = extras;
+    if (tasks) state.tasks = tasks;
     if (uses) state.uses = uses;
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
@@ -10347,6 +10385,7 @@ const actions = {
           projects: state.projects,
           supplies: state.supplies,
           extras: state.extras,
+          tasks: state.tasks,
           given: state.given,
           uses: state.uses,
           pics: state.pics,
@@ -11634,10 +11673,24 @@ Object.assign(actions, {
 // Anything else on the shopping list, just words: sandpaper, coffee. The app keeps no stock of it, so once bought it is only taken off.
 // It belongs to no project, and stays out of the text for the wood supplier.
 
-const extraField = () => {
-  const p = 'extra.text';
-  return `<div class="notef extra"><label class="lab" for="n-${p}">Add an item</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="100" id="n-${p}" data-in="${p}" data-go="addextra" placeholder="${recogniser ? ' ' : HINTS[p]}">${esc(state.extra.text)}</textarea><button data-a="mic" data-k="${p}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? 'Stop listening' : 'Speak'}">${icon(recogniser ? 'stop' : 'mic')}</button><button data-a="addextra" id="addextra" class="main">Add</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
-};
+// A field for one short item after another, here and on the maintenance checklist: p is its path in state, add the action of its button
+const oneByOneField = (p, add) =>
+  `<div class="notef extra"><label class="lab" for="n-${p}">Add an item</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="100" id="n-${p}" data-in="${p}" data-go="${add}" placeholder="${recogniser ? ' ' : HINTS[p]}">${esc(fieldAt(p)[0].text)}</textarea><button data-a="mic" data-k="${p}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? 'Stop listening' : 'Speak'}">${icon(recogniser ? 'stop' : 'mic')}</button><button data-a="${add}" id="${add}" class="main addone">Add</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
+// what: extra or task; add puts the text on the list it belongs to
+function addOneByOne(what, list, add) {
+  const field = `n-${what}.text`,
+    text = state[what].text.trim().replace(/\s+/g, ' '),
+    typing = document.activeElement?.id === field;
+  stopListening();
+  updateMic();
+  if (!text) return $(field).focus();
+  if (list.some((x) => x.text.toLowerCase() === text.toLowerCase())) return showError('That is already on the list.');
+  dropUndo();
+  add(text);
+  state[what].text = micMessage = state.err = '';
+  render();
+  if (typing) $(field).focus(); // the next one can follow right away
+}
 const extrasHtml = () =>
   state.extras.length
     ? `<section class="field others"><h2>Other items</h2><ul class="rows">${[...state.extras]
@@ -11661,23 +11714,113 @@ const readExtras = (list) =>
 
 Object.assign(actions, {
   addextra() {
-    const text = state.extra.text.trim().replace(/\s+/g, ' '),
-      typing = document.activeElement?.id === 'n-extra.text';
-    stopListening();
-    updateMic();
-    if (!text) return $('n-extra.text').focus();
-    if (state.extras.some((x) => x.text.toLowerCase() === text.toLowerCase()))
-      return showError('That is already on the list.');
-    dropUndo();
-    state.extras.push({ id: Math.max(0, ...state.extras.map((x) => x.id)) + 1, text });
-    state.extra.text = micMessage = state.err = '';
-    render();
-    if (typing) $('n-extra.text').focus(); // the next one can follow right away
+    addOneByOne('extra', state.extras, (text) =>
+      state.extras.push({ id: Math.max(0, ...state.extras.map((x) => x.id)) + 1, text }),
+    );
   },
   gotextra(d) {
     const x = state.extras.find((x) => x.id === +d.v);
     rememberUndo(`Off the list: ${x.text}.`);
     state.extras = state.extras.filter((y) => y !== x);
+    render();
+  },
+});
+
+/* ==== tasks.js ==== */
+// The maintenance checklist, from the main menu: what gets forgotten in the workshop. Ticked off on a maintenance day, then
+// unticked in one go for the next one. No dates to keep to and no reminders.
+//
+//   state.tasks  id, text, done 1 = ticked, last = when it was ticked last, in ms, was = the time before that, for a tick by mistake
+//   state.task   the one being typed in
+//
+// Ids are the same on every device for the ready-made ones and random for his own, so that lists can be brought together later.
+
+const STARTER_TASKS = {
+  compressor: 'Bleed the compressor',
+  blades: 'Change the saw blades',
+  extractor: 'Empty the dust extractor',
+  filters: 'Clean the extractor filters',
+  chisels: 'Sharpen chisels and plane blades',
+  tables: 'Clean and wax the machine tables',
+  safety: 'Check first aid kit and fire extinguisher',
+};
+const starterTasks = () => Object.entries(STARTER_TASKS).map(([id, text]) => ({ id, text, done: 0, last: 0, was: 0 }));
+const doneTasks = () => state.tasks.filter((x) => x.done).length;
+const tasksText = () => `${doneTasks()} of ${state.tasks.length} done`;
+const lastDoneText = (ms) => {
+  const day = (d) => new Date(d).toDateString(),
+    now = new Date();
+  if (day(ms) === day(now)) return 'Done today';
+  return `Last done ${new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+};
+// from a backup file; older ones have no checklist, then the one on the phone stays
+const readTasks = (list) => {
+  if (!Array.isArray(list)) return {};
+  const time = (x) => Math.min(toNumber(x), 8e15),
+    seen = new Set();
+  return {
+    tasks: list
+      .map((x) => ({
+        id: String(x?.id),
+        text: String(x?.text || '')
+          .trim()
+          .slice(0, 100),
+        done: x?.done ? 1 : 0,
+        last: time(x?.last),
+        was: time(x?.was),
+      }))
+      .filter((x) => x.text && /^[a-z0-9]{1,30}$/.test(x.id) && !seen.has(x.id) && seen.add(x.id)),
+  };
+};
+
+let removingTasks = 0; // the list shows Remove instead of the ticks
+const taskRow = (x) => {
+  const text = `<span><b class="name">${esc(x.text)}</b>${x.last ? `<small>${lastDoneText(x.last)}</small>` : ''}</span>`;
+  return removingTasks
+    ? `<li><div class="piece plain">${text}${actionButton('droptask', x.id, 'Remove', 'quiet')}</div></li>`
+    : `<li><button class="piece plain task" id="task-${x.id}" data-a="ticktask" data-v="${x.id}" role="checkbox" aria-checked="${!!x.done}"><i class="tickbox">${x.done ? icon('tick') : ''}</i>${text}</button></li>`;
+};
+
+Object.assign(screens, {
+  tasks() {
+    if (shownScreen !== 'tasks' || !state.tasks.length) removingTasks = 0;
+    return {
+      h: `<h1>Maintenance checklist</h1>${oneByOneField('task.text', 'addtask')}${
+        state.tasks.length
+          ? `<section class="field others"><div class="grouphead"><h2>${tasksText()}</h2>${actionButton('edittasks', '', removingTasks ? 'Done' : 'Remove items', 'link')}</div><ul class="rows">${state.tasks.map(taskRow).join('')}</ul></section>`
+          : ''
+      }`,
+      b:
+        doneTasks() && !removingTasks ? '<button class="quiet" id="next" data-a="unticktasks">Untick all</button>' : '',
+    };
+  },
+});
+Object.assign(actions, {
+  ticktask(d) {
+    const x = state.tasks.find((x) => x.id === d.v);
+    dropUndo();
+    if (x.done) Object.assign(x, { done: 0, last: x.was });
+    else Object.assign(x, { done: 1, was: x.last, last: Date.now() });
+    render();
+  },
+  unticktasks() {
+    rememberUndo('All unticked.');
+    for (const x of state.tasks) x.done = 0;
+    render();
+    $('view').scrollTop = 0;
+  },
+  addtask() {
+    const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    addOneByOne('task', state.tasks, (text) => state.tasks.unshift({ id, text, done: 0, last: 0, was: 0 }));
+  },
+  edittasks() {
+    removingTasks = !removingTasks;
+    render();
+  },
+  droptask(d) {
+    const x = state.tasks.find((x) => x.id === d.v);
+    rememberUndo(`Removed: ${x.text}.`);
+    state.tasks = state.tasks.filter((y) => y !== x);
     render();
   },
 });
@@ -12045,6 +12188,7 @@ async function readBackup(file) {
         .map(([k, n]) => [k, Math.min(MOST_NUMBER, Math.floor(toNumber(n)))]),
     );
     d.extras = readExtras(o.extras);
+    Object.assign(d, readTasks(o.tasks));
     d.supplies = readSupplies(o.supplies, pics, d.locs);
     Object.assign(d, readReceipts(o.receipts, o.files));
     if (!d.locs.length) throw 0;
@@ -13083,6 +13227,8 @@ const start = async (d) => {
   state.extras ??= [];
   state.given ??= {};
   state.extra ??= { text: '' };
+  state.tasks ??= starterTasks();
+  state.task ??= { text: '' };
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.noNumbers; // and piece numbers could be switched off
   delete state.load; // earlier versions kept a backup in here that was never loaded
@@ -13169,7 +13315,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-e571c0dc') {
+    if (all.length && all.at(-1) !== 'sheet-stock-e1f26f7d') {
       due = true;
       swap();
     }
