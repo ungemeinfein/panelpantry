@@ -54,13 +54,15 @@ const screens = {
     };
   },
   results() {
-    const f = state.find;
+    const f = state.find,
+      found = resultsHtml();
     return {
       h:
         (f.heard && !f.got ? `<p class="heard">“${esc(f.say.trim())}”</p>` : '') +
         searchPills(4) +
         (f.heard && !f.got ? f.open.map((x) => `<p class="hint">${esc(x)}.</p>`).join('') : '') +
-        resultsHtml(),
+        planSwitchFor(found) +
+        found,
       b:
         missingInSearch() || nothingFits()
           ? `${workProject() ? actionButton('tolist', 'ask', 'Change project', 'link') : ''}<button class="main" id="next" data-a="tolist"><span>Put it on ${workProject() ? `the shopping list<small>${esc(workProject().name)}</small>` : 'a shopping list'}</span></button>`
@@ -71,10 +73,11 @@ const screens = {
     const p = pieceById(state.id),
       n = neededSize(),
       c = state.cut,
-      cut = c && n[1]; // from Find with a size: reserving that cut is what he came for, so there it is a bright button
+      cut = c && n[1], // from Find with a size: reserving that cut is what he came for, so there it is a bright button
+      drawing = drawingHtml(p, c ? n : 0, c, 1);
     return {
       h: `${summaryHtml(p, cut)}
-${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}
+${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}${planSwitchFor(drawing)}
 ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(p)}`,
       b: cut
         ? `${reservable(p, c).can ? `<button id="reserve" data-a="reserve" class="main">${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`

@@ -27,6 +27,7 @@
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
+//   flat 1   drawings with cuts show as a flat cutting plan, not in 3D, see plan.js
 //   ref      the thing that shows the scale on small drawings, a key of REFERENCES in reference.js; also set there
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   sync     while signed in: what this device and the server agreed on, see sync.js; kept = photos of shared pieces while signed out

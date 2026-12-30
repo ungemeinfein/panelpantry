@@ -5,6 +5,20 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.72',
+    '30 Dec 2026, 17:39',
+    [
+      'New switch wherever something is to be cut from a bigger sheet: “3D view” or “Cutting plan”. It is in the results of Find, on the page of a piece, in “Check my stock” and under “Reserved cuts” of a project. The phone remembers which one you picked, and it counts for all of these places.',
+      'The cutting plan is a flat drawing to scale, seen from above. Every cut has its length and width along its sides, the whole sheet is measured outside.',
+      'Next to the sheet it also says what stays free beside the cuts, with the saw cut already taken off.',
+      'The grain is shown with thin lines through the sheet and the cuts, and an arrow above. MDF and chipboard have none.',
+      'What is reserved is grey with a dashed edge there too, with its label and size. A tap on it on the page of a piece opens the same options as in 3D.',
+      'Tap the plan on the page of a piece for full screen. On an upright phone it is turned, so it gets as big as possible: read it with the phone on its side.',
+      'Where cuts are too small for their numbers, only the outlines are drawn. The size is then written above or below the drawing, or shows in full screen.',
+      'Pieces with nothing to cut or reserve, and the small pictures in lists, stay in 3D only.',
+    ],
+  ],
+  [
     '0.71.1',
     '30 Dec 2026, 17:16',
     [

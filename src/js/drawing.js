@@ -188,7 +188,7 @@ const scrollTip = (cv) =>
   cv.closest('#view') && !reducedMotion() ? 0.34 * Math.min(1, Math.max(0, $('view').scrollTop) / 320) : 0;
 const floatDrawing = () => {
   const c = document.querySelector('#view canvas.box[data-big]');
-  if (!c || reducedMotion()) return;
+  if (!c || c.dataset.plan === 'flat' || reducedMotion()) return;
   const y = $('view').scrollTop; // below 0 while an iPhone bounces
   c.style.translate = `0 ${-0.22 * Math.max(0, y)}px`;
   c.style.scale = 1 + Math.max(0, -y) / 900;
@@ -204,6 +204,18 @@ $('view').addEventListener(
   { passive: true },
 );
 const PLAIN_SCALE = 2.5;
+// What is marked on a drawing, each as [x, y, length, width, label, key]: held = reserved, cuts = to be cut, all of size n unless they
+// are mixed, the different parts of a project, see projects.js
+const markedOn = ({ dataset: d }, p) => {
+  const n = d.need ? d.need.split(',').map(Number) : [0, 0],
+    mixed = d.cuts && JSON.parse(d.cuts);
+  return {
+    held: d.held ? JSON.parse(d.held) : [],
+    cuts: mixed || (d.at ? JSON.parse(d.at) : cutPlaces(cutLayout(p, n), +d.n || 0)),
+    n,
+    mixed,
+  };
+};
 function paintBox(cv) {
   if (cv.dataset.corner) return paintCorner(cv);
   const live = cv.dataset.live,
@@ -217,6 +229,7 @@ function paintBox(cv) {
         }
       : pieceById(+cv.dataset.p) || (state.used?.id === +cv.dataset.p && state.used); // just used: it is not in the stock any more
   if (!p || !cv.clientWidth) return;
+  if (cv.dataset.plan === 'flat') return paintPlan(cv, p); // seen from above, see plan.js
   const w = cv.clientWidth,
     h = cv.clientHeight,
     plain = cv.dataset.plain, // for a picture to share: sharp on any screen, without the size reference
@@ -232,7 +245,7 @@ function paintBox(cv) {
   g.scale(d, d);
   const L = live ? p.l : longSide(p),
     W = live ? p.w : shortSide(p),
-    held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [],
+    { held, cuts: P, n, mixed } = markedOn(cv, p),
     thing = mini && !plain && referenceSpot(L, W, held), // see reference.js
     D = Math.max(L, W, thing ? thing.halfL * 2 : 0) * 3.2,
     pad = mini ? [3, 3, 3, 3] : [34, 8, 66, cv.dataset.big || live ? 40 : 24]; // left, top, right, bottom: room for the sizes
@@ -404,9 +417,6 @@ function paintBox(cv) {
     red = css.getPropertyValue('--cut'),
     ink = css.getPropertyValue('--ink'),
     bg = css.getPropertyValue('--card');
-  const n = cv.dataset.need ? cv.dataset.need.split(',').map(Number) : [0, 0],
-    mixed = cv.dataset.cuts && JSON.parse(cv.dataset.cuts), // different parts of a project, see projects.js
-    P = mixed || (cv.dataset.at ? JSON.parse(cv.dataset.at) : cutPlaces(cutLayout(p, n), +cv.dataset.n || 0));
   // what is reserved: greyed out and hatched, with a dashed edge, as it is only an example of where
   if (big) cv.areas = [];
   for (const [x, y, l, b, , key] of held) {
@@ -731,7 +741,7 @@ function paintDrawings(fresh) {
   }
   if (!b) return;
   floatDrawing();
-  if (!fresh) return paintBox(b);
+  if (!fresh || b.dataset.plan === 'flat') return paintBox(b);
   // one turn in one direction; it stays on one side, so no measurement jumps
   easeIn(b, 1500, (e) => {
     yaw = YAW + 0.85 * e;
@@ -741,7 +751,7 @@ function paintDrawings(fresh) {
 }
 document.addEventListener('pointerdown', (e) => {
   const c = e.target;
-  if (!c.matches?.('canvas.box[data-big]')) return;
+  if (!c.matches?.('canvas.box[data-big]:not([data-plan="flat"])')) return;
   const me = (c.held = (c.held || 0) + 1);
   let x = e.clientX,
     y = e.clientY,
@@ -811,10 +821,19 @@ const drawnAreas = (p, n, count) => {
 const areaData = ({ held, at }) =>
   (held?.length ? ` data-held="${esc(JSON.stringify(held))}"` : '') +
   (at ? ` data-at="${esc(JSON.stringify(at))}"` : '');
-const drawingHtml = (p, n, count, big) =>
-  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}"${areaData(drawnAreas(p, n, count))} data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
+// Class, shape and mark of a drawing that shows cuts or reserved areas: there he can switch to the cutting plan, see plan.js.
+// A piece that is reserved as a whole has nothing to measure
+const drawingLook = (p, marked, big) => {
+  const flat = marked && state.flat;
+  return `class="box${big ? ' big' : ''}${flat ? ' flat' : ''}"${marked ? ` data-plan="${flat ? 'flat' : '3d'}"` : ''}${flat ? ` style="${planShape(p)}"` : stackStyle(p, big)}`;
+};
+const drawingHtml = (p, n, count, big) => {
+  const areas = drawnAreas(p, n, count),
+    marked = (count && n?.[1]) || (areas.held.length && !areas.held.whole);
+  return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
+};
 const cutsDrawing = (p, cuts, held) =>
-  `<canvas class="box" data-p="${p.id}"${areaData({ held })} data-cuts="${esc(JSON.stringify(cuts))}"${stackStyle(p)} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
+  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held })} data-cuts="${esc(JSON.stringify(cuts))}" role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');

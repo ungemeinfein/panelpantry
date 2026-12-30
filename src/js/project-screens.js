@@ -258,7 +258,7 @@ ${
           '',
         )}</div>${pic ? `<button class="projectpic" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
-          ? `<section class="field"><h2>Reserved cuts</h2>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>Mark several as cut</span>`, 'withicon entry') : ''}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : x.cuts.length > 1 ? `I cut these ${x.cuts.length}` : 'I cut this', 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, 'Only some of them', 'link') : '') + release(x))).join('')}</ul></section>`
+          ? `<section class="field"><h2>Reserved cuts</h2>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>Mark several as cut</span>`, 'withicon entry') : ''}${planSwitch()}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : x.cuts.length > 1 ? `I cut these ${x.cuts.length}` : 'I cut this', 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, 'Only some of them', 'link') : '') + release(x))).join('')}</ul></section>`
           : ''
       }${
         held.length
@@ -350,7 +350,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           : ''
       }${
         have
-          ? `<ul class="list">${groupSheets(sheets)
+          ? `${planSwitch()}<ul class="list">${groupSheets(sheets)
               .map((s) => sheetCard(pr, s, actionButton('skippiece', s.p.id, 'Leave this one out', 'link')))
               .join('')}</ul>`
           : ''

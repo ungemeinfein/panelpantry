@@ -1708,6 +1708,17 @@ canvas.big {
   touch-action: none; /* a finger on the drawing turns and tips it, and never scrolls */
   cursor: grab;
 }
+/* the cutting plan: as high as the sheet needs, and nothing to turn, so a finger scrolls the page */
+canvas.flat {
+  height: auto;
+  aspect-ratio: var(--shape);
+  touch-action: auto;
+  cursor: pointer;
+}
+.planswitch .seg button {
+  min-height: 52px;
+  font-size: 17px;
+}
 canvas.live {
   height: clamp(112px, 20vh, 180px);
   margin-block: -8px;
@@ -2022,10 +2033,15 @@ button.stage,
   position: relative;
   z-index: 1;
 }
-.summary + * .dots {
+/* a cutting plan has sizes all around it, so nothing may cover it */
+.summary + *:has(canvas.flat) {
+  --under: 20px;
+  margin: 0;
+}
+.summary + *:not(:has(canvas.flat)) .dots {
   margin-top: -20px;
 }
-.summary + * .stage .cutkey {
+.summary + *:not(:has(canvas.flat)) .stage .cutkey {
   margin-top: -30px;
 }
 .summary + .stage:has(.cutkey) {
@@ -2552,6 +2568,7 @@ li:has(> .more) {
   flex: 1;
   min-height: 0;
   height: auto;
+  aspect-ratio: auto;
   touch-action: none;
 }
 .reel {

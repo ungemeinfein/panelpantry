@@ -227,6 +227,51 @@ test('of several alike it asks how many were used, and never takes more than the
     assert.equal((await stored(page)).v, 'stock', 'it has no page any more');
   }));
 
+test('the cutting plan: one switch for every drawing with cuts, remembered, and grey areas can be tapped', () =>
+  phone(async (page) => {
+    const flat = page.locator('#view canvas[data-plan=flat]'),
+      solid = page.locator('#view canvas[data-plan="3d"]');
+    await page.tap('#b-start-stock');
+    await page.locator('#view .piece').first().tap();
+    assert.equal(await page.locator('.planswitch').count(), 0, 'nothing to cut, nothing to switch');
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#b-start-find');
+    await page.tap('#b-skip-');
+    await page.tap('#b-skip-');
+    await answer(page, ['600', '400', '1']);
+    const cards = await solid.count();
+    assert.ok(cards > 1);
+    await page.tap('#flat-1');
+    assert.deepEqual([await flat.count(), await solid.count()], [cards, 0]);
+    await page.locator('#view [data-a=open]').first().tap();
+    assert.equal(await flat.count(), 1);
+    // the plan lies fully below the card with the facts
+    const [facts, plan] = await Promise.all([page.locator('.summary'), flat].map((x) => x.boundingBox()));
+    assert.ok(plan.y >= facts.y + facts.height, 'no size is covered');
+    await page.locator('#view .stage').tap();
+    assert.equal(await page.locator('#full canvas[data-plan=flat]').count(), 1);
+    await page.tap('#shut');
+    // reserved: a tap on the lower left corner of the sheet, where the area lies
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('sheet-stock')),
+        p = s.stock.find((x) => x.t === 18 && x.l === 2500),
+        part = { id: 1, name: 'Shelf', m: p.m, t: 18, l: 800, w: 600, q: 1, cut: 0, got: 0, buy: 0 };
+      s.projects = [{ id: 1, name: 'Bed', let: 'BE', client: '', date: '2026-12-30', due: '', pic: '', on: 1, done: 0, parts: [part], plan: [{ p: p.id, cuts: [[0, 0, 800, 600, 1, 1]] }], used: [], skip: [] }]; // prettier-ignore
+      Object.assign(s, { v: 'piece', hist: ['home', 'stock'], id: p.id, cut: 0 });
+      addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+    });
+    await page.reload();
+    await page.waitForSelector('#view canvas[data-plan=flat]'); // still the plan
+    const { height } = await flat.boundingBox();
+    await flat.tap({ position: { x: 70, y: height - 70 } });
+    assert.match(await page.locator('#sheet').innerText(), /800 × 600/);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
+    await page.tap('#flat-0');
+    assert.deepEqual([await flat.count(), await solid.count()], [0, 1]);
+  }));
+
 test('a finger on the drawing turns it, beside it the page scrolls', () =>
   phone(
     async (page, context) => {
