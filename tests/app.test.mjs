@@ -2525,7 +2525,8 @@ test('a banana for scale lies on the drawings in lists, bigger on a small piece,
       page.locator(selector).evaluate((c) => {
         const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
         let n = 0;
-        for (let i = 0; i < data.length; i += 4) if (data[i] > 235 && data[i + 1] > 180 && data[i + 2] < 70 && data[i + 3] > 200) n++;
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i] > 235 && data[i + 1] > 180 && data[i + 2] < 70 && data[i + 3] > 200) n++;
         return n;
       });
     await page.tap('#b-start-stock');
