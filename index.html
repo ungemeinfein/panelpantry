@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-J2lgWiKCunh3FsJtMIlcyF5mMbD14cdFtExkbJq9UQU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-na9UdiSQMPK5XBYh490kOLiZ89JQjYbxXG0uDFmCop8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3619,7 +3619,13 @@ const boot = () => start();
 
 // The database for syncing, see sync.js. The key only says which project is meant and is no secret: what protects the data is
 // firestore.rules on the server. null = no syncing, the menu then says "Soon". The page may only talk to addresses named in this file.
-const SYNC = null;
+const SYNC = {
+  project: 'panelpantry-cd35c',
+  key: 'AIzaSyAxeBjUVskkSDzJgxgzTqb1G5nAZT4YjpI',
+  signIn: 'https://identitytoolkit.googleapis.com/v1',
+  token: 'https://securetoken.googleapis.com/v1',
+  data: 'https://firestore.googleapis.com/v1',
+};
 
 /* ==== helpers.js ==== */
 // Small tools without any knowledge of the app.
@@ -7872,6 +7878,16 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.52',
+    '30 Dec 2026, 13:25',
+    [
+      'New: “Sync between devices” in the main menu. Sign in with email and password on two devices, and both show the same stock, hardware, paint, projects and shopping list. Changes arrive within about ten seconds while the app is open.',
+      'It works without a connection too and catches up later. When two people change the same piece, both changes count.',
+      'Photos, receipts, the maintenance checklist and the app settings stay on each device.',
+      'Without signing in everything stays as it was, and nothing leaves the phone.',
+    ],
+  ],
   [
     '0.51.2',
     '30 Dec 2026, 13:02',
@@ -12957,7 +12973,16 @@ const supplyLook = (s) =>
     ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
     ...(s.base ? [s.base] : []),
   ]);
-const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
+// pictures aren't synced: on another device a sample has none, but its mark still names the one it was made with
+const isSampleSupply = (s) => {
+  if (!s.s || s.s === supplyLook(s)) return !!s.s;
+  if (s.pics?.length) return false;
+  try {
+    return s.s === supplyLook({ ...s, pics: [JSON.parse(s.s)[5]].filter(Boolean) });
+  } catch {
+    return false; // not from this app
+  }
+};
 // A sample that is there already keeps its counts and only gets what it lacks: samples had no pictures, types or places up to 0.47
 function addSampleSupplies() {
   for (const { pic, place, ...x } of sampleSupplies()) {
@@ -16316,7 +16341,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-74fa62db') {
+    if (all.length && all.at(-1) !== 'sheet-stock-abae4db2') {
       due = true;
       swap();
     }

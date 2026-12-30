@@ -144,6 +144,15 @@ test('all the samples: both devices agree and leave it at that', async () => {
     const before = await itemsOf(ws);
     await rounds(a, b);
     assert.deepEqual(await itemsOf(ws), before);
+    // the second device knows them as samples, although their pictures stayed behind
+    await b.page.tap('#back');
+    await b.page.tap('#opts');
+    await b.page.tap('#o-nosamples');
+    await rounds(b, a);
+    for (const d of [a, b]) {
+      const s = await stored(d.page);
+      assert.deepEqual([s.stock.length, s.projects.length, s.supplies.length], [0, 0, 0]);
+    }
   }, 'samples');
 });
 

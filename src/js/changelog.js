@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.52',
+    '30 Dec 2026, 13:25',
+    [
+      'New: “Sync between devices” in the main menu. Sign in with email and password on two devices, and both show the same stock, hardware, paint, projects and shopping list. Changes arrive within about ten seconds while the app is open.',
+      'It works without a connection too and catches up later. When two people change the same piece, both changes count.',
+      'Photos, receipts, the maintenance checklist and the app settings stay on each device.',
+      'Without signing in everything stays as it was, and nothing leaves the phone.',
+    ],
+  ],
+  [
     '0.51.2',
     '30 Dec 2026, 13:02',
     [

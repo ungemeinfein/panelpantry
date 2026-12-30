@@ -28,4 +28,10 @@ const boot = () => start();
 
 // The database for syncing, see sync.js. The key only says which project is meant and is no secret: what protects the data is
 // firestore.rules on the server. null = no syncing, the menu then says "Soon". The page may only talk to addresses named in this file.
-const SYNC = null;
+const SYNC = {
+  project: 'panelpantry-cd35c',
+  key: 'AIzaSyAxeBjUVskkSDzJgxgzTqb1G5nAZT4YjpI',
+  signIn: 'https://identitytoolkit.googleapis.com/v1',
+  token: 'https://securetoken.googleapis.com/v1',
+  data: 'https://firestore.googleapis.com/v1',
+};
