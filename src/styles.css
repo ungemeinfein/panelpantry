@@ -2356,6 +2356,23 @@ button.stage {
 #sheet > div {
   padding: 10px 0 max(12px, env(safe-area-inset-bottom));
 }
+/* a menu taller than the screen scrolls; the fade says that there is more */
+#sheet[open]:not([data-kind]),
+#sheet:not([data-kind]) > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#sheet:not([data-kind]) ul {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#sheet:not([data-kind]) ul.fading {
+  mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
+}
 #sheet > div::before {
   content: '';
   display: block;

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wpRhvoHJ2opEN9stDVmmDtqm2flXJZAR3FF5CmpWhjQ=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-N93BGvdAqeJ0EKOU2X1dKKsMYvsyv9wwkJag2CHVR18=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2372,6 +2372,23 @@ button.stage {
 }
 #sheet > div {
   padding: 10px 0 max(12px, env(safe-area-inset-bottom));
+}
+/* a menu taller than the screen scrolls; the fade says that there is more */
+#sheet[open]:not([data-kind]),
+#sheet:not([data-kind]) > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#sheet:not([data-kind]) ul {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#sheet:not([data-kind]) ul.fading {
+  mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
 }
 #sheet > div::before {
   content: '';
@@ -9736,6 +9753,14 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.77.1',
+    '30 Dec 2026, 21:01',
+    [
+      'Repaired: “Sync between devices” was cut off at the bottom of the main menu. The menu scrolls now when it is taller than the screen, and fades out where there is more.',
+      '“Sync between devices” stands above “Stocktake” now, as that one is still to come. Pulling the menu down still closes it.',
+    ],
+  ],
+  [
     '0.77',
     '30 Dec 2026, 19:22',
     [
@@ -13752,7 +13777,7 @@ const actions = {
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
     openSheet(
       'Menu',
-      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${it('statistics', 'chart', 'Statistics')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su || sd ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su), (n || sp || su) && 'made-up statistics', sd && (sd === 1 ? '1 maintenance date' : `${sd} maintenance dates`)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${SYNC ? it('sync', 'sync', 'Sync between devices', state.sync ? esc(state.sync.stop ? 'Signed out' : state.sync.name) : '') : soon('sync', 'Sync between devices')}</ul>`,
+      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${it('statistics', 'chart', 'Statistics')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su || sd ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su), (n || sp || su) && 'made-up statistics', sd && (sd === 1 ? '1 maintenance date' : `${sd} maintenance dates`)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${SYNC ? it('sync', 'sync', 'Sync between devices', state.sync ? esc(state.sync.stop ? 'Signed out' : state.sync.name) : '') : soon('sync', 'Sync between devices')}${soon('check', 'Stocktake')}</ul>`,
     );
   },
   shutsheet() {
@@ -17680,8 +17705,16 @@ function openSheet(name, html, how) {
   const f = $('phone').getBoundingClientRect();
   sheet.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
   sheet.showModal();
+  showMore();
   historyForOverlay();
 }
+const sheetList = () => sheet.querySelector('ul');
+function showMore() {
+  const ul = sheetList();
+  ul?.classList.toggle('fading', ul.scrollHeight - ul.clientHeight - ul.scrollTop > 4);
+}
+sheet.addEventListener('scroll', showMore, true);
+addEventListener('resize', showMore);
 // Something in it was picked: the step that opening it added to the phone's history is used up by the next screen, or taken back by syncHistory()
 const leaveOverlayStep = () => {
   if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
@@ -17708,9 +17741,22 @@ sheet.addEventListener('click', (e) => {
     moved = 0;
   sheet.addEventListener('pointerdown', (e) => {
     if (e.target === sheet || (sheet.dataset.kind && !sheet.dataset.low) || e.target.closest('.choices')) return;
+    if (e.target.closest('ul')?.scrollTop > 0) return; // that is scrolling back up
     y0 = e.clientY;
     dy = 0;
   });
+  // at the top of a list that scrolls, a pull down is for the sheet, or the browser would take the finger away
+  let from = null;
+  sheet.addEventListener('touchstart', (e) => {
+    from = e.touches.length === 1 && y0 !== null ? e.touches[0].clientY : null;
+  });
+  sheet.addEventListener(
+    'touchmove',
+    (e) => {
+      if (from !== null && e.cancelable && e.touches[0].clientY > from) e.preventDefault();
+    },
+    { passive: false },
+  );
   sheet.addEventListener('pointermove', (e) => {
     if (y0 === null) return;
     dy = Math.max(0, e.clientY - y0);
@@ -21364,7 +21410,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-4efb1dd0') {
+    if (all.length && all.at(-1) !== 'sheet-stock-0cafd959') {
       due = true;
       swap();
     }

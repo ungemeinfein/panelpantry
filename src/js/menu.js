@@ -14,8 +14,16 @@ function openSheet(name, html, how) {
   const f = $('phone').getBoundingClientRect();
   sheet.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
   sheet.showModal();
+  showMore();
   historyForOverlay();
 }
+const sheetList = () => sheet.querySelector('ul');
+function showMore() {
+  const ul = sheetList();
+  ul?.classList.toggle('fading', ul.scrollHeight - ul.clientHeight - ul.scrollTop > 4);
+}
+sheet.addEventListener('scroll', showMore, true);
+addEventListener('resize', showMore);
 // Something in it was picked: the step that opening it added to the phone's history is used up by the next screen, or taken back by syncHistory()
 const leaveOverlayStep = () => {
   if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
@@ -42,9 +50,22 @@ sheet.addEventListener('click', (e) => {
     moved = 0;
   sheet.addEventListener('pointerdown', (e) => {
     if (e.target === sheet || (sheet.dataset.kind && !sheet.dataset.low) || e.target.closest('.choices')) return;
+    if (e.target.closest('ul')?.scrollTop > 0) return; // that is scrolling back up
     y0 = e.clientY;
     dy = 0;
   });
+  // at the top of a list that scrolls, a pull down is for the sheet, or the browser would take the finger away
+  let from = null;
+  sheet.addEventListener('touchstart', (e) => {
+    from = e.touches.length === 1 && y0 !== null ? e.touches[0].clientY : null;
+  });
+  sheet.addEventListener(
+    'touchmove',
+    (e) => {
+      if (from !== null && e.cancelable && e.touches[0].clientY > from) e.preventDefault();
+    },
+    { passive: false },
+  );
   sheet.addEventListener('pointermove', (e) => {
     if (y0 === null) return;
     dy = Math.max(0, e.clientY - y0);

@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.77.1',
+    '30 Dec 2026, 21:01',
+    [
+      'Repaired: “Sync between devices” was cut off at the bottom of the main menu. The menu scrolls now when it is taller than the screen, and fades out where there is more.',
+      '“Sync between devices” stands above “Stocktake” now, as that one is still to come. Pulling the menu down still closes it.',
+    ],
+  ],
+  [
     '0.77',
     '30 Dec 2026, 19:22',
     [

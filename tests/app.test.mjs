@@ -4501,3 +4501,53 @@ test('what is used is noted for the day, and Undo takes it back', () =>
     await page.tap('#undoit');
     assert.deepEqual(await day(), [{}]);
   }));
+
+test('a main menu taller than the screen scrolls to its last entry, and still closes when it is pulled down', async () => {
+  for (const viewport of [
+    { width: 360, height: 740 },
+    { width: 320, height: 568 },
+    { width: 412, height: 915 },
+  ])
+    // prettier-ignore
+    await phone(
+      async (page, context) => {
+        const cdp = await context.newCDPSession(page),
+          drag = async (from, to) => {
+            const send = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 150, y }] }); // prettier-ignore
+            await send('touchStart', from);
+            for (let i = 1; i <= 8; i++) await send('touchMove', from + ((to - from) * i) / 8);
+            await send('touchEnd');
+          },
+          top = () => page.evaluate(() => document.querySelector('#sheet ul')?.scrollTop),
+          h = viewport.height;
+        await page.tap('#opts');
+        await page.waitForTimeout(300);
+        const tall = await page.evaluate(() => {
+          const ul = document.querySelector('#sheet ul');
+          return ul.scrollHeight > ul.clientHeight + 4;
+        });
+        assert.ok(tall || h > 800);
+        assert.ok(await page.evaluate(() => document.querySelector('#sheet').offsetHeight > innerHeight * 0.7), 'it opens in full'); // prettier-ignore
+        for (let i = 0; tall && i < 4; i++) await drag(h - 100, h - 420);
+        await page.waitForTimeout(300);
+        if (tall) assert.ok((await top()) > 0);
+        assert.ok(
+          await page.evaluate(() => {
+            const b = document.querySelector('#sheet li:last-child').getBoundingClientRect();
+            return b.bottom <= innerHeight && document.elementFromPoint(b.x + 60, b.y + b.height / 2).closest('#sheet li:last-child');
+          }),
+          'the last entry can be seen',
+        );
+        for (let i = 0; tall && i < 4; i++) await drag(h - 420, h - 100);
+        await page.waitForTimeout(300);
+        assert.equal(await top(), 0);
+        assert.ok(await page.locator('#sheet[open]').count(), 'scrolling back up leaves it open');
+        await drag(h - 300, h - 60);
+        await page.waitForSelector('#sheet[open]', { state: 'detached' });
+        await page.tap('#opts');
+        await page.tap('#o-sync');
+        await page.waitForSelector('#signin');
+      },
+      { viewport },
+    );
+});
