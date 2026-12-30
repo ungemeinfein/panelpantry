@@ -402,18 +402,17 @@ Object.assign(actions, {
     }
     render();
   },
-  async copylist() {
+  // the phone offers where to send it, or to copy it. A browser that can't share copies it right away
+  async sharelist() {
     const text = listText();
+    try {
+      if (navigator.share) return await navigator.share({ text });
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
     if (!(await copyText(text))) return showError('Copying did not work here.');
     copiedText = text;
     render();
-  },
-  async sharelist() {
-    try {
-      await navigator.share({ text: listText() });
-    } catch (e) {
-      if (e.name !== 'AbortError') actions.copylist();
-    }
   },
   // from Find: what the stock doesn't cover
   tolist(d) {

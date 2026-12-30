@@ -77,9 +77,13 @@ const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boole
 // what is on the list of all projects: wood and supplies
 const toBuyCount = () =>
   sum(everyList(), (pr) => projectStatus(pr).buy) + lowSupplies().length + state.extras.filter((x) => !x.at).length;
-// the list as it is on show, to copy or send; supplies belong to no project
+// the list as it is on show, to share. Supplies and other items belong to no project; those come last, so they are easy to take out
+// before it goes to the supplier
 const listText = () =>
-  [shoppingText(shoppingList(shoppingScope()), !!state.shopFull), state.shop ? '' : suppliesToBuy(lowSupplies())]
+  [
+    shoppingText(shoppingList(shoppingScope()), !!state.shopFull),
+    ...(state.shop ? [] : [suppliesToBuy(lowSupplies()), extrasToBuy()]),
+  ]
     .filter(Boolean)
     .join('\n\n');
 const shopButton = (id, n) => {
@@ -136,7 +140,7 @@ const projectField = (k, label, value, go) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="60" enterkeyhint="next" id="n-np.${k}" data-in="np.${k}" data-go="${go}" value="${esc(value)}"></label>`;
 // so many finished projects are shown under the others, older ones have a page of their own
 const DONE_SHOWN = 5;
-let copiedText = '';
+let copiedText = ''; // the shopping list as it was last copied, where nothing can be shared
 // how many pieces of a search can't come from stock; 0 as long as the answers don't say exactly what to buy
 const missingInSearch = () => {
   const f = state.find,
@@ -439,10 +443,8 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           ? `<div class="forproject"><h2 class="part">${projectHtml(pr)}</h2>${priced && costs.sum !== undefined ? `<p class="soft">${aboutPrice(costs.sum).replace('a', 'A')}</p>` : ''}</div>`
           : '',
       seg = (label, id, a, now, choices) =>
-        `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`;
-    const share = touchScreen.matches && navigator.share,
-      apart = !state.shop && state.extras.some((x) => !x.at), // those are not in the text
-      copy = copiedText && copiedText === listText() ? 'Copied' : apart ? 'Copy for supplier' : 'Copy list';
+        `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`,
+      text = listText();
     return {
       h: `${
         state.shop
@@ -482,14 +484,8 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           : ''
       }${state.shop ? `<div class="links">${actionButton('shop', 0, 'See the whole list', 'link')}</div>` : ''}`,
       b:
-        !groups.length && !lowSupplies().length
-          ? ''
-          : share
-            ? actionButton('copylist', '', copy, 'link') +
-              '<button class="main" id="next" data-a="sharelist">' +
-              (apart ? 'Send to supplier' : 'Send list') +
-              '</button>'
-            : `<button class="main" id="next" data-a="copylist">${copy}</button>`,
+        text &&
+        `<button class="main" id="next" data-a="sharelist">${text === copiedText ? 'Copied' : 'Share shopping list'}</button>`,
     };
   },
   // from Find, when something is missing: which project is it for?

@@ -1097,6 +1097,17 @@ test('the shopping list: got it, put back, copied as text', () =>
     await page.tap('#next');
     await page.tap('#next');
     await page.locator('[data-a=shop]').tap();
+    // the phone's own sharing; closing it again copies nothing
+    await page.evaluate(() => {
+      navigator.share = async (x) => {
+        window.shared = x;
+        throw new DOMException('closed', 'AbortError');
+      };
+    });
+    assert.equal(await page.locator('#bar button').count(), 1);
+    await page.tap('#next');
+    assert.deepEqual(await page.evaluate(() => window.shared), { text: 'MDF, 19 mm\n3x  2790 × 2065 mm' });
+    assert.equal(await page.locator('#next').innerText(), 'Share shopping list');
     await page.evaluate(() => (navigator.share = undefined));
     await page.tap('#as-1');
     await page.evaluate(() => (navigator.clipboard.writeText = async (t) => (window.copied = t)));
@@ -1648,7 +1659,7 @@ test('the shopping list opens from the home screen, with everything or by projec
     assert.equal(await page.locator('[data-a=bought]').count(), 2);
   }));
 
-test('anything can go on the shopping list, and stays out of the text for the supplier', () =>
+test('anything can go on the shopping list, and comes last in the text to share', () =>
   phone(async (page) => {
     await newProject(page, 'Doors', [['2790', '2065', '3']]);
     await page.tap('#next');
@@ -1679,10 +1690,10 @@ test('anything can go on the shopping list, and stays out of the text for the su
     });
     await page.tap('#show-1');
     assert.equal((await names()).length, 2);
-    assert.equal(await page.locator('#next').innerText(), 'Copy for supplier');
+    assert.equal(await page.locator('#next').innerText(), 'Share shopping list');
     await page.tap('#next');
     await page.waitForSelector('#next:has-text("Copied")');
-    assert.doesNotMatch(await page.evaluate(() => window.copied), /coffee|sand/i);
+    assert.match(await page.evaluate(() => window.copied), /^MDF[^]*mm\n\nCoffee\nSandpaper, 120 <b>$/);
     const before = (await stored(page)).stock;
     const coffee = await nth(page, '#extra-2'),
       ticked = () => page.locator('.ticked').allInnerTexts();

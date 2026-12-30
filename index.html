@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4LKunH+kRRbdkum0yqGLNz6Jm9uYkurrOA2N866DkM8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aXHqvJgeqe+J8je/IE19h3/PCjUws1+gHCdg9RnC+PA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -7882,6 +7882,14 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.53.1',
+    '30 Dec 2026, 14:03',
+    [
+      'Shopping list: one button, “Share shopping list”, instead of two. The phone then offers where to send it, or to copy it. A browser that can’t share copies the list right away.',
+      'What is shared is the whole list now. Items typed in by hand come last, so they are easy to take out before it goes to a supplier. Ticked ones are left out.',
+    ],
+  ],
+  [
     '0.53',
     '30 Dec 2026, 13:49',
     [
@@ -10403,9 +10411,13 @@ const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boole
 // what is on the list of all projects: wood and supplies
 const toBuyCount = () =>
   sum(everyList(), (pr) => projectStatus(pr).buy) + lowSupplies().length + state.extras.filter((x) => !x.at).length;
-// the list as it is on show, to copy or send; supplies belong to no project
+// the list as it is on show, to share. Supplies and other items belong to no project; those come last, so they are easy to take out
+// before it goes to the supplier
 const listText = () =>
-  [shoppingText(shoppingList(shoppingScope()), !!state.shopFull), state.shop ? '' : suppliesToBuy(lowSupplies())]
+  [
+    shoppingText(shoppingList(shoppingScope()), !!state.shopFull),
+    ...(state.shop ? [] : [suppliesToBuy(lowSupplies()), extrasToBuy()]),
+  ]
     .filter(Boolean)
     .join('\n\n');
 const shopButton = (id, n) => {
@@ -10462,7 +10474,7 @@ const projectField = (k, label, value, go) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="60" enterkeyhint="next" id="n-np.${k}" data-in="np.${k}" data-go="${go}" value="${esc(value)}"></label>`;
 // so many finished projects are shown under the others, older ones have a page of their own
 const DONE_SHOWN = 5;
-let copiedText = '';
+let copiedText = ''; // the shopping list as it was last copied, where nothing can be shared
 // how many pieces of a search can't come from stock; 0 as long as the answers don't say exactly what to buy
 const missingInSearch = () => {
   const f = state.find,
@@ -10765,10 +10777,8 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           ? `<div class="forproject"><h2 class="part">${projectHtml(pr)}</h2>${priced && costs.sum !== undefined ? `<p class="soft">${aboutPrice(costs.sum).replace('a', 'A')}</p>` : ''}</div>`
           : '',
       seg = (label, id, a, now, choices) =>
-        `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`;
-    const share = touchScreen.matches && navigator.share,
-      apart = !state.shop && state.extras.some((x) => !x.at), // those are not in the text
-      copy = copiedText && copiedText === listText() ? 'Copied' : apart ? 'Copy for supplier' : 'Copy list';
+        `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`,
+      text = listText();
     return {
       h: `${
         state.shop
@@ -10808,14 +10818,8 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           : ''
       }${state.shop ? `<div class="links">${actionButton('shop', 0, 'See the whole list', 'link')}</div>` : ''}`,
       b:
-        !groups.length && !lowSupplies().length
-          ? ''
-          : share
-            ? actionButton('copylist', '', copy, 'link') +
-              '<button class="main" id="next" data-a="sharelist">' +
-              (apart ? 'Send to supplier' : 'Send list') +
-              '</button>'
-            : `<button class="main" id="next" data-a="copylist">${copy}</button>`,
+        text &&
+        `<button class="main" id="next" data-a="sharelist">${text === copiedText ? 'Copied' : 'Share shopping list'}</button>`,
     };
   },
   // from Find, when something is missing: which project is it for?
@@ -12587,18 +12591,17 @@ Object.assign(actions, {
     }
     render();
   },
-  async copylist() {
+  // the phone offers where to send it, or to copy it. A browser that can't share copies it right away
+  async sharelist() {
     const text = listText();
+    try {
+      if (navigator.share) return await navigator.share({ text });
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
     if (!(await copyText(text))) return showError('Copying did not work here.');
     copiedText = text;
     render();
-  },
-  async sharelist() {
-    try {
-      await navigator.share({ text: listText() });
-    } catch (e) {
-      if (e.name !== 'AbortError') actions.copylist();
-    }
   },
   // from Find: what the stock doesn't cover
   tolist(d) {
@@ -13763,7 +13766,13 @@ function forgetTicked() {
 }
 
 // Anything else on the shopping list, just words: sandpaper, coffee. The app keeps no stock of it.
-// It belongs to no project, and stays out of the text for the wood supplier.
+// It belongs to no project.
+const extrasToBuy = () =>
+  state.extras
+    .filter((x) => !x.at)
+    .reverse()
+    .map((x) => x.text)
+    .join('\n');
 
 // A field for one short item after another, here and on the maintenance checklist: p is its path in state, add the action of its button
 const oneByOneField = (p, add) =>
@@ -16541,7 +16550,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-290d0699') {
+    if (all.length && all.at(-1) !== 'sheet-stock-e1840492') {
       due = true;
       swap();
     }

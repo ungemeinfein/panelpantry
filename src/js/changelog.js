@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.53.1',
+    '30 Dec 2026, 14:03',
+    [
+      'Shopping list: one button, “Share shopping list”, instead of two. The phone then offers where to send it, or to copy it. A browser that can’t share copies the list right away.',
+      'What is shared is the whole list now. Items typed in by hand come last, so they are easy to take out before it goes to a supplier. Ticked ones are left out.',
+    ],
+  ],
+  [
     '0.53',
     '30 Dec 2026, 13:49',
     [

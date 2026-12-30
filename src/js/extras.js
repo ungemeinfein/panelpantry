@@ -11,7 +11,13 @@ function forgetTicked() {
 }
 
 // Anything else on the shopping list, just words: sandpaper, coffee. The app keeps no stock of it.
-// It belongs to no project, and stays out of the text for the wood supplier.
+// It belongs to no project.
+const extrasToBuy = () =>
+  state.extras
+    .filter((x) => !x.at)
+    .reverse()
+    .map((x) => x.text)
+    .join('\n');
 
 // A field for one short item after another, here and on the maintenance checklist: p is its path in state, add the action of its button
 const oneByOneField = (p, add) =>
