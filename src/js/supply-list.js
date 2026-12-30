@@ -17,7 +17,7 @@ const SUPPLY_FILTERS = {
     name: 'Kind',
     title: 'Filter by kind',
     all: 'All kinds',
-    values: { piece: 'Single pieces', box: 'Boxes of screws' },
+    values: KINDS,
     of: (s) => [s.k],
   },
   st: {

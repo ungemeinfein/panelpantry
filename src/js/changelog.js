@@ -5,9 +5,21 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.48',
+    '30 Dec 2026, 12:47',
+    [
+      'Adding hardware and paint goes step by step, like adding a piece of wood: one question at a time, the step in the bar at the top, Cancel at the right, and “Check and save” at the end.',
+      'Paint: name, bucket size, type, location. Hardware: how it is counted, name, size for screws, location. What isn’t needed can be skipped.',
+      'Editing opens the same summary. A tap on a line changes that one answer.',
+      'A new location can be added on the way.',
+    ],
+  ],
+  [
     '0.47.1',
     '30 Dec 2026, 12:46',
-    ['Home screen: the big buttons are the same size for sheet wood, hardware and paint. With hardware and paint the lowest place stays empty.'],
+    [
+      'Home screen: the big buttons are the same size for sheet wood, hardware and paint. With hardware and paint the lowest place stays empty.',
+    ],
   ],
   [
     '0.47',

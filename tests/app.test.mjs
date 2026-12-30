@@ -2333,6 +2333,29 @@ const lookAt = async (page, kind) => {
     return b.dataset.v === k && Math.abs(left + width / 2 - innerWidth / 2) < 1;
   }, kind);
 };
+// through the questions up to "Check and save"
+const newSupply = async (page, { kind, name, size, thick, type = '', loc = '' }) => {
+  const typed = async (k, text) => {
+    await page.fill(`[id="n-sup.${k}"]`, text);
+    await page.locator(`[id="n-sup.${k}"]`).blur();
+    await page.waitForSelector('#phone:not(.typing)');
+  };
+  await page.tap((await page.locator('#addhere').count()) ? '#addhere' : '#b-startsupply-');
+  if (kind) await page.tap(`#b-countby-${kind}`);
+  if (name !== undefined) await typed('name', name);
+  await page.tap('#next');
+  if (kind === 'box') {
+    if (size !== undefined) await typed('len', size);
+    if (thick !== undefined) await typed('d', thick);
+    await page.tap('#next');
+  } else if (!kind) {
+    await typed('amt', size);
+    await page.tap('#next');
+    await page.tap(`#b-base-${type}`);
+  }
+  if (await page.locator('.err').count()) return;
+  await page.tap(loc ? `#b-supplyloc-${loc}` : '#b-supplyloc-');
+};
 const supply = async (page, name) => (await stored(page)).supplies.find((s) => s.name === name);
 
 test('the pills on the home screen switch to hardware and paint, and the row stays where it is', () =>
@@ -2358,9 +2381,8 @@ const closeOptions = (page) => page.evaluate(() => document.querySelector('#shee
 test('hinges by the piece, paint by the bucket: open one, empty it, buy more from the shopping list', () =>
   phone(async (page) => {
     await lookAt(page, 'hardware');
-    await page.tap('#b-startsupply-');
-    await page.fill('[id="n-sup.name"]', 'Hinge <b>');
-    await page.locator('[id="n-sup.name"]').press('Enter');
+    await newSupply(page, { kind: 'piece', name: 'Hinge <b>', loc: 'Workshop' });
+    assert.match(await page.locator('#where').innerText(), /Add hardware\s+Step 4 of 4/);
     await page.setInputFiles('#camera', { name: 'x.jpg', mimeType: 'image/jpeg', buffer: await madeUpReceipt(page) });
     await page.waitForSelector('.pics img');
     await page.tap('#next');
@@ -2384,14 +2406,42 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#back');
     await lookAt(page, 'paint');
     await page.tap('#b-startsupply-');
+    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 1 of 5/);
+    await page.tap('#next');
+    assert.match(await page.locator('.err').innerText(), /name first/);
     await page.fill('[id="n-sup.name"]', 'White');
     await page.locator('[id="n-sup.name"]').press('Enter');
     await page.fill('[id="n-sup.amt"]', '2,5');
     assert.equal(await page.locator('.limit:not([hidden])').count(), 0, 'litres are not rounded');
     await page.locator('[id="n-sup.amt"]').blur();
+    await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('#next');
+    await page.tap('#b-base-water');
+    // one step back and on again keeps the answers
+    await page.tap('#back');
+    assert.equal(await page.locator('#b-base-water').getAttribute('aria-pressed'), 'true');
+    await page.tap('#b-base-water');
+    // an answer on top of the question can be changed, and leads back here
+    await page.tap('#j-u_size');
+    await page.fill('[id="n-sup.amt"]', '3');
+    await page.locator('[id="n-sup.amt"]').blur();
+    await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('#back');
+    assert.match(await page.locator('.chosen').innerText(), /2\.5 litres/);
+    await page.tap('#b-supplylocnew-');
+    await page.fill('[id="n-sup.newloc"]', 'Attic');
+    await page.locator('[id="n-sup.newloc"]').press('Enter');
+    // a line of the summary leads to its question; back leaves it as it was
+    await page.tap('#r-u_type');
+    await page.tap('#back');
+    assert.match(await page.locator('.check').innerText(), /White[^]*2\.5 litres[^]*Water-based[^]*Attic/);
+    await page.tap('#r-u_type');
+    await page.tap('#b-base-solvent');
+    assert.match(await page.locator('.check').innerText(), /Solvent-based/);
     await page.tap('#next');
     assert.equal(await page.locator('.supply').count(), 1, 'the hinge is not among the paint');
-    assert.match(await page.locator('.supply').innerText(), /2\.5 litres/);
+    assert.match(await page.locator('.supply').innerText(), /2\.5 litres\s+Solvent-based\s+Attic/);
+    assert.equal((await stored(page)).locs.includes('Attic'), true);
     // a tap opens its page, and what is done there is done
     await page.tap(await nth(page, '#supply-2'));
     assert.match(await page.locator('.summary').innerText(), /White[^]*2\.5 litres[^]*1 bucket/);
@@ -2448,10 +2498,7 @@ test('a supply has several pictures, which show full screen from the list and ca
       ),
     });
     await lookAt(page, 'paint');
-    await page.tap('#b-startsupply-');
-    await page.fill('[id="n-sup.name"]', 'White');
-    await page.fill('[id="n-sup.amt"]', '5');
-    await page.locator('[id="n-sup.amt"]').blur();
+    await newSupply(page, { name: 'White', size: '5' });
     await page.setInputFiles('#gallery', [await picture('red'), await picture('blue')]);
     await page.waitForFunction(() => document.querySelectorAll('.pics img').length === 2);
     await page.setInputFiles('#camera', await picture('green'));
@@ -2501,7 +2548,8 @@ test('hardware and paint are filtered and sorted like the stock, each list on it
     await page.tap('.supply');
     assert.match(await page.locator('.summary').innerText(), /Solvent-based/);
     await page.tap('#b-editsupply-901');
-    await page.tap('#is-water');
+    await page.tap('#r-u_type');
+    await page.tap('#b-base-water');
     await page.tap('#next');
     assert.match(await page.locator('.summary').innerText(), /Water-based/, 'back on its page');
     await page.tap('#back');
@@ -2534,15 +2582,8 @@ test('hardware and paint are filtered and sorted like the stock, each list on it
 test('screws have a length and a thickness, typed on their own or as part of the name', () =>
   phone(async (page) => {
     const screws = async (name, len, d) => {
-      await page.tap((await page.locator('#addhere').count()) ? '#addhere' : '#b-startsupply-');
-      await page.tap('#is-box');
-      assert.equal(await page.locator('[id="n-sup.name"]').inputValue(), 'Screws');
-      if (name) await page.fill('[id="n-sup.name"]', name);
-      await page.fill('[id="n-sup.len"]', len);
-      await page.fill('[id="n-sup.d"]', d);
-      await page.locator('[id="n-sup.d"]').blur();
-      await page.waitForSelector('#phone:not(.typing)');
-      await page.tap('#next');
+      await newSupply(page, { kind: 'box', name: name || undefined, size: len || undefined, thick: d || undefined });
+      if (!(await page.locator('.err').count())) await page.tap('#next');
     };
     await lookAt(page, 'hardware');
     await screws('', '50', '4');
@@ -2551,13 +2592,12 @@ test('screws have a length and a thickness, typed on their own or as part of the
     const names = (await page.locator('.supply b').allInnerTexts()).map((x) => x.replace(/\u00a0/g, ' '));
     assert.deepEqual(names, ['Screws 3.5 × 30 mm', 'Screws 4 × 50 mm', 'Screws 120 mm long']);
     await screws('', '4', '50');
-    assert.match(await page.locator('#phone').innerText(), /mixed up/);
+    assert.match(await page.locator('.err').innerText(), /mixed up/);
     assert.equal((await stored(page)).supplies.length, 3);
-    await page.fill('[id="n-sup.len"]', '50');
-    await page.fill('[id="n-sup.d"]', '4');
-    await page.locator('[id="n-sup.d"]').blur();
-    await page.waitForSelector('#phone:not(.typing)');
-    await page.tap('#next');
+    // Cancel leads back to the list and adds nothing
+    await page.tap('#home');
+    assert.equal(await page.locator('.supply').count(), 3);
+    await screws('', '50', '4');
     assert.match(await page.locator('#phone').innerText(), /already on the list/);
   }));
 
@@ -2595,9 +2635,7 @@ test('supplies saved by earlier versions keep their picture, and the screws amon
 test('holding −1 on the last ones stops at none and marks it as running low', () =>
   phone(async (page) => {
     await lookAt(page, 'hardware');
-    await page.tap('#b-startsupply-');
-    await page.fill('[id="n-sup.name"]', 'Hinge');
-    await page.locator('[id="n-sup.name"]').blur();
+    await newSupply(page, { kind: 'piece', name: 'Hinge' });
     await page.fill('[id="n-sup.q"]', '3');
     await page.locator('[id="n-sup.q"]').blur();
     await page.tap('#next');

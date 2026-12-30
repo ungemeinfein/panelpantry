@@ -45,3 +45,5 @@ My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and 
 
 - **Status** means something else per list, as other things can happen: wood is free, reserved or used, a bucket is unopened, opened or running low.
 - **Projects, the shopping list and the checklist** have neither: they are short, and in the order things are done.
+
+Adding works the same in all three lists: the plus at the top right, one question per screen with "Step n of m" and Cancel in the bar, "Check and save" at the end, and editing opens that same summary. Wood asks in `screens.js` (`a_…`), hardware and paint in `supply-form.js` (`u_…`).

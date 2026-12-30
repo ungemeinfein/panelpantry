@@ -14,7 +14,18 @@
 //
 // Whether a box is nearly empty is not kept: new or opened is all that anyone keeps up to date.
 
-const SUPPLY_SCREENS = ['supplies', 'supply', 'u_filter', 'u_form'];
+const SUPPLY_SCREENS = [
+  'supplies',
+  'supply',
+  'u_filter',
+  'u_kind',
+  'u_name',
+  'u_size',
+  'u_type',
+  'u_loc',
+  'u_locnew',
+  'u_form',
+];
 const MOST_ML = 1e6;
 const MOST_LEN = 2000;
 const MOST_D = 30;
@@ -176,10 +187,6 @@ const refreshSupplyOptions = () => {
     s = box && supplyById(+box.dataset.supply);
   if (s) box.innerHTML = supplyOptions(s);
 };
-const supplyField = (k, label, value, go, more = '') =>
-  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${k === 'no' ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
-const twoWays = (label, action, now, choices) =>
-  `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
 
 Object.assign(screens, {
   // The page of one: built like the page of a piece. What changes how many there are is at the bottom, where a piece has its switch.
@@ -200,43 +207,6 @@ ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => 
 <div class="check still">${s.k !== 'piece' && s.q ? row('openone', openText(s), s.k === 'bucket' ? 'bucket' : 'stock') : ''}${s.o ? row('emptied', emptyText(s), 'clear') : ''}<button id="u-low" data-a="low" data-v="${s.id}" role="switch" aria-checked="${!!s.low}"><span>Running low</span><i class="switch"></i></button></div>
 ${detailsCard([['Item no.', esc(s.no)], ...datesOf(s)], editLink('editsupply', s.id))}`,
       b: supplyCounter(s),
-    };
-  },
-  u_form() {
-    const s = state.sup,
-      pics = s.pics.filter((k) => state.pics[k]),
-      packed = s.k !== 'piece',
-      paint = inPaint(s);
-    return {
-      h: `<h1 class="vh">${s.id ? (paint ? 'Edit paint' : 'Edit hardware') : paint ? 'Add paint' : 'Add hardware'}</h1>${
-        paint
-          ? ''
-          : twoWays('Count', 'countby', s.k, [
-              ['piece', 'Single pieces'],
-              ['box', 'Boxes of screws'],
-            ])
-      }<div class="partin details">${supplyField('name', 'Name', s.name, paint ? 'toamount' : packed ? 'tolength' : 'typed')}${
-        paint
-          ? `<div class="volume">${supplyField('amt', 'Bucket size', s.amt, 'typed', ' inputmode="decimal"')}${twoWays('Unit', 'unit', s.unit, [['l', 'Litres'], ['ml', 'ml']])}</div>${twoWays('Type', 'base', s.base, Object.entries(BASES))}` // prettier-ignore
-          : packed
-            ? `<div class="col2">${supplyField('len', 'Length in mm', s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', 'Thickness in mm', s.d, 'typed', ' inputmode="decimal"')}</div>` // prettier-ignore
-            : ''
-      }</div><section class="field"><h2>Pictures (optional)</h2>${
-        pics.length
-          ? `<div class="col2 pics">${pics.map((k, i) => `<div><button data-a="look" data-v="${i}" aria-label="Show picture ${i + 1} full screen"><img src="${esc(state.pics[k])}" alt=""></button><button data-a="nosupplypicture" data-v="${i}" aria-label="Remove picture ${i + 1}">Remove</button></div>`).join('')}</div>` // prettier-ignore
-          : ''
-      }${
-        pics.length < MAXPICS
-          ? `<div class="col2"><label class="pick">${icon('camera')}Photo<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">Gallery<input type="file" accept="image/*" multiple id="gallery"></label></div>` // prettier-ignore
-          : ''
-      }</section><section class="field"><h2>${packed ? 'New' : 'How many'}</h2>${countInput('sup.q', s.q, 'typed')}</section>${
-        packed ? `<section class="field"><h2>Opened</h2>${countInput('sup.o', s.o, 'typed')}</section>` : ''
-      }<section class="field"><h2>Location (optional)</h2><div class="col1">${state.locs
-        .map((l) => placeButton('supplyloc', l, s.loc === l ? 'on' : ''))
-        .join(
-          '',
-        )}</div></section><div class="partin details">${supplyField('no', 'Product number (optional)', s.no, 'typed')}</div>${s.id ? `<div class="links">${actionButton('dropsupply', s.id, 'Remove from the list', 'link')}</div>` : ''}`,
-      b: '<button class="main" id="next" data-a="savesupply">Save</button>',
     };
   },
 });
@@ -261,123 +231,6 @@ Object.assign(actions, {
   supplypics(d) {
     leaveOverlays();
     actions.look({ v: 0, s: d.v });
-  },
-  startsupply() {
-    state.undo = null;
-    state.hist = [];
-    state.flow = 'supplies';
-    actions.newsupply();
-  },
-  newsupply() {
-    const paint = state.tab === 'paint';
-    state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', pics: [] }; // prettier-ignore
-    go('u_form');
-    if (paint) $('n-sup.name').focus(); // hardware first asks what it is, and the keyboard would hide that
-  },
-  editsupply(d) {
-    leaveOverlays();
-    const s = supplyById(+d.v),
-      { id, k, name, q, o, ml, len, d: thick, base = '', loc, no, pics } = s,
-      unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, loc, no, pics: [...pics] }; // prettier-ignore
-    if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
-    go('u_form');
-  },
-  toamount() {
-    $('n-sup.amt').focus();
-  },
-  tolength() {
-    $('n-sup.len').focus();
-  },
-  tothickness() {
-    $('n-sup.d').focus();
-  },
-  unit(d) {
-    state.sup.unit = d.v;
-    render();
-  },
-  // both are optional, so a second tap takes it back
-  base(d) {
-    state.sup.base = state.sup.base === d.v ? '' : d.v;
-    render();
-  },
-  countby(d) {
-    const s = state.sup;
-    s.k = d.v;
-    const unnamed = !s.id && ['', 'Screws'].includes(s.name.trim());
-    if (unnamed) s.name = d.v === 'box' ? 'Screws' : '';
-    render();
-    if (unnamed && d.v === 'box') $('n-sup.len').focus();
-  },
-  supplyloc(d) {
-    state.sup.loc = state.sup.loc === d.v ? '' : d.v;
-    render();
-  },
-  nosupplypicture(d) {
-    state.sup.pics.splice(+d.v, 1);
-    render();
-  },
-  savesupply() {
-    const x = state.sup;
-    if (x.k === 'box' && !toNumber(x.len) && !toNumber(x.d)) Object.assign(x, sizeOutOfName(x.name));
-    const name = x.name.trim(),
-      paint = inPaint(x),
-      len = x.k === 'box' ? Math.round(toNumber(x.len)) : 0,
-      thick = x.k === 'box' ? oneDecimal(x.d) : 0,
-      ml = paint ? Math.round(toNumber(x.amt) * (x.unit === 'l' ? 1000 : 1)) : 0;
-    if (!name) return $('n-sup.name').focus();
-    if (paint && !ml) return $('n-sup.amt').focus();
-    if (ml > MOST_ML) return showError('1000 litres is the most.');
-    if (len > MOST_LEN) return showError('2000 mm is the longest.');
-    if (thick > MOST_D) return showError('30 mm is the thickest. Are length and thickness mixed up?');
-    if (len && thick >= len) return showError('Are length and thickness mixed up?');
-    const kept = {
-      k: x.k,
-      name,
-      q: pieceCount(x.q, MOST_SUPPLY, 0),
-      o: x.k === 'piece' ? 0 : pieceCount(x.o, MOST_SUPPLY, 0),
-      ml,
-      len,
-      d: thick,
-      ...(paint && x.base && { base: x.base }),
-      loc: x.loc,
-      no: x.no.trim(),
-      pics: x.pics,
-    };
-    if (
-      state.supplies.some(
-        (s) =>
-          s.id !== x.id &&
-          s.name.toLowerCase() === name.toLowerCase() &&
-          ['k', 'ml', 'len', 'd', 'base'].every((k) => (s[k] || '') === (kept[k] || '')),
-      )
-    )
-      // prettier-ignore
-      return showError('That is already on the list.');
-    dropUndo();
-    let s = supplyById(x.id);
-    const before = s ? supplyTotal(s) : 0;
-    if (s) {
-      delete s.base;
-      Object.assign(s, kept);
-    } else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
-    supplyChanged(s, before);
-    state.sup = null;
-    state.tab = paint ? 'paint' : 'hardware';
-    if (x.id && state.hist.at(-1) === 'supply') return actions.back();
-    state.hist = ['home'];
-    if (!suitsSupplyFilter(supplyFilter())(s)) Object.assign(supplyFilter(), blankSupplyFilter());
-    go('supplies', 1);
-    $('supply-' + s.id).scrollIntoView({ block: 'center' });
-  },
-  dropsupply(d) {
-    leaveOverlays();
-    const s = supplyById(+d.v);
-    rememberUndo(`Removed ${s.name}.`);
-    state.supplies = state.supplies.filter((x) => x !== s);
-    state.sup = null;
-    state.hist = ['home'];
-    go('supplies', 1);
   },
   low(d) {
     leaveOverlays();

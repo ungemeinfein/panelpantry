@@ -480,7 +480,7 @@ function headerHtml(stay) {
           ? state.tab === 'paint'
             ? 'My paint'
             : 'My hardware'
-          : state.v === 'u_form'
+          : SUPPLY_STEPS.includes(state.v)
             ? `${state.sup.id ? 'Edit' : 'Add'} ${inPaint(state.sup) ? 'paint' : 'hardware'}`
             : RECEIPT_SCREENS.includes(state.v)
               ? 'Receipts'
@@ -499,12 +499,14 @@ function headerHtml(stay) {
                     : find
                       ? 'Find a piece'
                       : 'My stock');
-  const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
+  const [n, of = 5] = SUPPLY_STEPS.includes(state.v)
+    ? supplyStep()
+    : [a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v]];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? addButton() + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of ${of}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? addButton() + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
@@ -522,7 +524,7 @@ const screenIsStale = () =>
   (state.v === 'p_name' && !state.np) ||
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
-  (state.v === 'u_form' && !state.sup) ||
+  (SUPPLY_STEPS.includes(state.v) && !state.sup) ||
   (state.v === 'supply' && !supplyById(state.sid)) ||
   (state.v === 'u_filter' && !Object.hasOwn(SUPPLY_FILTERS, state.uq || '')) ||
   (state.v === 'receipt' && !receiptById(state.receipt)) ||

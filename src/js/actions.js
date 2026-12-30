@@ -99,6 +99,13 @@ const actions = {
     go('news');
   },
   home() {
+    if (SUPPLY_STEPS.includes(state.v)) {
+      // Cancel, while adding hardware or paint
+      const list = state.hist.includes('supplies');
+      state.sup = null;
+      state.hist = list ? ['home'] : [];
+      return go(list ? 'supplies' : 'home', 1);
+    }
     const f = state.form;
     const draft = unsavedPiece();
     if (draft) state.undo = { text: 'Not saved.', draft };
@@ -115,6 +122,7 @@ const actions = {
     }
     if (state.v === 'label') return actions.written();
     if (state.v === 'used') return actions.finish();
+    if (SUPPLY_STEPS.includes(state.v)) actions.supplyback();
     const f = state.form;
     for (const o of [f, state.find])
       if (
@@ -373,6 +381,7 @@ const actions = {
   jump(d) {
     if (d.v === state.v) return;
     if (d.v[0] === 'a') return actions.fix(d);
+    if (d.v[0] === 'u') return actions.supplyfix(d);
     const f = state.find;
     f.heard = 0;
     if (!f.fix) {
@@ -442,6 +451,7 @@ const actions = {
     render();
   },
   next() {
+    if (SUPPLY_STEPS.includes(state.v)) return actions.supplynext();
     const f = state.form,
       s = state.find,
       c = state.v.startsWith('f_') ? s : f;
