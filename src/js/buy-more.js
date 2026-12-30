@@ -19,9 +19,7 @@ const wantedNow = () =>
 function openBuying(what) {
   buying = what;
   buying.q = wantedNow() || 1;
-  sheet.dataset.kind = 'ask';
-  openSheet('Buy more', '');
-  placeAsk();
+  openSheet('Buy more', '', 'low');
   paintBuying();
 }
 function paintBuying() {
@@ -95,13 +93,13 @@ Object.assign(actions, {
     leaveOverlays();
     if (buying.s && !s) return;
     if (s) {
-      rememberUndo(`${q}× ${supplyName(s)} on the shopping list.`);
+      rememberUndo(`${q}× ${supplyName(s)} on the shopping list.`, 1);
       s.low = 1;
       s.want = q;
       s.ed = Date.now();
     } else {
       const there = sheetsWanted(p, f);
-      rememberUndo(`${plural(q, 'full sheet')} on the shopping list.`);
+      rememberUndo(`${plural(q, 'full sheet')} on the shopping list.`, 1);
       if (there) Object.assign(there, { buy: q, q: q + there.got + there.cut });
       else buyLoose({ m: p.m, t: p.t, l: Math.max(...f), w: Math.min(...f), q });
     }
@@ -121,7 +119,7 @@ Object.assign(actions, {
       q = pieceCount(x.n);
     if (!a || !b) return $(a ? 'n-part.w' : 'n-part.l').focus();
     if (toNumber(x.n) > MOST) return showError(`${MOST_TEXT}.`);
-    rememberUndo(`${partsText(q)} on the shopping list.`);
+    rememberUndo(`${partsText(q)} on the shopping list.`, 1);
     buyLoose({ m, t, l: Math.max(a, b), w: Math.min(a, b), q });
     state.part = null;
     actions.back();

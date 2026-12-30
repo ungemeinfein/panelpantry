@@ -1,7 +1,14 @@
 // The menu that slides up from the bottom.
 
 const sheet = $('sheet');
-function openSheet(name, html) {
+// how: nothing = a menu; 'low' = a question in the same place, which is what anything picked from a menu goes on with; 'above' = the
+// question stands above the bar, so the switch in it stays in view, see ask.js
+let sheetLeftAt = 0;
+function openSheet(name, html, how) {
+  const was = Date.now() - sheetLeftAt < 100; // it was open a moment ago, so it doesn't come up a second time
+  for (const [k, on] of Object.entries({ kind: how && 'ask', low: how === 'low', stay: how === 'low' && was }))
+    if (on) sheet.dataset[k] = on;
+    else delete sheet.dataset[k];
   sheet.setAttribute('aria-label', name);
   sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}<button class="vh" data-a="shutsheet">Close</button></div>`;
   const f = $('phone').getBoundingClientRect();
@@ -15,12 +22,13 @@ const leaveOverlayStep = () => {
 };
 function leaveSheet() {
   leaveOverlayStep();
+  sheetLeftAt = Date.now();
   sheet.close();
 }
 sheet.addEventListener('close', () => {
   if (sheet.open) return; // another one was opened in its place
   sheet.innerHTML = sheet.className = sheet.style.cssText = '';
-  delete sheet.dataset.kind;
+  for (const k of ['kind', 'low', 'stay']) delete sheet.dataset[k];
   if (state.take?.ask) return leaveOverlayStep(); // see ask.js
   historyAfterOverlay();
 });
@@ -33,7 +41,7 @@ sheet.addEventListener('click', (e) => {
     dy = 0,
     moved = 0;
   sheet.addEventListener('pointerdown', (e) => {
-    if (e.target === sheet || sheet.dataset.kind) return;
+    if (e.target === sheet || (sheet.dataset.kind && !sheet.dataset.low) || e.target.closest('.choices')) return;
     y0 = e.clientY;
     dy = 0;
   });

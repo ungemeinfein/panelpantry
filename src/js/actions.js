@@ -317,7 +317,7 @@ const actions = {
   shutsheet() {
     const d = $('sheet');
     if (!d.open || d.style.transform) return;
-    if (reducedMotion() || d.dataset.kind) return d.close();
+    if (reducedMotion() || (d.dataset.kind && !d.dataset.low)) return d.close();
     d.className = 'out';
     d.style.transform = 'translateY(100%)';
     setTimeout(() => d.close(), 180);

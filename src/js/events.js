@@ -22,7 +22,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (b.dataset.a === 'look' && Date.now() - lastTurnAt < 400) return; // the end of a drag is not a tap
-  if (b.id === 'undoit' && Date.now() - undoPulledAt < 400) return;
+  if (b.closest('#undo') && Date.now() - undoPulledAt < 400) return;
   const n = document.activeElement;
   if (n?.dataset.re && b.dataset.a !== 'del') {
     state.err = '';

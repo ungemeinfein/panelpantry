@@ -1,6 +1,8 @@
-// The small dialog for "Reserved" and "Used": how many, and for which project. It opens over whatever is open, the page of a piece or a
-// list, and never leads away from it. It stands above the bar at the bottom, so the switch with the three states stays in view and shows
-// already what was tapped; closing the dialog without an answer puts it back.
+// The question for "Reserved" and "Used": how many, and for which project. It opens over whatever is open, the page of a piece or a
+// list, and never leads away from it.
+//   Asked by the switch with the three states, it stands above the bar at the bottom, so the switch stays in view and shows already what
+//   was tapped; closing it without an answer puts it back.
+//   Asked by a menu behind three dots, it stays in the sheet where the menu was, over the bar. The same goes for "Buy more".
 //
 // All of it is in state.take: then = 'reserve', 'use' or 'move', q = how many, pick = the project that is ticked (0 = none),
 // cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
@@ -12,6 +14,7 @@ const askProjects = () => activeProjects().filter((pr) => !pr.loose);
 function openAsk(take) {
   const p = pieceById(state.id),
     { then } = take,
+    above = state.take?.above,
     active = askProjects(),
     any = active.length || (then !== 'use' && archivedProjects().length),
     most = then === 'reserve' ? freeCount(p) : p.q;
@@ -24,9 +27,9 @@ function openAsk(take) {
     last = then === 'use' && state.nopr ? null : active.find((pr) => pr.id === state.work);
   if (then !== 'move') t.pick = (own || last || (then === 'reserve' && active.length === 1 && active[0]))?.id || 0;
   t.ask = 1;
-  sheet.dataset.kind = 'ask';
-  openSheet(askTitle(), '');
-  placeAsk();
+  t.above = ['reserve', 'use'].includes(tappedId) || (tappedId === 'b-useother-' && above);
+  openSheet(askTitle(), '', t.above ? 'above' : 'low');
+  if (t.above) placeAsk();
   render(); // the switch; it paints the dialog too
 }
 // above the bar at the bottom, not over it

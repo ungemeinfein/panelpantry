@@ -1249,7 +1249,7 @@ test('the shopping list: got it, put back, copied as text', () =>
     await newProject(page, 'Doors', [['2790', '2065', '3']]);
     await page.tap('#next');
     await page.tap('#next');
-    await page.locator('[data-a=shop]').tap();
+    await page.locator('.entry[data-a=shop]').tap();
     // the phone's own sharing; closing it again copies nothing
     await page.evaluate(() => {
       navigator.share = async (x) => {
@@ -1880,7 +1880,7 @@ test('a price entered from the shopping list shows up there as a rough total', (
     await newProject(page, 'Doors', [['2700', '2000', '3']]);
     await page.tap('#next');
     await page.tap('#next');
-    await page.locator('[data-a=shop]').tap();
+    await page.locator('.entry[data-a=shop]').tap();
     assert.equal(await page.locator('.total').count(), 0);
     await page.tap('[data-a=setprice]');
     await page.getByLabel('Price per m², €').first().fill('10');
@@ -2761,6 +2761,55 @@ test('buy more of a sheet: a full one in two taps, or another size, once on the 
     assert.match(await page.locator('#view').innerText(), new RegExp(`${l} × ${w} mm\\s+Full sheet`));
     await page.tap('#as-1');
     assert.doesNotMatch(await page.locator('#view').innerText(), /Too big/);
+  }));
+
+test('what the three dots ask covers the bar, what the switch asks leaves it in view', () =>
+  phone(async (page) => {
+    const overBar = () =>
+      page.evaluate(() => {
+        const [s, b] = ['sheet', 'bar'].map((id) => document.getElementById(id).getBoundingClientRect());
+        return s.bottom > b.top + 1;
+      });
+    await newProject(page, 'Shelf', []);
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#b-start-stock');
+    await page.locator('.rows [data-a=open]').first().tap();
+    for (const item of ['buymore', 'quickreserve', 'quicktake']) {
+      await page.tap('#pieceopts');
+      await page.tap(`#c-${item}`);
+      assert.equal(await overBar(), true, item);
+      // pulled down it closes
+      const { x, y, width } = await page.locator('#sheet h2').boundingBox();
+      await page.mouse.move(x + width / 2, y + 5);
+      await page.mouse.down();
+      await page.mouse.move(x + width / 2, y + 120, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForSelector('#sheet', { state: 'hidden' });
+      await page.waitForTimeout(400);
+    }
+    for (const button of ['#reserve', '#use']) {
+      await page.tap(button);
+      await page.waitForTimeout(300); // it comes up from a little below
+      assert.equal(await overBar(), false, button);
+      await page.touchscreen.tap(100, 10);
+      await page.waitForSelector('#sheet', { state: 'hidden' });
+    }
+  }));
+
+test('the message leads to the shopping list, and back to where he was', () =>
+  phone(async (page) => {
+    await page.tap('#b-start-stock');
+    await page.locator('.rows [data-a=cardmenu]').first().tap();
+    await page.tap('#c-buymore');
+    await page.tap('#askgo');
+    assert.equal(await page.locator('#undoit').count(), 1);
+    await page.tap('#tolisted');
+    assert.equal((await stored(page)).v, 'shop');
+    assert.equal(await page.locator('#tolisted').count(), 0, 'he is there already');
+    assert.equal(await page.locator('#undoit').count(), 1);
+    await page.tap('#back');
+    assert.equal((await stored(page)).v, 'stock');
   }));
 
 test('a material without a full sheet size asks for the size right away', () =>

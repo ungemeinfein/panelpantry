@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.62',
+    '30 Dec 2026, 15:40',
+    [
+      'After something is put on the shopping list, the message at the bottom has “Open list” beside “Undo”. The same everywhere: “Buy more”, “Running low”, a project’s parts, and from Find.',
+      'What the three dots lead to stays in the same place: “Buy more”, “Reserve”, “I used it” and “Move to another project” now sit in the sheet at the bottom and cover the buttons there. Pulling it down closes it.',
+      'Tapping Reserved or Used in the switch on a piece’s page works as before, and the switch stays in view.',
+    ],
+  ],
+  [
     '0.61',
     '30 Dec 2026, 15:40',
     [

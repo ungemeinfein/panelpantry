@@ -70,10 +70,12 @@ function render() {
   $('bar').innerHTML = o.b || '';
   const u = $('undo');
   u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));
+  const listed = !u.hidden && state.undo.listed && state.v !== 'shop';
   u.innerHTML = u.hidden
     ? ''
-    : `<p>${esc(state.undo.text)}</p><button id="undoit" data-a="undo">${state.undo.draft ? 'Carry on' : 'Undo'}</button>`;
+    : `<p>${esc(state.undo.text)}</p><div><button id="undoit" data-a="undo">${state.undo.draft ? 'Carry on' : 'Undo'}</button>${listed ? '<button id="tolisted" data-a="shop" data-v="0">Open list</button>' : ''}</div>`;
   u.className = '';
+  u.toggleAttribute('data-listed', !!listed);
   u.style.cssText = '';
   startUndoTimer();
   v.scrollTop = again && !state.err ? top : 0;

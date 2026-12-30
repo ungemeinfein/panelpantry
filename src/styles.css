@@ -2064,9 +2064,15 @@ button.stage {
 /* the dialog above the bar, see ask.js: a card of its own, and the bar below it stays bright */
 #sheet[data-kind='ask'] {
   max-height: calc(100% - var(--clear, 0px) - 84px);
+}
+#sheet[data-kind='ask']:not([data-low]) {
   border: 1px solid var(--rim);
   border-radius: 16px;
   animation-name: appear;
+}
+/* the menu was in the same place just before */
+#sheet[data-stay] {
+  animation: none;
 }
 #sheet[data-kind='ask'][open] {
   display: flex;
@@ -2088,8 +2094,15 @@ button.stage {
   gap: 12px;
   padding: 18px var(--inset) var(--inset);
 }
-#sheet[data-kind='ask'] > div::before {
+#sheet[data-kind='ask']:not([data-low]) > div::before {
   content: none;
+}
+#sheet[data-low] > div {
+  padding-block: 10px max(var(--inset), env(safe-area-inset-bottom));
+}
+#sheet[data-low] > div::before {
+  flex: none;
+  margin-bottom: 0;
 }
 #sheet[data-kind='ask'] h2 {
   margin: 0;
@@ -2982,6 +2995,21 @@ input[type='date'] {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
+}
+#undo > div {
+  display: flex;
+}
+/* with two buttons they stand below the text, in line with it */
+#undo[data-listed] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding-top: 6px;
+}
+#undo[data-listed] > div {
+  margin-left: -16px;
+}
+#undo[data-listed] p {
+  padding-bottom: 0;
 }
 #undo button:active {
   background: color-mix(in srgb, currentColor 14%, transparent);

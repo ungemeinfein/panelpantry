@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-E/nuBjgBYJQgNVmj/Q3F6EyF1BFPQrJFiAvBkhUfxFk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KYJMPEMenP5obm7Pk3J2kjuh6YRjQHUrjicNYwBMPRk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2081,9 +2081,15 @@ button.stage {
 /* the dialog above the bar, see ask.js: a card of its own, and the bar below it stays bright */
 #sheet[data-kind='ask'] {
   max-height: calc(100% - var(--clear, 0px) - 84px);
+}
+#sheet[data-kind='ask']:not([data-low]) {
   border: 1px solid var(--rim);
   border-radius: 16px;
   animation-name: appear;
+}
+/* the menu was in the same place just before */
+#sheet[data-stay] {
+  animation: none;
 }
 #sheet[data-kind='ask'][open] {
   display: flex;
@@ -2105,8 +2111,15 @@ button.stage {
   gap: 12px;
   padding: 18px var(--inset) var(--inset);
 }
-#sheet[data-kind='ask'] > div::before {
+#sheet[data-kind='ask']:not([data-low]) > div::before {
   content: none;
+}
+#sheet[data-low] > div {
+  padding-block: 10px max(var(--inset), env(safe-area-inset-bottom));
+}
+#sheet[data-low] > div::before {
+  flex: none;
+  margin-bottom: 0;
 }
 #sheet[data-kind='ask'] h2 {
   margin: 0;
@@ -2999,6 +3012,21 @@ input[type='date'] {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
+}
+#undo > div {
+  display: flex;
+}
+/* with two buttons they stand below the text, in line with it */
+#undo[data-listed] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding-top: 6px;
+}
+#undo[data-listed] > div {
+  margin-left: -16px;
+}
+#undo[data-listed] p {
+  padding-bottom: 0;
 }
 #undo button:active {
   background: color-mix(in srgb, currentColor 14%, transparent);
@@ -8536,6 +8564,15 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.62',
+    '30 Dec 2026, 15:40',
+    [
+      'After something is put on the shopping list, the message at the bottom has “Open list” beside “Undo”. The same everywhere: “Buy more”, “Running low”, a project’s parts, and from Find.',
+      'What the three dots lead to stays in the same place: “Buy more”, “Reserve”, “I used it” and “Move to another project” now sit in the sheet at the bottom and cover the buttons there. Pulling it down closes it.',
+      'Tapping Reserved or Used in the switch on a piece’s page works as before, and the switch stays in view.',
+    ],
+  ],
+  [
     '0.61',
     '30 Dec 2026, 15:40',
     [
@@ -11895,10 +11932,12 @@ function render() {
   $('bar').innerHTML = o.b || '';
   const u = $('undo');
   u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));
+  const listed = !u.hidden && state.undo.listed && state.v !== 'shop';
   u.innerHTML = u.hidden
     ? ''
-    : `<p>${esc(state.undo.text)}</p><button id="undoit" data-a="undo">${state.undo.draft ? 'Carry on' : 'Undo'}</button>`;
+    : `<p>${esc(state.undo.text)}</p><div><button id="undoit" data-a="undo">${state.undo.draft ? 'Carry on' : 'Undo'}</button>${listed ? '<button id="tolisted" data-a="shop" data-v="0">Open list</button>' : ''}</div>`;
   u.className = '';
+  u.toggleAttribute('data-listed', !!listed);
   u.style.cssText = '';
   startUndoTimer();
   v.scrollTop = again && !state.err ? top : 0;
@@ -12005,10 +12044,10 @@ for (const t of ['pointerup', 'pointercancel'])
     startUndoTimer();
   });
 document.addEventListener('focusin', (e) => {
-  if (e.target.id === 'undoit') clearTimeout(undoTimer);
+  if (e.target.closest('#undo')) clearTimeout(undoTimer);
 });
 document.addEventListener('focusout', (e) => {
-  if (e.target.id === 'undoit') {
+  if (e.target.closest('#undo')) {
     undoTimerFor = null;
     startUndoTimer();
   }
@@ -12016,9 +12055,11 @@ document.addEventListener('focusout', (e) => {
 let undoPulledAt = 0; // a swipe that ends on the Undo button is not a tap on it
 // call before any change that a mis-tap could cause
 // While offcuts are being added, each step remembers the one before, so Undo takes them back one at a time and the used piece last.
-const rememberUndo = (t) => {
+// listed: it put something on the shopping list, so the message leads there too
+const rememberUndo = (t, listed) => {
   state.undo = {
     text: t,
+    ...(listed && { listed: 1 }),
     data: JSON.stringify([
       state.stock,
       state.mats,
@@ -12356,7 +12397,7 @@ const actions = {
   shutsheet() {
     const d = $('sheet');
     if (!d.open || d.style.transform) return;
-    if (reducedMotion() || d.dataset.kind) return d.close();
+    if (reducedMotion() || (d.dataset.kind && !d.dataset.low)) return d.close();
     d.className = 'out';
     d.style.transform = 'translateY(100%)';
     setTimeout(() => d.close(), 180);
@@ -13330,6 +13371,7 @@ Object.assign(actions, {
       ]
         .filter(Boolean)
         .join(' '),
+      Object.keys(missing).length,
     );
     // a part that was planned before keeps its label
     let old = pr.plan.flatMap((s) => s.cuts);
@@ -13545,7 +13587,7 @@ Object.assign(actions, {
   },
   pickproject(d) {
     const { name, m, t, l, w, q, buy } = state.part;
-    dropUndo();
+    rememberUndo(`${partsText(q)} on the shopping list.`, 1);
     reopen(projectById(+d.v));
     state.work = +d.v;
     addPart(projectById(+d.v), { name, m, t, l, w, q, buy });
@@ -14117,7 +14159,8 @@ Object.assign(actions, {
   low(d) {
     leaveOverlays();
     const s = supplyById(+d.v);
-    dropUndo();
+    if (s.low) dropUndo();
+    else rememberUndo(`${supplyName(s)} is on the shopping list.`, 1);
     setLow(s, s.low ? 0 : 1);
     s.ed = Date.now();
     render();
@@ -14135,7 +14178,7 @@ Object.assign(actions, {
     leaveOverlays();
     const s = supplyById(+d.v),
       before = supplyTotal(s);
-    rememberUndo(`Empty: ${supplyName(s)}.${before === 1 ? ' It is on the shopping list.' : ''}`);
+    rememberUndo(`Empty: ${supplyName(s)}.${before === 1 ? ' It is on the shopping list.' : ''}`, before === 1);
     s.o--;
     supplyChanged(s, before);
     render();
@@ -14143,9 +14186,7 @@ Object.assign(actions, {
   // ticked off on the shopping list: how many there are now is worth a question, as the stock goes by it
   gotsupply(d) {
     state.bought = { id: +d.v, q: Math.min(wanted(supplyById(+d.v)) || 1, MOST_SUPPLY - supplyById(+d.v).q || 1) };
-    sheet.dataset.kind = 'ask';
-    openSheet('How many did you buy?', '');
-    placeAsk();
+    openSheet('How many did you buy?', '', 'low');
     paintBought();
   },
   boughtq(d) {
@@ -15257,7 +15298,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (b.dataset.a === 'look' && Date.now() - lastTurnAt < 400) return; // the end of a drag is not a tap
-  if (b.id === 'undoit' && Date.now() - undoPulledAt < 400) return;
+  if (b.closest('#undo') && Date.now() - undoPulledAt < 400) return;
   const n = document.activeElement;
   if (n?.dataset.re && b.dataset.a !== 'del') {
     state.err = '';
@@ -15609,7 +15650,14 @@ $('full').addEventListener('close', () => {
 // The menu that slides up from the bottom.
 
 const sheet = $('sheet');
-function openSheet(name, html) {
+// how: nothing = a menu; 'low' = a question in the same place, which is what anything picked from a menu goes on with; 'above' = the
+// question stands above the bar, so the switch in it stays in view, see ask.js
+let sheetLeftAt = 0;
+function openSheet(name, html, how) {
+  const was = Date.now() - sheetLeftAt < 100; // it was open a moment ago, so it doesn't come up a second time
+  for (const [k, on] of Object.entries({ kind: how && 'ask', low: how === 'low', stay: how === 'low' && was }))
+    if (on) sheet.dataset[k] = on;
+    else delete sheet.dataset[k];
   sheet.setAttribute('aria-label', name);
   sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}<button class="vh" data-a="shutsheet">Close</button></div>`;
   const f = $('phone').getBoundingClientRect();
@@ -15623,12 +15671,13 @@ const leaveOverlayStep = () => {
 };
 function leaveSheet() {
   leaveOverlayStep();
+  sheetLeftAt = Date.now();
   sheet.close();
 }
 sheet.addEventListener('close', () => {
   if (sheet.open) return; // another one was opened in its place
   sheet.innerHTML = sheet.className = sheet.style.cssText = '';
-  delete sheet.dataset.kind;
+  for (const k of ['kind', 'low', 'stay']) delete sheet.dataset[k];
   if (state.take?.ask) return leaveOverlayStep(); // see ask.js
   historyAfterOverlay();
 });
@@ -15641,7 +15690,7 @@ sheet.addEventListener('click', (e) => {
     dy = 0,
     moved = 0;
   sheet.addEventListener('pointerdown', (e) => {
-    if (e.target === sheet || sheet.dataset.kind) return;
+    if (e.target === sheet || (sheet.dataset.kind && !sheet.dataset.low) || e.target.closest('.choices')) return;
     y0 = e.clientY;
     dy = 0;
   });
@@ -15679,9 +15728,11 @@ sheet.addEventListener('click', (e) => {
 }
 
 /* ==== ask.js ==== */
-// The small dialog for "Reserved" and "Used": how many, and for which project. It opens over whatever is open, the page of a piece or a
-// list, and never leads away from it. It stands above the bar at the bottom, so the switch with the three states stays in view and shows
-// already what was tapped; closing the dialog without an answer puts it back.
+// The question for "Reserved" and "Used": how many, and for which project. It opens over whatever is open, the page of a piece or a
+// list, and never leads away from it.
+//   Asked by the switch with the three states, it stands above the bar at the bottom, so the switch stays in view and shows already what
+//   was tapped; closing it without an answer puts it back.
+//   Asked by a menu behind three dots, it stays in the sheet where the menu was, over the bar. The same goes for "Buy more".
 //
 // All of it is in state.take: then = 'reserve', 'use' or 'move', q = how many, pick = the project that is ticked (0 = none),
 // cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
@@ -15693,6 +15744,7 @@ const askProjects = () => activeProjects().filter((pr) => !pr.loose);
 function openAsk(take) {
   const p = pieceById(state.id),
     { then } = take,
+    above = state.take?.above,
     active = askProjects(),
     any = active.length || (then !== 'use' && archivedProjects().length),
     most = then === 'reserve' ? freeCount(p) : p.q;
@@ -15705,9 +15757,9 @@ function openAsk(take) {
     last = then === 'use' && state.nopr ? null : active.find((pr) => pr.id === state.work);
   if (then !== 'move') t.pick = (own || last || (then === 'reserve' && active.length === 1 && active[0]))?.id || 0;
   t.ask = 1;
-  sheet.dataset.kind = 'ask';
-  openSheet(askTitle(), '');
-  placeAsk();
+  t.above = ['reserve', 'use'].includes(tappedId) || (tappedId === 'b-useother-' && above);
+  openSheet(askTitle(), '', t.above ? 'above' : 'low');
+  if (t.above) placeAsk();
   render(); // the switch; it paints the dialog too
 }
 // above the bar at the bottom, not over it
@@ -15825,9 +15877,7 @@ const wantedNow = () =>
 function openBuying(what) {
   buying = what;
   buying.q = wantedNow() || 1;
-  sheet.dataset.kind = 'ask';
-  openSheet('Buy more', '');
-  placeAsk();
+  openSheet('Buy more', '', 'low');
   paintBuying();
 }
 function paintBuying() {
@@ -15901,13 +15951,13 @@ Object.assign(actions, {
     leaveOverlays();
     if (buying.s && !s) return;
     if (s) {
-      rememberUndo(`${q}× ${supplyName(s)} on the shopping list.`);
+      rememberUndo(`${q}× ${supplyName(s)} on the shopping list.`, 1);
       s.low = 1;
       s.want = q;
       s.ed = Date.now();
     } else {
       const there = sheetsWanted(p, f);
-      rememberUndo(`${plural(q, 'full sheet')} on the shopping list.`);
+      rememberUndo(`${plural(q, 'full sheet')} on the shopping list.`, 1);
       if (there) Object.assign(there, { buy: q, q: q + there.got + there.cut });
       else buyLoose({ m: p.m, t: p.t, l: Math.max(...f), w: Math.min(...f), q });
     }
@@ -15927,7 +15977,7 @@ Object.assign(actions, {
       q = pieceCount(x.n);
     if (!a || !b) return $(a ? 'n-part.w' : 'n-part.l').focus();
     if (toNumber(x.n) > MOST) return showError(`${MOST_TEXT}.`);
-    rememberUndo(`${partsText(q)} on the shopping list.`);
+    rememberUndo(`${partsText(q)} on the shopping list.`, 1);
     buyLoose({ m, t, l: Math.max(a, b), w: Math.min(a, b), q });
     state.part = null;
     actions.back();
@@ -18088,7 +18138,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-95af5b6b') {
+    if (all.length && all.at(-1) !== 'sheet-stock-96f5df57') {
       due = true;
       swap();
     }

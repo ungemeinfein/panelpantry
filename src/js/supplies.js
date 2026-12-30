@@ -289,7 +289,8 @@ Object.assign(actions, {
   low(d) {
     leaveOverlays();
     const s = supplyById(+d.v);
-    dropUndo();
+    if (s.low) dropUndo();
+    else rememberUndo(`${supplyName(s)} is on the shopping list.`, 1);
     setLow(s, s.low ? 0 : 1);
     s.ed = Date.now();
     render();
@@ -307,7 +308,7 @@ Object.assign(actions, {
     leaveOverlays();
     const s = supplyById(+d.v),
       before = supplyTotal(s);
-    rememberUndo(`Empty: ${supplyName(s)}.${before === 1 ? ' It is on the shopping list.' : ''}`);
+    rememberUndo(`Empty: ${supplyName(s)}.${before === 1 ? ' It is on the shopping list.' : ''}`, before === 1);
     s.o--;
     supplyChanged(s, before);
     render();
@@ -315,9 +316,7 @@ Object.assign(actions, {
   // ticked off on the shopping list: how many there are now is worth a question, as the stock goes by it
   gotsupply(d) {
     state.bought = { id: +d.v, q: Math.min(wanted(supplyById(+d.v)) || 1, MOST_SUPPLY - supplyById(+d.v).q || 1) };
-    sheet.dataset.kind = 'ask';
-    openSheet('How many did you buy?', '');
-    placeAsk();
+    openSheet('How many did you buy?', '', 'low');
     paintBought();
   },
   boughtq(d) {

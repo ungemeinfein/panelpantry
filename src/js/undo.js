@@ -65,10 +65,10 @@ for (const t of ['pointerup', 'pointercancel'])
     startUndoTimer();
   });
 document.addEventListener('focusin', (e) => {
-  if (e.target.id === 'undoit') clearTimeout(undoTimer);
+  if (e.target.closest('#undo')) clearTimeout(undoTimer);
 });
 document.addEventListener('focusout', (e) => {
-  if (e.target.id === 'undoit') {
+  if (e.target.closest('#undo')) {
     undoTimerFor = null;
     startUndoTimer();
   }
@@ -76,9 +76,11 @@ document.addEventListener('focusout', (e) => {
 let undoPulledAt = 0; // a swipe that ends on the Undo button is not a tap on it
 // call before any change that a mis-tap could cause
 // While offcuts are being added, each step remembers the one before, so Undo takes them back one at a time and the used piece last.
-const rememberUndo = (t) => {
+// listed: it put something on the shopping list, so the message leads there too
+const rememberUndo = (t, listed) => {
   state.undo = {
     text: t,
+    ...(listed && { listed: 1 }),
     data: JSON.stringify([
       state.stock,
       state.mats,

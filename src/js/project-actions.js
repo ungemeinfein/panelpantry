@@ -250,6 +250,7 @@ Object.assign(actions, {
       ]
         .filter(Boolean)
         .join(' '),
+      Object.keys(missing).length,
     );
     // a part that was planned before keeps its label
     let old = pr.plan.flatMap((s) => s.cuts);
@@ -465,7 +466,7 @@ Object.assign(actions, {
   },
   pickproject(d) {
     const { name, m, t, l, w, q, buy } = state.part;
-    dropUndo();
+    rememberUndo(`${partsText(q)} on the shopping list.`, 1);
     reopen(projectById(+d.v));
     state.work = +d.v;
     addPart(projectById(+d.v), { name, m, t, l, w, q, buy });
