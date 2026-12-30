@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-enE+Q+C7E/MrA7uuUOgCe5xx5pSed3uvLf1zWDybCj4=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1QQ25JOEaOs82qTOX1qdweD77OS4io+ohbjmxk7R01A=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3077,6 +3077,7 @@ input[type='date'] {
   text-align: left;
 }
 #view.used,
+#view:has(> .summary .tolist),
 #view:has(.seg.three) {
   padding-bottom: 110px;
 }
@@ -9160,6 +9161,13 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.71.1',
+    '30 Dec 2026, 17:16',
+    [
+      'Repaired: on the page of hardware and paint, a message at the bottom could cover “Edit” until it went away. It can be scrolled clear of it now.',
+    ],
+  ],
   [
     '0.71',
     '30 Dec 2026, 17:06',
@@ -19895,7 +19903,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-c86e459d') {
+    if (all.length && all.at(-1) !== 'sheet-stock-9c1b35ff') {
       due = true;
       swap();
     }

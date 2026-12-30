@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.71.1',
+    '30 Dec 2026, 17:16',
+    [
+      'Repaired: on the page of hardware and paint, a message at the bottom could cover “Edit” until it went away. It can be scrolled clear of it now.',
+    ],
+  ],
+  [
     '0.71',
     '30 Dec 2026, 17:06',
     [

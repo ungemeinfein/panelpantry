@@ -3060,6 +3060,7 @@ input[type='date'] {
   text-align: left;
 }
 #view.used,
+#view:has(> .summary .tolist),
 #view:has(.seg.three) {
   padding-bottom: 110px;
 }
