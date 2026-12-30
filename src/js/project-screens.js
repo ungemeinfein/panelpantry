@@ -30,7 +30,7 @@ const plannedHtml = (p, short) => {
           : full && partly
             ? `${full} reserved, ${partly} partly`
             : `${full || partly} of ${p.q} ${full ? '' : 'partly '}reserved`;
-  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span>${short ? '' : `<span>${esc(by.map(({ pr }) => pr.name).join(', '))}</span>`}</span>`;
+  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span>${short ? '' : `<span>${by.map(({ pr }) => `<span class="who">${projectHtml(pr)}</span>`).join('')}</span>`}</span>`;
 };
 // what has become of parts, one label each; nothing for what is still open
 const statusTags = (s, q) => {
@@ -92,7 +92,7 @@ const reservedText = (pr) => (pr.plan.length ? `${piecesText(pr.plan.length)} re
 // someone who has only those would think they are gone. Unless a used piece is just added to its record, picking one opens it again.
 const projectChoice = (action, first = [], except) => {
   const button = (small) => (pr) =>
-      actionButton(action, pr.id, `<span>${esc(pr.name)}${small ? `<small>${small}</small>` : ''}</span>`, !record && pr.id === state.work ? 'on' : ''), // prettier-ignore
+      actionButton(action, pr.id, `<span>${projectHtml(pr)}${small ? `<small>${small}</small>` : ''}</span>`, !record && pr.id === state.work ? 'on' : ''), // prettier-ignore
     done = archivedProjects().filter((pr) => pr !== except).slice(0, 5), // prettier-ignore
     record = action === 'forproject' && state.take.then === 'use';
   return `<div class="col1">${unique([...first, ...activeProjects()].filter((pr) => pr && pr !== except))
@@ -114,7 +114,7 @@ const projectRow = (pr) => {
       s.q && partsText(s.q),
       reservedText(pr),
     ].filter(Boolean);
-  return `<li><button class="piece plain" id="project-${pr.id}" data-a="openproject" data-v="${pr.id}"><span><b class="name">${esc(pr.name)}</b><span class="facts lines">${facts.map((x) => `<span>${x}</span>`).join('')}</span>${pr.done ? '' : statusTags(s, s.q)}</span>${state.pics[pr.pic] ? `<img src="${esc(state.pics[pr.pic])}" alt="">` : icon('more')}</button></li>`;
+  return `<li><button class="piece plain" id="project-${pr.id}" data-a="openproject" data-v="${pr.id}"><span><b class="name">${projectHtml(pr)}</b><span class="facts lines">${facts.map((x) => `<span>${x}</span>`).join('')}</span>${pr.done ? '' : statusTags(s, s.q)}</span>${state.pics[pr.pic] ? `<img src="${esc(state.pics[pr.pic])}" alt="">` : icon('more')}</button></li>`;
 };
 const projectField = (k, label, value, go) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="60" enterkeyhint="next" id="n-np.${k}" data-in="np.${k}" data-go="${go}" value="${esc(value)}"></label>`;
@@ -199,7 +199,7 @@ ${
       ready = s.q > 0 && s.cut + s.got === s.q, // nothing left to plan, buy or cut
       pic = state.pics[pr.pic];
     return {
-      h: `<div><h1>${esc(pr.name)}</h1><p class="soft">${[isSampleProject(pr) && 'Sample', esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q)].filter(Boolean).join('<br>')}</p></div><div class="seg three" role="group" aria-label="Status">${[
+      h: `<div><h1>${projectHtml(pr)}</h1><p class="soft">${[isSampleProject(pr) && 'Sample', esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q)].filter(Boolean).join('<br>')}</p></div><div class="seg three" role="group" aria-label="Status">${[
         ['0', 'Planning', !pr.done && !pr.on],
         ['1', 'In progress', !pr.done && pr.on],
         ['done', 'Done', pr.done],
@@ -242,7 +242,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
         return `<li><button class="piece plain${own ? ' held' : ''}" id="hold-${p.id}" data-a="hold" data-v="${p.id}" aria-pressed="${!!own}"${own || freeCount(p) > 0 ? '' : ' disabled'}><span>${factsHtml(p, '', 1)}${own ? `<span class="tags"><span class="tag">${p.q > 1 ? own + ' reserved' : 'Reserved'}</span></span>` : ''}</span>${own ? icon('tick') : ''}</button></li>`;
       };
     return {
-      h: `<div><h1>Reserve from my stock</h1><p class="soft">${esc(pr.name)}</p></div>${
+      h: `<div><h1>Reserve from my stock</h1><p class="soft">${projectHtml(pr)}</p></div>${
         byKind(state.stock)
           .sort((a, b) => wanted.includes(kindOf(b[0])) - wanted.includes(kindOf(a[0])))
           .map(
@@ -373,7 +373,13 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           ? ''
           : `<div class="total"><b>${aboutPrice(costs.sum).replace('a', 'A')}</b><p>Not included: ${leftOut.join(', ')}</p></div>`,
       row = (g, r, a, label, pr) =>
-        `<li><div class="piece plain"><span><b>${bigSizeHtml(r)}</b><span class="facts">${r.n}×${r.from.some(([, x]) => x.name) ? ' ' + esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')) : ''}</span>${state.shop || pr ? '' : `<span class="facts">${esc(unique(r.from.map(([pr]) => pr.name)).join(', '))}</span>`}</span><button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w, pr?.id || ''].join('|'))}">${label}</button></div></li>`,
+        `<li><div class="piece plain"><span><b>${bigSizeHtml(r)}</b><span class="facts">${r.n}×${r.from.some(([, x]) => x.name) ? ' ' + esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')) : ''}</span>${
+          state.shop || pr
+            ? ''
+            : `<span class="facts">${unique(r.from.map(([pr]) => pr))
+                .map(projectHtml)
+                .join(', ')}</span>`
+        }</span><button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w, pr?.id || ''].join('|'))}">${label}</button></div></li>`,
       list = ({ groups, costs, pr }, a, label, priced) =>
         groups
           .map(
@@ -394,7 +400,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           .join('');
     const name = ({ pr, costs }, priced) =>
         pr
-          ? `<div class="forproject"><h2 class="part">${esc(pr.name)}</h2>${priced && costs.sum !== undefined ? `<p class="soft">${aboutPrice(costs.sum).replace('a', 'A')}</p>` : ''}</div>`
+          ? `<div class="forproject"><h2 class="part">${projectHtml(pr)}</h2>${priced && costs.sum !== undefined ? `<p class="soft">${aboutPrice(costs.sum).replace('a', 'A')}</p>` : ''}</div>`
           : '',
       seg = (label, id, a, now, choices) =>
         `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`;
@@ -404,7 +410,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
     return {
       h: `${
         state.shop
-          ? `<div><h1>Shopping list</h1><p class="soft">${esc(scope[0].name)}</p></div>`
+          ? `<div><h1>Shopping list</h1><p class="soft">${projectHtml(scope[0])}</p></div>`
           : `<h1 class="vh">Shopping list</h1>${oneByOneField('extra.text', 'addextra')}${extrasHtml()}`
       }${
         !state.shop && (groups.length || bought.length)

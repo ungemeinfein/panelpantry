@@ -134,16 +134,17 @@
 #cart i {
   position: absolute;
   top: 5px;
-  left: 34px;
-  min-width: 21px;
-  padding: 0 6px;
+  left: 35px;
+  min-width: 20px;
+  padding: 0 5px;
   border-radius: 99px;
   background: var(--accent);
+  box-shadow: 0 0 0 2.5px var(--bg); /* or it merges with the cart */
   color: var(--on-accent);
-  font-size: 14px;
+  font-size: 13px;
   font-style: normal;
   font-weight: 700;
-  line-height: 21px;
+  line-height: 20px;
   text-align: center;
 }
 /* My stock has two buttons on the right: add, and the menu */
@@ -414,15 +415,25 @@ textarea:focus-visible {
 .athome .brand svg {
   filter: drop-shadow(0 1px 2px rgba(20, 8, 7, 0.55)) drop-shadow(0 2px 12px rgba(20, 8, 7, 0.6));
 }
-.plate {
+/* labels are one system: numbers on the wood have a frame, the letters and numbers of reserved cuts are filled, all else is the same */
+.plate,
+.mark {
   flex: none;
-  padding: 2px 8px;
+  display: inline-block;
+  padding: 1px 7px;
   border: 1.5px solid var(--line);
   border-radius: 6px;
   color: var(--ink);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
+  letter-spacing: 0;
   line-height: 1.3;
+  white-space: nowrap;
+}
+.mark {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
 }
 .write {
   display: grid;
@@ -749,8 +760,7 @@ canvas.box[data-corner] {
 }
 .skeleton svg {
   display: block;
-  width: 92px;
-  height: 76px;
+  width: 100%;
   fill: var(--card);
 }
 .misses {
@@ -1487,8 +1497,18 @@ textarea::placeholder {
 .rows .piece:active {
   transform: none;
 }
+/* also where buttons are bolder, as in a section */
+#phone .rows .piece {
+  font-size: 20px;
+  font-weight: 400;
+}
+/* every list has the same text: the size leads, material or name follows, the rest is quieter */
 .rows .piece b {
-  font-size: 25px;
+  font-size: 22px;
+}
+.rows .piece .facts {
+  gap: 4px 10px;
+  font-size: 16px;
 }
 .pic {
   position: relative;
@@ -1506,8 +1526,8 @@ textarea::placeholder {
 }
 .pic .amount {
   position: absolute;
-  right: -4px;
-  top: -6px;
+  right: 4px;
+  bottom: 0;
   box-shadow: 0 0 0 3px var(--card);
 }
 /* the pin stays with the first line of a long name */
@@ -1575,8 +1595,8 @@ canvas.live {
   margin-block: -8px;
 }
 .piece canvas.mini {
-  width: 92px;
-  height: 76px;
+  width: 100%;
+  height: calc(var(--pic) * 0.62);
   grid-column: auto;
 }
 .card {
@@ -2151,21 +2171,20 @@ li:has(> .more) {
   height: 28px;
 }
 #phone .rows .more {
-  width: 52px;
-  height: 100%;
+  width: 56px;
+  height: 52px;
+  padding: 0 0 6px 14px; /* the dots sit close to the corner, clear of the drawing, and the whole area can be tapped */
 }
-.rows li:has(> .more) .piece {
-  grid-template-columns: minmax(0, 1fr) 64px;
-  gap: 10px;
-  padding-right: 50px;
+/* a piece in a list: the drawing gets all the width the size leaves free, and lies low enough to pass under the dots */
+.rows .piece:has(> .pic) {
+  --pic: clamp(88px, 100vw - 240px, 136px);
+  grid-template-columns: minmax(0, 1fr) var(--pic);
+  gap: 8px;
+  padding: 12px 8px 12px 18px;
 }
-.rows li:has(> .more) .pic canvas {
-  width: 100%;
-  height: auto;
-}
-.rows li:has(> .more) .pic .amount {
-  top: -16px;
-  right: -8px;
+.rows .pic {
+  align-self: end;
+  margin-bottom: -4px;
 }
 #sheet .about {
   margin: 0;
@@ -2434,6 +2453,17 @@ li:has(> .more) {
 }
 .reserved > span {
   overflow-wrap: anywhere;
+}
+.reserved .who {
+  display: block;
+}
+/* in a list only the numbers have a frame */
+.rows .reserved {
+  font-size: 16px;
+}
+.rows .reserved .tag {
+  padding: 0;
+  box-shadow: none;
 }
 .reserved .tag {
   display: inline-flex;
@@ -3020,33 +3050,43 @@ input[type='date'] {
     flex-basis: 100%;
   }
 }
-/* the label of a reserved cut: a filled round tag, while a number on the wood has a frame */
-.mark {
-  flex: none;
-  display: inline-block;
-  margin-right: 6px;
-  padding: 2px 10px;
-  border-radius: 99px;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.35;
+/* a project's letters, behind its name and never alone on the next line */
+.letters {
   white-space: nowrap;
+}
+.letters .mark {
+  margin-left: 4px;
+  vertical-align: 0.1em;
 }
 .lead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
+  gap: 4px 10px;
 }
 .piece.line.pick {
   grid-template-columns: 30px minmax(0, 1fr);
   gap: 14px;
 }
-.rows li:has(> .more) .piece.line.pick {
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: 14px;
+/* in the list of everything reserved: the box is a button of its own, as high as the row, and the rest opens the piece */
+.rows .piece.where {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px 10px 12px 62px;
+}
+#phone .rows .tick {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: 62px;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-content: center;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 .tickbox {
   display: grid;
@@ -3080,6 +3120,9 @@ input[type='date'] {
   width: 22px;
   height: 22px;
 }
+.grouphead .link {
+  white-space: nowrap;
+}
 .grouphead {
   display: flex;
   align-items: baseline;
@@ -3087,8 +3130,8 @@ input[type='date'] {
   gap: 12px;
 }
 .grouphead h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
+  min-width: min-content;
+  overflow-wrap: break-word;
 }
 .seg small {
   font-size: inherit;
@@ -3108,9 +3151,6 @@ input[type='date'] {
 }
 .nowrap {
   white-space: nowrap;
-}
-#phone .line b {
-  font-size: 22px;
 }
 .cutlist .mark {
   margin-right: 4px;

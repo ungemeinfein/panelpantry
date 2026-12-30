@@ -253,7 +253,7 @@ function paintBox(cv) {
     lineGap = LINE_GAP * (mini ? 0.7 : 1);
   let below = 0; // pixels taken by the sheets under the top one
   const size = (a) => Math.min((w - pad[0] - pad[2]) / (a[2] - a[0]), (h - below - pad[1] - pad[3]) / (a[3] - a[1]));
-  const edge = edgeHeight(p) * (state.real ? 1 : mini ? 0.6 : live ? 0.8 : 1);
+  const edge = state.real ? FINE_LINE : mini ? 1 + p.t * 0.18 : edgeHeight(p) * (live ? 0.8 : 1);
   const key = [L, W, p.t, w, h, state.real, sheets, lines].join();
   let T = 0,
     k,
@@ -632,7 +632,7 @@ function paintBox(cv) {
         tags.push([cx, cy, wide, high]);
         g.fillStyle = colour;
         g.beginPath();
-        g.roundRect(cx - wide / 2, cy - high / 2, wide, high, high / 2);
+        g.roundRect(cx - wide / 2, cy - high / 2, wide, high, size * 0.36);
         g.fill();
         g.fillStyle = on;
         g.textAlign = 'center';

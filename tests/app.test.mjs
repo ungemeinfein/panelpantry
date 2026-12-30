@@ -980,7 +980,7 @@ test('a project: type parts, plan them from stock, cut a sheet, undo it', () =>
   phone(async (page) => {
     const before = (await stored(page)).stock;
     await newProject(page, 'Shelves <b>', [['800', '400', '2'], ['850', '400', '5'], ['2700', '700', '4']]); // prettier-ignore
-    assert.equal(await title(page), 'Shelves <b>');
+    assert.equal(await title(page), 'Shelves <b> SB');
     let [pr] = (await stored(page)).projects;
     assert.deepEqual(pr.parts.map((x) => [x.l, x.w, x.q]), [[800, 400, 2], [850, 400, 5], [2700, 700, 4]]); // prettier-ignore
     await page.tap('#next');
@@ -996,7 +996,7 @@ test('a project: type parts, plan them from stock, cut a sheet, undo it', () =>
     assert.equal(cut.stock.reduce((n, p) => n + p.q, 0), before.reduce((n, p) => n + p.q, 0) - 1); // prettier-ignore
     assert.equal(cut.projects[0].plan.length, pr.plan.length - 1);
     await page.tap('#undoit');
-    assert.equal(await title(page), 'Shelves <b>');
+    assert.equal(await title(page), 'Shelves <b> SB');
     const back = await stored(page);
     assert.deepEqual([back.stock, back.projects], [before, [pr]]);
     // an offcut leads back to the project
@@ -1007,7 +1007,7 @@ test('a project: type parts, plan them from stock, cut a sheet, undo it', () =>
     await page.tap('#next');
     await page.tap('#next');
     await page.tap('#b-finish-');
-    assert.equal(await title(page), 'Shelves <b>');
+    assert.equal(await title(page), 'Shelves <b> SB');
     const pieces = (list) => list.reduce((n, p) => n + p.q, 0);
     assert.equal(pieces((await stored(page)).stock), pieces(before));
   }));
@@ -1113,7 +1113,7 @@ test('what Find can not cover goes on the shopping list of a project', () =>
     await page.tap('#b-newproject-keep');
     await page.fill('[id="n-np.name"]', 'Stage');
     await page.tap('#next');
-    assert.equal(await title(page), 'Stage');
+    assert.equal(await title(page), 'Stage ST');
     const [x] = (await stored(page)).projects[0].parts;
     assert.deepEqual([x.m, x.t, x.l, x.w, x.q, x.buy], ['MDF', 19, 2700, 2000, 3, 3]);
   }));
@@ -1386,7 +1386,7 @@ test('reserve a piece, use it for a project, and no question without projects', 
     // used on the project's page: back to it
     await page.locator('[data-a=useheld]').first().tap();
     await page.tap('#b-finish-');
-    assert.equal(await title(page), 'Bed');
+    assert.equal(await title(page), 'Bed BE');
     s = await stored(page);
     assert.equal(s.stock.length, start.length - 1);
     assert.equal(s.projects[0].used[0].q, 1);
@@ -1468,7 +1468,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     await page.tap('#b-findfor-');
     assert.equal(await title(page), 'Specify material');
     await page.tap('#back');
-    assert.equal(await title(page), 'Bed');
+    assert.equal(await title(page), 'Bed BE');
     await page.tap('#b-findfor-');
     await search();
     await page.tap('#pieceopts'); // some of this one is reserved already, so the switch says how much instead of for whom
@@ -1599,7 +1599,7 @@ test('the shopping list opens from the home screen, with everything or by projec
     assert.match(await page.locator('#view').innerText(), /6×/);
     await page.tap('#show-1');
     assert.equal(await page.locator('[data-a=bought]').count(), 2);
-    assert.deepEqual(await page.locator('.forproject h2').allInnerTexts(), ['Gates', 'Doors']);
+    assert.deepEqual(await page.locator('.forproject h2').allInnerTexts(), ['Gates GA', 'Doors DO']);
     await page.locator('[data-a=bought]').first().tap();
     const got = async () => (await stored(page)).projects.map((pr) => pr.parts[0].got);
     assert.deepEqual(await got(), [0, 3], 'only for that project');
@@ -1918,8 +1918,35 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     // the page of the piece lists them, and a tap on the grey area opens the same options
     await page.tap('#b-start-stock');
     await page.tap('#view-reserved');
-    assert.equal(await page.locator('.pick').count(), 5);
+    assert.equal(await page.locator('.tick').count(), 5);
+    assert.match(
+      await page.locator('.grouphead h2').innerText(),
+      /Murphy bed\s+MB/,
+      'the letters stand behind the name',
+    );
+    // the same text as in the other view
+    const looks = () =>
+      page.evaluate(() =>
+        ['b', '.what', '.facts', '.fact', '.plate'].map((x) => {
+          const { fontSize, fontWeight, color } = getComputedStyle(document.querySelector(`.rows .piece ${x}`));
+          return [x, fontSize, fontWeight, color].join();
+        }),
+      );
+    const reservedLooks = await looks();
+    // only the box picks, a tap on the rest opens the piece, and back leads to the same ticks
+    await page.locator('.tick').first().tap();
+    assert.equal(await page.locator('.tick[aria-checked=true]').count(), 1);
+    await page.locator('.where').first().tap();
+    await page.waitForSelector('#view canvas[data-big]');
+    await page.tap('#back');
+    assert.equal(await page.locator('.tick[aria-checked=true]').count(), 1);
     await page.tap('#view-stock');
+    assert.deepEqual(await looks(), reservedLooks);
+    // the drawing is wide, and the three dots are in the corner above it
+    const row = page.locator('.rows li:has(> .more)').first(),
+      [whole, dots, mini] = await Promise.all([row, row.locator('.more'), row.locator('canvas')].map((x) => x.boundingBox())); // prettier-ignore
+    assert.ok(mini.width >= 110 && mini.height >= 65);
+    assert.ok(dots.width >= 48 && dots.height >= 48 && dots.y - whole.y < 3);
     const { stock } = await stored(page),
       big = stock.find((p) => p.l === 2000);
     await page.locator(`#p-${big.id}`).tap();

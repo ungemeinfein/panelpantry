@@ -19,13 +19,25 @@ const onPiece = (id) => reservedLines((x) => x.p.id === id);
 const sizeOfLine = (x) => (x.c ? { l: Math.max(x.c[2], x.c[3]), w: Math.min(x.c[2], x.c[3]) } : x.p);
 // a small filled tag, never a frame: that is how the numbers on the wood look
 const markHtml = (label) => (label ? `<span class="mark"><span class="vh">Cut </span>${label}</span>` : '');
+// a project's name with its letters behind it, wherever it stands as text: that is how he learns what MB1 belongs to
+const projectHtml = (pr) => {
+  if (!pr.let || pr.done || pr.loose) return esc(pr.name);
+  const [, start, end] = pr.name.match(/^(.*?)(\S{0,14})$/s); // the end of the name keeps the letters company
+  return `${esc(start)}<span class="letters">${esc(end)} <span class="mark">${pr.let}</span></span>`;
+};
 const nameOfPart = (x) => x.c && x.pr.parts.find((y) => y.id === x.c[4])?.name;
-// tick = to pick several, otherwise a tap shows the options and the project stands above the line; where = say which piece it is on
+// tick = to pick several, otherwise a tap shows the options and the project stands above the line; where = the list of everything
+// reserved: it says which piece a cut is on, a tap opens that piece as in every list, and only the box at the left picks
 const lineRow = (x, tick, where) => {
   const on = state.picked?.includes(x.key),
     name = nameOfPart(x),
-    size = sizeOfLine(x);
-  return `<li><button class="piece plain line${tick ? ' pick' : ''}" id="line-${x.key}" data-a="${tick ? 'pickline' : 'cutmenu'}" data-v="${x.key}"${tick ? ` role="checkbox" aria-checked="${!!on}"` : ''}>${tick ? `<i class="tickbox">${on ? icon('tick') : ''}</i>` : ''}<span><span class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></span>${where ? '' : tick ? `<span class="what">${esc(x.pr.name)}${name ? `, ${esc(name)}` : ''}</span>` : name ? `<span class="what">${esc(name)}</span>` : ''}${x.c ? '' : `<span class="what">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}${where ? `<span class="what">${name ? `${esc(name)}, ` : ''}${esc(pieceName(x.p))}</span><span class="facts">${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>` : ''}</span>${tick ? '' : icon('more')}</button>${tick && where ? `<button class="more" data-a="cutmenu" data-v="${x.key}" aria-label="Options for ${x.label}, ${sizeText(size)}">${icon('menu')}</button>` : ''}</li>`;
+    size = sizeOfLine(x),
+    picks = `data-a="pickline" data-v="${x.key}" role="checkbox" aria-checked="${!!on}"`,
+    box = `<i class="tickbox">${on ? icon('tick') : ''}</i>`;
+  // the list of everything reserved: the same lines as a piece in My stock, only with the cut's label beside the piece's number
+  if (where)
+    return `<li><button class="tick" id="tick-${x.key}" ${picks} aria-label="Pick ${x.label}, ${sizeText(size)}">${box}</button><button class="piece where" id="line-${x.key}" data-a="open" data-v="${x.p.id}"><span><b>${bigSizeHtml(size)}</b><span class="what">${esc(pieceName(x.p))}</span><span class="facts">${markHtml(x.label)}${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>${x.c ? (name ? `<span class="facts">${esc(name)}</span>` : '') : `<span class="facts">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}</span></button><button class="more" data-a="cutmenu" data-v="${x.key}" aria-label="Options for ${x.label}, ${sizeText(size)}">${icon('menu')}</button></li>`;
+  return `<li><button class="piece plain line${tick ? ' pick' : ''}" id="line-${x.key}" ${tick ? picks : `data-a="cutmenu" data-v="${x.key}"`}>${tick ? box : ''}<span><span class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></span>${tick ? `<span class="what">${esc(x.pr.name)}${name ? `, ${esc(name)}` : ''}</span>` : name ? `<span class="what">${esc(name)}</span>` : ''}${x.c ? '' : `<span class="what">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}</span>${tick ? '' : icon('more')}</button></li>`;
 };
 // one card on the page of a piece, by project; held = what is grey in the drawing above it
 const linesHtml = (p, held) => {
@@ -36,7 +48,7 @@ const linesHtml = (p, held) => {
       )
         .map(
           (pr) =>
-            `<li class="whose">${esc(pr.name)}</li>${all
+            `<li class="whose">${projectHtml(pr)}</li>${all
               .filter((x) => x.pr === pr)
               .map((x) => lineRow(x))
               .join('')}`,
@@ -189,12 +201,12 @@ Object.assign(screens, {
       picked = (state.picked = (state.picked || []).filter((k) => all.some((x) => x.key === k))),
       lines = all.filter((x) => picked.includes(x.key));
     return {
-      h: `${only ? `<div><h1>Reserved</h1><p class="soft">${esc(projectById(only).name)}</p></div>` : `<h1 class="vh">Reserved</h1>${stockViews()}`}${
+      h: `${only ? `<div><h1>Reserved</h1><p class="soft">${projectHtml(projectById(only))}</p></div>` : `<h1 class="vh">Reserved</h1>${stockViews()}`}${
         unique(all.map((x) => x.pr))
           .map((pr) => {
             const own = all.filter((x) => x.pr === pr),
               full = own.every((x) => picked.includes(x.key));
-            return `<section class="field"><div class="grouphead"><h2>${only ? partsText(own.length).replace('part', 'cut') : esc(pr.name)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? 'None' : 'Select all', 'link') : ''}</div><ul class="rows">${own.map((x) => lineRow(x, 1, 1)).join('')}</ul></section>`;
+            return `<section class="field"><div class="grouphead"><h2>${only ? partsText(own.length).replace('part', 'cut') : projectHtml(pr)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? 'None' : 'Select all', 'link') : ''}</div><ul class="rows">${own.map((x) => lineRow(x, 1, 1)).join('')}</ul></section>`;
           })
           .join('') || '<h2>Nothing is reserved.</h2>'
       }`,
@@ -300,7 +312,7 @@ Object.assign(actions, {
         `<li><button data-a="${go}" data-v="${x.key}" id="x-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
     openSheet(
       `Options for ${x.label}, ${sizeText(size)}`,
-      `<div class="about cut"><p class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></p><p>For ${esc(x.pr.name)}${name ? `, ${esc(name)}` : ''}</p><p>${x.c ? 'On' : `Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'},`} ${esc(pieceName(x.p))} ${plateHtml(x.p)}</p></div><ul>${it('useline', 'tick', x.c ? 'I cut this' : 'I used it')}${x.c ? it('recut', 'edit', 'Change size') : ''}${it('moveline', 'list', 'Move to another project')}${it('dropline', 'clear', 'Remove reservation', x.c ? 'Free again, and off the project’s list' : 'Free again for other projects')}</ul>`,
+      `<div class="about cut"><p class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></p><p>For ${projectHtml(x.pr)}${name ? `, ${esc(name)}` : ''}</p><p>${x.c ? 'On' : `Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'},`} ${esc(pieceName(x.p))} ${plateHtml(x.p)}</p></div><ul>${it('useline', 'tick', x.c ? 'I cut this' : 'I used it')}${x.c ? it('recut', 'edit', 'Change size') : ''}${it('moveline', 'list', 'Move to another project')}${it('dropline', 'clear', 'Remove reservation', x.c ? 'Free again, and off the project’s list' : 'Free again for other projects')}</ul>`,
     );
   },
   useline(d) {

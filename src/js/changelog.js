@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.38.1',
+    '30 Dec 2026, 12:04',
+    [
+      'My stock: the drawings are much bigger again, and their edges are slimmer, so a strip, a square, a thin and a thick sheet look different. The text beside them is slightly smaller.',
+      'The three dots are always in the top right corner of a list item, no longer halfway down.',
+      'My stock > Reserved: a tap on an item opens the piece, as in every other list. Only the box at the left ticks it.',
+      'All lists have the same text sizes and weights, and an item under Reserved is laid out like one under All pieces.',
+      'Labels are one system: M33 has a frame, MB1 is filled, and size, shape and lettering are the same. “Reserved” in a list has no frame any more.',
+      'A project’s letters stand behind its name, in My stock, on the page of a piece, in My projects and on the shopping list, so it is clear what MB1 belongs to.',
+      'Home screen: the number on the cart has a dark outline, so it stands out from the cart, and is slightly smaller. Above 99 it says “99+”.',
+    ],
+  ],
+  [
     '0.38',
     '30 Dec 2026, 11:58',
     [
