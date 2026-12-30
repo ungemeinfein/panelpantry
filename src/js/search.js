@@ -46,7 +46,10 @@ const pieceWords = (p) =>
 // also the numbers of the cuts that are reserved on it, and whom they are for
 const stockWords = (p) =>
   [pieceWords(p), ...onPiece(p.id).flatMap((x) => [x.label, x.pr.loose ? '' : x.pr.name])].join(' ');
-const supplyWords = (s) => [supplyName(s), BASES[s.base], KINDS[s.k], s.loc, s.no].filter(Boolean).join(' ');
+const supplyWords = (s) =>
+  [supplyName(s), ralText(s.ral), isRal(s.ral) && ralGerman(s.ral), BASES[s.base], KINDS[s.k], s.loc, s.no]
+    .filter(Boolean)
+    .join(' ');
 
 const searchHtml = () => {
   const { txt } = searchAt(),

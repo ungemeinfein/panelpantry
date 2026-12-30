@@ -3,7 +3,7 @@
 //   state.supplies  id, k = how it is counted: piece (hinges), box (screws) or bucket (paint, varnish and everything else liquid),
 //                   name, q = how many are there, of boxes and buckets the unopened ones, o = how many are opened,
 //                   ml = size of a bucket in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
-//                   base = water or solvent for paint, missing = not said,
+//                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = running low, so it is on the shopping list; 2 = the same, but set by
 //                   itself because none was left, on and ed as for pieces, s = still a sample, see presets.js
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
@@ -23,6 +23,7 @@ const SUPPLY_SCREENS = [
   'u_name',
   'u_size',
   'u_type',
+  'u_ral',
   'u_loc',
   'u_locnew',
   'u_form',
@@ -49,7 +50,8 @@ const volumeText = (ml) => (ml >= 1000 ? plural(ml / 1000, 'litre') : `${ml} ml`
 const screwText = (s) =>
   s.len && s.d ? `${s.d} × ${s.len} mm` : s.len ? `${s.len} mm long` : s.d ? `${s.d} mm thick` : '';
 const screwName = (s) => [s.name, screwText(s)].filter(Boolean).join(' ');
-const supplyName = (s) => screwName(s) + (inPaint(s) ? `, ${volumeText(s.ml)}` : '');
+const supplyName = (s) =>
+  screwName(s) + (inPaint(s) ? `, ${volumeText(s.ml)}` : '') + (isRal(s.ral) ? `, RAL ${s.ral}` : '');
 // a size typed into the name, such as “Screws 4x50”, belongs into the fields for it
 function sizeOutOfName(name) {
   const [, rest, d, len] = /^(|.*\s)(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)(?:\s*mm)?\s*$/i.exec(name) || [];
@@ -86,6 +88,7 @@ const supplyLook = (s) =>
     ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
     ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
     ...(s.base ? [s.base] : []),
+    ...(s.ral ? [s.ral] : []),
   ]);
 const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
 // A sample that is there already keeps its counts and only gets what it lacks: samples had no pictures, types or places up to 0.47
@@ -102,6 +105,25 @@ function addSampleSupplies() {
     s.pics = pic ? [addPic(drawSample(pic))] : [];
     s.s = supplyLook(s);
     if (!there) state.supplies.push(s);
+  }
+}
+// This one came with the RAL codes. Two devices that share their stock both add it, so it has the same id on both and stays one
+const NEW_SAMPLE = { name: 'Capacryl PU-Satin', id: 1798640000000000 };
+function addNewSample({ pic, place, ...x }) {
+  if (supplyById(NEW_SAMPLE.id)) return;
+  const s = { ...x, id: NEW_SAMPLE.id, on: Date.now(), loc: state.locs[place] || '', pics: [addPic(drawSample(pic))] };
+  s.s = supplyLook(s);
+  state.supplies.push(s);
+}
+// up to 0.60 there were no RAL codes: samples nobody has changed get theirs
+function addSampleColours() {
+  if (!hasSamples()) return;
+  for (const x of sampleSupplies().filter((x) => x.ral)) {
+    const s = state.supplies.find((y) => isSampleSupply(y) && y.k === x.k && y.name === x.name && y.ml === x.ml);
+    if (!s && x.name === NEW_SAMPLE.name) addNewSample(x);
+    if (!s || s.ral) continue;
+    s.ral = x.ral;
+    s.s = supplyLook(s);
   }
 }
 // Up to 0.33 each had one picture, and the size of screws was part of the name
@@ -130,6 +152,7 @@ function readSupplies(list, photos, locs) {
       len: s?.k === 'box' ? Math.min(MOST_LEN, Math.round(toNumber(s.len))) : 0,
       d: s?.k === 'box' ? Math.min(MOST_D, oneDecimal(s.d)) : 0,
       ...(s?.k === 'bucket' && Object.hasOwn(BASES, s.base ?? '') && { base: s.base }),
+      ...(s?.k === 'bucket' && readColour(s.ral) && { ral: readColour(s.ral) }),
       loc: locs.includes(s?.loc) ? s.loc : '',
       no: text(s?.no).slice(0, 40),
       pics: [...new Set(Array.isArray(s?.pics) ? s.pics : [s?.pic])]
@@ -159,11 +182,15 @@ const nameHtml = (s) =>
   esc(screwName(s))
     .replace(/ (?=(mm|cm|ml|l)\b)/g, '\u00a0')
     .replace(/ × /g, '\u00a0×\u00a0'); // no line break inside a size
+// beside its picture the round sample of its colour, or that alone and bigger
+const supplyPicture = (s) => {
+  const pic = state.pics[s.pics[0]];
+  return ralDot(s.ral, 1) + (pic ? `<img src="${esc(pic)}" alt="">` : '');
+};
 // Only to read, like every list: name, how many, and what helps to find it. A tap opens its page, and what changes something without
 // opening it is behind the three dots.
-const supplyRow = (s, { place = true } = {}) => {
-  const pic = state.pics[s.pics[0]];
-  return listItem({
+const supplyRow = (s, { place = true } = {}) =>
+  listItem({
     id: `supply-${s.id}`,
     kind: 'supply',
     open: ['opensupply', s.id],
@@ -172,15 +199,15 @@ const supplyRow = (s, { place = true } = {}) => {
     what: amountText(s),
     facts: [
       sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
+      esc(ralText(s.ral)),
       sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
     ],
     extra: s.low
       ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : supplyTotal(s) ? 'Running low' : 'To buy'], 'tobuy')
       : '',
-    pic: pic && `<img src="${esc(pic)}" alt="">`,
+    pic: supplyPicture(s),
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
-};
 // how many are there, boxes and buckets only the new ones, between −1 and +1
 const supplyCounter = (s) => {
   const path = `supply-${s.id}.q`;
@@ -225,6 +252,7 @@ Object.assign(screens, {
           ...(inPaint(s) ? [['Type', BASES[s.base]], ['Size', volumeText(s.ml)]] : []), // prettier-ignore
           ['Location', esc(s.loc)],
           ['Quantity', amountText(s)],
+          ...(inPaint(s) ? [['Colour', ralHtml(s.ral)]] : []),
         ],
       )}
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}

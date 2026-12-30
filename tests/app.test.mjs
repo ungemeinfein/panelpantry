@@ -2556,8 +2556,12 @@ const lookAt = async (page, kind) => {
     return b.dataset.v === k && Math.abs(left + width / 2 - innerWidth / 2) < 1;
   }, kind);
 };
+const closeKeyboard = async (page) => {
+  await page.evaluate(() => document.activeElement.blur());
+  await page.waitForSelector('#phone:not(.typing)');
+};
 // through the questions up to "Check and save"
-const newSupply = async (page, { kind, name, size, thick, type = '', loc = '' }) => {
+const newSupply = async (page, { kind, name, size, thick, type = '', ral, loc = '' }) => {
   const typed = async (k, text) => {
     await page.fill(`[id="n-sup.${k}"]`, text);
     await page.locator(`[id="n-sup.${k}"]`).blur();
@@ -2575,6 +2579,9 @@ const newSupply = async (page, { kind, name, size, thick, type = '', loc = '' })
     await typed('amt', size);
     await page.tap('#next');
     await page.tap(`#b-base-${type}`);
+    if (ral) await typed('ral', ral);
+    else await closeKeyboard(page);
+    await page.tap(ral ? '#next' : '#b-noral-');
   }
   if (await page.locator('.err').count()) return;
   await page.tap(loc ? `#b-supplyloc-${loc}` : '#b-supplyloc-');
@@ -2629,7 +2636,7 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#back');
     await lookAt(page, 'paint');
     await page.tap('#b-startsupply-');
-    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 1 of 5/);
+    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 1 of 6/);
     await page.tap('#next');
     assert.match(await page.locator('.err').innerText(), /name first/);
     await page.fill('[id="n-sup.name"]', 'White');
@@ -2644,6 +2651,8 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#back');
     assert.equal(await page.locator('#b-base-water').getAttribute('aria-pressed'), 'true');
     await page.tap('#b-base-water');
+    await closeKeyboard(page);
+    await page.tap('#b-noral-');
     // an answer on top of the question can be changed, and leads back here
     await page.tap('#j-u_size');
     await page.fill('[id="n-sup.amt"]', '3');
@@ -2991,7 +3000,7 @@ test('phones with the first samples get the new ones once, with pictures, and ke
         page.evaluate((keep) => {
           const s = JSON.parse(localStorage.getItem('sheet-stock')),
             bare = (x) => {
-              const { base, ...y } = { ...x, loc: '', no: '', pics: [] };
+              const { base, ral, ...y } = { ...x, loc: '', no: '', pics: [] };
               y.s = JSON.stringify([y.k, y.name, y.ml, '', '', '', ...(y.len ? [y.len, y.d, []] : [])]);
               return y;
             };
@@ -3000,6 +3009,7 @@ test('phones with the first samples get the new ones once, with pictures, and ke
           s.supplies[1].name = 'My stain';
           if (!keep) Object.assign(s, { supplies: [s.supplies[1]], stock: [], projects: [] });
           delete s.r8;
+          delete s.r10;
           localStorage.setItem('sheet-stock', JSON.stringify(s));
         }, keep);
       await before(true);
@@ -3009,14 +3019,14 @@ test('phones with the first samples get the new ones once, with pictures, and ke
         const { supplies } = await stored(page),
           white = supplies.filter((x) => x.name === 'White paint'),
           [mine] = supplies.filter((x) => x.name === 'My stain');
-        assert.equal(supplies.length, 22);
+        assert.equal(supplies.length, 23);
         assert.deepEqual([white.length, white[0].q, white[0].base, white[0].pics.length], [1, 1, 'water', 1]);
         assert.deepEqual([mine.pics, mine.loc], [[], '']);
       }
       await lookAt(page, 'paint');
       await page.tap('#b-start-supplies');
       const drawn = page.locator('.supply img');
-      assert.equal(await drawn.count(), 7);
+      assert.equal(await drawn.count(), 8);
       assert.ok(await drawn.evaluateAll((all) => all.every((x) => x.naturalWidth === 600)));
       await page.goBack();
       await page.waitForSelector('#wheel .on');
@@ -3024,6 +3034,128 @@ test('phones with the first samples get the new ones once, with pictures, and ke
       await page.reload();
       await page.waitForSelector('#wheel .on');
       assert.equal((await stored(page)).supplies.length, 1, 'whoever removed the samples gets none');
+    },
+    { samples: 1 },
+  ));
+
+test('paint has a RAL colour, found by number or name, with a sample in the list, on its page and on the shopping list', () =>
+  phone(async (page) => {
+    const field = page.locator('[id="n-sup.ral"]'),
+      quiet = async () => {
+        await field.blur();
+        await page.waitForSelector('#phone:not(.typing)');
+      };
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Front door', size: '2,5', ral: 'RAL 7016' });
+    assert.match(await page.locator('#r-u_ral').innerText(), /RAL 7016 Anthracite grey/);
+    await page.tap('#next');
+    assert.equal((await supply(page, 'Front door')).ral, '7016');
+    const dot = page.locator('.supply .ral');
+    assert.equal(await dot.evaluate((x) => getComputedStyle(x).backgroundColor), 'rgb(56, 62, 66)');
+    assert.equal(await dot.getAttribute('aria-label'), 'RAL 7016 Anthracite grey');
+    // what isn't clear or isn't there leads no further
+    await page.tap('.supply');
+    assert.match(await page.locator('.summary').innerText(), /Colour\s+RAL.7016 Anthracite grey/);
+    await page.tap('[id^=b-editsupply-]');
+    await page.tap('#r-u_ral');
+    await field.fill('7099');
+    await quiet();
+    assert.match(await page.locator('#ralnow').innerText(), /No RAL colour like that/);
+    await page.tap('#next');
+    assert.match(await page.locator('.err').innerText(), /no RAL colour/);
+    await field.fill('schw');
+    await quiet();
+    await page.tap('#next');
+    assert.match(await page.locator('.err').innerText(), /Pick one/);
+    assert.match(await page.locator('#ralnow button').first().innerText(), /1016 Sulfur yellow\s+Schwefelgelb/);
+    await page.tap('#ral-1016');
+    await page.tap('#next');
+    assert.equal((await supply(page, 'Front door')).ral, '1016');
+    await page.tap('#u-low');
+    await page.tap('#back');
+    // the search knows number and both names
+    await page.tap('#search');
+    for (const [text, n] of [
+      ['1016', 1],
+      ['sulfur', 1],
+      ['schwefelgelb', 1],
+      ['7016', 0],
+    ]) {
+      // prettier-ignore
+      await page.fill('#n-search', text);
+      assert.equal(await page.locator('.supply').count(), n, text);
+    }
+    await page.tap('#endsearch');
+    // the same paint in another colour is another paint
+    await newSupply(page, { name: 'Front door', size: '2,5' });
+    await page.tap('#next');
+    assert.equal((await stored(page)).supplies.length, 2);
+    assert.equal(await page.locator('.supply .ral').count(), 1);
+    await page.tap('#back');
+    await page.tap('#cart');
+    assert.match(await page.locator('#view').innerText(), /2\.5 litres\s+RAL.1016 Sulfur yellow/);
+  }));
+
+test('paint is filtered by colour: red reaches from pink to purple, varnish is transparent, and only what is there is offered', () =>
+  phone(async (page) => {
+    const one = (id, name, ral) => ({ id, k: 'bucket', name, q: 1, o: 0, ml: 750, len: 0, d: 0, loc: '', no: '', pics: [], low: 0, ...(ral && { ral }) }); // prettier-ignore
+    await setState(
+      page,
+      `(s) => {
+      s.supplies = ${JSON.stringify([one(901, 'Fire', '3020'), one(902, 'Rosy', '3015'), one(903, 'Purple', '4008'), one(904, 'Sky', '5015'), one(905, 'Thinner')])};
+      s.uf = { paint: { b: [], k: [], st: [], txt: null } }; // as saved by 0.60
+    }`,
+    );
+    const names = () => page.locator('.supply b').allInnerTexts();
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Varnish', size: '1' });
+    await page.tap('#r-u_ral');
+    await page.locator('[id="n-sup.ral"]').blur();
+    await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('#ral-clear');
+    assert.match(await page.locator('#r-u_ral').innerText(), /Transparent/);
+    await page.tap('#next');
+    assert.equal((await supply(page, 'Varnish')).ral, 'clear');
+    await page.tap('#b-spick-c');
+    assert.match(await page.locator('#k-red').innerText(), /Red\s+3 items/);
+    const offered = await page.locator('#view [id^=k-]').evaluateAll((all) => all.map((x) => x.id.slice(2)));
+    assert.deepEqual(offered, ['red', 'pink', 'violet', 'blue', 'clear', 'none']);
+    await page.tap('#k-red');
+    await page.tap('#next');
+    assert.deepEqual(await names(), ['Fire', 'Purple', 'Rosy']);
+    await page.tap('#b-spick-c');
+    await page.tap('#k-red');
+    await page.tap('#k-clear');
+    await page.tap('#next');
+    assert.deepEqual(await names(), ['Varnish']);
+  }));
+
+test('samples from before the RAL codes get theirs once, with the new one, and own entries stay as they are', () =>
+  phone(
+    async (page) => {
+      const older = () =>
+        page.evaluate(() => {
+          const s = JSON.parse(localStorage.getItem('sheet-stock'));
+          s.supplies = s.supplies.filter((x) => !/^Capacryl/.test(x.name));
+          for (const x of s.supplies.filter((x) => x.ral)) {
+            x.s = JSON.stringify(JSON.parse(x.s).filter((y) => y !== x.ral));
+            delete x.ral;
+          }
+          s.supplies.find((x) => x.name === 'Blue paint').name = 'My blue';
+          delete s.r10;
+          localStorage.setItem('sheet-stock', JSON.stringify(s));
+        });
+      await older();
+      for (let k = 0; k < 2; k++) {
+        await page.reload();
+        await page.waitForSelector('#wheel .on');
+        const { supplies } = await stored(page),
+          ral = (name) => supplies.find((x) => x.name === name).ral;
+        assert.equal(supplies.length, 22);
+        assert.deepEqual(['White paint', 'Capacryl PU-Satin', 'My blue'].map(ral), ['9010', '1016', undefined]);
+      }
+      await page.tap('#opts');
+      assert.match(await page.locator('#o-nosamples').innerText(), /21 supplies/, 'all but the own one');
     },
     { samples: 1 },
   ));
@@ -3052,16 +3184,25 @@ test('holding −1 on the last ones stops at none and marks it as running low', 
 test('supplies come back from a backup, nothing malformed gets through, and samples go together', () =>
   phone(
     async (page) => {
-      assert.equal((await stored(page)).supplies.length, 21);
+      assert.equal((await stored(page)).supplies.length, 22);
       await page.tap('#opts');
-      assert.match(await page.locator('#o-nosamples').innerText(), /21 supplies/);
+      assert.match(await page.locator('#o-nosamples').innerText(), /22 supplies/);
       await page.tap('#o-nosamples');
       assert.equal((await stored(page)).supplies.length, 0);
       await page.reload();
       await page.waitForSelector('#wheel .on');
       assert.equal((await stored(page)).supplies.length, 0, 'removed ones stay away');
       await openFiles(page);
-      const good = { k: 'bucket', name: '<img src=x onerror=alert(1)>', ml: 750, q: 2, o: 1, loc: 'Workshop', low: 1 };
+      const good = {
+        k: 'bucket',
+        name: '<img src=x onerror=alert(1)>',
+        ml: 750,
+        q: 2,
+        o: 1,
+        loc: 'Workshop',
+        low: 1,
+        ral: '<b>',
+      };
       await give(page, backup({ supplies: [good, null, { k: 'x', name: 'a' }, { k: 'bucket', name: 'no size', q: 1 }, { k: 'box', name: 'Screws', q: 1e9, o: 'x', loc: 'nowhere', pic: 'p9', pics: ['p8', 3], len: 'x', d: 1e9, low: 7 }] })); // prettier-ignore
       await page.waitForSelector('#b-doload-');
       assert.match(await page.locator('#view').innerText(), /Supplies now: 0, in the backup: 2/);
@@ -3069,6 +3210,7 @@ test('supplies come back from a backup, nothing malformed gets through, and samp
       await page.waitForSelector('#wheel .on');
       const [a, b] = (await stored(page)).supplies;
       assert.deepEqual([a.q, a.o, a.ml, a.loc, a.low], [2, 1, 750, 'Workshop', 1]);
+      assert.equal('ral' in a, false);
       assert.deepEqual([b.q, b.o, b.loc, b.pics, b.len, b.d, b.low], [999, 0, '', [], 0, 30, 0]);
       await lookAt(page, 'paint');
       await page.tap('#b-start-supplies');
@@ -3514,7 +3656,7 @@ test('share: a piece and a bucket of paint go to the phone as one picture each',
       const bucket = await share('.more', '#u-sharesupply');
       // they have no page, and with text beside it an iPhone would drop the picture
       assert.equal('text' in bucket, false);
-      assert.match(bucket.files[0][0], /litres?\.jpg$|ml\.jpg$/);
+      assert.match(bucket.files[0][0], /(litres?|ml)(, RAL \d{4})?\.jpg$/);
       await page.locator('.piece').first().tap();
       assert.equal((await share('#pieceopts', '#u-sharesupply')).files[0][0], bucket.files[0][0]);
     },

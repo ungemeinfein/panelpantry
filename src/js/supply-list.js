@@ -1,11 +1,23 @@
 // My hardware and My paint: the same list as My stock, with the same filters, count and sorting on top (filterChips and listTools in
 // parts.js). Whatever changes in one of the three lists changes in all of them, or has its reason in docs/list-items.md.
 //
-//   state.uf  one entry per list, hardware and paint: b, k, st = what is picked of each filter below, empty = everything;
+//   state.uf  one entry per list, hardware and paint: c, b, k, st = what is picked of each filter below, empty = everything;
 //             by and rev = the sorting, txt = what is searched for, see search.js. The picks of an open question are in state.sf.pick, as in My stock
-//   state.uq  which filter is being asked for: b, k or st
+//   state.uq  which filter is being asked for: c, b, k or st
 
 const SUPPLY_FILTERS = {
+  c: {
+    name: 'Colour',
+    title: 'Filter by colour',
+    all: 'All colours',
+    values: {
+      ...Object.fromEntries(Object.entries(COLOUR_GROUPS).map(([k, [name]]) => [k, name])),
+      none: 'Not entered',
+    },
+    of: (s) => (ralText(s.ral) ? colourGroups(s.ral) : ['none']),
+    mark: groupDot,
+    some: 1, // there are many, so only those he has
+  },
   b: {
     name: 'Type',
     title: 'Filter by type',
@@ -28,12 +40,14 @@ const SUPPLY_FILTERS = {
     of: (s) => [s.q && s.k !== 'piece' && 'full', s.o && 'open', s.low && 'low'],
   },
 };
-const filtersOf = (tab) => (tab === 'paint' ? ['b', 'st'] : ['k', 'st']);
-const blankSupplyFilter = () => ({ b: [], k: [], st: [], txt: null });
+const filtersOf = (tab) => (tab === 'paint' ? ['c', 'b', 'st'] : ['k', 'st']);
+const blankSupplyFilter = () => ({ c: [], b: [], k: [], st: [], txt: null });
 const supplyFilter = () => {
   const tab = state.tab === 'paint' ? 'paint' : 'hardware';
   state.uf ??= {};
-  return (state.uf[tab] ??= blankSupplyFilter());
+  const f = (state.uf[tab] ??= blankSupplyFilter());
+  f.c ??= []; // since 0.61
+  return f;
 };
 const suitsSupplyFilter = (f) => (s) =>
   filtersOf(inPaint(s) ? 'paint' : 'hardware').every(
@@ -88,13 +102,13 @@ ${listTools(any ? `${list.length} of ${all.length}` : plural(all.length, 'item')
     };
   },
   u_filter() {
-    const { title, all, values, of } = SUPPLY_FILTERS[state.uq],
+    const { title, all, values, of, mark, some } = SUPPLY_FILTERS[state.uq],
       { pick } = state.sf,
       list = suppliesIn(state.tab),
       count = (v) => list.filter((s) => of(s).includes(v)).length,
-      shown = Object.keys(values).filter((v) => v !== 'none' || count(v) || pick.includes(v));
+      shown = Object.keys(values).filter((v) => (v !== 'none' && !some) || count(v) || pick.includes(v));
     return {
-      h: `<h1>${title}</h1>${tickButtons('sf.pick', shown, pick, (v) => `<span>${values[v]}<small>${plural(count(v), 'item')}</small></span>`)}`,
+      h: `<h1>${title}</h1>${tickButtons('sf.pick', shown, pick, (v) => `<span>${values[v]}<small>${mark ? mark(v) : ''}${plural(count(v), 'item')}</small></span>`)}`,
       b: nextButton(pick.length ? `Show ${state.tab === 'paint' ? 'paint' : 'hardware'}` : all),
     };
   },

@@ -3706,3 +3706,91 @@ dl.details dd {
 .apart .from > span {
   display: flex;
 }
+
+/* the round sample of a paint's colour, see ral.js. The rim keeps white and black in sight */
+.ral {
+  flex: none;
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+/* transparent: the squares that picture editors show where there is nothing */
+.ral.clear {
+  background: repeating-conic-gradient(var(--ink) 0 25%, var(--line) 0 50%) 50% / 12px 12px;
+}
+#phone .apart .supply .pic:has(.ral) {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 8px;
+}
+#phone .apart .supply .pic .ral {
+  width: 60px;
+  height: 60px;
+}
+#phone .apart .supply .pic:has(img):has(.ral) {
+  --pic: 112px;
+}
+#phone .apart .supply .pic:has(img) .ral {
+  width: 36px;
+  height: 36px;
+}
+#ralnow p {
+  margin: 0;
+  color: var(--soft);
+}
+#ralnow .now,
+#ralnow button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--ink);
+  font-size: 20px;
+  text-align: left;
+}
+#ralnow .ral {
+  width: 40px;
+  height: 40px;
+}
+#ralnow .now .ral {
+  width: 72px;
+  height: 72px;
+}
+#ralnow small {
+  display: block;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--soft);
+}
+#ralnow > button {
+  margin-top: 12px;
+}
+#ralnow button.on,
+#ralnow button.on small {
+  color: var(--on-accent);
+}
+#ralnow ul {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+#ralnow button {
+  width: 100%;
+  min-height: 64px;
+}
+.check .ral {
+  margin-right: 10px;
+  vertical-align: -3px;
+}
+.summary dl > :last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+button small > .ral {
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  vertical-align: -3px;
+}

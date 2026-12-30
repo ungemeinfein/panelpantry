@@ -7,9 +7,9 @@ const stepsOf = (s) =>
   ({
     piece: ['u_kind', 'u_name', 'u_loc', 'u_form'],
     box: ['u_kind', 'u_name', 'u_size', 'u_loc', 'u_form'],
-    bucket: ['u_name', 'u_size', 'u_type', 'u_loc', 'u_form'],
+    bucket: ['u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_form'],
   })[s.k];
-const SUPPLY_STEPS = ['u_kind', 'u_name', 'u_size', 'u_type', 'u_loc', 'u_locnew', 'u_form'];
+const SUPPLY_STEPS = ['u_kind', 'u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_locnew', 'u_form'];
 const stepNow = () => (state.v === 'u_locnew' ? 'u_loc' : state.v);
 // for the bar at the top: [which step, of how many], nothing while only one answer is changed
 const supplyStep = () => {
@@ -63,11 +63,35 @@ const supplyPills = (n) => {
       [s.name.trim(), 'u_name'],
       [stepsOf(s).includes('u_size') && typedSize(s), 'u_size'],
       [BASES[s.base], 'u_type'],
+      [s.ral === CLEAR ? 'Transparent' : readRal(s.ral) && `RAL ${readRal(s.ral)}`, 'u_ral'],
     ];
   return s.fix ? '' : answerPills(...all.slice(0, n));
 };
 const supplyField = (k, label, value, go, more = '') =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${k === 'no' ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
+// what the text typed so far stands for, below the field while he types: one colour, or the ones to pick from
+const MOST_RAL = 8;
+const ralShown = (typed) => {
+  const found = findRal(typed),
+    [code] = found,
+    more = found.length - MOST_RAL;
+  if (readRal(typed))
+    return `<p class="now">${ralDot(code)}<span>${ralName(code)}<small>${ralGerman(code)}</small></span></p>`;
+  if (!typed || typed === CLEAR)
+    return `<p>What the label says, in English or German.</p><button id="ral-clear" data-a="pickral" data-v="${CLEAR}" class="${typed ? 'on' : ''}" aria-pressed="${!!typed}">${ralDot(CLEAR)}<span>Transparent<small>Varnish, wax, oil</small></span></button>`;
+  if (!found.length)
+    return `<p>${typed.trim().length > 1 ? 'No RAL colour like that.' : 'Keep typing to find it.'}</p>`;
+  return `<ul>${found
+    .slice(0, MOST_RAL)
+    .map(
+      (c) =>
+        `<li><button id="ral-${c}" data-a="pickral" data-v="${c}">${ralDot(c)}<span>${c} ${ralName(c)}<small>${ralGerman(c)}</small></span></button></li>`,
+    )
+    .join('')}</ul>${more > 0 ? `<p>${more} more. Keep typing to find them.</p>` : ''}`;
+};
+const paintRal = () => {
+  if ($('ralnow')) $('ralnow').innerHTML = ralShown(state.sup.ral || '');
+};
 const twoWays = (label, action, now, choices) =>
   `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
 
@@ -108,10 +132,17 @@ Object.assign(screens, {
       b: actionButton('base', '', 'Not sure', 'link'),
     };
   },
+  u_ral() {
+    const typed = state.sup.ral || '';
+    return {
+      h: `${supplyPills(3)}<h1>Specify colour</h1><div class="partin details">${supplyField('ral', 'RAL number or name', typed === CLEAR ? '' : typed, 'next', ' autocapitalize="off" spellcheck="false" placeholder="Such as 9010 or white"')}<div id="ralnow" aria-live="polite">${ralShown(typed)}</div></div>`,
+      b: actionButton('noral', '', 'No RAL code', 'link') + nextButton(),
+    };
+  },
   u_loc() {
     const s = state.sup;
     return {
-      h: `${supplyPills(3)}<h1>Specify storage location</h1><div class="col1">${state.locs.map((l) => placeButton('supplyloc', l, s.loc === l ? 'on' : '')).join('')}</div><div class="links">${actionButton('supplylocnew', '', '+ New location', 'link')}</div>`,
+      h: `${supplyPills(4)}<h1>Specify storage location</h1><div class="col1">${state.locs.map((l) => placeButton('supplyloc', l, s.loc === l ? 'on' : '')).join('')}</div><div class="links">${actionButton('supplylocnew', '', '+ New location', 'link')}</div>`,
       b: actionButton('supplyloc', '', 'No fixed place', 'link'),
     };
   },
@@ -122,12 +153,12 @@ Object.assign(screens, {
     const s = state.sup,
       pics = s.pics.filter((k) => state.pics[k]),
       steps = stepsOf(s),
-      row = (v, k, t) =>
+      row = (v, k, t, mark = '') =>
         steps.includes(v)
-          ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="Change ${k}: ${esc(t || 'nothing entered')}"><small>${k}</small><span>${esc(t || '–')}</span>${icon('more')}</button>`
+          ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="Change ${k}: ${esc(t || 'nothing entered')}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
           : '';
     return {
-      h: `${s.id ? `<h1 class="vh">Edit ${inPaint(s) ? 'paint' : 'hardware'}</h1>` : '<h1>Check and save</h1>'}<div class="check">${row('u_kind', 'Counted as', KINDS[s.k])}${row('u_name', 'Name', s.name.trim())}${row('u_size', 'Size', typedSize(s))}${row('u_type', 'Type', BASES[s.base])}${row('u_loc', 'Location', s.loc)}</div>
+      h: `${s.id ? `<h1 class="vh">Edit ${inPaint(s) ? 'paint' : 'hardware'}</h1>` : '<h1>Check and save</h1>'}<div class="check">${row('u_kind', 'Counted as', KINDS[s.k])}${row('u_name', 'Name', s.name.trim())}${row('u_size', 'Size', typedSize(s))}${row('u_type', 'Type', BASES[s.base])}${row('u_ral', 'Colour', ralText(readColour(s.ral)), ralDot(readColour(s.ral)))}${row('u_loc', 'Location', s.loc)}</div>
 <section class="field"><h2>${s.k === 'piece' ? 'Quantity' : `New ${s.k === 'box' ? 'boxes' : 'buckets'}`}</h2>${countInput('sup.q', s.q, 'typed')}</section>${
         s.k === 'piece'
           ? ''
@@ -162,9 +193,9 @@ Object.assign(actions, {
   editsupply(d) {
     leaveOverlays();
     const s = supplyById(+d.v),
-      { id, k, name, q, o, ml, len, d: thick, base = '', loc, no, pics } = s,
+      { id, k, name, q, o, ml, len, d: thick, base = '', ral = '', loc, no, pics } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, loc, no, pics: [...pics], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, loc, no, pics: [...pics], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
@@ -203,6 +234,14 @@ Object.assign(actions, {
     state.sup.base = d.v;
     supplyAnswered();
   },
+  pickral(d) {
+    state.sup.ral = d.v;
+    supplyAnswered();
+  },
+  noral() {
+    state.sup.ral = '';
+    supplyAnswered();
+  },
   supplyloc(d) {
     state.sup.loc = d.v;
     supplyAnswered();
@@ -221,11 +260,19 @@ Object.assign(actions, {
     const s = state.sup;
     if (state.v === 'u_name') {
       if (!s.name.trim()) return showError('Give it a name first.');
+      if (inPaint(s)) s.ral ||= ralInName(s.name);
       if (s.k === 'box' && !toNumber(s.len) && !toNumber(s.d)) Object.assign(s, sizeOutOfName(s.name));
     }
     if (state.v === 'u_size') {
       if (inPaint(s) && !millilitres(s)) return showError('Enter the bucket size first.');
       if (sizeError(s)) return showError(sizeError(s));
+    }
+    if (state.v === 'u_ral') {
+      const found = findRal(s.ral),
+        code = s.ral === CLEAR ? CLEAR : found.length === 1 ? found[0] : '';
+      if (found.length > 1) return showError('Pick one of the colours first.');
+      if (!code && s.ral?.trim()) return showError('There is no RAL colour like that.');
+      s.ral = code;
     }
     if (state.v === 'u_locnew') {
       const name = matchName(state.locs, s.newloc.trim());
@@ -250,6 +297,7 @@ Object.assign(actions, {
       len: x.k === 'box' ? Math.round(toNumber(x.len)) : 0,
       d: x.k === 'box' ? oneDecimal(x.d) : 0,
       ...(paint && x.base && { base: x.base }),
+      ...(paint && readColour(x.ral) && { ral: readColour(x.ral) }),
       loc: x.loc,
       no: x.no.trim(),
       pics: x.pics,
@@ -259,7 +307,7 @@ Object.assign(actions, {
         (s) =>
           s.id !== x.id &&
           s.name.toLowerCase() === name.toLowerCase() &&
-          ['k', 'ml', 'len', 'd', 'base'].every((k) => (s[k] || '') === (kept[k] || '')),
+          ['k', 'ml', 'len', 'd', 'base', 'ral'].every((k) => (s[k] || '') === (kept[k] || '')),
       )
     )
       return showError('That is already on the list.');
@@ -269,6 +317,7 @@ Object.assign(actions, {
     const before = s ? supplyTotal(s) : 0;
     if (s) {
       delete s.base;
+      delete s.ral;
       Object.assign(s, kept);
     } else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
     supplyChanged(s, before);

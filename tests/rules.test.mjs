@@ -17,12 +17,13 @@ const files = [
   'projects',
   'sentence',
   'merge',
+  'ral',
   'textures',
   'parts',
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem newId canon timeAgo';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem newId canon timeAgo readRal readColour colourGroups findRal ralInName ralText ralColour RAL';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -648,4 +649,29 @@ test('how long ago: calendar days, then weeks, months and years, never hours', (
   assert.match(ago(0, 5, 0), /^[45] months ago$/); // 4 when that month has no such day
   assert.equal(ago(1, 0, 3), 'over a year ago');
   assert.equal(ago(3, 0, 3), '3 years ago');
+});
+
+test('a RAL code is read however it is typed, and only if there is such a colour', () => {
+  for (const x of ['7016', 'RAL 7016', 'ral7016', ' RAL-7016 ']) assert.equal(app.readRal(x), '7016');
+  for (const x of ['', undefined, '701', '70160', '7099', 'toString', '7016 matt']) assert.equal(app.readRal(x), '');
+  for (const x of ['1016', 'sulfur', 'Schwefel', 'schwefelgelb', 'gelb schwef'])
+    assert.deepEqual(app.findRal(x), ['1016']);
+  assert.equal(app.findRal('SCHW')[0], '1016');
+  assert.deepEqual(app.findRal('gruenbeige'), app.findRal('Grünbeige'));
+  assert.ok(app.findRal('schwarz').includes('9005'));
+  for (const x of ['', 'x', '7099', 'zzz', undefined]) assert.deepEqual(app.findRal(x), []);
+  assert.deepEqual([app.readColour('clear'), app.readColour('x')], ['clear', '']);
+  assert.equal(app.ralInName('White RAL 9010, matt'), '9010');
+  assert.equal(app.ralInName('White 9010'), '');
+  assert.equal(app.ralText('7016'), 'RAL 7016 Anthracite grey');
+  assert.equal(app.ralText(undefined), '');
+  assert.equal(Object.keys(app.RAL).length, 216);
+  for (const code in app.RAL) assert.match(app.RAL[code], /^#[0-9a-f]{6} [A-Z][^|]+\|[A-Z][^|"]+$/);
+});
+
+test('colours fall into the groups of the filter, those in between into several, and none is left out', () => {
+  const groups = { 9010: 'white', 9005: 'black', 7016: 'grey', 9006: 'grey', 8011: 'brown', 5010: 'blue', 6001: 'green', 1016: 'yellow', 2004: 'orange', 3020: 'red', 3015: 'red pink', 4010: 'red pink violet', 4008: 'red violet', 5018: 'blue green', 1015: 'white beige', clear: 'clear' }; // prettier-ignore
+  for (const code in groups) assert.equal(app.colourGroups(code).join(' '), groups[code], code);
+  for (const code in app.RAL) assert.ok(app.colourGroups(code).length, code);
+  assert.deepEqual(app.colourGroups(undefined), []);
 });

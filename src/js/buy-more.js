@@ -40,7 +40,10 @@ function paintBuying() {
   }<div class="howmany spread"><button id="asklessq" data-a="buyq" data-v="-1" aria-label="One fewer"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="buyq" data-v="1" aria-label="One more"${q >= mostToBuy() ? ' disabled' : ''}>+</button></div><button class="main" id="askgo" data-a="buy">${wantedNow() ? 'Change the shopping list' : 'Put on the shopping list'}</button><button class="vh" data-a="shutsheet">Close</button></div>`;
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
-const supplyLine = (s) => nameHtml(s) + (inPaint(s) ? `, ${volumeText(s.ml).replace(' ', '\u00a0')}` : '');
+const supplyLine = (s) =>
+  nameHtml(s) +
+  (inPaint(s) ? `, ${volumeText(s.ml).replace(' ', '\u00a0')}` : '') +
+  (isRal(s.ral) ? `, RAL\u00a0${s.ral}` : '');
 const mostToBuy = () => (buying.s ? MOST_SUPPLY : MOST);
 
 // without a project, as one line per size

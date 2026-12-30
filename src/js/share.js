@@ -146,14 +146,36 @@ const sharePiece = async (p) => {
     photo: first && (await loadPicture(first)),
   });
 };
+// the picture with the round sample of the colour beside it, or the sample alone
+const withSample = (photo, colour) => {
+  const c = document.createElement('canvas'),
+    g = c.getContext('2d'),
+    size = photo ? 200 : 300,
+    k = photo ? Math.min(660 / photo.width, 700 / photo.height) : 0,
+    [w, h] = photo ? [photo.width * k, photo.height * k] : [0, 0],
+    gap = photo ? 48 : 0;
+  c.width = w + gap + size + 8;
+  c.height = Math.max(h, size + 8);
+  if (photo) g.drawImage(photo, 0, (c.height - h) / 2, w, h);
+  g.beginPath();
+  g.arc(w + gap + size / 2 + 4, c.height / 2, size / 2, 0, 7);
+  g.fillStyle = colour;
+  g.fill();
+  g.strokeStyle = shareLook('line');
+  g.lineWidth = 4;
+  g.stroke();
+  return c;
+};
 const shareSupply = async (s) => {
-  const [first] = picturesIn(s);
+  const [first] = picturesIn(s),
+    photo = first && (await loadPicture(first));
   return paintShare({
     title: screwName(s),
-    middle: first && (await loadPicture(first)),
+    middle: isRal(s.ral) ? withSample(photo, ralColour(s.ral)) : photo,
     cells: [
       ...(inPaint(s) ? [[volumeText(s.ml)]] : []),
       ...(BASES[s.base] ? [[BASES[s.base]]] : []),
+      ...(ralText(s.ral) ? [[ralText(s.ral)]] : []),
       [amountText(s)],
       ...(s.no ? [[`Item no. ${s.no}`]] : []),
     ],

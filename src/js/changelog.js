@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.61',
+    '30 Dec 2026, 15:40',
+    [
+      'Paint can have a RAL code: a new question when adding (“No RAL code” skips it, “Transparent” is for varnish, wax and oil), and a line under Edit for paint that is there already. Type the number or the name on the label, in English or German: “1016”, “sulfur” and “schwefel” all lead to the same yellow.',
+      'My paint shows a round sample of the colour beside the picture, or alone where there is no picture. It is also on the page of the paint, on the shopping list and in the picture for sharing.',
+      'My paint: a new filter “Colour”, with the colours you have. A colour in between counts for several, so “Red” finds everything from pink to purple. Varnish, wax and oil are under “Transparent”.',
+      'The search in My paint finds a RAL code or the name of the colour, such as 7016 or anthracite.',
+      'New among the samples: a tin of yellow Capacryl PU-Satin.',
+      'The sample is close, not exact: every screen is a little different, and metallic or luminous paint can’t be shown.',
+    ],
+  ],
+  [
     '0.60',
     '30 Dec 2026, 14:56',
     [

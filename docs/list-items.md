@@ -14,7 +14,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 | Which did you cut?                                                                   | `lineRow 'ask'`   | cut label | ticks                         |                          | no   |
 | What is left?                                                                        | `listItem`        |           | ticks                         |                          | no   |
 | Write these on the offcuts, "You already have one of these", used from stock, to buy | `listItem`        |           | only to read                  | number, drawing, amount  | no   |
-| Hardware, paint (`supplyRow`)                                                        | `listItem`        |           | opens its page                | picture                  | yes  |
+| Hardware, paint (`supplyRow`)                                                        | `listItem`        |           | opens its page                | picture, colour sample   | yes  |
 | Projects                                                                             | `projectRow`      |           | opens the project             | its picture              | no   |
 | Parts of a project                                                                   | `partRow`         |           | opens the part                |                          | no   |
 | Shopping list, with supplies and other items                                         | `listItem`        |           | ticks, and strikes it through | amount                   | no   |
@@ -32,7 +32,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 - **No drawing for cuts and parts.** Several cuts share one sheet; the sheet's page shows where they are.
 - **The amount** is a fact like the others, and only there for more than one: “2 pieces” beside the thickness on a card, a plain “2×” at the right of a line.
 - **The number is big at the right in "Write these on the offcuts".** It is what the screen is about.
-- **Hardware and paint** say how many there are in words ("2 buckets, 1 opened"), as it is what the list is about. Their facts stand side by side, as no drawing needs the room.
+- **Hardware and paint** say how many there are in words ("2 buckets, 1 opened"), as it is what the list is about. Their facts stand side by side, as no drawing needs the room. Paint with a RAL code has a round sample of the colour beside its picture, or alone and bigger without one (`ral.js`); wood and hardware have none, as only paint is told apart by its colour.
 - **Big cards** in Find (`resultCard`) and in a project (`sheetCard`) show where to cut, so the drawing is big. The text above it is `itemText()` too. A project's cards have buttons of their own instead of dots.
 - **Used pieces** are only there to read: no drawing, no dots, softer colours. They have their own part below the stock, and only when the filter "Status" asks for them.
 - **Everything reserved** is a screen of its own behind the filter "Status" > Reserved, as its items are cuts and not pieces of the stock.
@@ -46,11 +46,12 @@ My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and 
 | ----------- | --------------------------------- | --------------------------------------------- |
 | My stock    | Material, Thickness, Size, Status | Material, Location, Thickness, Length, Recent |
 | My hardware | Kind, Status                      | Name, Amount left, Size, Location, Recent     |
-| My paint    | Type, Status                      | Name, Amount left, Size, Location, Recent     |
+| My paint    | Colour, Type, Status              | Name, Amount left, Size, Location, Recent     |
 | Find        | asked before the list             | Least waste, then as My stock                 |
 
 - **Search** is an icon in the bar at the top of the three lists, see `src/js/search.js`. It is for when browsing and filtering don't lead there, such as a number read off the wood, so it takes no room until it is tapped. It works within the filters that are on. Find has none: there he says what he needs.
 - **Status** means something else per list, as other things can happen: wood is free, reserved or used, a bucket is unopened, opened or running low.
+- **Colour** is only there for paint, and offers only the groups he has, as there are thirteen. A colour in between is in several groups, so “Red” reaches from pink to purple. Varnish, wax and oil are “Transparent”.
 - **Projects, the shopping list and the checklist** have neither: they are short, and in the order things are done.
 
 Adding works the same in all three lists: the plus at the top right, one question per screen with "Step n of m" and Cancel in the bar, "Check and save" at the end, and editing opens that same summary. “Add another” is only there for wood: a pile of offcuts shares material, thickness and location, and its number to write down comes in between. Hardware and paint have nothing to carry over, and saving leads to the list, with the plus in view. Wood asks in `screens.js` (`a_…`), hardware and paint in `supply-form.js` (`u_…`).

@@ -263,11 +263,13 @@ function markSamplesOnce() {
   if (!state.r6) addSampleProjects();
   state.r6 = 1;
   // whoever has removed the samples doesn't get new ones
-  // r7 was the first eight for hardware and paint, r8 the ones with pictures, r9 the times in the maintenance checklist
+  // r7 was the first eight for hardware and paint, r8 the ones with pictures, r9 the times in the maintenance checklist, r10 the RAL codes
   if (!state.r8 && hasSamples()) addSampleSupplies();
   state.r7 = state.r8 = 1;
   if (!state.r9 && hasSamples()) addSampleTimes();
   state.r9 = 1;
+  if (!state.r10) addSampleColours();
+  state.r10 = 1;
   if (state.r5) return;
   state.r5 = 1;
   if (HOSTED) {

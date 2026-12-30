@@ -40,6 +40,7 @@ document.addEventListener('input', (e) => {
   sayLimits(e.target);
   o[k] = e.target.value;
   syncTape();
+  if (p === 'sup.ral') paintRal();
   save();
 });
 document.addEventListener('keydown', (e) => {

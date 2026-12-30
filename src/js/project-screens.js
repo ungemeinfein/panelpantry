@@ -510,6 +510,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                   kind: s.low ? '' : 'ticked',
                   facts: [
                     inPaint(s) && volumeText(s.ml),
+                    ralHtml(s.ral),
                     supplyTotal(s) ? `In stock: ${amountText(s)}` : amountText(s),
                     s.no && `Product number ${esc(s.no)}`,
                   ],
