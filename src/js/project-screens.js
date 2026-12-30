@@ -121,6 +121,8 @@ const projectRow = (pr) => {
 };
 const projectField = (k, label, value, go) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="60" enterkeyhint="next" id="n-np.${k}" data-in="np.${k}" data-go="${go}" value="${esc(value)}"></label>`;
+// so many finished projects are shown under the others, older ones have a page of their own
+const DONE_SHOWN = 5;
 let copiedText = '';
 // how many pieces of a search can't come from stock; 0 as long as the answers don't say exactly what to buy
 const missingInSearch = () => {
@@ -134,14 +136,15 @@ const missingInSearch = () => {
 Object.assign(screens, {
   projects() {
     const active = activeProjects(),
-      archived = archivedProjects().length,
+      done = archivedProjects(),
       buy = toBuyCount();
     return {
       h: `<h1 class="vh">My projects</h1>${buy ? shopButton(0, buy) : ''}${
-        active.length
+        active.length || done.length
           ? [
               ['In progress', active.filter((pr) => pr.on)],
               ['Planning', active.filter((pr) => !pr.on)],
+              ['Done', done.slice(0, DONE_SHOWN)],
             ]
               .filter(([, list]) => list.length)
               .map(
@@ -149,8 +152,8 @@ Object.assign(screens, {
                   `<section class="field"><h2>${t}</h2><ul class="rows">${list.map(projectRow).join('')}</ul></section>`,
               )
               .join('')
-          : `<h2>${archived ? 'Nothing in progress.' : 'No projects yet.'}</h2>`
-      }${archived ? actionButton('go', 'archive', `${icon('stock')}<span>Done<small>${projectsText(archived)}</small></span>`, 'withicon entry') : ''}`,
+          : '<h2>No projects yet.</h2>'
+      }${done.length > DONE_SHOWN ? actionButton('go', 'archive', `${icon('stock')}<span>Everything done<small>${projectsText(done.length)}</small></span>`, 'withicon entry') : ''}`,
       b: '<button class="main" id="next" data-a="newproject">New project</button>',
     };
   },

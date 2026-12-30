@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.26.1',
+    '30 Dec 2026, 01:20',
+    [
+      'A project set to “Done” stays open, like with the other two states. It used to close and show My projects.',
+      'My projects: finished projects have their own section “Done” below the others. From six on, the older ones are behind “Everything done”.',
+      '“Done” still frees the project’s reserved pieces and takes its parts off the shopping list, and a message says how many pieces, with Undo. New: going straight back to “Planning” or “In progress” brings all of that back.',
+    ],
+  ],
+  [
     '0.26',
     '30 Dec 2026, 01:12',
     [

@@ -21,9 +21,14 @@ const dropUndo = () => {
 };
 const openProject = (id) => {
   state.pr = id;
-  state.hist = ['home', 'projects', ...(projectById(id).done ? ['archive'] : [])];
+  const older = projectById(id).done && [state.v, ...state.hist].includes('archive');
+  state.hist = ['home', 'projects', ...(older ? ['archive'] : [])];
   go('project', 1);
 };
+// What finishing a project took away, in case he picked "Done" by mistake and goes straight back to another status.
+// Only as long as nobody else can have taken those pieces: world = the stock and what the other projects have reserved.
+let finished = null;
+const world = (pr) => JSON.stringify([state.stock, state.projects.filter((x) => x !== pr).map((x) => [x.id, x.plan])]);
 const blankProject = () => ({
   id: Math.max(0, ...state.projects.map((pr) => pr.id)) + 1,
   name: '',
@@ -100,22 +105,27 @@ Object.assign(actions, {
     if (state.take?.then) return actions.forproject({ v: id });
     openProject(id);
   },
-  // into the archive: its reserved pieces are free again, and nothing of it is on the shopping list any more
+  // its reserved pieces are free again, and nothing of it is on the shopping list any more. The page stays open.
   finishproject() {
     const pr = currentProject(),
       free = pr.plan.length;
     rememberUndo(`Done: ${pr.name}.${free ? ` ${piecesText(free)} no longer reserved.` : ''}`);
+    finished = { id: pr.id, plan: pr.plan, buy: new Map(pr.parts.map((x) => [x.id, x.buy])), world: world(pr) };
     pr.done = 1;
     pr.plan = [];
     for (const x of pr.parts) x.buy = 0;
-    state.hist = ['home'];
-    go('projects', 1);
+    render();
   },
   // 0 planning, 1 in progress, or done
   setstatus(d) {
     const pr = currentProject();
     if (d.v === 'done') return pr.done || actions.finishproject();
     dropUndo();
+    if (pr.done && finished?.id === pr.id && finished.world === world(pr)) {
+      pr.plan = finished.plan;
+      for (const x of pr.parts) x.buy = finished.buy.get(x.id) || 0;
+    }
+    finished = null;
     const back = pr.done;
     pr.done = 0;
     pr.on = +d.v;
@@ -126,7 +136,7 @@ Object.assign(actions, {
     rememberUndo(`Deleted ${pr.name}.`);
     state.projects = state.projects.filter((x) => x !== pr);
     forgetProject(pr.id);
-    const inArchive = pr.done && archivedProjects().length;
+    const inArchive = pr.done && archivedProjects().length && state.hist.includes('archive');
     state.hist = ['home', ...(inArchive ? ['projects'] : [])];
     go(inArchive ? 'archive' : 'projects', 1);
   },

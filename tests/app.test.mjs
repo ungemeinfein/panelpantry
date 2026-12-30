@@ -1155,17 +1155,24 @@ test('a project has a client, a date and a picture, and goes to the archive when
     await page.tap('#is-done');
     let s = await stored(page);
     assert.deepEqual([s.projects[0].done, s.projects[0].plan, s.projects[0].name], [1, [], 'Shelves']);
+    // the page stays open, with Undo, and going straight back to another status brings the reserved pieces back
+    assert.equal(await title(page), 'Shelves');
+    assert.equal(await page.getAttribute('#is-done', 'aria-pressed'), 'true');
     await page.tap('#undoit');
     assert.equal((await stored(page)).projects[0].plan.length, 1);
-    await page.tap('#project-1');
     await page.tap('#is-done');
+    await page.tap('#is-1');
+    s = await stored(page);
+    assert.deepEqual([s.projects[0].done, s.projects[0].on, s.projects[0].plan.length], [0, 1, 1]);
+    await page.tap('#is-done');
+    await page.tap('#back');
+    assert.match(await page.locator('#view').innerText(), /Done\n+Shelves/);
     // going elsewhere clears unused photos, but not this one
     await page.tap('#back');
     await page.tap('#b-start-stock');
     await page.tap('#back');
     await page.reload();
     await openProjects(page);
-    await page.tap('#b-go-archive');
     assert.match(await page.locator('#view').innerText(), /2025/);
     assert.ok(await page.locator('#project-1 img').evaluate((i) => i.naturalWidth > 0));
     await page.tap('#project-1');
@@ -1585,6 +1592,7 @@ test('a project that is done can still be picked, and is in progress again', () 
   phone(async (page) => {
     await newProject(page, 'Bed', []);
     await page.tap('#is-done');
+    await page.tap('#back');
     await page.tap('#back');
     const p = (await stored(page)).stock.find((x) => x.q === 1);
     await page.tap('#b-start-stock');

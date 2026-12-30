@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Gc5wcq3g/2eMWFVKVFi/uzyff7xEmq0k2btjQozq1Zo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kaJCUGD389KJUnKSa4hTB1yaejirco6CqRGPQ0ewKsc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -6388,6 +6388,15 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.26.1',
+    '30 Dec 2026, 01:20',
+    [
+      'A project set to “Done” stays open, like with the other two states. It used to close and show My projects.',
+      'My projects: finished projects have their own section “Done” below the others. From six on, the older ones are behind “Everything done”.',
+      '“Done” still frees the project’s reserved pieces and takes its parts off the shopping list, and a message says how many pieces, with Undo. New: going straight back to “Planning” or “In progress” brings all of that back.',
+    ],
+  ],
+  [
     '0.26',
     '30 Dec 2026, 01:12',
     [
@@ -8359,6 +8368,8 @@ const projectRow = (pr) => {
 };
 const projectField = (k, label, value, go) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="60" enterkeyhint="next" id="n-np.${k}" data-in="np.${k}" data-go="${go}" value="${esc(value)}"></label>`;
+// so many finished projects are shown under the others, older ones have a page of their own
+const DONE_SHOWN = 5;
 let copiedText = '';
 // how many pieces of a search can't come from stock; 0 as long as the answers don't say exactly what to buy
 const missingInSearch = () => {
@@ -8372,14 +8383,15 @@ const missingInSearch = () => {
 Object.assign(screens, {
   projects() {
     const active = activeProjects(),
-      archived = archivedProjects().length,
+      done = archivedProjects(),
       buy = toBuyCount();
     return {
       h: `<h1 class="vh">My projects</h1>${buy ? shopButton(0, buy) : ''}${
-        active.length
+        active.length || done.length
           ? [
               ['In progress', active.filter((pr) => pr.on)],
               ['Planning', active.filter((pr) => !pr.on)],
+              ['Done', done.slice(0, DONE_SHOWN)],
             ]
               .filter(([, list]) => list.length)
               .map(
@@ -8387,8 +8399,8 @@ Object.assign(screens, {
                   `<section class="field"><h2>${t}</h2><ul class="rows">${list.map(projectRow).join('')}</ul></section>`,
               )
               .join('')
-          : `<h2>${archived ? 'Nothing in progress.' : 'No projects yet.'}</h2>`
-      }${archived ? actionButton('go', 'archive', `${icon('stock')}<span>Done<small>${projectsText(archived)}</small></span>`, 'withicon entry') : ''}`,
+          : '<h2>No projects yet.</h2>'
+      }${done.length > DONE_SHOWN ? actionButton('go', 'archive', `${icon('stock')}<span>Everything done<small>${projectsText(done.length)}</small></span>`, 'withicon entry') : ''}`,
       b: '<button class="main" id="next" data-a="newproject">New project</button>',
     };
   },
@@ -9988,9 +10000,14 @@ const dropUndo = () => {
 };
 const openProject = (id) => {
   state.pr = id;
-  state.hist = ['home', 'projects', ...(projectById(id).done ? ['archive'] : [])];
+  const older = projectById(id).done && [state.v, ...state.hist].includes('archive');
+  state.hist = ['home', 'projects', ...(older ? ['archive'] : [])];
   go('project', 1);
 };
+// What finishing a project took away, in case he picked "Done" by mistake and goes straight back to another status.
+// Only as long as nobody else can have taken those pieces: world = the stock and what the other projects have reserved.
+let finished = null;
+const world = (pr) => JSON.stringify([state.stock, state.projects.filter((x) => x !== pr).map((x) => [x.id, x.plan])]);
 const blankProject = () => ({
   id: Math.max(0, ...state.projects.map((pr) => pr.id)) + 1,
   name: '',
@@ -10067,22 +10084,27 @@ Object.assign(actions, {
     if (state.take?.then) return actions.forproject({ v: id });
     openProject(id);
   },
-  // into the archive: its reserved pieces are free again, and nothing of it is on the shopping list any more
+  // its reserved pieces are free again, and nothing of it is on the shopping list any more. The page stays open.
   finishproject() {
     const pr = currentProject(),
       free = pr.plan.length;
     rememberUndo(`Done: ${pr.name}.${free ? ` ${piecesText(free)} no longer reserved.` : ''}`);
+    finished = { id: pr.id, plan: pr.plan, buy: new Map(pr.parts.map((x) => [x.id, x.buy])), world: world(pr) };
     pr.done = 1;
     pr.plan = [];
     for (const x of pr.parts) x.buy = 0;
-    state.hist = ['home'];
-    go('projects', 1);
+    render();
   },
   // 0 planning, 1 in progress, or done
   setstatus(d) {
     const pr = currentProject();
     if (d.v === 'done') return pr.done || actions.finishproject();
     dropUndo();
+    if (pr.done && finished?.id === pr.id && finished.world === world(pr)) {
+      pr.plan = finished.plan;
+      for (const x of pr.parts) x.buy = finished.buy.get(x.id) || 0;
+    }
+    finished = null;
     const back = pr.done;
     pr.done = 0;
     pr.on = +d.v;
@@ -10093,7 +10115,7 @@ Object.assign(actions, {
     rememberUndo(`Deleted ${pr.name}.`);
     state.projects = state.projects.filter((x) => x !== pr);
     forgetProject(pr.id);
-    const inArchive = pr.done && archivedProjects().length;
+    const inArchive = pr.done && archivedProjects().length && state.hist.includes('archive');
     state.hist = ['home', ...(inArchive ? ['projects'] : [])];
     go(inArchive ? 'archive' : 'projects', 1);
   },
@@ -11742,7 +11764,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-4136dff2') {
+    if (all.length && all.at(-1) !== 'sheet-stock-32714928') {
       due = true;
       swap();
     }
