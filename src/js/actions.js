@@ -882,7 +882,7 @@ const actions = {
     state.matT = +d.v;
     go('thickness');
   },
-  // a price or product number was typed; an empty field takes it away again
+  // a price or product number was typed; an empty field goes back to the price list
   setBuying(input) {
     const m = materialByName(state.mat),
       { re, v: key } = input.dataset,
@@ -892,13 +892,15 @@ const actions = {
       state.err = `“${text}” is not a clear price. Type it like 42.50.`;
       return setTimeout(render, 200); // as in rename()
     }
-    if (re === 'cut') m.cut = value;
-    else {
-      const b = { ...m.buy?.[key], [re]: value || (value === 0 ? 0 : undefined) };
-      m.buy = { ...m.buy, [key]: b };
-      if (b.m2 === undefined && !b.no) delete m.buy[key];
+    if (re === 'cut') {
+      m.cut = value;
+      if (value === undefined || value === CUT_PRICE) delete m.cut;
+      input.value = priceText(cutPrice(m));
+    } else {
+      setOwnPrice(m, key, re, value);
+      const now = priceOf(m, key)[re];
+      input.value = re === 'no' ? now || '' : priceText(now);
     }
-    if (re !== 'no') input.value = priceText(value);
     // Undo would bring back the materials as they were before this
     if (state.undo && !state.undo.draft) {
       state.undo = null;
@@ -1011,7 +1013,9 @@ const actions = {
             if (p.loc === old) p.loc = v;
           });
         } else {
-          materialByName(old).n = v;
+          const m = materialByName(old);
+          if (Object.hasOwn(LIST_PRICES, old)) m.as ??= old; // so it keeps its prices
+          m.n = v;
           if (state.form?.m === old) state.form.m = v;
           for (const o of [state.sf, state.find]) o.m = o.m.map((x) => (x === old ? v : x));
           if (state.mat === old) state.mat = v;

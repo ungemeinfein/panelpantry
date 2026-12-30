@@ -136,6 +136,7 @@ async function readBackup(file) {
         .filter((p) => p.l && p.w && p.t),
       mats: o.mats.map((m) => ({
         n: str(m.n),
+        ...(typeof m.as === 'string' && { as: m.as.slice(0, 80) }),
         t: sortedUnique(m.t.map(toNumber)),
         odd: (m.odd || []).map(toNumber),
         full: m.full.map((f) => [toNumber(f[0]), toNumber(f[1])]),

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-l6kS1VFLA29eSAqpBXTWE6nn0qHdVM4FOwSZreoaEl0=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nVuiE4P7wgw7uJKYrts8cf7DCibnLS2Jmk1u1Nq5NwM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4359,6 +4359,88 @@ const isSampleProject = (pr) =>
 // how many of these came with the samples; own ones can have been added to them, see addToTwin()
 const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 
+/* ==== prices.js ==== */
+// The supplier's price list: what the app estimates with until someone types a price of their own.
+//
+// Holz Possling, Berlin, online price list, prices per m² including VAT. For an update, read the pages again and change the date.
+// They are looked up here and never copied into the saved state: an update reaches every phone, and typed prices always win.
+
+const PRICES_FROM = '29 December 2026';
+// € per metre of saw cut, the same for every material
+const CUT_PRICE = 1;
+// material: { thickness: { sheet size, or "cut" for parts cut to size: [€ per m², product number] } }
+// No "cut" = the supplier has no such article for that thickness, so the whole sheet is probably paid.
+// Where there are several qualities: birch ply is BB/BB, at 2500 x 1250 BB/C, but 9 mm I/II. White is 1630 matt, oak is the rustic one.
+const LIST_PRICES = {
+  MDF: {
+    3: { '2800x2070': [4.45, '400375'] },
+    4: { '2800x2070': [5.85, '400376'] },
+    5: { '2800x2070': [6.95, '400377'] },
+    6: { '2800x2070': [7.2, '400094'] },
+    8: { '2800x2070': [7.65, '400308'] },
+    10: { '2800x2070': [8.35, '400309'], cut: [12.5, '404315'] },
+    12: { '2800x2070': [9.75, '400312'], cut: [14.5, '404306'] },
+    16: { '2800x2070': [12.8, '400487'], cut: [19.3, '404368'] },
+    19: { '2800x2070': [15.3, '400497'], cut: [22.8, '404333'] },
+    22: { '2800x2070': [17.8, '400498'], cut: [26.5, '405700'] },
+    25: { '2800x2070': [20.8, '400499'] },
+  },
+  'Birch ply': {
+    4: { '3000x1500': [18.3, '400542'], cut: [21.5, '400062'] },
+    6.5: { '3000x1500': [22.95, '400543'], cut: [26.95, '400064'] },
+    9: { '2500x1250': [43.5, '400072'], '3000x1500': [26.5, '400544'], cut: [30.95, '400066'] },
+    12: { '2500x1250': [28.6, '400553'], '3000x1500': [31.95, '400545'], cut: [37.5, '400068'] },
+    15: { '2500x1250': [33.65, '400554'], '3000x1500': [36.95, '400546'], cut: [42.95, '400340'] },
+    18: { '2500x1250': [39.5, '400555'], '3000x1500': [42.5, '400547'], cut: [49.5, '400352'] },
+    21: { '2500x1250': [45.85, '400556'], '3000x1500': [49.95, '400548'], cut: [57.95, '400481'] },
+    24: { '3000x1500': [57.95, '400549'], cut: [67, '400372'] },
+    27: { '3000x1500': [64.95, '400550'] },
+    30: { '3000x1500': [72, '400551'], cut: [84.95, '400392'] },
+  },
+  Chipboard: {
+    8: { '2800x2070': [5.85, '400050'], cut: [8.75, '404011'] },
+    10: { '2800x2070': [6.45, '400141'], cut: [9.65, '404031'] },
+    13: { '2800x2070': [7.2, '400052'], cut: [10.8, '404051'] },
+    16: { '2800x2070': [7.45, '400053'], cut: [11.3, '404071'] },
+    19: { '2800x2070': [8.75, '400054'], cut: [12.95, '404091'] },
+    22: { '2800x2070': [9.95, '400055'], cut: [15.3, '404115'] },
+    25: { '2800x2070': [12.3, '400059'] },
+  },
+  'White chipboard': {
+    12: { '2800x2070': [14.95, '480204'], cut: [22.5, '480455'] },
+    16: { '2800x2070': [15.3, '480205'], cut: [22.95, '481199'] },
+    19: { '2800x2070': [15.8, '480206'], cut: [23.8, '481200'] },
+    22: { '2800x2070': [19.8, '480228'] },
+    25: { '2800x2070': [21.95, '480229'] },
+  },
+  OSB: {
+    12: { '2500x1250': [8.45, '431013'] },
+    15: { '2500x1250': [10.2, '431015'], cut: [14.5, '432000'] },
+    18: { '2500x1250': [12.25, '431017'] },
+    22: { '2500x1250': [14.85, '430141'] },
+  },
+  'Spruce 3-ply': {
+    19: { '5000x2050': [35.2, '400789'], cut: [47.5, '401262'] },
+    22: { '5000x2050': [38.8, '400792'] },
+    27: { '5000x2050': [44.95, '400795'] },
+  },
+  'Oak panel': {
+    19: { '5000x1230': [78, '580493'], cut: [104, '580489'] },
+    27: { '5000x1230': [109, '580494'], cut: [154, '580490'] },
+    38: { '5000x1230': [154, '580543'], cut: [204, '580491'] },
+  },
+};
+// key as in m.buy: 19|2800x2070 or 19|cut. as = the name a renamed material came with
+function listPrice(m, key) {
+  const [t, size] = key.split('|'),
+    of = (list, k) => (list && Object.hasOwn(list, k) ? list[k] : undefined),
+    found = of(of(of(LIST_PRICES, m.as || m.n), t), size);
+  return found ? { m2: found[0], no: found[1] } : {};
+}
+// price per m² and product number of a material: what was typed, otherwise from the list
+const priceOf = (m, key) => ({ ...listPrice(m, key), ...m?.buy?.[key] });
+const cutPrice = (m) => m.cut ?? CUT_PRICE;
+
 /* ==== state.js ==== */
 // Everything the app knows sits in one object, state, which is saved after every change.
 //
@@ -4367,7 +4449,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js,
 //            re 1 = reclaimed, off 1 = an offcut, see usage.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
-//            cut = price per cut metre in €; buy = per thickness and sheet size (see buyKey): m2 price per m² in €, no = the supplier's product number; the key 12|cut is for parts cut to size
+//            as = the name it came with, when renamed; cut = own price per cut metre in €; buy = own prices, which come before those in prices.js: per thickness and sheet size (see buyKey): m2 price per m² in €, no = the supplier's product number; the key 12|cut is for parts cut to size
 //   locs     places, lastLoc the one used last
 //   pics     photos as data URLs; kept in IndexedDB, everything else in localStorage
 //   v, hist  the screen on show and the ones before it
@@ -4765,16 +4847,23 @@ const materialsInStock = () => materialNames().filter((m) => state.stock.some((p
 const buyKey = (t, f) => `${t}|${f ? f.join('x') : ''}`;
 // cut to size is an article of its own at the supplier, dearer per m², and only some thicknesses have one
 const cutKey = (t) => `${t}|cut`;
+// A typed price or product number. The same as in the supplier's list, or nothing, leaves it to the list
+function setOwnPrice(m, key, field, value) {
+  const own = { ...m.buy?.[key], [field]: value };
+  if (value === undefined || value === '' || value === listPrice(m, key)[field]) delete own[field];
+  m.buy = { ...m.buy, [key]: own };
+  if (!Object.keys(own).length) delete m.buy[key];
+}
 // the sheet sizes to ask about for one thickness; null = no particular size
 const buySizes = (m, t) => (m.full.length && !m.buy?.[buyKey(t)] ? m.full : [...m.full, null]);
 const forgetBuy = (m, gone) => {
   for (const k of Object.keys(m.buy || {})) if (gone(...k.split('|'))) delete m.buy[k];
 };
-// the lowest price per m² of a thickness, for the list; undefined when none is entered
+// the lowest price per m² of a thickness, for the list: of a full sheet, or cut to size if that is all there is
 const priceFrom = (m, t) => {
-  const a = buySizes(m, t)
-    .map((f) => m.buy?.[buyKey(t, f)]?.m2)
-    .filter((x) => x !== undefined);
+  const known = (keys) => keys.map((k) => priceOf(m, k).m2).filter((x) => x !== undefined),
+    sheets = known(buySizes(m, t).map((f) => buyKey(t, f))),
+    a = sheets.length ? sheets : known([cutKey(t)]);
   return a.length ? { low: Math.min(...a), several: new Set(a).size > 1 } : undefined;
 };
 // up to three pieces much like this one: thickness counts most, then size, then material; the same location only decides between equals
@@ -5693,7 +5782,7 @@ function shoppingList(projects, many = (x) => x.buy) {
 }
 // as big as a full sheet: it is bought as one, with nothing to cut
 const isWholeSheet = (m, r) => !!materialByName(m) && hasFullSheet(materialByName(m), r.l, r.w);
-const sheetNumber = (m, t, r) => materialByName(m).buy?.[buyKey(t, [r.l, r.w])]?.no;
+const sheetNumber = (m, t, r) => priceOf(materialByName(m), buyKey(t, [r.l, r.w])).no;
 // The full sheets that hold all of it, one entry { f, n, no, rows } per size, rows = what it is for: those that are wanted as they are, and for everything else the
 // size that takes the least wood. Undefined when no size is known or one part is too big
 function fullSheetsFor({ m, t, rows }) {
@@ -5713,33 +5802,33 @@ function sheetsToCut({ m, t, rows }) {
   return (mat?.full || [])
     .map((f) => {
       const plan = planParts([{ p: { id: 0, l: f[0], w: f[1] }, q: Infinity }], want);
-      return { f, n: plan.sheets.length, no: mat.buy?.[buyKey(t, f)]?.no, all: !Object.keys(plan.missing).length };
+      return { f, n: plan.sheets.length, no: priceOf(mat, buyKey(t, f)).no, all: !Object.keys(plan.missing).length };
     })
     .filter((x) => x.all)
     .sort((a, b) => a.n * a.f[0] * a.f[1] - b.n * b.f[0] * b.f[1])[0];
 }
 // Roughly what one material of the list costs. full = as whole sheets, which he cuts himself.
 // Cut to size without a price of its own counts as whole sheets: where the supplier has no such article, the whole sheet is probably paid.
-// Undefined without a price. cutting = false where cuts are ordered, but no price per cut metre is known.
+// Undefined without a price. metres = how much there is to saw, which is in the sum.
 function estimate(g, full) {
   const m = materialByName(g.m),
     s = fullSheetsFor(g),
     n = s && sum(s, (x) => x.n),
-    perSheet = (l, w) => m.buy?.[buyKey(g.t, [l, w])]?.m2,
+    perSheet = (l, w) => priceOf(m, buyKey(g.t, [l, w])).m2,
     sheets = s?.every((x) => perSheet(...x.f) !== undefined) ? sum(s, (x) => (x.n * x.f[0] * x.f[1] * perSheet(...x.f)) / 1e6) : undefined; // prettier-ignore
-  if (full) return sheets === undefined ? undefined : { sum: sheets, sheets: n, cutting: true };
+  if (full) return sheets === undefined ? undefined : { sum: sheets, sheets: n, metres: 0 };
   const cut = g.rows.filter((r) => !isWholeSheet(g.m, r));
-  if (!cut.length) return sheets === undefined ? undefined : { sum: sheets, sheets: 0, cutting: true };
-  const m2 = m?.buy?.[cutKey(g.t)]?.m2,
+  if (!cut.length) return sheets === undefined ? undefined : { sum: sheets, sheets: 0, metres: 0 };
+  const m2 = m && priceOf(m, cutKey(g.t)).m2,
     wood = m2 === undefined ? sheets : sum(g.rows, (r) => (r.n * r.l * r.w * ((!cut.includes(r) && perSheet(r.l, r.w)) || m2)) / 1e6); // prettier-ignore
   if (wood === undefined) return undefined;
   // laid out side by side, each part takes one cut along and one across
-  const cuts = (sum(cut, (r) => r.n * (r.l + r.w)) * (m.cut || 0)) / 1000,
-    total = wood + cuts;
+  const metres = sum(cut, (r) => r.n * (r.l + r.w)) / 1000,
+    total = wood + metres * cutPrice(m);
   return {
     sum: total,
     sheets: m2 === undefined ? n : 0,
-    cutting: m.cut !== undefined,
+    metres,
     ...(m2 !== undefined && sheets < total && { cheaper: sheets }),
   };
 }
@@ -5757,12 +5846,14 @@ function estimateAll(groups, full) {
     all,
     sum: known.length ? sum(known, (e) => e.sum) : undefined,
     unpriced: sum(groups.filter((g, i) => !all[i]), (g) => countPieces(g.rows.map((r) => ({ q: r.n })))), // prettier-ignore
-    cutting: known.every((e) => e.cutting),
+    metres: sum(known, (e) => e.metres),
   };
 }
 // To paste into an email. Almost no words, so it reads the same in any language. full: whole sheets instead of cut parts
 const cutNumber = (g) =>
-  g.rows.some((r) => !isWholeSheet(g.m, r)) ? materialByName(g.m)?.buy?.[cutKey(g.t)]?.no || '' : '';
+  materialByName(g.m) && g.rows.some((r) => !isWholeSheet(g.m, r))
+    ? priceOf(materialByName(g.m), cutKey(g.t)).no || ''
+    : '';
 const shoppingText = (groups, full) =>
   groups
     .map((g) => {
@@ -6906,7 +6997,12 @@ function nameDistance(a, b) {
 function similarSupplies(x, list) {
   const differ = (s, f) => s[f] && x[f] && s[f] !== x[f];
   return list
-    .filter((s) => s.k === x.k && (x.k !== 'bucket' || s.ml === x.ml) && !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)))
+    .filter(
+      (s) =>
+        s.k === x.k &&
+        (x.k !== 'bucket' || s.ml === x.ml) &&
+        !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)),
+    )
     .map((s) => [x.no && s.no === x.no ? 0 : nameDistance(x, s), s])
     .filter(([far]) => far < Infinity)
     .sort((a, b) => a[0] - b[0])
@@ -8960,6 +9056,18 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.69',
+    '30 Dec 2026, 16:37',
+    [
+      'Prices are filled in: every thickness of the built-in materials has the price per m² and the product number from Possling’s price list of 29 December 2026, with VAT, for full sheets and for cut to size. The one exception is oak at 26 mm. Tapping a price selects all of it, so typing replaces it. To see them: menu, “Edit materials and locations”, a material, a thickness.',
+      'The shopping list shows a rough price without typing anything. Where a thickness isn’t sold cut to size, it counts whole sheets and says so.',
+      'Saw cuts are in the price, at €1 per metre for every material: once along and once across each part. The total says how many metres that is.',
+      'Type over a price or product number if yours is different, and it counts from then on, on your other devices too. Prices you had typed already stay. Emptying the field brings the list price back.',
+      'The shared shopping list now has the product numbers in it, for parts cut to size and for full sheets.',
+      'The built-in prices are compared with Possling’s price list once a week. When one changes, the app updates by itself, and this list says which.',
+    ],
+  ],
   [
     '0.68',
     '30 Dec 2026, 16:26',
@@ -11479,7 +11587,7 @@ ${listTools(!state.stock.length || !there ? '' : any ? `${sum(found, statusCount
         `<input type="text" inputmode="decimal" id="add-${k}" data-in="add.${k}" data-go="${go}" value="${esc(state.add[k] || '')}" placeholder="${ph}" aria-label="${ph}">`;
     return {
       h: `<h1>${esc(m.n)}</h1><label class="lab">Name<input type="text" id="mat-n" data-re="mat" data-v="${esc(m.n)}" value="${esc(m.n)}"></label>
-${priceInput('cut', '', 'Price per cut metre, €', m.cut)}
+${priceInput('cut', '', 'Price per cut metre, €', cutPrice(m))}
 <section class="field"><h2>Thicknesses</h2><div class="col2">${m.t
         .map((t) => {
           const p = priceFrom(m, t);
@@ -11501,14 +11609,17 @@ ${priceInput('cut', '', 'Price per cut metre, €', m.cut)}
     const m = materialByName(state.mat),
       t = state.matT;
     return {
-      h: `${answerPills(m.n)}<h1>${t} mm</h1>${buySizes(m, t)
+      h: `${answerPills(m.n)}<h1>${t} mm</h1><p class="soft">${[...buySizes(m, t).map((f) => buyKey(t, f)), cutKey(t)].some((k) => listPrice(m, k).no) ? `Filled in from Possling’s price list of ${PRICES_FROM}, with VAT. Type over it if you pay something else; an empty field brings the list price back.` : 'Possling’s price list has nothing that fits here, so type what you pay.'}</p>${buySizes(
+        m,
+        t,
+      )
         .map((f) => {
           const k = buyKey(t, f),
-            b = m.buy?.[k] || {};
+            b = priceOf(m, k);
           return `<section class="field">${m.full.length ? `<h2>${f ? f.join(' × ') + ' mm' : 'Other sizes'}</h2>` : ''}${priceInput('m2', k, 'Price per m², €', b.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}"></label></section>`;
         })
         .join('')}
-<section class="field"><h2>Cut to size</h2>${priceInput('m2', cutKey(t), 'Price per m², €', m.buy?.[cutKey(t)]?.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${cutKey(t)}" data-re="no" data-v="${cutKey(t)}" value="${esc(m.buy?.[cutKey(t)]?.no || '')}"></label></section>
+<section class="field"><h2>Cut to size</h2>${priceInput('m2', cutKey(t), 'Price per m², €', priceOf(m, cutKey(t)).m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${cutKey(t)}" data-re="no" data-v="${cutKey(t)}" value="${esc(priceOf(m, cutKey(t)).no || '')}"></label></section>
 <button data-a="del" data-k="t" data-v="${t}">Remove this thickness</button>`,
     };
   },
@@ -12065,15 +12176,11 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             : [];
         return `<div class="group"><div class="grouphead"><h2>${esc(pieceName(kind))}</h2>${e ? `<b>${price(e.sum)}</b>` : ''}</div>${more.length ? `<p class="cost">${more.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${g && materialByName(g.m) ? dotsButton('groupmenu', esc(groupKey(g)), esc(pieceName(g)), { id: `how-${esc(groupKey(g))}` }) : ''}</div>`;
       },
-      leftOut = [
-        costs.unpriced && `${partsText(costs.unpriced)} without a price`,
-        !costs.cutting && 'cutting costs',
-        'delivery',
-      ].filter(Boolean),
+      leftOut = [costs.unpriced && `${partsText(costs.unpriced)} without a price`, 'delivery'].filter(Boolean),
       count = state.shop ? projectStatus(scope[0]).buy : toBuyCount(),
       total =
         open.length && costs.sum !== undefined
-          ? `<div class="total"><h2>Total</h2><b>${price(costs.sum)}</b><p>Not included: ${leftOut.join(', ')}</p></div>`
+          ? `<div class="total"><h2>Total</h2><b>${price(costs.sum)}</b>${costs.metres ? `<p>With about ${Math.ceil(costs.metres)} m of saw cuts</p>` : ''}<p>Not included: ${leftOut.join(', ')}</p><p>Prices from ${PRICES_FROM}, unless you typed your own</p></div>`
           : '',
       // r = one size, f = the full sheets it takes, rows = the parts these are for
       row = (g, { r, f, rows = [r], n, no }, on, pr) => {
@@ -12281,7 +12388,7 @@ document.addEventListener('focusout', (e) =>
 // Tapping a number picks all of it, so typing replaces it instead of landing in the middle. A second tap sets the cursor as usual.
 let justSelected = null;
 document.addEventListener('focusin', (e) => {
-  justSelected = e.target.matches('.num input,.sizes input') ? e.target : null;
+  justSelected = e.target.matches('.num input,.sizes input,[data-re=m2],[data-re=no],[data-re=cut]') ? e.target : null;
   justSelected?.select();
 });
 document.addEventListener('click', (e) => {
@@ -13407,7 +13514,7 @@ const actions = {
     state.matT = +d.v;
     go('thickness');
   },
-  // a price or product number was typed; an empty field takes it away again
+  // a price or product number was typed; an empty field goes back to the price list
   setBuying(input) {
     const m = materialByName(state.mat),
       { re, v: key } = input.dataset,
@@ -13417,13 +13524,15 @@ const actions = {
       state.err = `“${text}” is not a clear price. Type it like 42.50.`;
       return setTimeout(render, 200); // as in rename()
     }
-    if (re === 'cut') m.cut = value;
-    else {
-      const b = { ...m.buy?.[key], [re]: value || (value === 0 ? 0 : undefined) };
-      m.buy = { ...m.buy, [key]: b };
-      if (b.m2 === undefined && !b.no) delete m.buy[key];
+    if (re === 'cut') {
+      m.cut = value;
+      if (value === undefined || value === CUT_PRICE) delete m.cut;
+      input.value = priceText(cutPrice(m));
+    } else {
+      setOwnPrice(m, key, re, value);
+      const now = priceOf(m, key)[re];
+      input.value = re === 'no' ? now || '' : priceText(now);
     }
-    if (re !== 'no') input.value = priceText(value);
     // Undo would bring back the materials as they were before this
     if (state.undo && !state.undo.draft) {
       state.undo = null;
@@ -13536,7 +13645,9 @@ const actions = {
             if (p.loc === old) p.loc = v;
           });
         } else {
-          materialByName(old).n = v;
+          const m = materialByName(old);
+          if (Object.hasOwn(LIST_PRICES, old)) m.as ??= old; // so it keeps its prices
+          m.n = v;
           if (state.form?.m === old) state.form.m = v;
           for (const o of [state.sf, state.find]) o.m = o.m.map((x) => (x === old ? v : x));
           if (state.mat === old) state.mat = v;
@@ -14814,7 +14925,19 @@ const stepsOf = (s) =>
     box: ['u_kind', 'u_name', 'u_size', 'u_loc', 'u_form'],
     bucket: ['u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_form'],
   })[s.k];
-const SUPPLY_STEPS = [...SCAN_SCREENS, 'u_kind', 'u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_locnew', 'u_form', 'u_twin', 'u_more'];
+const SUPPLY_STEPS = [
+  ...SCAN_SCREENS,
+  'u_kind',
+  'u_name',
+  'u_size',
+  'u_type',
+  'u_ral',
+  'u_loc',
+  'u_locnew',
+  'u_form',
+  'u_twin',
+  'u_more',
+];
 const stepNow = () => {
   if (['u_twin', 'u_more'].includes(state.v)) return state.sup.saving ? 'u_form' : knownAfter(state.sup);
   return state.v === 'u_locnew' ? 'u_loc' : state.v;
@@ -15237,7 +15360,9 @@ Object.assign(screens, {
       many = { piece: 'pieces', box: 'boxes', bucket: 'buckets' }[s.k];
     return {
       h: `<h1>${scan ? 'You have this one' : 'How many are you adding?'}</h1>${listHtml([scan ? twinCard(s) : listItem({ name: 1, title: nameHtml(s), what: amountText(s) })])}<section class="field"><h2>${s.k === 'piece' ? 'Quantity' : `New ${many}`}</h2>${countInput('sup.q', x.q, 'typed')}</section>${
-        s.k === 'piece' ? '' : `<section class="field"><h2>Opened ${many}</h2>${countInput('sup.o', x.o, 'typed')}</section>`
+        s.k === 'piece'
+          ? ''
+          : `<section class="field"><h2>Opened ${many}</h2>${countInput('sup.o', x.o, 'typed')}</section>`
       }${scan ? `<div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>` : ''}`,
       b: `${scan ? actionButton('addtwin', 'more', 'Add and scan the next', 'link') : ''}<button class="main" id="next" data-a="addtwin">Add</button>`,
     };
@@ -16453,6 +16578,7 @@ async function readBackup(file) {
         .filter((p) => p.l && p.w && p.t),
       mats: o.mats.map((m) => ({
         n: str(m.n),
+        ...(typeof m.as === 'string' && { as: m.as.slice(0, 80) }),
         t: sortedUnique(m.t.map(toNumber)),
         odd: (m.odd || []).map(toNumber),
         full: m.full.map((f) => [toNumber(f[0]), toNumber(f[1])]),
@@ -19359,7 +19485,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-41fa6d8f') {
+    if (all.length && all.at(-1) !== 'sheet-stock-8229442a') {
       due = true;
       swap();
     }

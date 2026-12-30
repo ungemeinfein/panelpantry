@@ -2,12 +2,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { compare, readPage } from '../tools/check-prices.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const files = [
   'platform',
   'helpers',
   'presets',
+  'prices',
   'state',
   'stock',
   'blocks',
@@ -25,7 +27,7 @@ const files = [
   'barcode',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -530,8 +532,14 @@ test('the shopping list adds up projects, as parts or as full sheets', () => {
   const list = [project(1, [part(1, 800, 400, 2, { buy: 2 })]), project(2, [part(1, 800, 400, 3, { buy: 1 }), part(2, 3000, 100, 1, { m: 'Oak panel', t: 27, buy: 1 })])]; // prettier-ignore
   app.use({ ...app.freshState(), stock: [], projects: list });
   const groups = app.shoppingList(list);
-  assert.equal(app.shoppingText(groups), 'MDF, 19 mm\n3x  800 × 400 mm\n\nOak panel, 27 mm\n1x  3000 × 100 mm');
-  assert.equal(app.shoppingText(groups, true), 'MDF, 19 mm\n1x  2800 × 2070 mm\n\nOak panel, 27 mm\n1x  3000 × 100 mm');
+  assert.equal(
+    app.shoppingText(groups),
+    'MDF, 19 mm  (404333)\n3x  800 × 400 mm\n\nOak panel, 27 mm  (580490)\n1x  3000 × 100 mm',
+  );
+  assert.equal(
+    app.shoppingText(groups, true),
+    'MDF, 19 mm\n1x  2800 × 2070 mm  (400497)\n\nOak panel, 27 mm\n1x  3000 × 100 mm',
+  );
   assert.equal(app.fullSheetsFor({ m: 'MDF', t: 19, rows: [{ l: 2900, w: 100, n: 1 }] }), undefined);
 });
 
@@ -578,23 +586,81 @@ test('projects in a backup keep their plan, and nothing malformed gets through',
 });
 
 test('the rough price: per m² where cut to size has a price, otherwise whole sheets, and it says what is missing', () => {
-  const mdf = (more) => ({ n: 'MDF', t: [19], full: [[2800, 2070]], ...more }),
-    group = { m: 'MDF', t: 19, rows: [{ l: 1000, w: 500, n: 4, from: [] }] },
+  const mdf = (more) => ({ n: 'Board', t: [19], full: [[2800, 2070]], ...more }),
+    group = { m: 'Board', t: 19, rows: [{ l: 1000, w: 500, n: 4, from: [] }] },
     cost = (more, full) => {
       app.use({ ...app.freshState(), mats: [mdf(more)] });
       return app.estimate(group, full);
     };
   assert.equal(cost({}), undefined);
   const both = { cut: 2, buy: { '19|2800x2070': { m2: 10 }, '19|cut': { m2: 15 } } };
-  assert.deepEqual(cost(both), { sum: 2 * 15 + 6 * 2, sheets: 0, cutting: true });
+  assert.deepEqual(cost(both), { sum: 2 * 15 + 6 * 2, sheets: 0, metres: 6 });
   assert.equal(cost(both, true).sum, 57.96);
   const sheet = cost({ buy: { '19|2800x2070': { m2: 10 } } });
-  assert.deepEqual([sheet.sum, sheet.sheets, sheet.cutting], [57.96, 1, false]);
+  assert.deepEqual([sheet.sum, sheet.sheets, sheet.metres], [57.96 + 6, 1, 6]);
   assert.equal(cost({ buy: { '19|2800x2070': { m2: 10 }, '19|cut': { m2: 40 } } }).cheaper, 57.96);
   const { sum, unpriced } = app.estimateAll([group, { ...group, t: 12 }]);
-  assert.deepEqual([sum, unpriced], [80, 4]);
+  assert.deepEqual([sum, unpriced], [86, 4]);
   assert.deepEqual([41, 45, 100, 101].map(app.aboutPrice), ['about €45', 'about €45', 'about €100', 'about €110']);
   assert.deepEqual(app.readBuying({ buy: { '19|cut': { m2: 15, no: '7' } } }).buy, { '19|cut': { m2: 15, no: '7' } });
+});
+
+test('prices come from the list until someone types their own, and the list is well-formed', () => {
+  const mdf = app.startMaterials().find((m) => m.n === 'MDF');
+  app.use({ ...app.freshState(), mats: [mdf] });
+  const [listed] = app.LIST_PRICES.MDF[19].cut;
+  assert.deepEqual(app.priceOf(mdf, '19|cut'), { m2: listed, no: '404333' });
+  const e = app.estimate({ m: 'MDF', t: 19, rows: [{ l: 800, w: 400, n: 2, from: [] }] });
+  assert.ok(Math.abs(e.sum - (0.64 * listed + 2.4)) < 1e-6);
+  // 8 mm is not sold cut to size: the whole sheet, and the cuts
+  const thin = app.estimate({ m: 'MDF', t: 8, rows: [{ l: 800, w: 400, n: 2, from: [] }] });
+  assert.ok(thin.sheets === 1 && Math.abs(thin.sum - (5.796 * app.LIST_PRICES.MDF[8]['2800x2070'][0] + 2.4)) < 1e-6);
+  // an own price wins and leaves the number alone; the list's own price, or nothing, is not kept
+  app.setOwnPrice(mdf, '19|cut', 'm2', 20);
+  assert.deepEqual([mdf.buy, app.priceOf(mdf, '19|cut')], [{ '19|cut': { m2: 20 } }, { m2: 20, no: '404333' }]);
+  for (const x of [listed, undefined]) {
+    app.setOwnPrice(mdf, '19|cut', 'm2', x);
+    assert.deepEqual([mdf.buy, app.priceOf(mdf, '19|cut').m2], [{}, listed]);
+  }
+  app.setOwnPrice(mdf, '19|cut', 'm2', 0);
+  assert.equal(app.priceOf(mdf, '19|cut').m2, 0);
+  assert.deepEqual(app.priceOf({ n: 'Board', as: 'MDF' }, '6|2800x2070').no, '400094');
+  assert.deepEqual(app.listPrice({ n: 'constructor' }, '19|cut'), {});
+  // every thickness and sheet size in the list is one the app starts with, except oak, which has no sheet size there
+  for (const [n, thicknesses] of Object.entries(app.LIST_PRICES)) {
+    const m = app.startMaterials().find((m) => m.n === n);
+    for (const [t, sizes] of Object.entries(thicknesses)) {
+      assert.ok(m.t.includes(+t), `${n} ${t}`);
+      for (const [size, [m2, no]] of Object.entries(sizes)) {
+        assert.ok(size === 'cut' || !m.full.length || m.full.some((f) => f.join('x') === size), `${n} ${t} ${size}`);
+        assert.ok(m2 > 4 && m2 < 250 && /^\d{6}$/.test(no));
+      }
+    }
+  }
+  const all = Object.values(app.LIST_PRICES).flatMap((x) =>
+    Object.values(x).flatMap((y) => Object.values(y).map((z) => z[1])),
+  );
+  assert.equal(new Set(all).size, all.length);
+});
+
+test('the weekly check reads the price list and takes over only what is certain', () => {
+  const page = readPage(
+    `<b>MDF-Platte V20 Roh</b><br>19 mm, 280 x 207 cm<div>Art. Nr.: 400497</div><b>1.088,68 €</b> /Stck<span>(16,30 € /1 m²)</span> inkl. MwSt.
+     <b>MDF-Platte V20 Roh</b> 19 mm, Zuschnitt n. Maßvorgabe<div>Art. Nr.: 404333</div>22,80 € /m²&nbsp;inkl. MwSt.`,
+  );
+  assert.deepEqual([page.get('400497').m2, page.get('404333').m2], [16.3, 22.8]);
+  assert.deepEqual(compare('19', '2800x2070', [15.3, '400497'], page), { m2: 16.3 });
+  assert.deepEqual(compare('19', 'cut', [22.8, '404333'], page), {});
+  // gone, another thickness, another size, sheet instead of cut, a leap
+  for (const x of [
+    ['19', 'cut', [22.8, '1']],
+    ['9', '2800x2070', [15.3, '400497']],
+    ['19', '2500x1250', [15.3, '400497']],
+    ['19', 'cut', [15.3, '400497']],
+    ['19', '2800x2070', [8, '400497']],
+  ])
+    // prettier-ignore
+    assert.ok(compare(...x, page).problem, x.join());
 });
 
 test('two devices changed the same thing: nothing is lost, and pieces are counted, not overwritten', () => {
@@ -742,7 +808,9 @@ test('hardware and paint: similar names are worth a question, real differences a
   assert.ok(alike(box('Screws', 4, 50), box('Screw', 0, 50)));
   assert.ok(!alike(box('Screws', 4, 50), box('Screws', 4, 60)));
   assert.ok(!alike(piece('Screws'), box('Screws', 4, 50)));
-  const list = ['White paint matt indoor', 'White paint', 'White paint matt', 'White paint B', 'Blue'].map((n) => paint(n));
+  const list = ['White paint matt indoor', 'White paint', 'White paint matt', 'White paint B', 'Blue'].map((n) =>
+    paint(n),
+  );
   assert.deepEqual(
     app.similarSupplies(paint('white paint'), list).map((s) => s.name),
     ['White paint', 'White paint matt', 'White paint B'],

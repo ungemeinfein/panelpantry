@@ -372,7 +372,7 @@ ${listTools(!state.stock.length || !there ? '' : any ? `${sum(found, statusCount
         `<input type="text" inputmode="decimal" id="add-${k}" data-in="add.${k}" data-go="${go}" value="${esc(state.add[k] || '')}" placeholder="${ph}" aria-label="${ph}">`;
     return {
       h: `<h1>${esc(m.n)}</h1><label class="lab">Name<input type="text" id="mat-n" data-re="mat" data-v="${esc(m.n)}" value="${esc(m.n)}"></label>
-${priceInput('cut', '', 'Price per cut metre, €', m.cut)}
+${priceInput('cut', '', 'Price per cut metre, €', cutPrice(m))}
 <section class="field"><h2>Thicknesses</h2><div class="col2">${m.t
         .map((t) => {
           const p = priceFrom(m, t);
@@ -394,14 +394,17 @@ ${priceInput('cut', '', 'Price per cut metre, €', m.cut)}
     const m = materialByName(state.mat),
       t = state.matT;
     return {
-      h: `${answerPills(m.n)}<h1>${t} mm</h1>${buySizes(m, t)
+      h: `${answerPills(m.n)}<h1>${t} mm</h1><p class="soft">${[...buySizes(m, t).map((f) => buyKey(t, f)), cutKey(t)].some((k) => listPrice(m, k).no) ? `Filled in from Possling’s price list of ${PRICES_FROM}, with VAT. Type over it if you pay something else; an empty field brings the list price back.` : 'Possling’s price list has nothing that fits here, so type what you pay.'}</p>${buySizes(
+        m,
+        t,
+      )
         .map((f) => {
           const k = buyKey(t, f),
-            b = m.buy?.[k] || {};
+            b = priceOf(m, k);
           return `<section class="field">${m.full.length ? `<h2>${f ? f.join(' × ') + ' mm' : 'Other sizes'}</h2>` : ''}${priceInput('m2', k, 'Price per m², €', b.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}"></label></section>`;
         })
         .join('')}
-<section class="field"><h2>Cut to size</h2>${priceInput('m2', cutKey(t), 'Price per m², €', m.buy?.[cutKey(t)]?.m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${cutKey(t)}" data-re="no" data-v="${cutKey(t)}" value="${esc(m.buy?.[cutKey(t)]?.no || '')}"></label></section>
+<section class="field"><h2>Cut to size</h2>${priceInput('m2', cutKey(t), 'Price per m², €', priceOf(m, cutKey(t)).m2)}<label class="lab">Possling product number<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${cutKey(t)}" data-re="no" data-v="${cutKey(t)}" value="${esc(priceOf(m, cutKey(t)).no || '')}"></label></section>
 <button data-a="del" data-k="t" data-v="${t}">Remove this thickness</button>`,
     };
   },

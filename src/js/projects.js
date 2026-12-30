@@ -659,7 +659,7 @@ function shoppingList(projects, many = (x) => x.buy) {
 }
 // as big as a full sheet: it is bought as one, with nothing to cut
 const isWholeSheet = (m, r) => !!materialByName(m) && hasFullSheet(materialByName(m), r.l, r.w);
-const sheetNumber = (m, t, r) => materialByName(m).buy?.[buyKey(t, [r.l, r.w])]?.no;
+const sheetNumber = (m, t, r) => priceOf(materialByName(m), buyKey(t, [r.l, r.w])).no;
 // The full sheets that hold all of it, one entry { f, n, no, rows } per size, rows = what it is for: those that are wanted as they are, and for everything else the
 // size that takes the least wood. Undefined when no size is known or one part is too big
 function fullSheetsFor({ m, t, rows }) {
@@ -679,33 +679,33 @@ function sheetsToCut({ m, t, rows }) {
   return (mat?.full || [])
     .map((f) => {
       const plan = planParts([{ p: { id: 0, l: f[0], w: f[1] }, q: Infinity }], want);
-      return { f, n: plan.sheets.length, no: mat.buy?.[buyKey(t, f)]?.no, all: !Object.keys(plan.missing).length };
+      return { f, n: plan.sheets.length, no: priceOf(mat, buyKey(t, f)).no, all: !Object.keys(plan.missing).length };
     })
     .filter((x) => x.all)
     .sort((a, b) => a.n * a.f[0] * a.f[1] - b.n * b.f[0] * b.f[1])[0];
 }
 // Roughly what one material of the list costs. full = as whole sheets, which he cuts himself.
 // Cut to size without a price of its own counts as whole sheets: where the supplier has no such article, the whole sheet is probably paid.
-// Undefined without a price. cutting = false where cuts are ordered, but no price per cut metre is known.
+// Undefined without a price. metres = how much there is to saw, which is in the sum.
 function estimate(g, full) {
   const m = materialByName(g.m),
     s = fullSheetsFor(g),
     n = s && sum(s, (x) => x.n),
-    perSheet = (l, w) => m.buy?.[buyKey(g.t, [l, w])]?.m2,
+    perSheet = (l, w) => priceOf(m, buyKey(g.t, [l, w])).m2,
     sheets = s?.every((x) => perSheet(...x.f) !== undefined) ? sum(s, (x) => (x.n * x.f[0] * x.f[1] * perSheet(...x.f)) / 1e6) : undefined; // prettier-ignore
-  if (full) return sheets === undefined ? undefined : { sum: sheets, sheets: n, cutting: true };
+  if (full) return sheets === undefined ? undefined : { sum: sheets, sheets: n, metres: 0 };
   const cut = g.rows.filter((r) => !isWholeSheet(g.m, r));
-  if (!cut.length) return sheets === undefined ? undefined : { sum: sheets, sheets: 0, cutting: true };
-  const m2 = m?.buy?.[cutKey(g.t)]?.m2,
+  if (!cut.length) return sheets === undefined ? undefined : { sum: sheets, sheets: 0, metres: 0 };
+  const m2 = m && priceOf(m, cutKey(g.t)).m2,
     wood = m2 === undefined ? sheets : sum(g.rows, (r) => (r.n * r.l * r.w * ((!cut.includes(r) && perSheet(r.l, r.w)) || m2)) / 1e6); // prettier-ignore
   if (wood === undefined) return undefined;
   // laid out side by side, each part takes one cut along and one across
-  const cuts = (sum(cut, (r) => r.n * (r.l + r.w)) * (m.cut || 0)) / 1000,
-    total = wood + cuts;
+  const metres = sum(cut, (r) => r.n * (r.l + r.w)) / 1000,
+    total = wood + metres * cutPrice(m);
   return {
     sum: total,
     sheets: m2 === undefined ? n : 0,
-    cutting: m.cut !== undefined,
+    metres,
     ...(m2 !== undefined && sheets < total && { cheaper: sheets }),
   };
 }
@@ -723,12 +723,14 @@ function estimateAll(groups, full) {
     all,
     sum: known.length ? sum(known, (e) => e.sum) : undefined,
     unpriced: sum(groups.filter((g, i) => !all[i]), (g) => countPieces(g.rows.map((r) => ({ q: r.n })))), // prettier-ignore
-    cutting: known.every((e) => e.cutting),
+    metres: sum(known, (e) => e.metres),
   };
 }
 // To paste into an email. Almost no words, so it reads the same in any language. full: whole sheets instead of cut parts
 const cutNumber = (g) =>
-  g.rows.some((r) => !isWholeSheet(g.m, r)) ? materialByName(g.m)?.buy?.[cutKey(g.t)]?.no || '' : '';
+  materialByName(g.m) && g.rows.some((r) => !isWholeSheet(g.m, r))
+    ? priceOf(materialByName(g.m), cutKey(g.t)).no || ''
+    : '';
 const shoppingText = (groups, full) =>
   groups
     .map((g) => {

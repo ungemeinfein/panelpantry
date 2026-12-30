@@ -9,7 +9,19 @@ const stepsOf = (s) =>
     box: ['u_kind', 'u_name', 'u_size', 'u_loc', 'u_form'],
     bucket: ['u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_form'],
   })[s.k];
-const SUPPLY_STEPS = [...SCAN_SCREENS, 'u_kind', 'u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_locnew', 'u_form', 'u_twin', 'u_more'];
+const SUPPLY_STEPS = [
+  ...SCAN_SCREENS,
+  'u_kind',
+  'u_name',
+  'u_size',
+  'u_type',
+  'u_ral',
+  'u_loc',
+  'u_locnew',
+  'u_form',
+  'u_twin',
+  'u_more',
+];
 const stepNow = () => {
   if (['u_twin', 'u_more'].includes(state.v)) return state.sup.saving ? 'u_form' : knownAfter(state.sup);
   return state.v === 'u_locnew' ? 'u_loc' : state.v;

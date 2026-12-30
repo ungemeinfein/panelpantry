@@ -65,7 +65,12 @@ function nameDistance(a, b) {
 function similarSupplies(x, list) {
   const differ = (s, f) => s[f] && x[f] && s[f] !== x[f];
   return list
-    .filter((s) => s.k === x.k && (x.k !== 'bucket' || s.ml === x.ml) && !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)))
+    .filter(
+      (s) =>
+        s.k === x.k &&
+        (x.k !== 'bucket' || s.ml === x.ml) &&
+        !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)),
+    )
     .map((s) => [x.no && s.no === x.no ? 0 : nameDistance(x, s), s])
     .filter(([far]) => far < Infinity)
     .sort((a, b) => a[0] - b[0])

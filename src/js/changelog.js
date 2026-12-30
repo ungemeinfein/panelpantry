@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.69',
+    '30 Dec 2026, 16:37',
+    [
+      'Prices are filled in: every thickness of the built-in materials has the price per m² and the product number from Possling’s price list of 29 December 2026, with VAT, for full sheets and for cut to size. The one exception is oak at 26 mm. Tapping a price selects all of it, so typing replaces it. To see them: menu, “Edit materials and locations”, a material, a thickness.',
+      'The shopping list shows a rough price without typing anything. Where a thickness isn’t sold cut to size, it counts whole sheets and says so.',
+      'Saw cuts are in the price, at €1 per metre for every material: once along and once across each part. The total says how many metres that is.',
+      'Type over a price or product number if yours is different, and it counts from then on, on your other devices too. Prices you had typed already stay. Emptying the field brings the list price back.',
+      'The shared shopping list now has the product numbers in it, for parts cut to size and for full sheets.',
+      'The built-in prices are compared with Possling’s price list once a week. When one changes, the app updates by itself, and this list says which.',
+    ],
+  ],
+  [
     '0.68',
     '30 Dec 2026, 16:26',
     [

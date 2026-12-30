@@ -1092,7 +1092,8 @@ test('works without a connection', () =>
 
 test('prices and product numbers of a material, for each thickness and sheet size', () =>
   phone(async (page) => {
-    const field = (name, i = 0) => page.getByLabel(name).nth(i),
+    const listed = LIST_PRICES['Birch ply'][9]['2500x1250'][0].toFixed(2),
+      field = (name, i = 0) => page.getByLabel(name).nth(i),
       ply = async () => (await stored(page)).mats.find((m) => m.n === 'Birch ply'),
       m2 = 'Price per m², €',
       no = 'Possling product number';
@@ -1105,40 +1106,45 @@ test('prices and product numbers of a material, for each thickness and sheet siz
     assert.equal(await title(page), '9 mm');
     assert.equal(await page.getByLabel(m2).count(), 3);
     // Enter goes from field to field
-    await field(m2).fill('43,50');
+    // filled in from the supplier's list
+    assert.equal(await field(m2).inputValue(), listed);
+    assert.equal(await field(no).inputValue(), '400072');
+    await field(m2).fill('41,50');
     await field(m2).press('Enter');
-    for (const x of ['400072', '26.5', '400544']) {
+    for (const x of ['A72', '25.5', 'A544']) {
       await page.keyboard.type(x);
       await page.keyboard.press('Enter');
     }
-    await page.waitForFunction(() => localStorage.getItem('sheet-stock').includes('400544'));
+    await page.waitForFunction(() => localStorage.getItem('sheet-stock').includes('A544'));
     // the last Enter went on to the price for parts cut to size
     assert.equal(await page.evaluate(() => document.activeElement.id), 'm2-9|cut');
     await page.evaluate(() => document.activeElement.blur());
     assert.equal((await ply()).cut, 1.2);
     assert.deepEqual((await ply()).buy, {
-      '9|2500x1250': { m2: 43.5, no: '400072' },
-      '9|3000x1500': { m2: 26.5, no: '400544' },
+      '9|2500x1250': { m2: 41.5, no: 'A72' },
+      '9|3000x1500': { m2: 25.5, no: 'A544' },
     });
     // unclear: said, not guessed, and the old price stays
     await field(m2).fill('1.234');
     await field(m2).press('Enter');
     await page.waitForSelector('.err');
-    assert.equal(await field(m2).inputValue(), '43.50');
+    assert.equal(await field(m2).inputValue(), '41.50');
+    // empty: back to the list
     await field(m2).fill('');
     await field(m2).press('Enter');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => !document.querySelector('.err'));
-    assert.deepEqual((await ply()).buy['9|2500x1250'], { no: '400072' });
+    assert.deepEqual((await ply()).buy['9|2500x1250'], { no: 'A72' });
+    assert.equal(await field(m2).inputValue(), listed);
     await page.tap('#back');
-    assert.equal(await page.locator('#b-thickness-9 small').innerText(), '26.50 €/m²');
+    assert.equal(await page.locator('#b-thickness-9 small').innerText(), 'from 25.50 €/m²');
     // removing the thickness takes its prices along, Undo brings both back
     await page.tap('#b-thickness-9');
     await page.getByText('Remove this thickness').tap();
     assert.equal(await title(page), 'Birch ply');
     assert.deepEqual((await ply()).buy, {});
     await page.tap('#undoit');
-    assert.equal((await ply()).buy['9|3000x1500'].no, '400544');
+    assert.equal((await ply()).buy['9|3000x1500'].no, 'A544');
     // a material without sheet sizes has one of each
     await page.tap('#back');
     await page.locator('[data-a=mat]', { hasText: 'Oak panel' }).tap();
@@ -1150,6 +1156,10 @@ const openProjects = async (page) => {
   await page.tap('#opts');
   await page.tap('#o-projects');
 };
+// they change with the supplier's list, so no test may know them by heart
+const { LIST_PRICES } = new Function(
+  `${readFileSync(new URL('../src/js/prices.js', import.meta.url), 'utf8')}; return { LIST_PRICES };`,
+)();
 const newProject = async (page, name, parts) => {
   await openProjects(page);
   await page.tap('#next');
@@ -1288,13 +1298,13 @@ test('the shopping list: got it, put back, copied as text', () =>
     });
     assert.equal(await page.locator('#bar button').count(), 1);
     await page.tap('#next');
-    assert.deepEqual(await page.evaluate(() => window.shared), { text: 'MDF, 19 mm\n3x  2790 × 2065 mm' });
+    assert.deepEqual(await page.evaluate(() => window.shared), { text: 'MDF, 19 mm  (404333)\n3x  2790 × 2065 mm' });
     assert.equal(await page.locator('#next').innerText(), 'Share shopping list');
     await page.evaluate(() => (navigator.share = undefined));
     await page.evaluate(() => (navigator.clipboard.writeText = async (t) => (window.copied = t)));
     await page.tap('#next');
     await page.waitForSelector('#next:has-text("Copied")');
-    assert.equal(await page.evaluate(() => window.copied), 'MDF, 19 mm\n3x  2790 × 2065 mm', 'copied where nothing can be shared'); // prettier-ignore
+    assert.equal(await page.evaluate(() => window.copied), 'MDF, 19 mm  (404333)\n3x  2790 × 2065 mm', 'copied where nothing can be shared'); // prettier-ignore
     // cut to size or as full sheets is asked per material, and only what is possible can be picked
     await page.tap('.group .more');
     assert.equal(await page.locator('#as-full').isDisabled(), true);
@@ -1961,25 +1971,24 @@ test('a tap on the shopping list leads back to where it came from, or changes it
     assert.deepEqual(await loose(), [[900, 400, 5]]);
   }));
 
-test('a price entered from the shopping list shows up there as a rough total', () =>
+test('the shopping list has a rough total from the price list, and an own price changes it', () =>
   phone(async (page) => {
     await newProject(page, 'Doors', [['2700', '2000', '3']]);
     await page.tap('#next');
     await page.tap('#next');
     await page.locator('.entry[data-a=shop]').tap();
-    assert.equal(await page.locator('.total').count(), 0);
+    const n = (await stored(page)).projects[0].parts[0].buy,
+      about = (euro) => new RegExp(`About €${Math.ceil(euro / 10) * 10}\\b`),
+      total = () => page.locator('.total').innerText();
+    assert.match(await total(), about(n * (5.4 * LIST_PRICES.MDF[19].cut[0] + 4.7)));
+    assert.match(await total(), new RegExp(`about ${Math.ceil(n * 4.7)} m of saw cuts\\s+Not included: delivery`));
+    await page.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png' });
     await page.tap('.group .more');
     await page.tap('#s-price');
-    await page.getByLabel('Price per m², €').first().fill('10');
-    await page.getByLabel('Price per m², €').first().press('Enter');
+    await page.locator('[id="m2-19|cut"]').fill('10');
+    await page.locator('[id="m2-19|cut"]').press('Enter');
     await page.tap('#back');
-    await page.waitForSelector('.total');
-    const parts = (await stored(page)).projects[0].parts[0].buy;
-    const total = await page.locator('.total').innerText();
-    assert.match(total, new RegExp(`About €${Math.ceil((parts * 57.96) / 10) * 10}\\b`));
-    assert.match(total, /Not included: cutting costs, delivery/);
-    assert.match(await page.locator('.cost').innerText(), /Priced as \d full sheets/);
-    await page.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png' });
+    assert.match(await total(), about(n * (5.4 * 10 + 4.7)));
   }));
 
 // made up on the spot: no real receipt belongs in this repository

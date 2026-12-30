@@ -92,7 +92,9 @@ Object.assign(screens, {
       many = { piece: 'pieces', box: 'boxes', bucket: 'buckets' }[s.k];
     return {
       h: `<h1>${scan ? 'You have this one' : 'How many are you adding?'}</h1>${listHtml([scan ? twinCard(s) : listItem({ name: 1, title: nameHtml(s), what: amountText(s) })])}<section class="field"><h2>${s.k === 'piece' ? 'Quantity' : `New ${many}`}</h2>${countInput('sup.q', x.q, 'typed')}</section>${
-        s.k === 'piece' ? '' : `<section class="field"><h2>Opened ${many}</h2>${countInput('sup.o', x.o, 'typed')}</section>`
+        s.k === 'piece'
+          ? ''
+          : `<section class="field"><h2>Opened ${many}</h2>${countInput('sup.o', x.o, 'typed')}</section>`
       }${scan ? `<div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>` : ''}`,
       b: `${scan ? actionButton('addtwin', 'more', 'Add and scan the next', 'link') : ''}<button class="main" id="next" data-a="addtwin">Add</button>`,
     };

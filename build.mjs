@@ -16,7 +16,7 @@ const root = dirname(fileURLToPath(import.meta.url));
 // prettier-ignore
 export const SCRIPTS = [
   // no screen involved
-  'platform', 'helpers', 'presets', 'state', 'stock', 'blocks', 'numbers', 'cutting', 'usage', 'projects', 'sentence', 'merge', 'similar', 'ral', 'barcode',
+  'platform', 'helpers', 'presets', 'prices', 'state', 'stock', 'blocks', 'numbers', 'cutting', 'usage', 'projects', 'sentence', 'merge', 'similar', 'ral', 'barcode',
   // pieces of screen
   'icons', 'textures', 'reference', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap

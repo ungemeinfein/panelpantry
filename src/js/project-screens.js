@@ -401,15 +401,11 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             : [];
         return `<div class="group"><div class="grouphead"><h2>${esc(pieceName(kind))}</h2>${e ? `<b>${price(e.sum)}</b>` : ''}</div>${more.length ? `<p class="cost">${more.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${g && materialByName(g.m) ? dotsButton('groupmenu', esc(groupKey(g)), esc(pieceName(g)), { id: `how-${esc(groupKey(g))}` }) : ''}</div>`;
       },
-      leftOut = [
-        costs.unpriced && `${partsText(costs.unpriced)} without a price`,
-        !costs.cutting && 'cutting costs',
-        'delivery',
-      ].filter(Boolean),
+      leftOut = [costs.unpriced && `${partsText(costs.unpriced)} without a price`, 'delivery'].filter(Boolean),
       count = state.shop ? projectStatus(scope[0]).buy : toBuyCount(),
       total =
         open.length && costs.sum !== undefined
-          ? `<div class="total"><h2>Total</h2><b>${price(costs.sum)}</b><p>Not included: ${leftOut.join(', ')}</p></div>`
+          ? `<div class="total"><h2>Total</h2><b>${price(costs.sum)}</b>${costs.metres ? `<p>With about ${Math.ceil(costs.metres)} m of saw cuts</p>` : ''}<p>Not included: ${leftOut.join(', ')}</p><p>Prices from ${PRICES_FROM}, unless you typed your own</p></div>`
           : '',
       // r = one size, f = the full sheets it takes, rows = the parts these are for
       row = (g, { r, f, rows = [r], n, no }, on, pr) => {

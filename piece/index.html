@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1VtVP4t7KncvrrCLsiZKGHU7teGKVDW6mjeGqx8Fndw='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F49J8sOFidrCorEGI/xlngWvggKh8bcnqvrEbWXvlcY='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -314,16 +314,23 @@ const materialsInStock = () => materialNames().filter((m) => state.stock.some((p
 const buyKey = (t, f) => `${t}|${f ? f.join('x') : ''}`;
 // cut to size is an article of its own at the supplier, dearer per m², and only some thicknesses have one
 const cutKey = (t) => `${t}|cut`;
+// A typed price or product number. The same as in the supplier's list, or nothing, leaves it to the list
+function setOwnPrice(m, key, field, value) {
+  const own = { ...m.buy?.[key], [field]: value };
+  if (value === undefined || value === '' || value === listPrice(m, key)[field]) delete own[field];
+  m.buy = { ...m.buy, [key]: own };
+  if (!Object.keys(own).length) delete m.buy[key];
+}
 // the sheet sizes to ask about for one thickness; null = no particular size
 const buySizes = (m, t) => (m.full.length && !m.buy?.[buyKey(t)] ? m.full : [...m.full, null]);
 const forgetBuy = (m, gone) => {
   for (const k of Object.keys(m.buy || {})) if (gone(...k.split('|'))) delete m.buy[k];
 };
-// the lowest price per m² of a thickness, for the list; undefined when none is entered
+// the lowest price per m² of a thickness, for the list: of a full sheet, or cut to size if that is all there is
 const priceFrom = (m, t) => {
-  const a = buySizes(m, t)
-    .map((f) => m.buy?.[buyKey(t, f)]?.m2)
-    .filter((x) => x !== undefined);
+  const known = (keys) => keys.map((k) => priceOf(m, k).m2).filter((x) => x !== undefined),
+    sheets = known(buySizes(m, t).map((f) => buyKey(t, f))),
+    a = sheets.length ? sheets : known([cutKey(t)]);
   return a.length ? { low: Math.min(...a), several: new Set(a).size > 1 } : undefined;
 };
 // up to three pieces much like this one: thickness counts most, then size, then material; the same location only decides between equals

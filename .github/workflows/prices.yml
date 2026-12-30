@@ -1,0 +1,43 @@
+# Once a week: compares the built-in prices with the supplier's price list. Changed ones go live by themselves, after the tests.
+# It turns red when something needs a look, see tools/check-prices.mjs. Can also be started by hand in the Actions tab.
+name: Prices
+on:
+  schedule:
+    - cron: '17 4 * * 1' # Mondays, early in the morning in Berlin
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: prices
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: check
+        run: node tools/check-prices.mjs --write
+      - name: Test and publish the new prices
+        if: steps.check.outputs.changed != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+          node build.mjs
+          npm test
+          npm run test:app
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src index.html sw.js piece
+          git commit -m 'Prices updated from the price list'
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Something needs a look
+        if: steps.check.outputs.problems != '0'
+        run: |
+          echo "::error::Some prices could not be checked or were not taken over. See the summary of this run."
+          exit 1
