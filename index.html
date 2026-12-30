@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gzj3t98ap6jGNZCYsfTchXaGpWjXkoeoAlVjTf8dxWQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JaQCMzthHGkZIugkhfr2R0A6LELdrMtCthCKIVq9fQ8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -6369,6 +6369,8 @@ const ICONS = {
     turn: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
     cut: 'M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3z',
     cart: 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1.003 1.003 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z',
+    share:
+      'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z',
     mark: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z',
     list: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
     grain: 'M3 6.5h18v1.8H3zM3 11.1h12v1.8H3zM17 11.1h4v1.8h-4zM3 15.7h7v1.8H3zM12 15.7h9v1.8h-9z',
@@ -7279,6 +7281,7 @@ $('view').addEventListener(
   },
   { passive: true },
 );
+const PLAIN_SCALE = 2.5;
 function paintBox(cv) {
   if (cv.dataset.corner) return paintCorner(cv);
   const live = cv.dataset.live,
@@ -7294,7 +7297,8 @@ function paintBox(cv) {
   if (!p || !cv.clientWidth) return;
   const w = cv.clientWidth,
     h = cv.clientHeight,
-    d = Math.min(devicePixelRatio || 1, 2.5),
+    plain = cv.dataset.plain, // for a picture to share: sharp on any screen, without the size reference
+    d = plain ? PLAIN_SCALE : Math.min(devicePixelRatio || 1, 2.5),
     mini = cv.dataset.mini,
     big = cv.dataset.big,
     reach = cv.closest('#full') ? 0.32 : 0.26;
@@ -7307,7 +7311,7 @@ function paintBox(cv) {
   const L = live ? p.l : longSide(p),
     W = live ? p.w : shortSide(p),
     held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [],
-    thing = mini && referenceSpot(L, W, held), // see reference.js
+    thing = mini && !plain && referenceSpot(L, W, held), // see reference.js
     D = Math.max(L, W, thing ? thing.halfL * 2 : 0) * 3.2,
     pad = mini ? [3, 3, 3, 3] : [34, 8, 66, cv.dataset.big || live ? 40 : 24]; // left, top, right, bottom: room for the sizes
   const turn = showsGrain(p.m) && !!p.g === L >= W; // grain runs across L
@@ -7978,6 +7982,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.56',
+    '30 Dec 2026, 14:20',
+    [
+      'New: “Share” behind the three dots of a piece, in every list and on its page. It makes a picture with number, size, drawing, material, thickness, how many, grain and the first photo, and the phone asks where to send it, such as a chat. A computer downloads it.',
+      'Hardware and paint can be shared the same way.',
+      'Location, note, projects and what is reserved are not in the picture. Of several alike it says how many are free.',
+    ],
+  ],
   [
     '0.55',
     '30 Dec 2026, 14:10',
@@ -13280,7 +13293,7 @@ ${supplyCounter(s)}
     s.low
       ? optionHtml(s, 'low', 'list', 'Not running low', 'Takes it off the shopping list')
       : optionHtml(s, 'low', 'list', 'Running low', 'Puts it on the shopping list')
-  }${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}</ul>`;
+  }${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -13317,6 +13330,7 @@ Object.assign(actions, {
   supplymenu(d) {
     const s = supplyById(+d.v);
     openSheet(`Options for ${nameHtml(s)}`, `<div class="counting" data-supply="${s.id}">${supplyOptions(s)}</div>`);
+    prepareShare('supply', s.id);
   },
   opensupply(d) {
     openedFrom = { v: state.v, top: $('view').scrollTop };
@@ -13326,7 +13340,8 @@ Object.assign(actions, {
   // the three dots on its page: what isn't on the page itself
   supplymore(d) {
     const s = supplyById(+d.v);
-    openSheet(`Options for ${nameHtml(s)}`, `<ul>${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
+    openSheet(`Options for ${nameHtml(s)}`, `<ul>${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
+    prepareShare('supply', s.id);
   },
   supplypics(d) {
     leaveOverlays();
@@ -14907,8 +14922,9 @@ Object.assign(actions, {
           ? it('quickreserve', 'mark', `Reserve${what ? ` ${what}` : ''}`, pr ? esc(pr.name) : '') +
             (pr ? it('quickreserve', 'list', 'Reserve for another project', '', 1) : '')
           : ''
-      }${it('quicktake', 'tick', 'I used it')}${it('quickedit', 'edit', 'Edit')}</ul>`,
+      }${it('quicktake', 'tick', 'I used it')}${it('quickedit', 'edit', 'Edit')}${it('sharepiece', 'share', 'Share')}</ul>`,
     );
+    prepareShare('piece', p.id);
   },
   cardpick(d) {
     const { go: what, v, n, ask } = d;
@@ -14941,6 +14957,209 @@ Object.assign(actions, {
     state.id = +d.v;
     state.cut = state.v === 'results' ? +d.n || 0 : 0;
     actions.reserve({ v: d.ask });
+  },
+});
+
+/* ==== share.js ==== */
+// “Share” behind the three dots: one item as a picture, handed to the phone's share menu. A computer downloads it.
+//
+// The picture is built like the item's card in the list, in the same colours: number and size, the drawing, then the facts in cells.
+// Added to it is what whoever gets it can't see: which way the grain runs and the first photo. Left out is what only concerns the
+// workshop: location, note, projects and what is reserved. Of several alike it says how many are free. The banana is left out too, as
+// the size is written on it.
+//
+// No text goes along: iPhones are known to drop either the text or the picture when both are shared at once. He writes in the chat.
+
+const SHARE_WIDTH = 1080; // px, what messengers show without shrinking it further
+const SHARE_EDGE = 40;
+const SHARE_PAD = 48;
+
+// the colours of the app, from the top of styles.css
+const shareLook = (name) => getComputedStyle(document.body).getPropertyValue(`--${name}`);
+const shareFont = (size, weight) => `${weight} ${size}px ${getComputedStyle(document.body).fontFamily}`;
+// one line of text, smaller if it would not fit otherwise; returns its width
+const shareText = (g, text, x, y, { size, weight = 400, colour = shareLook('ink'), room = 1e9 }) => {
+  g.font = shareFont(size, weight);
+  const wide = g.measureText(text).width;
+  if (wide > room) g.font = shareFont((size * room) / wide, weight);
+  g.fillStyle = colour;
+  g.fillText(text, x, y);
+  return Math.min(wide, room);
+};
+const shareDrawing = (p, w, h) => {
+  const c = document.createElement('canvas');
+  c.className = 'box';
+  c.dataset.p = p.id;
+  c.dataset.mini = c.dataset.plain = 1;
+  c.style.cssText = `position:fixed;left:-9999px;top:0;width:${w / PLAIN_SCALE}px;height:${h / PLAIN_SCALE}px`;
+  document.body.append(c); // it takes its size from the page
+  paintBox(c);
+  c.remove();
+  return c;
+};
+const loadPicture = (src) =>
+  new Promise((ok) => {
+    const im = new Image();
+    im.onload = () => ok(im);
+    im.onerror = () => ok(null);
+    im.src = src;
+  });
+
+// title, label = the number on the wood, middle = picture in the card, cells = facts, two to a line; [text, 1] takes a whole line
+// photo = below the card, as wide as it is
+function paintShare({ label, title, unit = '', middle, cells, photo }) {
+  const inner = SHARE_WIDTH - 2 * SHARE_EDGE,
+    room = inner - 2 * SHARE_PAD,
+    HEAD = 148,
+    CELL = 96,
+    fitted = (im, most) => {
+      const k = Math.min(inner / im.width, most / im.height);
+      return [im.width * k, im.height * k];
+    },
+    middleSize = middle && (middle.nodeName === 'CANVAS' ? [middle.width, middle.height] : fitted(middle, 760)),
+    middleHeight = middle ? middleSize[1] + 48 : 0,
+    rows = [];
+  for (const [text, whole] of cells) {
+    const last = rows.at(-1);
+    if (whole || !last || last.length > 1 || last.whole) rows.push(Object.assign([text], { whole }));
+    else last.push(text);
+  }
+  const cardHeight = HEAD + middleHeight + rows.length * CELL,
+    photoSize = photo && fitted(photo, 1100),
+    c = document.createElement('canvas'),
+    g = c.getContext('2d'),
+    line = (x1, y1, x2, y2) => g.fillRect(x1, y1, Math.max(2, x2 - x1), Math.max(2, y2 - y1));
+  c.width = SHARE_WIDTH;
+  c.height = Math.round(SHARE_EDGE * 2 + cardHeight + (photo ? photoSize[1] + SHARE_EDGE : 0));
+  g.fillStyle = shareLook('bg');
+  g.fillRect(0, 0, c.width, c.height);
+  g.save();
+  g.translate(SHARE_EDGE, SHARE_EDGE);
+  g.beginPath();
+  g.roundRect(0, 0, inner, cardHeight, 28);
+  g.fillStyle = shareLook('card');
+  g.fill();
+  g.clip();
+  let x = SHARE_PAD;
+  if (label) {
+    g.font = shareFont(46, 600);
+    const w = g.measureText(label).width + 36;
+    g.strokeStyle = shareLook('soft');
+    g.lineWidth = 3;
+    g.beginPath();
+    g.roundRect(x, 41, w, 66, 12);
+    g.stroke();
+    shareText(g, label, x + 18, 91, { size: 46, weight: 600 });
+    x += w + 28;
+  }
+  const unitRoom = unit ? 90 : 0;
+  x += shareText(g, title, x, 101, { size: 76, weight: 700, room: inner - SHARE_PAD - x - unitRoom });
+  if (unit) shareText(g, unit, x + 16, 101, { size: 42, colour: shareLook('soft') });
+  if (middle) {
+    const [w, h] = middleSize;
+    g.drawImage(middle, (inner - w) / 2, HEAD + 24, w, h);
+  }
+  rows.forEach((row, i) => {
+    const y = HEAD + middleHeight + i * CELL,
+      half = inner / 2;
+    g.fillStyle = shareLook('rim');
+    line(0, y, inner, y);
+    if (row.length > 1) line(half, y, half, y + CELL);
+    row.forEach((text, k) =>
+      shareText(g, text, SHARE_PAD + k * half, y + 63, {
+        size: 42,
+        weight: 500,
+        room: row.length > 1 ? half - 2 * SHARE_PAD + 16 : room,
+      }),
+    );
+  });
+  if (middle) {
+    g.fillStyle = shareLook('rim');
+    line(0, HEAD, inner, HEAD);
+  }
+  g.restore();
+  if (photo) {
+    const [w, h] = photoSize;
+    g.beginPath();
+    g.roundRect((SHARE_WIDTH - w) / 2, SHARE_EDGE * 2 + cardHeight, w, h, 20);
+    g.clip();
+    g.drawImage(photo, (SHARE_WIDTH - w) / 2, SHARE_EDGE * 2 + cardHeight, w, h);
+  }
+  return c;
+}
+
+const sharePiece = async (p) => {
+  const [first] = photosOf(p),
+    n = freeCount(p) || p.q;
+  return paintShare({
+    label: p.no,
+    title: `${longSide(p)} × ${shortSide(p)}`,
+    unit: 'mm',
+    middle: shareDrawing(p, 880, 430),
+    cells: [
+      [p.m],
+      [`${p.t} mm thick`],
+      ...(n > 1 ? [[piecesText(n)]] : []),
+      ...(p.re ? [['Reclaimed']] : []),
+      ...(showsGrain(p.m) ? [[`Grain ${grainSide(p)}`, 1]] : []),
+    ],
+    photo: first && (await loadPicture(first)),
+  });
+};
+const shareSupply = async (s) => {
+  const [first] = picturesIn(s);
+  return paintShare({
+    title: screwName(s),
+    middle: first && (await loadPicture(first)),
+    cells: [
+      ...(inPaint(s) ? [[volumeText(s.ml)]] : []),
+      ...(BASES[s.base] ? [[BASES[s.base]]] : []),
+      [amountText(s)],
+      ...(s.no ? [[`Item no. ${s.no}`]] : []),
+    ],
+  });
+};
+const shareFile = async (canvas, name) =>
+  new File(
+    [await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.92))],
+    `${name.replace(/×/g, 'x').replace(/[\\/:*?"<>|]+/g, '-')}.jpg`,
+    { type: 'image/jpeg' },
+  );
+
+// A phone opens its share menu only right after a tap, so the picture is made while the options are being read
+let sharing = null; // { key, file: a promise }
+const shareReady = (kind, id) => {
+  const x = kind === 'piece' ? pieceById(id) : supplyById(id),
+    key = [kind, id, x.q, x.o].join(); // supplies can be counted while the options are open
+  if (sharing?.key !== key) {
+    sharing = {
+      key,
+      file:
+        kind === 'piece'
+          ? sharePiece(x).then((c) => shareFile(c, `${x.m} ${longSide(x)} × ${shortSide(x)} × ${x.t} mm`))
+          : shareSupply(x).then((c) => shareFile(c, supplyName(x))),
+    };
+    sharing.file.catch(() => {}); // told after the tap
+  }
+  return sharing.file;
+};
+// after the menu has slid in, so that stays smooth
+const prepareShare = (kind, id) => {
+  sharing = null;
+  setTimeout(() => sheet.open && shareReady(kind, id), 350);
+};
+const shareItem = async (kind, id) => {
+  try {
+    await saveFile(await shareReady(kind, id));
+  } catch {
+    showError('Making the picture did not work.');
+  }
+};
+Object.assign(actions, {
+  sharepiece: (d) => shareItem('piece', +d.v),
+  sharesupply(d) {
+    leaveOverlays();
+    shareItem('supply', +d.v);
   },
 });
 
@@ -16730,7 +16949,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-882124df') {
+    if (all.length && all.at(-1) !== 'sheet-stock-997da321') {
       due = true;
       swap();
     }

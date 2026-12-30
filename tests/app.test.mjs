@@ -3139,3 +3139,50 @@ test('the size reference can be changed in App settings, on every small drawing,
     await page.tap('#b-start-stock');
     assert.notEqual(await picture('.rows canvas.mini'), banana);
   }));
+
+test('share: a piece and a bucket of paint go to the phone as one picture each', () =>
+  phone(
+    async (page) => {
+      await page.addInitScript(() => {
+        navigator.canShare = () => true;
+        navigator.share = async (d) => {
+          const active = navigator.userActivation.isActive,
+            im = await createImageBitmap(d.files[0]);
+          window.shared = { ...d, files: d.files.map((f) => [f.name, f.type]), active, w: im.width, h: im.height };
+        };
+      });
+      await page.reload();
+      await page.tap('#b-start-stock');
+      const share = async (menu, entry) => {
+        await page.evaluate(() => (window.shared = null));
+        await page.locator(menu).first().tap();
+        await page.tap(entry);
+        await page.waitForFunction(() => window.shared);
+        return page.evaluate(() => window.shared);
+      };
+      const piece = await share('.more', '#c-sharepiece');
+      // only the picture: with text beside it, iPhones drop one of the two
+      assert.deepEqual(Object.keys(piece).sort(), ['active', 'files', 'h', 'w']);
+      assert.equal(piece.files.length, 1);
+      assert.match(piece.files[0][0], /^[\w ,.-]+ \d+ x \d+ x [\d.]+ mm\.jpg$/);
+      assert.deepEqual([piece.files[0][1], piece.w, piece.active], ['image/jpeg', 1080, true]);
+      assert.ok(piece.h > 600);
+      // the list is still there, with nothing changed
+      assert.equal((await stored(page)).v, 'stock');
+      // from the page of a piece too
+      await page.locator('.piece').first().tap();
+      assert.equal((await share('#pieceopts', '#c-sharepiece')).files[0][0], piece.files[0][0]);
+      // hardware and paint have it in the list and on the page as well
+      await page.reload();
+      await page.waitForSelector('#pieceopts');
+      await page.tap('#back');
+      await page.tap('#back');
+      await lookAt(page, 'paint');
+      await page.tap('#b-start-supplies');
+      const bucket = await share('.more', '#u-sharesupply');
+      assert.match(bucket.files[0][0], /litres?\.jpg$|ml\.jpg$/);
+      await page.locator('.piece').first().tap();
+      assert.equal((await share('#pieceopts', '#u-sharesupply')).files[0][0], bucket.files[0][0]);
+    },
+    { samples: true },
+  ));

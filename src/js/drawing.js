@@ -203,6 +203,7 @@ $('view').addEventListener(
   },
   { passive: true },
 );
+const PLAIN_SCALE = 2.5;
 function paintBox(cv) {
   if (cv.dataset.corner) return paintCorner(cv);
   const live = cv.dataset.live,
@@ -218,7 +219,8 @@ function paintBox(cv) {
   if (!p || !cv.clientWidth) return;
   const w = cv.clientWidth,
     h = cv.clientHeight,
-    d = Math.min(devicePixelRatio || 1, 2.5),
+    plain = cv.dataset.plain, // for a picture to share: sharp on any screen, without the size reference
+    d = plain ? PLAIN_SCALE : Math.min(devicePixelRatio || 1, 2.5),
     mini = cv.dataset.mini,
     big = cv.dataset.big,
     reach = cv.closest('#full') ? 0.32 : 0.26;
@@ -231,7 +233,7 @@ function paintBox(cv) {
   const L = live ? p.l : longSide(p),
     W = live ? p.w : shortSide(p),
     held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [],
-    thing = mini && referenceSpot(L, W, held), // see reference.js
+    thing = mini && !plain && referenceSpot(L, W, held), // see reference.js
     D = Math.max(L, W, thing ? thing.halfL * 2 : 0) * 3.2,
     pad = mini ? [3, 3, 3, 3] : [34, 8, 66, cv.dataset.big || live ? 40 : 24]; // left, top, right, bottom: room for the sizes
   const turn = showsGrain(p.m) && !!p.g === L >= W; // grain runs across L

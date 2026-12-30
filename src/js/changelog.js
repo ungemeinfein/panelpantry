@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.56',
+    '30 Dec 2026, 14:20',
+    [
+      'New: “Share” behind the three dots of a piece, in every list and on its page. It makes a picture with number, size, drawing, material, thickness, how many, grain and the first photo, and the phone asks where to send it, such as a chat. A computer downloads it.',
+      'Hardware and paint can be shared the same way.',
+      'Location, note, projects and what is reserved are not in the picture. Of several alike it says how many are free.',
+    ],
+  ],
+  [
     '0.55',
     '30 Dec 2026, 14:10',
     [
