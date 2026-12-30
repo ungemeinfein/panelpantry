@@ -537,6 +537,7 @@ const screenIsStale = () =>
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
   (SUPPLY_STEPS.includes(state.v) && !state.sup) ||
+  (['u_twin', 'u_more'].includes(state.v) && !supplyById(state.sup.pick)) ||
   (state.v === 'supply' && !supplyById(state.sid)) ||
   (state.v === 'u_filter' && !Object.hasOwn(SUPPLY_FILTERS, state.uq || '')) ||
   (state.v === 'receipt' && !receiptById(state.receipt)) ||

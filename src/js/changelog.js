@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.66',
+    'WHEN',
+    [
+      'Adding hardware or paint that looks a lot like something you have, only with a slightly different name: the app shows it and asks whether it is the same. “Yes, add to it” counts it there, “No, it\'s different” makes it an item of its own.',
+      'It asks right after name and size, so nothing else has to be filled in. Another size, colour or type is never taken for the same.',
+      'Two that are on the list already: change the name of one to that of the other, and the app offers to make them one. Undo takes it back.',
+    ],
+  ],
+  [
     '0.65',
     '30 Dec 2026, 16:06',
     [

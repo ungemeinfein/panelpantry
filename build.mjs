@@ -16,11 +16,11 @@ const root = dirname(fileURLToPath(import.meta.url));
 // prettier-ignore
 export const SCRIPTS = [
   // no screen involved
-  'platform', 'helpers', 'presets', 'state', 'stock', 'blocks', 'numbers', 'cutting', 'usage', 'projects', 'sentence', 'merge', 'ral',
+  'platform', 'helpers', 'presets', 'state', 'stock', 'blocks', 'numbers', 'cutting', 'usage', 'projects', 'sentence', 'merge', 'similar', 'ral',
   // pieces of screen
   'icons', 'textures', 'reference', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
-  'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'sample-pictures', 'supply-form', 'colour-card', 'supply-list', 'search', 'extras', 'tasks', 'wheel', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'buy-more', 'ran-out', 'card-menu', 'share-link', 'share', 'settings', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos',
+  'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'sample-pictures', 'supply-form', 'supply-twin', 'colour-card', 'supply-list', 'search', 'extras', 'tasks', 'wheel', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'buy-more', 'ran-out', 'card-menu', 'share-link', 'share', 'settings', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos',
   // last, as start.js sets everything going
   'start', 'update',
 ];

@@ -27,6 +27,8 @@ const SUPPLY_SCREENS = [
   'u_loc',
   'u_locnew',
   'u_form',
+  'u_twin',
+  'u_more',
 ];
 const MOST_ML = 1e6;
 const MOST_LEN = 2000;
@@ -185,21 +187,24 @@ const supplyPicture = (s) => {
 };
 // Only to read, like every list: name, how many, and what helps to find it. A tap opens its page, and what changes something without
 // opening it is behind the three dots.
-const supplyRow = (s, { place = true } = {}) =>
+const supplyItem = (s, { place = true } = {}) => ({
+  name: 1,
+  title: nameHtml(s),
+  what: amountText(s),
+  facts: [
+    sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
+    esc(ralText(s.ral)),
+    sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
+  ],
+  extra: s.low ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : 'To buy'], 'tobuy') : '',
+  pic: supplyPicture(s),
+});
+const supplyRow = (s, more) =>
   listItem({
+    ...supplyItem(s, more),
     id: `supply-${s.id}`,
     kind: 'supply',
     open: ['opensupply', s.id],
-    name: 1,
-    title: nameHtml(s),
-    what: amountText(s),
-    facts: [
-      sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
-      esc(ralText(s.ral)),
-      sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
-    ],
-    extra: s.low ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : 'To buy'], 'tobuy') : '',
-    pic: supplyPicture(s),
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
 // how many are there, boxes and buckets only the new ones, between −1 and +1
