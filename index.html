@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NjAlIu/Xukv/bolEPl4hIh9D0cWYRkt+DQDnM32dV3U='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/fIPxHmes/Lv0v60rwB6Aj2TvD0brj9DLXPFHnYBmlQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2399,7 +2399,7 @@ li:has(> .more) {
   width: 28px;
   height: 28px;
 }
-#phone .rows .more {
+#phone :is(.rows, .apart) .more {
   width: 56px;
   height: 52px;
   padding: 0 0 6px 14px; /* the dots sit close to the corner, clear of the drawing, and the whole area can be tapped */
@@ -3589,7 +3589,6 @@ dl.details dd {
 .list .apart .card .cuts {
   margin: 0;
   padding: 12px 16px 0;
-  border-top: 1px solid var(--hair);
 }
 .apart .cells > span {
   min-width: 0;
@@ -3644,6 +3643,13 @@ dl.details dd {
   margin: 0;
   padding: 8px 16px;
   border-top: 1px solid var(--hair);
+}
+/* here a drawing follows, so every strip closes with a line, whatever comes after it */
+.list .apart :is(.body, .foot > *) {
+  border-top: 0;
+}
+.list .apart .card :is(.head, .body, .foot > *) {
+  border-bottom: 1px solid var(--hair);
 }
 #phone .apart .foot .reserved {
   display: flex;
@@ -7988,6 +7994,13 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.58.2',
+    '30 Dec 2026, 14:53',
+    [
+      'Find: the line between the facts of a piece and its drawing is there on every card, also in a search without a size.',
+    ],
+  ],
+  [
     '0.58.1',
     '30 Dec 2026, 14:33',
     [
@@ -9019,7 +9032,7 @@ const pieceText = (p, what, { place = true, tags = [] } = {}) => ({
   title: bigSizeHtml(p),
   what: what ? esc(what) : '',
   amount: p.q,
-  facts: [place && factHtml('place', esc(p.loc)), reclaimedHtml(p)],
+  facts: [place && p.loc && factHtml('place', esc(p.loc)), reclaimedHtml(p)],
   extra: plannedHtml(p) + remarkHtml(p) + tagsHtml(tags),
 });
 // one piece of the stock in a list; what = its second line, count = how many cuts were asked for
@@ -17043,7 +17056,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-95f2fc47') {
+    if (all.length && all.at(-1) !== 'sheet-stock-0c76fe1e') {
       due = true;
       swap();
     }

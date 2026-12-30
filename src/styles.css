@@ -2382,7 +2382,7 @@ li:has(> .more) {
   width: 28px;
   height: 28px;
 }
-#phone .rows .more {
+#phone :is(.rows, .apart) .more {
   width: 56px;
   height: 52px;
   padding: 0 0 6px 14px; /* the dots sit close to the corner, clear of the drawing, and the whole area can be tapped */
@@ -3572,7 +3572,6 @@ dl.details dd {
 .list .apart .card .cuts {
   margin: 0;
   padding: 12px 16px 0;
-  border-top: 1px solid var(--hair);
 }
 .apart .cells > span {
   min-width: 0;
@@ -3627,6 +3626,13 @@ dl.details dd {
   margin: 0;
   padding: 8px 16px;
   border-top: 1px solid var(--hair);
+}
+/* here a drawing follows, so every strip closes with a line, whatever comes after it */
+.list .apart :is(.body, .foot > *) {
+  border-top: 0;
+}
+.list .apart .card :is(.head, .body, .foot > *) {
+  border-bottom: 1px solid var(--hair);
 }
 #phone .apart .foot .reserved {
   display: flex;

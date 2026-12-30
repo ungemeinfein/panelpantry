@@ -3150,6 +3150,32 @@ test('the filters stay in one row, and the one tapped last is in full view', () 
     await page.tap('#next');
     assert.deepEqual(await row(), { rows: 1, more: true, last: true });
   }));
+test('above a big drawing every strip of a card closes with a line, with or without a size', () =>
+  phone(async (page) => {
+    const open = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.list .apart')]
+          .filter((x) =>
+            [...x.querySelectorAll('.head, .body, .foot > *')].some(
+              (y) => getComputedStyle(y).borderBottomWidth === '0px',
+            ),
+          )
+          .map((x) => x.innerText),
+      );
+    for (const size of [
+      { l: '', w: '' },
+      { l: '500', w: '300' },
+    ]) {
+      await page.evaluate((size) => {
+        const s = JSON.parse(localStorage.getItem('sheet-stock'));
+        Object.assign(s, { v: 'results', hist: ['home'], find: { ...s.find, m: [], t: [], q: 1, ...size } });
+        addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+      }, size);
+      await page.reload();
+      await page.waitForSelector('.list .apart');
+      assert.deepEqual(await open(), []);
+    }
+  }));
 test('the size reference can be changed in App settings, on every small drawing, and stays after a restart', () =>
   phone(async (page) => {
     const picture = async (selector) => {

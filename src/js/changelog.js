@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.58.2',
+    '30 Dec 2026, 14:53',
+    [
+      'Find: the line between the facts of a piece and its drawing is there on every card, also in a search without a size.',
+    ],
+  ],
+  [
     '0.58.1',
     '30 Dec 2026, 14:33',
     [

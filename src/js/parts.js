@@ -98,7 +98,7 @@ const pieceText = (p, what, { place = true, tags = [] } = {}) => ({
   title: bigSizeHtml(p),
   what: what ? esc(what) : '',
   amount: p.q,
-  facts: [place && factHtml('place', esc(p.loc)), reclaimedHtml(p)],
+  facts: [place && p.loc && factHtml('place', esc(p.loc)), reclaimedHtml(p)],
   extra: plannedHtml(p) + remarkHtml(p) + tagsHtml(tags),
 });
 // one piece of the stock in a list; what = its second line, count = how many cuts were asked for
