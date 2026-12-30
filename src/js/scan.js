@@ -18,15 +18,34 @@ let camera = null, // the running picture
   lastRead = '',
   skipped = null, // after “Add and scan the next”: the one just added, until it has been out of the picture
   lookingUp = '';
+const ALL_CODES = ['EAN13', 'EAN8', 'UPCA', 'ITF14', 'Code128', 'Code39', 'QRCode', 'DataMatrix'],
+  eanIn = (found) =>
+    found
+      .filter((x) => /^(EAN|UPC|ITF)/.test(x.format))
+      .map((x) => readEan(x.text))
+      .find(Boolean) || '';
+// The reader only knows dark bars on a light ground, by brightness. So when it finds nothing, it gets the picture again in grey,
+// mixed so that the bars stand out, and with light and dark swapped: white on red, blue on red, gold on black (see barcode.js).
 const readBars = async (image) => {
   ZXingWASM.prepareZXingModule({ overrides: { locateFile: () => SCANNER.engine } });
-  const found = await ZXingWASM.readBarcodes(image, {
-      formats: ['EAN13', 'EAN8', 'UPCA', 'ITF14', 'Code128', 'Code39', 'QRCode', 'DataMatrix'],
-      tryHarder: true,
-      maxNumberOfSymbols: 4,
-    }),
-    eans = found.filter((x) => /^(EAN|UPC|ITF)/.test(x.format)).map((x) => readEan(x.text));
-  return { code: eans.find(Boolean) || '', other: !!found.length };
+  const found = await ZXingWASM.readBarcodes(image, { formats: ALL_CODES, tryHarder: true, maxNumberOfSymbols: 4 });
+  let code = eanIn(found);
+  if (!code && !found.length) {
+    const mix = clearestMix(image);
+    for (const [swapped, sharp] of [
+      [0, 0],
+      [1, 0],
+      [0, 1.5],
+      [1, 1.5],
+    ]) {
+      const again = await ZXingWASM.readBarcodes(greyPicture(image, mix, swapped, sharp), {
+        formats: ALL_CODES.slice(0, 4),
+        tryHarder: true,
+      });
+      if ((code = eanIn(again))) break;
+    }
+  }
+  return { code, other: !!found.length };
 };
 const scanning = () => state.v === 'u_scan' && !document.hidden && !document.querySelector('dialog[open]');
 function stopCamera() {
@@ -57,6 +76,10 @@ async function startCamera() {
   // left the screen while the phone was asking for permission
   if (mine !== cameraAsked || !scanning()) return stream.getTracks().forEach((t) => t.stop());
   camera = stream;
+  // boxes are held close: keep focusing where the phone lets the page say so
+  const lens = stream.getVideoTracks()[0];
+  if (lens?.getCapabilities?.().focusMode?.includes('continuous'))
+    lens.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
   paintScanner();
   watchBars(stream);
 }
@@ -159,11 +182,14 @@ async function lookUp(scan) {
   lookingUp = scan.code;
   let look = 'off';
   try {
-    const r = await fetch(`${SCANNER.list}${scan.code}.json?fields=product_name,product_name_de,brands,quantity`, {
-      credentials: 'omit',
-      referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(7000),
-    });
+    const r = await fetch(
+      `${SCANNER.list}${scan.code}?product_type=all&fields=product_name,product_name_de,brands,quantity`,
+      {
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal: AbortSignal.timeout(7000),
+      },
+    );
     if (r.status === 404) look = 'none';
     else if (r.ok) look = guessFrom((await r.json()).product) || 'none';
   } catch {}
@@ -232,7 +258,7 @@ Object.assign(screens, {
           ? `<b>${esc(found.name)}</b>${[found.amt && `${found.amt} ${found.unit}`, found.len && screwText(found)]
               .filter(Boolean)
               .map((x) => `<span>${esc(x)}</span>`)
-              .join('')}<small>From Open Products Facts</small>`
+              .join('')}<small>From Open Food Facts and its sister lists</small>`
           : `<p>${
               look === 'busy'
                 ? 'Looking for its name …'
@@ -313,6 +339,15 @@ Object.assign(actions, {
     state.hist = state.hist.filter((x) => !SUPPLY_STEPS.includes(x));
     state.v = v;
     toStep(v);
+  },
+  // "Put on the shopping list" for a scanned one that is there already: nothing is added to the stock
+  scanbuy() {
+    const s = supplyById(state.sup.pick),
+      { code } = state.scan;
+    if (!s.eans?.includes(code)) Object.assign(s, { eans: readEans([...(s.eans || []), code]), ed: Date.now() });
+    state.sup = state.scan = null;
+    showSupply(s);
+    openBuying({ s });
   },
   forgetean(d) {
     state.sup.eans = state.sup.eans.filter((x) => x !== d.v);

@@ -43,7 +43,14 @@ const SYNC = {
 
 // Scanning barcodes, see scan.js: the reader, a file of our own beside the page, loaded when it is first needed, and the public list
 // that is asked for the name of an unknown product. null = no scanning.
+// The list is Open Food Facts asked for all kinds of products: it passes the question on to its sister lists (anything from a shop,
+// cosmetics, pet food), which the page therefore has to be allowed to talk to as well.
 const SCANNER = {
   engine: 'scanner-3.1.9.wasm',
-  list: 'https://world.openproductsfacts.org/api/v2/product/',
+  list: 'https://world.openfoodfacts.org/api/v2/product/',
+  sisters: [
+    'https://world.openproductsfacts.org',
+    'https://world.openbeautyfacts.org',
+    'https://world.openpetfoodfacts.org',
+  ],
 };

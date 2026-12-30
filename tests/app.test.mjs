@@ -67,7 +67,7 @@ async function phone(run, { samples, ...options } = {}) {
   page.setDefaultTimeout(5000);
   page.on('pageerror', (e) => errors.push(e.message));
   // the public list of products answers 404 for what it doesn't know, which the browser reports
-  const unknownProduct = (m) => m.location().url.startsWith('https://world.openproductsfacts.org/');
+  const unknownProduct = (m) => /^https:\/\/world\.open\w+facts\.org\//.test(m.location().url);
   page.on('console', (m) => m.type() === 'error' && !unknownProduct(m) && errors.push(m.text()));
   await page.goto(url);
   await page.waitForSelector('#b-start-stock');
@@ -4247,7 +4247,7 @@ test('share: the page behind it shows the piece alone, whatever the link says', 
     await other.close();
   }));
 
-const LIST = 'https://world.openproductsfacts.org/**';
+const LIST = /^https:\/\/world\.open\w+facts\.org\//;
 const answerList = (page, product) =>
   page.route(LIST, (r) =>
     r.fulfill({
@@ -4257,29 +4257,56 @@ const answerList = (page, product) =>
     }),
   );
 // the camera sees a drawn box with this barcode
-const pointCamera = (page) =>
-  page.evaluate((bars) => {
-    const c = document.createElement('canvas');
-    [c.width, c.height] = [640, 480];
-    const x = c.getContext('2d'),
-      draw = () => {
-        x.fillStyle = '#eee';
-        x.fillRect(0, 0, 640, 480);
-        x.fillStyle = '#111';
-        if (!window.lookAway) [...bars].forEach((b, i) => b === '1' && x.fillRect(130 + i * 4, 120, 4, 240));
+const pointCamera = (page, ground = '#eee', ink = '#111') =>
+  page.evaluate(
+    ([bars, ground, ink]) => {
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [640, 480];
+      const x = c.getContext('2d'),
+        draw = () => {
+          x.fillStyle = ground;
+          x.fillRect(0, 0, 640, 480);
+          x.fillStyle = ink;
+          if (!window.lookAway) [...bars].forEach((b, i) => b === '1' && x.fillRect(130 + i * 4, 120, 4, 240));
+        };
+      setInterval(draw, 50);
+      navigator.mediaDevices.getUserMedia = async () => {
+        window.cameras = (window.cameras || 0) + 1;
+        return (window.lastStream = c.captureStream(20));
       };
-    setInterval(draw, 50);
-    navigator.mediaDevices.getUserMedia = async () => {
-      window.cameras = (window.cameras || 0) + 1;
-      return (window.lastStream = c.captureStream(20));
-    };
-  }, barsOf(SEEN));
+    },
+    [barsOf(SEEN), ground, ink],
+  );
+
+test('a barcode in white on red is read, and one that is known goes on the shopping list without adding any', () =>
+  phone(async (page) => {
+    await answerList(page, null);
+    await pointCamera(page, '#c8102e', '#fff');
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Satin', size: '2,5', ral: '1016' });
+    await page.tap('#next');
+    await page.tap('#addhere');
+    await page.tap('#b-scan-');
+    await page.waitForSelector('#b-scanmine-');
+    await page.tap('#b-scanmine-');
+    await page.tap('.supply');
+    await page.tap('#b-scanbuy-');
+    await page.tap('#askmoreq');
+    await page.tap('#askgo');
+    const s = await supply(page, 'Satin');
+    assert.deepEqual([s.q, s.want, s.eans], [1, 2, [SEEN]]);
+    // the next time one scan is enough, and it says what is on the list
+    await page.tap('#addhere');
+    await page.tap('#b-scan-');
+    await page.waitForSelector('#b-scanbuy-');
+    assert.match(await page.locator('#b-scanbuy-').innerText(), /2 on the shopping list, change/);
+  }));
 
 test('a barcode: typed in once with the name from the public list, and from then on one scan is enough', () =>
   phone(async (page) => {
     const asked = [];
     await pointCamera(page);
-    page.on('request', (r) => r.url().includes('openproductsfacts') && asked.push(r));
+    page.on('request', (r) => r.url().includes('openfoodfacts') && asked.push(r));
     await answerList(page, { product_name: 'Senkkopf 4 x 40 mm', brands: 'Spax' });
     await lookAt(page, 'hardware');
     await page.tap('#b-startsupply-');

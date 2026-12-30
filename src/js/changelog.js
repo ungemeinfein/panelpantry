@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.77',
+    '30 Dec 2026, 19:22',
+    [
+      'Barcodes that are not black on white are read now: white on red, white on blue, blue on red, gold on black. Slightly blurred ones a bit more often too, and the camera keeps focusing where the phone allows it.',
+      'The name of an unknown barcode is now looked up in a wider list: Open Food Facts with its sister lists for shop goods, cosmetics and pet food. It knows everyday products well. Screws and paint are still rarely in it, so those are typed in once and known from then on.',
+      'Scanned something you already have: “Put on the shopping list” is right there, without adding any to the stock.',
+    ],
+  ],
+  [
     '0.76.1',
     '30 Dec 2026, 19:15',
     [

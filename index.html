@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PBrJ0lmZgbBIzVImuyyZc3PWdsqJapCGsXWLKAjyBSQ=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wpRhvoHJ2opEN9stDVmmDtqm2flXJZAR3FF5CmpWhjQ=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4488,9 +4488,16 @@ const SYNC = {
 
 // Scanning barcodes, see scan.js: the reader, a file of our own beside the page, loaded when it is first needed, and the public list
 // that is asked for the name of an unknown product. null = no scanning.
+// The list is Open Food Facts asked for all kinds of products: it passes the question on to its sister lists (anything from a shop,
+// cosmetics, pet food), which the page therefore has to be allowed to talk to as well.
 const SCANNER = {
   engine: 'scanner-3.1.9.wasm',
-  list: 'https://world.openproductsfacts.org/api/v2/product/',
+  list: 'https://world.openfoodfacts.org/api/v2/product/',
+  sisters: [
+    'https://world.openproductsfacts.org',
+    'https://world.openbeautyfacts.org',
+    'https://world.openpetfoodfacts.org',
+  ],
 };
 
 /* ==== helpers.js ==== */
@@ -8007,6 +8014,70 @@ function guessFrom(product) {
   };
 }
 
+// ---- bars that are not black on white
+
+// Which mix of red, green and blue tells the bars from what is around them best: the direction in which the colours in the middle
+// of the picture differ most. Blue bars on red are as bright as the red, so brightness alone doesn't see them.
+function clearestMix({ width: W, height: H, data: d }) {
+  const m = [0, 0, 0],
+    c = [0, 0, 0, 0, 0, 0];
+  let n = 0;
+  for (let y = Math.floor(H * 0.35); y < H * 0.65; y += 3)
+    for (let x = Math.floor(W * 0.2); x < W * 0.8; x += 2) {
+      const j = (y * W + x) * 4,
+        [r, g, b] = [d[j], d[j + 1], d[j + 2]];
+      n++;
+      m[0] += r;
+      m[1] += g;
+      m[2] += b;
+      c[0] += r * r;
+      c[1] += r * g;
+      c[2] += r * b;
+      c[3] += g * g;
+      c[4] += g * b;
+      c[5] += b * b;
+    }
+  if (!n) return [0.3, 0.6, 0.1];
+  const [mr, mg, mb] = m.map((x) => x / n),
+    [rr, rg, rb, gg, gb, bb] = c.map((x) => x / n),
+    spread = [
+      [rr - mr * mr, rg - mr * mg, rb - mr * mb],
+      [rg - mr * mg, gg - mg * mg, gb - mg * mb],
+      [rb - mr * mb, gb - mg * mb, bb - mb * mb],
+    ];
+  let v = [0.5, 0.6, 0.4];
+  for (let i = 0; i < 12; i++) {
+    const u = spread.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]),
+      l = Math.hypot(...u) || 1;
+    v = u.map((x) => x / l);
+  }
+  return v;
+}
+// The picture in grey by that mix, as dark and light as the middle of it allows. swapped = light bars on a dark ground, which the
+// reader can't read as they are; sharp = how much the edges between the bars are drawn out, for a slightly blurred picture
+function greyPicture({ width: W, height: H, data: d }, mix, swapped, sharp = 0) {
+  const n = W * H,
+    g = new Float32Array(n),
+    middle = [],
+    out = new Uint8ClampedArray(n * 4);
+  for (let i = 0, j = 0; i < n; i++, j += 4) g[i] = d[j] * mix[0] + d[j + 1] * mix[1] + d[j + 2] * mix[2];
+  for (let y = Math.floor(H * 0.35); y < H * 0.65; y += 3)
+    for (let x = Math.floor(W * 0.2); x < W * 0.8; x += 2) middle.push(g[y * W + x]);
+  middle.sort((a, b) => a - b);
+  const lo = middle[Math.floor(middle.length * 0.02)] || 0,
+    hi = middle[Math.floor(middle.length * 0.98)] || 255,
+    k = 255 / Math.max(1, hi - lo);
+  for (let y = 0, i = 0; y < H; y++)
+    for (let x = 0; x < W; x++, i++) {
+      let v = g[i];
+      if (sharp && x > 1 && x < W - 2) v += sharp * (2 * v - g[i - 2] - g[i + 2]);
+      v = (v - lo) * k;
+      out[i * 4] = out[i * 4 + 1] = out[i * 4 + 2] = swapped ? 255 - v : v;
+      out[i * 4 + 3] = 255;
+    }
+  return { data: out, width: W, height: H, colorSpace: 'srgb' };
+}
+
 /* ==== icons.js ==== */
 // Material icons (Google, Apache 2.0)
 // the logo, cropped to the lettering; it takes the text colour
@@ -9664,6 +9735,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.77',
+    '30 Dec 2026, 19:22',
+    [
+      'Barcodes that are not black on white are read now: white on red, white on blue, blue on red, gold on black. Slightly blurred ones a bit more often too, and the camera keeps focusing where the phone allows it.',
+      'The name of an unknown barcode is now looked up in a wider list: Open Food Facts with its sister lists for shop goods, cosmetics and pet food. It knows everyday products well. Screws and paint are still rarely in it, so those are typed in once and known from then on.',
+      'Scanned something you already have: “Put on the shopping list” is right there, without adding any to the stock.',
+    ],
+  ],
   [
     '0.76.1',
     '30 Dec 2026, 19:15',
@@ -16107,7 +16187,7 @@ Object.assign(screens, {
       s = supplyById(x.pick),
       scan = byBarcode(x);
     return {
-      h: `<h1>${scan ? 'You have this one' : 'How many are you adding?'}</h1>${listHtml([scan ? twinCard(s) : listItem({ name: 1, title: nameHtml(s), what: amountText(s) })])}${countSupply(x)}${scan ? `<div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>` : ''}`,
+      h: `<h1>${scan ? 'You have this one' : 'How many are you adding?'}</h1>${listHtml([scan ? twinCard(s) : listItem({ name: 1, title: nameHtml(s), what: amountText(s) })])}${countSupply(x)}${scan ? `<div class="col1">${actionButton('scanbuy', '', `${icon('cart')}<span>${wanted(s) ? `${wanted(s)} on the shopping list, change` : 'Put on the shopping list'}</span>`)}</div><div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>` : ''}`,
       b: `${scan ? actionButton('addtwin', 'more', 'Add and scan the next', 'link') : ''}<button class="main" id="next" data-a="addtwin">Add</button>`,
     };
   },
@@ -16222,15 +16302,34 @@ let camera = null, // the running picture
   lastRead = '',
   skipped = null, // after “Add and scan the next”: the one just added, until it has been out of the picture
   lookingUp = '';
+const ALL_CODES = ['EAN13', 'EAN8', 'UPCA', 'ITF14', 'Code128', 'Code39', 'QRCode', 'DataMatrix'],
+  eanIn = (found) =>
+    found
+      .filter((x) => /^(EAN|UPC|ITF)/.test(x.format))
+      .map((x) => readEan(x.text))
+      .find(Boolean) || '';
+// The reader only knows dark bars on a light ground, by brightness. So when it finds nothing, it gets the picture again in grey,
+// mixed so that the bars stand out, and with light and dark swapped: white on red, blue on red, gold on black (see barcode.js).
 const readBars = async (image) => {
   ZXingWASM.prepareZXingModule({ overrides: { locateFile: () => SCANNER.engine } });
-  const found = await ZXingWASM.readBarcodes(image, {
-      formats: ['EAN13', 'EAN8', 'UPCA', 'ITF14', 'Code128', 'Code39', 'QRCode', 'DataMatrix'],
-      tryHarder: true,
-      maxNumberOfSymbols: 4,
-    }),
-    eans = found.filter((x) => /^(EAN|UPC|ITF)/.test(x.format)).map((x) => readEan(x.text));
-  return { code: eans.find(Boolean) || '', other: !!found.length };
+  const found = await ZXingWASM.readBarcodes(image, { formats: ALL_CODES, tryHarder: true, maxNumberOfSymbols: 4 });
+  let code = eanIn(found);
+  if (!code && !found.length) {
+    const mix = clearestMix(image);
+    for (const [swapped, sharp] of [
+      [0, 0],
+      [1, 0],
+      [0, 1.5],
+      [1, 1.5],
+    ]) {
+      const again = await ZXingWASM.readBarcodes(greyPicture(image, mix, swapped, sharp), {
+        formats: ALL_CODES.slice(0, 4),
+        tryHarder: true,
+      });
+      if ((code = eanIn(again))) break;
+    }
+  }
+  return { code, other: !!found.length };
 };
 const scanning = () => state.v === 'u_scan' && !document.hidden && !document.querySelector('dialog[open]');
 function stopCamera() {
@@ -16261,6 +16360,10 @@ async function startCamera() {
   // left the screen while the phone was asking for permission
   if (mine !== cameraAsked || !scanning()) return stream.getTracks().forEach((t) => t.stop());
   camera = stream;
+  // boxes are held close: keep focusing where the phone lets the page say so
+  const lens = stream.getVideoTracks()[0];
+  if (lens?.getCapabilities?.().focusMode?.includes('continuous'))
+    lens.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
   paintScanner();
   watchBars(stream);
 }
@@ -16363,11 +16466,14 @@ async function lookUp(scan) {
   lookingUp = scan.code;
   let look = 'off';
   try {
-    const r = await fetch(`${SCANNER.list}${scan.code}.json?fields=product_name,product_name_de,brands,quantity`, {
-      credentials: 'omit',
-      referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(7000),
-    });
+    const r = await fetch(
+      `${SCANNER.list}${scan.code}?product_type=all&fields=product_name,product_name_de,brands,quantity`,
+      {
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal: AbortSignal.timeout(7000),
+      },
+    );
     if (r.status === 404) look = 'none';
     else if (r.ok) look = guessFrom((await r.json()).product) || 'none';
   } catch {}
@@ -16436,7 +16542,7 @@ Object.assign(screens, {
           ? `<b>${esc(found.name)}</b>${[found.amt && `${found.amt} ${found.unit}`, found.len && screwText(found)]
               .filter(Boolean)
               .map((x) => `<span>${esc(x)}</span>`)
-              .join('')}<small>From Open Products Facts</small>`
+              .join('')}<small>From Open Food Facts and its sister lists</small>`
           : `<p>${
               look === 'busy'
                 ? 'Looking for its name …'
@@ -16517,6 +16623,15 @@ Object.assign(actions, {
     state.hist = state.hist.filter((x) => !SUPPLY_STEPS.includes(x));
     state.v = v;
     toStep(v);
+  },
+  // "Put on the shopping list" for a scanned one that is there already: nothing is added to the stock
+  scanbuy() {
+    const s = supplyById(state.sup.pick),
+      { code } = state.scan;
+    if (!s.eans?.includes(code)) Object.assign(s, { eans: readEans([...(s.eans || []), code]), ed: Date.now() });
+    state.sup = state.scan = null;
+    showSupply(s);
+    openBuying({ s });
   },
   forgetean(d) {
     state.sup.eans = state.sup.eans.filter((x) => x !== d.v);
@@ -21249,7 +21364,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-398e6de9') {
+    if (all.length && all.at(-1) !== 'sheet-stock-4efb1dd0') {
       due = true;
       swap();
     }

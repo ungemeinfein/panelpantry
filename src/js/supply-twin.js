@@ -94,7 +94,7 @@ Object.assign(screens, {
       s = supplyById(x.pick),
       scan = byBarcode(x);
     return {
-      h: `<h1>${scan ? 'You have this one' : 'How many are you adding?'}</h1>${listHtml([scan ? twinCard(s) : listItem({ name: 1, title: nameHtml(s), what: amountText(s) })])}${countSupply(x)}${scan ? `<div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>` : ''}`,
+      h: `<h1>${scan ? 'You have this one' : 'How many are you adding?'}</h1>${listHtml([scan ? twinCard(s) : listItem({ name: 1, title: nameHtml(s), what: amountText(s) })])}${countSupply(x)}${scan ? `<div class="col1">${actionButton('scanbuy', '', `${icon('cart')}<span>${wanted(s) ? `${wanted(s)} on the shopping list, change` : 'Put on the shopping list'}</span>`)}</div><div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>` : ''}`,
       b: `${scan ? actionButton('addtwin', 'more', 'Add and scan the next', 'link') : ''}<button class="main" id="next" data-a="addtwin">Add</button>`,
     };
   },

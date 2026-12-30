@@ -57,7 +57,7 @@ Each device keeps everything itself and compares notes with the server every few
 
 `scan.js` has the camera and the screens, `barcode.js` the rules. The reader is [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT, with ZXing-C++, Apache 2.0): `src/vendor/zxing-reader.js` goes into the page, `scanner-3.1.9.wasm` beside it is loaded once and kept through updates (`sw.js`). For a newer version replace both, and the number in `platform.js`, `sw.js` and the file's name.
 
-A known barcode is found in the app's own list (`eans`). Only an unknown one is looked up, at Open Products Facts (free, no key, data under the Open Database License), and nothing but the number is sent.
+A known barcode is found in the app's own list (`eans`). Only an unknown one is looked up, at Open Food Facts asked for all kinds of products, which covers its sister lists for shop goods, cosmetics and pet food (free, no key, data under the Open Database License), and nothing but the number is sent. Those lists know groceries well and screws and paint hardly at all. Bars that are not black on white (white on red, blue on red) are read from a grey picture mixed so that they stand out, see `clearestMix()` in `barcode.js`.
 
 ## Rules worth keeping
 
