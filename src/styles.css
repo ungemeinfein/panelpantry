@@ -2752,3 +2752,150 @@ input[type='date'] {
   max-width: none;
   max-height: none;
 }
+
+/* supplies: the name opens it, the rest is one tap each */
+.supply {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+.supply .what {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 10px;
+  align-items: start;
+}
+#phone .supply .open {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 0 0 6px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+.supply .open img {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+.supply .open span {
+  min-width: 0;
+}
+.supply .open b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.supply .open small {
+  color: var(--soft);
+  font-size: 17px;
+  font-weight: 400;
+}
+#phone .lowmark {
+  min-height: 56px;
+  padding: 4px;
+  border-color: var(--rim);
+  background: none;
+  box-shadow: none;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.15;
+}
+#phone .lowmark.on {
+  border-color: transparent;
+  background: var(--warn);
+  color: var(--on-warn);
+}
+.supply .num button {
+  min-height: 68px;
+}
+.tally {
+  display: grid;
+  align-content: center;
+  text-align: center;
+  line-height: 1.1;
+}
+.tally output {
+  font-size: 34px;
+  font-weight: 700;
+}
+.tally span {
+  color: var(--soft);
+  font-size: 17px;
+}
+.opened {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.opened span {
+  flex: 1;
+  padding-left: 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.opened button {
+  width: auto;
+  min-height: 56px;
+  padding-inline: 14px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+.volume input[type='text'] {
+  height: 68px;
+}
+.volume {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 10px;
+  align-items: end;
+}
+/* which stock the home screen is about; the buttons keep their places when Find goes, and the label stays right above the first */
+#view.home .big {
+  grid-template-rows: 56px repeat(3, minmax(80px, 1fr));
+}
+#phone #kind {
+  justify-self: start;
+  width: auto;
+  min-height: 56px;
+  height: 56px;
+  gap: 12px;
+  padding: 0 18px 0 var(--inset);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  font-size: 20px;
+}
+#phone #kind .ic {
+  width: 26px;
+  height: 26px;
+}
+.home .two #kind {
+  grid-row: 1 / 3;
+  align-self: end;
+}
+#sheet li .ic:last-child:not(:first-child) {
+  margin-left: auto;
+}
+@media (max-width: 345px) {
+  .home .big button:not(#kind) {
+    gap: 14px;
+    font-size: 21px;
+  }
+  .home .big small {
+    font-size: 17px;
+  }
+  .opened {
+    flex-wrap: wrap;
+  }
+  .opened span {
+    flex-basis: 100%;
+  }
+}

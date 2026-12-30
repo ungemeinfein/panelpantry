@@ -9,7 +9,10 @@ let holding = 0, // the button that is held down
   holdTimer;
 function stopHolding() {
   clearTimeout(holdTimer);
-  if (holding && holding === countedBy) save();
+  if (holding && holding === countedBy) {
+    save();
+    if (holding.dataset.k.startsWith('supply-')) setTimeout(render); // the last one gone changes more than the number
+  }
   holding = 0;
 }
 function holdStep(b, wait) {

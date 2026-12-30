@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X2hIQoWhxWv3z0AAYcoKHGi6vVbRDB//FMjQpQZtE9E='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Gc5wcq3g/2eMWFVKVFi/uzyff7xEmq0k2btjQozq1Zo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2769,6 +2769,153 @@ input[type='date'] {
   max-width: none;
   max-height: none;
 }
+
+/* supplies: the name opens it, the rest is one tap each */
+.supply {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+.supply .what {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 10px;
+  align-items: start;
+}
+#phone .supply .open {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 0 0 6px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+.supply .open img {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+.supply .open span {
+  min-width: 0;
+}
+.supply .open b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.supply .open small {
+  color: var(--soft);
+  font-size: 17px;
+  font-weight: 400;
+}
+#phone .lowmark {
+  min-height: 56px;
+  padding: 4px;
+  border-color: var(--rim);
+  background: none;
+  box-shadow: none;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.15;
+}
+#phone .lowmark.on {
+  border-color: transparent;
+  background: var(--warn);
+  color: var(--on-warn);
+}
+.supply .num button {
+  min-height: 68px;
+}
+.tally {
+  display: grid;
+  align-content: center;
+  text-align: center;
+  line-height: 1.1;
+}
+.tally output {
+  font-size: 34px;
+  font-weight: 700;
+}
+.tally span {
+  color: var(--soft);
+  font-size: 17px;
+}
+.opened {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.opened span {
+  flex: 1;
+  padding-left: 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.opened button {
+  width: auto;
+  min-height: 56px;
+  padding-inline: 14px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+.volume input[type='text'] {
+  height: 68px;
+}
+.volume {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 10px;
+  align-items: end;
+}
+/* which stock the home screen is about; the buttons keep their places when Find goes, and the label stays right above the first */
+#view.home .big {
+  grid-template-rows: 56px repeat(3, minmax(80px, 1fr));
+}
+#phone #kind {
+  justify-self: start;
+  width: auto;
+  min-height: 56px;
+  height: 56px;
+  gap: 12px;
+  padding: 0 18px 0 var(--inset);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  font-size: 20px;
+}
+#phone #kind .ic {
+  width: 26px;
+  height: 26px;
+}
+.home .two #kind {
+  grid-row: 1 / 3;
+  align-self: end;
+}
+#sheet li .ic:last-child:not(:first-child) {
+  margin-left: auto;
+}
+@media (max-width: 345px) {
+  .home .big button:not(#kind) {
+    gap: 14px;
+    font-size: 21px;
+  }
+  .home .big small {
+    font-size: 17px;
+  }
+  .opened {
+    flex-wrap: wrap;
+  }
+  .opened span {
+    flex-basis: 100%;
+  }
+}
 </style>
   </head>
   <body>
@@ -2834,6 +2981,7 @@ const unique = (a) => [...new Set(a)],
 const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"
 const MOST = 200, // of one piece, in stock or in a search
   MOST_TEXT = `${MOST} pieces is the most`;
+const MOST_SUPPLY = 999; // of one kind of hardware or paint
 const piecesText = (n) => (n === 1 ? '1 piece' : n + ' pieces');
 const reducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -2916,6 +3064,18 @@ const sampleProjects = () =>
     on,
     parts: parts.map(([name, m, t, l, w, q], i) => ({ id: i + 1, name, m, t, l, w, q, cut: 0, got: 0, buy: 0 })),
   }));
+// made up as well, until there are real names; [how it is counted, name, unopened, opened, ml]
+const sampleSupplies = () =>
+  [
+    ['piece', 'Concealed hinge 35 mm', 14, 0, 0],
+    ['piece', 'Piano hinge, brass', 2, 0, 0],
+    ['piece', 'Butt hinge 60 mm', 6, 0, 0],
+    ['box', 'Screws 4 × 50 mm', 4, 0, 0],
+    ['box', 'Screws 3.5 × 30 mm', 0, 1, 0],
+    ['bucket', 'White paint', 2, 0, 10000],
+    ['bucket', 'Clear varnish', 1, 1, 2500],
+    ['bucket', 'Oak stain', 1, 0, 750],
+  ].map(([k, name, q, o, ml]) => ({ k, name, q, o, ml, loc: '', no: '', pic: '', low: k === 'box' && !q ? 1 : 0 }));
 // They carry s, what they looked like. With other details or parts, or once own pieces went into it, a project counts as their own.
 const projectLook = (pr) =>
   JSON.stringify([pr.name, pr.client, pr.due, pr.pic, pr.parts.map((x) => [x.name, x.m, x.t, x.l, x.w, x.q])]);
@@ -2943,6 +3103,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //            work = the project he is working on (0 = none): Reserve in Find goes straight to it
 //   uses     what was taken from the stock and when, see usage.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
+//   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
 //   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
@@ -2968,6 +3129,7 @@ const freshState = () => ({
   projects: [],
   work: 0,
   uses: [],
+  supplies: [],
   receipts: [],
   ...(HOSTED
     ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
@@ -3173,6 +3335,9 @@ function addSampleProjects() {
 function markSamplesOnce() {
   if (!state.r6) addSampleProjects();
   state.r6 = 1;
+  // whoever has removed the samples doesn't get new ones
+  if (!state.r7 && (state.stock.some(isSample) || state.projects.some(isSampleProject))) addSampleSupplies();
+  state.r7 = 1;
   if (state.r5) return;
   state.r5 = 1;
   if (HOSTED) {
@@ -3219,8 +3384,10 @@ const notBackedUp = () => {
   return state.stock.filter((p) => !isSample(p) && (!last || Math.max(p.on || 0, p.ed || 0) > last));
 };
 const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0));
-// a few pieces and receipts, or one that has waited for a week, are worth a dot on the menu icon
-const backupIsDue = (list = [...notBackedUp(), ...receiptsNotBackedUp()]) =>
+const suppliesNotBackedUp = () =>
+  state.supplies.filter((s) => !isSampleSupply(s) && Math.max(s.on || 0, s.ed || 0) > (state.backedAt || 0));
+// a few pieces, supplies and receipts, or one that has waited for a week, are worth a dot on the menu icon
+const backupIsDue = (list = [...notBackedUp(), ...suppliesNotBackedUp(), ...receiptsNotBackedUp()]) =>
   list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
 const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,
@@ -5029,6 +5196,9 @@ const ICONS = {
     back: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
     more: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
     tick: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+    nut: 'M12 2l8.7 5v10L12 22l-8.7-5V7zm0 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+    bucket:
+      'M12 3a7 7 0 0 0-7 7H4v2h1.2l1.3 8.3c.1.4.5.7 1 .7h9c.5 0 .9-.3 1-.7L18.8 12H20v-2h-1a7 7 0 0 0-7-7zm0 2a5 5 0 0 1 5 5H7a5 5 0 0 1 5-5z',
     camera:
       'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z',
     mic: 'M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z',
@@ -6218,6 +6388,23 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.26',
+    '30 Dec 2026, 01:12',
+    [
+      'Home screen: a label above the buttons says which stock they are for, at first “Sheet wood”. Tapping it switches to “Hardware” or “Paint”, new, each with a list of its own.',
+      'With hardware or paint picked, “Find a piece” goes, “Add” and “See” stay where they are and name what they are for. Opening the app always starts on sheet wood.',
+      'Each entry has a big −1 and +1. Holding them counts quickly, as elsewhere.',
+      'Hardware is counted by the piece (hinges) or by the box (screws). Paint, varnish and other liquids are counted in buckets, each with its size in litres or ml.',
+      'Boxes and buckets are new or opened: “Open one” turns a new one into an opened one, “Empty” takes an opened one away. Both can be undone.',
+      '“Running low” puts an entry on the shopping list, another tap takes it off. When the last one is gone, that happens by itself, and adding one takes it off again.',
+      'Shopping list: supplies have their own section at the end of the full list, not in the list of a single project. “Got it” asks how many were bought and counts them in. They are in the copied list too, without a price.',
+      'Adding: only a name is needed, and a size for paint. Location, product number and a picture are optional. Tap the name of an entry to change or remove it.',
+      'Removing or renaming a location includes the supplies kept there.',
+      'Backups include supplies. Changed ones count as not backed up, and loading a backup replaces them. The Excel table still holds only wood.',
+      'Eight made-up sample entries, for everyone who still has samples. “Remove samples” and “Load samples” include them.',
+    ],
+  ],
+  [
     '0.25.1',
     '30 Dec 2026, 01:10',
     [
@@ -6826,28 +7013,33 @@ const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 // The most is what the app allows, or for "How many did you use?" what is there.
 const mostOf = (path) => {
+  if (leastOf(path) === 0) return MOST_SUPPLY;
+  if (path === 'bought.q') return Math.max(1, MOST_SUPPLY - (supplyById(state.bought?.id)?.q || 0));
   if (path !== 'take.q') return MOST;
   const p = pieceById(state.id);
   return (p && (state.take?.then === 'reserve' ? freeCount(p) : p.q)) || 1;
 };
-const pieceCount = (v, most = MOST) => Math.min(most, Math.max(1, Math.round(toNumber(v))));
+const leastOf = (path) => (/^(sup\.|supply-)/.test(path) ? 0 : 1); // of supplies there can be none left
+const pieceCount = (v, most = MOST, least = 1) => Math.min(most, Math.max(least, Math.round(toNumber(v))));
 const countInput = (path, q, go) => {
   const most = mostOf(path),
-    n = pieceCount(q, most);
-  return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n < 2 ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most ? ' hidden' : ''}>${path === 'take.q' ? (most < pieceById(state.id).q ? 'The others are reserved' : 'That’s all of them') : MOST_TEXT}</p>`;
+    least = leastOf(path),
+    n = pieceCount(q, most, least);
+  return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n <= least ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most ? ' hidden' : ''}>${path === 'take.q' ? (most < pieceById(state.id).q ? 'The others are reserved' : 'That’s all of them') : most === MOST ? MOST_TEXT : `${most} is the most`}</p>`;
 };
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {
   const v = toNumber(input.value),
-    p = $('limit');
-  if (!p) return;
-  if (/\.q$/.test(input.dataset.in)) {
-    const most = mostOf(input.dataset.in);
+    box = input.closest('.count, .supply .num'),
+    p = box ? box.parentElement.querySelector('.limit') : $('limit');
+  if (box) {
+    const most = mostOf(input.dataset.in),
+      [less, plus] = box.querySelectorAll('button');
     if (v > most) input.value = most;
-    $('less').disabled = v < 2;
-    $('plus').disabled = v >= most;
-    p.hidden = v < most;
-  } else {
+    less.disabled = v <= leastOf(input.dataset.in);
+    plus.disabled = v >= most;
+    if (p) p.hidden = v < most;
+  } else if (p) {
     p.textContent = roundedText(v);
     p.hidden = !p.textContent;
   }
@@ -6983,7 +7175,10 @@ let holding = 0, // the button that is held down
   holdTimer;
 function stopHolding() {
   clearTimeout(holdTimer);
-  if (holding && holding === countedBy) save();
+  if (holding && holding === countedBy) {
+    save();
+    if (holding.dataset.k.startsWith('supply-')) setTimeout(render); // the last one gone changes more than the number
+  }
   holding = 0;
 }
 function holdStep(b, wait) {
@@ -7570,9 +7765,10 @@ const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irr
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
   home() {
-    const tot = countPieces(state.stock);
+    const tot = countPieces(state.stock),
+      tab = tabNow();
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big${tab === 'wood' ? '' : ' two'}"><button id="kind" data-a="kinds" aria-label="${TABS[tab].name}, change">${TABS[tab].name}${icon('swap')}</button>${tab === 'wood' ? `${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}` : supplyButtons(tab)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
   },
   // find a piece
@@ -7884,13 +8080,14 @@ ${
   load() {
     const d = pendingBackup;
     return {
-      h: `<h1>Replace your stock?</h1><p>Now: ${piecesText(countPieces(state.stock))}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${piecesText(countPieces(d.stock))}.</p>${state.projects.length || d.projects.length ? `<p>Projects now: ${state.projects.length}, in the backup: ${d.projects.length}.</p>` : ''}${state.receipts.length || d.receipts.length ? `<p>Receipts now: ${state.receipts.length}, in the backup: ${d.receipts.length}.</p>` : ''}<p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
+      h: `<h1>Replace your stock?</h1><p>Now: ${piecesText(countPieces(state.stock))}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${piecesText(countPieces(d.stock))}.</p>${state.projects.length || d.projects.length ? `<p>Projects now: ${state.projects.length}, in the backup: ${d.projects.length}.</p>` : ''}${state.supplies.length || d.supplies.length ? `<p>Supplies now: ${state.supplies.length}, in the backup: ${d.supplies.length}.</p>` : ''}${state.receipts.length || d.receipts.length ? `<p>Receipts now: ${state.receipts.length}, in the backup: ${d.receipts.length}.</p>` : ''}<p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
     };
   },
   moveto() {
-    const n = countPieces(state.stock.filter((p) => p.loc === state.from));
+    const n = countPieces(state.stock.filter((p) => p.loc === state.from)),
+      supplies = state.supplies.some((s) => s.loc === state.from);
     return {
-      h: `${answerPills('Removing ' + state.from)}<h1>Where ${n === 1 ? 'does its piece' : `do its ${n} pieces`} go?</h1><div class="col1">${state.locs
+      h: `${answerPills('Removing ' + state.from)}<h1>Where ${supplies ? `do its ${n ? 'pieces and supplies' : 'supplies'}` : n === 1 ? 'does its piece' : `do its ${n} pieces`} go?</h1><div class="col1">${state.locs
         .filter((l) => l !== state.from)
         .map((l) => placeButton('moveto', l))
         .join('')}</div>`,
@@ -7961,6 +8158,12 @@ const menuButton = () => {
   const due = backupIsDue();
   return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', backup needed' : ''}</span>${icon('menu')}</button>`;
 };
+// hardware and paint have nothing to match, so no Find
+const supplyButtons = (tab) => {
+  const n = suppliesIn(tab).length,
+    name = tab === 'paint' ? 'paint' : 'hardware';
+  return `${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}`;
+};
 const addButton = `<button id="addhere" data-a="addhere"><span class="vh">Add a piece</span>${icon('add')}</button>`;
 function headerHtml(stay) {
   if (state.v === 'home') return menuButton();
@@ -7972,28 +8175,38 @@ function headerHtml(stay) {
       ? state.part.id
         ? 'Edit part'
         : 'Add parts'
-      : PROJECT_SCREENS.includes(state.v) ||
+      : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
           (state.flow === 'projects' && ['piece', 'used', 'howmany', 'whichproject'].includes(state.v))
         ? 'My projects'
-        : RECEIPT_SCREENS.includes(state.v)
-          ? 'Receipts'
-          : a
-            ? f.left
-              ? 'Add an offcut'
-              : f.id
-                ? 'Edit a piece'
-                : 'Add a piece'
-            : state.v === 'label'
-              ? state.label.left
-                ? 'Add an offcut'
-                : 'Add a piece'
-              : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
-                ? 'Panel Pantry'
-                : state.flow === 'add'
-                  ? 'Add a piece'
-                  : find
-                    ? 'Find a piece'
-                    : 'My stock';
+        : state.flow === 'supplies' && state.v === 'supplies'
+          ? state.tab === 'paint'
+            ? 'My paint'
+            : 'My hardware'
+          : state.v === 'u_form'
+            ? inPaint(state.sup)
+              ? 'Paint'
+              : 'Hardware'
+            : ['u_got', 'shop'].includes(state.v)
+              ? 'Shopping list'
+              : RECEIPT_SCREENS.includes(state.v)
+                ? 'Receipts'
+                : a
+                  ? f.left
+                    ? 'Add an offcut'
+                    : f.id
+                      ? 'Edit a piece'
+                      : 'Add a piece'
+                  : state.v === 'label'
+                    ? state.label.left
+                      ? 'Add an offcut'
+                      : 'Add a piece'
+                    : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
+                      ? 'Panel Pantry'
+                      : state.flow === 'add'
+                        ? 'Add a piece'
+                        : find
+                          ? 'Find a piece'
+                          : 'My stock';
   const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
@@ -8013,6 +8226,8 @@ const screenIsStale = () =>
   (state.v === 'p_name' && !state.np) ||
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
+  (state.v === 'u_form' && !state.sup) ||
+  (state.v === 'u_got' && !supplyById(state.bought?.id)) ||
   (state.v === 'receipt' && !receiptById(state.receipt)) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
@@ -8086,6 +8301,13 @@ const sheetCard = (pr, s, links) => {
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
+// what is on the list of all projects: wood and supplies
+const toBuyCount = () => sum(everyList(), (pr) => projectStatus(pr).buy) + lowSupplies().length;
+// the list as it is on show, to copy or send; supplies belong to no project
+const listText = () =>
+  [shoppingText(shoppingList(shoppingScope()), !!state.shopFull), state.shop ? '' : suppliesToBuy(lowSupplies())]
+    .filter(Boolean)
+    .join('\n\n');
 const shopButton = (id, n) => {
   const { sum: price } = estimateAll(shoppingList(id ? [projectById(id)] : everyList()), !!state.shopFull);
   return actionButton(
@@ -8151,7 +8373,7 @@ Object.assign(screens, {
   projects() {
     const active = activeProjects(),
       archived = archivedProjects().length,
-      buy = sum(everyList(), (pr) => projectStatus(pr).buy);
+      buy = toBuyCount();
     return {
       h: `<h1 class="vh">My projects</h1>${buy ? shopButton(0, buy) : ''}${
         active.length
@@ -8360,6 +8582,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
     const scope = shoppingScope(),
       groups = shoppingList(scope),
       bought = shoppingList(scope, 'got'),
+      supplies = state.shop ? [] : lowSupplies(),
       full = !!state.shopFull,
       costs = estimateAll(groups, full),
       // the price of one material, or the way to enter it
@@ -8412,9 +8635,9 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
           })
           .join('');
     const share = touchScreen.matches && navigator.share,
-      copy = copiedText && copiedText === shoppingText(groups, full) ? 'Copied' : 'Copy list';
+      copy = copiedText && copiedText === listText() ? 'Copied' : 'Copy list';
     return {
-      h: `<div><h1>Shopping list</h1><p class="soft">${state.shop ? esc(scope[0].name) : everyList().length > 1 ? 'All projects' : esc(everyList()[0]?.name ?? '')}</p></div>${
+      h: `<div><h1>Shopping list</h1><p class="soft">${state.shop ? esc(scope[0].name) : supplies.length ? (everyList().length ? 'Projects and supplies' : 'Supplies') : everyList().length > 1 ? 'All projects' : esc(everyList()[0]?.name ?? '')}</p></div>${
         groups.length
           ? `<div class="seg" role="group" aria-label="Order as">${[
               ['', 'Cut to size'],
@@ -8425,14 +8648,34 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
                   `<button id="as-${v}" data-a="shopas" data-v="${v}" class="${!!v === full ? 'on' : ''}" aria-pressed="${!!v === full}">${t}</button>`,
               )
               .join('')}</div>${total}${full ? sheets() : list(groups, 'bought', 'Got it', 1)}`
-          : '<p>Nothing left to buy.</p>'
+          : supplies.length
+            ? ''
+            : '<p>Nothing left to buy.</p>'
+      }${
+        supplies.length
+          ? `<section class="field"><h2>Supplies</h2><ul class="rows">${supplies
+              .map(
+                (s) =>
+                  `<li><div class="piece plain"><span><b class="name">${nameHtml(s)}</b><span class="facts lines">${[
+                    inPaint(s) && volumeText(s.ml),
+                    s.k === 'box' && 'Boxes',
+                    leftText(s),
+                    s.no && `Product number ${esc(s.no)}`,
+                  ]
+                    .filter(Boolean)
+                    .map((x) => `<span>${x}</span>`)
+                    .join('')}</span></span>${actionButton('gotsupply', s.id, 'Got it', 'quiet')}</div></li>`,
+              )
+              .join('')}</ul></section>`
+          : ''
       }${bought.length ? `<h2 class="part">Bought</h2>${list(bought, 'unbought', 'Put back')}` : ''}`,
-      b: !groups.length
-        ? ''
-        : share
-          ? actionButton('copylist', '', copy, 'link') +
-            '<button class="main" id="next" data-a="sharelist">Send list</button>'
-          : `<button class="main" id="next" data-a="copylist">${copy}</button>`,
+      b:
+        !groups.length && !supplies.length
+          ? ''
+          : share
+            ? actionButton('copylist', '', copy, 'link') +
+              '<button class="main" id="next" data-a="sharelist">Send list</button>'
+            : `<button class="main" id="next" data-a="copylist">${copy}</button>`,
     };
   },
   // from Find, when something is missing: which project is it for?
@@ -8574,6 +8817,7 @@ const UNDO_SCREENS = [
   'p_stock',
   'shop',
   'receipts',
+  'supplies',
 ];
 function render() {
   if (shownScreen !== state.v) {
@@ -8741,6 +8985,7 @@ const rememberUndo = (t) => {
       state.projects,
       state.receipts,
       state.uses,
+      state.supplies,
     ]),
     ...(state.form?.left && state.used && { used: JSON.stringify(state.used), prev: state.undo }),
   };
@@ -8777,6 +9022,7 @@ const formAnswered = (v) => answerGiven(state.form, v),
   };
 const fieldAt = (k) => {
   const [o, p] = k.split('.');
+  if (o.startsWith('supply-')) return [supplyById(+o.slice(7)), p]; // a row in the list of supplies
   return [o === 'piece' ? pieceById(state.id) : state[o], p];
 };
 // one more or one fewer, of pieces or millimetres; false when it can't go any further
@@ -8785,8 +9031,12 @@ const countOne = (d) => {
     was = String(o[k]);
   o[k] =
     d.a === 'step'
-      ? pieceCount(pieceCount(o[k]) + +d.v, mostOf(d.k))
+      ? pieceCount(pieceCount(o[k], mostOf(d.k), leastOf(d.k)) + +d.v, mostOf(d.k), leastOf(d.k))
       : String(Math.max(0, Math.round((toNumber(o[k]) + +d.v) * 10) / 10) || '');
+  if (d.k.startsWith('supply-') && String(o[k]) !== was) {
+    supplyChanged(o, +was + o.o);
+    dropUndo();
+  }
   return String(o[k]) !== was;
 };
 // a misheard word, put right once with a pill, is known the next time; the newest thirty are kept
@@ -8810,6 +9060,7 @@ const actions = {
     if (!state.undo?.stays || d.v === 'add') state.undo = null;
     const used = new Set([...state.stock, ...(state.undo ? [state.undo.draft.form] : [])].flatMap((p) => p.photos));
     for (const pr of state.projects) used.add(pr.pic);
+    for (const s of state.supplies) used.add(s.pic);
     for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
     emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
@@ -8992,21 +9243,25 @@ const actions = {
       sortMenuOpen = 0;
       render();
     }
-    const d = $('sheet'),
-      n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
+    const n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
       unsaved = notBackedUp(),
       loose = receiptsNotBackedUp().length,
-      waiting = [unsaved.length && piecesText(countPieces(unsaved)), loose && receiptsText(loose)].filter(Boolean),
+      own = suppliesNotBackedUp().length,
+      waiting = [
+        unsaved.length && piecesText(countPieces(unsaved)),
+        own && suppliesText(own),
+        loose && receiptsText(loose),
+      ].filter(Boolean),
       active = activeProjects().length,
       sp = state.projects.filter(isSampleProject).length,
+      su = state.supplies.filter(isSampleSupply).length,
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
-    const f = $('phone').getBoundingClientRect();
-    d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
-    d.showModal();
-    historyForOverlay();
+    openSheet(
+      'Menu',
+      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul>`,
+    );
   },
   shutsheet() {
     const d = $('sheet');
@@ -9016,10 +9271,8 @@ const actions = {
     d.style.transform = 'translateY(100%)';
     setTimeout(() => d.close(), 180);
   },
-  // the step that opening the sheet added to the phone's history is used up by the next screen, or taken back by syncHistory()
   pickopt(d) {
-    if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
-    $('sheet').close();
+    leaveSheet();
     if (['projects', 'receipts'].includes(d.v)) return actions.start(d);
     screens[d.v] ? go(d.v) : actions[d.v]();
   },
@@ -9422,11 +9675,12 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g, projects, receipts, uses;
+    let g, projects, receipts, uses, supplies;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses] = JSON.parse(u.data);
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses, supplies] = JSON.parse(u.data);
     if (projects) state.projects = projects;
     if (receipts) state.receipts = receipts;
+    if (supplies) state.supplies = supplies;
     if (uses) state.uses = uses;
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
@@ -9454,12 +9708,14 @@ const actions = {
     rememberUndo('Samples added.');
     addSamples();
     addSampleProjects();
+    addSampleSupplies();
     render();
   },
   // takes out only what the samples brought: own and edited pieces stay, and so does every material and location in use
   nosamples() {
     rememberUndo('Samples removed.');
     state.projects = state.projects.filter((pr) => !isSampleProject(pr)); // first, while its pieces are still known
+    state.supplies = state.supplies.filter((s) => !isSampleSupply(s));
     state.stock = state.stock.filter((p) => samplesIn(p) < p.q);
     for (const p of state.stock) {
       p.q -= samplesIn(p);
@@ -9468,7 +9724,9 @@ const actions = {
     if (!state.ownNo) state.lastNo = 0; // nobody wrote those on anything, so the first real piece gets number 1
     const x = state.smp || { locs: [], mats: [] };
     state.smp = null;
-    const locs = state.locs.filter((l) => !x.locs.includes(l) || state.stock.some((p) => p.loc === l));
+    const locs = state.locs.filter(
+      (l) => !x.locs.includes(l) || [...state.stock, ...state.supplies].some((p) => p.loc === l),
+    );
     if (locs.length) state.locs = locs;
     if (!state.locs.includes(state.lastLoc)) state.lastLoc = state.locs[0];
     state.mats = state.mats.filter(
@@ -9497,6 +9755,7 @@ const actions = {
           lastLoc: state.lastLoc,
           lastNo: state.lastNo,
           projects: state.projects,
+          supplies: state.supplies,
           uses: state.uses,
           pics: state.pics,
           receipts,
@@ -9626,8 +9885,8 @@ const actions = {
     const n = (k) => countPieces(state.stock.filter((p) => p[k] === v));
     if (d.k === 'mat' && n('m'))
       return showError(`You still have ${n('m') === 1 ? 'a piece' : n('m') + ' pieces'} of ${v}, so it stays.`);
-    if (d.k === 'loc' && n('loc')) {
-      if (state.locs.length < 2) return showError('Add another location first, so the pieces have somewhere to go.');
+    if (d.k === 'loc' && (n('loc') || state.supplies.some((s) => s.loc === v))) {
+      if (state.locs.length < 2) return showError('Add another location first, so what is there has somewhere to go.');
       state.from = v;
       return go('moveto');
     }
@@ -9651,8 +9910,8 @@ const actions = {
     render();
   },
   moveto(d) {
-    rememberUndo(`Removed ${state.from}. Its pieces are in ${d.v} now.`);
-    state.stock.forEach((p) => {
+    rememberUndo(`Removed ${state.from}. What was there is in ${d.v} now.`);
+    [...state.stock, ...state.supplies].forEach((p) => {
       if (p.loc === state.from) p.loc = d.v;
     });
     state.locs = state.locs.filter((l) => l !== state.from);
@@ -9673,7 +9932,7 @@ const actions = {
           state.locs[state.locs.indexOf(old)] = v;
           if (state.form?.loc === old) state.form.loc = v;
           if (state.lastLoc === old) state.lastLoc = v;
-          state.stock.forEach((p) => {
+          [...state.stock, ...state.supplies].forEach((p) => {
             if (p.loc === old) p.loc = v;
           });
         } else {
@@ -10095,14 +10354,14 @@ Object.assign(actions, {
     render();
   },
   async copylist() {
-    const text = shoppingText(shoppingList(shoppingScope()), !!state.shopFull);
+    const text = listText();
     if (!(await copyText(text))) return showError('Copying did not work here.');
     copiedText = text;
     render();
   },
   async sharelist() {
     try {
-      await navigator.share({ text: shoppingText(shoppingList(shoppingScope()), !!state.shopFull) });
+      await navigator.share({ text: listText() });
     } catch (e) {
       if (e.name !== 'AbortError') actions.copylist();
     }
@@ -10411,6 +10670,304 @@ Object.assign(actions, {
   },
 });
 
+/* ==== supplies.js ==== */
+// Supplies: hardware, screws and paint. Unlike wood they are only counted, never measured.
+//
+//   state.supplies  id, k = how it is counted: piece (hinges), box (screws) or bucket (paint, varnish and everything else liquid),
+//                   name, q = how many are there, of boxes and buckets the unopened ones, o = how many are opened,
+//                   ml = size of a bucket in millilitres, loc = place or empty, no = the supplier's product number,
+//                   pic = key of its picture in state.pics, low 1 = running low, so it is on the shopping list; 2 = the same, but set by
+//                   itself because none was left, on and ed as for pieces, s = still a sample, see presets.js
+//   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
+//   state.sup       the one being added or edited; amt and unit = its bucket size as typed
+//   state.bought    after "Got it" on the shopping list, while it asks how many: id, q
+//
+// Whether a box is nearly empty is not kept: new or opened is all that anyone keeps up to date.
+
+const SUPPLY_SCREENS = ['supplies', 'u_form', 'u_got'];
+const MOST_ML = 1e6;
+const TABS = {
+  wood: { name: 'Sheet wood', pic: 'stock' },
+  hardware: { name: 'Hardware', pic: 'nut' },
+  paint: { name: 'Paint', pic: 'bucket' },
+};
+const tabNow = () => (Object.hasOwn(TABS, state.tab || '') ? state.tab : 'wood');
+const suppliesIn = (tab) => state.supplies.filter((s) => inPaint(s) === (tab === 'paint'));
+const supplyById = (id) => state.supplies.find((s) => s.id === id);
+const inPaint = (s) => s.k === 'bucket';
+const supplyTotal = (s) => s.q + s.o;
+const suppliesText = (n) => (n === 1 ? '1 supply' : n + ' supplies');
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word === 'box' ? 'es' : 's'}`;
+const volumeText = (ml) => (ml >= 1000 ? plural(ml / 1000, 'litre') : `${ml} ml`);
+const supplyName = (s) => s.name + (inPaint(s) ? `, ${volumeText(s.ml)}` : '');
+const leftText = (s) =>
+  !supplyTotal(s)
+    ? 'None left'
+    : s.k === 'piece'
+      ? `${plural(s.q, 'piece')} left`
+      : [s.q && `${s.q} new`, s.o && `${s.o} opened`].filter(Boolean).join(', ');
+const lowSupplies = () => state.supplies.filter((s) => s.low).sort(bySupplyName);
+const bySupplyName = (a, b) => a.name.localeCompare(b.name) || a.ml - b.ml || a.id - b.id;
+// The last one gone puts it on the shopping list, and a new one takes it off again, unless he marked it himself
+const supplyChanged = (s, before) => {
+  s.ed = Date.now();
+  if (!supplyTotal(s) && !s.low) s.low = 2;
+  else if (!before && supplyTotal(s) && s.low === 2) s.low = 0;
+};
+// for the end of the copied shopping list
+const suppliesToBuy = (list) => list.map((s) => supplyName(s) + (s.no ? `  (${s.no})` : '')).join('\n');
+
+const supplyLook = (s) => JSON.stringify([s.k, s.name, s.ml, s.loc, s.no, s.pic]);
+const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
+function addSampleSupplies() {
+  for (const x of sampleSupplies()) {
+    const s = { ...x, id: nextSupplyId(), on: Date.now() };
+    s.s = supplyLook(s);
+    if (!state.supplies.some((y) => y.s === s.s && isSampleSupply(y))) state.supplies.push(s);
+  }
+}
+const nextSupplyId = () => Math.max(0, ...state.supplies.map((s) => s.id)) + 1;
+// from a backup file: only what the app knows
+function readSupplies(list, pics, locs) {
+  const count = (x) => Math.min(MOST_SUPPLY, Math.floor(toNumber(x))),
+    text = (x) => String(x ?? '').slice(0, 80);
+  return (Array.isArray(list) ? list : [])
+    .map((s) => ({
+      k: ['piece', 'box', 'bucket'].includes(s?.k) ? s.k : '',
+      name: text(s?.name).trim(),
+      q: count(s?.q),
+      o: s?.k === 'piece' ? 0 : count(s?.o),
+      ml: s?.k === 'bucket' ? Math.min(MOST_ML, Math.round(toNumber(s.ml))) : 0,
+      loc: locs.includes(s?.loc) ? s.loc : '',
+      no: text(s?.no).slice(0, 40),
+      pic: typeof s?.pic === 'string' && Object.hasOwn(pics, s.pic) ? s.pic : '',
+      low: [1, 2].includes(s?.low) ? s.low : 0,
+      ...(toNumber(s?.on) > 0 && { on: toNumber(s.on) }),
+      ...(toNumber(s?.ed) > 0 && { ed: toNumber(s.ed) }),
+      ...(typeof s?.s === 'string' && { s: s.s.slice(0, 1000) }),
+    }))
+    .filter((s) => s.k && s.name && (s.k !== 'bucket' || s.ml))
+    .map((s, i) => ({ id: i + 1, ...s }));
+}
+
+// ---- the screens
+
+// The number itself is no field here: typing is for the form, and the list stays free of the keyboard
+const nameHtml = (s) => esc(s.name).replace(/ (?=(mm|cm|ml|l)\b)/g, '\u00a0'); // no line break before a unit
+const supplyRow = (s) => {
+  const packed = s.k !== 'piece',
+    facts = [
+      isSampleSupply(s) && 'Sample',
+      inPaint(s) && volumeText(s.ml),
+      s.k === 'box' && 'Boxes',
+      esc(s.loc),
+    ].filter(Boolean),
+    path = `supply-${s.id}.q`,
+    name = nameHtml(s);
+  return `<li class="supply" id="supply-${s.id}"><div class="what"><button class="open" id="b-editsupply-${s.id}" data-a="editsupply" data-v="${s.id}" aria-label="Edit ${name}">${
+    state.pics[s.pic] ? `<img src="${esc(state.pics[s.pic])}" alt="">` : ''
+  }<span><b>${name}</b><small>${facts.join('<br>')}</small></span></button><button class="lowmark${s.low ? ' on' : ''}" id="b-low-${s.id}" data-a="low" data-v="${s.id}" aria-pressed="${!!s.low}">Running low</button></div>
+<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less-${s.id}" aria-label="One fewer, ${name}"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><output id="n-${path}" data-in="${path}">${s.q}</output><span>${packed ? 'new' : s.q === 1 ? 'piece' : 'pieces'}</span></div><button data-a="step" data-k="${path}" data-v="1" id="more-${s.id}" aria-label="One more, ${name}"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>${
+    packed && supplyTotal(s)
+      ? `<div class="opened"><span>${s.o ? `${s.o} opened` : ''}</span>${s.o ? `<button class="quiet" id="b-emptied-${s.id}" data-a="emptied" data-v="${s.id}">Empty</button>` : ''}${s.q ? `<button class="quiet" id="b-openone-${s.id}" data-a="openone" data-v="${s.id}">Open one</button>` : ''}</div>`
+      : ''
+  }</li>`;
+};
+const supplyField = (k, label, value, go, more = '') =>
+  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${k === 'no' ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
+const twoWays = (label, action, now, choices) =>
+  `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
+
+Object.assign(screens, {
+  supplies() {
+    const paint = state.tab === 'paint',
+      list = suppliesIn(state.tab).sort(bySupplyName),
+      buy = toBuyCount();
+    return {
+      h: `<h1 class="vh">${paint ? 'My paint' : 'My hardware'}</h1>${buy ? shopButton(0, buy) : ''}${
+        list.length
+          ? `<ul class="rows supplies">${list.map(supplyRow).join('')}</ul>`
+          : `<h2>${paint ? 'No paint yet.' : 'No hardware yet.'}</h2>`
+      }`,
+      b: `<button class="main" id="next" data-a="newsupply">${paint ? 'Add paint' : 'Add hardware'}</button>`,
+    };
+  },
+  u_form() {
+    const s = state.sup,
+      pic = state.pics[s.pic],
+      packed = s.k !== 'piece',
+      paint = inPaint(s);
+    return {
+      h: `<h1>${s.id ? (paint ? 'Edit paint' : 'Edit hardware') : paint ? 'Add paint' : 'Add hardware'}</h1><div class="partin details">${supplyField('name', 'Name', s.name, paint ? 'toamount' : 'typed')}${
+        paint
+          ? `<div class="volume">${supplyField('amt', 'Bucket size', s.amt, 'typed', ' inputmode="decimal"')}${twoWays('Unit', 'unit', s.unit, [['l', 'Litres'], ['ml', 'ml']])}</div></div>` // prettier-ignore
+          : `</div>${twoWays('Count', 'countby', s.k, [['piece', 'By the piece'], ['box', 'By the box']])}` // prettier-ignore
+      }<section class="field"><h2>${packed ? 'New' : 'How many'}</h2>${countInput('sup.q', s.q, 'typed')}</section>${
+        packed ? `<section class="field"><h2>Opened</h2>${countInput('sup.o', s.o, 'typed')}</section>` : ''
+      }<section class="field"><h2>Location (optional)</h2><div class="col2">${state.locs
+        .map((l) => placeButton('supplyloc', l, s.loc === l ? 'on' : ''))
+        .join(
+          '',
+        )}</div></section><div class="partin details">${supplyField('no', 'Product number (optional)', s.no, 'typed')}</div>${
+        pic
+          ? `<div class="pics"><div><img src="${esc(pic)}" alt="Picture of it"><button data-a="nosupplypicture">Remove picture</button></div></div>`
+          : ''
+      }<label class="pick">${icon('camera')}${pic ? 'Choose another picture' : 'Add a picture'}<input type="file" accept="image/*" id="picture"></label>${s.id ? `<div class="links">${actionButton('dropsupply', '', 'Remove from the list', 'link')}</div>` : ''}`,
+      b: '<button class="main" id="next" data-a="savesupply">Save</button>',
+    };
+  },
+  u_got() {
+    const s = supplyById(state.bought.id);
+    return {
+      h: `${answerPills(supplyName(s))}<h1>How many did you buy?</h1>${countInput('bought.q', state.bought.q, 'typed')}`,
+      b: '<button class="main" id="next" data-a="addbought">Save</button>',
+    };
+  },
+});
+
+// ---- what a tap does
+
+Object.assign(actions, {
+  // the label above the buttons of the home screen: which stock they are for
+  kinds() {
+    openSheet(
+      'What to look at',
+      `<ul>${Object.entries(TABS)
+        .map(
+          ([k, { name, pic }]) =>
+            `<li><button data-a="pickkind" data-v="${k}" id="o-${k}" aria-pressed="${k === tabNow()}">${icon(pic)}<span>${name}</span>${k === tabNow() ? icon('tick') : ''}</button></li>`,
+        )
+        .join('')}</ul>`,
+    );
+  },
+  pickkind(d) {
+    leaveSheet();
+    state.tab = d.v;
+    render();
+  },
+  startsupply() {
+    state.undo = null;
+    state.hist = [];
+    state.flow = 'supplies';
+    actions.newsupply();
+  },
+  newsupply() {
+    const paint = state.tab === 'paint';
+    state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', loc: '', no: '', pic: '' }; // prettier-ignore
+    go('u_form');
+    $('n-sup.name').focus();
+  },
+  editsupply(d) {
+    const s = supplyById(+d.v),
+      { id, k, name, q, o, ml, loc, no, pic } = s,
+      unit = ml && ml < 1000 ? 'ml' : 'l';
+    state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, loc, no, pic };
+    go('u_form');
+  },
+  toamount() {
+    $('n-sup.amt').focus();
+  },
+  unit(d) {
+    state.sup.unit = d.v;
+    render();
+  },
+  countby(d) {
+    state.sup.k = d.v;
+    render();
+  },
+  supplyloc(d) {
+    state.sup.loc = state.sup.loc === d.v ? '' : d.v;
+    render();
+  },
+  nosupplypicture() {
+    state.sup.pic = '';
+    render();
+  },
+  savesupply() {
+    const x = state.sup,
+      name = x.name.trim(),
+      paint = inPaint(x),
+      ml = paint ? Math.round(toNumber(x.amt) * (x.unit === 'l' ? 1000 : 1)) : 0;
+    if (!name) return $('n-sup.name').focus();
+    if (paint && !ml) return $('n-sup.amt').focus();
+    if (ml > MOST_ML) return showError('1000 litres is the most.');
+    const kept = {
+      k: x.k,
+      name,
+      q: pieceCount(x.q, MOST_SUPPLY, 0),
+      o: x.k === 'piece' ? 0 : pieceCount(x.o, MOST_SUPPLY, 0),
+      ml,
+      loc: x.loc,
+      no: x.no.trim(),
+      pic: x.pic,
+    };
+    if (
+      state.supplies.some(
+        (s) => s.id !== x.id && s.k === kept.k && s.ml === ml && s.name.toLowerCase() === name.toLowerCase(),
+      )
+    )
+      // prettier-ignore
+      return showError('That is already on the list.');
+    dropUndo();
+    let s = supplyById(x.id);
+    const before = s ? supplyTotal(s) : 0;
+    if (s) Object.assign(s, kept);
+    else state.supplies.push((s = { id: nextSupplyId(), ...kept, low: 0, on: Date.now() }));
+    supplyChanged(s, before);
+    state.sup = null;
+    state.tab = paint ? 'paint' : 'hardware';
+    state.hist = ['home'];
+    go('supplies', 1);
+    $('supply-' + s.id).scrollIntoView({ block: 'center' });
+  },
+  dropsupply() {
+    const s = supplyById(state.sup.id);
+    rememberUndo(`Removed ${s.name}.`);
+    state.supplies = state.supplies.filter((x) => x !== s);
+    state.sup = null;
+    state.hist = ['home'];
+    go('supplies', 1);
+  },
+  low(d) {
+    const s = supplyById(+d.v);
+    dropUndo();
+    s.low = s.low ? 0 : 1;
+    s.ed = Date.now();
+    render();
+  },
+  openone(d) {
+    const s = supplyById(+d.v);
+    rememberUndo(`Opened: ${supplyName(s)}.`);
+    s.q--;
+    s.o++;
+    s.ed = Date.now();
+    render();
+  },
+  emptied(d) {
+    const s = supplyById(+d.v),
+      before = supplyTotal(s);
+    rememberUndo(`Empty: ${supplyName(s)}.${before === 1 ? ' It is on the shopping list.' : ''}`);
+    s.o--;
+    supplyChanged(s, before);
+    render();
+  },
+  gotsupply(d) {
+    state.bought = { id: +d.v, q: 1 };
+    go('u_got');
+  },
+  addbought() {
+    const s = supplyById(state.bought.id),
+      n = pieceCount(state.bought.q, mostOf('bought.q'));
+    rememberUndo(`Bought: ${n}× ${supplyName(s)}.`);
+    s.q += n;
+    s.low = 0;
+    s.ed = Date.now();
+    state.bought = null;
+    state.hist.pop();
+    go('shop', 1);
+  },
+});
+
 /* ==== events.js ==== */
 // Taps, typing and keys, handed on to actions.
 
@@ -10475,10 +11032,10 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('change', (e) => {
   if (['cut', 'm2', 'no'].includes(e.target.dataset.re)) return actions.setBuying(e.target);
   if (e.target.dataset.re) return actions.rename(e.target.dataset.re, e.target.dataset.v, e.target.value);
-  if (/\.q$/.test(e.target.dataset.in)) {
+  if (e.target.closest('.count')) {
     const [o, k] = fieldAt(e.target.dataset.in);
     if (o) {
-      e.target.value = o[k] = pieceCount(o[k], mostOf(e.target.dataset.in));
+      e.target.value = o[k] = pieceCount(o[k], mostOf(e.target.dataset.in), leastOf(e.target.dataset.in));
       sayLimits(e.target);
       save();
     }
@@ -10637,6 +11194,7 @@ async function readBackup(file) {
       uses: readUses(o.uses, new Map((Array.isArray(o.projects) ? o.projects : []).map((pr, i) => [pr.id, i + 1]))),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
+    d.supplies = readSupplies(o.supplies, pics, d.locs);
     Object.assign(d, readReceipts(o.receipts, o.files));
     if (!d.locs.length) throw 0;
     if (!o.mm) toMillimetres(d);
@@ -10676,9 +11234,11 @@ const shrinkImage = (file, side) =>
   });
 const shrinkPhoto = async (file) =>
   (await shrinkImage(file, photoDb ? 1280 : 640)).toDataURL('image/jpeg', photoDb ? 0.7 : 0.6);
-// the one picture of a project; from the photo library too, as it may well be a drawing
+// the one picture of a project or of a supply; from the photo library too, as it may well be a drawing
 async function addProjectPicture(file) {
-  const np = state.np;
+  const at = state.v,
+    form = () => (at === 'u_form' ? state.sup : state.np),
+    np = form();
   if (!file || !np) return;
   let id,
     err = '';
@@ -10694,7 +11254,7 @@ async function addProjectPicture(file) {
   } catch {
     err = 'That photo could not be read.';
   }
-  if (state.np !== np || state.v !== 'p_name') return; // left the screen meanwhile
+  if (form() !== np || state.v !== at) return; // left the screen meanwhile
   if (id) np.pic = id;
   state.err = err;
   render();
@@ -10768,6 +11328,19 @@ $('full').addEventListener('close', () => {
 // The menu that slides up from the bottom.
 
 const sheet = $('sheet');
+function openSheet(name, html) {
+  sheet.setAttribute('aria-label', name);
+  sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}<button class="vh" data-a="shutsheet">Close</button></div>`;
+  const f = $('phone').getBoundingClientRect();
+  sheet.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
+  sheet.showModal();
+  historyForOverlay();
+}
+// Something in it was picked: the step that opening it added to the phone's history is used up by the next screen, or taken back by syncHistory()
+function leaveSheet() {
+  if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
+  sheet.close();
+}
 sheet.addEventListener('close', () => {
   sheet.innerHTML = sheet.className = sheet.style.cssText = '';
   historyAfterOverlay();
@@ -11016,7 +11589,7 @@ function startAtHome() {
         stays: 1,
       }
     : null;
-  Object.assign(state, { v: 'home', hist: [], form: null, used: null, job: 0, err: '' });
+  Object.assign(state, { tab: 'wood', v: 'home', hist: [], form: null, used: null, job: 0, err: '' });
 }
 // The photo on the home screen settles into place when the app is opened, not on every way back to it: the class goes with the
 // animation, also when that is cut short by leaving the screen.
@@ -11082,6 +11655,7 @@ const start = async (d) => {
   completeProjects();
   state.uses ??= [];
   state.receipts ??= [];
+  state.supplies ??= [];
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.noNumbers; // and piece numbers could be switched off
   delete state.load; // earlier versions kept a backup in here that was never loaded
@@ -11105,6 +11679,7 @@ const start = async (d) => {
   if (state.stock.some((p) => !isSample(p))) state.ownNo = 1;
   numberStock();
   if (!d && awayForLong()) startAtHome();
+  if (!d && !opened && !SUPPLY_SCREENS.includes(state.v)) state.tab = 'wood';
   if (!d && !opened) arrive();
   opened = true;
   render();
@@ -11167,7 +11742,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-d487e0aa') {
+    if (all.length && all.at(-1) !== 'sheet-stock-4136dff2') {
       due = true;
       swap();
     }

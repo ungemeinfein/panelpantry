@@ -16,6 +16,7 @@
 //            work = the project he is working on (0 = none): Reserve in Find goes straight to it
 //   uses     what was taken from the stock and when, see usage.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
+//   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
 //   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
@@ -41,6 +42,7 @@ const freshState = () => ({
   projects: [],
   work: 0,
   uses: [],
+  supplies: [],
   receipts: [],
   ...(HOSTED
     ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
@@ -246,6 +248,9 @@ function addSampleProjects() {
 function markSamplesOnce() {
   if (!state.r6) addSampleProjects();
   state.r6 = 1;
+  // whoever has removed the samples doesn't get new ones
+  if (!state.r7 && (state.stock.some(isSample) || state.projects.some(isSampleProject))) addSampleSupplies();
+  state.r7 = 1;
   if (state.r5) return;
   state.r5 = 1;
   if (HOSTED) {

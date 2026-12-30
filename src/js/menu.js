@@ -1,6 +1,19 @@
 // The menu that slides up from the bottom.
 
 const sheet = $('sheet');
+function openSheet(name, html) {
+  sheet.setAttribute('aria-label', name);
+  sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}<button class="vh" data-a="shutsheet">Close</button></div>`;
+  const f = $('phone').getBoundingClientRect();
+  sheet.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
+  sheet.showModal();
+  historyForOverlay();
+}
+// Something in it was picked: the step that opening it added to the phone's history is used up by the next screen, or taken back by syncHistory()
+function leaveSheet() {
+  if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
+  sheet.close();
+}
 sheet.addEventListener('close', () => {
   sheet.innerHTML = sheet.className = sheet.style.cssText = '';
   historyAfterOverlay();

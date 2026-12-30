@@ -5,6 +5,23 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.26',
+    '30 Dec 2026, 01:12',
+    [
+      'Home screen: a label above the buttons says which stock they are for, at first “Sheet wood”. Tapping it switches to “Hardware” or “Paint”, new, each with a list of its own.',
+      'With hardware or paint picked, “Find a piece” goes, “Add” and “See” stay where they are and name what they are for. Opening the app always starts on sheet wood.',
+      'Each entry has a big −1 and +1. Holding them counts quickly, as elsewhere.',
+      'Hardware is counted by the piece (hinges) or by the box (screws). Paint, varnish and other liquids are counted in buckets, each with its size in litres or ml.',
+      'Boxes and buckets are new or opened: “Open one” turns a new one into an opened one, “Empty” takes an opened one away. Both can be undone.',
+      '“Running low” puts an entry on the shopping list, another tap takes it off. When the last one is gone, that happens by itself, and adding one takes it off again.',
+      'Shopping list: supplies have their own section at the end of the full list, not in the list of a single project. “Got it” asks how many were bought and counts them in. They are in the copied list too, without a price.',
+      'Adding: only a name is needed, and a size for paint. Location, product number and a picture are optional. Tap the name of an entry to change or remove it.',
+      'Removing or renaming a location includes the supplies kept there.',
+      'Backups include supplies. Changed ones count as not backed up, and loading a backup replaces them. The Excel table still holds only wood.',
+      'Eight made-up sample entries, for everyone who still has samples. “Remove samples” and “Load samples” include them.',
+    ],
+  ],
+  [
     '0.25.1',
     '30 Dec 2026, 01:10',
     [

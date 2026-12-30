@@ -31,7 +31,7 @@ function startAtHome() {
         stays: 1,
       }
     : null;
-  Object.assign(state, { v: 'home', hist: [], form: null, used: null, job: 0, err: '' });
+  Object.assign(state, { tab: 'wood', v: 'home', hist: [], form: null, used: null, job: 0, err: '' });
 }
 // The photo on the home screen settles into place when the app is opened, not on every way back to it: the class goes with the
 // animation, also when that is cut short by leaving the screen.

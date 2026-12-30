@@ -63,6 +63,13 @@ const sheetCard = (pr, s, links) => {
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
+// what is on the list of all projects: wood and supplies
+const toBuyCount = () => sum(everyList(), (pr) => projectStatus(pr).buy) + lowSupplies().length;
+// the list as it is on show, to copy or send; supplies belong to no project
+const listText = () =>
+  [shoppingText(shoppingList(shoppingScope()), !!state.shopFull), state.shop ? '' : suppliesToBuy(lowSupplies())]
+    .filter(Boolean)
+    .join('\n\n');
 const shopButton = (id, n) => {
   const { sum: price } = estimateAll(shoppingList(id ? [projectById(id)] : everyList()), !!state.shopFull);
   return actionButton(
@@ -128,7 +135,7 @@ Object.assign(screens, {
   projects() {
     const active = activeProjects(),
       archived = archivedProjects().length,
-      buy = sum(everyList(), (pr) => projectStatus(pr).buy);
+      buy = toBuyCount();
     return {
       h: `<h1 class="vh">My projects</h1>${buy ? shopButton(0, buy) : ''}${
         active.length
@@ -337,6 +344,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
     const scope = shoppingScope(),
       groups = shoppingList(scope),
       bought = shoppingList(scope, 'got'),
+      supplies = state.shop ? [] : lowSupplies(),
       full = !!state.shopFull,
       costs = estimateAll(groups, full),
       // the price of one material, or the way to enter it
@@ -389,9 +397,9 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
           })
           .join('');
     const share = touchScreen.matches && navigator.share,
-      copy = copiedText && copiedText === shoppingText(groups, full) ? 'Copied' : 'Copy list';
+      copy = copiedText && copiedText === listText() ? 'Copied' : 'Copy list';
     return {
-      h: `<div><h1>Shopping list</h1><p class="soft">${state.shop ? esc(scope[0].name) : everyList().length > 1 ? 'All projects' : esc(everyList()[0]?.name ?? '')}</p></div>${
+      h: `<div><h1>Shopping list</h1><p class="soft">${state.shop ? esc(scope[0].name) : supplies.length ? (everyList().length ? 'Projects and supplies' : 'Supplies') : everyList().length > 1 ? 'All projects' : esc(everyList()[0]?.name ?? '')}</p></div>${
         groups.length
           ? `<div class="seg" role="group" aria-label="Order as">${[
               ['', 'Cut to size'],
@@ -402,14 +410,34 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
                   `<button id="as-${v}" data-a="shopas" data-v="${v}" class="${!!v === full ? 'on' : ''}" aria-pressed="${!!v === full}">${t}</button>`,
               )
               .join('')}</div>${total}${full ? sheets() : list(groups, 'bought', 'Got it', 1)}`
-          : '<p>Nothing left to buy.</p>'
+          : supplies.length
+            ? ''
+            : '<p>Nothing left to buy.</p>'
+      }${
+        supplies.length
+          ? `<section class="field"><h2>Supplies</h2><ul class="rows">${supplies
+              .map(
+                (s) =>
+                  `<li><div class="piece plain"><span><b class="name">${nameHtml(s)}</b><span class="facts lines">${[
+                    inPaint(s) && volumeText(s.ml),
+                    s.k === 'box' && 'Boxes',
+                    leftText(s),
+                    s.no && `Product number ${esc(s.no)}`,
+                  ]
+                    .filter(Boolean)
+                    .map((x) => `<span>${x}</span>`)
+                    .join('')}</span></span>${actionButton('gotsupply', s.id, 'Got it', 'quiet')}</div></li>`,
+              )
+              .join('')}</ul></section>`
+          : ''
       }${bought.length ? `<h2 class="part">Bought</h2>${list(bought, 'unbought', 'Put back')}` : ''}`,
-      b: !groups.length
-        ? ''
-        : share
-          ? actionButton('copylist', '', copy, 'link') +
-            '<button class="main" id="next" data-a="sharelist">Send list</button>'
-          : `<button class="main" id="next" data-a="copylist">${copy}</button>`,
+      b:
+        !groups.length && !supplies.length
+          ? ''
+          : share
+            ? actionButton('copylist', '', copy, 'link') +
+              '<button class="main" id="next" data-a="sharelist">Send list</button>'
+            : `<button class="main" id="next" data-a="copylist">${copy}</button>`,
     };
   },
   // from Find, when something is missing: which project is it for?

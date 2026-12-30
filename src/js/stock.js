@@ -21,8 +21,10 @@ const notBackedUp = () => {
   return state.stock.filter((p) => !isSample(p) && (!last || Math.max(p.on || 0, p.ed || 0) > last));
 };
 const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0));
-// a few pieces and receipts, or one that has waited for a week, are worth a dot on the menu icon
-const backupIsDue = (list = [...notBackedUp(), ...receiptsNotBackedUp()]) =>
+const suppliesNotBackedUp = () =>
+  state.supplies.filter((s) => !isSampleSupply(s) && Math.max(s.on || 0, s.ed || 0) > (state.backedAt || 0));
+// a few pieces, supplies and receipts, or one that has waited for a week, are worth a dot on the menu icon
+const backupIsDue = (list = [...notBackedUp(), ...suppliesNotBackedUp(), ...receiptsNotBackedUp()]) =>
   list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
 const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,

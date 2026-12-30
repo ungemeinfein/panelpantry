@@ -29,6 +29,7 @@ const start = async (d) => {
   completeProjects();
   state.uses ??= [];
   state.receipts ??= [];
+  state.supplies ??= [];
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.noNumbers; // and piece numbers could be switched off
   delete state.load; // earlier versions kept a backup in here that was never loaded
@@ -52,6 +53,7 @@ const start = async (d) => {
   if (state.stock.some((p) => !isSample(p))) state.ownNo = 1;
   numberStock();
   if (!d && awayForLong()) startAtHome();
+  if (!d && !opened && !SUPPLY_SCREENS.includes(state.v)) state.tab = 'wood';
   if (!d && !opened) arrive();
   opened = true;
   render();

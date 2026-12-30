@@ -387,14 +387,14 @@ Object.assign(actions, {
     render();
   },
   async copylist() {
-    const text = shoppingText(shoppingList(shoppingScope()), !!state.shopFull);
+    const text = listText();
     if (!(await copyText(text))) return showError('Copying did not work here.');
     copiedText = text;
     render();
   },
   async sharelist() {
     try {
-      await navigator.share({ text: shoppingText(shoppingList(shoppingScope()), !!state.shopFull) });
+      await navigator.share({ text: listText() });
     } catch (e) {
       if (e.name !== 'AbortError') actions.copylist();
     }

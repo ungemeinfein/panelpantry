@@ -28,6 +28,7 @@ const formAnswered = (v) => answerGiven(state.form, v),
   };
 const fieldAt = (k) => {
   const [o, p] = k.split('.');
+  if (o.startsWith('supply-')) return [supplyById(+o.slice(7)), p]; // a row in the list of supplies
   return [o === 'piece' ? pieceById(state.id) : state[o], p];
 };
 // one more or one fewer, of pieces or millimetres; false when it can't go any further
@@ -36,8 +37,12 @@ const countOne = (d) => {
     was = String(o[k]);
   o[k] =
     d.a === 'step'
-      ? pieceCount(pieceCount(o[k]) + +d.v, mostOf(d.k))
+      ? pieceCount(pieceCount(o[k], mostOf(d.k), leastOf(d.k)) + +d.v, mostOf(d.k), leastOf(d.k))
       : String(Math.max(0, Math.round((toNumber(o[k]) + +d.v) * 10) / 10) || '');
+  if (d.k.startsWith('supply-') && String(o[k]) !== was) {
+    supplyChanged(o, +was + o.o);
+    dropUndo();
+  }
   return String(o[k]) !== was;
 };
 // a misheard word, put right once with a pill, is known the next time; the newest thirty are kept
@@ -61,6 +66,7 @@ const actions = {
     if (!state.undo?.stays || d.v === 'add') state.undo = null;
     const used = new Set([...state.stock, ...(state.undo ? [state.undo.draft.form] : [])].flatMap((p) => p.photos));
     for (const pr of state.projects) used.add(pr.pic);
+    for (const s of state.supplies) used.add(s.pic);
     for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
     emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
@@ -243,21 +249,25 @@ const actions = {
       sortMenuOpen = 0;
       render();
     }
-    const d = $('sheet'),
-      n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
+    const n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
       unsaved = notBackedUp(),
       loose = receiptsNotBackedUp().length,
-      waiting = [unsaved.length && piecesText(countPieces(unsaved)), loose && receiptsText(loose)].filter(Boolean),
+      own = suppliesNotBackedUp().length,
+      waiting = [
+        unsaved.length && piecesText(countPieces(unsaved)),
+        own && suppliesText(own),
+        loose && receiptsText(loose),
+      ].filter(Boolean),
       active = activeProjects().length,
       sp = state.projects.filter(isSampleProject).length,
+      su = state.supplies.filter(isSampleSupply).length,
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    d.innerHTML = `<div><h2 class="vh">Menu</h2><ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul><button class="vh" data-a="shutsheet">Close menu</button></div>`;
-    const f = $('phone').getBoundingClientRect();
-    d.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
-    d.showModal();
-    historyForOverlay();
+    openSheet(
+      'Menu',
+      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul>`,
+    );
   },
   shutsheet() {
     const d = $('sheet');
@@ -267,10 +277,8 @@ const actions = {
     d.style.transform = 'translateY(100%)';
     setTimeout(() => d.close(), 180);
   },
-  // the step that opening the sheet added to the phone's history is used up by the next screen, or taken back by syncHistory()
   pickopt(d) {
-    if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
-    $('sheet').close();
+    leaveSheet();
     if (['projects', 'receipts'].includes(d.v)) return actions.start(d);
     screens[d.v] ? go(d.v) : actions[d.v]();
   },
@@ -673,11 +681,12 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g, projects, receipts, uses;
+    let g, projects, receipts, uses, supplies;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses] = JSON.parse(u.data);
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses, supplies] = JSON.parse(u.data);
     if (projects) state.projects = projects;
     if (receipts) state.receipts = receipts;
+    if (supplies) state.supplies = supplies;
     if (uses) state.uses = uses;
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
@@ -705,12 +714,14 @@ const actions = {
     rememberUndo('Samples added.');
     addSamples();
     addSampleProjects();
+    addSampleSupplies();
     render();
   },
   // takes out only what the samples brought: own and edited pieces stay, and so does every material and location in use
   nosamples() {
     rememberUndo('Samples removed.');
     state.projects = state.projects.filter((pr) => !isSampleProject(pr)); // first, while its pieces are still known
+    state.supplies = state.supplies.filter((s) => !isSampleSupply(s));
     state.stock = state.stock.filter((p) => samplesIn(p) < p.q);
     for (const p of state.stock) {
       p.q -= samplesIn(p);
@@ -719,7 +730,9 @@ const actions = {
     if (!state.ownNo) state.lastNo = 0; // nobody wrote those on anything, so the first real piece gets number 1
     const x = state.smp || { locs: [], mats: [] };
     state.smp = null;
-    const locs = state.locs.filter((l) => !x.locs.includes(l) || state.stock.some((p) => p.loc === l));
+    const locs = state.locs.filter(
+      (l) => !x.locs.includes(l) || [...state.stock, ...state.supplies].some((p) => p.loc === l),
+    );
     if (locs.length) state.locs = locs;
     if (!state.locs.includes(state.lastLoc)) state.lastLoc = state.locs[0];
     state.mats = state.mats.filter(
@@ -748,6 +761,7 @@ const actions = {
           lastLoc: state.lastLoc,
           lastNo: state.lastNo,
           projects: state.projects,
+          supplies: state.supplies,
           uses: state.uses,
           pics: state.pics,
           receipts,
@@ -877,8 +891,8 @@ const actions = {
     const n = (k) => countPieces(state.stock.filter((p) => p[k] === v));
     if (d.k === 'mat' && n('m'))
       return showError(`You still have ${n('m') === 1 ? 'a piece' : n('m') + ' pieces'} of ${v}, so it stays.`);
-    if (d.k === 'loc' && n('loc')) {
-      if (state.locs.length < 2) return showError('Add another location first, so the pieces have somewhere to go.');
+    if (d.k === 'loc' && (n('loc') || state.supplies.some((s) => s.loc === v))) {
+      if (state.locs.length < 2) return showError('Add another location first, so what is there has somewhere to go.');
       state.from = v;
       return go('moveto');
     }
@@ -902,8 +916,8 @@ const actions = {
     render();
   },
   moveto(d) {
-    rememberUndo(`Removed ${state.from}. Its pieces are in ${d.v} now.`);
-    state.stock.forEach((p) => {
+    rememberUndo(`Removed ${state.from}. What was there is in ${d.v} now.`);
+    [...state.stock, ...state.supplies].forEach((p) => {
       if (p.loc === state.from) p.loc = d.v;
     });
     state.locs = state.locs.filter((l) => l !== state.from);
@@ -924,7 +938,7 @@ const actions = {
           state.locs[state.locs.indexOf(old)] = v;
           if (state.form?.loc === old) state.form.loc = v;
           if (state.lastLoc === old) state.lastLoc = v;
-          state.stock.forEach((p) => {
+          [...state.stock, ...state.supplies].forEach((p) => {
             if (p.loc === old) p.loc = v;
           });
         } else {

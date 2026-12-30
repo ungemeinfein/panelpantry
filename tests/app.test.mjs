@@ -46,7 +46,7 @@ async function phone(run, { samples, ...options } = {}) {
   await page.waitForSelector('#b-start-stock');
   if (!samples) {
     await page.evaluate(() => {
-      const s = { ...JSON.parse(localStorage.getItem('sheet-stock')), projects: [] };
+      const s = { ...JSON.parse(localStorage.getItem('sheet-stock')), projects: [], supplies: [] };
       addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
     });
     await page.reload();
@@ -64,6 +64,7 @@ const answer = async (page, numbers) => {
     const before = await title(page);
     await page.fill('.num input', number);
     await page.locator('.num input').blur();
+    await page.waitForSelector('#phone:not(.typing)'); // the page moves back once the keyboard is gone
     await page.tap('#next');
     await page.waitForFunction((t) => document.querySelector('#view h1')?.innerText !== t, before);
   }
@@ -226,6 +227,7 @@ test('results: offcuts first, then least waste, sorted on their own, and no such
     await page.tap('#b-skip-');
     await page.locator('.num input').fill('500');
     await page.locator('.num input').blur();
+    await page.waitForSelector('#phone:not(.typing)'); // the page moves back once the keyboard is gone
     await page.tap('#next');
     await page.tap('#b-skip-');
     assert.match(await page.locator('#sort').innerText(), /Least waste/);
@@ -1301,7 +1303,7 @@ test('reserve a piece, use it for a project, and no question without projects', 
 
 test('the project he is working on: picked in Find, reserved for in one tap, changed and cleared', () =>
   phone(async (page) => {
-    assert.equal(await page.locator('.big button').count(), 3);
+    assert.equal(await page.locator('.big button:not(#kind)').count(), 3);
     await page.tap('#b-start-find');
     assert.equal(await page.locator('.work').count(), 0, 'nothing about projects as long as there are none');
     await page.tap('#back');
@@ -1622,3 +1624,122 @@ test('My stock marks what is reserved, and can hide it', () =>
     await page.tap('#b-sall-');
     assert.equal(await page.locator(`#p-${single.id}`).count(), 1);
   }));
+
+const lookAt = async (page, kind) => {
+  await page.tap('#kind');
+  await page.tap('#o-' + kind);
+};
+const supply = async (page, name) => (await stored(page)).supplies.find((s) => s.name === name);
+
+test('the label on the home screen switches to hardware and paint, whose buttons stay where they were', () =>
+  phone(async (page) => {
+    const top = (id) => page.locator(id).evaluate((b) => b.getBoundingClientRect().top),
+      before = [await top('#b-start-add'), await top('#b-start-stock')];
+    assert.match(await page.locator('#kind').innerText(), /Sheet wood/);
+    for (const kind of ['hardware', 'paint']) {
+      await lookAt(page, kind);
+      assert.equal(await page.locator('#b-start-find').count(), 0);
+      const now = [await top('#b-startsupply-'), await top('#b-start-supplies')];
+      now.forEach((y, i) => assert.ok(Math.abs(y - before[i]) < 1, `${kind}: ${now} instead of ${before}`));
+    }
+    await page.tap('#b-start-supplies');
+    await page.tap('#back');
+    assert.match(await page.locator('#kind').innerText(), /Paint/);
+    await page.reload();
+    await page.waitForSelector('#b-start-find');
+    assert.match(await page.locator('#kind').innerText(), /Sheet wood/, 'opened again it starts on wood');
+  }));
+
+test('hinges by the piece, paint by the bucket: open one, empty it, buy more from the shopping list', () =>
+  phone(async (page) => {
+    await lookAt(page, 'hardware');
+    await page.tap('#b-startsupply-');
+    await page.fill('[id="n-sup.name"]', 'Hinge <b>');
+    await page.locator('[id="n-sup.name"]').press('Enter');
+    await page.setInputFiles('#picture', { name: 'x.jpg', mimeType: 'image/jpeg', buffer: await madeUpReceipt(page) });
+    await page.waitForSelector('.pics img');
+    await page.tap('#next');
+    assert.equal(await page.locator('.supply img').count(), 1);
+    await page.tap('#more-1');
+    assert.equal((await supply(page, 'Hinge <b>')).q, 2);
+    assert.equal(await page.locator('.opened').count(), 0, 'single pieces are never opened');
+    await page.tap('#back');
+    await lookAt(page, 'paint');
+    await page.tap('#b-startsupply-');
+    await page.fill('[id="n-sup.name"]', 'White');
+    await page.locator('[id="n-sup.name"]').press('Enter');
+    await page.fill('[id="n-sup.amt"]', '2,5');
+    await page.locator('[id="n-sup.amt"]').blur();
+    await page.tap('#next');
+    assert.equal(await page.locator('.supply').count(), 1, 'the hinge is not among the paint');
+    assert.match(await page.locator('.supply').innerText(), /2\.5 litres/);
+    await page.tap('#b-openone-2');
+    const now = async () => {
+      const { q, o, low } = await supply(page, 'White');
+      return [q, o, low];
+    };
+    assert.deepEqual(await now(), [0, 1, 0]);
+    await page.tap('#b-emptied-2');
+    assert.deepEqual(await now(), [0, 0, 2], 'none left puts it on the list');
+    await page.tap('#undoit');
+    assert.deepEqual(await now(), [0, 1, 0]);
+    await page.tap('#b-low-2');
+    await page.tap('#b-shop-0');
+    assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+1 opened/);
+    await page.tap('#b-gotsupply-2');
+    await page.tap('#plus');
+    await page.tap('#next');
+    assert.deepEqual(await now(), [2, 1, 0]);
+    assert.match(await page.locator('#view').innerText(), /Nothing left to buy/);
+    await page.tap('#undoit');
+    assert.deepEqual(await now(), [0, 1, 1]);
+  }));
+
+test('holding −1 on the last ones stops at none and marks it as running low', () =>
+  phone(async (page) => {
+    await lookAt(page, 'hardware');
+    await page.tap('#b-startsupply-');
+    await page.fill('[id="n-sup.name"]', 'Hinge');
+    await page.locator('[id="n-sup.name"]').blur();
+    await page.fill('[id="n-sup.q"]', '3');
+    await page.locator('[id="n-sup.q"]').blur();
+    await page.tap('#next');
+    const { x, y } = await page.locator('#less-1').boundingBox();
+    await page.mouse.move(x + 20, y + 20);
+    await page.mouse.down();
+    await page.waitForTimeout(1200);
+    await page.mouse.up();
+    await page.waitForSelector('.lowmark.on');
+    const { q, low } = await supply(page, 'Hinge');
+    assert.deepEqual([q, low], [0, 2]);
+    await page.tap('#more-1');
+    assert.equal((await supply(page, 'Hinge')).low, 0);
+  }));
+
+test('supplies come back from a backup, nothing malformed gets through, and samples go together', () =>
+  phone(
+    async (page) => {
+      assert.equal((await stored(page)).supplies.length, 8);
+      await page.tap('#opts');
+      assert.match(await page.locator('#o-nosamples').innerText(), /8 supplies/);
+      await page.tap('#o-nosamples');
+      assert.equal((await stored(page)).supplies.length, 0);
+      await page.reload();
+      await page.waitForSelector('#kind');
+      assert.equal((await stored(page)).supplies.length, 0, 'removed ones stay away');
+      await openFiles(page);
+      const good = { k: 'bucket', name: '<img src=x onerror=alert(1)>', ml: 750, q: 2, o: 1, loc: 'Workshop', low: 1 };
+      await give(page, backup({ supplies: [good, null, { k: 'x', name: 'a' }, { k: 'bucket', name: 'no size', q: 1 }, { k: 'box', name: 'Screws', q: 1e9, o: 'x', loc: 'nowhere', pic: 'p9', low: 7 }] })); // prettier-ignore
+      await page.waitForSelector('#b-doload-');
+      assert.match(await page.locator('#view').innerText(), /Supplies now: 0, in the backup: 2/);
+      await page.tap('#b-doload-');
+      await page.waitForSelector('#kind');
+      const [a, b] = (await stored(page)).supplies;
+      assert.deepEqual([a.q, a.o, a.ml, a.loc, a.low], [2, 1, 750, 'Workshop', 1]);
+      assert.deepEqual([b.q, b.o, b.loc, b.pic, b.low], [999, 0, '', '', 0]);
+      await lookAt(page, 'paint');
+      await page.tap('#b-start-supplies');
+      assert.match(await page.locator('.supply').innerText(), /<img src=x/);
+    },
+    { samples: 1 },
+  ));

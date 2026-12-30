@@ -19,5 +19,6 @@ const unique = (a) => [...new Set(a)],
 const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"
 const MOST = 200, // of one piece, in stock or in a search
   MOST_TEXT = `${MOST} pieces is the most`;
+const MOST_SUPPLY = 999; // of one kind of hardware or paint
 const piecesText = (n) => (n === 1 ? '1 piece' : n + ' pieces');
 const reducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;

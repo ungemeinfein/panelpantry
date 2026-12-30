@@ -10,9 +10,10 @@ const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irr
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
   home() {
-    const tot = countPieces(state.stock);
+    const tot = countPieces(state.stock),
+      tab = tabNow();
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big">${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big${tab === 'wood' ? '' : ' two'}"><button id="kind" data-a="kinds" aria-label="${TABS[tab].name}, change">${TABS[tab].name}${icon('swap')}</button>${tab === 'wood' ? `${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}` : supplyButtons(tab)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
   },
   // find a piece
@@ -324,13 +325,14 @@ ${
   load() {
     const d = pendingBackup;
     return {
-      h: `<h1>Replace your stock?</h1><p>Now: ${piecesText(countPieces(state.stock))}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${piecesText(countPieces(d.stock))}.</p>${state.projects.length || d.projects.length ? `<p>Projects now: ${state.projects.length}, in the backup: ${d.projects.length}.</p>` : ''}${state.receipts.length || d.receipts.length ? `<p>Receipts now: ${state.receipts.length}, in the backup: ${d.receipts.length}.</p>` : ''}<p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
+      h: `<h1>Replace your stock?</h1><p>Now: ${piecesText(countPieces(state.stock))}. Backup${d.at ? ' from ' + esc(d.at) : ''}: ${piecesText(countPieces(d.stock))}.</p>${state.projects.length || d.projects.length ? `<p>Projects now: ${state.projects.length}, in the backup: ${d.projects.length}.</p>` : ''}${state.supplies.length || d.supplies.length ? `<p>Supplies now: ${state.supplies.length}, in the backup: ${d.supplies.length}.</p>` : ''}${state.receipts.length || d.receipts.length ? `<p>Receipts now: ${state.receipts.length}, in the backup: ${d.receipts.length}.</p>` : ''}<p>What is on this phone now will be gone.</p><div class="big">${actionButton('doload', '', 'Yes, load the backup')}</div>`,
     };
   },
   moveto() {
-    const n = countPieces(state.stock.filter((p) => p.loc === state.from));
+    const n = countPieces(state.stock.filter((p) => p.loc === state.from)),
+      supplies = state.supplies.some((s) => s.loc === state.from);
     return {
-      h: `${answerPills('Removing ' + state.from)}<h1>Where ${n === 1 ? 'does its piece' : `do its ${n} pieces`} go?</h1><div class="col1">${state.locs
+      h: `${answerPills('Removing ' + state.from)}<h1>Where ${supplies ? `do its ${n ? 'pieces and supplies' : 'supplies'}` : n === 1 ? 'does its piece' : `do its ${n} pieces`} go?</h1><div class="col1">${state.locs
         .filter((l) => l !== state.from)
         .map((l) => placeButton('moveto', l))
         .join('')}</div>`,
@@ -401,6 +403,12 @@ const menuButton = () => {
   const due = backupIsDue();
   return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', backup needed' : ''}</span>${icon('menu')}</button>`;
 };
+// hardware and paint have nothing to match, so no Find
+const supplyButtons = (tab) => {
+  const n = suppliesIn(tab).length,
+    name = tab === 'paint' ? 'paint' : 'hardware';
+  return `${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}`;
+};
 const addButton = `<button id="addhere" data-a="addhere"><span class="vh">Add a piece</span>${icon('add')}</button>`;
 function headerHtml(stay) {
   if (state.v === 'home') return menuButton();
@@ -412,28 +420,38 @@ function headerHtml(stay) {
       ? state.part.id
         ? 'Edit part'
         : 'Add parts'
-      : PROJECT_SCREENS.includes(state.v) ||
+      : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
           (state.flow === 'projects' && ['piece', 'used', 'howmany', 'whichproject'].includes(state.v))
         ? 'My projects'
-        : RECEIPT_SCREENS.includes(state.v)
-          ? 'Receipts'
-          : a
-            ? f.left
-              ? 'Add an offcut'
-              : f.id
-                ? 'Edit a piece'
-                : 'Add a piece'
-            : state.v === 'label'
-              ? state.label.left
-                ? 'Add an offcut'
-                : 'Add a piece'
-              : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
-                ? 'Panel Pantry'
-                : state.flow === 'add'
-                  ? 'Add a piece'
-                  : find
-                    ? 'Find a piece'
-                    : 'My stock';
+        : state.flow === 'supplies' && state.v === 'supplies'
+          ? state.tab === 'paint'
+            ? 'My paint'
+            : 'My hardware'
+          : state.v === 'u_form'
+            ? inPaint(state.sup)
+              ? 'Paint'
+              : 'Hardware'
+            : ['u_got', 'shop'].includes(state.v)
+              ? 'Shopping list'
+              : RECEIPT_SCREENS.includes(state.v)
+                ? 'Receipts'
+                : a
+                  ? f.left
+                    ? 'Add an offcut'
+                    : f.id
+                      ? 'Edit a piece'
+                      : 'Add a piece'
+                  : state.v === 'label'
+                    ? state.label.left
+                      ? 'Add an offcut'
+                      : 'Add a piece'
+                    : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
+                      ? 'Panel Pantry'
+                      : state.flow === 'add'
+                        ? 'Add a piece'
+                        : find
+                          ? 'Find a piece'
+                          : 'My stock';
   const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
@@ -453,6 +471,8 @@ const screenIsStale = () =>
   (state.v === 'p_name' && !state.np) ||
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
+  (state.v === 'u_form' && !state.sup) ||
+  (state.v === 'u_got' && !supplyById(state.bought?.id)) ||
   (state.v === 'receipt' && !receiptById(state.receipt)) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||

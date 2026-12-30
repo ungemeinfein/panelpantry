@@ -26,9 +26,11 @@ const shrinkImage = (file, side) =>
   });
 const shrinkPhoto = async (file) =>
   (await shrinkImage(file, photoDb ? 1280 : 640)).toDataURL('image/jpeg', photoDb ? 0.7 : 0.6);
-// the one picture of a project; from the photo library too, as it may well be a drawing
+// the one picture of a project or of a supply; from the photo library too, as it may well be a drawing
 async function addProjectPicture(file) {
-  const np = state.np;
+  const at = state.v,
+    form = () => (at === 'u_form' ? state.sup : state.np),
+    np = form();
   if (!file || !np) return;
   let id,
     err = '';
@@ -44,7 +46,7 @@ async function addProjectPicture(file) {
   } catch {
     err = 'That photo could not be read.';
   }
-  if (state.np !== np || state.v !== 'p_name') return; // left the screen meanwhile
+  if (form() !== np || state.v !== at) return; // left the screen meanwhile
   if (id) np.pic = id;
   state.err = err;
   render();

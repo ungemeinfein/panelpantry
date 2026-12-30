@@ -61,10 +61,10 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('change', (e) => {
   if (['cut', 'm2', 'no'].includes(e.target.dataset.re)) return actions.setBuying(e.target);
   if (e.target.dataset.re) return actions.rename(e.target.dataset.re, e.target.dataset.v, e.target.value);
-  if (/\.q$/.test(e.target.dataset.in)) {
+  if (e.target.closest('.count')) {
     const [o, k] = fieldAt(e.target.dataset.in);
     if (o) {
-      e.target.value = o[k] = pieceCount(o[k], mostOf(e.target.dataset.in));
+      e.target.value = o[k] = pieceCount(o[k], mostOf(e.target.dataset.in), leastOf(e.target.dataset.in));
       sayLimits(e.target);
       save();
     }

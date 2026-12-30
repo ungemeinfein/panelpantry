@@ -14,6 +14,7 @@ const UNDO_SCREENS = [
   'p_stock',
   'shop',
   'receipts',
+  'supplies',
 ];
 function render() {
   if (shownScreen !== state.v) {
