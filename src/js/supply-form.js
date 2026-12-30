@@ -1,7 +1,7 @@
 // Adding hardware or paint, one question after the other as for a piece of wood, with "Check and save" at the end. Editing starts there:
 // each line leads to its question and back (state.sup.fix). What is asked depends on what it is, see stepsOf().
 //
-//   state.sup   what is being added or edited, see supplies.js; fix = { v, hist } where one answer is being changed from, old = all of it before that
+//   state.sup   what is being added or edited, see supplies.js; was = as it was when editing started, fix = { v, hist } where one answer is being changed from, old = all of it before that
 
 const stepsOf = (s) =>
   ({
@@ -166,6 +166,7 @@ Object.assign(actions, {
       unit = ml && ml < 1000 ? 'ml' : 'l';
     state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, loc, no, pics: [...pics], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
+    state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
   },
   // a line of "Check and save", or one of the answers on top of a question

@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.49.1',
+    '30 Dec 2026, 12:52',
+    [
+      'Adding hardware and paint: Cancel offers to carry on, as with a piece of wood. The same after coming back to the app later.',
+      'My hardware and My paint: filters are cleared when you go back to the home screen, as in My stock. The sorting stays.',
+    ],
+  ],
+  [
     '0.49',
     '30 Dec 2026, 12:50',
     [

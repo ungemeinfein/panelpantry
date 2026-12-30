@@ -2570,8 +2570,12 @@ test('hardware and paint are filtered and sorted like the stock, each list on it
     await page.tap('#k-box');
     await page.tap('#next');
     assert.equal(await page.locator('.supply').count(), 1);
+    // filters never outlive a visit, the sorting does
+    await page.tap('#back');
+    await page.tap('#b-start-supplies');
+    assert.equal(await page.locator('.supply').count(), 2);
     // removed from its page, with a way back
-    await page.tap('.supply');
+    await page.locator('.supply').first().tap();
     await page.tap('#pieceopts');
     await page.tap('#u-dropsupply');
     assert.equal((await stored(page)).supplies.length, 4);
@@ -2597,6 +2601,16 @@ test('screws have a length and a thickness, typed on their own or as part of the
     // Cancel leads back to the list and adds nothing
     await page.tap('#home');
     assert.equal(await page.locator('.supply').count(), 3);
+    // with a way to carry on, as with a piece of wood
+    await page.tap('#undoit');
+    assert.match(await page.locator('#where').innerText(), /Step 3 of 5/);
+    assert.equal(await page.locator('[id="n-sup.len"]').inputValue(), '4');
+    await reopen(page, 6);
+    await page.waitForSelector('#b-start-stock');
+    assert.match(await page.locator('#undo').innerText(), /Screws not saved/);
+    await page.tap('#undoit');
+    await page.tap('#home');
+    await page.locator('#undoit').waitFor({ state: 'visible' });
     await screws('', '50', '4');
     assert.match(await page.locator('#phone').innerText(), /already on the list/);
   }));

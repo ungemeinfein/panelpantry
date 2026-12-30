@@ -21,17 +21,28 @@ const unsavedPiece = () => {
     ? { form: f, used: state.used, job: state.job, hist: state.hist, v: state.v, flow: state.flow }
     : null;
 };
+// the same for hardware or paint
+const unsavedSupply = () => {
+  const { sup, hist, v, flow, tab } = state;
+  if (!SUPPLY_STEPS.includes(v) || !sup?.name.trim()) return null;
+  const { was, ...now } = sup;
+  return was && was === JSON.stringify(now) ? null : { sup, hist, v, flow, tab };
+};
+const draftText = ({ form, sup }) =>
+  sup
+    ? `${sup.id ? 'Changes to ' : ''}${sup.name.trim()} not saved.`
+    : `${form.id ? 'Changes to' : form.left ? 'Offcut of' : 'New piece of'} ${form.m} not saved.`;
 function startAtHome() {
-  const draft = unsavedPiece() || state.undo?.draft;
+  const draft = unsavedSupply() || unsavedPiece() || state.undo?.draft;
   // stays: waits on the home screen instead of fading after a few seconds
   state.undo = draft
     ? {
-        text: `${draft.form.id ? 'Changes to' : draft.form.left ? 'Offcut of' : 'New piece of'} ${draft.form.m} not saved.`,
+        text: draftText(draft),
         draft: { find: { ...state.find }, ...draft },
         stays: 1,
       }
     : null;
-  Object.assign(state, { tab: 'wood', v: 'home', hist: [], form: null, used: null, job: 0, err: '' });
+  Object.assign(state, { tab: 'wood', v: 'home', hist: [], form: null, sup: null, used: null, job: 0, err: '' });
 }
 // The photo on the home screen settles into place when the app is opened, not on every way back to it: the class goes with the
 // animation, also when that is cut short by leaving the screen.

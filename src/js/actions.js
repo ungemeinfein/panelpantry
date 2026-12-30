@@ -75,12 +75,17 @@ const roundSize = (o, k) => {
 const actions = {
   start(d) {
     if (!state.undo?.stays || d.v === 'add') state.undo = null;
-    const used = new Set([...state.stock, ...(state.undo ? [state.undo.draft.form] : [])].flatMap((p) => p.photos));
+    const used = new Set(
+      [...state.stock, ...(state.undo ? [state.undo.draft.form || { photos: state.undo.draft.sup.pics }] : [])].flatMap(
+        (p) => p.photos,
+      ),
+    );
     for (const pr of state.projects) used.add(pr.pic);
     for (const s of state.supplies) s.pics.forEach((k) => used.add(k));
     for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
     emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
+    for (const f of Object.values(state.uf || {})) Object.assign(f, blankSupplyFilter()); // the sorting stays, as in My stock
     state.job = 0;
     state.find.got = 0;
     state.hist = [];
@@ -101,7 +106,9 @@ const actions = {
   home() {
     if (SUPPLY_STEPS.includes(state.v)) {
       // Cancel, while adding hardware or paint
-      const list = state.hist.includes('supplies');
+      const list = state.hist.includes('supplies'),
+        draft = unsavedSupply();
+      if (draft) state.undo = { text: 'Not saved.', draft };
       state.sup = null;
       state.hist = list ? ['home'] : [];
       return go(list ? 'supplies' : 'home', 1);
