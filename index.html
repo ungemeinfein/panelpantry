@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GYW6x3hzc6gi3ADvpxdsRbBdJQequnaAip8JjDuN7hk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/85DaoCjz9hwvUiQ0xQekqrzrI8Fgr8osUZMqPP+8/w='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -7423,6 +7423,14 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.41.1',
+    '30 Dec 2026, 12:20',
+    [
+      '“Reserved” in the switch on the page of a piece always asks for which project. Before, it took the project that was picked last without saying so.',
+      'Afterwards the project’s name stands on the switch. When all of it is reserved, a tap on “Reserved” offers to move it to another project or to remove the reservation.',
+    ],
+  ],
+  [
     '0.41',
     '30 Dec 2026, 12:22',
     [
@@ -8115,24 +8123,26 @@ const summaryHtml = (p, planned) => {
   const cell = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
   return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', p.q)}</dl>${planned ? plannedHtml(p, 1) : ''}</section>`;
 };
-// Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" asks for
-// the project, unless one is picked already; with only some of it reserved it is lit too, and a tap reserves more. "Used" asks what it
+// Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" always
+// asks for the project, also when Find has one picked: nothing here says which one that is. The project then stands on the switch. With
+// only some of it reserved it is lit too, and a tap reserves more; with all of it, a tap shows what can be done with the reservation. "Used" asks what it
 // needs to know and takes the piece out of the stock. Undo brings everything back.
 const stateSwitch = (p) => {
   const { full, partly } = reservedCount(p),
     any = full + partly > 0,
     more = reservable(p, 0).can,
+    names = plannedFor(p.id).map(({ pr }) => esc(pr.name)),
     small = !any
-      ? workProject() && `for ${esc(workProject().name)}`
+      ? ''
       : full === p.q
-        ? ''
+        ? `for ${names.length > 1 ? `${names.length} projects` : names[0]}`
         : p.q === 1
           ? 'partly'
           : full && partly
             ? `${full} of ${p.q}, ${partly} partly`
             : `${full || partly} of ${p.q}${full ? '' : ' partly'}`,
     part = (id, a, t, on, note) =>
-      `<button id="${id}" data-a="${a}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
+      `<button id="${id}" data-a="${a}"${a === 'reserve' ? ' data-v="ask"' : ''} class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
   return `<div class="seg state" role="group" aria-label="Status">${part('free', 'free', 'Free', !any)}${part(more ? 'reserve' : 'held', more ? 'reserve' : 'toreserved', 'Reserved', any, small)}${part('use', 'use', 'Used', false)}</div>`;
 };
 // Everything about a piece that he rarely needs, in one card on its page: always the same rows, with a dash where nothing is entered
@@ -13617,8 +13627,10 @@ Object.assign(actions, {
     leaveOverlays();
     releaseLines(onPiece(state.id).map((x) => x.key));
   },
-  // nothing left to reserve: show for whom it is
+  // nothing left to reserve: what can be done with the reservation, or the list of them if there are several
   toreserved() {
+    const all = onPiece(state.id);
+    if (all.length === 1) return actions.cutmenu({ v: all[0].key });
     $('view').querySelector('.whose')?.closest('section').scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
   recut(d) {
@@ -14788,7 +14800,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-885fbbaf') {
+    if (all.length && all.at(-1) !== 'sheet-stock-ea572559') {
       due = true;
       swap();
     }

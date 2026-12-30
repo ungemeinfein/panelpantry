@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.41.1',
+    '30 Dec 2026, 12:20',
+    [
+      '“Reserved” in the switch on the page of a piece always asks for which project. Before, it took the project that was picked last without saying so.',
+      'Afterwards the project’s name stands on the switch. When all of it is reserved, a tap on “Reserved” offers to move it to another project or to remove the reservation.',
+    ],
+  ],
+  [
     '0.41',
     '30 Dec 2026, 12:22',
     [

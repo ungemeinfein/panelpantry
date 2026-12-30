@@ -100,24 +100,26 @@ const summaryHtml = (p, planned) => {
   const cell = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
   return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', p.q)}</dl>${planned ? plannedHtml(p, 1) : ''}</section>`;
 };
-// Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" asks for
-// the project, unless one is picked already; with only some of it reserved it is lit too, and a tap reserves more. "Used" asks what it
+// Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" always
+// asks for the project, also when Find has one picked: nothing here says which one that is. The project then stands on the switch. With
+// only some of it reserved it is lit too, and a tap reserves more; with all of it, a tap shows what can be done with the reservation. "Used" asks what it
 // needs to know and takes the piece out of the stock. Undo brings everything back.
 const stateSwitch = (p) => {
   const { full, partly } = reservedCount(p),
     any = full + partly > 0,
     more = reservable(p, 0).can,
+    names = plannedFor(p.id).map(({ pr }) => esc(pr.name)),
     small = !any
-      ? workProject() && `for ${esc(workProject().name)}`
+      ? ''
       : full === p.q
-        ? ''
+        ? `for ${names.length > 1 ? `${names.length} projects` : names[0]}`
         : p.q === 1
           ? 'partly'
           : full && partly
             ? `${full} of ${p.q}, ${partly} partly`
             : `${full || partly} of ${p.q}${full ? '' : ' partly'}`,
     part = (id, a, t, on, note) =>
-      `<button id="${id}" data-a="${a}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
+      `<button id="${id}" data-a="${a}"${a === 'reserve' ? ' data-v="ask"' : ''} class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
   return `<div class="seg state" role="group" aria-label="Status">${part('free', 'free', 'Free', !any)}${part(more ? 'reserve' : 'held', more ? 'reserve' : 'toreserved', 'Reserved', any, small)}${part('use', 'use', 'Used', false)}</div>`;
 };
 // Everything about a piece that he rarely needs, in one card on its page: always the same rows, with a dash where nothing is entered

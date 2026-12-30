@@ -338,8 +338,10 @@ Object.assign(actions, {
     leaveOverlays();
     releaseLines(onPiece(state.id).map((x) => x.key));
   },
-  // nothing left to reserve: show for whom it is
+  // nothing left to reserve: what can be done with the reservation, or the list of them if there are several
   toreserved() {
+    const all = onPiece(state.id);
+    if (all.length === 1) return actions.cutmenu({ v: all[0].key });
     $('view').querySelector('.whose')?.closest('section').scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
   recut(d) {

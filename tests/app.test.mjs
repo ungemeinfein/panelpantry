@@ -1447,12 +1447,19 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     await page.locator('[data-a=forproject]', { hasText: 'Desk' }).tap();
     assert.equal((await stored(page)).v, 'piece');
     assert.deepEqual(await plans(), { Bed: 0, Desk: 1 });
-    // the next search, and My stock too, go on with it
+    // the next search goes on with it, and so does the menu in My stock, which says its name
+    const picked = async () => {
+      await page.tap('#pieceopts');
+      const name = await page.locator('#c-quickreserve').innerText();
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
+      return name;
+    };
     await page.tap('#back');
     await page.tap('#home');
     await page.tap('#b-start-stock');
     await page.locator('.rows [data-a=open]').first().tap();
-    assert.match(await reserve(), /for\s+Desk/);
+    assert.match(await picked(), /Desk/);
     // another one, picked right there, is on the button from then on
     const left = () => page.locator('#reserve').count();
     await page.tap('#pieceopts');
@@ -1463,7 +1470,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     assert.deepEqual(await plans(), { Bed: 1, Desk: 1 });
     await page.tap('#undoit');
     assert.ok(await left());
-    assert.match(await reserve(), /for\s+Bed/);
+    assert.match(await picked(), /Bed/);
     // a search from a project's page is for that project, and Back leads there again
     await page.tap('#back');
     await page.tap('#back');
@@ -1475,10 +1482,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     assert.equal(await title(page), 'Bed BE');
     await page.tap('#b-findfor-');
     await search();
-    await page.tap('#pieceopts'); // some of this one is reserved already, so the switch says how much instead of for whom
-    assert.match(await page.locator('#c-quickreserve').innerText(), /Bed/);
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
+    assert.match(await picked(), /Bed/);
     // a project that is done is not reserved for by mistake
     await page.tap('#back');
     await page.tap('#home');
@@ -1489,7 +1493,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     await page.tap('#back');
     await page.tap('#b-start-stock');
     await page.locator('.rows [data-a=open]').first().tap();
-    assert.equal(await reserve(), 'Reserved', 'no project is picked yet');
+    assert.doesNotMatch(await picked(), /Bed|Desk/, 'no project is picked any more');
   }));
 
 test('the options on a piece: a menu on every card, or swiping, in My stock and in Find', () =>
@@ -2097,13 +2101,15 @@ test('the switch on the page of a piece: free, reserved, used', () =>
     assert.equal(await lit(), 'Free');
     await page.tap('#free'); // it is already
     assert.equal(await page.locator('#sheet[open], #undoit').count(), 0);
-    // no project is picked yet, so it asks; the second time it doesn't
+    // it asks for the project every time
     await page.tap('#reserve');
     await page.tap('#next');
     await page.locator('[data-a=forproject]', { hasText: 'Bed' }).tap();
     assert.match(await lit(), /Reserved\s+1 of/);
     await page.tap('#reserve');
     if (await page.locator('#b-takeall-').count()) await page.tap('#next');
+    assert.equal(await title(page), 'Reserve for which project?');
+    await page.locator('[data-a=forproject]', { hasText: 'Bed' }).tap();
     assert.equal(await plan(), 2);
     // several: it asks before all of them are gone, and Undo brings them back
     await page.tap('#free');
@@ -2116,6 +2122,16 @@ test('the switch on the page of a piece: free, reserved, used', () =>
     assert.match(await title(page), /How many did you use/);
     await page.tap('#back');
     assert.deepEqual((await stored(page)).stock, stock);
+    // a single piece: the project is on the switch, and a tap there leads to moving or removing it
+    await page.tap('#back');
+    await page.locator(`#p-${stock.find((p) => p.q === 1).id}`).click();
+    await page.tap('#reserve');
+    await page.locator('[data-a=forproject]', { hasText: 'Bed' }).tap();
+    assert.match(await lit(), /Reserved\s+for Bed/);
+    await page.tap('#held');
+    await page.waitForSelector('#x-moveline');
+    await page.tap('#x-dropline');
+    assert.equal(await lit(), 'Free');
   }));
 
 test('My stock marks what is reserved, and can hide it', () =>
