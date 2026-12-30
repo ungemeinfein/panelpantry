@@ -5,6 +5,11 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.47.1',
+    '30 Dec 2026, 12:46',
+    ['Home screen: the big buttons are the same size for sheet wood, hardware and paint. With hardware and paint the lowest place stays empty.'],
+  ],
+  [
     '0.47',
     '30 Dec 2026, 12:52',
     [

@@ -2646,7 +2646,7 @@ test('supplies come back from a backup, nothing malformed gets through, and samp
 test('swiping the big buttons turns the pills along and opens nothing, adding is always the last button', () =>
   phone(async (page, context) => {
     const touch = await context.newCDPSession(page),
-      { y } = await page.locator('#b-start-stock').boundingBox(),
+      { y, height } = await page.locator('#b-start-stock').boundingBox(),
       put = (type, x, at = y + 30) =>
         touch.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: at }] }),
       swipe = async (from, to, down = 0) => {
@@ -2660,6 +2660,8 @@ test('swiping the big buttons turns the pills along and opens nothing, adding is
     assert.match(await last(), /Add a piece/);
     assert.equal(await swipe(300, 150), 'Hardware');
     assert.match(await last(), /Add hardware/);
+    const supplies = await page.locator('#b-start-supplies').boundingBox();
+    assert.equal(Math.round(supplies.height), Math.round(height), 'the same size as for wood');
     const { x, width } = await page.locator('.page:not([inert])').boundingBox();
     assert.equal(Math.round(x + width / 2), (await page.evaluate(() => innerWidth)) / 2, 'they end in the middle');
     assert.equal(await page.locator('.page:visible').count(), 1);

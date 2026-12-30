@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F3R6u1JStGSC7xO4kMxWgXx7hHAIyUqnnoq9tcbs1gg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WIUWvVb7T0oim2U6aU7UqmYRHSOoxwZenJfih3PxQ3w='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3179,7 +3179,7 @@ input[type='date'] {
   grid-area: 1 / 1;
   display: grid;
   gap: 10px;
-  grid-auto-rows: minmax(80px, 1fr);
+  grid-template-rows: repeat(3, minmax(80px, 1fr)); /* with two buttons the last place stays empty, so all are alike */
   will-change: transform;
 }
 /* a swipe is no tap */
@@ -7572,6 +7572,11 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.47.1',
+    '30 Dec 2026, 12:46',
+    ['Home screen: the big buttons are the same size for sheet wood, hardware and paint. With hardware and paint the lowest place stays empty.'],
+  ],
   [
     '0.47',
     '30 Dec 2026, 12:52',
@@ -15587,7 +15592,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-c5130351') {
+    if (all.length && all.at(-1) !== 'sheet-stock-7ed02af2') {
       due = true;
       swap();
     }

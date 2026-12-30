@@ -3162,7 +3162,7 @@ input[type='date'] {
   grid-area: 1 / 1;
   display: grid;
   gap: 10px;
-  grid-auto-rows: minmax(80px, 1fr);
+  grid-template-rows: repeat(3, minmax(80px, 1fr)); /* with two buttons the last place stays empty, so all are alike */
   will-change: transform;
 }
 /* a swipe is no tap */
