@@ -114,6 +114,7 @@ const actions = {
       return render();
     }
     if (state.v === 'label') return actions.written();
+    if (state.v === 'used') return actions.finish();
     const f = state.form;
     for (const o of [f, state.find])
       if (
@@ -137,8 +138,6 @@ const actions = {
     state.err = '';
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
-    if (['howmany', 'whichproject', 'whatused'].includes(was) && state.v === 'stock' && state.take?.top)
-      $('view').scrollTop = state.take.top;
     // back from the page of a piece: the list is where he left it
     if (was === 'piece' && state.v === openedFrom?.v) $('view').scrollTop = openedFrom.top;
     if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
@@ -297,7 +296,7 @@ const actions = {
   shutsheet() {
     const d = $('sheet');
     if (!d.open || d.style.transform) return;
-    if (reducedMotion()) return d.close();
+    if (reducedMotion() || d.dataset.kind) return d.close();
     d.className = 'out';
     d.style.transform = 'translateY(100%)';
     setTimeout(() => d.close(), 180);
@@ -624,16 +623,15 @@ const actions = {
     state.form = { ...pieceById(state.id), photos: [...pieceById(state.id).photos] };
     go('a_done');
   },
-  // several alike: first ask how many are gone
+  // see ask.js. Some of it may be reserved cut by cut: then the first question is whether it is one of those
   use(d) {
-    if (d?.v !== 'other') state.take = { q: 1, then: 'use' };
-    // some of it is reserved cut by cut: maybe it is one of those
     const cuts = d?.v === 'other' ? [] : onPiece(state.id).filter((x) => x.c);
-    if (cuts.length) {
-      state.picked = cuts.length === 1 && !state.cut ? [cuts[0].key] : [];
-      return go('whatused');
-    }
-    pieceById(state.id).q > 1 ? go('howmany') : askProject(1);
+    state.picked = cuts.length === 1 && !state.cut ? [cuts[0].key] : [];
+    openAsk({
+      then: 'use',
+      ...(cuts.length && { step: 'cuts' }),
+      ...(state.v === 'stock' && { top: $('view').scrollTop }),
+    });
   },
   takeall() {
     askProject(mostOf('take.q'));
@@ -641,7 +639,17 @@ const actions = {
   // pr = the project it was used for, if any
   take(n, pr) {
     const p = pieceById(state.id),
-      top = state.take?.top;
+      top = state.take?.top,
+      // where it goes on: the page of the piece or the results, also by way of a new project. Jobs, projects and My stock have their own ways
+      at = state.hist.lastIndexOf('piece'),
+      job = state.cut && state.find.q > 1,
+      back =
+        top !== undefined || job || (pr && state.flow === 'projects' && pr.id === state.pr)
+          ? null
+          : ['piece', 'results'].includes(state.v)
+            ? whence()
+            : at >= 0 && { ...whence(), v: 'piece', hist: state.hist.slice(0, at), top: 0 };
+    if (pr && !pr.loose) state.work = pr.id; // the one picked last is ticked the next time
     state.take = null;
     state.used = state.form = null;
     rememberUndo(`Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.`);
@@ -656,13 +664,14 @@ const actions = {
       ...(top !== undefined && { list: 1, top }),
       ...(pr && state.flow === 'projects' && pr.id === state.pr && { pr: pr.id }), // it started on the project's page
     };
-    if (state.cut && state.find.q > 1) {
+    if (job) {
       state.job = 1;
       if (!state.find.got) state.find.lock = { m: p.m, t: p.t };
       state.find.got = Math.min(state.find.q, state.find.got + state.cut * n); // the last sheet may give more than needed
     }
     if (p.q > n) p.q -= n;
     else state.stock.splice(state.stock.indexOf(p), 1);
+    if (back) state.used.back = { ...back, gone: !pieceById(p.id) };
     state.hist = state.job ? ['home'] : [];
     go('used', 1);
   },

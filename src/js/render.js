@@ -79,15 +79,17 @@ function render() {
   if (again && act && $(act)) $(act).focus({ preventScroll: true });
   if (again) keepInView(room);
   const fresh = shownScreen !== state.v;
+  const was = shownScreen;
   shownScreen = state.v;
   syncTape();
   if (fresh) glideTape();
-  paintDrawings(fresh);
+  paintDrawings(fresh && !(['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was))); // the same piece doesn't turn again
   refreshSupplyOptions();
   paintWheel();
   paintReceipts();
   if (!save()) warnNoRoom();
   syncHistory();
+  paintAsk();
   // a new screen starts at its heading, for screen readers and keyboards
   if (fresh && !first) {
     const h = v.querySelector('h1');

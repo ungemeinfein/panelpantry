@@ -81,7 +81,7 @@ document.addEventListener('visibilitychange', () => {
 // In the installed app, the phone's own back button goes one screen back instead of closing the app.
 let ignorePops = 0;
 function syncHistory() {
-  if (!HOSTED) return;
+  if (!HOSTED || sheet.open) return; // with the sheet open its own step is on top
   const cur = history.state?.d || 0,
     want = state.v === 'home' ? 0 : Math.max(1, state.hist.length);
   for (let i = cur + 1; i <= want; i++) history.pushState({ d: i }, '');

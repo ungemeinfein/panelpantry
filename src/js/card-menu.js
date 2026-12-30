@@ -72,7 +72,6 @@ Object.assign(actions, {
     state.id = +d.v;
     state.cut = found ? +d.n || 0 : 0;
     actions.use();
-    if (!found && state.take) state.take.top = top;
     save();
   },
   quickreserve(d) {

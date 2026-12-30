@@ -214,7 +214,7 @@ function paintBox(cv) {
           l: toNumber(state.form.l) || 10,
           w: toNumber(state.form.w) || 500,
         }
-      : pieceById(+cv.dataset.p);
+      : pieceById(+cv.dataset.p) || (state.used?.id === +cv.dataset.p && state.used); // just used: it is not in the stock any more
   if (!p || !cv.clientWidth) return;
   const w = cv.clientWidth,
     h = cv.clientHeight,

@@ -5,15 +5,11 @@ const blankPart = (from) => ({ id: 0, name: '', m: from?.m || '', t: from?.t || 
 const reopen = (pr) => {
   if (pr?.done) Object.assign(pr, { done: 0, on: 1 });
 };
-// how many is settled, now which project; without any project there is nothing to ask when a piece was used
+// from a project's own list of the stock: how many is settled, and the project is known
 const askProject = (n) => {
-  const { then, pr } = state.take;
   state.take.q = n;
   state.part = null;
-  if (pr) return actions.forproject({ v: pr });
-  if ((then === 'reserve' ? state.projects.filter((x) => !x.loose) : activeProjects()).length)
-    return go('whichproject');
-  then === 'reserve' ? actions.newproject({ v: 'keep' }) : actions.take(n);
+  actions.forproject({ v: state.take.pr });
 };
 // anything that Undo doesn't know about ends it, or it would bring back an older list
 const dropUndo = () => {
@@ -293,14 +289,15 @@ Object.assign(actions, {
       size = neededSize(),
       cuts = state.cut && size[1] ? { size, n: state.cut } : null,
       enough = cuts && (state.find.q || 1) - (state.find.got || 0) <= cuts.n;
-    state.take = {
-      q: 1,
-      then: 'reserve',
-      pr: d.v === 'ask' ? 0 : workProject()?.id,
-      cuts,
-      ...(['stock', 'results'].includes(state.v) && { top: $('view').scrollTop }),
-    };
-    n > 1 && !enough ? go('howmany') : askProject(1);
+    const pr = d.v !== 'ask' && workProject(),
+      count = n > 1 && !enough,
+      top = ['stock', 'results'].includes(state.v) ? { top: $('view').scrollTop } : {};
+    // named on the button, and only one: no question. Otherwise see ask.js
+    if (pr && !count) {
+      state.take = { q: 1, then: 'reserve', pr: pr.id, cuts, ...top };
+      return actions.forproject({ v: pr.id });
+    }
+    openAsk({ then: 'reserve', cuts, enough, ...top });
   },
   // the project was picked, 0 = none
   forproject(d) {

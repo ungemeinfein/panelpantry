@@ -89,15 +89,14 @@ const pickedText = (lines) =>
 // Where to go on after using or releasing something. A piece that is gone has no page any more, so it is the screen before that.
 const whence = () => {
   const { v, id, only, flow } = state,
-    hist = [...state.hist],
-    from = v === 'whatused' ? hist.pop() : v;
+    hist = [...state.hist];
   return {
-    v: from || 'home',
+    v,
     hist,
     id,
     only,
     flow,
-    top: v === 'whatused' ? state.take?.top || 0 : $('view').scrollTop,
+    top: $('view').scrollTop,
   };
 };
 const returnTo = ({ v, hist, id, only, flow, top, gone }) => {
@@ -106,7 +105,7 @@ const returnTo = ({ v, hist, id, only, flow, top, gone }) => {
   if (v === 'reserved' && !reservedLines((x) => !only || x.pr.id === only).length)
     v = only ? state.hist.pop() : 'stock';
   go(v || 'home', 1);
-  $('view').scrollTop = top;
+  $('view').scrollTop = gone && v === openedFrom?.v ? openedFrom.top : top;
 };
 // The options may have been opened from the full screen drawing: that closes too, or the message with Undo would be behind it
 const leaveOverlays = () => {
@@ -226,17 +225,6 @@ Object.assign(screens, {
         : '',
     };
   },
-  // "I used it" on a piece with reserved cuts: those, or something else
-  whatused() {
-    const p = pieceById(state.id),
-      all = onPiece(p.id).filter((x) => x.c),
-      lines = all.filter((x) => state.picked.includes(x.key)),
-      size = neededSize();
-    return {
-      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>Which did you cut?</h1>${listHtml(all.map((x) => lineRow(x, 'ask')))}`,
-      b: `${actionButton('useother', '', state.cut && size[1] ? `Something else, ${size.join(' × ')} mm` : p.q > 1 ? 'I used a whole one' : 'I used the whole piece', 'link')}<button class="main" id="next" data-a="usepicked"${lines.length ? '' : ' disabled'}>${pickedText(lines)}</button>`,
-    };
-  },
   // another size for one cut
   recut() {
     const x = linesOf([state.recut.key])[0],
@@ -313,12 +301,15 @@ Object.assign(actions, {
     render();
   },
   usepicked() {
+    if (asking()) askDone();
     useLines(state.picked);
   },
   droppicked() {
     releaseLines(state.picked);
   },
+  // not one of the reserved cuts: how many whole ones, and for which project
   useother() {
+    askDone();
     actions.use({ v: 'other' });
   },
   // what can be done with one cut
@@ -399,9 +390,10 @@ Object.assign(actions, {
     leaveOverlays();
     const [x] = linesOf([d.v]);
     state.id = x.p.id;
-    state.take = { q: 1, then: 'move', key: d.v };
     state.part = null;
-    state.projects.some((pr) => !pr.loose && pr !== x.pr) ? go('whichproject') : actions.newproject({ v: 'keep' });
+    if (state.projects.some((pr) => !pr.loose && pr !== x.pr)) return openAsk({ then: 'move', key: d.v });
+    state.take = { q: 1, then: 'move', key: d.v };
+    actions.newproject({ v: 'keep' });
   },
   // from forproject(): the project was picked
   moveto2(pr) {
@@ -426,8 +418,7 @@ Object.assign(actions, {
       reservePiece(pr, x.p, 1);
     }
     state.take = null;
-    while (['whichproject', 'p_name'].includes(state.hist.at(-1))) state.hist.pop();
-    actions.back();
+    state.v === 'p_name' ? actions.back() : render();
   },
   // the calculated offcut of one sheet: straight to the check screen, where every value can still be changed
   suggested(d) {

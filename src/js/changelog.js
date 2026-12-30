@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.44',
+    '30 Dec 2026, 12:33',
+    [
+      'Changing the state of a piece no longer leads away from its page. “Reserved” and “Used” open a small dialog above the switch, which shows already what was tapped. Closing the dialog puts it back.',
+      'The dialog has everything in one place: how many, if there are several, and the project. The one picked last is ticked, so one tap is enough.',
+      '“No project” is the first entry in the list for “Used”, no longer the big button. If that was the last answer, it is ticked the next time.',
+      'After “Used” the piece stays on the screen, greyed out, with “Add an offcut” and “Done”. A tap on “Free” or “Reserved” takes it back, and so does Undo.',
+      'The three dots in the lists and the buttons after a search open the same dialog, right there in the list. So does “Move to another project”.',
+    ],
+  ],
+  [
     '0.43.1',
     '30 Dec 2026, 12:30',
     [

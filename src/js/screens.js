@@ -84,7 +84,7 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
     const p = pieceById(state.id),
       most = mostOf('take.q');
     return {
-      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>${state.take.then === 'reserve' ? 'How many to reserve?' : 'How many did you use?'}</h1>${countInput('take.q', state.take.q, 'typed')}`,
+      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>How many to reserve?</h1>${countInput('take.q', state.take.q, 'typed')}`,
       b:
         actionButton(
           'takeall',
@@ -105,12 +105,19 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
       nobar: 1,
     };
   },
+  // Just marked as used: still the page of the piece, with the switch at the bottom on "Used". Leaving it is the answer that nothing is left
   used() {
     const p = state.used,
-      k = (p.kept || []).map(([id, q]) => ({ ...pieceById(id), q })).filter((x) => x.l);
+      kept = (p.kept || []).map(([id, q]) => ({ ...pieceById(id), q })).filter((x) => x.l),
+      rest = (p.rest || []).filter(([l, w]) => !kept.some((x) => x.l === l && x.w === w)),
+      facts = [
+        kept.length &&
+          `Added: ${kept.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}`,
+        ...(p.waiting || []).map((x) => `Still reserved: ${escNoBreak(waitingText(x))}`),
+      ].filter(Boolean);
     return {
-      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}${(p.waiting || []).map((x) => `<p style="margin-top:8px">Still reserved: ${escNoBreak(waitingText(x))}</p>`).join('')}</div><div class="big">${(p.rest || []).map(([l, w], i) => (k.some((x) => x.l === l && x.w === w) ? '' : actionButton('suggested', i, `<span>Keep ${l} × ${w} mm<small>Calculated</small></span>`))).join('')}${actionButton('left', '', (p.rest || []).length && !k.length ? 'Another size' : k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
-      nobar: 1,
+      h: `${summaryHtml(p, 0, p.n)}${facts.length || rest.length ? `<section class="field offcuts"><h2>Offcuts</h2>${facts.map((t) => `<p>${t}</p>`).join('')}${rest.map((r) => actionButton('suggested', p.rest.indexOf(r), `<span>Keep ${r[0]} × ${r[1]} mm<small>Calculated</small></span>`)).join('')}</section>` : ''}<div class="stage gone">${drawingHtml({ ...p, q: p.n }, 0, 0, 1)}</div>`,
+      b: `<div class="after">${actionButton('left', '', kept.length || rest.length ? 'Add another offcut' : 'Add an offcut')}${actionButton('finish', '', 'Done')}</div>${stateSwitch(p, 1)}`,
     };
   },
   // add or edit a piece
@@ -449,9 +456,7 @@ function headerHtml(stay) {
         : 'Add parts'
       : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
           (state.flow === 'projects' &&
-            ['piece', 'used', 'howmany', 'whichproject', 'whatused', 'recut', 'reserved', 'rests', 'marks'].includes(
-              state.v,
-            ))
+            ['piece', 'used', 'howmany', 'recut', 'reserved', 'rests', 'marks'].includes(state.v))
         ? 'My projects'
         : state.v === 'supplies'
           ? state.tab === 'paint'
@@ -487,7 +492,7 @@ function headerHtml(stay) {
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
-  (['howmany', 'whichproject', 'whatused'].includes(state.v) && !(state.take && pieceById(state.id))) ||
+  (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
   (state.v === 'rests' && !state.rests) ||
   (state.v === 'marks' && !state.marks?.list.every(([id]) => pieceById(id))) ||

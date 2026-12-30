@@ -1,0 +1,117 @@
+// The small dialog for "Reserved" and "Used": how many, and for which project. It opens over whatever is open, the page of a piece or a
+// list, and never leads away from it. It stands above the bar at the bottom, so the switch with the three states stays in view and shows
+// already what was tapped; closing the dialog without an answer puts it back.
+//
+// All of it is in state.take: then = 'reserve', 'use' or 'move', q = how many, pick = the project that is ticked (0 = none),
+// cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
+
+const asking = () => (sheet.open && state.take?.ask ? state.take.then : '');
+const askProjects = () => activeProjects().filter((pr) => !pr.loose);
+
+// Only what isn't clear already is asked. Nothing at all to ask: it is done right away, and Undo is there.
+function openAsk(take) {
+  const p = pieceById(state.id),
+    { then } = take,
+    active = askProjects(),
+    any = active.length || (then !== 'use' && archivedProjects().length),
+    most = then === 'reserve' ? freeCount(p) : p.q;
+  state.part = null;
+  state.take = { q: 1, pick: 0, ...take, count: then !== 'move' && !take.enough && most > 1 };
+  const t = state.take;
+  if (!any && !t.count && !t.step) return then === 'use' ? actions.take(1) : actions.newproject({ v: 'keep' });
+  // ticked at the start: whose piece it is, or else the project picked last, or the only one there is
+  const own = then === 'use' && plannedFor(p.id).find(({ pr }) => !pr.done)?.pr,
+    last = then === 'use' && state.nopr ? null : active.find((pr) => pr.id === state.work);
+  if (then !== 'move') t.pick = (own || last || (then === 'reserve' && active.length === 1 && active[0]))?.id || 0;
+  t.ask = 1;
+  sheet.dataset.kind = 'ask';
+  openSheet(askTitle(), '');
+  const box = $('phone').getBoundingClientRect(),
+    bar = $('bar').offsetHeight;
+  sheet.style.setProperty('--clear', `${bar}px`);
+  Object.assign(sheet.style, {
+    left: `${box.left + 12}px`,
+    width: `${box.width - 24}px`,
+    bottom: `${Math.max(0, innerHeight - box.bottom) + bar + 10}px`,
+  });
+  render(); // the switch; it paints the dialog too
+}
+const askTitle = () => {
+  const { then, step } = state.take;
+  if (step === 'cuts') return 'Which did you cut?';
+  if (then === 'use' && !askProjects().length) return 'How many did you use?';
+  return { reserve: 'Reserve for which project?', use: 'Used for which project?', move: 'Move to which project?' }[
+    then
+  ];
+};
+function paintAsk() {
+  if (!asking()) return;
+  const { then, step, q, pick, count, key } = state.take,
+    p = pieceById(state.id),
+    list = sheet.querySelector('.choices')?.scrollTop || 0,
+    focused = sheet.contains(document.activeElement) && document.activeElement.id,
+    size = neededSize();
+  let main;
+  if (step === 'cuts') {
+    const all = onPiece(p.id).filter((x) => x.c),
+      lines = all.filter((x) => state.picked.includes(x.key));
+    main = `<div class="choices">${listHtml(all.map((x) => lineRow(x, 'ask')))}</div>${actionButton('useother', '', state.cut && size[1] ? `Something else, ${size.join(' × ')} mm` : p.q > 1 ? 'I used a whole one' : 'I used the whole piece', 'link')}<button class="main" id="askgo" data-a="usepicked"${lines.length ? '' : ' disabled'}>${pickedText(lines)}</button>`;
+  } else {
+    const from = then === 'move' && linesOf([key])[0]?.pr,
+      ticked = projectById(pick),
+      choice = (id, name, small) =>
+        `<button role="radio" aria-checked="${pick === id}" id="ask-${id}" data-a="askpick" data-v="${id}"><i class="radio"></i><span>${name}${small ? `<small>${small}</small>` : ''}</span></button>`,
+      active = askProjects(),
+      projects = unique([ticked, ...active].filter((pr) => pr && pr !== from && !pr.done)),
+      done = then === 'use' ? [] : archivedProjects().filter((pr) => pr !== from).slice(0, 5), // prettier-ignore
+      most = mostOf('take.q');
+    main = `${count ? `<div class="howmany"><span>How many<small>${then === 'reserve' && most < p.q ? `${most} of ${p.q} are free` : `of ${p.q}`}</small></span><button id="asklessq" data-a="askq" data-v="-1" aria-label="One fewer"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="askq" data-v="1" aria-label="One more"${q >= most ? ' disabled' : ''}>+</button></div>` : ''}<div class="choices" role="radiogroup" aria-label="Project">${then === 'use' && active.length ? choice(0, 'No project') : ''}${projects.map((pr) => choice(pr.id, projectHtml(pr))).join('')}${done.map((pr) => choice(pr.id, projectHtml(pr), 'Goes back to in progress')).join('')}<button id="asknew" data-a="asknew">${icon('add')}<span>New project</span></button></div><button class="main" id="askgo" data-a="askgo"${then !== 'use' && !ticked ? ' disabled' : ''}>${{ reserve: 'Reserve', use: 'Mark as used', move: 'Move' }[then]}</button>`;
+  }
+  sheet.setAttribute('aria-label', askTitle());
+  sheet.innerHTML = `<div><h2>${askTitle()}</h2>${main}<button class="vh" data-a="shutsheet">Close</button></div>`;
+  const choices = sheet.querySelector('.choices');
+  choices.scrollTop = list;
+  if (focused) $(focused)?.focus({ preventScroll: true });
+}
+// answered: the dialog goes, and state.take stays for what comes next
+const askDone = () => {
+  state.take.ask = 0;
+  leaveSheet();
+};
+sheet.addEventListener('close', () => {
+  if (sheet.open || !state.take?.ask) return;
+  state.take = null;
+  state.picked = [];
+  render();
+});
+
+Object.assign(actions, {
+  askpick(d) {
+    state.take.pick = +d.v;
+    paintAsk();
+  },
+  askq(d) {
+    state.take.q = Math.max(1, Math.min(mostOf('take.q'), state.take.q + +d.v));
+    paintAsk();
+  },
+  asknew() {
+    askDone();
+    actions.newproject({ v: 'keep' });
+  },
+  askgo() {
+    const { pick, then } = state.take;
+    if (then === 'use' && askProjects().length) state.nopr = pick ? 0 : 1;
+    askDone();
+    actions.forproject({ v: pick });
+  },
+  // the switch on a piece that was just marked as used: everything back, and then on to the other state
+  unuse(d) {
+    const { id } = state.used;
+    while (state.v === 'used' && state.undo) actions.undo();
+    if (state.v !== 'piece' || !pieceById(id)) return;
+    state.id = id;
+    if (d.v === 'free') actions.free();
+    else if (freeCount(pieceById(id))) actions.reserve({ v: 'ask' });
+  },
+  stay() {}, // it is on "Used" already
+});

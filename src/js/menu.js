@@ -10,12 +10,18 @@ function openSheet(name, html) {
   historyForOverlay();
 }
 // Something in it was picked: the step that opening it added to the phone's history is used up by the next screen, or taken back by syncHistory()
-function leaveSheet() {
+const leaveOverlayStep = () => {
   if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
+};
+function leaveSheet() {
+  leaveOverlayStep();
   sheet.close();
 }
 sheet.addEventListener('close', () => {
+  if (sheet.open) return; // another one was opened in its place
   sheet.innerHTML = sheet.className = sheet.style.cssText = '';
+  delete sheet.dataset.kind;
+  if (state.take?.ask) return leaveOverlayStep(); // see ask.js
   historyAfterOverlay();
 });
 sheet.addEventListener('click', (e) => {
@@ -27,7 +33,7 @@ sheet.addEventListener('click', (e) => {
     dy = 0,
     moved = 0;
   sheet.addEventListener('pointerdown', (e) => {
-    if (e.target === sheet) return;
+    if (e.target === sheet || sheet.dataset.kind) return;
     y0 = e.clientY;
     dy = 0;
   });

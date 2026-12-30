@@ -116,18 +116,20 @@ const timeAgo = (t) => {
 };
 // The top of a piece's page: what it takes to find the wood, always in the same places. The number and the size share the first line,
 // then two columns. planned = a last line when something is reserved, for where the switch at the bottom doesn't say it.
-const summaryHtml = (p, planned) => {
+// used = so many of them were just used
+const summaryHtml = (p, planned, used) => {
   const cell = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
-  return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', p.q)}</dl>${planned ? plannedHtml(p, 1) : ''}</section>`;
+  return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', used ? `${p.q - used} left` : p.q)}</dl>${planned ? plannedHtml(p, 1) : ''}</section>`;
 };
 // Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" always
 // asks for the project, also when Find has one picked: nothing here says which one that is. The project then stands on the switch. With
 // only some of it reserved it is lit too, and a tap reserves more; with all of it, a tap shows what can be done with the reservation. "Used" asks what it
 // needs to know and takes the piece out of the stock. Undo brings everything back.
-const stateSwitch = (p) => {
-  const { full, partly } = reservedCount(p),
+const stateSwitch = (p, used) => {
+  const { full, partly } = used ? { full: 0, partly: 0 } : reservedCount(p),
     any = full + partly > 0,
-    more = reservable(p, 0).can,
+    now = used ? 'use' : asking() || (any ? 'reserve' : 'free'), // while the dialog asks, what was tapped
+    more = !used && reservable(p, 0).can,
     names = plannedFor(p.id).map(({ pr }) => esc(pr.name)),
     small = !any
       ? ''
@@ -138,9 +140,9 @@ const stateSwitch = (p) => {
           : full && partly
             ? `${full} of ${p.q}, ${partly} partly`
             : `${full || partly} of ${p.q}${full ? '' : ' partly'}`,
-    part = (id, a, t, on, note) =>
-      `<button id="${id}" data-a="${a}"${a === 'reserve' ? ' data-v="ask"' : ''} class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
-  return `<div class="seg state" role="group" aria-label="Status">${part('free', 'free', 'Free', !any)}${part(more ? 'reserve' : 'held', more ? 'reserve' : 'toreserved', 'Reserved', any, small)}${part('use', 'use', 'Used', false)}</div>`;
+    part = (id, a, v, t, on, note) =>
+      `<button id="${id}" data-a="${a}"${v ? ` data-v="${v}"` : ''} class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
+  return `<div class="seg state" role="group" aria-label="Status">${part('free', used ? 'unuse' : 'free', used ? 'free' : '', 'Free', now === 'free')}${part(more || used ? 'reserve' : 'held', used ? 'unuse' : more ? 'reserve' : 'toreserved', used ? 'reserve' : more ? 'ask' : '', 'Reserved', ['reserve', 'move'].includes(now), small)}${part('use', used ? 'stay' : 'use', '', 'Used', now === 'use')}</div>`;
 };
 // Everything about a piece that he rarely needs, in one card on its page: always the same rows, with a dash where nothing is entered
 // (grain only for wood that has one, edited only once it was). The number, how many

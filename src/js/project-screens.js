@@ -270,15 +270,6 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
     };
   },
   // after "I used it" or "Reserve for a project"; the project that has the piece reserved comes first
-  whichproject() {
-    const p = pieceById(state.id),
-      { q, then } = state.take,
-      mine = plannedFor(p.id).map((x) => x.pr);
-    return {
-      h: `${answerPills(pieceName(p), sizeText(p), ...(q > 1 ? [piecesText(q)] : []))}<h1>${then === 'reserve' ? 'Reserve for which project?' : then === 'move' ? 'Move to which project?' : 'Used for which project?'}</h1>${projectChoice('forproject', [...(then === 'use' ? mine : []), ...(then === 'move' ? [] : [workProject()])], then === 'move' ? linesOf([state.take.key])[0]?.pr : null)}`,
-      b: then !== 'use' ? '' : '<button class="main" id="next" data-a="forproject" data-v="0">No project</button>',
-    };
-  },
   p_mat() {
     return {
       h: `<h1>Specify material</h1><div class="col2">${materialNames()

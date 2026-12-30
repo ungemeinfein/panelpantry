@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qyo4SSF44kdxU1TrRVqXSdJNQEVasG1PAb7oxjtniO8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-z9U/yOK5cYX1HR1ivuEqN4E8BY6M3jF6ZctMy19VLb4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2014,6 +2014,132 @@ button.stage {
   touch-action: none;
   animation: rise 0.22s ease-out;
 }
+/* the dialog above the bar, see ask.js: a card of its own, and the bar below it stays bright */
+#sheet[data-kind='ask'] {
+  max-height: calc(100% - var(--clear, 0px) - 84px);
+  border: 1px solid var(--rim);
+  border-radius: 16px;
+  animation-name: appear;
+}
+#sheet[data-kind='ask'][open] {
+  display: flex;
+}
+#sheet[data-kind='ask']::backdrop {
+  bottom: var(--clear, 0px);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+#sheet[data-kind='ask'] > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px var(--inset) var(--inset);
+}
+#sheet[data-kind='ask'] > div::before {
+  content: none;
+}
+#sheet[data-kind='ask'] h2 {
+  margin: 0;
+}
+#sheet[data-kind='ask'] .choices {
+  min-height: 64px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border: 1px solid var(--hair);
+  border-radius: 12px;
+}
+#sheet[data-kind='ask'] .choices > button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 19px;
+  text-align: left;
+}
+#sheet[data-kind='ask'] .choices > button + button {
+  border-top: 1px solid var(--hair);
+}
+.choices small,
+.howmany small {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+.radio {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+[aria-checked='true'] > .radio {
+  border: 8px solid var(--accent);
+}
+#sheet[data-kind='ask'] .choices .rows {
+  border: 0;
+  border-radius: 0;
+}
+#asknew .ic {
+  width: 26px;
+  margin: 0;
+}
+.howmany {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.howmany span {
+  flex: 1;
+  font-size: 19px;
+  font-weight: 600;
+}
+.howmany button {
+  width: 60px;
+  min-height: 56px;
+  padding: 0;
+  font-size: 26px;
+}
+.howmany output {
+  min-width: 44px;
+  font-size: 26px;
+  font-weight: 700;
+  text-align: center;
+}
+/* a piece that was just marked as used */
+.gone {
+  opacity: 0.4;
+}
+#view .summary + .offcuts {
+  display: grid;
+  gap: 10px;
+  margin-top: 0;
+}
+.offcuts small {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+.after {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
 #sheet.out {
   transition: transform 0.18s ease-in;
 }
@@ -2047,15 +2173,15 @@ button.stage {
   margin: 0;
   padding: 0;
 }
-#sheet li + li {
+#sheet:not([data-kind]) li + li {
   border-top: 1px solid var(--rim);
   margin-inline: 24px;
 }
-#sheet li + li button {
+#sheet:not([data-kind]) li + li button {
   margin-inline: -24px;
   width: calc(100% + 48px);
 }
-#sheet li button {
+#sheet:not([data-kind]) li button {
   display: flex;
   align-items: center;
   gap: 20px;
@@ -2072,7 +2198,7 @@ button.stage {
   font-weight: 550;
   text-align: left;
 }
-#sheet li button:active {
+#sheet:not([data-kind]) li button:active {
   background: var(--fill);
   transform: none;
 }
@@ -2102,22 +2228,22 @@ button.stage {
   background: #ff5348; /* brighter, on the dark photo */
 }
 /* the entry keeps its plain background, because the lines between entries are narrower than that */
-#sheet li .due {
+#sheet:not([data-kind]) li .due {
   position: relative;
 }
-#sheet li .due::after {
+#sheet:not([data-kind]) li .due::after {
   position: absolute;
   left: 42px; /* the top right corner of the icon */
   top: calc(50% - 18px);
 }
-#sheet li .due small {
+#sheet:not([data-kind]) li .due small {
   color: var(--ink);
 }
-#sheet li .soon,
-#sheet li .soon:active {
+#sheet:not([data-kind]) li .soon,
+#sheet:not([data-kind]) li .soon:active {
   background: none;
 }
-#sheet li .soon {
+#sheet:not([data-kind]) li .soon {
   min-height: 64px;
   font-weight: 450;
   color: color-mix(in srgb, var(--soft) 42%, var(--card));
@@ -3250,6 +3376,7 @@ input[type='date'] {
   background: var(--card);
 }
 .summary .first {
+  min-height: 76px; /* also without the three dots */
   display: flex;
   align-items: center;
   gap: 12px;
@@ -6658,7 +6785,7 @@ function paintBox(cv) {
           l: toNumber(state.form.l) || 10,
           w: toNumber(state.form.w) || 500,
         }
-      : pieceById(+cv.dataset.p);
+      : pieceById(+cv.dataset.p) || (state.used?.id === +cv.dataset.p && state.used); // just used: it is not in the stock any more
   if (!p || !cv.clientWidth) return;
   const w = cv.clientWidth,
     h = cv.clientHeight,
@@ -7338,6 +7465,17 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.44',
+    '30 Dec 2026, 12:33',
+    [
+      'Changing the state of a piece no longer leads away from its page. “Reserved” and “Used” open a small dialog above the switch, which shows already what was tapped. Closing the dialog puts it back.',
+      'The dialog has everything in one place: how many, if there are several, and the project. The one picked last is ticked, so one tap is enough.',
+      '“No project” is the first entry in the list for “Used”, no longer the big button. If that was the last answer, it is ticked the next time.',
+      'After “Used” the piece stays on the screen, greyed out, with “Add an offcut” and “Done”. A tap on “Free” or “Reserved” takes it back, and so does Undo.',
+      'The three dots in the lists and the buttons after a search open the same dialog, right there in the list. So does “Move to another project”.',
+    ],
+  ],
   [
     '0.43.1',
     '30 Dec 2026, 12:30',
@@ -8147,18 +8285,20 @@ const timeAgo = (t) => {
 };
 // The top of a piece's page: what it takes to find the wood, always in the same places. The number and the size share the first line,
 // then two columns. planned = a last line when something is reserved, for where the switch at the bottom doesn't say it.
-const summaryHtml = (p, planned) => {
+// used = so many of them were just used
+const summaryHtml = (p, planned, used) => {
   const cell = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
-  return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', p.q)}</dl>${planned ? plannedHtml(p, 1) : ''}</section>`;
+  return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', used ? `${p.q - used} left` : p.q)}</dl>${planned ? plannedHtml(p, 1) : ''}</section>`;
 };
 // Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" always
 // asks for the project, also when Find has one picked: nothing here says which one that is. The project then stands on the switch. With
 // only some of it reserved it is lit too, and a tap reserves more; with all of it, a tap shows what can be done with the reservation. "Used" asks what it
 // needs to know and takes the piece out of the stock. Undo brings everything back.
-const stateSwitch = (p) => {
-  const { full, partly } = reservedCount(p),
+const stateSwitch = (p, used) => {
+  const { full, partly } = used ? { full: 0, partly: 0 } : reservedCount(p),
     any = full + partly > 0,
-    more = reservable(p, 0).can,
+    now = used ? 'use' : asking() || (any ? 'reserve' : 'free'), // while the dialog asks, what was tapped
+    more = !used && reservable(p, 0).can,
     names = plannedFor(p.id).map(({ pr }) => esc(pr.name)),
     small = !any
       ? ''
@@ -8169,9 +8309,9 @@ const stateSwitch = (p) => {
           : full && partly
             ? `${full} of ${p.q}, ${partly} partly`
             : `${full || partly} of ${p.q}${full ? '' : ' partly'}`,
-    part = (id, a, t, on, note) =>
-      `<button id="${id}" data-a="${a}"${a === 'reserve' ? ' data-v="ask"' : ''} class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
-  return `<div class="seg state" role="group" aria-label="Status">${part('free', 'free', 'Free', !any)}${part(more ? 'reserve' : 'held', more ? 'reserve' : 'toreserved', 'Reserved', any, small)}${part('use', 'use', 'Used', false)}</div>`;
+    part = (id, a, v, t, on, note) =>
+      `<button id="${id}" data-a="${a}"${v ? ` data-v="${v}"` : ''} class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
+  return `<div class="seg state" role="group" aria-label="Status">${part('free', used ? 'unuse' : 'free', used ? 'free' : '', 'Free', now === 'free')}${part(more || used ? 'reserve' : 'held', used ? 'unuse' : more ? 'reserve' : 'toreserved', used ? 'reserve' : more ? 'ask' : '', 'Reserved', ['reserve', 'move'].includes(now), small)}${part('use', used ? 'stay' : 'use', '', 'Used', now === 'use')}</div>`;
 };
 // Everything about a piece that he rarely needs, in one card on its page: always the same rows, with a dash where nothing is entered
 // (grain only for wood that has one, edited only once it was). The number, how many
@@ -9157,7 +9297,7 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
     const p = pieceById(state.id),
       most = mostOf('take.q');
     return {
-      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>${state.take.then === 'reserve' ? 'How many to reserve?' : 'How many did you use?'}</h1>${countInput('take.q', state.take.q, 'typed')}`,
+      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>How many to reserve?</h1>${countInput('take.q', state.take.q, 'typed')}`,
       b:
         actionButton(
           'takeall',
@@ -9178,12 +9318,19 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
       nobar: 1,
     };
   },
+  // Just marked as used: still the page of the piece, with the switch at the bottom on "Used". Leaving it is the answer that nothing is left
   used() {
     const p = state.used,
-      k = (p.kept || []).map(([id, q]) => ({ ...pieceById(id), q })).filter((x) => x.l);
+      kept = (p.kept || []).map(([id, q]) => ({ ...pieceById(id), q })).filter((x) => x.l),
+      rest = (p.rest || []).filter(([l, w]) => !kept.some((x) => x.l === l && x.w === w)),
+      facts = [
+        kept.length &&
+          `Added: ${kept.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}`,
+        ...(p.waiting || []).map((x) => `Still reserved: ${escNoBreak(waitingText(x))}`),
+      ].filter(Boolean);
     return {
-      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}${(p.waiting || []).map((x) => `<p style="margin-top:8px">Still reserved: ${escNoBreak(waitingText(x))}</p>`).join('')}</div><div class="big">${(p.rest || []).map(([l, w], i) => (k.some((x) => x.l === l && x.w === w) ? '' : actionButton('suggested', i, `<span>Keep ${l} × ${w} mm<small>Calculated</small></span>`))).join('')}${actionButton('left', '', (p.rest || []).length && !k.length ? 'Another size' : k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
-      nobar: 1,
+      h: `${summaryHtml(p, 0, p.n)}${facts.length || rest.length ? `<section class="field offcuts"><h2>Offcuts</h2>${facts.map((t) => `<p>${t}</p>`).join('')}${rest.map((r) => actionButton('suggested', p.rest.indexOf(r), `<span>Keep ${r[0]} × ${r[1]} mm<small>Calculated</small></span>`)).join('')}</section>` : ''}<div class="stage gone">${drawingHtml({ ...p, q: p.n }, 0, 0, 1)}</div>`,
+      b: `<div class="after">${actionButton('left', '', kept.length || rest.length ? 'Add another offcut' : 'Add an offcut')}${actionButton('finish', '', 'Done')}</div>${stateSwitch(p, 1)}`,
     };
   },
   // add or edit a piece
@@ -9522,9 +9669,7 @@ function headerHtml(stay) {
         : 'Add parts'
       : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
           (state.flow === 'projects' &&
-            ['piece', 'used', 'howmany', 'whichproject', 'whatused', 'recut', 'reserved', 'rests', 'marks'].includes(
-              state.v,
-            ))
+            ['piece', 'used', 'howmany', 'recut', 'reserved', 'rests', 'marks'].includes(state.v))
         ? 'My projects'
         : state.v === 'supplies'
           ? state.tab === 'paint'
@@ -9560,7 +9705,7 @@ function headerHtml(stay) {
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
-  (['howmany', 'whichproject', 'whatused'].includes(state.v) && !(state.take && pieceById(state.id))) ||
+  (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
   (state.v === 'rests' && !state.rests) ||
   (state.v === 'marks' && !state.marks?.list.every(([id]) => pieceById(id))) ||
@@ -9858,15 +10003,6 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
     };
   },
   // after "I used it" or "Reserve for a project"; the project that has the piece reserved comes first
-  whichproject() {
-    const p = pieceById(state.id),
-      { q, then } = state.take,
-      mine = plannedFor(p.id).map((x) => x.pr);
-    return {
-      h: `${answerPills(pieceName(p), sizeText(p), ...(q > 1 ? [piecesText(q)] : []))}<h1>${then === 'reserve' ? 'Reserve for which project?' : then === 'move' ? 'Move to which project?' : 'Used for which project?'}</h1>${projectChoice('forproject', [...(then === 'use' ? mine : []), ...(then === 'move' ? [] : [workProject()])], then === 'move' ? linesOf([state.take.key])[0]?.pr : null)}`,
-      b: then !== 'use' ? '' : '<button class="main" id="next" data-a="forproject" data-v="0">No project</button>',
-    };
-  },
   p_mat() {
     return {
       h: `<h1>Specify material</h1><div class="col2">${materialNames()
@@ -10291,15 +10427,17 @@ function render() {
   if (again && act && $(act)) $(act).focus({ preventScroll: true });
   if (again) keepInView(room);
   const fresh = shownScreen !== state.v;
+  const was = shownScreen;
   shownScreen = state.v;
   syncTape();
   if (fresh) glideTape();
-  paintDrawings(fresh);
+  paintDrawings(fresh && !(['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was))); // the same piece doesn't turn again
   refreshSupplyOptions();
   paintWheel();
   paintReceipts();
   if (!save()) warnNoRoom();
   syncHistory();
+  paintAsk();
   // a new screen starts at its heading, for screen readers and keyboards
   if (fresh && !first) {
     const h = v.querySelector('h1');
@@ -10536,6 +10674,7 @@ const actions = {
       return render();
     }
     if (state.v === 'label') return actions.written();
+    if (state.v === 'used') return actions.finish();
     const f = state.form;
     for (const o of [f, state.find])
       if (
@@ -10559,8 +10698,6 @@ const actions = {
     state.err = '';
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
-    if (['howmany', 'whichproject', 'whatused'].includes(was) && state.v === 'stock' && state.take?.top)
-      $('view').scrollTop = state.take.top;
     // back from the page of a piece: the list is where he left it
     if (was === 'piece' && state.v === openedFrom?.v) $('view').scrollTop = openedFrom.top;
     if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
@@ -10719,7 +10856,7 @@ const actions = {
   shutsheet() {
     const d = $('sheet');
     if (!d.open || d.style.transform) return;
-    if (reducedMotion()) return d.close();
+    if (reducedMotion() || d.dataset.kind) return d.close();
     d.className = 'out';
     d.style.transform = 'translateY(100%)';
     setTimeout(() => d.close(), 180);
@@ -11046,16 +11183,15 @@ const actions = {
     state.form = { ...pieceById(state.id), photos: [...pieceById(state.id).photos] };
     go('a_done');
   },
-  // several alike: first ask how many are gone
+  // see ask.js. Some of it may be reserved cut by cut: then the first question is whether it is one of those
   use(d) {
-    if (d?.v !== 'other') state.take = { q: 1, then: 'use' };
-    // some of it is reserved cut by cut: maybe it is one of those
     const cuts = d?.v === 'other' ? [] : onPiece(state.id).filter((x) => x.c);
-    if (cuts.length) {
-      state.picked = cuts.length === 1 && !state.cut ? [cuts[0].key] : [];
-      return go('whatused');
-    }
-    pieceById(state.id).q > 1 ? go('howmany') : askProject(1);
+    state.picked = cuts.length === 1 && !state.cut ? [cuts[0].key] : [];
+    openAsk({
+      then: 'use',
+      ...(cuts.length && { step: 'cuts' }),
+      ...(state.v === 'stock' && { top: $('view').scrollTop }),
+    });
   },
   takeall() {
     askProject(mostOf('take.q'));
@@ -11063,7 +11199,17 @@ const actions = {
   // pr = the project it was used for, if any
   take(n, pr) {
     const p = pieceById(state.id),
-      top = state.take?.top;
+      top = state.take?.top,
+      // where it goes on: the page of the piece or the results, also by way of a new project. Jobs, projects and My stock have their own ways
+      at = state.hist.lastIndexOf('piece'),
+      job = state.cut && state.find.q > 1,
+      back =
+        top !== undefined || job || (pr && state.flow === 'projects' && pr.id === state.pr)
+          ? null
+          : ['piece', 'results'].includes(state.v)
+            ? whence()
+            : at >= 0 && { ...whence(), v: 'piece', hist: state.hist.slice(0, at), top: 0 };
+    if (pr && !pr.loose) state.work = pr.id; // the one picked last is ticked the next time
     state.take = null;
     state.used = state.form = null;
     rememberUndo(`Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.`);
@@ -11078,13 +11224,14 @@ const actions = {
       ...(top !== undefined && { list: 1, top }),
       ...(pr && state.flow === 'projects' && pr.id === state.pr && { pr: pr.id }), // it started on the project's page
     };
-    if (state.cut && state.find.q > 1) {
+    if (job) {
       state.job = 1;
       if (!state.find.got) state.find.lock = { m: p.m, t: p.t };
       state.find.got = Math.min(state.find.q, state.find.got + state.cut * n); // the last sheet may give more than needed
     }
     if (p.q > n) p.q -= n;
     else state.stock.splice(state.stock.indexOf(p), 1);
+    if (back) state.used.back = { ...back, gone: !pieceById(p.id) };
     state.hist = state.job ? ['home'] : [];
     go('used', 1);
   },
@@ -11410,15 +11557,11 @@ const blankPart = (from) => ({ id: 0, name: '', m: from?.m || '', t: from?.t || 
 const reopen = (pr) => {
   if (pr?.done) Object.assign(pr, { done: 0, on: 1 });
 };
-// how many is settled, now which project; without any project there is nothing to ask when a piece was used
+// from a project's own list of the stock: how many is settled, and the project is known
 const askProject = (n) => {
-  const { then, pr } = state.take;
   state.take.q = n;
   state.part = null;
-  if (pr) return actions.forproject({ v: pr });
-  if ((then === 'reserve' ? state.projects.filter((x) => !x.loose) : activeProjects()).length)
-    return go('whichproject');
-  then === 'reserve' ? actions.newproject({ v: 'keep' }) : actions.take(n);
+  actions.forproject({ v: state.take.pr });
 };
 // anything that Undo doesn't know about ends it, or it would bring back an older list
 const dropUndo = () => {
@@ -11698,14 +11841,15 @@ Object.assign(actions, {
       size = neededSize(),
       cuts = state.cut && size[1] ? { size, n: state.cut } : null,
       enough = cuts && (state.find.q || 1) - (state.find.got || 0) <= cuts.n;
-    state.take = {
-      q: 1,
-      then: 'reserve',
-      pr: d.v === 'ask' ? 0 : workProject()?.id,
-      cuts,
-      ...(['stock', 'results'].includes(state.v) && { top: $('view').scrollTop }),
-    };
-    n > 1 && !enough ? go('howmany') : askProject(1);
+    const pr = d.v !== 'ask' && workProject(),
+      count = n > 1 && !enough,
+      top = ['stock', 'results'].includes(state.v) ? { top: $('view').scrollTop } : {};
+    // named on the button, and only one: no question. Otherwise see ask.js
+    if (pr && !count) {
+      state.take = { q: 1, then: 'reserve', pr: pr.id, cuts, ...top };
+      return actions.forproject({ v: pr.id });
+    }
+    openAsk({ then: 'reserve', cuts, enough, ...top });
   },
   // the project was picked, 0 = none
   forproject(d) {
@@ -13202,12 +13346,18 @@ function openSheet(name, html) {
   historyForOverlay();
 }
 // Something in it was picked: the step that opening it added to the phone's history is used up by the next screen, or taken back by syncHistory()
-function leaveSheet() {
+const leaveOverlayStep = () => {
   if (HOSTED && history.state?.full) history.replaceState({ d: history.state.d }, '');
+};
+function leaveSheet() {
+  leaveOverlayStep();
   sheet.close();
 }
 sheet.addEventListener('close', () => {
+  if (sheet.open) return; // another one was opened in its place
   sheet.innerHTML = sheet.className = sheet.style.cssText = '';
+  delete sheet.dataset.kind;
+  if (state.take?.ask) return leaveOverlayStep(); // see ask.js
   historyAfterOverlay();
 });
 sheet.addEventListener('click', (e) => {
@@ -13219,7 +13369,7 @@ sheet.addEventListener('click', (e) => {
     dy = 0,
     moved = 0;
   sheet.addEventListener('pointerdown', (e) => {
-    if (e.target === sheet) return;
+    if (e.target === sheet || sheet.dataset.kind) return;
     y0 = e.clientY;
     dy = 0;
   });
@@ -13255,6 +13405,125 @@ sheet.addEventListener('click', (e) => {
     true,
   );
 }
+
+/* ==== ask.js ==== */
+// The small dialog for "Reserved" and "Used": how many, and for which project. It opens over whatever is open, the page of a piece or a
+// list, and never leads away from it. It stands above the bar at the bottom, so the switch with the three states stays in view and shows
+// already what was tapped; closing the dialog without an answer puts it back.
+//
+// All of it is in state.take: then = 'reserve', 'use' or 'move', q = how many, pick = the project that is ticked (0 = none),
+// cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
+
+const asking = () => (sheet.open && state.take?.ask ? state.take.then : '');
+const askProjects = () => activeProjects().filter((pr) => !pr.loose);
+
+// Only what isn't clear already is asked. Nothing at all to ask: it is done right away, and Undo is there.
+function openAsk(take) {
+  const p = pieceById(state.id),
+    { then } = take,
+    active = askProjects(),
+    any = active.length || (then !== 'use' && archivedProjects().length),
+    most = then === 'reserve' ? freeCount(p) : p.q;
+  state.part = null;
+  state.take = { q: 1, pick: 0, ...take, count: then !== 'move' && !take.enough && most > 1 };
+  const t = state.take;
+  if (!any && !t.count && !t.step) return then === 'use' ? actions.take(1) : actions.newproject({ v: 'keep' });
+  // ticked at the start: whose piece it is, or else the project picked last, or the only one there is
+  const own = then === 'use' && plannedFor(p.id).find(({ pr }) => !pr.done)?.pr,
+    last = then === 'use' && state.nopr ? null : active.find((pr) => pr.id === state.work);
+  if (then !== 'move') t.pick = (own || last || (then === 'reserve' && active.length === 1 && active[0]))?.id || 0;
+  t.ask = 1;
+  sheet.dataset.kind = 'ask';
+  openSheet(askTitle(), '');
+  const box = $('phone').getBoundingClientRect(),
+    bar = $('bar').offsetHeight;
+  sheet.style.setProperty('--clear', `${bar}px`);
+  Object.assign(sheet.style, {
+    left: `${box.left + 12}px`,
+    width: `${box.width - 24}px`,
+    bottom: `${Math.max(0, innerHeight - box.bottom) + bar + 10}px`,
+  });
+  render(); // the switch; it paints the dialog too
+}
+const askTitle = () => {
+  const { then, step } = state.take;
+  if (step === 'cuts') return 'Which did you cut?';
+  if (then === 'use' && !askProjects().length) return 'How many did you use?';
+  return { reserve: 'Reserve for which project?', use: 'Used for which project?', move: 'Move to which project?' }[
+    then
+  ];
+};
+function paintAsk() {
+  if (!asking()) return;
+  const { then, step, q, pick, count, key } = state.take,
+    p = pieceById(state.id),
+    list = sheet.querySelector('.choices')?.scrollTop || 0,
+    focused = sheet.contains(document.activeElement) && document.activeElement.id,
+    size = neededSize();
+  let main;
+  if (step === 'cuts') {
+    const all = onPiece(p.id).filter((x) => x.c),
+      lines = all.filter((x) => state.picked.includes(x.key));
+    main = `<div class="choices">${listHtml(all.map((x) => lineRow(x, 'ask')))}</div>${actionButton('useother', '', state.cut && size[1] ? `Something else, ${size.join(' × ')} mm` : p.q > 1 ? 'I used a whole one' : 'I used the whole piece', 'link')}<button class="main" id="askgo" data-a="usepicked"${lines.length ? '' : ' disabled'}>${pickedText(lines)}</button>`;
+  } else {
+    const from = then === 'move' && linesOf([key])[0]?.pr,
+      ticked = projectById(pick),
+      choice = (id, name, small) =>
+        `<button role="radio" aria-checked="${pick === id}" id="ask-${id}" data-a="askpick" data-v="${id}"><i class="radio"></i><span>${name}${small ? `<small>${small}</small>` : ''}</span></button>`,
+      active = askProjects(),
+      projects = unique([ticked, ...active].filter((pr) => pr && pr !== from && !pr.done)),
+      done = then === 'use' ? [] : archivedProjects().filter((pr) => pr !== from).slice(0, 5), // prettier-ignore
+      most = mostOf('take.q');
+    main = `${count ? `<div class="howmany"><span>How many<small>${then === 'reserve' && most < p.q ? `${most} of ${p.q} are free` : `of ${p.q}`}</small></span><button id="asklessq" data-a="askq" data-v="-1" aria-label="One fewer"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="askq" data-v="1" aria-label="One more"${q >= most ? ' disabled' : ''}>+</button></div>` : ''}<div class="choices" role="radiogroup" aria-label="Project">${then === 'use' && active.length ? choice(0, 'No project') : ''}${projects.map((pr) => choice(pr.id, projectHtml(pr))).join('')}${done.map((pr) => choice(pr.id, projectHtml(pr), 'Goes back to in progress')).join('')}<button id="asknew" data-a="asknew">${icon('add')}<span>New project</span></button></div><button class="main" id="askgo" data-a="askgo"${then !== 'use' && !ticked ? ' disabled' : ''}>${{ reserve: 'Reserve', use: 'Mark as used', move: 'Move' }[then]}</button>`;
+  }
+  sheet.setAttribute('aria-label', askTitle());
+  sheet.innerHTML = `<div><h2>${askTitle()}</h2>${main}<button class="vh" data-a="shutsheet">Close</button></div>`;
+  const choices = sheet.querySelector('.choices');
+  choices.scrollTop = list;
+  if (focused) $(focused)?.focus({ preventScroll: true });
+}
+// answered: the dialog goes, and state.take stays for what comes next
+const askDone = () => {
+  state.take.ask = 0;
+  leaveSheet();
+};
+sheet.addEventListener('close', () => {
+  if (sheet.open || !state.take?.ask) return;
+  state.take = null;
+  state.picked = [];
+  render();
+});
+
+Object.assign(actions, {
+  askpick(d) {
+    state.take.pick = +d.v;
+    paintAsk();
+  },
+  askq(d) {
+    state.take.q = Math.max(1, Math.min(mostOf('take.q'), state.take.q + +d.v));
+    paintAsk();
+  },
+  asknew() {
+    askDone();
+    actions.newproject({ v: 'keep' });
+  },
+  askgo() {
+    const { pick, then } = state.take;
+    if (then === 'use' && askProjects().length) state.nopr = pick ? 0 : 1;
+    askDone();
+    actions.forproject({ v: pick });
+  },
+  // the switch on a piece that was just marked as used: everything back, and then on to the other state
+  unuse(d) {
+    const { id } = state.used;
+    while (state.v === 'used' && state.undo) actions.undo();
+    if (state.v !== 'piece' || !pieceById(id)) return;
+    state.id = id;
+    if (d.v === 'free') actions.free();
+    else if (freeCount(pieceById(id))) actions.reserve({ v: 'ask' });
+  },
+  stay() {}, // it is on "Used" already
+});
 
 /* ==== card-menu.js ==== */
 // What can be done with a piece without opening it, in every list of pieces: My stock, the results of Find, similar pieces.
@@ -13331,7 +13600,6 @@ Object.assign(actions, {
     state.id = +d.v;
     state.cut = found ? +d.n || 0 : 0;
     actions.use();
-    if (!found && state.take) state.take.top = top;
     save();
   },
   quickreserve(d) {
@@ -13489,15 +13757,14 @@ const pickedText = (lines) =>
 // Where to go on after using or releasing something. A piece that is gone has no page any more, so it is the screen before that.
 const whence = () => {
   const { v, id, only, flow } = state,
-    hist = [...state.hist],
-    from = v === 'whatused' ? hist.pop() : v;
+    hist = [...state.hist];
   return {
-    v: from || 'home',
+    v,
     hist,
     id,
     only,
     flow,
-    top: v === 'whatused' ? state.take?.top || 0 : $('view').scrollTop,
+    top: $('view').scrollTop,
   };
 };
 const returnTo = ({ v, hist, id, only, flow, top, gone }) => {
@@ -13506,7 +13773,7 @@ const returnTo = ({ v, hist, id, only, flow, top, gone }) => {
   if (v === 'reserved' && !reservedLines((x) => !only || x.pr.id === only).length)
     v = only ? state.hist.pop() : 'stock';
   go(v || 'home', 1);
-  $('view').scrollTop = top;
+  $('view').scrollTop = gone && v === openedFrom?.v ? openedFrom.top : top;
 };
 // The options may have been opened from the full screen drawing: that closes too, or the message with Undo would be behind it
 const leaveOverlays = () => {
@@ -13626,17 +13893,6 @@ Object.assign(screens, {
         : '',
     };
   },
-  // "I used it" on a piece with reserved cuts: those, or something else
-  whatused() {
-    const p = pieceById(state.id),
-      all = onPiece(p.id).filter((x) => x.c),
-      lines = all.filter((x) => state.picked.includes(x.key)),
-      size = neededSize();
-    return {
-      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>Which did you cut?</h1>${listHtml(all.map((x) => lineRow(x, 'ask')))}`,
-      b: `${actionButton('useother', '', state.cut && size[1] ? `Something else, ${size.join(' × ')} mm` : p.q > 1 ? 'I used a whole one' : 'I used the whole piece', 'link')}<button class="main" id="next" data-a="usepicked"${lines.length ? '' : ' disabled'}>${pickedText(lines)}</button>`,
-    };
-  },
   // another size for one cut
   recut() {
     const x = linesOf([state.recut.key])[0],
@@ -13713,12 +13969,15 @@ Object.assign(actions, {
     render();
   },
   usepicked() {
+    if (asking()) askDone();
     useLines(state.picked);
   },
   droppicked() {
     releaseLines(state.picked);
   },
+  // not one of the reserved cuts: how many whole ones, and for which project
   useother() {
+    askDone();
     actions.use({ v: 'other' });
   },
   // what can be done with one cut
@@ -13799,9 +14058,10 @@ Object.assign(actions, {
     leaveOverlays();
     const [x] = linesOf([d.v]);
     state.id = x.p.id;
-    state.take = { q: 1, then: 'move', key: d.v };
     state.part = null;
-    state.projects.some((pr) => !pr.loose && pr !== x.pr) ? go('whichproject') : actions.newproject({ v: 'keep' });
+    if (state.projects.some((pr) => !pr.loose && pr !== x.pr)) return openAsk({ then: 'move', key: d.v });
+    state.take = { q: 1, then: 'move', key: d.v };
+    actions.newproject({ v: 'keep' });
   },
   // from forproject(): the project was picked
   moveto2(pr) {
@@ -13826,8 +14086,7 @@ Object.assign(actions, {
       reservePiece(pr, x.p, 1);
     }
     state.take = null;
-    while (['whichproject', 'p_name'].includes(state.hist.at(-1))) state.hist.pop();
-    actions.back();
+    state.v === 'p_name' ? actions.back() : render();
   },
   // the calculated offcut of one sheet: straight to the check screen, where every value can still be changed
   suggested(d) {
@@ -14887,7 +15146,7 @@ document.addEventListener('visibilitychange', () => {
 // In the installed app, the phone's own back button goes one screen back instead of closing the app.
 let ignorePops = 0;
 function syncHistory() {
-  if (!HOSTED) return;
+  if (!HOSTED || sheet.open) return; // with the sheet open its own step is on top
   const cur = history.state?.d || 0,
     want = state.v === 'home' ? 0 : Math.max(1, state.hist.length);
   for (let i = cur + 1; i <= want; i++) history.pushState({ d: i }, '');
@@ -14930,7 +15189,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-22e6fd86') {
+    if (all.length && all.at(-1) !== 'sheet-stock-82e2bdf5') {
       due = true;
       swap();
     }

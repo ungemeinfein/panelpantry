@@ -63,6 +63,8 @@ const nth = async (page, selector) => {
     list = { p: 'stock', project: 'projects', forproject: 'projects', gotextra: 'extras' }[kind] || 'supplies';
   return selector.replace(all, `${kind}-${(await stored(page))[list][n - 1].id}`);
 };
+// the dialog for reserving and using, see ask.js
+const question = (page) => page.locator('#sheet[open] h2').innerText();
 const title = (page) => page.locator('#view h1').first().innerText();
 // one size question after another; the next one has to be on the screen before it is answered
 const answer = async (page, numbers) => {
@@ -136,8 +138,8 @@ test('find a piece, use it, undo it', () =>
     await page.tap('#b-skip-');
     await page.locator('#view .piece').first().tap();
     await page.tap('#use');
-    if (/How many/.test(await title(page))) await page.tap('#next');
-    assert.match(await title(page), /offcuts/);
+    if (await page.locator('#askgo').count()) await page.tap('#askgo');
+    await page.waitForSelector('#b-left-');
     assert.notDeepEqual((await stored(page)).stock, before);
     await page.tap('#undoit');
     assert.deepEqual((await stored(page)).stock, before);
@@ -166,24 +168,25 @@ test('of several alike it asks how many were used, and never takes more than the
     const use = async () => {
       await page.locator(`#p-${several.id}`).tap();
       await page.tap('#use');
-      assert.match(await title(page), /How many/);
+      assert.match(await question(page), /How many/);
     };
     await page.tap('#b-start-stock');
     await use();
     assert.equal(await left(), several.q, 'nothing is gone before the answer');
-    await page.tap('#plus');
-    await page.tap('#next');
+    await page.tap('#askmoreq');
+    await page.tap('#askgo');
     assert.equal(await left(), several.q - 2);
-    assert.match(await page.locator('#view').innerText(), new RegExp(`${several.q - 2} still there`));
+    assert.match(await page.locator('#view').innerText(), new RegExp(`${several.q - 2} left`));
     await page.tap('#undoit');
     assert.equal(await left(), several.q);
-    await page.tap('#b-start-stock');
-    await use();
-    await page.fill('.num input', '99');
-    assert.equal(await page.inputValue('.num input'), String(several.q));
-    await page.locator('.num input').blur();
-    await page.tap('#b-takeall-');
+    assert.equal((await stored(page)).v, 'piece', 'Undo leads back to its page');
+    await page.tap('#use');
+    for (let i = 1; i < several.q; i++) await page.tap('#askmoreq');
+    assert.equal(await page.locator('#askmoreq').isDisabled(), true);
+    await page.tap('#askgo');
     assert.equal(await left(), 0);
+    await page.tap('#b-finish-');
+    assert.equal((await stored(page)).v, 'stock', 'it has no page any more');
   }));
 
 test('a finger on the drawing turns it, beside it the page scrolls', () =>
@@ -995,7 +998,7 @@ test('a project: type parts, plan them from stock, cut a sheet, undo it', () =>
     assert.ok(planned > 0);
     assert.equal(planned + pr.parts.reduce((n, x) => n + x.buy, 0), 11);
     await page.locator('[data-a=sawn]').first().tap();
-    assert.match(await title(page), /offcuts/);
+    await page.waitForSelector('#b-left-');
     const cut = await stored(page);
     assert.equal(cut.stock.reduce((n, p) => n + p.q, 0), before.reduce((n, p) => n + p.q, 0) - 1); // prettier-ignore
     assert.equal(cut.projects[0].plan.length, pr.plan.length - 1);
@@ -1044,7 +1047,8 @@ test('reserving a cut from Find: greyed out for others, and it moves to the offc
       await page.tap('#pieceopts');
       const change = page.locator('#c-quickreserve-ask');
       await ((await change.count()) ? change : page.locator('#c-quickreserve')).tap();
-      await page.tap(await nth(page, `#b-forproject-${id}`));
+      await page.tap(`#ask-${(await stored(page)).projects[id - 1].id}`);
+      await page.tap('#askgo');
     };
     await reserve('800', '300', 1);
     assert.match(await page.locator('#view').innerText(), /Reserved[\s\S]+Bed/);
@@ -1063,8 +1067,8 @@ test('reserving a cut from Find: greyed out for others, and it moves to the offc
     await page.tap('#undoit');
     // cut for one project, and the other one's part waits for an offcut
     await page.tap('#use');
-    await page.locator('.rows .boxed', { hasText: 'Desk' }).tap();
-    await page.tap('#next');
+    await page.locator('#sheet .boxed', { hasText: 'Desk' }).tap();
+    await page.tap('#askgo');
     assert.match(await page.locator('#view').innerText(), /Still reserved: 800 × 300 mm for Bed/);
     await page.tap('#b-left-');
     await answer(page, ['1000', '900']);
@@ -1079,7 +1083,8 @@ test('reserving a cut from Find: greyed out for others, and it moves to the offc
     await page.locator('[data-a=open]').first().tap();
     await page.tap('#use');
     await page.tap('#b-useother-');
-    await page.tap('#next');
+    await page.tap('#ask-0');
+    await page.tap('#askgo');
     await page.tap('#b-finish-');
     assert.match(await page.locator('#undo').innerText(), /No longer reserved: 800 × 300 mm for Bed/);
     assert.deepEqual((await stored(page)).projects[0].plan, []);
@@ -1245,6 +1250,7 @@ test('reclaimed: a switch while adding, passed on to offcuts, kept apart, rememb
     s = await stored(page);
     assert.deepEqual([s.uses, s.stock.length], [[], before.length + 1]);
     // an old piece was never asked; editing something else leaves it so
+    while (!(await page.locator('#b-start-stock').count())) await page.tap('#back');
     await page.tap('#b-start-stock');
     await page.locator(`#p-${before[0].id}`).click();
     await page.tap('#b-edit-');
@@ -1355,14 +1361,16 @@ test('reserve a piece, use it for a project, and no question without projects', 
     // nothing to ask yet
     await openPiece(single);
     await page.tap('#use');
-    assert.match(await title(page), /offcuts/);
+    await page.waitForSelector('#b-left-');
     await page.tap('#undoit');
-    await page.waitForSelector('#b-start-stock');
+    await page.waitForSelector('#free.on');
+    await page.tap('#back');
+    await page.tap('#back');
     // the first project is made on the way
     await openPiece(many);
     await page.tap('#reserve');
-    await page.tap('#plus');
-    await page.tap('#next');
+    await page.tap('#askmoreq');
+    await page.tap('#asknew');
     await page.fill('[id="n-np.name"]', 'Bed');
     await page.tap('#next');
     assert.match(await page.locator('#view').innerText(), /Reserved[\s\S]+Bed/);
@@ -1400,19 +1408,16 @@ test('reserve a piece, use it for a project, and no question without projects', 
     await openPiece(many);
     assert.equal(await page.locator('#reserve').count(), 0, 'all of them are reserved');
     await page.tap('#use');
-    await page.tap('#next');
-    assert.match(await title(page), /which project/);
-    await page.tap('#next');
+    assert.match(await question(page), /which project/);
+    await page.tap('#ask-0');
+    await page.tap('#askgo');
     assert.match(await page.locator('#undo').innerText(), /was reserved for Bed/);
     s = await stored(page);
     assert.equal(s.projects[0].plan.length, many.q - 1);
     assert.equal(s.projects[0].used.length, 1);
     await page.tap('#undoit');
-    await page.waitForSelector('#b-start-stock');
-    await openPiece(many);
-    await page.tap('#use');
-    await page.tap('#next');
-    await page.tap(await nth(page, '#b-forproject-1'));
+    await page.tap('#use'); // the project it is reserved for is ticked
+    await page.tap('#askgo');
     s = await stored(page);
     assert.deepEqual([s.projects[0].plan.length, s.projects[0].used.length], [many.q - 1, 2]);
   }));
@@ -1443,8 +1448,8 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     await page.keyboard.press('Escape');
     await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
     await page.tap('#reserve');
-    if (await page.locator('#b-takeall-').count()) await page.tap('#next');
-    await page.locator('[data-a=forproject]', { hasText: 'Desk' }).tap();
+    await page.locator('[data-a=askpick]', { hasText: 'Desk' }).tap();
+    await page.tap('#askgo');
     assert.equal((await stored(page)).v, 'piece');
     assert.deepEqual(await plans(), { Bed: 0, Desk: 1 });
     // the next search goes on with it, and so does the menu in My stock, which says its name
@@ -1464,9 +1469,9 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     const left = () => page.locator('#reserve').count();
     await page.tap('#pieceopts');
     await page.tap('#c-quickreserve-ask');
-    if (await page.locator('#b-takeall-').count()) await page.tap('#next');
-    assert.equal(await title(page), 'Reserve for which project?');
-    await page.locator('[data-a=forproject]', { hasText: 'Bed' }).tap();
+    assert.equal(await question(page), 'Reserve for which project?');
+    await page.locator('[data-a=askpick]', { hasText: 'Bed' }).tap();
+    await page.tap('#askgo');
     assert.deepEqual(await plans(), { Bed: 1, Desk: 1 });
     await page.tap('#undoit');
     assert.ok(await left());
@@ -1516,8 +1521,8 @@ test('the options on a piece: a menu on every card, or swiping, in My stock and 
     assert.equal((await stored(page)).v, 'stock');
     assert.equal(await page.locator('#c-quickreserve-ask').count(), 0, 'no other project as long as none is picked');
     await page.tap('#c-quickreserve');
-    if (await page.locator('#b-takeall-').count()) await page.tap('#next');
-    await page.locator('[data-a=forproject]', { hasText: 'Desk' }).tap();
+    await page.locator('[data-a=askpick]', { hasText: 'Desk' }).tap();
+    await page.tap('#askgo');
     assert.deepEqual([(await stored(page)).v, (await plan()).length], ['stock', 1]);
     await page.tap('#undoit');
     await page.tap('#back');
@@ -1890,8 +1895,10 @@ test('a project that is done can still be picked, and is in progress again', () 
     await page.tap('#b-start-stock');
     await page.locator(`#p-${p.id}`).click();
     await page.tap('#reserve');
-    assert.match(await page.locator(await nth(page, '#b-forproject-1')).innerText(), /Bed\s+Goes back to in progress/);
-    await page.tap(await nth(page, '#b-forproject-1'));
+    const bed = page.locator('[data-a=askpick]');
+    assert.match(await bed.innerText(), /Bed\s+Goes back to in progress/);
+    await bed.tap();
+    await page.tap('#askgo');
     const [pr] = (await stored(page)).projects;
     assert.deepEqual([pr.done, pr.on, pr.plan.length], [0, 1, 1]);
     assert.match(await page.locator('#undo').innerText(), /in progress again/);
@@ -1986,8 +1993,9 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     // for another project, and another size
     await page.locator('.line').first().tap();
     await page.tap('#x-moveline');
-    assert.equal(await page.locator(await nth(page, '#b-forproject-2')).count(), 0);
-    await page.tap(await nth(page, '#b-forproject-1'));
+    assert.equal(await page.locator('[data-a=askpick]').count(), 1, 'not the project it is reserved for');
+    await page.locator('[data-a=askpick]').tap();
+    await page.tap('#askgo');
     assert.equal((await cuts())[0], 'BA1');
     await page.locator('.line', { hasText: 'BA1' }).tap();
     await page.tap('#x-recut');
@@ -2001,10 +2009,10 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     assert.deepEqual(s.projects[0].parts.map((x) => [x.l, x.w, x.q]), [[350, 200, 1]]); // prettier-ignore
     // "I used it" asks which, and the offcut is calculated
     await page.tap('#use');
-    assert.match(await title(page), /Which did you cut/);
-    assert.equal(await page.locator('#next').isDisabled(), true);
-    await page.locator('.rows .boxed', { hasText: 'Bar' }).tap();
-    await page.tap('#next');
+    assert.match(await question(page), /Which did you cut/);
+    assert.equal(await page.locator('#askgo').isDisabled(), true);
+    await page.locator('#sheet .boxed', { hasText: 'Bar' }).tap();
+    await page.tap('#askgo');
     await page.tap('#b-suggested-0');
     await page.tap('#next');
     await page.tap('#next');
@@ -2133,8 +2141,9 @@ test('the page of a piece: no main button from My stock, and the menu at the top
     await page.tap('#undoit');
     await page.tap('#pieceopts');
     await page.tap('#c-quicktake');
-    assert.match(await title(page), /How many did you use/);
-    await page.tap('#back');
+    assert.match(await question(page), /How many did you use/);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
     assert.deepEqual((await stored(page)).stock, stock);
   }));
 
@@ -2153,13 +2162,22 @@ test('the switch on the page of a piece: free, reserved, used', () =>
     assert.equal(await page.locator('#sheet[open], #undoit').count(), 0);
     // it asks for the project every time
     await page.tap('#reserve');
-    await page.tap('#next');
-    await page.locator('[data-a=forproject]', { hasText: 'Bed' }).tap();
+    assert.equal(await lit(), 'Reserved', 'the switch shows what was tapped');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
+    await page.waitForSelector('#free.on'); // and goes back without an answer
+    await page.tap('#reserve');
+    await page.goBack(); // the phone's own back button
+    await page.waitForSelector('#free.on');
+    assert.equal((await stored(page)).v, 'piece');
+    await page.tap('#reserve');
+    await page.tap('#askgo'); // the only project is ticked already
+    assert.equal((await stored(page)).v, 'piece');
     assert.match(await lit(), /Reserved\s+1 of/);
     await page.tap('#reserve');
-    if (await page.locator('#b-takeall-').count()) await page.tap('#next');
-    assert.equal(await title(page), 'Reserve for which project?');
-    await page.locator('[data-a=forproject]', { hasText: 'Bed' }).tap();
+    assert.equal(await question(page), 'Reserve for which project?');
+    await page.locator('[data-a=askpick]', { hasText: 'Bed' }).tap();
+    await page.tap('#askgo');
     assert.equal(await plan(), 2);
     // several: it asks before all of them are gone, and Undo brings them back
     await page.tap('#free');
@@ -2169,19 +2187,37 @@ test('the switch on the page of a piece: free, reserved, used', () =>
     await page.tap('#undoit');
     assert.equal(await plan(), 2);
     await page.tap('#use');
-    assert.match(await title(page), /How many did you use/);
-    await page.tap('#back');
+    assert.equal(await question(page), 'Used for which project?');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
     assert.deepEqual((await stored(page)).stock, stock);
     // a single piece: the project is on the switch, and a tap there leads to moving or removing it
     await page.tap('#back');
     await page.locator(`#p-${stock.find((p) => p.q === 1).id}`).click();
     await page.tap('#reserve');
-    await page.locator('[data-a=forproject]', { hasText: 'Bed' }).tap();
+    await page.locator('[data-a=askpick]', { hasText: 'Bed' }).tap();
+    await page.tap('#askgo');
     assert.match(await lit(), /Reserved\s+for Bed/);
     await page.tap('#held');
     await page.waitForSelector('#x-moveline');
     await page.tap('#x-dropline');
     assert.equal(await lit(), 'Free');
+    // used: it stays on the screen, and the switch takes it back
+    await page.tap('#use');
+    await page.tap('#ask-0');
+    await page.tap('#askgo');
+    assert.equal(await lit(), 'Used');
+    assert.equal((await stored(page)).stock.length, stock.length - 1);
+    await page.tap('#free');
+    assert.equal(await lit(), 'Free');
+    assert.deepEqual((await stored(page)).stock, stock);
+    // "No project" was the last answer, so it is ticked now. Back means that nothing is left of it
+    await page.tap('#use');
+    assert.equal(await page.getAttribute('#ask-0', 'aria-checked'), 'true');
+    await page.tap('#askgo');
+    await page.tap('#back');
+    assert.equal((await stored(page)).v, 'stock');
+    assert.equal((await stored(page)).stock.length, stock.length - 1);
   }));
 
 test('My stock marks what is reserved, and can hide it', () =>

@@ -1997,6 +1997,132 @@ button.stage {
   touch-action: none;
   animation: rise 0.22s ease-out;
 }
+/* the dialog above the bar, see ask.js: a card of its own, and the bar below it stays bright */
+#sheet[data-kind='ask'] {
+  max-height: calc(100% - var(--clear, 0px) - 84px);
+  border: 1px solid var(--rim);
+  border-radius: 16px;
+  animation-name: appear;
+}
+#sheet[data-kind='ask'][open] {
+  display: flex;
+}
+#sheet[data-kind='ask']::backdrop {
+  bottom: var(--clear, 0px);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+#sheet[data-kind='ask'] > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px var(--inset) var(--inset);
+}
+#sheet[data-kind='ask'] > div::before {
+  content: none;
+}
+#sheet[data-kind='ask'] h2 {
+  margin: 0;
+}
+#sheet[data-kind='ask'] .choices {
+  min-height: 64px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border: 1px solid var(--hair);
+  border-radius: 12px;
+}
+#sheet[data-kind='ask'] .choices > button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 19px;
+  text-align: left;
+}
+#sheet[data-kind='ask'] .choices > button + button {
+  border-top: 1px solid var(--hair);
+}
+.choices small,
+.howmany small {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+.radio {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+[aria-checked='true'] > .radio {
+  border: 8px solid var(--accent);
+}
+#sheet[data-kind='ask'] .choices .rows {
+  border: 0;
+  border-radius: 0;
+}
+#asknew .ic {
+  width: 26px;
+  margin: 0;
+}
+.howmany {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.howmany span {
+  flex: 1;
+  font-size: 19px;
+  font-weight: 600;
+}
+.howmany button {
+  width: 60px;
+  min-height: 56px;
+  padding: 0;
+  font-size: 26px;
+}
+.howmany output {
+  min-width: 44px;
+  font-size: 26px;
+  font-weight: 700;
+  text-align: center;
+}
+/* a piece that was just marked as used */
+.gone {
+  opacity: 0.4;
+}
+#view .summary + .offcuts {
+  display: grid;
+  gap: 10px;
+  margin-top: 0;
+}
+.offcuts small {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+.after {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
 #sheet.out {
   transition: transform 0.18s ease-in;
 }
@@ -2030,15 +2156,15 @@ button.stage {
   margin: 0;
   padding: 0;
 }
-#sheet li + li {
+#sheet:not([data-kind]) li + li {
   border-top: 1px solid var(--rim);
   margin-inline: 24px;
 }
-#sheet li + li button {
+#sheet:not([data-kind]) li + li button {
   margin-inline: -24px;
   width: calc(100% + 48px);
 }
-#sheet li button {
+#sheet:not([data-kind]) li button {
   display: flex;
   align-items: center;
   gap: 20px;
@@ -2055,7 +2181,7 @@ button.stage {
   font-weight: 550;
   text-align: left;
 }
-#sheet li button:active {
+#sheet:not([data-kind]) li button:active {
   background: var(--fill);
   transform: none;
 }
@@ -2085,22 +2211,22 @@ button.stage {
   background: #ff5348; /* brighter, on the dark photo */
 }
 /* the entry keeps its plain background, because the lines between entries are narrower than that */
-#sheet li .due {
+#sheet:not([data-kind]) li .due {
   position: relative;
 }
-#sheet li .due::after {
+#sheet:not([data-kind]) li .due::after {
   position: absolute;
   left: 42px; /* the top right corner of the icon */
   top: calc(50% - 18px);
 }
-#sheet li .due small {
+#sheet:not([data-kind]) li .due small {
   color: var(--ink);
 }
-#sheet li .soon,
-#sheet li .soon:active {
+#sheet:not([data-kind]) li .soon,
+#sheet:not([data-kind]) li .soon:active {
   background: none;
 }
-#sheet li .soon {
+#sheet:not([data-kind]) li .soon {
   min-height: 64px;
   font-weight: 450;
   color: color-mix(in srgb, var(--soft) 42%, var(--card));
@@ -3233,6 +3359,7 @@ input[type='date'] {
   background: var(--card);
 }
 .summary .first {
+  min-height: 76px; /* also without the three dots */
   display: flex;
   align-items: center;
   gap: 12px;
