@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EkSCXO+UHpFPTvGD6Ke7rGOhltBydAy/Tq2fAi0+x8Q='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X2hIQoWhxWv3z0AAYcoKHGi6vVbRDB//FMjQpQZtE9E='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -6218,6 +6218,13 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.25.1',
+    '30 Dec 2026, 01:10',
+    [
+      'Page of a piece: when it was added or edited now stands under its note, above “Edit”. It was at the very bottom, as if it belonged to the similar pieces.',
+    ],
+  ],
+  [
     '0.25',
     '30 Dec 2026, 01:06',
     [
@@ -7633,8 +7640,8 @@ const screens = {
           : ''
       }
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}
-${noteField('piece.note', p.note, 'Note')}
-${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
+${noteField('piece.note', p.note, 'Note')}${sinceHtml(p)}
+${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}`,
       b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 || (c && n[1] && !sheetsOf(p).every(isWhole)) ? `<button id="reserve" data-a="reserve"><span>Reserve for ${findProject() ? `<small>${esc(findProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
     };
   },
@@ -11160,7 +11167,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-044480a7') {
+    if (all.length && all.at(-1) !== 'sheet-stock-d487e0aa') {
       due = true;
       swap();
     }

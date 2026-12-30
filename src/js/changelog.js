@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.25.1',
+    '30 Dec 2026, 01:10',
+    [
+      'Page of a piece: when it was added or edited now stands under its note, above “Edit”. It was at the very bottom, as if it belonged to the similar pieces.',
+    ],
+  ],
+  [
     '0.25',
     '30 Dec 2026, 01:06',
     [
