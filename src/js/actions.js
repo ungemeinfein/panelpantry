@@ -139,7 +139,7 @@ const actions = {
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
     // back from the page of a piece: the list is where he left it
-    if (was === 'piece' && state.v === openedFrom?.v) $('view').scrollTop = openedFrom.top;
+    if (['piece', 'supply'].includes(was) && state.v === openedFrom?.v) $('view').scrollTop = openedFrom.top;
     if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
   },
   go(d) {
@@ -170,6 +170,11 @@ const actions = {
     searchAnswered();
   },
   spick(d) {
+    if (state.v === 'supplies') {
+      state.uq = d.v;
+      state.sf.pick = [...supplyFilter()[d.v]];
+      return go('u_filter');
+    }
     state.sf.pick = [...state.sf[d.v]];
     go({ m: 's_mat', t: 's_thick', st: 's_state' }[d.v]);
   },
@@ -192,7 +197,8 @@ const actions = {
     actions.back();
   },
   sall() {
-    state.sf = freshNavigation().sf;
+    if (state.v === 'supplies') Object.assign(supplyFilter(), blankSupplyFilter());
+    else state.sf = freshNavigation().sf;
     render();
   },
   open(d) {
@@ -465,6 +471,10 @@ const actions = {
         },
         s_thick: () => {
           state.sf.t = state.sf.pick;
+          actions.back();
+        },
+        u_filter: () => {
+          supplyFilter()[state.uq] = state.sf.pick;
           actions.back();
         },
         s_state: () => {

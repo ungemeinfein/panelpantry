@@ -17,6 +17,7 @@ const UNDO_SCREENS = [
   'shop',
   'receipts',
   'supplies',
+  'supply',
   'tasks',
 ];
 // A tap can bring up a button at the bottom, which leaves less room for the page: what was tapped moves up with it, instead of

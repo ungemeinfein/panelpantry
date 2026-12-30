@@ -14,7 +14,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 | Which did you cut?                                                                   | `lineRow 'ask'`   | cut label | ticks             |                          | no   |
 | What is left?                                                                        | `listItem`        |           | ticks             |                          | no   |
 | Write these on the offcuts, "You already have one of these", used from stock, to buy | `listItem`        |           | only to read      | number, drawing, amount  | no   |
-| Hardware, paint (`supplyRow`)                                                        | `listItem`        |           | shows the options | picture                  | yes  |
+| Hardware, paint (`supplyRow`)                                                        | `listItem`        |           | opens its page    | picture                  | yes  |
 | Projects                                                                             | `projectRow`      |           | opens the project | its picture              | no   |
 | Parts of a project                                                                   | `partRow`         |           | opens the part    | amount                   | no   |
 | Shopping list, with supplies and other items                                         | `listItem`        |           |                   | "Got it"                 | no   |
@@ -26,8 +26,22 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 - **No dots on projects and parts.** One tap opens the screen where everything about them is changed. Pieces and cuts have dots because using and reserving them happens many times a day.
 - **No drawing for cuts and parts.** Several cuts share one sheet; the sheet's page shows where they are.
 - **The number is big at the right in "Write these on the offcuts".** It is what the screen is about.
-- **Hardware and paint** have no page, as there is little more to say than the row does. So a tap opens the same options as the dots, like a reserved cut on the page of its piece. How many there are is said in words ("2 buckets, 1 opened"), as it is what the list is about.
+- **Hardware and paint** say how many there are in words ("2 buckets, 1 opened"), as it is what the list is about. Their facts stand side by side, as no drawing needs the room.
 - **Big cards** in Find (`resultCard`) and in a project (`sheetCard`) show where to cut, so the drawing is big. The text above it is `itemText()` too. A project's cards have buttons of their own instead of dots.
 - **Used pieces** are only there to read: no drawing, no dots, softer colours. They have their own part below the stock, and only when the filter "Status" asks for them.
 - **Everything reserved** is a screen of its own behind the filter "Status" > Reserved, as its items are cuts and not pieces of the stock.
 - **Receipts** are tiles: he recognises them by the picture.
+
+## What stands on top of a list
+
+My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and `sorting()` in `src/js/parts.js`, and the questions with `tickButtons()`. A change to filters, counting or sorting is a change to all three. They differ only in what is asked:
+
+| List        | Filters                           | Sorted by, the first at the start             |
+| ----------- | --------------------------------- | --------------------------------------------- |
+| My stock    | Material, Thickness, Size, Status | Material, Location, Thickness, Length, Recent |
+| My hardware | Kind, Status                      | Name, Amount left, Size, Location, Recent     |
+| My paint    | Type, Status                      | Name, Amount left, Size, Location, Recent     |
+| Find        | asked before the list             | Least waste, then as My stock                 |
+
+- **Status** means something else per list, as other things can happen: wood is free, reserved or used, a bucket is unopened, opened or running low.
+- **Projects, the shopping list and the checklist** have neither: they are short, and in the order things are done.

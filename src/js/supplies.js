@@ -3,15 +3,17 @@
 //   state.supplies  id, k = how it is counted: piece (hinges), box (screws) or bucket (paint, varnish and everything else liquid),
 //                   name, q = how many are there, of boxes and buckets the unopened ones, o = how many are opened,
 //                   ml = size of a bucket in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
+//                   base = water or solvent for paint, missing = not said,
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = running low, so it is on the shopping list; 2 = the same, but set by
 //                   itself because none was left, on and ed as for pieces, s = still a sample, see presets.js
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
+//   state.sid       the one whose page is open
 //   state.sup       the one being added or edited; amt and unit = its bucket size as typed, len and d as typed too
 //   state.bought    after "Got it" on the shopping list, while it asks how many: id, q
 //
 // Whether a box is nearly empty is not kept: new or opened is all that anyone keeps up to date.
 
-const SUPPLY_SCREENS = ['supplies', 'u_form', 'u_got'];
+const SUPPLY_SCREENS = ['supplies', 'supply', 'u_filter', 'u_form', 'u_got'];
 const MOST_ML = 1e6;
 const MOST_LEN = 2000;
 const MOST_D = 30;
@@ -20,6 +22,7 @@ const TABS = {
   hardware: { name: 'Hardware', pic: 'nut' },
   paint: { name: 'Paint', pic: 'bucket' },
 };
+const BASES = { water: 'Water-based', solvent: 'Solvent-based' };
 const tabNow = () => (Object.hasOwn(TABS, state.tab || '') ? state.tab : 'wood');
 const suppliesIn = (tab) => state.supplies.filter((s) => inPaint(s) === (tab === 'paint'));
 const supplyById = (id) => state.supplies.find((s) => s.id === id);
@@ -62,6 +65,7 @@ const supplyLook = (s) =>
   JSON.stringify([
     ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
     ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
+    ...(s.base ? [s.base] : []),
   ]);
 const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
 function addSampleSupplies() {
@@ -96,6 +100,7 @@ function readSupplies(list, photos, locs) {
       ml: s?.k === 'bucket' ? Math.min(MOST_ML, Math.round(toNumber(s.ml))) : 0,
       len: s?.k === 'box' ? Math.min(MOST_LEN, Math.round(toNumber(s.len))) : 0,
       d: s?.k === 'box' ? Math.min(MOST_D, oneDecimal(s.d)) : 0,
+      ...(s?.k === 'bucket' && Object.hasOwn(BASES, s.base ?? '') && { base: s.base }),
       loc: locs.includes(s?.loc) ? s.loc : '',
       no: text(s?.no).slice(0, 40),
       pics: [...new Set(Array.isArray(s?.pics) ? s.pics : [s?.pic])]
@@ -116,36 +121,46 @@ const nameHtml = (s) =>
   esc(screwName(s))
     .replace(/ (?=(mm|cm|ml|l)\b)/g, '\u00a0')
     .replace(/ × /g, '\u00a0×\u00a0'); // no line break inside a size
-// Only to read, like every list: name, how many, and what helps to find it. Everything that changes something is in its options, which a
-// tap on the item opens as well as the three dots, as there is no page of a single supply.
-const supplyRow = (s) => {
+// Only to read, like every list: name, how many, and what helps to find it. A tap opens its page, and what changes something without
+// opening it is behind the three dots.
+const supplyRow = (s, { place = true } = {}) => {
   const pic = state.pics[s.pics[0]];
   return listItem({
     id: `supply-${s.id}`,
     kind: 'supply',
-    open: ['supplymenu', s.id],
+    open: ['opensupply', s.id],
     name: 1,
     title: nameHtml(s),
     what: amountText(s) + (s.low ? ` <span class="tag tobuy">${supplyTotal(s) ? 'Running low' : 'To buy'}</span>` : ''),
-    facts: [inPaint(s) && volumeText(s.ml), s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'],
+    facts: [
+      inPaint(s) && volumeText(s.ml),
+      BASES[s.base],
+      place && s.loc && factHtml('place', esc(s.loc)),
+      isSampleSupply(s) && 'Sample',
+    ],
     pic: pic && `<img src="${esc(pic)}" alt="">`,
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
 };
-// The options: counting on top, as that is what he comes for, and it stays open for it. Anything else closes it.
-const supplyOptions = (s) => {
-  const path = `supply-${s.id}.q`,
-    word = s.k,
-    it = (go, i, t, small, more = '') =>
-      `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}"${more}>${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
-  return `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
-<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><output id="n-${path}" data-in="${path}">${s.q}</output><span>${word === 'piece' ? (s.q === 1 ? 'piece' : 'pieces') : 'new'}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>
-<ul>${word !== 'piece' && s.q ? it('openone', word === 'bucket' ? 'bucket' : 'stock', `Open a new ${word}`) : ''}${s.o ? it('emptied', 'clear', `${s.o > 1 ? 'An' : 'The'} opened ${word} is empty`) : ''}${
-    s.low
-      ? it('low', 'list', 'Not running low', 'Takes it off the shopping list')
-      : it('low', 'list', 'Running low', 'Puts it on the shopping list')
-  }${s.pics.some((k) => state.pics[k]) ? it('supplypics', 'camera', s.pics.length > 1 ? `Show ${s.pics.length} pictures` : 'Show the picture') : ''}${it('editsupply', 'edit', 'Edit')}</ul>`;
+// how many are there, boxes and buckets only the new ones, between −1 and +1
+const supplyCounter = (s) => {
+  const path = `supply-${s.id}.q`;
+  return `<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><output id="n-${path}" data-in="${path}">${s.q}</output><span>${s.k === 'piece' ? (s.q === 1 ? 'piece' : 'pieces') : 'new'}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>`;
 };
+const openText = (s) => `Open a new ${s.k}`;
+const emptyText = (s) => `${s.o > 1 ? 'An' : 'The'} opened ${s.k} is empty`;
+const picturesIn = (s) => s.pics.map((k) => state.pics[k]).filter(Boolean);
+const optionHtml = (s, go, i, t, small) =>
+  `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
+// The options in a list: counting on top, as that is what he comes for, and it stays open for it. Anything else closes it.
+const supplyOptions = (s) =>
+  `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
+${supplyCounter(s)}
+<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${
+    s.low
+      ? optionHtml(s, 'low', 'list', 'Not running low', 'Takes it off the shopping list')
+      : optionHtml(s, 'low', 'list', 'Running low', 'Puts it on the shopping list')
+  }${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -158,13 +173,24 @@ const twoWays = (label, action, now, choices) =>
   `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
 
 Object.assign(screens, {
-  supplies() {
-    const paint = state.tab === 'paint',
-      list = suppliesIn(state.tab).sort(bySupplyName);
+  // The page of one: built like the page of a piece. What changes how many there are is at the bottom, where a piece has its switch.
+  supply() {
+    const s = supplyById(state.sid),
+      pics = picturesIn(s),
+      row = (a, t, i) => `<button id="u-${a}" data-a="${a}" data-v="${s.id}"><span>${t}</span>${icon(i)}</button>`;
     return {
-      h: `<h1 class="vh">${paint ? 'My paint' : 'My hardware'}</h1>${
-        list.length ? listHtml(list.map(supplyRow)) : `<h2>${paint ? 'No paint yet.' : 'No hardware yet.'}</h2>`
-      }`,
+      h: `${summaryCard(
+        `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymore" data-v="${s.id}"><span class="vh">Options</span>${icon('menu')}</button>`,
+        [
+          ...(inPaint(s) ? [['Type', BASES[s.base]], ['Size', volumeText(s.ml)]] : []), // prettier-ignore
+          ['Location', esc(s.loc)],
+          ['Quantity', amountText(s)],
+        ],
+      )}
+${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}
+<div class="check still">${s.k !== 'piece' && s.q ? row('openone', openText(s), s.k === 'bucket' ? 'bucket' : 'stock') : ''}${s.o ? row('emptied', emptyText(s), 'clear') : ''}<button id="u-low" data-a="low" data-v="${s.id}" role="switch" aria-checked="${!!s.low}"><span>Running low</span><i class="switch"></i></button></div>
+${detailsCard([['Item no.', esc(s.no)], ...datesOf(s)], editLink('editsupply', s.id))}`,
+      b: supplyCounter(s),
     };
   },
   u_form() {
@@ -182,7 +208,7 @@ Object.assign(screens, {
             ])
       }<div class="partin details">${supplyField('name', 'Name', s.name, paint ? 'toamount' : packed ? 'tolength' : 'typed')}${
         paint
-          ? `<div class="volume">${supplyField('amt', 'Bucket size', s.amt, 'typed', ' inputmode="decimal"')}${twoWays('Unit', 'unit', s.unit, [['l', 'Litres'], ['ml', 'ml']])}</div>` // prettier-ignore
+          ? `<div class="volume">${supplyField('amt', 'Bucket size', s.amt, 'typed', ' inputmode="decimal"')}${twoWays('Unit', 'unit', s.unit, [['l', 'Litres'], ['ml', 'ml']])}</div>${twoWays('Type', 'base', s.base, Object.entries(BASES))}` // prettier-ignore
           : packed
             ? `<div class="col2">${supplyField('len', 'Length in mm', s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', 'Thickness in mm', s.d, 'typed', ' inputmode="decimal"')}</div>` // prettier-ignore
             : ''
@@ -200,7 +226,7 @@ Object.assign(screens, {
         .map((l) => placeButton('supplyloc', l, s.loc === l ? 'on' : ''))
         .join(
           '',
-        )}</div></section><div class="partin details">${supplyField('no', 'Product number (optional)', s.no, 'typed')}</div>${s.id ? `<div class="links">${actionButton('dropsupply', '', 'Remove from the list', 'link')}</div>` : ''}`,
+        )}</div></section><div class="partin details">${supplyField('no', 'Product number (optional)', s.no, 'typed')}</div>${s.id ? `<div class="links">${actionButton('dropsupply', s.id, 'Remove from the list', 'link')}</div>` : ''}`,
       b: '<button class="main" id="next" data-a="savesupply">Save</button>',
     };
   },
@@ -219,6 +245,16 @@ Object.assign(actions, {
   supplymenu(d) {
     const s = supplyById(+d.v);
     openSheet(`Options for ${nameHtml(s)}`, `<div class="counting" data-supply="${s.id}">${supplyOptions(s)}</div>`);
+  },
+  opensupply(d) {
+    openedFrom = { v: state.v, top: $('view').scrollTop };
+    state.sid = +d.v;
+    go('supply');
+  },
+  // the three dots on its page: what isn't on the page itself
+  supplymore(d) {
+    const s = supplyById(+d.v);
+    openSheet(`Options for ${nameHtml(s)}`, `<ul>${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
   },
   supplypics(d) {
     leaveOverlays();
@@ -239,9 +275,9 @@ Object.assign(actions, {
   editsupply(d) {
     leaveOverlays();
     const s = supplyById(+d.v),
-      { id, k, name, q, o, ml, len, d: thick, loc, no, pics } = s,
+      { id, k, name, q, o, ml, len, d: thick, base = '', loc, no, pics } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', loc, no, pics: [...pics] }; // prettier-ignore
+    state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, loc, no, pics: [...pics] }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     go('u_form');
   },
@@ -256,6 +292,11 @@ Object.assign(actions, {
   },
   unit(d) {
     state.sup.unit = d.v;
+    render();
+  },
+  // both are optional, so a second tap takes it back
+  base(d) {
+    state.sup.base = state.sup.base === d.v ? '' : d.v;
     render();
   },
   countby(d) {
@@ -296,6 +337,7 @@ Object.assign(actions, {
       ml,
       len,
       d: thick,
+      ...(paint && x.base && { base: x.base }),
       loc: x.loc,
       no: x.no.trim(),
       pics: x.pics,
@@ -305,7 +347,7 @@ Object.assign(actions, {
         (s) =>
           s.id !== x.id &&
           s.name.toLowerCase() === name.toLowerCase() &&
-          ['k', 'ml', 'len', 'd'].every((k) => s[k] === kept[k]),
+          ['k', 'ml', 'len', 'd', 'base'].every((k) => (s[k] || '') === (kept[k] || '')),
       )
     )
       // prettier-ignore
@@ -313,17 +355,22 @@ Object.assign(actions, {
     dropUndo();
     let s = supplyById(x.id);
     const before = s ? supplyTotal(s) : 0;
-    if (s) Object.assign(s, kept);
-    else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
+    if (s) {
+      delete s.base;
+      Object.assign(s, kept);
+    } else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
     supplyChanged(s, before);
     state.sup = null;
     state.tab = paint ? 'paint' : 'hardware';
+    if (x.id && state.hist.at(-1) === 'supply') return actions.back();
     state.hist = ['home'];
+    if (!suitsSupplyFilter(supplyFilter())(s)) Object.assign(supplyFilter(), blankSupplyFilter());
     go('supplies', 1);
     $('supply-' + s.id).scrollIntoView({ block: 'center' });
   },
-  dropsupply() {
-    const s = supplyById(state.sup.id);
+  dropsupply(d) {
+    leaveOverlays();
+    const s = supplyById(+d.v);
     rememberUndo(`Removed ${s.name}.`);
     state.supplies = state.supplies.filter((x) => x !== s);
     state.sup = null;

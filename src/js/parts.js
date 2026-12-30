@@ -31,27 +31,36 @@ const SORTS = {
   waste: ['Least waste', 1, 'Least waste first', 'Most waste first', (p) => area(p)], // only in Find, and only for a size
 };
 let sortMenuOpen = 0;
-// My stock remembers its sorting in state, Find in the search itself, so each new search starts with the least waste
+// What stands on top of every list of what is there, wood, hardware and paint: a chip per filter, [action, value, its name, what is picked],
+// then how many there are, the way back to all of them, and the sorting
+const filterChips = (chips) =>
+  `<div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${chips.map(([a, v, name, now]) => actionButton(a, v, now || name, now ? 'on' : '')).join('')}</div></div></div>`;
+const listTools = (count, any, sort) =>
+  `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${sort ? sortButtons(any) : ''}</div>`;
+// My stock remembers its sorting in state, hardware and paint beside their filters, and Find in the search itself, so each new search
+// starts with the least waste
 const sorting = () => {
   const inFind = state.v === 'results',
-    at = inFind ? state.find : state,
-    keys = Object.keys(SORTS).filter((k) => k !== 'waste');
+    supplies = state.v === 'supplies',
+    sorts = supplies ? SUPPLY_SORTS : SORTS,
+    at = inFind ? state.find : supplies ? supplyFilter() : state,
+    keys = Object.keys(sorts).filter((k) => k !== 'waste');
   if (inFind && toNumber(state.find.l)) keys.unshift('waste');
   const by = keys.includes(at.by) ? at.by : keys[0],
-    [, usual, , , value] = SORTS[by],
+    [, usual, , , value] = sorts[by],
     dir = usual * (at.rev ? -1 : 1),
     cmp = (a, b) => dir * (typeof a === 'string' ? a.localeCompare(b) : a - b);
-  return { at, keys, by, dir, cmp, compare: (p, q) => cmp(value(p), value(q)) };
+  return { at, sorts, keys, by, dir, cmp, compare: (p, q) => cmp(value(p), value(q)) };
 };
 // one button picks what to sort by, the arrow turns the order around; short: where space is tight
 const sortButtons = (short) => {
-  const { at, keys, by, dir } = sorting(),
-    name = SORTS[by][0].replace('Recently added', 'Recent'),
+  const { at, sorts, keys, by, dir } = sorting(),
+    name = sorts[by][0].replace('Recently added', 'Recent'),
     menu = keys.map(
       (k) =>
-        `<button id="by-${k}" data-a="by" data-v="${k}" class="${k === by ? 'on' : ''}" aria-pressed="${k === by}">${SORTS[k][0]}</button>`,
+        `<button id="by-${k}" data-a="by" data-v="${k}" class="${k === by ? 'on' : ''}" aria-pressed="${k === by}">${sorts[k][0]}</button>`,
     );
-  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? 'By ' + name.toLowerCase() : 'Sort by: ' + name}</button><button id="flip" data-a="flip" aria-label="${SORTS[by][at.rev ? 3 : 2]}, tap to turn around">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
+  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? 'By ' + name.toLowerCase() : 'Sort by: ' + name}</button><button id="flip" data-a="flip" aria-label="${sorts[by][at.rev ? 3 : 2]}, tap to turn around">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
     sortMenuOpen ? `<div class="menu" role="group" aria-label="Sort by">${menu.join('')}</div>` : ''
   }`;
 };
@@ -117,10 +126,21 @@ const timeAgo = (t) => {
 // The top of a piece's page: what it takes to find the wood, always in the same places. The number and the size share the first line,
 // then two columns. planned = a last line when something is reserved, for where the switch at the bottom doesn't say it.
 // used = so many of them were just used
-const summaryHtml = (p, planned, used) => {
-  const cell = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
-  return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', used ? `${p.q - used} left` : p.q)}</dl>${planned ? plannedHtml(p, 1) : ''}</section>`;
-};
+// The page of hardware or paint has the same card: first = the line with the name, cells = [name, value], a dash where there is none
+const summaryCard = (first, cells, more = '') =>
+  `<section class="summary"><div class="first">${first}</div><dl>${cells.map(([k, t]) => `<div><dt>${k}</dt>${t || t === 0 ? `<dd>${t}</dd>` : NOTHING}</div>`).join('')}</dl>${more}</section>`;
+const NOTHING = '<dd class="none"><span class="vh">Nothing entered</span><span aria-hidden="true">–</span></dd>';
+const summaryHtml = (p, planned, used) =>
+  summaryCard(
+    `${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}`,
+    [
+      ['Material', esc(p.m)],
+      ['Thickness', mmText(p.t)],
+      ['Location', esc(p.loc)],
+      ['Quantity', used ? `${p.q - used} left` : p.q],
+    ],
+    planned ? plannedHtml(p, 1) : '',
+  );
 // Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" always
 // asks for the project, also when Find has one picked: nothing here says which one that is. The project then stands on the switch. With
 // only some of it reserved it is lit too, and a tap reserves more; with all of it, a tap shows what can be done with the reservation. "Used" asks what it
@@ -147,19 +167,28 @@ const stateSwitch = (p, used) => {
 // Everything about a piece that he rarely needs, in one card on its page: always the same rows, with a dash where nothing is entered
 // (grain only for wood that has one, edited only once it was). The number, how many
 // and where it is are not repeated here, they are at the top. Only to read: "Edit" changes all of it, the note too.
-const detailsHtml = (p) => {
-  const upper = (t) => t[0].toUpperCase() + t.slice(1),
-    added = p.on ? timeAgo(p.on) : '',
-    edited = p.ed ? timeAgo(p.ed) : '',
-    rows = [
-      ['Note', esc((p.note || '').trim())],
-      showsGrain(p.m) && ['Grain', upper(grainHtml(p))],
-      ['Origin', p.re && 'Reclaimed'],
-      ['Added', added && upper(added)],
-      edited && edited !== added && ['Edited', upper(edited)],
-    ].filter(Boolean);
-  return `<section class="field"><div class="grouphead"><h2>Details</h2>${actionButton('edit', '', icon('edit') + 'Edit', 'link withicon')}</div><dl class="details">${rows.map(([k, t]) => `<div><dt>${k}</dt>${t ? `<dd>${t}</dd>` : '<dd class="none"><span class="vh">Nothing entered</span><span aria-hidden="true">–</span></dd>'}</div>`).join('')}</dl></section>`;
+const upperFirst = (t) => t[0].toUpperCase() + t.slice(1);
+const datesOf = (p) => {
+  const added = p.on ? timeAgo(p.on) : '',
+    edited = p.ed ? timeAgo(p.ed) : '';
+  return [['Added', added && upperFirst(added)], edited && edited !== added && ['Edited', upperFirst(edited)]];
 };
+const detailsCard = (rows, edit) =>
+  `<section class="field"><div class="grouphead"><h2>Details</h2>${edit}</div><dl class="details">${rows
+    .filter(Boolean)
+    .map(([k, t]) => `<div><dt>${k}</dt>${t ? `<dd>${t}</dd>` : NOTHING}</div>`)
+    .join('')}</dl></section>`;
+const editLink = (a, v) => actionButton(a, v, icon('edit') + 'Edit', 'link withicon');
+const detailsHtml = (p) =>
+  detailsCard(
+    [
+      ['Note', esc((p.note || '').trim())],
+      showsGrain(p.m) && ['Grain', upperFirst(grainHtml(p))],
+      ['Origin', p.re && 'Reclaimed'],
+      ...datesOf(p),
+    ],
+    editLink('edit', ''),
+  );
 const similarHtml = (p) => {
   const a = similarPieces(p);
   return a.length

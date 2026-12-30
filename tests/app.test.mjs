@@ -2358,13 +2358,18 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#next');
     assert.equal(await page.locator('.supply').count(), 1, 'the hinge is not among the paint');
     assert.match(await page.locator('.supply').innerText(), /2\.5 litres/);
-    await page.tap(await nth(page, '#supply-2')); // the row does the same as its dots
+    // a tap opens its page, and what is done there is done
+    await page.tap(await nth(page, '#supply-2'));
+    assert.match(await page.locator('.summary').innerText(), /White[^]*2\.5 litres[^]*1 bucket/);
     await page.tap('#u-openone');
     const now = async () => {
       const { q, o, low } = await supply(page, 'White');
       return [q, o, low];
     };
     assert.deepEqual(await now(), [0, 1, 0]);
+    assert.match(await page.locator('.summary').innerText(), /1 bucket, opened/);
+    assert.equal(await page.locator('#less').isDisabled(), true);
+    await page.tap('#back');
     assert.match(await page.locator('.supply').innerText(), /1 bucket, opened/);
     await page.tap(await nth(page, '#more-2'));
     await page.tap('#u-emptied');
@@ -2422,6 +2427,69 @@ test('a supply has several pictures, which show full screen from the list and ca
     assert.equal(await page.locator('#full[open] .reel img').count(), 2);
     await page.tap('#shut');
     assert.equal(await page.locator('.supply img').count(), 1);
+  }));
+
+test('hardware and paint are filtered and sorted like the stock, each list on its own', () =>
+  phone(async (page) => {
+    const names = () => page.locator('.supply b').allInnerTexts(),
+      one = (id, k, name, more) => ({ id, k, name, q: 1, o: 0, ml: 0, len: 0, d: 0, loc: '', no: '', pics: [], low: 0, ...more }); // prettier-ignore
+    await setState(
+      page,
+      `(s) => {
+      s.supplies = ${JSON.stringify([
+        one(901, 'bucket', 'Red', { ml: 750, o: 1, q: 0, base: 'solvent', loc: 'Workshop' }),
+        one(902, 'bucket', 'White', { ml: 10000, q: 4, base: 'water' }),
+        one(903, 'bucket', 'Blue', { ml: 2500, low: 1 }),
+        one(904, 'piece', 'Hinge'),
+        one(905, 'box', 'Screws', { len: 50, d: 4 }),
+      ])};
+    }`,
+    );
+    await lookAt(page, 'paint');
+    await page.tap('#b-start-supplies');
+    assert.deepEqual(await names(), ['Blue', 'Red', 'White']);
+    await page.tap('#b-spick-st');
+    await page.tap('#k-open');
+    await page.tap('#k-low');
+    await page.tap('#next');
+    assert.deepEqual(await names(), ['Blue', 'Red']);
+    assert.equal(await page.locator('#count').innerText(), '2 of 3');
+    await page.tap('#b-spick-b');
+    await page.tap('#k-solvent');
+    await page.tap('#next');
+    assert.deepEqual(await names(), ['Red']);
+    // back from its page the filter is still there, and the type can be changed
+    await page.tap('.supply');
+    assert.match(await page.locator('.summary').innerText(), /Solvent-based/);
+    await page.tap('#b-editsupply-901');
+    await page.tap('#is-water');
+    await page.tap('#next');
+    assert.match(await page.locator('.summary').innerText(), /Water-based/, 'back on its page');
+    await page.tap('#back');
+    assert.match(await page.locator('#view').innerText(), /Nothing like that/);
+    await page.tap('#b-sall-');
+    await page.tap('#sort');
+    await page.tap('#by-size');
+    assert.deepEqual(await names(), ['White', 'Blue', 'Red']);
+    await page.tap('#sort');
+    await page.tap('#by-loc');
+    assert.deepEqual(await page.locator('#view h2').allInnerTexts(), ['No location', 'Workshop']);
+    // the other list has its own
+    await page.tap('#back');
+    await lookAt(page, 'hardware');
+    await page.tap('#b-start-supplies');
+    assert.deepEqual(await names(), ['Hinge', 'Screws 4\u00a0×\u00a050\u00a0mm']);
+    await page.tap('#b-spick-k');
+    await page.tap('#k-box');
+    await page.tap('#next');
+    assert.equal(await page.locator('.supply').count(), 1);
+    // removed from its page, with a way back
+    await page.tap('.supply');
+    await page.tap('#pieceopts');
+    await page.tap('#u-dropsupply');
+    assert.equal((await stored(page)).supplies.length, 4);
+    await page.tap('#undoit');
+    assert.equal((await stored(page)).supplies.length, 5);
   }));
 
 test('screws have a length and a thickness, typed on their own or as part of the name', () =>

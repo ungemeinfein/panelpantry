@@ -38,7 +38,7 @@
 let pendingBackup = null;
 let state,
   shownScreen = '',
-  openedFrom = null, // the list a piece was opened from, and how far it was scrolled
+  openedFrom = null, // the list a piece, hardware or paint was opened from, and how far it was scrolled
   recogniser = null,
   micMessage = '';
 const freshState = () => ({

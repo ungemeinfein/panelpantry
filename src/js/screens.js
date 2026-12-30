@@ -252,21 +252,13 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       size = minSizeText(f.l, f.w),
       any = f.m.length || f.t.length || size || f.st.length;
     return {
-      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${
-        state.stock.length || state.uses.length
-          ? actionButton(
-              'spick',
-              'st',
-              orList(
-                Object.keys(STATES)
-                  .filter((x) => f.st.includes(x))
-                  .map((x) => STATES[x]),
-              ) || 'Status',
-              f.st.length ? 'on' : '',
-            )
-          : ''
-      }</div></div></div>
-<div class="links sort">${state.stock.length && there ? `<p id="count">${any ? `${sum(all, statusCount(f.st))} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${cuts === 1 ? '1 reservation' : `${cuts} reservations`}</small><span>Tick off what was cut</span>${icon('more')}</button></div>` : ''}
+      h: `<h1 class="vh">My stock</h1>${filterChips([
+        ['spick', 'm', 'Material', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : ''],
+        ['spick', 't', 'Thickness', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : ''], // prettier-ignore
+        ['ssize', '', 'Size', size],
+        ...(state.stock.length || state.uses.length ? [['spick', 'st', 'Status', orList(Object.keys(STATES).filter((x) => f.st.includes(x)).map((x) => STATES[x]))]] : []), // prettier-ignore
+      ])}
+${listTools(!state.stock.length || !there ? '' : any ? `${sum(all, statusCount(f.st))} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock)), any, state.stock.length > 1)}${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${cuts === 1 ? '1 reservation' : `${cuts} reservations`}</small><span>Tick off what was cut</span>${icon('more')}</button></div>` : ''}
 ${
   !there
     ? ''
@@ -485,7 +477,7 @@ function headerHtml(stay) {
       : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
           (state.flow === 'projects' && ['piece', 'used', 'howmany', 'recut', 'rests', 'marks'].includes(state.v))
         ? 'My projects'
-        : state.v === 'supplies'
+        : ['supplies', 'supply', 'u_filter'].includes(state.v)
           ? state.tab === 'paint'
             ? 'My paint'
             : 'My hardware'
@@ -532,6 +524,8 @@ const screenIsStale = () =>
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
   (state.v === 'u_form' && !state.sup) ||
+  (state.v === 'supply' && !supplyById(state.sid)) ||
+  (state.v === 'u_filter' && !Object.hasOwn(SUPPLY_FILTERS, state.uq || '')) ||
   (state.v === 'u_got' && !supplyById(state.bought?.id)) ||
   (state.v === 'receipt' && !receiptById(state.receipt)) ||
   (state.v === 'load' && !pendingBackup) ||

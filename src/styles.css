@@ -3496,3 +3496,37 @@ dl.details dd {
 .rows .gone .what {
   color: var(--soft);
 }
+
+/* the page of hardware or paint: no drawing that floats behind the card */
+#view .summary + .still {
+  --under: 0px;
+  margin-top: 0;
+}
+#view .still .gal > button {
+  place-items: center;
+  padding: 0;
+  height: auto;
+  flex-basis: auto;
+  min-width: 100%;
+  scroll-snap-align: center;
+}
+.still .gal > button:not(:only-child) {
+  min-width: calc(100% - 40px);
+}
+#view .still.check button > :is(span, .switch) {
+  grid-row: 1/3;
+}
+.summary .name {
+  overflow-wrap: anywhere;
+  font-size: min(26px, 6.8vw);
+}
+.summary dd.none,
+.details dd.none {
+  color: var(--soft);
+}
+#bar .tally output {
+  font-size: 32px;
+}
+#bar .num button {
+  min-height: 68px;
+}

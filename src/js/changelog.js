@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.46',
+    '30 Dec 2026, 12:42',
+    [
+      'My hardware and My paint: a tap opens the page of that item, built like the page of a piece. The three dots in the list still have the menu for counting.',
+      'On that page: type, size, location and quantity at the top, then the pictures, opening a new one, “Running low” and the details. −1 and +1 are at the bottom.',
+      'Both lists have filters and sorting, in the same place as in My stock. Paint: type and status. Hardware: kind and status. Status is unopened, opened or running low.',
+      'Paint can be water-based or solvent-based now, in “Edit paint”. It is optional.',
+    ],
+  ],
+  [
     '0.45.1',
     '30 Dec 2026, 12:36',
     [

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G7E93bd4Co0jSyqtHaMmXkW0WOCoHDSWE+9MAxBrG1o='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ziD4nkoUM1n7f7nXzJA+gYp6ixTUvnZhbG+XPgBvXGw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3513,6 +3513,40 @@ dl.details dd {
 .rows .gone .what {
   color: var(--soft);
 }
+
+/* the page of hardware or paint: no drawing that floats behind the card */
+#view .summary + .still {
+  --under: 0px;
+  margin-top: 0;
+}
+#view .still .gal > button {
+  place-items: center;
+  padding: 0;
+  height: auto;
+  flex-basis: auto;
+  min-width: 100%;
+  scroll-snap-align: center;
+}
+.still .gal > button:not(:only-child) {
+  min-width: calc(100% - 40px);
+}
+#view .still.check button > :is(span, .switch) {
+  grid-row: 1/3;
+}
+.summary .name {
+  overflow-wrap: anywhere;
+  font-size: min(26px, 6.8vw);
+}
+.summary dd.none,
+.details dd.none {
+  color: var(--soft);
+}
+#bar .tally output {
+  font-size: 32px;
+}
+#bar .num button {
+  min-height: 68px;
+}
 </style>
   </head>
   <body>
@@ -3742,7 +3776,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 let pendingBackup = null;
 let state,
   shownScreen = '',
-  openedFrom = null, // the list a piece was opened from, and how far it was scrolled
+  openedFrom = null, // the list a piece, hardware or paint was opened from, and how far it was scrolled
   recogniser = null,
   micMessage = '';
 const freshState = () => ({
@@ -7518,6 +7552,16 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.46',
+    '30 Dec 2026, 12:42',
+    [
+      'My hardware and My paint: a tap opens the page of that item, built like the page of a piece. The three dots in the list still have the menu for counting.',
+      'On that page: type, size, location and quantity at the top, then the pictures, opening a new one, “Running low” and the details. −1 and +1 are at the bottom.',
+      'Both lists have filters and sorting, in the same place as in My stock. Paint: type and status. Hardware: kind and status. Status is unopened, opened or running low.',
+      'Paint can be water-based or solvent-based now, in “Edit paint”. It is optional.',
+    ],
+  ],
+  [
     '0.45.1',
     '30 Dec 2026, 12:36',
     [
@@ -8272,27 +8316,36 @@ const SORTS = {
   waste: ['Least waste', 1, 'Least waste first', 'Most waste first', (p) => area(p)], // only in Find, and only for a size
 };
 let sortMenuOpen = 0;
-// My stock remembers its sorting in state, Find in the search itself, so each new search starts with the least waste
+// What stands on top of every list of what is there, wood, hardware and paint: a chip per filter, [action, value, its name, what is picked],
+// then how many there are, the way back to all of them, and the sorting
+const filterChips = (chips) =>
+  `<div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${chips.map(([a, v, name, now]) => actionButton(a, v, now || name, now ? 'on' : '')).join('')}</div></div></div>`;
+const listTools = (count, any, sort) =>
+  `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${sort ? sortButtons(any) : ''}</div>`;
+// My stock remembers its sorting in state, hardware and paint beside their filters, and Find in the search itself, so each new search
+// starts with the least waste
 const sorting = () => {
   const inFind = state.v === 'results',
-    at = inFind ? state.find : state,
-    keys = Object.keys(SORTS).filter((k) => k !== 'waste');
+    supplies = state.v === 'supplies',
+    sorts = supplies ? SUPPLY_SORTS : SORTS,
+    at = inFind ? state.find : supplies ? supplyFilter() : state,
+    keys = Object.keys(sorts).filter((k) => k !== 'waste');
   if (inFind && toNumber(state.find.l)) keys.unshift('waste');
   const by = keys.includes(at.by) ? at.by : keys[0],
-    [, usual, , , value] = SORTS[by],
+    [, usual, , , value] = sorts[by],
     dir = usual * (at.rev ? -1 : 1),
     cmp = (a, b) => dir * (typeof a === 'string' ? a.localeCompare(b) : a - b);
-  return { at, keys, by, dir, cmp, compare: (p, q) => cmp(value(p), value(q)) };
+  return { at, sorts, keys, by, dir, cmp, compare: (p, q) => cmp(value(p), value(q)) };
 };
 // one button picks what to sort by, the arrow turns the order around; short: where space is tight
 const sortButtons = (short) => {
-  const { at, keys, by, dir } = sorting(),
-    name = SORTS[by][0].replace('Recently added', 'Recent'),
+  const { at, sorts, keys, by, dir } = sorting(),
+    name = sorts[by][0].replace('Recently added', 'Recent'),
     menu = keys.map(
       (k) =>
-        `<button id="by-${k}" data-a="by" data-v="${k}" class="${k === by ? 'on' : ''}" aria-pressed="${k === by}">${SORTS[k][0]}</button>`,
+        `<button id="by-${k}" data-a="by" data-v="${k}" class="${k === by ? 'on' : ''}" aria-pressed="${k === by}">${sorts[k][0]}</button>`,
     );
-  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? 'By ' + name.toLowerCase() : 'Sort by: ' + name}</button><button id="flip" data-a="flip" aria-label="${SORTS[by][at.rev ? 3 : 2]}, tap to turn around">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
+  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? 'By ' + name.toLowerCase() : 'Sort by: ' + name}</button><button id="flip" data-a="flip" aria-label="${sorts[by][at.rev ? 3 : 2]}, tap to turn around">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
     sortMenuOpen ? `<div class="menu" role="group" aria-label="Sort by">${menu.join('')}</div>` : ''
   }`;
 };
@@ -8358,10 +8411,21 @@ const timeAgo = (t) => {
 // The top of a piece's page: what it takes to find the wood, always in the same places. The number and the size share the first line,
 // then two columns. planned = a last line when something is reserved, for where the switch at the bottom doesn't say it.
 // used = so many of them were just used
-const summaryHtml = (p, planned, used) => {
-  const cell = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
-  return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', used ? `${p.q - used} left` : p.q)}</dl>${planned ? plannedHtml(p, 1) : ''}</section>`;
-};
+// The page of hardware or paint has the same card: first = the line with the name, cells = [name, value], a dash where there is none
+const summaryCard = (first, cells, more = '') =>
+  `<section class="summary"><div class="first">${first}</div><dl>${cells.map(([k, t]) => `<div><dt>${k}</dt>${t || t === 0 ? `<dd>${t}</dd>` : NOTHING}</div>`).join('')}</dl>${more}</section>`;
+const NOTHING = '<dd class="none"><span class="vh">Nothing entered</span><span aria-hidden="true">–</span></dd>';
+const summaryHtml = (p, planned, used) =>
+  summaryCard(
+    `${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}`,
+    [
+      ['Material', esc(p.m)],
+      ['Thickness', mmText(p.t)],
+      ['Location', esc(p.loc)],
+      ['Quantity', used ? `${p.q - used} left` : p.q],
+    ],
+    planned ? plannedHtml(p, 1) : '',
+  );
 // Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" always
 // asks for the project, also when Find has one picked: nothing here says which one that is. The project then stands on the switch. With
 // only some of it reserved it is lit too, and a tap reserves more; with all of it, a tap shows what can be done with the reservation. "Used" asks what it
@@ -8388,19 +8452,28 @@ const stateSwitch = (p, used) => {
 // Everything about a piece that he rarely needs, in one card on its page: always the same rows, with a dash where nothing is entered
 // (grain only for wood that has one, edited only once it was). The number, how many
 // and where it is are not repeated here, they are at the top. Only to read: "Edit" changes all of it, the note too.
-const detailsHtml = (p) => {
-  const upper = (t) => t[0].toUpperCase() + t.slice(1),
-    added = p.on ? timeAgo(p.on) : '',
-    edited = p.ed ? timeAgo(p.ed) : '',
-    rows = [
-      ['Note', esc((p.note || '').trim())],
-      showsGrain(p.m) && ['Grain', upper(grainHtml(p))],
-      ['Origin', p.re && 'Reclaimed'],
-      ['Added', added && upper(added)],
-      edited && edited !== added && ['Edited', upper(edited)],
-    ].filter(Boolean);
-  return `<section class="field"><div class="grouphead"><h2>Details</h2>${actionButton('edit', '', icon('edit') + 'Edit', 'link withicon')}</div><dl class="details">${rows.map(([k, t]) => `<div><dt>${k}</dt>${t ? `<dd>${t}</dd>` : '<dd class="none"><span class="vh">Nothing entered</span><span aria-hidden="true">–</span></dd>'}</div>`).join('')}</dl></section>`;
+const upperFirst = (t) => t[0].toUpperCase() + t.slice(1);
+const datesOf = (p) => {
+  const added = p.on ? timeAgo(p.on) : '',
+    edited = p.ed ? timeAgo(p.ed) : '';
+  return [['Added', added && upperFirst(added)], edited && edited !== added && ['Edited', upperFirst(edited)]];
 };
+const detailsCard = (rows, edit) =>
+  `<section class="field"><div class="grouphead"><h2>Details</h2>${edit}</div><dl class="details">${rows
+    .filter(Boolean)
+    .map(([k, t]) => `<div><dt>${k}</dt>${t ? `<dd>${t}</dd>` : NOTHING}</div>`)
+    .join('')}</dl></section>`;
+const editLink = (a, v) => actionButton(a, v, icon('edit') + 'Edit', 'link withicon');
+const detailsHtml = (p) =>
+  detailsCard(
+    [
+      ['Note', esc((p.note || '').trim())],
+      showsGrain(p.m) && ['Grain', upperFirst(grainHtml(p))],
+      ['Origin', p.re && 'Reclaimed'],
+      ...datesOf(p),
+    ],
+    editLink('edit', ''),
+  );
 const similarHtml = (p) => {
   const a = similarPieces(p);
   return a.length
@@ -9537,21 +9610,13 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       size = minSizeText(f.l, f.w),
       any = f.m.length || f.t.length || size || f.st.length;
     return {
-      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${
-        state.stock.length || state.uses.length
-          ? actionButton(
-              'spick',
-              'st',
-              orList(
-                Object.keys(STATES)
-                  .filter((x) => f.st.includes(x))
-                  .map((x) => STATES[x]),
-              ) || 'Status',
-              f.st.length ? 'on' : '',
-            )
-          : ''
-      }</div></div></div>
-<div class="links sort">${state.stock.length && there ? `<p id="count">${any ? `${sum(all, statusCount(f.st))} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${cuts === 1 ? '1 reservation' : `${cuts} reservations`}</small><span>Tick off what was cut</span>${icon('more')}</button></div>` : ''}
+      h: `<h1 class="vh">My stock</h1>${filterChips([
+        ['spick', 'm', 'Material', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : ''],
+        ['spick', 't', 'Thickness', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : ''], // prettier-ignore
+        ['ssize', '', 'Size', size],
+        ...(state.stock.length || state.uses.length ? [['spick', 'st', 'Status', orList(Object.keys(STATES).filter((x) => f.st.includes(x)).map((x) => STATES[x]))]] : []), // prettier-ignore
+      ])}
+${listTools(!state.stock.length || !there ? '' : any ? `${sum(all, statusCount(f.st))} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock)), any, state.stock.length > 1)}${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${cuts === 1 ? '1 reservation' : `${cuts} reservations`}</small><span>Tick off what was cut</span>${icon('more')}</button></div>` : ''}
 ${
   !there
     ? ''
@@ -9770,7 +9835,7 @@ function headerHtml(stay) {
       : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
           (state.flow === 'projects' && ['piece', 'used', 'howmany', 'recut', 'rests', 'marks'].includes(state.v))
         ? 'My projects'
-        : state.v === 'supplies'
+        : ['supplies', 'supply', 'u_filter'].includes(state.v)
           ? state.tab === 'paint'
             ? 'My paint'
             : 'My hardware'
@@ -9817,6 +9882,8 @@ const screenIsStale = () =>
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
   (state.v === 'u_form' && !state.sup) ||
+  (state.v === 'supply' && !supplyById(state.sid)) ||
+  (state.v === 'u_filter' && !Object.hasOwn(SUPPLY_FILTERS, state.uq || '')) ||
   (state.v === 'u_got' && !supplyById(state.bought?.id)) ||
   (state.v === 'receipt' && !receiptById(state.receipt)) ||
   (state.v === 'load' && !pendingBackup) ||
@@ -10462,6 +10529,7 @@ const UNDO_SCREENS = [
   'shop',
   'receipts',
   'supplies',
+  'supply',
   'tasks',
 ];
 // A tap can bring up a button at the bottom, which leaves less room for the page: what was tapped moves up with it, instead of
@@ -10796,7 +10864,7 @@ const actions = {
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
     // back from the page of a piece: the list is where he left it
-    if (was === 'piece' && state.v === openedFrom?.v) $('view').scrollTop = openedFrom.top;
+    if (['piece', 'supply'].includes(was) && state.v === openedFrom?.v) $('view').scrollTop = openedFrom.top;
     if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
   },
   go(d) {
@@ -10827,6 +10895,11 @@ const actions = {
     searchAnswered();
   },
   spick(d) {
+    if (state.v === 'supplies') {
+      state.uq = d.v;
+      state.sf.pick = [...supplyFilter()[d.v]];
+      return go('u_filter');
+    }
     state.sf.pick = [...state.sf[d.v]];
     go({ m: 's_mat', t: 's_thick', st: 's_state' }[d.v]);
   },
@@ -10849,7 +10922,8 @@ const actions = {
     actions.back();
   },
   sall() {
-    state.sf = freshNavigation().sf;
+    if (state.v === 'supplies') Object.assign(supplyFilter(), blankSupplyFilter());
+    else state.sf = freshNavigation().sf;
     render();
   },
   open(d) {
@@ -11122,6 +11196,10 @@ const actions = {
         },
         s_thick: () => {
           state.sf.t = state.sf.pick;
+          actions.back();
+        },
+        u_filter: () => {
+          supplyFilter()[state.uq] = state.sf.pick;
           actions.back();
         },
         s_state: () => {
@@ -12372,15 +12450,17 @@ Object.assign(actions, {
 //   state.supplies  id, k = how it is counted: piece (hinges), box (screws) or bucket (paint, varnish and everything else liquid),
 //                   name, q = how many are there, of boxes and buckets the unopened ones, o = how many are opened,
 //                   ml = size of a bucket in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
+//                   base = water or solvent for paint, missing = not said,
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = running low, so it is on the shopping list; 2 = the same, but set by
 //                   itself because none was left, on and ed as for pieces, s = still a sample, see presets.js
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
+//   state.sid       the one whose page is open
 //   state.sup       the one being added or edited; amt and unit = its bucket size as typed, len and d as typed too
 //   state.bought    after "Got it" on the shopping list, while it asks how many: id, q
 //
 // Whether a box is nearly empty is not kept: new or opened is all that anyone keeps up to date.
 
-const SUPPLY_SCREENS = ['supplies', 'u_form', 'u_got'];
+const SUPPLY_SCREENS = ['supplies', 'supply', 'u_filter', 'u_form', 'u_got'];
 const MOST_ML = 1e6;
 const MOST_LEN = 2000;
 const MOST_D = 30;
@@ -12389,6 +12469,7 @@ const TABS = {
   hardware: { name: 'Hardware', pic: 'nut' },
   paint: { name: 'Paint', pic: 'bucket' },
 };
+const BASES = { water: 'Water-based', solvent: 'Solvent-based' };
 const tabNow = () => (Object.hasOwn(TABS, state.tab || '') ? state.tab : 'wood');
 const suppliesIn = (tab) => state.supplies.filter((s) => inPaint(s) === (tab === 'paint'));
 const supplyById = (id) => state.supplies.find((s) => s.id === id);
@@ -12431,6 +12512,7 @@ const supplyLook = (s) =>
   JSON.stringify([
     ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
     ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
+    ...(s.base ? [s.base] : []),
   ]);
 const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
 function addSampleSupplies() {
@@ -12465,6 +12547,7 @@ function readSupplies(list, photos, locs) {
       ml: s?.k === 'bucket' ? Math.min(MOST_ML, Math.round(toNumber(s.ml))) : 0,
       len: s?.k === 'box' ? Math.min(MOST_LEN, Math.round(toNumber(s.len))) : 0,
       d: s?.k === 'box' ? Math.min(MOST_D, oneDecimal(s.d)) : 0,
+      ...(s?.k === 'bucket' && Object.hasOwn(BASES, s.base ?? '') && { base: s.base }),
       loc: locs.includes(s?.loc) ? s.loc : '',
       no: text(s?.no).slice(0, 40),
       pics: [...new Set(Array.isArray(s?.pics) ? s.pics : [s?.pic])]
@@ -12485,36 +12568,46 @@ const nameHtml = (s) =>
   esc(screwName(s))
     .replace(/ (?=(mm|cm|ml|l)\b)/g, '\u00a0')
     .replace(/ × /g, '\u00a0×\u00a0'); // no line break inside a size
-// Only to read, like every list: name, how many, and what helps to find it. Everything that changes something is in its options, which a
-// tap on the item opens as well as the three dots, as there is no page of a single supply.
-const supplyRow = (s) => {
+// Only to read, like every list: name, how many, and what helps to find it. A tap opens its page, and what changes something without
+// opening it is behind the three dots.
+const supplyRow = (s, { place = true } = {}) => {
   const pic = state.pics[s.pics[0]];
   return listItem({
     id: `supply-${s.id}`,
     kind: 'supply',
-    open: ['supplymenu', s.id],
+    open: ['opensupply', s.id],
     name: 1,
     title: nameHtml(s),
     what: amountText(s) + (s.low ? ` <span class="tag tobuy">${supplyTotal(s) ? 'Running low' : 'To buy'}</span>` : ''),
-    facts: [inPaint(s) && volumeText(s.ml), s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'],
+    facts: [
+      inPaint(s) && volumeText(s.ml),
+      BASES[s.base],
+      place && s.loc && factHtml('place', esc(s.loc)),
+      isSampleSupply(s) && 'Sample',
+    ],
     pic: pic && `<img src="${esc(pic)}" alt="">`,
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
 };
-// The options: counting on top, as that is what he comes for, and it stays open for it. Anything else closes it.
-const supplyOptions = (s) => {
-  const path = `supply-${s.id}.q`,
-    word = s.k,
-    it = (go, i, t, small, more = '') =>
-      `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}"${more}>${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
-  return `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
-<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><output id="n-${path}" data-in="${path}">${s.q}</output><span>${word === 'piece' ? (s.q === 1 ? 'piece' : 'pieces') : 'new'}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>
-<ul>${word !== 'piece' && s.q ? it('openone', word === 'bucket' ? 'bucket' : 'stock', `Open a new ${word}`) : ''}${s.o ? it('emptied', 'clear', `${s.o > 1 ? 'An' : 'The'} opened ${word} is empty`) : ''}${
-    s.low
-      ? it('low', 'list', 'Not running low', 'Takes it off the shopping list')
-      : it('low', 'list', 'Running low', 'Puts it on the shopping list')
-  }${s.pics.some((k) => state.pics[k]) ? it('supplypics', 'camera', s.pics.length > 1 ? `Show ${s.pics.length} pictures` : 'Show the picture') : ''}${it('editsupply', 'edit', 'Edit')}</ul>`;
+// how many are there, boxes and buckets only the new ones, between −1 and +1
+const supplyCounter = (s) => {
+  const path = `supply-${s.id}.q`;
+  return `<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><output id="n-${path}" data-in="${path}">${s.q}</output><span>${s.k === 'piece' ? (s.q === 1 ? 'piece' : 'pieces') : 'new'}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>`;
 };
+const openText = (s) => `Open a new ${s.k}`;
+const emptyText = (s) => `${s.o > 1 ? 'An' : 'The'} opened ${s.k} is empty`;
+const picturesIn = (s) => s.pics.map((k) => state.pics[k]).filter(Boolean);
+const optionHtml = (s, go, i, t, small) =>
+  `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
+// The options in a list: counting on top, as that is what he comes for, and it stays open for it. Anything else closes it.
+const supplyOptions = (s) =>
+  `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
+${supplyCounter(s)}
+<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${
+    s.low
+      ? optionHtml(s, 'low', 'list', 'Not running low', 'Takes it off the shopping list')
+      : optionHtml(s, 'low', 'list', 'Running low', 'Puts it on the shopping list')
+  }${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -12527,13 +12620,24 @@ const twoWays = (label, action, now, choices) =>
   `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
 
 Object.assign(screens, {
-  supplies() {
-    const paint = state.tab === 'paint',
-      list = suppliesIn(state.tab).sort(bySupplyName);
+  // The page of one: built like the page of a piece. What changes how many there are is at the bottom, where a piece has its switch.
+  supply() {
+    const s = supplyById(state.sid),
+      pics = picturesIn(s),
+      row = (a, t, i) => `<button id="u-${a}" data-a="${a}" data-v="${s.id}"><span>${t}</span>${icon(i)}</button>`;
     return {
-      h: `<h1 class="vh">${paint ? 'My paint' : 'My hardware'}</h1>${
-        list.length ? listHtml(list.map(supplyRow)) : `<h2>${paint ? 'No paint yet.' : 'No hardware yet.'}</h2>`
-      }`,
+      h: `${summaryCard(
+        `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymore" data-v="${s.id}"><span class="vh">Options</span>${icon('menu')}</button>`,
+        [
+          ...(inPaint(s) ? [['Type', BASES[s.base]], ['Size', volumeText(s.ml)]] : []), // prettier-ignore
+          ['Location', esc(s.loc)],
+          ['Quantity', amountText(s)],
+        ],
+      )}
+${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}
+<div class="check still">${s.k !== 'piece' && s.q ? row('openone', openText(s), s.k === 'bucket' ? 'bucket' : 'stock') : ''}${s.o ? row('emptied', emptyText(s), 'clear') : ''}<button id="u-low" data-a="low" data-v="${s.id}" role="switch" aria-checked="${!!s.low}"><span>Running low</span><i class="switch"></i></button></div>
+${detailsCard([['Item no.', esc(s.no)], ...datesOf(s)], editLink('editsupply', s.id))}`,
+      b: supplyCounter(s),
     };
   },
   u_form() {
@@ -12551,7 +12655,7 @@ Object.assign(screens, {
             ])
       }<div class="partin details">${supplyField('name', 'Name', s.name, paint ? 'toamount' : packed ? 'tolength' : 'typed')}${
         paint
-          ? `<div class="volume">${supplyField('amt', 'Bucket size', s.amt, 'typed', ' inputmode="decimal"')}${twoWays('Unit', 'unit', s.unit, [['l', 'Litres'], ['ml', 'ml']])}</div>` // prettier-ignore
+          ? `<div class="volume">${supplyField('amt', 'Bucket size', s.amt, 'typed', ' inputmode="decimal"')}${twoWays('Unit', 'unit', s.unit, [['l', 'Litres'], ['ml', 'ml']])}</div>${twoWays('Type', 'base', s.base, Object.entries(BASES))}` // prettier-ignore
           : packed
             ? `<div class="col2">${supplyField('len', 'Length in mm', s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', 'Thickness in mm', s.d, 'typed', ' inputmode="decimal"')}</div>` // prettier-ignore
             : ''
@@ -12569,7 +12673,7 @@ Object.assign(screens, {
         .map((l) => placeButton('supplyloc', l, s.loc === l ? 'on' : ''))
         .join(
           '',
-        )}</div></section><div class="partin details">${supplyField('no', 'Product number (optional)', s.no, 'typed')}</div>${s.id ? `<div class="links">${actionButton('dropsupply', '', 'Remove from the list', 'link')}</div>` : ''}`,
+        )}</div></section><div class="partin details">${supplyField('no', 'Product number (optional)', s.no, 'typed')}</div>${s.id ? `<div class="links">${actionButton('dropsupply', s.id, 'Remove from the list', 'link')}</div>` : ''}`,
       b: '<button class="main" id="next" data-a="savesupply">Save</button>',
     };
   },
@@ -12588,6 +12692,16 @@ Object.assign(actions, {
   supplymenu(d) {
     const s = supplyById(+d.v);
     openSheet(`Options for ${nameHtml(s)}`, `<div class="counting" data-supply="${s.id}">${supplyOptions(s)}</div>`);
+  },
+  opensupply(d) {
+    openedFrom = { v: state.v, top: $('view').scrollTop };
+    state.sid = +d.v;
+    go('supply');
+  },
+  // the three dots on its page: what isn't on the page itself
+  supplymore(d) {
+    const s = supplyById(+d.v);
+    openSheet(`Options for ${nameHtml(s)}`, `<ul>${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
   },
   supplypics(d) {
     leaveOverlays();
@@ -12608,9 +12722,9 @@ Object.assign(actions, {
   editsupply(d) {
     leaveOverlays();
     const s = supplyById(+d.v),
-      { id, k, name, q, o, ml, len, d: thick, loc, no, pics } = s,
+      { id, k, name, q, o, ml, len, d: thick, base = '', loc, no, pics } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', loc, no, pics: [...pics] }; // prettier-ignore
+    state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, loc, no, pics: [...pics] }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     go('u_form');
   },
@@ -12625,6 +12739,11 @@ Object.assign(actions, {
   },
   unit(d) {
     state.sup.unit = d.v;
+    render();
+  },
+  // both are optional, so a second tap takes it back
+  base(d) {
+    state.sup.base = state.sup.base === d.v ? '' : d.v;
     render();
   },
   countby(d) {
@@ -12665,6 +12784,7 @@ Object.assign(actions, {
       ml,
       len,
       d: thick,
+      ...(paint && x.base && { base: x.base }),
       loc: x.loc,
       no: x.no.trim(),
       pics: x.pics,
@@ -12674,7 +12794,7 @@ Object.assign(actions, {
         (s) =>
           s.id !== x.id &&
           s.name.toLowerCase() === name.toLowerCase() &&
-          ['k', 'ml', 'len', 'd'].every((k) => s[k] === kept[k]),
+          ['k', 'ml', 'len', 'd', 'base'].every((k) => (s[k] || '') === (kept[k] || '')),
       )
     )
       // prettier-ignore
@@ -12682,17 +12802,22 @@ Object.assign(actions, {
     dropUndo();
     let s = supplyById(x.id);
     const before = s ? supplyTotal(s) : 0;
-    if (s) Object.assign(s, kept);
-    else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
+    if (s) {
+      delete s.base;
+      Object.assign(s, kept);
+    } else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
     supplyChanged(s, before);
     state.sup = null;
     state.tab = paint ? 'paint' : 'hardware';
+    if (x.id && state.hist.at(-1) === 'supply') return actions.back();
     state.hist = ['home'];
+    if (!suitsSupplyFilter(supplyFilter())(s)) Object.assign(supplyFilter(), blankSupplyFilter());
     go('supplies', 1);
     $('supply-' + s.id).scrollIntoView({ block: 'center' });
   },
-  dropsupply() {
-    const s = supplyById(state.sup.id);
+  dropsupply(d) {
+    leaveOverlays();
+    const s = supplyById(+d.v);
     rememberUndo(`Removed ${s.name}.`);
     state.supplies = state.supplies.filter((x) => x !== s);
     state.sup = null;
@@ -12739,6 +12864,103 @@ Object.assign(actions, {
     state.bought = null;
     state.hist.pop();
     go('shop', 1);
+  },
+});
+
+/* ==== supply-list.js ==== */
+// My hardware and My paint: the same list as My stock, with the same filters, count and sorting on top (filterChips and listTools in
+// parts.js). Whatever changes in one of the three lists changes in all of them, or has its reason in docs/list-items.md.
+//
+//   state.uf  one entry per list, hardware and paint: b, k, st = what is picked of each filter below, empty = everything;
+//             by and rev = the sorting. The picks of an open question are in state.sf.pick, as in My stock
+//   state.uq  which filter is being asked for: b, k or st
+
+const SUPPLY_FILTERS = {
+  b: {
+    name: 'Type',
+    title: 'Filter by type',
+    all: 'All types',
+    values: { ...BASES, none: 'Not entered' },
+    of: (s) => [s.base || 'none'],
+  },
+  k: {
+    name: 'Kind',
+    title: 'Filter by kind',
+    all: 'All kinds',
+    values: { piece: 'Single pieces', box: 'Boxes of screws' },
+    of: (s) => [s.k],
+  },
+  st: {
+    name: 'Status',
+    title: 'Filter by status',
+    all: 'All of them',
+    values: { full: 'Unopened', open: 'Opened', low: 'Running low' },
+    of: (s) => [s.q && s.k !== 'piece' && 'full', s.o && 'open', s.low && 'low'],
+  },
+};
+const filtersOf = (tab) => (tab === 'paint' ? ['b', 'st'] : ['k', 'st']);
+const blankSupplyFilter = () => ({ b: [], k: [], st: [] });
+const supplyFilter = () => {
+  const tab = state.tab === 'paint' ? 'paint' : 'hardware';
+  state.uf ??= {};
+  return (state.uf[tab] ??= blankSupplyFilter());
+};
+const suitsSupplyFilter = (f) => (s) =>
+  filtersOf(inPaint(s) ? 'paint' : 'hardware').every(
+    (x) => !f[x].length || SUPPLY_FILTERS[x].of(s).some((v) => f[x].includes(v)),
+  );
+const filterNames = (x, picked) =>
+  orList(
+    Object.keys(SUPPLY_FILTERS[x].values)
+      .filter((v) => picked.includes(v))
+      .map((v) => SUPPLY_FILTERS[x].values[v]),
+  );
+const SUPPLY_SORTS = {
+  name: ['Name', 1, 'A to Z', 'Z to A', (s) => s.name],
+  left: ['Amount left', 1, 'Least first', 'Most first', (s) => supplyTotal(s)],
+  size: ['Size', -1, 'Biggest first', 'Smallest first', (s) => s.ml || s.len || 0],
+  loc: ['Location', 1, 'A to Z', 'Z to A', (s) => s.loc],
+  id: ['Recently added', -1, 'Newest first', 'Oldest first', (s) => s.id],
+};
+
+Object.assign(screens, {
+  supplies() {
+    const paint = state.tab === 'paint',
+      f = supplyFilter(),
+      { by, cmp, compare } = sorting(),
+      all = suppliesIn(state.tab),
+      list = all.filter(suitsSupplyFilter(f)).sort((a, b) => compare(a, b) || bySupplyName(a, b)),
+      any = filtersOf(state.tab).some((x) => f[x].length),
+      head = `<h1 class="vh">${paint ? 'My paint' : 'My hardware'}</h1>`;
+    if (!all.length) return { h: `${head}<h2>${paint ? 'No paint yet.' : 'No hardware yet.'}</h2>` };
+    return {
+      h: `${head}${filterChips(filtersOf(state.tab).map((x) => ['spick', x, SUPPLY_FILTERS[x].name, filterNames(x, f[x])]))}
+${listTools(any ? `${list.length} of ${all.length}` : plural(all.length, 'item'), any, all.length > 1)}
+${
+  !list.length
+    ? `<h2>Nothing like that on the list.</h2>`
+    : by === 'loc'
+      ? unique(list.map((s) => s.loc))
+          .sort(cmp)
+          .map(
+            (l) =>
+              `<section class="field"><h2>${esc(l) || 'No location'}</h2>${listHtml(list.filter((s) => s.loc === l).map((s) => supplyRow(s, { place: false })))}</section>`,
+          )
+          .join('')
+      : listHtml(list.map((s) => supplyRow(s)))
+}`,
+    };
+  },
+  u_filter() {
+    const { title, all, values, of } = SUPPLY_FILTERS[state.uq],
+      { pick } = state.sf,
+      list = suppliesIn(state.tab),
+      count = (v) => list.filter((s) => of(s).includes(v)).length,
+      shown = Object.keys(values).filter((v) => v !== 'none' || count(v) || pick.includes(v));
+    return {
+      h: `<h1>${title}</h1>${tickButtons('sf.pick', shown, pick, (v) => `<span>${values[v]}<small>${plural(count(v), 'item')}</small></span>`)}`,
+      b: nextButton(pick.length ? `Show ${state.tab === 'paint' ? 'paint' : 'hardware'}` : all),
+    };
   },
 });
 
@@ -15276,7 +15498,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-42897116') {
+    if (all.length && all.at(-1) !== 'sheet-stock-bcb6b623') {
       due = true;
       swap();
     }
