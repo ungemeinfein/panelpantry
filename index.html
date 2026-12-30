@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-f/T1OgmgoZh5+cMtS3vfruBZVFZqXrRhwvrhzM6iZgo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qyo4SSF44kdxU1TrRVqXSdJNQEVasG1PAb7oxjtniO8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -7339,6 +7339,16 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.43.1',
+    '30 Dec 2026, 12:30',
+    [
+      'The bar at the top always names the part of the app that is open, never “Panel Pantry”: Maintenance checklist, App settings, Materials and locations, Backup and export, What changed, Sync between devices.',
+      'These pages no longer repeat that name as a heading below it. Editing a piece doesn’t either.',
+      'The shopping list of one project says “Shopping list” at the top and the project below. It said “My projects”.',
+      'Maintenance checklist: ticking an item at the bottom moves it up when “Untick all” appears, so it stays in view. The same goes for ticking cuts in the “Reserved” list.',
+    ],
+  ],
+  [
     '0.43',
     '30 Dec 2026, 12:28',
     [
@@ -9242,7 +9252,7 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
       r = (v, k, t) =>
         `<button id="r-${v}" data-a="fix" data-v="${v}" aria-label="Change ${k}: ${esc(t)}"><small>${k}</small><span>${esc(t)}</span>${icon('more')}</button>`;
     return {
-      h: `<h1>${f.id ? 'Edit piece' : 'Check and save'}</h1><div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain ${grainSide(grain)}. Switch"><small>Grain</small><span>${grainHtml(grain).replace('a', 'A')}</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}${f.left ? '' : `<button id="reclaimed" data-a="reclaimed" role="switch" aria-checked="${!!f.re}"><span>Reclaimed</span><i class="switch"></i></button>`}</div>
+      h: `${f.id ? '<h1 class="vh">Edit piece</h1>' : '<h1>Check and save</h1>'}<div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain ${grainSide(grain)}. Switch"><small>Grain</small><span>${grainHtml(grain).replace('a', 'A')}</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}${f.left ? '' : `<button id="reclaimed" data-a="reclaimed" role="switch" aria-checked="${!!f.re}"><span>Reclaimed</span><i class="switch"></i></button>`}</div>
 <h2>Quantity</h2>${countInput('form.q', f.q, 'typed')}
 ${
   photosOf(f).length
@@ -9351,7 +9361,7 @@ ${
   // settings and backup
   presets() {
     return {
-      h: `<h1>Materials and locations</h1><section class="field"><h2>Locations</h2><ul class="edit">${state.locs
+      h: `<h1 class="vh">Materials and locations</h1><section class="field"><h2>Locations</h2><ul class="edit">${state.locs
         .map((l, i) => {
           return `<li><input type="text" id="loc${i}" data-re="loc" data-v="${esc(l)}" value="${esc(l)}" aria-label="Name of location ${i + 1}"><button data-a="del" data-k="loc" data-v="${esc(l)}" aria-label="Remove ${esc(l)}">Remove</button></li>`;
         })
@@ -9362,13 +9372,13 @@ ${
   },
   files() {
     return {
-      h: `<h1>Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}${state.sync ? '<p class="soft">Sign out of syncing to load a backup, as it would replace the list on every device.</p>' : '<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label>'}</section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
+      h: `<h1 class="vh">Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}${state.sync ? '<p class="soft">Sign out of syncing to load a backup, as it would replace the list on every device.</p>' : '<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label>'}</section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
     };
   },
   // from the version number on the home screen
   news() {
     return {
-      h: `<h1>What changed</h1>${RELEASES.map(
+      h: `<h1 class="vh">What changed</h1>${RELEASES.map(
         ([v, at, changes], i) =>
           `<section class="release"><h2>${v || 'Before 0.9'}${i < unseen ? '<span>New</span>' : i ? '' : '<span class="seen">Latest</span>'}</h2><p class="soft">${at}</p><ul>${changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>`,
       ).join('')}`,
@@ -9482,17 +9492,35 @@ const cartButton = () => {
 // in every list of what is there: wood, hardware and paint
 const addButton = () =>
   `<button id="addhere" data-a="${state.v === 'supplies' ? 'newsupply' : 'addhere'}"><span class="vh">${state.v !== 'supplies' ? 'Add a piece' : state.tab === 'paint' ? 'Add paint' : 'Add hardware'}</span>${icon('add')}</button>`;
+// The bar at the top names the part of the app that is open, never the app itself. Where that already says it all, the page has
+// its heading only for screen readers (class vh); a page further in has a visible heading of its own.
+const SECTIONS = {
+  presets: 'Materials and locations',
+  mat: 'Materials and locations',
+  thickness: 'Materials and locations',
+  moveto: 'Materials and locations',
+  files: 'Backup and export',
+  load: 'Backup and export',
+  news: 'What changed',
+  settings: 'App settings',
+  tasks: 'Maintenance checklist',
+  sync: 'Sync between devices',
+  join: 'Sync between devices',
+  shop: 'Shopping list',
+  u_got: 'Shopping list',
+};
 function headerHtml(stay) {
   if (state.v === 'home') return cartButton() + menuButton();
   const a = state.v.startsWith('a_'),
     f = state.form,
     find = state.flow ? state.flow === 'find' : /^(f_|results)/.test(state.v);
   const t =
-    state.v === 'p_part'
+    SECTIONS[state.v] ||
+    (state.v === 'p_part'
       ? state.part.id
         ? 'Edit part'
         : 'Add parts'
-      : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies' && !(state.v === 'shop' && !state.shop)) ||
+      : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
           (state.flow === 'projects' &&
             ['piece', 'used', 'howmany', 'whichproject', 'whatused', 'recut', 'reserved', 'rests', 'marks'].includes(
               state.v,
@@ -9506,38 +9534,23 @@ function headerHtml(stay) {
             ? inPaint(state.sup)
               ? 'Paint'
               : 'Hardware'
-            : ['u_got', 'shop'].includes(state.v)
-              ? 'Shopping list'
-              : RECEIPT_SCREENS.includes(state.v)
-                ? 'Receipts'
-                : a
-                  ? f.left
+            : RECEIPT_SCREENS.includes(state.v)
+              ? 'Receipts'
+              : a
+                ? f.left
+                  ? 'Add an offcut'
+                  : f.id
+                    ? 'Edit a piece'
+                    : 'Add a piece'
+                : state.v === 'label'
+                  ? state.label.left
                     ? 'Add an offcut'
-                    : f.id
-                      ? 'Edit a piece'
-                      : 'Add a piece'
-                  : state.v === 'label'
-                    ? state.label.left
-                      ? 'Add an offcut'
-                      : 'Add a piece'
-                    : [
-                          'presets',
-                          'mat',
-                          'thickness',
-                          'moveto',
-                          'files',
-                          'load',
-                          'news',
-                          'settings',
-                          'tasks',
-                          'sync',
-                        ].includes(state.v)
-                      ? 'Panel Pantry'
-                      : state.flow === 'add'
-                        ? 'Add a piece'
-                        : find
-                          ? 'Find a piece'
-                          : 'My stock';
+                    : 'Add a piece'
+                  : state.flow === 'add'
+                    ? 'Add a piece'
+                    : find
+                      ? 'Find a piece'
+                      : 'My stock');
   const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
@@ -10019,7 +10032,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
     return {
       h: `${
         state.shop
-          ? `<div><h1>Shopping list</h1><p class="soft">${projectHtml(scope[0])}</p></div>`
+          ? `<h1>${projectHtml(scope[0])}</h1>`
           : `<h1 class="vh">Shopping list</h1>${oneByOneField('extra.text', 'addextra')}${extrasHtml()}`
       }${
         !state.shop && (groups.length || bought.length)
@@ -10218,6 +10231,16 @@ const UNDO_SCREENS = [
   'supplies',
   'tasks',
 ];
+// A tap can bring up a button at the bottom, which leaves less room for the page: what was tapped moves up with it, instead of
+// disappearing behind the button
+let tappedId = '';
+function keepInView(room) {
+  const v = $('view'),
+    row = tappedId && v.clientHeight < room && $(tappedId);
+  if (!row || !v.contains(row)) return;
+  const below = (row.closest('li') || row).getBoundingClientRect().bottom + 12 - v.getBoundingClientRect().bottom;
+  if (below > 0) v.scrollBy({ top: below, behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
 function render() {
   if (shownScreen !== state.v) {
     sortMenuOpen = 0;
@@ -10230,7 +10253,8 @@ function render() {
   stopTyping();
   const act = typed && !state.err ? '' : el?.id,
     v = $('view'),
-    top = v.scrollTop;
+    top = v.scrollTop,
+    room = v.clientHeight;
   tidyProjects();
   if (screenIsStale()) {
     state.v = 'home';
@@ -10265,6 +10289,7 @@ function render() {
   startUndoTimer();
   v.scrollTop = again && !state.err ? top : 0;
   if (again && act && $(act)) $(act).focus({ preventScroll: true });
+  if (again) keepInView(room);
   const fresh = shownScreen !== state.v;
   shownScreen = state.v;
   syncTape();
@@ -12594,7 +12619,7 @@ Object.assign(screens, {
   tasks() {
     if (shownScreen !== 'tasks' || !state.tasks.length) removingTasks = 0;
     return {
-      h: `<h1>Maintenance checklist</h1>${oneByOneField('task.text', 'addtask')}${
+      h: `<h1 class="vh">Maintenance checklist</h1>${oneByOneField('task.text', 'addtask')}${
         state.tasks.length
           ? `<section class="field others"><div class="grouphead"><h2>${tasksText()}</h2>${actionButton('edittasks', '', removingTasks ? 'Done' : 'Remove items', 'link')}</div><ul class="rows">${state.tasks.map(taskRow).join('')}</ul></section>`
           : ''
@@ -12825,7 +12850,9 @@ document.addEventListener('click', (e) => {
     n.blur();
     if (state.err) return;
   } // finish a rename before leaving
+  tappedId = b.id;
   actions[b.dataset.a](b.dataset, e);
+  tappedId = '';
 });
 document.addEventListener('input', (e) => {
   const p = e.target.dataset.in;
@@ -13339,7 +13366,7 @@ const thicknessSample = () => {
 Object.assign(screens, {
   settings() {
     return {
-      h: `<h1>App settings</h1><section class="field"><h2>Thickness in drawings</h2>${thicknessSample()}${settingSwitch(
+      h: `<h1 class="vh">App settings</h1><section class="field"><h2>Thickness in drawings</h2>${thicknessSample()}${settingSwitch(
         'real',
         'Thickness in drawings',
         state.real,
@@ -14596,7 +14623,7 @@ Object.assign(screens, {
     const s = state.sync;
     return {
       h: !s
-        ? `<h1>Sync between devices</h1><p>Sign in with the same email on your phone and computer to see the same stock and projects on both. Photos and receipts stay on each device.</p>${signInForm()}`
+        ? `<h1 class="vh">Sync between devices</h1><p>Sign in with the same email on your phone and computer to see the same stock and projects on both. Photos and receipts stay on each device.</p>${signInForm()}`
         : `<h1>${esc(s.name)}</h1><p>Signed in as ${esc(s.email)}</p><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects and the shopping list are shared. Photos and receipts stay on this device.</p><div class="links">${s.stop === 'signin' ? '' : actionButton('synctry', '', 'Check now', 'link')}${actionButton('signout', '', 'Sign out', 'link')}</div>`,
     };
   },
@@ -14903,7 +14930,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-4eb77e2e') {
+    if (all.length && all.at(-1) !== 'sheet-stock-22e6fd86') {
       due = true;
       swap();
     }

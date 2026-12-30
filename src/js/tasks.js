@@ -59,7 +59,7 @@ Object.assign(screens, {
   tasks() {
     if (shownScreen !== 'tasks' || !state.tasks.length) removingTasks = 0;
     return {
-      h: `<h1>Maintenance checklist</h1>${oneByOneField('task.text', 'addtask')}${
+      h: `<h1 class="vh">Maintenance checklist</h1>${oneByOneField('task.text', 'addtask')}${
         state.tasks.length
           ? `<section class="field others"><div class="grouphead"><h2>${tasksText()}</h2>${actionButton('edittasks', '', removingTasks ? 'Done' : 'Remove items', 'link')}</div><ul class="rows">${state.tasks.map(taskRow).join('')}</ul></section>`
           : ''

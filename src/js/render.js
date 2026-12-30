@@ -19,6 +19,16 @@ const UNDO_SCREENS = [
   'supplies',
   'tasks',
 ];
+// A tap can bring up a button at the bottom, which leaves less room for the page: what was tapped moves up with it, instead of
+// disappearing behind the button
+let tappedId = '';
+function keepInView(room) {
+  const v = $('view'),
+    row = tappedId && v.clientHeight < room && $(tappedId);
+  if (!row || !v.contains(row)) return;
+  const below = (row.closest('li') || row).getBoundingClientRect().bottom + 12 - v.getBoundingClientRect().bottom;
+  if (below > 0) v.scrollBy({ top: below, behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
 function render() {
   if (shownScreen !== state.v) {
     sortMenuOpen = 0;
@@ -31,7 +41,8 @@ function render() {
   stopTyping();
   const act = typed && !state.err ? '' : el?.id,
     v = $('view'),
-    top = v.scrollTop;
+    top = v.scrollTop,
+    room = v.clientHeight;
   tidyProjects();
   if (screenIsStale()) {
     state.v = 'home';
@@ -66,6 +77,7 @@ function render() {
   startUndoTimer();
   v.scrollTop = again && !state.err ? top : 0;
   if (again && act && $(act)) $(act).focus({ preventScroll: true });
+  if (again) keepInView(room);
   const fresh = shownScreen !== state.v;
   shownScreen = state.v;
   syncTape();

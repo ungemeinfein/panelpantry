@@ -21,7 +21,7 @@ const thicknessSample = () => {
 Object.assign(screens, {
   settings() {
     return {
-      h: `<h1>App settings</h1><section class="field"><h2>Thickness in drawings</h2>${thicknessSample()}${settingSwitch(
+      h: `<h1 class="vh">App settings</h1><section class="field"><h2>Thickness in drawings</h2>${thicknessSample()}${settingSwitch(
         'real',
         'Thickness in drawings',
         state.real,

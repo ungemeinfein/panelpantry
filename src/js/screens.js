@@ -179,7 +179,7 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
       r = (v, k, t) =>
         `<button id="r-${v}" data-a="fix" data-v="${v}" aria-label="Change ${k}: ${esc(t)}"><small>${k}</small><span>${esc(t)}</span>${icon('more')}</button>`;
     return {
-      h: `<h1>${f.id ? 'Edit piece' : 'Check and save'}</h1><div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain ${grainSide(grain)}. Switch"><small>Grain</small><span>${grainHtml(grain).replace('a', 'A')}</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}${f.left ? '' : `<button id="reclaimed" data-a="reclaimed" role="switch" aria-checked="${!!f.re}"><span>Reclaimed</span><i class="switch"></i></button>`}</div>
+      h: `${f.id ? '<h1 class="vh">Edit piece</h1>' : '<h1>Check and save</h1>'}<div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain ${grainSide(grain)}. Switch"><small>Grain</small><span>${grainHtml(grain).replace('a', 'A')}</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}${f.left ? '' : `<button id="reclaimed" data-a="reclaimed" role="switch" aria-checked="${!!f.re}"><span>Reclaimed</span><i class="switch"></i></button>`}</div>
 <h2>Quantity</h2>${countInput('form.q', f.q, 'typed')}
 ${
   photosOf(f).length
@@ -288,7 +288,7 @@ ${
   // settings and backup
   presets() {
     return {
-      h: `<h1>Materials and locations</h1><section class="field"><h2>Locations</h2><ul class="edit">${state.locs
+      h: `<h1 class="vh">Materials and locations</h1><section class="field"><h2>Locations</h2><ul class="edit">${state.locs
         .map((l, i) => {
           return `<li><input type="text" id="loc${i}" data-re="loc" data-v="${esc(l)}" value="${esc(l)}" aria-label="Name of location ${i + 1}"><button data-a="del" data-k="loc" data-v="${esc(l)}" aria-label="Remove ${esc(l)}">Remove</button></li>`;
         })
@@ -299,13 +299,13 @@ ${
   },
   files() {
     return {
-      h: `<h1>Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}${state.sync ? '<p class="soft">Sign out of syncing to load a backup, as it would replace the list on every device.</p>' : '<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label>'}</section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
+      h: `<h1 class="vh">Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}${state.sync ? '<p class="soft">Sign out of syncing to load a backup, as it would replace the list on every device.</p>' : '<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label>'}</section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
     };
   },
   // from the version number on the home screen
   news() {
     return {
-      h: `<h1>What changed</h1>${RELEASES.map(
+      h: `<h1 class="vh">What changed</h1>${RELEASES.map(
         ([v, at, changes], i) =>
           `<section class="release"><h2>${v || 'Before 0.9'}${i < unseen ? '<span>New</span>' : i ? '' : '<span class="seen">Latest</span>'}</h2><p class="soft">${at}</p><ul>${changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>`,
       ).join('')}`,
@@ -419,17 +419,35 @@ const cartButton = () => {
 // in every list of what is there: wood, hardware and paint
 const addButton = () =>
   `<button id="addhere" data-a="${state.v === 'supplies' ? 'newsupply' : 'addhere'}"><span class="vh">${state.v !== 'supplies' ? 'Add a piece' : state.tab === 'paint' ? 'Add paint' : 'Add hardware'}</span>${icon('add')}</button>`;
+// The bar at the top names the part of the app that is open, never the app itself. Where that already says it all, the page has
+// its heading only for screen readers (class vh); a page further in has a visible heading of its own.
+const SECTIONS = {
+  presets: 'Materials and locations',
+  mat: 'Materials and locations',
+  thickness: 'Materials and locations',
+  moveto: 'Materials and locations',
+  files: 'Backup and export',
+  load: 'Backup and export',
+  news: 'What changed',
+  settings: 'App settings',
+  tasks: 'Maintenance checklist',
+  sync: 'Sync between devices',
+  join: 'Sync between devices',
+  shop: 'Shopping list',
+  u_got: 'Shopping list',
+};
 function headerHtml(stay) {
   if (state.v === 'home') return cartButton() + menuButton();
   const a = state.v.startsWith('a_'),
     f = state.form,
     find = state.flow ? state.flow === 'find' : /^(f_|results)/.test(state.v);
   const t =
-    state.v === 'p_part'
+    SECTIONS[state.v] ||
+    (state.v === 'p_part'
       ? state.part.id
         ? 'Edit part'
         : 'Add parts'
-      : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies' && !(state.v === 'shop' && !state.shop)) ||
+      : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
           (state.flow === 'projects' &&
             ['piece', 'used', 'howmany', 'whichproject', 'whatused', 'recut', 'reserved', 'rests', 'marks'].includes(
               state.v,
@@ -443,38 +461,23 @@ function headerHtml(stay) {
             ? inPaint(state.sup)
               ? 'Paint'
               : 'Hardware'
-            : ['u_got', 'shop'].includes(state.v)
-              ? 'Shopping list'
-              : RECEIPT_SCREENS.includes(state.v)
-                ? 'Receipts'
-                : a
-                  ? f.left
+            : RECEIPT_SCREENS.includes(state.v)
+              ? 'Receipts'
+              : a
+                ? f.left
+                  ? 'Add an offcut'
+                  : f.id
+                    ? 'Edit a piece'
+                    : 'Add a piece'
+                : state.v === 'label'
+                  ? state.label.left
                     ? 'Add an offcut'
-                    : f.id
-                      ? 'Edit a piece'
-                      : 'Add a piece'
-                  : state.v === 'label'
-                    ? state.label.left
-                      ? 'Add an offcut'
-                      : 'Add a piece'
-                    : [
-                          'presets',
-                          'mat',
-                          'thickness',
-                          'moveto',
-                          'files',
-                          'load',
-                          'news',
-                          'settings',
-                          'tasks',
-                          'sync',
-                        ].includes(state.v)
-                      ? 'Panel Pantry'
-                      : state.flow === 'add'
-                        ? 'Add a piece'
-                        : find
-                          ? 'Find a piece'
-                          : 'My stock';
+                    : 'Add a piece'
+                  : state.flow === 'add'
+                    ? 'Add a piece'
+                    : find
+                      ? 'Find a piece'
+                      : 'My stock');
   const n = a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there

@@ -29,7 +29,9 @@ document.addEventListener('click', (e) => {
     n.blur();
     if (state.err) return;
   } // finish a rename before leaving
+  tappedId = b.id;
   actions[b.dataset.a](b.dataset, e);
+  tappedId = '';
 });
 document.addEventListener('input', (e) => {
   const p = e.target.dataset.in;

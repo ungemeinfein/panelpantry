@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.43.1',
+    '30 Dec 2026, 12:30',
+    [
+      'The bar at the top always names the part of the app that is open, never “Panel Pantry”: Maintenance checklist, App settings, Materials and locations, Backup and export, What changed, Sync between devices.',
+      'These pages no longer repeat that name as a heading below it. Editing a piece doesn’t either.',
+      'The shopping list of one project says “Shopping list” at the top and the project below. It said “My projects”.',
+      'Maintenance checklist: ticking an item at the bottom moves it up when “Untick all” appears, so it stays in view. The same goes for ticking cuts in the “Reserved” list.',
+    ],
+  ],
+  [
     '0.43',
     '30 Dec 2026, 12:28',
     [

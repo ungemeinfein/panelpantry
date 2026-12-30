@@ -2636,3 +2636,46 @@ test('a banana for scale lies on the drawings in lists, bigger on a small piece,
     await page.waitForTimeout(300);
     assert.equal(await yellow('#view canvas[data-big]'), 0);
   }));
+
+test('the bar at the top names the open part of the app, and the page does not repeat it', () =>
+  phone(async (page) => {
+    for (const [id, name] of Object.entries({
+      projects: 'My projects',
+      receipts: 'Receipts',
+      tasks: 'Maintenance checklist',
+      presets: 'Materials and locations',
+      settings: 'App settings',
+      files: 'Backup and export',
+    })) {
+      await page.tap('#opts');
+      await page.tap('#o-' + id);
+      await page.waitForFunction((n) => document.querySelector('#where')?.innerText === n, name);
+      const heading = page.locator('#view h1').first();
+      assert.equal(await heading.innerText(), name, 'for screen readers');
+      assert.ok((await heading.boundingBox()).height <= 1, name + ' only once');
+      assert.ok((await page.locator('#where').boundingBox()).height < 30, name + ' on one line');
+      await page.tap('#back');
+      await page.waitForSelector('#b-start-stock');
+    }
+  }));
+
+test('a ticked item at the bottom stays in view when the button appears', () =>
+  phone(async (page) => {
+    await page.tap('#opts');
+    await page.tap('#o-tasks');
+    // the last one that is fully in view
+    const id = await page.evaluate(() => {
+      const end = document.querySelector('#view').getBoundingClientRect().bottom;
+      return [...document.querySelectorAll('.rows [role=checkbox]')]
+        .filter((x) => x.closest('li').getBoundingClientRect().bottom <= end)
+        .at(-1).id;
+    });
+    await page.locator('#' + id).tap();
+    await page.waitForSelector('#next');
+    await page.waitForFunction(
+      (id) =>
+        document.getElementById(id).closest('li').getBoundingClientRect().bottom <=
+        document.querySelector('#bar').getBoundingClientRect().top,
+      id,
+    );
+  }));

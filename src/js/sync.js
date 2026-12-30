@@ -476,7 +476,7 @@ Object.assign(screens, {
     const s = state.sync;
     return {
       h: !s
-        ? `<h1>Sync between devices</h1><p>Sign in with the same email on your phone and computer to see the same stock and projects on both. Photos and receipts stay on each device.</p>${signInForm()}`
+        ? `<h1 class="vh">Sync between devices</h1><p>Sign in with the same email on your phone and computer to see the same stock and projects on both. Photos and receipts stay on each device.</p>${signInForm()}`
         : `<h1>${esc(s.name)}</h1><p>Signed in as ${esc(s.email)}</p><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects and the shopping list are shared. Photos and receipts stay on this device.</p><div class="links">${s.stop === 'signin' ? '' : actionButton('synctry', '', 'Check now', 'link')}${actionButton('signout', '', 'Sign out', 'link')}</div>`,
     };
   },
