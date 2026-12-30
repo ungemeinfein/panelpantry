@@ -46,7 +46,7 @@ const partRow = (pr, x) =>
     title: bigSizeHtml(x),
     what: esc(x.name),
     extra: statusTags(partStatus(pr, x), x.q),
-    side: amountHtml(x),
+    amount: x.q,
   });
 const byKind = (parts) =>
   unique(parts.map(kindOf))
@@ -130,7 +130,7 @@ const projectRow = (pr) => {
       reservedText(pr),
     ],
     extra: pr.done ? '' : statusTags(s, s.q),
-    side: pic && `<img src="${esc(pic)}" alt="">`,
+    pic: pic && `<img src="${esc(pic)}" alt="">`,
   });
 };
 const projectField = (k, label, value, go) =>
@@ -231,7 +231,7 @@ ${
           : ''
       }${partsHtml(pr)}${
         pr.used.length
-          ? `<section class="field"><h2>Used from stock</h2>${listHtml(pr.used.map((x) => listItem({ title: bigSizeHtml(x), what: esc(pieceName(x)), side: amountHtml(x) })))}</section>`
+          ? `<section class="field"><h2>Used from stock</h2>${listHtml(pr.used.map((x) => listItem({ title: bigSizeHtml(x), what: esc(pieceName(x)), amount: x.q })))}</section>`
           : ''
       }
 ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
@@ -255,7 +255,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           open: ['open', p.id],
           tick: { a: 'hold', v: p.id, on: own, id: `hold-${p.id}`, off: !own && freeCount(p) <= 0, label: `Reserve ${p.no || ''} ${sizeText(p)}` }, // prettier-ignore
           ...pieceText(p, '', { tags: own && p.q > 1 ? [`${own} reserved`] : [] }),
-          pic: pieceSide(p),
+          pic: miniDrawing(p),
         });
       };
     return {
@@ -334,7 +334,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                       near &&
                         `You have ${sizeText(near)}${near.no ? ` (${near.no})` : ''}. Measure first, it might just fit.`,
                     ],
-                    side: amountHtml({ q: missing[x.id] }),
+                    amount: missing[x.id],
                   });
                 }),
             )}`
@@ -397,7 +397,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           title: bigSizeHtml(r),
           what: esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
           facts: [!state.shop && !pr && unique(r.from.map(([pr]) => pr)).map((pr) => projectHtml(pr)).join(', ')], // prettier-ignore
-          side: amountHtml({ q: r.n }),
+          amount: r.n,
           tick: { a: on ? 'unbought' : 'bought', v: key, on },
         });
       },
@@ -423,7 +423,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                   ? listItem({
                       title: bigSizeHtml({ l: s.f[0], w: s.f[1] }),
                       facts: [`For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}`, s.no && `Product number ${esc(s.no)}`], // prettier-ignore
-                      side: amountHtml({ q: s.n }),
+                      amount: s.n,
                     })
                   : listItem({
                       name: 1,
@@ -473,7 +473,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                   id: `low-${s.id}`,
                   kind: s.low ? '' : 'ticked',
                   facts: [inPaint(s) && volumeText(s.ml), amountText(s), s.no && `Product number ${esc(s.no)}`],
-                  side: s.low ? '' : amountHtml({ q: s.n }),
+                  amount: s.low ? 0 : s.n,
                   tick: { a: s.low ? 'gotsupply' : 'ungotsupply', v: s.id, on: !s.low },
                 }),
               ),

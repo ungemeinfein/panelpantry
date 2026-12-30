@@ -23,8 +23,8 @@
 //   - Projects and parts have no dots: one tap opens the very screen where all of that is done.
 //   - On the shopping list, as on the maintenance checklist, the whole row ticks. What is ticked is struck through (kind: 'ticked').
 //
-// The amount is always the same badge, only for more than one: on the drawing, else at the right, and in the second line where the
-// right is taken by a button or the item is a big card.
+// How many alike there are is a fact like the others, only for more than one: "2 pieces" beside the material or thickness on a card, a
+// plain 2× at the right of a line.
 //
 // Not items, on purpose: receipts (tiles, the picture is what he recognises), answers to a question (buttons) and the fields of
 // "Materials and locations". The big cards of Find and of a project (resultCard, sheetCard) show where to cut, so they have
@@ -37,16 +37,20 @@ const itemText = ({ labels = '', title, name, what = '', facts = [], extra = '' 
     rest = `${what ? `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>` : ''}${lines.length ? `<span class="facts">${lines.map((x) => `<span>${x}</span>`).join('')}</span>` : ''}${extra}`;
   return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${rest ? `<span class="text">${rest}</span>` : ''}`;
 };
-// the same on a card of its own
-const cardText = ({ labels = '', title, name, what = '', facts = [], extra = '' }, pic, side) => {
-  const all = facts.filter(Boolean),
-    cells = `${what ? `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>` : ''}${all
-      .map((x) => `<span class="cell">${x}</span>`)
-      .join('')}`;
-  return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${cells || pic || side ? `<span class="body"><span class="cells${pic || side || all.length < 2 ? '' : ' two'}">${cells}</span>${pic ? `<span class="pic">${pic}</span>` : side ? `<span class="side">${side}</span>` : ''}</span>` : ''}${extra ? `<span class="foot">${extra}</span>` : ''}`;
+// the same on a card of its own; big = above a big drawing, where all of it can stand in pairs
+const cardText = ({ labels = '', title, name, what = '', facts = [], extra = '', amount }, { pic, big } = {}) => {
+  const first = what && `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>`,
+    alike = amount > 1 && `<span>${piecesText(amount)}</span>`,
+    rest = facts.filter(Boolean).map((x) => `<span>${x}</span>`),
+    // two to a row, one alone takes the whole row
+    pairs = (a) => a.map((x, i) => (i % 2 || i < a.length - 1 ? x : x.replace('<span', '<span data-wide'))).join(''),
+    top = [first, alike].filter(Boolean),
+    cells = big ? pairs([...top, ...rest]) : pairs(top) + (pic ? rest.map((x) => pairs([x])).join('') : pairs(rest));
+  return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${cells || pic ? `<span class="body"><span class="cells">${cells}</span>${pic ? `<span class="pic">${pic}</span>` : ''}</span>` : ''}${extra ? `<span class="foot">${extra}</span>` : ''}`;
 };
 // the text above the big drawing in Find and in a project
-const bigCard = (text, id, rest) => `<li class="apart"><div class="piece card" ${id}><button>${cardText(text)}${rest}`;
+const bigCard = (text, id, rest) =>
+  `<li class="apart"><div class="piece card" ${id}><button>${cardText(text, { big: 1 })}${rest}`;
 const tagsHtml = (tags, c = '') =>
   tags.length
     ? `<span class="tags">${tags.map((t) => `<span class="tag${c && ` ${c}`}">${t}</span>`).join('')}</span>`
@@ -63,18 +67,21 @@ const dotsButton = (a, v, label, { n, id } = {}) =>
 // Besides the text:
 //   open  [action, v, n] of a tap on the item; without it and without a box it is only there to read
 //   tick  { a, v, on, label, id, off }: a box at the left. off = can't be ticked now
-//   pic   the small drawing or picture, only on a card of its own; side = anything else at the right: a badge, a button
+//   pic   the small drawing or picture, on a card of its own
+//   side  what stands at the right of a line: a button or a number; without it the amount
+//   amount how many alike
 //   dots  from dotsButton()
 //   apart a card of its own: by itself for whatever opens
-const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', apart = !!open, ...text }) => {
+const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', apart = !!open, amount, ...text }) => {
   const picks = tick && `data-a="${tick.a}" data-v="${esc(tick.v)}" role="checkbox" aria-checked="${!!tick.on}"${tick.off ? ' disabled' : ''}`, // prettier-ignore
     box = tick ? tickBox(tick.on) : '',
+    right = side || (amount > 1 ? `<span class="amount" aria-label="${amount} of these">${amount}×</span>` : ''),
     tag = open || tick ? 'button' : 'div',
     does = open
       ? ` data-a="${open[0]}" data-v="${esc(open[1])}"${open[2] === undefined ? '' : ` data-n="${open[2]}"`}`
       : tick
         ? ` ${picks}`
         : '';
-  return `<li${apart ? ' class="apart"' : ''}>${open && tick ? `<button class="tick" id="${tick.id}" ${picks} aria-label="${tick.label}">${box}</button>` : ''}<${tag} class="piece${tick ? ' boxed' : ''}${kind ? ` ${kind}` : ''}"${id ? ` id="${id}"` : ''}${does}>${open ? '' : box}${apart ? cardText(text, pic, side) : `${itemText(text)}${side ? `<span class="side">${side}</span>` : ''}`}</${tag}>${dots}</li>`;
+  return `<li${apart ? ' class="apart"' : ''}>${open && tick ? `<button class="tick" id="${tick.id}" ${picks} aria-label="${tick.label}">${box}</button>` : ''}<${tag} class="piece${tick ? ' boxed' : ''}${kind ? ` ${kind}` : ''}"${id ? ` id="${id}"` : ''}${does}>${open ? '' : box}${apart ? cardText({ ...text, amount }, { pic }) : `${itemText(text)}${right ? `<span class="side">${right}</span>` : ''}`}</${tag}>${dots}</li>`;
 };
 const listHtml = (items) => `<ul class="rows">${items.join('')}</ul>`;

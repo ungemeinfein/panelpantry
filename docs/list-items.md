@@ -16,7 +16,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 | Write these on the offcuts, "You already have one of these", used from stock, to buy | `listItem`        |           | only to read                  | number, drawing, amount  | no   |
 | Hardware, paint (`supplyRow`)                                                        | `listItem`        |           | opens its page                | picture                  | yes  |
 | Projects                                                                             | `projectRow`      |           | opens the project             | its picture              | no   |
-| Parts of a project                                                                   | `partRow`         |           | opens the part                | amount                   | no   |
+| Parts of a project                                                                   | `partRow`         |           | opens the part                |                          | no   |
 | Shopping list, with supplies and other items                                         | `listItem`        |           | ticks, and strikes it through | amount                   | no   |
 | Maintenance checklist                                                                | `taskRow`         |           | ticks                         | "Remove", while removing | no   |
 
@@ -30,6 +30,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 - **No dots where a box asks something.** The box is the answer; a second menu beside it would offer the same thing twice.
 - **No dots on projects and parts.** One tap opens the screen where everything about them is changed. Pieces and cuts have dots because using and reserving them happens many times a day.
 - **No drawing for cuts and parts.** Several cuts share one sheet; the sheet's page shows where they are.
+- **The amount** is a fact like the others, and only there for more than one: “2 pieces” beside the thickness on a card, a plain “2×” at the right of a line.
 - **The number is big at the right in "Write these on the offcuts".** It is what the screen is about.
 - **Hardware and paint** say how many there are in words ("2 buckets, 1 opened"), as it is what the list is about. Their facts stand side by side, as no drawing needs the room.
 - **Big cards** in Find (`resultCard`) and in a project (`sheetCard`) show where to cut, so the drawing is big. The text above it is `itemText()` too. A project's cards have buttons of their own instead of dots.
@@ -39,7 +40,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 
 ## What stands on top of a list
 
-My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and `sorting()` in `src/js/parts.js`, and the questions with `tickButtons()`. A change to filters, counting or sorting is a change to all three. They differ only in what is asked:
+My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and `sorting()` in `src/js/parts.js`, and the questions with `tickButtons()`. A change to filters, counting or sorting is a change to all three. The filters stay in one row, as wide as their words. Where they don't fit, as they grow with every answer, the row is pushed sideways and fades out where there is more. The answers on top of Find do wrap: there he has to see all he asked for. The lists differ only in what is asked:
 
 | List        | Filters                           | Sorted by, the first at the start             |
 | ----------- | --------------------------------- | --------------------------------------------- |

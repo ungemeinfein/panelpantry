@@ -635,26 +635,35 @@ canvas.box[data-corner] {
 }
 /* as wide as their words, with the same space on every side; long answers move to a second line */
 .filters {
+  position: relative; /* the chips are measured from here */
   display: flex;
-  gap: 10px;
-}
-.filters > .ic {
-  flex: none;
-  width: 24px;
-  height: 52px; /* level with the first row of chips */
-  color: var(--soft);
-}
-.filters div {
-  display: flex;
-  flex-wrap: wrap;
   gap: 6px;
-  min-width: 0;
+  margin-inline: calc(-1 * var(--side));
+  padding-inline: var(--side);
+  overflow-x: auto;
+  scrollbar-width: none;
+  --before: 0px;
+  --after: 0px;
+  mask-image: linear-gradient(90deg, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent);
+}
+.filters::-webkit-scrollbar {
+  display: none;
+}
+.filters.fromleft {
+  --before: 36px;
+}
+.filters.toright {
+  --after: 36px;
 }
 .filters button {
-  font-size: 17px;
-  padding: 6px 15px;
+  flex: none;
+  max-width: 75vw;
   min-height: 52px;
-  max-width: 100%;
+  padding: 6px clamp(8px, 2.5vw, 15px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
 }
 @media (max-width: 379px) {
   .filters button {
@@ -1544,22 +1553,6 @@ textarea::placeholder {
   position: relative;
   display: block;
 }
-.amount {
-  display: inline-block;
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: 99px;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1;
-  padding: 6px 10px;
-}
-.pic .amount {
-  position: absolute;
-  right: 4px;
-  bottom: 0;
-  box-shadow: 0 0 0 3px var(--card);
-}
 /* the pin stays with the first line of a long name */
 .place {
   display: flex;
@@ -2414,7 +2407,8 @@ li:has(> .more) {
   font-size: 17px;
 }
 .side .amount {
-  font-size: 18px;
+  font-size: 20px;
+  font-weight: 600;
 }
 /* the box to tick: a button of its own as high as the row where the rest opens the item, else the whole row ticks */
 .rows .piece.boxed {
@@ -3557,18 +3551,19 @@ dl.details dd {
 }
 /* every cell draws the line above and before it; those at the edge fall outside and are cut off */
 .apart .cells {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap; /* the second of a pair moves down where there is no room for it */
   overflow: hidden;
 }
-.apart .cells.two {
-  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+#phone .apart .cells > span {
+  flex: 1 0 auto;
+  max-width: calc(100% + 1px);
 }
-/* above a big drawing material and place share a line */
-.list .apart .cells:has(.what) {
-  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+#phone .apart .cells > :has(+ span:not([data-wide])):not([data-wide]) {
+  flex-grow: 1000; /* the first of a pair takes what is left */
 }
-.list .apart .cells > .what:not(:only-child) {
-  grid-column: auto;
+#phone .apart .cells > [data-wide] {
+  flex-basis: 100%;
 }
 .list .apart .card > button {
   width: calc(100% + 2 * var(--inset));
@@ -3596,19 +3591,9 @@ dl.details dd {
 .apart .cells span {
   overflow-wrap: inherit;
 }
-.apart .cells .amount {
-  flex: none;
-  margin-left: 8px;
-  white-space: nowrap;
-}
 .apart .cells > .what {
-  grid-column: 1 / -1;
   font-size: 18px;
   color: var(--ink);
-}
-.apart .cells.two > .cell:last-child:nth-child(odd):not(.what ~ *),
-.apart .cells.two > .what ~ .cell:last-child:nth-child(even) {
-  grid-column: 1 / -1;
 }
 #phone .apart .pic {
   --pic: clamp(96px, 100vw - 250px, 128px);
@@ -3621,10 +3606,6 @@ dl.details dd {
 }
 .apart .pic canvas {
   width: var(--pic) !important;
-}
-.apart .pic .amount {
-  right: 6px;
-  bottom: 6px;
 }
 #phone .apart > .supply .pic {
   --pic: 76px;

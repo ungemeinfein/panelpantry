@@ -65,7 +65,7 @@ const usedRow = (u) =>
       projectById(u.pr) && `<span class="for">For ${projectHtml(projectById(u.pr))}</span>`,
       reclaimedHtml(u),
     ],
-    side: amountHtml(u),
+    amount: u.q,
   });
 const usedHtml = (list) =>
   `<section class="field" id="usedup"><h2>Used</h2>${list.length ? listHtml([...list].reverse().slice(0, USED_SHOWN).map(usedRow)) : '<p class="soft">Nothing like that was used yet.</p>'}${list.length > USED_SHOWN ? `<p class="soft">The newest ${USED_SHOWN} of ${list.length}.</p>` : ''}${state.stock.some(isSample) ? '<p class="soft">Used sample pieces are not kept here.</p>' : ''}</section>`;

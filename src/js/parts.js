@@ -16,7 +16,6 @@ const minSizeText = (l, w) =>
         : '';
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
 const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
-const amountHtml = (p) => (p.q > 1 ? `<span class="amount" aria-label="${p.q} of these">${p.q}×</span>` : '');
 const reclaimedHtml = (p) => (p.re ? factHtml('reclaimed', 'Reclaimed') : '');
 const remarkHtml = (p) =>
   p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
@@ -32,9 +31,38 @@ const SORTS = {
 };
 let sortMenuOpen = 0;
 // What stands on top of every list of what is there, wood, hardware and paint: a chip per filter, [action, value, its name, what is picked],
-// then how many there are, the way back to all of them, and the sorting
+// then how many there are, the way back to all of them, and the sorting. The filters stay in one row, which is pushed sideways where
+// they don't fit, as they get longer with every answer; it fades out at the side where there is more
 const filterChips = (chips) =>
-  `<div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${chips.map(([a, v, name, now]) => actionButton(a, v, now || name, now ? 'on' : '')).join('')}</div></div></div>`;
+  `<div class="filters" role="group" aria-label="Filter">${chips.map(([a, v, name, now]) => actionButton(a, v, now || name, now ? 'on' : '')).join('')}</div>`;
+let filtersAt = { list: '', left: 0, tapped: -1 };
+const fadeFilters = (row) => {
+  row.classList.toggle('fromleft', row.scrollLeft > 2);
+  row.classList.toggle('toright', row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+};
+// after every change of the screen: where the row was, with the filter tapped last in full view
+function placeFilters() {
+  const row = document.querySelector('.filters');
+  if (!row) {
+    if (state.v === 'home') filtersAt.list = '';
+    return;
+  }
+  const list = state.v + state.tab;
+  if (filtersAt.list !== list) filtersAt = { list, left: 0, tapped: -1 };
+  row.scrollLeft = filtersAt.left;
+  const chip = row.children[filtersAt.tapped],
+    side = row.firstElementChild?.offsetLeft || 0;
+  if (chip) {
+    const start = chip.offsetLeft - side,
+      end = chip.offsetLeft + chip.offsetWidth + side - row.clientWidth;
+    row.scrollLeft = Math.min(start, Math.max(row.scrollLeft, end));
+  }
+  fadeFilters(row);
+  row.addEventListener('scroll', () => ((filtersAt.left = row.scrollLeft), fadeFilters(row)), { passive: true });
+  row.addEventListener('click', (e) => {
+    filtersAt.tapped = [...row.children].indexOf(e.target.closest('button'));
+  }, true); // prettier-ignore
+}
 const listTools = (count, any, sort) =>
   `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${sort ? sortButtons(any) : ''}</div>`;
 // My stock remembers its sorting in state, hardware and paint beside their filters, and Find in the search itself, so each new search
@@ -65,21 +93,21 @@ const sortButtons = (short) => {
   }`;
 };
 // The text of a piece, wherever it is in a list: its number and size, then what it is, where, for whom it is reserved, and its note
-const pieceText = (p, what, { place = true, amount, tags = [] } = {}) => ({
+const pieceText = (p, what, { place = true, tags = [] } = {}) => ({
   labels: plateHtml(p),
   title: bigSizeHtml(p),
-  what: [what && `<span>${esc(what)}</span>`, amount && amountHtml(p)].filter(Boolean).join(' '),
+  what: what ? esc(what) : '',
+  amount: p.q,
   facts: [place && factHtml('place', esc(p.loc)), reclaimedHtml(p)],
   extra: plannedHtml(p) + remarkHtml(p) + tagsHtml(tags),
 });
-const pieceSide = (p) => miniDrawing(p) + amountHtml(p);
 // one piece of the stock in a list; what = its second line, count = how many cuts were asked for
 const stockRow = (p, what, { place, tags, count } = {}) =>
   listItem({
     id: `p-${p.id}`,
     open: ['open', p.id, count],
     ...pieceText(p, what, { place, tags }),
-    pic: pieceSide(p),
+    pic: miniDrawing(p),
     dots: moreButton(p, count),
   });
 // The same item with nothing in it, for when nothing fits: a bar where each line of text would be.
@@ -216,7 +244,7 @@ const sawNote = (p, n, count) => {
 const resultCard = (p, n, count, tag, extra) => {
   const a = photosOf(p),
     k = a.length + 1;
-  return `${bigCard(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), { amount: 1 }), `id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"`, tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : '')}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
+  return `${bigCard(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p)), `id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"`, tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : '')}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;

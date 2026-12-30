@@ -1989,7 +1989,7 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     // the same text as in the other view
     const looks = () =>
       page.evaluate(() =>
-        ['b', '.what', '.cell', '.fact', '.plate'].map((x) => {
+        ['b', '.what', '.cells > span:not(.what)', '.fact', '.plate'].map((x) => {
           const { fontSize, fontWeight, color } = getComputedStyle(document.querySelector(`.rows .piece ${x}`));
           return [x, fontSize, fontWeight, color].join();
         }),
@@ -3083,6 +3083,32 @@ test('what opens is a card of its own, what is only ticked is a line, and nothin
     await page.tap('#o-tasks');
     assert.equal(await page.locator('.apart').count(), 0);
     assert.equal(await gap(), 0);
+  }));
+test('the filters stay in one row, and the one tapped last is in full view', () =>
+  phone(async (page) => {
+    const row = () =>
+      page.evaluate(() => {
+        const el = document.querySelector('.filters'),
+          chips = [...el.children].map((x) => x.getBoundingClientRect());
+        return {
+          rows: new Set(chips.map((x) => x.top)).size,
+          more: el.scrollWidth > el.clientWidth,
+          last: chips.at(-1).right <= innerWidth,
+        };
+      });
+    await page.tap('#b-start-stock');
+    assert.equal((await row()).rows, 1);
+    for (const v of ['m', 't']) {
+      await page.locator(`.filters [data-v=${v}]`).tap();
+      const choices = page.locator('.ticks button');
+      for (let i = 0; i < 3; i++) await choices.nth(i).tap();
+      await page.tap('#next');
+    }
+    await page.locator('.filters [data-v=st]').tap();
+    await page.locator('.ticks button').nth(0).tap();
+    await page.locator('.ticks button').nth(1).tap();
+    await page.tap('#next');
+    assert.deepEqual(await row(), { rows: 1, more: true, last: true });
   }));
 test('the size reference can be changed in App settings, on every small drawing, and stays after a restart', () =>
   phone(async (page) => {

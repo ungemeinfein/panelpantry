@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FYKMw8d05163kXNqXnrDRRbzkaf7DFagR98CA8awNpY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gzj3t98ap6jGNZCYsfTchXaGpWjXkoeoAlVjTf8dxWQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -652,26 +652,35 @@ canvas.box[data-corner] {
 }
 /* as wide as their words, with the same space on every side; long answers move to a second line */
 .filters {
+  position: relative; /* the chips are measured from here */
   display: flex;
-  gap: 10px;
-}
-.filters > .ic {
-  flex: none;
-  width: 24px;
-  height: 52px; /* level with the first row of chips */
-  color: var(--soft);
-}
-.filters div {
-  display: flex;
-  flex-wrap: wrap;
   gap: 6px;
-  min-width: 0;
+  margin-inline: calc(-1 * var(--side));
+  padding-inline: var(--side);
+  overflow-x: auto;
+  scrollbar-width: none;
+  --before: 0px;
+  --after: 0px;
+  mask-image: linear-gradient(90deg, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent);
+}
+.filters::-webkit-scrollbar {
+  display: none;
+}
+.filters.fromleft {
+  --before: 36px;
+}
+.filters.toright {
+  --after: 36px;
 }
 .filters button {
-  font-size: 17px;
-  padding: 6px 15px;
+  flex: none;
+  max-width: 75vw;
   min-height: 52px;
-  max-width: 100%;
+  padding: 6px clamp(8px, 2.5vw, 15px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
 }
 @media (max-width: 379px) {
   .filters button {
@@ -1561,22 +1570,6 @@ textarea::placeholder {
   position: relative;
   display: block;
 }
-.amount {
-  display: inline-block;
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: 99px;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1;
-  padding: 6px 10px;
-}
-.pic .amount {
-  position: absolute;
-  right: 4px;
-  bottom: 0;
-  box-shadow: 0 0 0 3px var(--card);
-}
 /* the pin stays with the first line of a long name */
 .place {
   display: flex;
@@ -2431,7 +2424,8 @@ li:has(> .more) {
   font-size: 17px;
 }
 .side .amount {
-  font-size: 18px;
+  font-size: 20px;
+  font-weight: 600;
 }
 /* the box to tick: a button of its own as high as the row where the rest opens the item, else the whole row ticks */
 .rows .piece.boxed {
@@ -3574,18 +3568,19 @@ dl.details dd {
 }
 /* every cell draws the line above and before it; those at the edge fall outside and are cut off */
 .apart .cells {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap; /* the second of a pair moves down where there is no room for it */
   overflow: hidden;
 }
-.apart .cells.two {
-  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+#phone .apart .cells > span {
+  flex: 1 0 auto;
+  max-width: calc(100% + 1px);
 }
-/* above a big drawing material and place share a line */
-.list .apart .cells:has(.what) {
-  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+#phone .apart .cells > :has(+ span:not([data-wide])):not([data-wide]) {
+  flex-grow: 1000; /* the first of a pair takes what is left */
 }
-.list .apart .cells > .what:not(:only-child) {
-  grid-column: auto;
+#phone .apart .cells > [data-wide] {
+  flex-basis: 100%;
 }
 .list .apart .card > button {
   width: calc(100% + 2 * var(--inset));
@@ -3613,19 +3608,9 @@ dl.details dd {
 .apart .cells span {
   overflow-wrap: inherit;
 }
-.apart .cells .amount {
-  flex: none;
-  margin-left: 8px;
-  white-space: nowrap;
-}
 .apart .cells > .what {
-  grid-column: 1 / -1;
   font-size: 18px;
   color: var(--ink);
-}
-.apart .cells.two > .cell:last-child:nth-child(odd):not(.what ~ *),
-.apart .cells.two > .what ~ .cell:last-child:nth-child(even) {
-  grid-column: 1 / -1;
 }
 #phone .apart .pic {
   --pic: clamp(96px, 100vw - 250px, 128px);
@@ -3638,10 +3623,6 @@ dl.details dd {
 }
 .apart .pic canvas {
   width: var(--pic) !important;
-}
-.apart .pic .amount {
-  right: 6px;
-  bottom: 6px;
 }
 #phone .apart > .supply .pic {
   --pic: 76px;
@@ -4589,7 +4570,7 @@ const usedRow = (u) =>
       projectById(u.pr) && `<span class="for">For ${projectHtml(projectById(u.pr))}</span>`,
       reclaimedHtml(u),
     ],
-    side: amountHtml(u),
+    amount: u.q,
   });
 const usedHtml = (list) =>
   `<section class="field" id="usedup"><h2>Used</h2>${list.length ? listHtml([...list].reverse().slice(0, USED_SHOWN).map(usedRow)) : '<p class="soft">Nothing like that was used yet.</p>'}${list.length > USED_SHOWN ? `<p class="soft">The newest ${USED_SHOWN} of ${list.length}.</p>` : ''}${state.stock.some(isSample) ? '<p class="soft">Used sample pieces are not kept here.</p>' : ''}</section>`;
@@ -6380,7 +6361,6 @@ const ICONS = {
     menu: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
     tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
     up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
-    filter: 'M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z',
     down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
     home: 'M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z',
     edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
@@ -7999,6 +7979,14 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.55',
+    '30 Dec 2026, 14:10',
+    [
+      'How many there are of a piece stands as “2 pieces” beside its thickness, instead of in a bubble on the drawing.',
+      'The filters on top of My stock, My hardware and My paint stay in one row. When the answers get longer, the row can be pushed sideways.',
+    ],
+  ],
+  [
     '0.54.1',
     '30 Dec 2026, 14:04',
     [
@@ -8822,8 +8810,8 @@ const openChangelog = () => {
 //   - Projects and parts have no dots: one tap opens the very screen where all of that is done.
 //   - On the shopping list, as on the maintenance checklist, the whole row ticks. What is ticked is struck through (kind: 'ticked').
 //
-// The amount is always the same badge, only for more than one: on the drawing, else at the right, and in the second line where the
-// right is taken by a button or the item is a big card.
+// How many alike there are is a fact like the others, only for more than one: "2 pieces" beside the material or thickness on a card, a
+// plain 2× at the right of a line.
 //
 // Not items, on purpose: receipts (tiles, the picture is what he recognises), answers to a question (buttons) and the fields of
 // "Materials and locations". The big cards of Find and of a project (resultCard, sheetCard) show where to cut, so they have
@@ -8836,16 +8824,20 @@ const itemText = ({ labels = '', title, name, what = '', facts = [], extra = '' 
     rest = `${what ? `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>` : ''}${lines.length ? `<span class="facts">${lines.map((x) => `<span>${x}</span>`).join('')}</span>` : ''}${extra}`;
   return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${rest ? `<span class="text">${rest}</span>` : ''}`;
 };
-// the same on a card of its own
-const cardText = ({ labels = '', title, name, what = '', facts = [], extra = '' }, pic, side) => {
-  const all = facts.filter(Boolean),
-    cells = `${what ? `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>` : ''}${all
-      .map((x) => `<span class="cell">${x}</span>`)
-      .join('')}`;
-  return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${cells || pic || side ? `<span class="body"><span class="cells${pic || side || all.length < 2 ? '' : ' two'}">${cells}</span>${pic ? `<span class="pic">${pic}</span>` : side ? `<span class="side">${side}</span>` : ''}</span>` : ''}${extra ? `<span class="foot">${extra}</span>` : ''}`;
+// the same on a card of its own; big = above a big drawing, where all of it can stand in pairs
+const cardText = ({ labels = '', title, name, what = '', facts = [], extra = '', amount }, { pic, big } = {}) => {
+  const first = what && `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>`,
+    alike = amount > 1 && `<span>${piecesText(amount)}</span>`,
+    rest = facts.filter(Boolean).map((x) => `<span>${x}</span>`),
+    // two to a row, one alone takes the whole row
+    pairs = (a) => a.map((x, i) => (i % 2 || i < a.length - 1 ? x : x.replace('<span', '<span data-wide'))).join(''),
+    top = [first, alike].filter(Boolean),
+    cells = big ? pairs([...top, ...rest]) : pairs(top) + (pic ? rest.map((x) => pairs([x])).join('') : pairs(rest));
+  return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${cells || pic ? `<span class="body"><span class="cells">${cells}</span>${pic ? `<span class="pic">${pic}</span>` : ''}</span>` : ''}${extra ? `<span class="foot">${extra}</span>` : ''}`;
 };
 // the text above the big drawing in Find and in a project
-const bigCard = (text, id, rest) => `<li class="apart"><div class="piece card" ${id}><button>${cardText(text)}${rest}`;
+const bigCard = (text, id, rest) =>
+  `<li class="apart"><div class="piece card" ${id}><button>${cardText(text, { big: 1 })}${rest}`;
 const tagsHtml = (tags, c = '') =>
   tags.length
     ? `<span class="tags">${tags.map((t) => `<span class="tag${c && ` ${c}`}">${t}</span>`).join('')}</span>`
@@ -8862,19 +8854,22 @@ const dotsButton = (a, v, label, { n, id } = {}) =>
 // Besides the text:
 //   open  [action, v, n] of a tap on the item; without it and without a box it is only there to read
 //   tick  { a, v, on, label, id, off }: a box at the left. off = can't be ticked now
-//   pic   the small drawing or picture, only on a card of its own; side = anything else at the right: a badge, a button
+//   pic   the small drawing or picture, on a card of its own
+//   side  what stands at the right of a line: a button or a number; without it the amount
+//   amount how many alike
 //   dots  from dotsButton()
 //   apart a card of its own: by itself for whatever opens
-const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', apart = !!open, ...text }) => {
+const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', apart = !!open, amount, ...text }) => {
   const picks = tick && `data-a="${tick.a}" data-v="${esc(tick.v)}" role="checkbox" aria-checked="${!!tick.on}"${tick.off ? ' disabled' : ''}`, // prettier-ignore
     box = tick ? tickBox(tick.on) : '',
+    right = side || (amount > 1 ? `<span class="amount" aria-label="${amount} of these">${amount}×</span>` : ''),
     tag = open || tick ? 'button' : 'div',
     does = open
       ? ` data-a="${open[0]}" data-v="${esc(open[1])}"${open[2] === undefined ? '' : ` data-n="${open[2]}"`}`
       : tick
         ? ` ${picks}`
         : '';
-  return `<li${apart ? ' class="apart"' : ''}>${open && tick ? `<button class="tick" id="${tick.id}" ${picks} aria-label="${tick.label}">${box}</button>` : ''}<${tag} class="piece${tick ? ' boxed' : ''}${kind ? ` ${kind}` : ''}"${id ? ` id="${id}"` : ''}${does}>${open ? '' : box}${apart ? cardText(text, pic, side) : `${itemText(text)}${side ? `<span class="side">${side}</span>` : ''}`}</${tag}>${dots}</li>`;
+  return `<li${apart ? ' class="apart"' : ''}>${open && tick ? `<button class="tick" id="${tick.id}" ${picks} aria-label="${tick.label}">${box}</button>` : ''}<${tag} class="piece${tick ? ' boxed' : ''}${kind ? ` ${kind}` : ''}"${id ? ` id="${id}"` : ''}${does}>${open ? '' : box}${apart ? cardText({ ...text, amount }, { pic }) : `${itemText(text)}${right ? `<span class="side">${right}</span>` : ''}`}</${tag}>${dots}</li>`;
 };
 const listHtml = (items) => `<ul class="rows">${items.join('')}</ul>`;
 
@@ -8897,7 +8892,6 @@ const minSizeText = (l, w) =>
         : '';
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
 const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
-const amountHtml = (p) => (p.q > 1 ? `<span class="amount" aria-label="${p.q} of these">${p.q}×</span>` : '');
 const reclaimedHtml = (p) => (p.re ? factHtml('reclaimed', 'Reclaimed') : '');
 const remarkHtml = (p) =>
   p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
@@ -8913,9 +8907,38 @@ const SORTS = {
 };
 let sortMenuOpen = 0;
 // What stands on top of every list of what is there, wood, hardware and paint: a chip per filter, [action, value, its name, what is picked],
-// then how many there are, the way back to all of them, and the sorting
+// then how many there are, the way back to all of them, and the sorting. The filters stay in one row, which is pushed sideways where
+// they don't fit, as they get longer with every answer; it fades out at the side where there is more
 const filterChips = (chips) =>
-  `<div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${chips.map(([a, v, name, now]) => actionButton(a, v, now || name, now ? 'on' : '')).join('')}</div></div></div>`;
+  `<div class="filters" role="group" aria-label="Filter">${chips.map(([a, v, name, now]) => actionButton(a, v, now || name, now ? 'on' : '')).join('')}</div>`;
+let filtersAt = { list: '', left: 0, tapped: -1 };
+const fadeFilters = (row) => {
+  row.classList.toggle('fromleft', row.scrollLeft > 2);
+  row.classList.toggle('toright', row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+};
+// after every change of the screen: where the row was, with the filter tapped last in full view
+function placeFilters() {
+  const row = document.querySelector('.filters');
+  if (!row) {
+    if (state.v === 'home') filtersAt.list = '';
+    return;
+  }
+  const list = state.v + state.tab;
+  if (filtersAt.list !== list) filtersAt = { list, left: 0, tapped: -1 };
+  row.scrollLeft = filtersAt.left;
+  const chip = row.children[filtersAt.tapped],
+    side = row.firstElementChild?.offsetLeft || 0;
+  if (chip) {
+    const start = chip.offsetLeft - side,
+      end = chip.offsetLeft + chip.offsetWidth + side - row.clientWidth;
+    row.scrollLeft = Math.min(start, Math.max(row.scrollLeft, end));
+  }
+  fadeFilters(row);
+  row.addEventListener('scroll', () => ((filtersAt.left = row.scrollLeft), fadeFilters(row)), { passive: true });
+  row.addEventListener('click', (e) => {
+    filtersAt.tapped = [...row.children].indexOf(e.target.closest('button'));
+  }, true); // prettier-ignore
+}
 const listTools = (count, any, sort) =>
   `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${sort ? sortButtons(any) : ''}</div>`;
 // My stock remembers its sorting in state, hardware and paint beside their filters, and Find in the search itself, so each new search
@@ -8946,21 +8969,21 @@ const sortButtons = (short) => {
   }`;
 };
 // The text of a piece, wherever it is in a list: its number and size, then what it is, where, for whom it is reserved, and its note
-const pieceText = (p, what, { place = true, amount, tags = [] } = {}) => ({
+const pieceText = (p, what, { place = true, tags = [] } = {}) => ({
   labels: plateHtml(p),
   title: bigSizeHtml(p),
-  what: [what && `<span>${esc(what)}</span>`, amount && amountHtml(p)].filter(Boolean).join(' '),
+  what: what ? esc(what) : '',
+  amount: p.q,
   facts: [place && factHtml('place', esc(p.loc)), reclaimedHtml(p)],
   extra: plannedHtml(p) + remarkHtml(p) + tagsHtml(tags),
 });
-const pieceSide = (p) => miniDrawing(p) + amountHtml(p);
 // one piece of the stock in a list; what = its second line, count = how many cuts were asked for
 const stockRow = (p, what, { place, tags, count } = {}) =>
   listItem({
     id: `p-${p.id}`,
     open: ['open', p.id, count],
     ...pieceText(p, what, { place, tags }),
-    pic: pieceSide(p),
+    pic: miniDrawing(p),
     dots: moreButton(p, count),
   });
 // The same item with nothing in it, for when nothing fits: a bar where each line of text would be.
@@ -9097,7 +9120,7 @@ const sawNote = (p, n, count) => {
 const resultCard = (p, n, count, tag, extra) => {
   const a = photosOf(p),
     k = a.length + 1;
-  return `${bigCard(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), { amount: 1 }), `id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"`, tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : '')}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
+  return `${bigCard(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p)), `id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"`, tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : '')}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
@@ -10175,7 +10198,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       });
     return {
       h: x
-        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div>${listHtml([listItem({ ...pieceText(x, pieceName(x)), pic: pieceSide(x), apart: true })])}<p class="soft">Together that makes ${x.q + n}.</p>`
+        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div>${listHtml([listItem({ ...pieceText(x, pieceName(x)), pic: miniDrawing(x), apart: true })])}<p class="soft">Together that makes ${x.q + n}.</p>`
         : '',
       b:
         actionButton('twin', 'apart', 'Keep separate', 'link') +
@@ -10540,7 +10563,7 @@ const partRow = (pr, x) =>
     title: bigSizeHtml(x),
     what: esc(x.name),
     extra: statusTags(partStatus(pr, x), x.q),
-    side: amountHtml(x),
+    amount: x.q,
   });
 const byKind = (parts) =>
   unique(parts.map(kindOf))
@@ -10624,7 +10647,7 @@ const projectRow = (pr) => {
       reservedText(pr),
     ],
     extra: pr.done ? '' : statusTags(s, s.q),
-    side: pic && `<img src="${esc(pic)}" alt="">`,
+    pic: pic && `<img src="${esc(pic)}" alt="">`,
   });
 };
 const projectField = (k, label, value, go) =>
@@ -10725,7 +10748,7 @@ ${
           : ''
       }${partsHtml(pr)}${
         pr.used.length
-          ? `<section class="field"><h2>Used from stock</h2>${listHtml(pr.used.map((x) => listItem({ title: bigSizeHtml(x), what: esc(pieceName(x)), side: amountHtml(x) })))}</section>`
+          ? `<section class="field"><h2>Used from stock</h2>${listHtml(pr.used.map((x) => listItem({ title: bigSizeHtml(x), what: esc(pieceName(x)), amount: x.q })))}</section>`
           : ''
       }
 ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
@@ -10749,7 +10772,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           open: ['open', p.id],
           tick: { a: 'hold', v: p.id, on: own, id: `hold-${p.id}`, off: !own && freeCount(p) <= 0, label: `Reserve ${p.no || ''} ${sizeText(p)}` }, // prettier-ignore
           ...pieceText(p, '', { tags: own && p.q > 1 ? [`${own} reserved`] : [] }),
-          pic: pieceSide(p),
+          pic: miniDrawing(p),
         });
       };
     return {
@@ -10828,7 +10851,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                       near &&
                         `You have ${sizeText(near)}${near.no ? ` (${near.no})` : ''}. Measure first, it might just fit.`,
                     ],
-                    side: amountHtml({ q: missing[x.id] }),
+                    amount: missing[x.id],
                   });
                 }),
             )}`
@@ -10891,7 +10914,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           title: bigSizeHtml(r),
           what: esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
           facts: [!state.shop && !pr && unique(r.from.map(([pr]) => pr)).map((pr) => projectHtml(pr)).join(', ')], // prettier-ignore
-          side: amountHtml({ q: r.n }),
+          amount: r.n,
           tick: { a: on ? 'unbought' : 'bought', v: key, on },
         });
       },
@@ -10917,7 +10940,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                   ? listItem({
                       title: bigSizeHtml({ l: s.f[0], w: s.f[1] }),
                       facts: [`For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}`, s.no && `Product number ${esc(s.no)}`], // prettier-ignore
-                      side: amountHtml({ q: s.n }),
+                      amount: s.n,
                     })
                   : listItem({
                       name: 1,
@@ -10967,7 +10990,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                   id: `low-${s.id}`,
                   kind: s.low ? '' : 'ticked',
                   facts: [inPaint(s) && volumeText(s.ml), amountText(s), s.no && `Product number ${esc(s.no)}`],
-                  side: s.low ? '' : amountHtml({ q: s.n }),
+                  amount: s.low ? 0 : s.n,
                   tick: { a: s.low ? 'gotsupply' : 'ungotsupply', v: s.id, on: !s.low },
                 }),
               ),
@@ -11197,6 +11220,7 @@ function render() {
   paintDrawings(fresh && !(['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was))); // the same piece doesn't turn again
   refreshSupplyOptions();
   paintWheel();
+  placeFilters();
   paintReceipts();
   if (!save()) warnNoRoom();
   syncHistory();
@@ -16706,7 +16730,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-5acaa330') {
+    if (all.length && all.at(-1) !== 'sheet-stock-882124df') {
       due = true;
       swap();
     }

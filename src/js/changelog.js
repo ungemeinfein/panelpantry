@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.55',
+    '30 Dec 2026, 14:10',
+    [
+      'How many there are of a piece stands as “2 pieces” beside its thickness, instead of in a bubble on the drawing.',
+      'The filters on top of My stock, My hardware and My paint stay in one row. When the answers get longer, the row can be pushed sideways.',
+    ],
+  ],
+  [
     '0.54.1',
     '30 Dec 2026, 14:04',
     [
