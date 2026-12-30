@@ -21,6 +21,12 @@ const openProject = (id) => {
   state.hist = ['home', 'projects', ...(older ? ['archive'] : [])];
   go('project', 1);
 };
+// for what is on the shopping list without belonging to a project
+const looseProject = () => {
+  let pr = state.projects.find((x) => x.loose);
+  if (!pr) state.projects.push((pr = { ...blankProject(), name: 'No project', loose: 1 }));
+  return pr;
+};
 // What finishing a project took away, in case he picked "Done" by mistake and goes straight back to another status.
 // Only as long as nobody else can have taken those pieces: world = the stock and what the other projects have reserved.
 let finished = null;
@@ -176,7 +182,7 @@ Object.assign(actions, {
   onward() {
     const all = [...document.querySelectorAll('.sizes input')],
       next = all[all.indexOf(document.activeElement) + 1];
-    next ? next.focus() : actions.savepart();
+    next ? next.focus() : state.v === 'buysize' ? actions.buysize() : actions.savepart();
   },
   savepart() {
     const x = state.part,
@@ -431,9 +437,7 @@ Object.assign(actions, {
   noproject() {
     const { name, m, t, l, w, q, buy } = state.part;
     rememberUndo(`${partsText(q)} on the shopping list.`);
-    let pr = state.projects.find((x) => x.loose);
-    if (!pr) state.projects.push((pr = { ...blankProject(), name: 'No project', loose: 1 }));
-    addPart(pr, { name, m, t, l, w, q, buy });
+    addPart(looseProject(), { name, m, t, l, w, q, buy });
     state.part = null;
     state.flow = 'projects';
     state.hist = ['home'];

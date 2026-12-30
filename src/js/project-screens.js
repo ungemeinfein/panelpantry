@@ -397,7 +397,11 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           kind: on ? 'ticked' : '',
           title: bigSizeHtml(r),
           what: esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
-          facts: [!state.shop && !pr && unique(r.from.map(([pr]) => pr)).map((pr) => projectHtml(pr)).join(', ')], // prettier-ignore
+          facts: [
+            isWholeSheet(g.m, r) && 'Full sheet',
+            isWholeSheet(g.m, r) && sheetNumber(g.m, g.t, r) && `Product number ${esc(sheetNumber(g.m, g.t, r))}`,
+            !state.shop && !pr && unique(r.from.map(([pr]) => pr)).map((pr) => projectHtml(pr)).join(', '), // prettier-ignore
+          ],
           amount: r.n,
           tick: { a: on ? 'unbought' : 'bought', v: key, on },
         });
@@ -417,22 +421,25 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       sheets = ({ groups, costs }) =>
         groups
           .map((g, i) => {
-            const s = fullSheetsFor(g);
+            const s = fullSheetsFor(g),
+              cut = g.rows.filter((r) => !isWholeSheet(g.m, r));
             return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g, costs.all[i])}</div>${listHtml(
-              [
-                s
-                  ? listItem({
-                      title: bigSizeHtml({ l: s.f[0], w: s.f[1] }),
-                      facts: [`For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}`, s.no && `Product number ${esc(s.no)}`], // prettier-ignore
-                      amount: s.n,
-                    })
-                  : listItem({
+              s
+                ? s.map((x) =>
+                    listItem({
+                      title: bigSizeHtml({ l: x.f[0], w: x.f[1] }),
+                      facts: [s.length === 1 && cut.length && `For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}`, x.no && `Product number ${esc(x.no)}`], // prettier-ignore
+                      amount: x.n,
+                    }),
+                  )
+                : [
+                    listItem({
                       name: 1,
                       title: materialByName(g.m)?.full.length
                         ? 'Too big for a full sheet'
                         : 'No full sheet size entered',
                     }),
-              ],
+                  ],
             )}</section>`;
           })
           .join('');
@@ -473,8 +480,12 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                   title: nameHtml(s),
                   id: `low-${s.id}`,
                   kind: s.low ? '' : 'ticked',
-                  facts: [inPaint(s) && volumeText(s.ml), amountText(s), s.no && `Product number ${esc(s.no)}`],
-                  amount: s.low ? 0 : s.n,
+                  facts: [
+                    inPaint(s) && volumeText(s.ml),
+                    supplyTotal(s) ? `In stock: ${amountText(s)}` : amountText(s),
+                    s.no && `Product number ${esc(s.no)}`,
+                  ],
+                  amount: s.low ? wanted(s) : s.n,
                   tick: { a: s.low ? 'gotsupply' : 'ungotsupply', v: s.id, on: !s.low },
                 }),
               ),

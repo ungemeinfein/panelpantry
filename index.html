@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/fIPxHmes/Lv0v60rwB6Aj2TvD0brj9DLXPFHnYBmlQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+ky0w0FgYS2CUetKHhJRqGe5HlYbeKsLgDhLe06hLo8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -5235,8 +5235,23 @@ function shoppingList(projects, many = (x) => x.buy) {
   groups.forEach((g) => g.rows.sort((a, b) => area(b) - area(a)));
   return groups;
 }
-// how many full sheets hold all of it, in the size that takes the least wood; undefined when no size is known or one part is too big
+// as big as a full sheet: it is bought as one, with nothing to cut
+const isWholeSheet = (m, r) => !!materialByName(m) && hasFullSheet(materialByName(m), r.l, r.w);
+const sheetNumber = (m, t, r) => materialByName(m).buy?.[buyKey(t, [r.l, r.w])]?.no;
+// The full sheets that hold all of it, one entry { f, n, no } per size: those that are wanted as they are, and for everything else the
+// size that takes the least wood. Undefined when no size is known or one part is too big
 function fullSheetsFor({ m, t, rows }) {
+  const whole = rows.filter((r) => isWholeSheet(m, r)),
+    rest = rows.filter((r) => !isWholeSheet(m, r)),
+    cut = rest.length ? sheetsToCut({ m, t, rows: rest }) : null;
+  if (rest.length && !cut) return undefined;
+  const all = whole.map((r) => ({ f: [r.l, r.w], n: r.n, no: sheetNumber(m, t, r) })),
+    same = cut && all.find((s) => s.f[0] === cut.f[0] && s.f[1] === cut.f[1]);
+  if (same) same.n += cut.n;
+  else if (cut) all.push(cut);
+  return all;
+}
+function sheetsToCut({ m, t, rows }) {
   const mat = materialByName(m),
     want = rows.map((r, i) => ({ id: i, l: r.l, w: r.w, n: r.n }));
   return (mat?.full || [])
@@ -5253,18 +5268,21 @@ function fullSheetsFor({ m, t, rows }) {
 function estimate(g, full) {
   const m = materialByName(g.m),
     s = fullSheetsFor(g),
-    perSheet = s && m.buy?.[buyKey(g.t, s.f)]?.m2,
-    sheets = perSheet === undefined ? undefined : (s.n * s.f[0] * s.f[1] * perSheet) / 1e6;
-  if (full) return sheets === undefined ? undefined : { sum: sheets, sheets: s.n, cutting: true };
+    n = s && sum(s, (x) => x.n),
+    perSheet = (l, w) => m.buy?.[buyKey(g.t, [l, w])]?.m2,
+    sheets = s?.every((x) => perSheet(...x.f) !== undefined) ? sum(s, (x) => (x.n * x.f[0] * x.f[1] * perSheet(...x.f)) / 1e6) : undefined; // prettier-ignore
+  if (full) return sheets === undefined ? undefined : { sum: sheets, sheets: n, cutting: true };
+  const cut = g.rows.filter((r) => !isWholeSheet(g.m, r));
+  if (!cut.length) return sheets === undefined ? undefined : { sum: sheets, sheets: 0, cutting: true };
   const m2 = m?.buy?.[cutKey(g.t)]?.m2,
-    wood = m2 === undefined ? sheets : (sum(g.rows, (r) => r.n * r.l * r.w) * m2) / 1e6;
+    wood = m2 === undefined ? sheets : sum(g.rows, (r) => (r.n * r.l * r.w * ((!cut.includes(r) && perSheet(r.l, r.w)) || m2)) / 1e6); // prettier-ignore
   if (wood === undefined) return undefined;
   // laid out side by side, each part takes one cut along and one across
-  const cuts = (sum(g.rows, (r) => r.n * (r.l + r.w)) * (m.cut || 0)) / 1000,
+  const cuts = (sum(cut, (r) => r.n * (r.l + r.w)) * (m.cut || 0)) / 1000,
     total = wood + cuts;
   return {
     sum: total,
-    sheets: m2 === undefined ? s.n : 0,
+    sheets: m2 === undefined ? n : 0,
     cutting: m.cut !== undefined,
     ...(m2 !== undefined && sheets < total && { cheaper: sheets }),
   };
@@ -5285,16 +5303,18 @@ function estimateAll(groups, full) {
   };
 }
 // To paste into an email. Almost no words, so it reads the same in any language. full: whole sheets instead of cut parts
-const cutNumber = (g) => materialByName(g.m)?.buy?.[cutKey(g.t)]?.no || '';
+const cutNumber = (g) =>
+  g.rows.some((r) => !isWholeSheet(g.m, r)) ? materialByName(g.m)?.buy?.[cutKey(g.t)]?.no || '' : '';
 const shoppingText = (groups, full) =>
   groups
     .map((g) => {
-      const s = full && fullSheetsFor(g);
+      const s = full && fullSheetsFor(g),
+        line = (n, l, w, no) => `${n}x  ${l} × ${w} mm${no ? `  (${no})` : ''}`;
       return [
         pieceName(g) + (!full && cutNumber(g) ? `  (${cutNumber(g)})` : ''),
         ...(s
-          ? [`${s.n}x  ${s.f.join(' × ')} mm${s.no ? `  (${s.no})` : ''}`]
-          : g.rows.map((r) => `${r.n}x  ${r.l} × ${r.w} mm`)),
+          ? s.map((x) => line(x.n, ...x.f, x.no))
+          : g.rows.map((r) => line(r.n, r.l, r.w, isWholeSheet(g.m, r) && sheetNumber(g.m, g.t, r)))),
       ].join('\n');
     })
     .join('\n\n');
@@ -7994,6 +8014,17 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.59',
+    '30 Dec 2026, 14:57',
+    [
+      '“Buy more” behind the three dots of every sheet, offcut, paint and hardware item puts more of it on the shopping list.',
+      'Sheets: material and thickness are filled in. It suggests one full sheet, and “Another size” asks for length, width and number of pieces. A material without a full sheet size asks for that right away.',
+      'Hardware and paint: only how many. In the menu of the list it takes the place of “Running low”, which is still on the page of the item. Both make the same entry on the shopping list.',
+      'What is on the list already is changed instead of added twice. Ticking off paint or hardware suggests the number you wanted.',
+      'Shopping list: a full sheet says so, and is counted and priced as a whole sheet, with nothing to cut.',
+    ],
+  ],
+  [
     '0.58.2',
     '30 Dec 2026, 14:53',
     [
@@ -10497,6 +10528,7 @@ const SECTIONS = {
   join: 'Sync between devices',
   reserved: 'Reserved',
   shop: 'Shopping list',
+  buysize: 'Buy more',
 };
 function headerHtml(stay) {
   if (state.v === 'home') return cartButton() + menuButton();
@@ -10556,7 +10588,7 @@ const screenIsStale = () =>
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'a_twin' && !screens.a_twin().h) ||
   (['project', 'p_stock', 'p_mat', 'p_thick', 'p_part', 'check'].includes(state.v) && !currentProject()) ||
-  (['p_mat', 'p_thick', 'p_part', 'p_pick'].includes(state.v) && !state.part) ||
+  (['p_mat', 'p_thick', 'p_part', 'p_pick', 'buysize'].includes(state.v) && !state.part) ||
   (state.v === 'p_name' && !state.np) ||
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
@@ -10972,7 +11004,11 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           kind: on ? 'ticked' : '',
           title: bigSizeHtml(r),
           what: esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
-          facts: [!state.shop && !pr && unique(r.from.map(([pr]) => pr)).map((pr) => projectHtml(pr)).join(', ')], // prettier-ignore
+          facts: [
+            isWholeSheet(g.m, r) && 'Full sheet',
+            isWholeSheet(g.m, r) && sheetNumber(g.m, g.t, r) && `Product number ${esc(sheetNumber(g.m, g.t, r))}`,
+            !state.shop && !pr && unique(r.from.map(([pr]) => pr)).map((pr) => projectHtml(pr)).join(', '), // prettier-ignore
+          ],
           amount: r.n,
           tick: { a: on ? 'unbought' : 'bought', v: key, on },
         });
@@ -10992,22 +11028,25 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       sheets = ({ groups, costs }) =>
         groups
           .map((g, i) => {
-            const s = fullSheetsFor(g);
+            const s = fullSheetsFor(g),
+              cut = g.rows.filter((r) => !isWholeSheet(g.m, r));
             return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g, costs.all[i])}</div>${listHtml(
-              [
-                s
-                  ? listItem({
-                      title: bigSizeHtml({ l: s.f[0], w: s.f[1] }),
-                      facts: [`For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}`, s.no && `Product number ${esc(s.no)}`], // prettier-ignore
-                      amount: s.n,
-                    })
-                  : listItem({
+              s
+                ? s.map((x) =>
+                    listItem({
+                      title: bigSizeHtml({ l: x.f[0], w: x.f[1] }),
+                      facts: [s.length === 1 && cut.length && `For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}`, x.no && `Product number ${esc(x.no)}`], // prettier-ignore
+                      amount: x.n,
+                    }),
+                  )
+                : [
+                    listItem({
                       name: 1,
                       title: materialByName(g.m)?.full.length
                         ? 'Too big for a full sheet'
                         : 'No full sheet size entered',
                     }),
-              ],
+                  ],
             )}</section>`;
           })
           .join('');
@@ -11048,8 +11087,12 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                   title: nameHtml(s),
                   id: `low-${s.id}`,
                   kind: s.low ? '' : 'ticked',
-                  facts: [inPaint(s) && volumeText(s.ml), amountText(s), s.no && `Product number ${esc(s.no)}`],
-                  amount: s.low ? 0 : s.n,
+                  facts: [
+                    inPaint(s) && volumeText(s.ml),
+                    supplyTotal(s) ? `In stock: ${amountText(s)}` : amountText(s),
+                    s.no && `Product number ${esc(s.no)}`,
+                  ],
+                  amount: s.low ? wanted(s) : s.n,
                   tick: { a: s.low ? 'gotsupply' : 'ungotsupply', v: s.id, on: !s.low },
                 }),
               ),
@@ -12450,6 +12493,12 @@ const openProject = (id) => {
   state.hist = ['home', 'projects', ...(older ? ['archive'] : [])];
   go('project', 1);
 };
+// for what is on the shopping list without belonging to a project
+const looseProject = () => {
+  let pr = state.projects.find((x) => x.loose);
+  if (!pr) state.projects.push((pr = { ...blankProject(), name: 'No project', loose: 1 }));
+  return pr;
+};
 // What finishing a project took away, in case he picked "Done" by mistake and goes straight back to another status.
 // Only as long as nobody else can have taken those pieces: world = the stock and what the other projects have reserved.
 let finished = null;
@@ -12605,7 +12654,7 @@ Object.assign(actions, {
   onward() {
     const all = [...document.querySelectorAll('.sizes input')],
       next = all[all.indexOf(document.activeElement) + 1];
-    next ? next.focus() : actions.savepart();
+    next ? next.focus() : state.v === 'buysize' ? actions.buysize() : actions.savepart();
   },
   savepart() {
     const x = state.part,
@@ -12860,9 +12909,7 @@ Object.assign(actions, {
   noproject() {
     const { name, m, t, l, w, q, buy } = state.part;
     rememberUndo(`${partsText(q)} on the shopping list.`);
-    let pr = state.projects.find((x) => x.loose);
-    if (!pr) state.projects.push((pr = { ...blankProject(), name: 'No project', loose: 1 }));
-    addPart(pr, { name, m, t, l, w, q, buy });
+    addPart(looseProject(), { name, m, t, l, w, q, buy });
     state.part = null;
     state.flow = 'projects';
     state.hist = ['home'];
@@ -13164,6 +13211,7 @@ Object.assign(actions, {
 //   state.sid       the one whose page is open
 //   state.sup       the one being added or edited; amt and unit = its bucket size as typed, len and d as typed too
 //                   at, n = when it was ticked off on the shopping list and how many were bought, see extras.js
+//                   want = how many to buy, from "Buy more", see buy-more.js; counts only while low is set
 //   state.bought    while the shopping list asks how many were bought: id, q
 //
 // Whether a box is nearly empty is not kept: new or opened is all that anyone keeps up to date.
@@ -13217,14 +13265,21 @@ const amountText = (s) => {
 };
 const lowSupplies = () => state.supplies.filter((s) => s.low).sort(bySupplyName);
 const bySupplyName = (a, b) => a.name.localeCompare(b.name) || a.ml - b.ml || a.len - b.len || a.d - b.d || a.id - b.id;
+// so many are to be bought, 0 = nobody said how many. The number stays while it is ticked off, in case the tick is taken back
+const wanted = (s) => (s.low && s.want) || 0;
+const setLow = (s, low) => {
+  s.low = low;
+  delete s.want;
+};
 // The last one gone puts it on the shopping list, and a new one takes it off again, unless he marked it himself
 const supplyChanged = (s, before) => {
   s.ed = Date.now();
-  if (!supplyTotal(s) && !s.low) s.low = 2;
+  if (!supplyTotal(s) && !s.low) setLow(s, 2);
   else if (!before && supplyTotal(s) && s.low === 2) s.low = 0;
 };
 // for the end of the copied shopping list
-const suppliesToBuy = (list) => list.map((s) => supplyName(s) + (s.no ? `  (${s.no})` : '')).join('\n');
+const suppliesToBuy = (list) =>
+  list.map((s) => (wanted(s) ? `${wanted(s)}x  ` : '') + supplyName(s) + (s.no ? `  (${s.no})` : '')).join('\n');
 
 // what came later is only added where there is some, so the samples on a phone are still recognised
 const supplyLook = (s) =>
@@ -13282,6 +13337,7 @@ function readSupplies(list, photos, locs) {
         .filter((k) => typeof k === 'string' && Object.hasOwn(photos, k))
         .slice(0, MAXPICS),
       low: [1, 2].includes(s?.low) ? s.low : 0,
+      ...(count(s?.want) && { want: count(s.want) }),
       ...(toNumber(s?.on) > 0 && { on: toNumber(s.on) }),
       ...(toNumber(s?.ed) > 0 && { ed: toNumber(s.ed) }),
       ...(toNumber(s?.at) > 0 && { at: toNumber(s.at), n: count(s.n) }),
@@ -13319,7 +13375,9 @@ const supplyRow = (s, { place = true } = {}) => {
       sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
       sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
     ],
-    extra: s.low ? tagsHtml([supplyTotal(s) ? 'Running low' : 'To buy'], 'tobuy') : '',
+    extra: s.low
+      ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : supplyTotal(s) ? 'Running low' : 'To buy'], 'tobuy')
+      : '',
     pic: pic && `<img src="${esc(pic)}" alt="">`,
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
@@ -13334,15 +13392,20 @@ const emptyText = (s) => `${s.o > 1 ? 'An' : 'The'} opened ${s.k} is empty`;
 const picturesIn = (s) => s.pics.map((k) => state.pics[k]).filter(Boolean);
 const optionHtml = (s, go, i, t, small) =>
   `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
+// "Running low" is on its page only: here it would be a second way to the same list
+const buyOptions = (s) =>
+  optionHtml(
+    s,
+    'buysupply',
+    'cart',
+    'Buy more',
+    wanted(s) ? `${wanted(s)} on the shopping list` : s.low ? 'On the shopping list' : '',
+  ) + (s.low ? optionHtml(s, 'low', 'clear', 'Take it off the shopping list') : '');
 // The options in a list: counting on top, as that is what he comes for, and it stays open for it. Anything else closes it.
 const supplyOptions = (s) =>
   `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
 ${supplyCounter(s)}
-<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${
-    s.low
-      ? optionHtml(s, 'low', 'list', 'Not running low', 'Takes it off the shopping list')
-      : optionHtml(s, 'low', 'list', 'Running low', 'Puts it on the shopping list')
-  }${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}</ul>`;
+<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -13366,7 +13429,7 @@ Object.assign(screens, {
         ],
       )}
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}
-<div class="check still">${s.k !== 'piece' && s.q ? row('openone', openText(s), s.k === 'bucket' ? 'bucket' : 'stock') : ''}${s.o ? row('emptied', emptyText(s), 'clear') : ''}<button id="u-low" data-a="low" data-v="${s.id}" role="switch" aria-checked="${!!s.low}"><span>Running low</span><i class="switch"></i></button></div>
+<div class="check still">${s.k !== 'piece' && s.q ? row('openone', openText(s), s.k === 'bucket' ? 'bucket' : 'stock') : ''}${s.o ? row('emptied', emptyText(s), 'clear') : ''}<button id="u-low" data-a="low" data-v="${s.id}" role="switch" aria-checked="${!!s.low}"><span>${wanted(s) ? 'On the shopping list' : 'Running low'}</span><i class="switch"></i></button></div>
 ${detailsCard([['Item no.', esc(s.no)], ...datesOf(s)], editLink('editsupply', s.id))}`,
       b: supplyCounter(s),
     };
@@ -13389,7 +13452,7 @@ Object.assign(actions, {
   // the three dots on its page: what isn't on the page itself
   supplymore(d) {
     const s = supplyById(+d.v);
-    openSheet(`Options for ${nameHtml(s)}`, `<ul>${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
+    openSheet(`Options for ${nameHtml(s)}`, `<ul>${optionHtml(s, 'buysupply', 'cart', 'Buy more', wanted(s) ? `${wanted(s)} on the shopping list` : '')}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
     prepareShare('supply', s.id);
   },
   supplypics(d) {
@@ -13400,7 +13463,7 @@ Object.assign(actions, {
     leaveOverlays();
     const s = supplyById(+d.v);
     dropUndo();
-    s.low = s.low ? 0 : 1;
+    setLow(s, s.low ? 0 : 1);
     s.ed = Date.now();
     render();
   },
@@ -13424,7 +13487,7 @@ Object.assign(actions, {
   },
   // ticked off on the shopping list: how many there are now is worth a question, as the stock goes by it
   gotsupply(d) {
-    state.bought = { id: +d.v, q: 1 };
+    state.bought = { id: +d.v, q: Math.min(wanted(supplyById(+d.v)) || 1, MOST_SUPPLY - supplyById(+d.v).q || 1) };
     sheet.dataset.kind = 'ask';
     openSheet('How many did you buy?', '');
     placeAsk();
@@ -14925,6 +14988,134 @@ Object.assign(actions, {
   stay() {}, // it is on "Used" already
 });
 
+/* ==== buy-more.js ==== */
+// "Buy more", behind the three dots of anything in stock: more of the same goes on the shopping list, whatever it is.
+//
+//   Sheets            Material and thickness are clear. One full sheet is what is asked first, another size is typed on a page of its own,
+//                     which also opens right away for a material without a full sheet size. They go on the list without a project,
+//                     see `loose` in projects.js. A part as big as a full sheet counts as one everywhere, see wholeSheets() there.
+//   Hardware, paint   Only how many: s.want. It is the same entry of the list that "Running low" makes, with a number.
+//
+// What is on the list already is changed, not added a second time.
+
+// what the dialog is about: s = the supply, or p = the piece and f = the full sheet size picked; q = how many. Never saved
+let buying = null;
+const looseParts = () => state.projects.find((pr) => pr.loose)?.parts || [];
+// so many full sheets of it are on the list already, for no project
+const sheetsWanted = (p, f) =>
+  looseParts().find((x) => x.buy && x.m === p.m && x.t === p.t && x.l === Math.max(...f) && x.w === Math.min(...f));
+const wantedNow = () =>
+  buying.s ? wanted(buying.s) || (buying.s.low ? 1 : 0) : sheetsWanted(buying.p, buying.f)?.buy || 0;
+
+function openBuying(what) {
+  buying = what;
+  buying.q = wantedNow() || 1;
+  sheet.dataset.kind = 'ask';
+  openSheet('Buy more', '');
+  placeAsk();
+  paintBuying();
+}
+function paintBuying() {
+  const { s, p, f, q } = buying,
+    focused = sheet.contains(document.activeElement) && document.activeElement.id,
+    sizes = p ? materialByName(p.m).full : [];
+  sheet.innerHTML = `<div><h2>Buy more</h2><p>${s ? supplyLine(s) : esc(pieceName(p))}</p>${
+    p
+      ? `<div class="choices" role="radiogroup" aria-label="Size">${sizes
+          .map(
+            (x, i) =>
+              `<button role="radio" aria-checked="${x === f}" id="size-${i}" data-a="buysheet" data-v="${i}"><i class="radio"></i><span>Full sheet<small>${x.join(' × ')} mm</small></span></button>`,
+          )
+          .join('')}<button id="size-other" data-a="buyother">${icon('edit')}<span>Another size</span></button></div>`
+      : ''
+  }<div class="howmany spread"><button id="asklessq" data-a="buyq" data-v="-1" aria-label="One fewer"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="buyq" data-v="1" aria-label="One more"${q >= mostToBuy() ? ' disabled' : ''}>+</button></div><button class="main" id="askgo" data-a="buy">${wantedNow() ? 'Change the shopping list' : 'Put on the shopping list'}</button><button class="vh" data-a="shutsheet">Close</button></div>`;
+  if (focused) $(focused)?.focus({ preventScroll: true });
+}
+const supplyLine = (s) => nameHtml(s) + (inPaint(s) ? `, ${volumeText(s.ml).replace(' ', '\u00a0')}` : '');
+const mostToBuy = () => (buying.s ? MOST_SUPPLY : MOST);
+
+// without a project, as one line per size
+function buyLoose({ m, t, l, w, q }) {
+  const pr = looseProject(),
+    same = pr.parts.find((x) => x.buy && x.m === m && x.t === t && x.l === l && x.w === w);
+  if (!same) return addPart(pr, { name: '', m, t, l, w, q, buy: q });
+  same.buy = Math.min(MOST, same.buy + q);
+  same.q = same.buy + same.got + same.cut;
+}
+
+Object.assign(screens, {
+  buysize() {
+    const x = state.part;
+    return {
+      h: `<h1>${esc(pieceName(x))}</h1><div class="partin"><div class="sizes">${partField('l', 'Length, mm', x.l, 'onward', 1)}${partField('w', 'Width, mm', x.w, 'onward', 1)}${partField('n', 'Pieces', x.n, 'onward', 1)}</div></div>`,
+      b: '<button class="main" id="next" data-a="buysize">Put on the shopping list</button>',
+    };
+  },
+});
+
+Object.assign(actions, {
+  buymore(d) {
+    const p = pieceById(+d.v);
+    leaveOverlays();
+    if (materialByName(p.m)?.full.length) {
+      const { full } = materialByName(p.m);
+      return openBuying({ p, f: full.find((f) => f[0] === p.l && f[1] === p.w) || full[0] }); // its own size, if it is a full sheet
+    }
+    buying = { p };
+    actions.buyother();
+  },
+  buysupply(d) {
+    leaveOverlays();
+    openBuying({ s: supplyById(+d.v) });
+  },
+  buysheet(d) {
+    buying.f = materialByName(buying.p.m).full[+d.v];
+    buying.q = wantedNow() || buying.q;
+    paintBuying();
+  },
+  buyq(d) {
+    buying.q = Math.max(1, Math.min(mostToBuy(), buying.q + +d.v));
+    paintBuying();
+  },
+  buy() {
+    const { p, f, q } = buying,
+      s = buying.s && supplyById(buying.s.id); // syncing may have replaced it, or taken it away
+    leaveOverlays();
+    if (buying.s && !s) return;
+    if (s) {
+      rememberUndo(`${q}× ${supplyName(s)} on the shopping list.`);
+      s.low = 1;
+      s.want = q;
+      s.ed = Date.now();
+    } else {
+      const there = sheetsWanted(p, f);
+      rememberUndo(`${plural(q, 'full sheet')} on the shopping list.`);
+      if (there) Object.assign(there, { buy: q, q: q + there.got + there.cut });
+      else buyLoose({ m: p.m, t: p.t, l: Math.max(...f), w: Math.min(...f), q });
+    }
+    render();
+  },
+  buyother() {
+    const { p } = buying;
+    leaveOverlays();
+    state.part = blankPart(p);
+    go('buysize');
+    $('n-part.l').focus();
+  },
+  buysize() {
+    const { m, t, ...x } = state.part,
+      a = Math.round(toNumber(x.l)),
+      b = Math.round(toNumber(x.w)),
+      q = pieceCount(x.n);
+    if (!a || !b) return $(a ? 'n-part.w' : 'n-part.l').focus();
+    if (toNumber(x.n) > MOST) return showError(`${MOST_TEXT}.`);
+    rememberUndo(`${partsText(q)} on the shopping list.`);
+    buyLoose({ m, t, l: Math.max(a, b), w: Math.min(a, b), q });
+    state.part = null;
+    actions.back();
+  },
+});
+
 /* ==== card-menu.js ==== */
 // What can be done with a piece without opening it, in every list of pieces: My stock, the results of Find, similar pieces.
 //
@@ -14973,7 +15164,7 @@ Object.assign(actions, {
           ? it('quickreserve', 'mark', `Reserve${what ? ` ${what}` : ''}`, pr ? esc(pr.name) : '') +
             (pr ? it('quickreserve', 'list', 'Reserve for another project', '', 1) : '')
           : ''
-      }${it('quicktake', 'tick', 'I used it')}${it('quickedit', 'edit', 'Edit')}${it('sharepiece', 'share', 'Share')}</ul>`,
+      }${it('quicktake', 'tick', 'I used it')}${it('buymore', 'cart', 'Buy more')}${it('quickedit', 'edit', 'Edit')}${it('sharepiece', 'share', 'Share')}</ul>`,
     );
     prepareShare('piece', p.id);
   },
@@ -17056,7 +17247,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-0c76fe1e') {
+    if (all.length && all.at(-1) !== 'sheet-stock-ce778018') {
       due = true;
       swap();
     }

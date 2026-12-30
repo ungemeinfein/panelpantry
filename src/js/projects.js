@@ -646,8 +646,23 @@ function shoppingList(projects, many = (x) => x.buy) {
   groups.forEach((g) => g.rows.sort((a, b) => area(b) - area(a)));
   return groups;
 }
-// how many full sheets hold all of it, in the size that takes the least wood; undefined when no size is known or one part is too big
+// as big as a full sheet: it is bought as one, with nothing to cut
+const isWholeSheet = (m, r) => !!materialByName(m) && hasFullSheet(materialByName(m), r.l, r.w);
+const sheetNumber = (m, t, r) => materialByName(m).buy?.[buyKey(t, [r.l, r.w])]?.no;
+// The full sheets that hold all of it, one entry { f, n, no } per size: those that are wanted as they are, and for everything else the
+// size that takes the least wood. Undefined when no size is known or one part is too big
 function fullSheetsFor({ m, t, rows }) {
+  const whole = rows.filter((r) => isWholeSheet(m, r)),
+    rest = rows.filter((r) => !isWholeSheet(m, r)),
+    cut = rest.length ? sheetsToCut({ m, t, rows: rest }) : null;
+  if (rest.length && !cut) return undefined;
+  const all = whole.map((r) => ({ f: [r.l, r.w], n: r.n, no: sheetNumber(m, t, r) })),
+    same = cut && all.find((s) => s.f[0] === cut.f[0] && s.f[1] === cut.f[1]);
+  if (same) same.n += cut.n;
+  else if (cut) all.push(cut);
+  return all;
+}
+function sheetsToCut({ m, t, rows }) {
   const mat = materialByName(m),
     want = rows.map((r, i) => ({ id: i, l: r.l, w: r.w, n: r.n }));
   return (mat?.full || [])
@@ -664,18 +679,21 @@ function fullSheetsFor({ m, t, rows }) {
 function estimate(g, full) {
   const m = materialByName(g.m),
     s = fullSheetsFor(g),
-    perSheet = s && m.buy?.[buyKey(g.t, s.f)]?.m2,
-    sheets = perSheet === undefined ? undefined : (s.n * s.f[0] * s.f[1] * perSheet) / 1e6;
-  if (full) return sheets === undefined ? undefined : { sum: sheets, sheets: s.n, cutting: true };
+    n = s && sum(s, (x) => x.n),
+    perSheet = (l, w) => m.buy?.[buyKey(g.t, [l, w])]?.m2,
+    sheets = s?.every((x) => perSheet(...x.f) !== undefined) ? sum(s, (x) => (x.n * x.f[0] * x.f[1] * perSheet(...x.f)) / 1e6) : undefined; // prettier-ignore
+  if (full) return sheets === undefined ? undefined : { sum: sheets, sheets: n, cutting: true };
+  const cut = g.rows.filter((r) => !isWholeSheet(g.m, r));
+  if (!cut.length) return sheets === undefined ? undefined : { sum: sheets, sheets: 0, cutting: true };
   const m2 = m?.buy?.[cutKey(g.t)]?.m2,
-    wood = m2 === undefined ? sheets : (sum(g.rows, (r) => r.n * r.l * r.w) * m2) / 1e6;
+    wood = m2 === undefined ? sheets : sum(g.rows, (r) => (r.n * r.l * r.w * ((!cut.includes(r) && perSheet(r.l, r.w)) || m2)) / 1e6); // prettier-ignore
   if (wood === undefined) return undefined;
   // laid out side by side, each part takes one cut along and one across
-  const cuts = (sum(g.rows, (r) => r.n * (r.l + r.w)) * (m.cut || 0)) / 1000,
+  const cuts = (sum(cut, (r) => r.n * (r.l + r.w)) * (m.cut || 0)) / 1000,
     total = wood + cuts;
   return {
     sum: total,
-    sheets: m2 === undefined ? s.n : 0,
+    sheets: m2 === undefined ? n : 0,
     cutting: m.cut !== undefined,
     ...(m2 !== undefined && sheets < total && { cheaper: sheets }),
   };
@@ -696,16 +714,18 @@ function estimateAll(groups, full) {
   };
 }
 // To paste into an email. Almost no words, so it reads the same in any language. full: whole sheets instead of cut parts
-const cutNumber = (g) => materialByName(g.m)?.buy?.[cutKey(g.t)]?.no || '';
+const cutNumber = (g) =>
+  g.rows.some((r) => !isWholeSheet(g.m, r)) ? materialByName(g.m)?.buy?.[cutKey(g.t)]?.no || '' : '';
 const shoppingText = (groups, full) =>
   groups
     .map((g) => {
-      const s = full && fullSheetsFor(g);
+      const s = full && fullSheetsFor(g),
+        line = (n, l, w, no) => `${n}x  ${l} × ${w} mm${no ? `  (${no})` : ''}`;
       return [
         pieceName(g) + (!full && cutNumber(g) ? `  (${cutNumber(g)})` : ''),
         ...(s
-          ? [`${s.n}x  ${s.f.join(' × ')} mm${s.no ? `  (${s.no})` : ''}`]
-          : g.rows.map((r) => `${r.n}x  ${r.l} × ${r.w} mm`)),
+          ? s.map((x) => line(x.n, ...x.f, x.no))
+          : g.rows.map((r) => line(r.n, r.l, r.w, isWholeSheet(g.m, r) && sheetNumber(g.m, g.t, r)))),
       ].join('\n');
     })
     .join('\n\n');

@@ -10,6 +10,7 @@
 //   state.sid       the one whose page is open
 //   state.sup       the one being added or edited; amt and unit = its bucket size as typed, len and d as typed too
 //                   at, n = when it was ticked off on the shopping list and how many were bought, see extras.js
+//                   want = how many to buy, from "Buy more", see buy-more.js; counts only while low is set
 //   state.bought    while the shopping list asks how many were bought: id, q
 //
 // Whether a box is nearly empty is not kept: new or opened is all that anyone keeps up to date.
@@ -63,14 +64,21 @@ const amountText = (s) => {
 };
 const lowSupplies = () => state.supplies.filter((s) => s.low).sort(bySupplyName);
 const bySupplyName = (a, b) => a.name.localeCompare(b.name) || a.ml - b.ml || a.len - b.len || a.d - b.d || a.id - b.id;
+// so many are to be bought, 0 = nobody said how many. The number stays while it is ticked off, in case the tick is taken back
+const wanted = (s) => (s.low && s.want) || 0;
+const setLow = (s, low) => {
+  s.low = low;
+  delete s.want;
+};
 // The last one gone puts it on the shopping list, and a new one takes it off again, unless he marked it himself
 const supplyChanged = (s, before) => {
   s.ed = Date.now();
-  if (!supplyTotal(s) && !s.low) s.low = 2;
+  if (!supplyTotal(s) && !s.low) setLow(s, 2);
   else if (!before && supplyTotal(s) && s.low === 2) s.low = 0;
 };
 // for the end of the copied shopping list
-const suppliesToBuy = (list) => list.map((s) => supplyName(s) + (s.no ? `  (${s.no})` : '')).join('\n');
+const suppliesToBuy = (list) =>
+  list.map((s) => (wanted(s) ? `${wanted(s)}x  ` : '') + supplyName(s) + (s.no ? `  (${s.no})` : '')).join('\n');
 
 // what came later is only added where there is some, so the samples on a phone are still recognised
 const supplyLook = (s) =>
@@ -128,6 +136,7 @@ function readSupplies(list, photos, locs) {
         .filter((k) => typeof k === 'string' && Object.hasOwn(photos, k))
         .slice(0, MAXPICS),
       low: [1, 2].includes(s?.low) ? s.low : 0,
+      ...(count(s?.want) && { want: count(s.want) }),
       ...(toNumber(s?.on) > 0 && { on: toNumber(s.on) }),
       ...(toNumber(s?.ed) > 0 && { ed: toNumber(s.ed) }),
       ...(toNumber(s?.at) > 0 && { at: toNumber(s.at), n: count(s.n) }),
@@ -165,7 +174,9 @@ const supplyRow = (s, { place = true } = {}) => {
       sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
       sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
     ],
-    extra: s.low ? tagsHtml([supplyTotal(s) ? 'Running low' : 'To buy'], 'tobuy') : '',
+    extra: s.low
+      ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : supplyTotal(s) ? 'Running low' : 'To buy'], 'tobuy')
+      : '',
     pic: pic && `<img src="${esc(pic)}" alt="">`,
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
@@ -180,15 +191,20 @@ const emptyText = (s) => `${s.o > 1 ? 'An' : 'The'} opened ${s.k} is empty`;
 const picturesIn = (s) => s.pics.map((k) => state.pics[k]).filter(Boolean);
 const optionHtml = (s, go, i, t, small) =>
   `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
+// "Running low" is on its page only: here it would be a second way to the same list
+const buyOptions = (s) =>
+  optionHtml(
+    s,
+    'buysupply',
+    'cart',
+    'Buy more',
+    wanted(s) ? `${wanted(s)} on the shopping list` : s.low ? 'On the shopping list' : '',
+  ) + (s.low ? optionHtml(s, 'low', 'clear', 'Take it off the shopping list') : '');
 // The options in a list: counting on top, as that is what he comes for, and it stays open for it. Anything else closes it.
 const supplyOptions = (s) =>
   `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
 ${supplyCounter(s)}
-<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${
-    s.low
-      ? optionHtml(s, 'low', 'list', 'Not running low', 'Takes it off the shopping list')
-      : optionHtml(s, 'low', 'list', 'Running low', 'Puts it on the shopping list')
-  }${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}</ul>`;
+<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -212,7 +228,7 @@ Object.assign(screens, {
         ],
       )}
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}
-<div class="check still">${s.k !== 'piece' && s.q ? row('openone', openText(s), s.k === 'bucket' ? 'bucket' : 'stock') : ''}${s.o ? row('emptied', emptyText(s), 'clear') : ''}<button id="u-low" data-a="low" data-v="${s.id}" role="switch" aria-checked="${!!s.low}"><span>Running low</span><i class="switch"></i></button></div>
+<div class="check still">${s.k !== 'piece' && s.q ? row('openone', openText(s), s.k === 'bucket' ? 'bucket' : 'stock') : ''}${s.o ? row('emptied', emptyText(s), 'clear') : ''}<button id="u-low" data-a="low" data-v="${s.id}" role="switch" aria-checked="${!!s.low}"><span>${wanted(s) ? 'On the shopping list' : 'Running low'}</span><i class="switch"></i></button></div>
 ${detailsCard([['Item no.', esc(s.no)], ...datesOf(s)], editLink('editsupply', s.id))}`,
       b: supplyCounter(s),
     };
@@ -235,7 +251,7 @@ Object.assign(actions, {
   // the three dots on its page: what isn't on the page itself
   supplymore(d) {
     const s = supplyById(+d.v);
-    openSheet(`Options for ${nameHtml(s)}`, `<ul>${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
+    openSheet(`Options for ${nameHtml(s)}`, `<ul>${optionHtml(s, 'buysupply', 'cart', 'Buy more', wanted(s) ? `${wanted(s)} on the shopping list` : '')}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
     prepareShare('supply', s.id);
   },
   supplypics(d) {
@@ -246,7 +262,7 @@ Object.assign(actions, {
     leaveOverlays();
     const s = supplyById(+d.v);
     dropUndo();
-    s.low = s.low ? 0 : 1;
+    setLow(s, s.low ? 0 : 1);
     s.ed = Date.now();
     render();
   },
@@ -270,7 +286,7 @@ Object.assign(actions, {
   },
   // ticked off on the shopping list: how many there are now is worth a question, as the stock goes by it
   gotsupply(d) {
-    state.bought = { id: +d.v, q: 1 };
+    state.bought = { id: +d.v, q: Math.min(wanted(supplyById(+d.v)) || 1, MOST_SUPPLY - supplyById(+d.v).q || 1) };
     sheet.dataset.kind = 'ask';
     openSheet('How many did you buy?', '');
     placeAsk();

@@ -532,6 +532,29 @@ test('the shopping list adds up projects, as parts or as full sheets', () => {
   assert.equal(app.fullSheetsFor({ m: 'MDF', t: 19, rows: [{ l: 2900, w: 100, n: 1 }] }), undefined);
 });
 
+test('a full sheet on the shopping list is one sheet to buy, with its own price and nothing to cut', () => {
+  const sheet = part(3, 2800, 2070, 2, { buy: 2 }),
+    only = [project(1, [sheet])],
+    both = [project(1, [sheet, part(1, 800, 400, 2, { buy: 2 })])],
+    state = app.freshState(),
+    mdf = state.mats.find((m) => m.n === 'MDF');
+  mdf.cut = 2;
+  mdf.buy = { '19|2800x2070': { m2: 10, no: 'S1' }, '19|cut': { m2: 20, no: 'C1' } };
+  app.use({ ...state, stock: [], projects: only });
+  const area = 2.8 * 2.07;
+  assert.equal(app.shoppingText(app.shoppingList(only)), 'MDF, 19 mm\n2x  2800 × 2070 mm  (S1)');
+  assert.equal(app.shoppingText(app.shoppingList(only), true), 'MDF, 19 mm\n2x  2800 × 2070 mm  (S1)');
+  assert.ok(Math.abs(app.estimate(app.shoppingList(only)[0]).sum - 2 * area * 10) < 1e-6);
+  // with parts to cut, the sheet keeps its price
+  assert.equal(app.shoppingText(app.shoppingList(both), true), 'MDF, 19 mm\n3x  2800 × 2070 mm  (S1)');
+  assert.equal(
+    app.shoppingText(app.shoppingList(both)),
+    'MDF, 19 mm  (C1)\n2x  2800 × 2070 mm  (S1)\n2x  800 × 400 mm',
+  );
+  const e = app.estimate(app.shoppingList(both)[0]);
+  assert.ok(Math.abs(e.sum - (2 * area * 10 + 2 * 0.32 * 20 + 2 * 1.2 * 2)) < 1e-6);
+});
+
 test('projects in a backup keep their plan, and nothing malformed gets through', () => {
   const good = project(7, [part(3, 850, 400, 2)], {
     plan: [{ p: 12, cuts: [[0, 0, 850, 400, 3]] }],

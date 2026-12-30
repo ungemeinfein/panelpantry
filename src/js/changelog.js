@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.59',
+    '30 Dec 2026, 14:57',
+    [
+      '“Buy more” behind the three dots of every sheet, offcut, paint and hardware item puts more of it on the shopping list.',
+      'Sheets: material and thickness are filled in. It suggests one full sheet, and “Another size” asks for length, width and number of pieces. A material without a full sheet size asks for that right away.',
+      'Hardware and paint: only how many. In the menu of the list it takes the place of “Running low”, which is still on the page of the item. Both make the same entry on the shopping list.',
+      'What is on the list already is changed instead of added twice. Ticking off paint or hardware suggests the number you wanted.',
+      'Shopping list: a full sheet says so, and is counted and priced as a whole sheet, with nothing to cut.',
+    ],
+  ],
+  [
     '0.58.2',
     '30 Dec 2026, 14:53',
     [

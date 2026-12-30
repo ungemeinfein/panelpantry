@@ -2531,11 +2531,15 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#undoit');
     assert.deepEqual(await now(), [0, 1, 0]);
     await page.tap(await nth(page, '#more-2'));
+    assert.equal(await page.locator('#u-low').count(), 0, 'one way to the list is enough here');
+    await page.keyboard.press('Escape');
+    await page.tap(await nth(page, '#supply-2'));
     await page.tap('#u-low');
+    await page.tap('#back');
     assert.match(await page.locator('.supply .tobuy').innerText(), /Running low/);
     await page.tap('#back');
     await page.tap('#b-shop-0, #cart, [data-a=shop]');
-    assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+1 bucket, opened/);
+    assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+In stock: 1 bucket, opened/);
     const row = await nth(page, '#low-2');
     await page.tap(row);
     await page.keyboard.press('Escape');
@@ -2548,6 +2552,116 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     assert.equal(await page.locator(`${row}.ticked`).count(), 1);
     await page.tap(row);
     assert.deepEqual(await now(), [0, 1, 1]);
+  }));
+
+test('buy more of a sheet: a full one in two taps, or another size, once on the list', () =>
+  phone(async (page) => {
+    const before = await stored(page),
+      mdf = before.stock.find((p) => p.m === 'MDF'),
+      [l, w] = before.mats.find((m) => m.n === 'MDF').full[0],
+      loose = async () => (await stored(page)).projects.find((pr) => pr.loose)?.parts.map((x) => [x.m, x.t, x.l, x.w, x.buy]); // prettier-ignore
+    await page.tap('#b-start-stock');
+    const more = async () => {
+      await page.tap(`#more-${mdf.id}-0`);
+      await page.tap('#c-buymore');
+    };
+    await more();
+    assert.equal(await question(page), 'Buy more');
+    await page.tap('#askgo');
+    assert.equal((await stored(page)).v, 'stock', 'he stays where he was');
+    assert.deepEqual(await loose(), [['MDF', mdf.t, l, w, 1]]);
+    await page.tap('#undoit');
+    assert.equal(await loose(), undefined);
+    await more();
+    await page.tap('#askmoreq');
+    await page.tap('#askgo');
+    // the same again changes the number
+    await more();
+    assert.equal(await page.locator('#askcount').innerText(), '2');
+    assert.equal(await page.locator('#askgo').innerText(), 'Change the shopping list');
+    await page.tap('#askmoreq');
+    await page.tap('#askgo');
+    assert.deepEqual(await loose(), [['MDF', mdf.t, l, w, 3]]);
+    await more();
+    await page.tap('#size-other');
+    assert.equal((await stored(page)).v, 'buysize');
+    await page.keyboard.type('400');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('900');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('2');
+    await page.keyboard.press('Enter');
+    assert.equal((await stored(page)).v, 'stock');
+    assert.deepEqual(await loose(), [['MDF', mdf.t, l, w, 3], ['MDF', mdf.t, 900, 400, 2]]); // prettier-ignore
+    assert.deepEqual((await stored(page)).stock, before.stock);
+    await page.tap('#back');
+    await page.tap('#cart');
+    assert.match(await page.locator('#view').innerText(), new RegExp(`${l} × ${w} mm\\s+Full sheet`));
+    await page.tap('#as-1');
+    assert.doesNotMatch(await page.locator('#view').innerText(), /Too big/);
+  }));
+
+test('a material without a full sheet size asks for the size right away', () =>
+  phone(async (page) => {
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage['sheet-stock']);
+      s.mats.find((m) => m.n === 'MDF').full = [];
+      addEventListener('pagehide', () => (localStorage['sheet-stock'] = JSON.stringify(s)));
+    });
+    await page.reload();
+    await page.tap('#b-start-stock');
+    const mdf = (await stored(page)).stock.find((p) => p.m === 'MDF');
+    await page.tap(`#p-${mdf.id}, [data-a=open][data-v="${mdf.id}"]`);
+    await page.tap('#pieceopts');
+    await page.tap('#c-buymore');
+    assert.equal((await stored(page)).v, 'buysize');
+    assert.match(await title(page), /MDF/);
+    await page.keyboard.press('Enter');
+    await page.tap('#next');
+    assert.equal((await stored(page)).v, 'buysize', 'nothing without a size');
+    await page.tap('#back');
+    assert.equal((await stored(page)).v, 'piece');
+  }));
+
+test('buy more of a paint: how many, on the same entry that running low makes', () =>
+  phone(async (page) => {
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'White', size: '2,5' });
+    await page.tap('#next');
+    const { id } = await supply(page, 'White'),
+      now = async () => {
+        const { q, low, want } = (await stored(page)).supplies.find((s) => s.id === id);
+        return [q, low, want];
+      },
+      [q] = await now();
+    await page.tap(`#more-${id}`);
+    await page.tap('#u-buysupply');
+    await page.tap('#askmoreq');
+    await page.tap('#askmoreq');
+    await page.tap('#askgo');
+    assert.deepEqual(await now(), [q, 1, 3]);
+    assert.match(await page.locator(`#supply-${id} .tobuy`).innerText(), /3 to buy/);
+    await page.tap(`#supply-${id}`);
+    assert.match(await page.locator('#u-low').innerText(), /On the shopping list/);
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#cart');
+    const row = page.locator(`#low-${id}`);
+    assert.equal(await row.count(), 1);
+    assert.match(await row.innerText(), /3×/);
+    // ticking suggests that number, and taking the tick back restores it
+    await row.tap();
+    assert.equal(await page.locator('#askcount').innerText(), '3');
+    await page.tap('#askgo');
+    assert.deepEqual((await now()).slice(0, 2), [q + 3, 0]);
+    await row.tap();
+    assert.deepEqual(await now(), [q, 1, 3]);
+    await page.tap('#back');
+    await lookAt(page, 'paint');
+    await page.tap('#b-start-supplies');
+    await page.tap(`#more-${id}`);
+    await page.tap('#u-low');
+    assert.deepEqual(await now(), [q, 0, undefined]);
   }));
 
 test('a supply has several pictures, which show full screen from the list and can be removed one by one', () =>
