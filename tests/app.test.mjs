@@ -2109,6 +2109,46 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     assert.equal((await stored(page)).projects[1].let, 'BE');
   }));
 
+test('projects to pick from never change places: a tap moves only the tick, and the last one is ticked and in view', () =>
+  phone(async (page) => {
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('sheet-stock')),
+        project = (i) => ({ id: 9000 + i, name: `Shelf ${i}`, date: '2026-12-01', parts: [], plan: [], skip: [] });
+      s.projects = Array.from({ length: 12 }, (_, i) => project(i + 1));
+      s.work = 9001; // the oldest, so it stands last
+      addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+    });
+    await page.reload();
+    await page.waitForSelector('#b-start-stock');
+    const names = () => page.locator('[data-a=askpick]').allInnerTexts(),
+      ticked = page.locator('[data-a=askpick][aria-checked=true]'),
+      inView = () =>
+        ticked.evaluate((x) => {
+          const [a, b] = [x, x.closest('.choices')].map((e) => e.getBoundingClientRect());
+          return a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+        });
+    await page.tap('#b-start-stock');
+    await page.locator('.rows [data-a=open]').first().tap();
+    for (const [button, none] of [
+      ['#reserve', 0],
+      ['#use', 1],
+    ]) {
+      await page.tap(button);
+      const before = await names();
+      assert.equal(before.length, 12 + none);
+      assert.equal(await ticked.innerText(), before.at(-1), 'the last one used, where it stands');
+      assert.ok(await inView());
+      for (const i of [8, 5, 10]) {
+        await page.locator('[data-a=askpick]').nth(i).tap();
+        assert.deepEqual(await names(), before);
+        assert.equal(await ticked.innerText(), before[i]);
+        assert.ok(await inView());
+      }
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
+    }
+  }));
+
 test('a piece reserved as a whole shows the letters of the project once, beside its name', () =>
   phone(
     async (page) => {

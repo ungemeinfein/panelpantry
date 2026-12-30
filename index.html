@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SPPO+evUM+uyc6PdU88+5qYMZva+9cRbIt8bibQSG70='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NjAlIu/Xukv/bolEPl4hIh9D0cWYRkt+DQDnM32dV3U='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -7988,6 +7988,15 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.58.1',
+    '30 Dec 2026, 14:33',
+    [
+      'Picking a project for “Reserved”, “Used” or “Move to another project”: the projects stay where they are, a tap only moves the tick. The one that was tapped used to jump to the top.',
+      'The project picked last is still ticked at the start, now at its own place in the list. In a long list it is scrolled into view.',
+      'The same goes for the list of projects when something from Find is put on the shopping list.',
+    ],
+  ],
+  [
     '0.58',
     '30 Dec 2026, 14:40',
     [
@@ -10653,14 +10662,15 @@ const partField = (k, label, value, go, numeric) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" ${numeric ? 'inputmode="numeric" maxlength="6"' : 'maxlength="60"'} enterkeyhint="next" id="n-part.${k}" data-in="part.${k}" data-go="${go}" value="${esc(value ?? '')}"></label>`;
 const dueText = (pr) => (pr.due ? `Delivery ${dayText(pr.due)}` : '');
 const reservedText = (pr) => (pr.plan.length ? `${piecesText(pr.plan.length)} reserved` : '');
-// Every project to pick from: first = those that come before the others. The last few that are done are there too, further down, or
+// Every project to pick from, always in the order of My projects; the one picked last is only marked. The last few that are done are there too, further down, or
 // someone who has only those would think they are gone. Unless a used piece is just added to its record, picking one opens it again.
-const projectChoice = (action, first = [], except) => {
+const projectChoice = (action, except) => {
   const button = (small) => (pr) =>
       actionButton(action, pr.id, `<span>${projectHtml(pr)}${small ? `<small>${small}</small>` : ''}</span>`, !record && pr.id === state.work ? 'on' : ''), // prettier-ignore
     done = archivedProjects().filter((pr) => pr !== except).slice(0, 5), // prettier-ignore
     record = action === 'forproject' && state.take.then === 'use';
-  return `<div class="col1">${unique([...first, ...activeProjects()].filter((pr) => pr && pr !== except))
+  return `<div class="col1">${activeProjects()
+    .filter((pr) => pr !== except)
     .map(button())
     .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>${
     done.length
@@ -11042,7 +11052,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
   p_pick() {
     const x = state.part;
     return {
-      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1>${projectChoice('pickproject', [workProject()])}`,
+      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1>${projectChoice('pickproject')}`,
       b: '<button class="main" id="next" data-a="noproject">No project</button>',
     };
   },
@@ -12828,7 +12838,10 @@ Object.assign(actions, {
     state.take = null;
     state.part = { ...blankPart(), m: f.m[0], t: f.t[0], l, w, q: n, buy: n };
     if (workProject() && d.v !== 'ask') actions.pickproject({ v: state.work });
-    else go('p_pick');
+    else {
+      go('p_pick');
+      $('view').querySelector('.col1 .on')?.scrollIntoView({ block: 'nearest' }); // the one picked last
+    }
   },
   // on the list without a project
   noproject() {
@@ -14829,7 +14842,7 @@ function paintAsk() {
   if (!asking()) return;
   const { then, step, q, pick, count, key } = state.take,
     p = pieceById(state.id),
-    list = sheet.querySelector('.choices')?.scrollTop || 0,
+    list = sheet.querySelector('.choices')?.scrollTop, // missing while the dialog opens
     focused = sheet.contains(document.activeElement) && document.activeElement.id,
     size = neededSize();
   let main;
@@ -14843,7 +14856,7 @@ function paintAsk() {
       choice = (id, name, small) =>
         `<button role="radio" aria-checked="${pick === id}" id="ask-${id}" data-a="askpick" data-v="${id}"><i class="radio"></i><span>${name}${small ? `<small>${small}</small>` : ''}</span></button>`,
       active = askProjects(),
-      projects = unique([ticked, ...active].filter((pr) => pr && pr !== from && !pr.done)),
+      projects = active.filter((pr) => pr !== from), // always in the order of My projects: a tap only moves the tick
       done = then === 'use' ? [] : archivedProjects().filter((pr) => pr !== from).slice(0, 5), // prettier-ignore
       most = mostOf('take.q');
     main = `${count ? `<div class="howmany"><span>How many<small>${then === 'reserve' && most < p.q ? `${most} of ${p.q} are free` : `of ${p.q}`}</small></span><button id="asklessq" data-a="askq" data-v="-1" aria-label="One fewer"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="askq" data-v="1" aria-label="One more"${q >= most ? ' disabled' : ''}>+</button></div>` : ''}<div class="choices" role="radiogroup" aria-label="Project">${then === 'use' && active.length ? choice(0, 'No project') : ''}${projects.map((pr) => choice(pr.id, projectHtml(pr))).join('')}${done.map((pr) => choice(pr.id, projectHtml(pr), 'Goes back to in progress')).join('')}<button id="asknew" data-a="asknew">${icon('add')}<span>New project</span></button></div><button class="main" id="askgo" data-a="askgo"${then !== 'use' && !ticked ? ' disabled' : ''}>${{ reserve: 'Reserve', use: 'Mark as used', move: 'Move' }[then]}</button>`;
@@ -14851,7 +14864,9 @@ function paintAsk() {
   sheet.setAttribute('aria-label', askTitle());
   sheet.innerHTML = `<div><h2>${askTitle()}</h2>${main}<button class="vh" data-a="shutsheet">Close</button></div>`;
   const choices = sheet.querySelector('.choices');
-  choices.scrollTop = list;
+  const on = choices.querySelector('[role=radio][aria-checked=true]'),
+    below = on && on.offsetTop + on.offsetHeight - choices.offsetTop - choices.clientHeight;
+  choices.scrollTop = list ?? (below > 0 ? below + on.offsetHeight / 2 : 0); // what is ticked at the start is in view
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
 // answered: the dialog goes, and state.take stays for what comes next
@@ -17028,7 +17043,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-ea01aab8') {
+    if (all.length && all.at(-1) !== 'sheet-stock-95f2fc47') {
       due = true;
       swap();
     }

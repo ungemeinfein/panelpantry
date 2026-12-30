@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.58.1',
+    '30 Dec 2026, 14:33',
+    [
+      'Picking a project for “Reserved”, “Used” or “Move to another project”: the projects stay where they are, a tap only moves the tick. The one that was tapped used to jump to the top.',
+      'The project picked last is still ticked at the start, now at its own place in the list. In a long list it is scrolled into view.',
+      'The same goes for the list of projects when something from Find is put on the shopping list.',
+    ],
+  ],
+  [
     '0.58',
     '30 Dec 2026, 14:40',
     [

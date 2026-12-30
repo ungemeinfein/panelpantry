@@ -100,14 +100,15 @@ const partField = (k, label, value, go, numeric) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" ${numeric ? 'inputmode="numeric" maxlength="6"' : 'maxlength="60"'} enterkeyhint="next" id="n-part.${k}" data-in="part.${k}" data-go="${go}" value="${esc(value ?? '')}"></label>`;
 const dueText = (pr) => (pr.due ? `Delivery ${dayText(pr.due)}` : '');
 const reservedText = (pr) => (pr.plan.length ? `${piecesText(pr.plan.length)} reserved` : '');
-// Every project to pick from: first = those that come before the others. The last few that are done are there too, further down, or
+// Every project to pick from, always in the order of My projects; the one picked last is only marked. The last few that are done are there too, further down, or
 // someone who has only those would think they are gone. Unless a used piece is just added to its record, picking one opens it again.
-const projectChoice = (action, first = [], except) => {
+const projectChoice = (action, except) => {
   const button = (small) => (pr) =>
       actionButton(action, pr.id, `<span>${projectHtml(pr)}${small ? `<small>${small}</small>` : ''}</span>`, !record && pr.id === state.work ? 'on' : ''), // prettier-ignore
     done = archivedProjects().filter((pr) => pr !== except).slice(0, 5), // prettier-ignore
     record = action === 'forproject' && state.take.then === 'use';
-  return `<div class="col1">${unique([...first, ...activeProjects()].filter((pr) => pr && pr !== except))
+  return `<div class="col1">${activeProjects()
+    .filter((pr) => pr !== except)
     .map(button())
     .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>${
     done.length
@@ -489,7 +490,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
   p_pick() {
     const x = state.part;
     return {
-      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1>${projectChoice('pickproject', [workProject()])}`,
+      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1>${projectChoice('pickproject')}`,
       b: '<button class="main" id="next" data-a="noproject">No project</button>',
     };
   },

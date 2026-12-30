@@ -52,7 +52,7 @@ function paintAsk() {
   if (!asking()) return;
   const { then, step, q, pick, count, key } = state.take,
     p = pieceById(state.id),
-    list = sheet.querySelector('.choices')?.scrollTop || 0,
+    list = sheet.querySelector('.choices')?.scrollTop, // missing while the dialog opens
     focused = sheet.contains(document.activeElement) && document.activeElement.id,
     size = neededSize();
   let main;
@@ -66,7 +66,7 @@ function paintAsk() {
       choice = (id, name, small) =>
         `<button role="radio" aria-checked="${pick === id}" id="ask-${id}" data-a="askpick" data-v="${id}"><i class="radio"></i><span>${name}${small ? `<small>${small}</small>` : ''}</span></button>`,
       active = askProjects(),
-      projects = unique([ticked, ...active].filter((pr) => pr && pr !== from && !pr.done)),
+      projects = active.filter((pr) => pr !== from), // always in the order of My projects: a tap only moves the tick
       done = then === 'use' ? [] : archivedProjects().filter((pr) => pr !== from).slice(0, 5), // prettier-ignore
       most = mostOf('take.q');
     main = `${count ? `<div class="howmany"><span>How many<small>${then === 'reserve' && most < p.q ? `${most} of ${p.q} are free` : `of ${p.q}`}</small></span><button id="asklessq" data-a="askq" data-v="-1" aria-label="One fewer"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="askq" data-v="1" aria-label="One more"${q >= most ? ' disabled' : ''}>+</button></div>` : ''}<div class="choices" role="radiogroup" aria-label="Project">${then === 'use' && active.length ? choice(0, 'No project') : ''}${projects.map((pr) => choice(pr.id, projectHtml(pr))).join('')}${done.map((pr) => choice(pr.id, projectHtml(pr), 'Goes back to in progress')).join('')}<button id="asknew" data-a="asknew">${icon('add')}<span>New project</span></button></div><button class="main" id="askgo" data-a="askgo"${then !== 'use' && !ticked ? ' disabled' : ''}>${{ reserve: 'Reserve', use: 'Mark as used', move: 'Move' }[then]}</button>`;
@@ -74,7 +74,9 @@ function paintAsk() {
   sheet.setAttribute('aria-label', askTitle());
   sheet.innerHTML = `<div><h2>${askTitle()}</h2>${main}<button class="vh" data-a="shutsheet">Close</button></div>`;
   const choices = sheet.querySelector('.choices');
-  choices.scrollTop = list;
+  const on = choices.querySelector('[role=radio][aria-checked=true]'),
+    below = on && on.offsetTop + on.offsetHeight - choices.offsetTop - choices.clientHeight;
+  choices.scrollTop = list ?? (below > 0 ? below + on.offsetHeight / 2 : 0); // what is ticked at the start is in view
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
 // answered: the dialog goes, and state.take stays for what comes next

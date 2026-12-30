@@ -422,7 +422,10 @@ Object.assign(actions, {
     state.take = null;
     state.part = { ...blankPart(), m: f.m[0], t: f.t[0], l, w, q: n, buy: n };
     if (workProject() && d.v !== 'ask') actions.pickproject({ v: state.work });
-    else go('p_pick');
+    else {
+      go('p_pick');
+      $('view').querySelector('.col1 .on')?.scrollIntoView({ block: 'nearest' }); // the one picked last
+    }
   },
   // on the list without a project
   noproject() {
