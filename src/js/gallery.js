@@ -28,7 +28,7 @@ const showDrawing = (from) => {
   c.dataset.big = 1;
   f.className = 'draw';
   f.setAttribute('aria-label', 'Drawing');
-  f.innerHTML = `${c.dataset.plan ? planSwitch('fullflat') : ''}<button id="shut" data-a="shut">Close</button>`;
+  f.innerHTML = `${c.dataset.plan ? `<p class="saw">${sawText()}</p>${planSwitch('fullflat')}` : ''}<button id="shut" data-a="shut">Close</button>`;
   f.prepend(c);
   f.showModal();
   $('shut').focus();

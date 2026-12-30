@@ -236,16 +236,23 @@ const TIGHT_FIT = 30; // mm
 const heldNote = (held, text = 'Reserved, cut it where you like') =>
   held?.length && !held.whole ? `<span class="saw key"><i></i>${text}</span>` : '';
 const tightNote = () => `<span class="saw"><b>${icon('warn')}May be tight</b></span>`;
+// what the plan reckons with; also in full screen
+const sawText = () => `Saw blade ${sawWidth()} mm, included`;
 const sawNote = (p, n, count) => {
   const { held, at, tight } = drawnAreas(p, n, count),
     key = state.v === 'piece' ? '' : heldNote(held); // there it stands beside the list of what is reserved
-  if (!count) return key;
+  if (!count)
+    return held.length && !held.whole
+      ? `${crowded(held) ? tightNote() : ''}<span class="saw">${sawText()}</span>${key}`
+      : '';
   if (tight) return tightNote() + key;
   const left = at
-    ? Math.min(longSide(p) - reach([...at, ...held], 0), shortSide(p) - reach([...at, ...held], 1))
-    : Math.floor(spareBeside(p, n, count) + 1e-6);
+    ? Math.floor(
+        Math.min(longSide(p) - reach([...at, ...held], 0), shortSide(p) - reach([...at, ...held], 1)) + ROUNDING,
+      )
+    : Math.floor(spareBeside(p, n, count) + ROUNDING);
   const warning = left < TIGHT_FIT ? `<b>${icon('warn')}Tight fit, ${left} mm to spare</b>` : '';
-  return `<span class="saw">${warning}Includes ${KERF} mm per saw cut</span>${key}`;
+  return `<span class="saw">${warning}${sawText()}</span>${key}`;
 };
 // one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
 const resultCard = (p, n, count, tag, extra) => {

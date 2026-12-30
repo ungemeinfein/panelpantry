@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.74',
+    '30 Dec 2026, 18:02',
+    [
+      'New in App settings: “Saw blade width”. Pick 2.2, 3.2, 4 or 5 mm, or type another one from 1 to 10 mm. It stays at 5 mm until you change it, and it is the same on all your devices.',
+      'The width counts for everything that is worked out from cuts: how many pieces fit, the cutting plans, the suggested offcuts and what is still to buy.',
+      'When it changes, cuts that are reserved already are moved to the right distance. None loses its reservation; where it no longer quite fits, it says “May be tight”.',
+      'Below every drawing with cuts or reserved areas it says which saw blade width is included, such as “Saw blade 5 mm, included”, in full screen too.',
+      'The cutting plan no longer says how much stays free beside the cuts, as that depends on the saw and on the cutting. Instead every piece has its own sizes: inside it, or where it is too small for that, beside the sheet, as far as there is room.',
+      'The saw blade width is in the backup.',
+    ],
+  ],
+  [
     '0.73',
     '30 Dec 2026, 17:57',
     [

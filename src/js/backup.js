@@ -147,6 +147,7 @@ async function readBackup(file) {
       work: 0, // the projects get new ids
       projects: readProjects(o.projects, new Map(pieceIds), pics, projectIds),
       uses: readUses(o.uses, new Map(projectIds)),
+      ...(readSawWidth(o.saw) && { saw: readSawWidth(o.saw) }),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     d.given = Object.fromEntries(

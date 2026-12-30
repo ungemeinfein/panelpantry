@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-W/9cxMcahW4zyNVShvAJlTb5glyofbZi0/8pra9BsKo=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kyunwUV3B9ERzjy8YK8KKfMyWQGz2YPOQCbibbvmiuk=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1752,6 +1752,10 @@ canvas.flat {
 #phone .drawtools.alone > button {
   padding-inline: var(--inset);
 }
+#full > .saw {
+  flex: none;
+  margin: 6px var(--side) 0;
+}
 #full .planswitch {
   flex: none;
   margin: 8px var(--side) 0;
@@ -2079,10 +2083,11 @@ button.stage,
 .summary + *:not(:has(canvas.flat)) .dots {
   margin-top: -20px;
 }
-.summary + *:not(:has(canvas.flat)) .stage .cutkey {
+.summary + .stage:not(:has(canvas.flat)) > canvas + *,
+.summary + *:not(:has(canvas.flat)) .stage > canvas + * {
   margin-top: -30px;
 }
-.summary + .stage:has(.cutkey) {
+.summary + .stage:has(.saw) {
   margin-bottom: 0;
 }
 .summary + * .gal {
@@ -4609,6 +4614,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
+//   saw      the width of the saw blade in mm, set in App settings and the same on all devices; without it KERF counts
 //   flat 1   drawings with cuts show as a flat cutting plan, not in 3D, see plan.js
 //   ref      the thing that shows the scale on small drawings, a key of REFERENCES in reference.js; also set there
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
@@ -5109,9 +5115,11 @@ const plateHtml = (p) => (p.no ? `<span class="plate"><span class="vh">Number </
 
 const TIGHT = 10; // mm; sizes are often measured roughly, so 10 mm short may still do
 // Cautious on purpose: better to promise one piece too few than one too many.
-const KERF = 5; // mm lost per saw cut
+const KERF = 5; // mm lost per saw cut, as long as he hasn't set the width of his own saw blade in App settings
+const sawWidth = () => state.saw || KERF;
+const ROUNDING = 1e-6; // a blade of 3.2 mm leaves sums like 806.4000000000001, which must not count as too much
 const MARGIN = 10; // mm kept free on each sheet, for rough edges, sanding and rounded sizes
-const fitCount = (len, a) => Math.max(0, Math.floor((len + KERF + 1e-6) / (a + KERF)));
+const fitCount = (len, a) => Math.max(0, Math.floor((len + sawWidth() + 1e-6) / (a + sawWidth())));
 // One grid, or two grids side by side with the second one turned. Straight cuts only.
 // It finds a good layout, not a proven maximum. cap = pieces per sheet, blocks = grids in drawing order.
 function cutLayout(p, [a, b], m = MARGIN) {
@@ -5132,11 +5140,11 @@ function cutLayout(p, [a, b], m = MARGIN) {
     const g = grid(0, 0, L, W, pl, pw);
     test(g);
     for (let c = g.c; c > 0; c--) {
-      const x = c * (pl + KERF);
+      const x = c * (pl + sawWidth());
       test({ ...g, c }, grid(x, 0, L - x, W, pw, pl));
     }
     for (let n = g.r; n > 0; n--) {
-      const y = n * (pw + KERF);
+      const y = n * (pw + sawWidth());
       test({ ...g, r: n }, grid(0, y, L, W - y, pw, pl));
     }
   }
@@ -5149,7 +5157,7 @@ function cutPlaces(lay, n) {
     for (let c = 0; c < g.c; c++)
       for (let i = 0; i < g.r; i++) {
         if (out.length >= n) return out;
-        out.push([g.x + c * (g.pl + KERF), g.y + i * (g.pw + KERF), g.pl, g.pw]);
+        out.push([g.x + c * (g.pl + sawWidth()), g.y + i * (g.pw + sawWidth()), g.pl, g.pw]);
       }
   return out;
 }
@@ -5329,8 +5337,14 @@ const plannedFor = (id, except) =>
     .filter((x) => x.n);
 
 const overlap = ([a, b, l, w], [x, y, k, h]) =>
-  a < x + k + KERF && x < a + l + KERF && b < y + h + KERF && y < b + w + KERF;
-const inside = (p, cuts) => cuts.every(([x, y, l, w]) => x + l <= longSide(p) && y + w <= shortSide(p));
+  a < x + k + sawWidth() - ROUNDING &&
+  x < a + l + sawWidth() - ROUNDING &&
+  b < y + h + sawWidth() - ROUNDING &&
+  y < b + w + sawWidth() - ROUNDING;
+const inside = (p, cuts) =>
+  cuts.every(([x, y, l, w]) => x + l <= longSide(p) + ROUNDING && y + w <= shortSide(p) + ROUNDING);
+// cuts of one sheet with less than the saw takes between them: planned for a thinner blade, and there is no room to move them apart
+const crowded = (cuts) => cuts.some((c, i) => cuts.slice(i + 1).some((t) => overlap(c, t)));
 const moveCuts = (cuts, dx, dy) => cuts.map(([x, y, ...more]) => [x + dx, y + dy, ...more]);
 const reach = (cuts, k) => Math.max(0, ...cuts.map((c) => c[k] + c[k + 2])); // k 0 = along the sheet, 1 = across
 const toOrigin = (cuts) => moveCuts(cuts, -Math.min(...cuts.map((c) => c[0])), -Math.min(...cuts.map((c) => c[1])));
@@ -5607,7 +5621,11 @@ function restsOf(p, cuts, waiting = []) {
       .map((way) =>
         way
           // the last one says that its longer side runs across the sheet
-          .map((r) => [Math.floor(Math.max(r[2], r[3])), Math.floor(Math.min(r[2], r[3])), r[3] > r[2] ? 1 : 0])
+          .map((r) => [
+            Math.floor(Math.max(r[2], r[3]) + ROUNDING),
+            Math.floor(Math.min(r[2], r[3]) + ROUNDING),
+            r[3] > r[2] ? 1 : 0,
+          ])
           .filter(([l, w]) => w >= KEEP_FROM && l * w >= SCRAP * area(p))
           .sort((a, b) => b[0] * b[1] - a[0] * a[1]),
       )
@@ -5741,6 +5759,28 @@ function tidyProjects() {
   labelCuts();
 }
 
+// Another saw blade: every sheet that is planned already gets its cuts arranged anew with the right gaps. Where they don't fit any more
+// they stay as they were, see crowded(). Nothing loses its reservation: what found room beside another project's cuts may be tight now.
+// Devices that share this have to use the same width, or each would arrange the cuts its own way, so it is synced, see sync.js.
+function setSawWidth(mm) {
+  if (mm === sawWidth()) return;
+  state.saw = mm;
+  for (const pr of state.projects)
+    for (const s of pr.plan) {
+      const p = pieceById(s.p);
+      if (!p || !s.cuts.length) continue;
+      const again = fillSheet(p, wantOf(s.cuts)).cuts;
+      if (again.length === s.cuts.length) s.cuts = keepLabels(again, s.cuts);
+      s.tight = 1; // tidyProjects() takes it off again where it isn't
+    }
+  tidyProjects();
+}
+// as typed or read from a file; 0 = no width a saw blade can have
+const readSawWidth = (x) => {
+  const mm = Math.round(toNumber(x) * 100) / 100;
+  return mm >= 1 && mm <= 10 ? mm : 0;
+};
+
 // What stays free beside the cuts on a sheet, if they are taken off as one block: two ways to divide it, each into two rectangles.
 const roomBeside = (p, taken, m = 0) => {
   const L = longSide(p) - m,
@@ -5748,11 +5788,11 @@ const roomBeside = (p, taken, m = 0) => {
   if (!taken.length) return [[[0, 0, L, W]]];
   const x = reach(taken, 0),
     y = reach(taken, 1),
-    right = L - x - KERF,
-    below = W - y - KERF;
+    right = L - x - sawWidth(),
+    below = W - y - sawWidth();
   return [
-    [[x + KERF, 0, right, W], [0, y + KERF, x, below]], // prettier-ignore
-    [[x + KERF, 0, right, y], [0, y + KERF, L, below]], // prettier-ignore
+    [[x + sawWidth(), 0, right, W], [0, y + sawWidth(), x, below]], // prettier-ignore
+    [[x + sawWidth(), 0, right, y], [0, y + sawWidth(), L, below]], // prettier-ignore
   ].map((way) => way.map(([a, b, l, w]) => [a, b, Math.max(0, l), Math.max(0, w)]));
 };
 // Different parts on one sheet, with straight cuts from edge to edge as on a table saw. want = [{ id, l, w, n }].
@@ -5783,15 +5823,15 @@ function fillSheet(p, want, taken = []) {
           if (!spot) break; // the next one alike doesn't fit either
           const { f, l, w } = spot,
             [X, Y, L, W] = f,
-            right = L - l - KERF,
-            below = W - w - KERF,
+            right = L - l - sawWidth(),
+            below = W - w - sawWidth(),
             across = right > below !== flip; // which of the two cuts goes all the way through
           cuts.push([X, Y, l, w, x.id]);
           free = free
             .filter((a) => a !== f)
             .concat([
-              [X + l + KERF, Y, right, across ? W : w],
-              [X, Y + w + KERF, across ? l : L, below],
+              [X + l + sawWidth(), Y, right, across ? W : w],
+              [X, Y + w + sawWidth(), across ? l : L, below],
             ])
             .filter((a) => a[2] > 0 && a[3] > 0);
         }
@@ -9221,6 +9261,18 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.74',
+    '30 Dec 2026, 18:02',
+    [
+      'New in App settings: “Saw blade width”. Pick 2.2, 3.2, 4 or 5 mm, or type another one from 1 to 10 mm. It stays at 5 mm until you change it, and it is the same on all your devices.',
+      'The width counts for everything that is worked out from cuts: how many pieces fit, the cutting plans, the suggested offcuts and what is still to buy.',
+      'When it changes, cuts that are reserved already are moved to the right distance. None loses its reservation; where it no longer quite fits, it says “May be tight”.',
+      'Below every drawing with cuts or reserved areas it says which saw blade width is included, such as “Saw blade 5 mm, included”, in full screen too.',
+      'The cutting plan no longer says how much stays free beside the cuts, as that depends on the saw and on the cutting. Instead every piece has its own sizes: inside it, or where it is too small for that, beside the sheet, as far as there is room.',
+      'The saw blade width is in the backup.',
+    ],
+  ],
+  [
     '0.73',
     '30 Dec 2026, 17:57',
     [
@@ -10571,16 +10623,23 @@ const TIGHT_FIT = 30; // mm
 const heldNote = (held, text = 'Reserved, cut it where you like') =>
   held?.length && !held.whole ? `<span class="saw key"><i></i>${text}</span>` : '';
 const tightNote = () => `<span class="saw"><b>${icon('warn')}May be tight</b></span>`;
+// what the plan reckons with; also in full screen
+const sawText = () => `Saw blade ${sawWidth()} mm, included`;
 const sawNote = (p, n, count) => {
   const { held, at, tight } = drawnAreas(p, n, count),
     key = state.v === 'piece' ? '' : heldNote(held); // there it stands beside the list of what is reserved
-  if (!count) return key;
+  if (!count)
+    return held.length && !held.whole
+      ? `${crowded(held) ? tightNote() : ''}<span class="saw">${sawText()}</span>${key}`
+      : '';
   if (tight) return tightNote() + key;
   const left = at
-    ? Math.min(longSide(p) - reach([...at, ...held], 0), shortSide(p) - reach([...at, ...held], 1))
-    : Math.floor(spareBeside(p, n, count) + 1e-6);
+    ? Math.floor(
+        Math.min(longSide(p) - reach([...at, ...held], 0), shortSide(p) - reach([...at, ...held], 1)) + ROUNDING,
+      )
+    : Math.floor(spareBeside(p, n, count) + ROUNDING);
   const warning = left < TIGHT_FIT ? `<b>${icon('warn')}Tight fit, ${left} mm to spare</b>` : '';
-  return `<span class="saw">${warning}Includes ${KERF} mm per saw cut</span>${key}`;
+  return `<span class="saw">${warning}${sawText()}</span>${key}`;
 };
 // one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
 const resultCard = (p, n, count, tag, extra) => {
@@ -12077,7 +12136,7 @@ const sheetCard = (pr, s, links) => {
     p,
     s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
     s.taken,
-  )}${s.tight ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${s.cuts.length ? actionButton('enlarge', '', `${icon('enlarge')}Full screen`, 'link withicon') : ''}${links}</div></div></li>`;
+  )}${s.tight || crowded(s.cuts) ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">${sawText()}</span>` : ''}<div class="cardlinks">${s.cuts.length ? actionButton('enlarge', '', `${icon('enlarge')}Full screen`, 'link withicon') : ''}${links}</div></div></li>`;
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 // The filter of the shopping list. What belongs to no project, 0, is also hardware and paint and what was typed in
@@ -12618,7 +12677,9 @@ document.addEventListener('focusout', (e) =>
 // Tapping a number picks all of it, so typing replaces it instead of landing in the middle. A second tap sets the cursor as usual.
 let justSelected = null;
 document.addEventListener('focusin', (e) => {
-  justSelected = e.target.matches('.num input,.sizes input,[data-re=m2],[data-re=no],[data-re=cut]') ? e.target : null;
+  justSelected = e.target.matches('.num input,.sizes input,[data-re=m2],[data-re=no],[data-re=cut],[data-re=saw]')
+    ? e.target
+    : null;
   justSelected?.select();
 });
 document.addEventListener('click', (e) => {
@@ -13683,6 +13744,7 @@ const actions = {
           extras: state.extras,
           tasks: state.tasks,
           given: state.given,
+          saw: state.saw,
           uses: state.uses,
           pics: state.pics,
           receipts,
@@ -13709,6 +13771,7 @@ const actions = {
       picNo: Object.keys(d.pics).reduce((n, k) => Math.max(n, +k.slice(1) || 0), 0),
     };
     delete state.at;
+    if (!d.saw) state.saw = before.saw;
     state.backedAt = Date.now(); // all of it is in that file
     state.lastNo = Math.max(before.lastNo || 0, d.lastNo);
     state.given = { ...d.given };
@@ -16644,6 +16707,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('change', (e) => {
+  if (e.target.dataset.re === 'saw') return actions.typedsaw(e.target);
   if (['cut', 'm2', 'no'].includes(e.target.dataset.re)) return actions.setBuying(e.target);
   if (e.target.dataset.re) return actions.rename(e.target.dataset.re, e.target.dataset.v, e.target.value);
   if (e.target.closest('.count')) {
@@ -16812,6 +16876,7 @@ async function readBackup(file) {
       work: 0, // the projects get new ids
       projects: readProjects(o.projects, new Map(pieceIds), pics, projectIds),
       uses: readUses(o.uses, new Map(projectIds)),
+      ...(readSawWidth(o.saw) && { saw: readSawWidth(o.saw) }),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     d.given = Object.fromEntries(
@@ -16954,7 +17019,7 @@ const showDrawing = (from) => {
   c.dataset.big = 1;
   f.className = 'draw';
   f.setAttribute('aria-label', 'Drawing');
-  f.innerHTML = `${c.dataset.plan ? planSwitch('fullflat') : ''}<button id="shut" data-a="shut">Close</button>`;
+  f.innerHTML = `${c.dataset.plan ? `<p class="saw">${sawText()}</p>${planSwitch('fullflat')}` : ''}<button id="shut" data-a="shut">Close</button>`;
   f.prepend(c);
   f.showModal();
   $('shut').focus();
@@ -18274,7 +18339,8 @@ Object.assign(actions, {
 
 /* ==== settings.js ==== */
 // App settings, from the main menu: how the app looks and behaves on this phone. Nothing about the stock or a project belongs here.
-// They are not in the backup, so loading one leaves them as they are.
+// They are not in the backup, so loading one leaves them as they are. The one exception is the saw blade: the plans of all projects go
+// by it, so it is in the backup and the same on all devices.
 
 // One setting with a few answers: options are [value, label], the first one is what a new phone starts with
 const settingSwitch = (action, name, now, options) =>
@@ -18302,6 +18368,9 @@ const referenceSample = () => {
     : '';
 };
 
+// widths of common saw blades, and the cautious one that counts as long as nothing is set
+const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
+
 Object.assign(screens, {
   settings() {
     return {
@@ -18326,7 +18395,12 @@ Object.assign(screens, {
           [0, 'Menu'],
           [1, 'Swipe'],
         ],
-      )}</section>`,
+      )}</section><section class="field"><h2>Saw blade width</h2>${settingSwitch(
+        'saw',
+        'Saw blade width',
+        sawWidth(),
+        SAW_WIDTHS.map((mm) => [mm, `${mm} mm`]),
+      )}<label class="lab">Another width, mm<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(sawWidth()) ? '' : sawWidth()}"></label></section>`,
     };
   },
 });
@@ -18338,6 +18412,17 @@ Object.assign(actions, {
   ref(d) {
     state.ref = d.v;
     render();
+  },
+  saw(d) {
+    setSawWidth(+d.v);
+    render();
+  },
+  typedsaw(input) {
+    const text = input.value.trim(),
+      mm = readSawWidth(text);
+    if (mm) setSawWidth(mm);
+    state.err = text && !mm ? 'A saw blade is between 1 and 10 mm wide.' : '';
+    setTimeout(render, 200); // as in rename()
   },
   cards(d) {
     state.swipes = +d.v;
@@ -18352,8 +18437,8 @@ Object.assign(actions, {
 // It is only there where something is to be cut or reserved, and one switch, state.flat, sets it for all of those drawings. It is
 // painted on the same canvas as the 3D piece, see paintBox, so full screen and a tap on a grey area work the same.
 //
-// Sizes stand where they are measured: those of a cut inside it, those of the sheet outside, and next to the sheet what stays free,
-// with the saw cut taken off, so it is the size of the offcut.
+// Sizes stand where they are measured: those of a cut inside it, or where that is too small beside the sheet, and those of the sheet
+// outside. What stays free is not measured: it depends on the saw and on how well he cuts, so it would only look exact.
 
 const PLAN_ROOM = { left: 40, top: 28, right: 6, bottom: 48 }; // px around the sheet, for sizes, grain and thickness
 // Height for width. It has to be known before anything is painted, or the page would jump; exact at the width of a phone
@@ -18374,25 +18459,6 @@ const drawingTools = (html) => {
   const choice = planSwitchFor(html);
   return `<div class="drawtools${choice ? '' : ' alone'}">${choice}<button id="enlarge" data-a="look" data-v="-1" class="quiet withicon"${choice ? ' aria-label="Full screen"' : ''}>${icon('enlarge')}${choice ? '' : 'Full screen'}</button></div>`;
 };
-
-// What stays free along one side of the sheet, and where the cuts beside it begin and end. spans = [from, to] of what lies at that side
-function sideOf(spans, whole) {
-  const ends = [0],
-    free = [];
-  let at = 0;
-  const gap = (to, last) => {
-    const from = at ? at + KERF : 0,
-      until = last ? to : to - KERF;
-    if (until - from >= 1) free.push([from, until]);
-  };
-  for (const [from, to] of spans.sort((a, b) => a[0] - b[0])) {
-    gap(from);
-    ends.push(from, to);
-    at = Math.max(at, to);
-  }
-  gap(whole, 1);
-  return { ends: sortedUnique([...ends, whole]), free };
-}
 
 function paintPlan(cv, p) {
   const full = cv.closest('#full'),
@@ -18417,7 +18483,8 @@ function paintPlan(cv, p) {
     g.translate(seenW, 0);
     g.rotate(Math.PI / 2);
   }
-  const { left, top, right, bottom } = PLAN_ROOM,
+  const { top, right, bottom } = PLAN_ROOM,
+    left = PLAN_ROOM.left + (full ? 10 : 0), // at the edge of the screen
     k = Math.min((w - left - right) / L, (h - top - bottom) / W),
     x0 = left + (w - left - right - L * k) / 2,
     y0 = top + (h - top - bottom - W * k) / 2 + W * k, // the lower edge, where the 3D piece has its front
@@ -18545,16 +18612,16 @@ function paintPlan(cv, p) {
       }
     return false;
   };
-  const free = held.filter((a) => !cuts.some((c) => overlap(c, a)));
-  let readable = true;
-  for (const c of cuts) readable = label(c, red, sheetColour) && readable;
-  for (const a of free) label(a, ink, bg);
+  const shown = held.filter((a) => !cuts.some((c) => overlap(c, a))),
+    unread = []; // cuts without their sizes in them
+  for (const c of cuts) if (!label(c, red, sheetColour)) unread.push(c);
   const beside = cv.closest('.card')?.querySelector('.cutsize'); // the card says the size where the drawing can't
-  if (beside) beside.hidden = readable;
+  if (beside) beside.hidden = !unread.length;
+  for (const a of shown) if (!label(a, ink, bg)) unread.push(a);
 
-  // Sizes outside: next to the sheet what stays free, further out the whole. up: the left side
+  // Sizes outside: next to the sheet those of small cuts, further out the whole. up: the left side
   const tick = (x, y) => line([x - 3.5, y + 3.5], [x + 3.5, y - 3.5]);
-  const measure = (up, from, to, away, text) => {
+  const measure = (up, from, to, away, text, colour = ink) => {
     const [a, b] = up ? [Y(from), Y(to)] : [X(from), X(to)],
       at = up ? X(0) - away : Y(0) + away;
     g.strokeStyle = soft;
@@ -18562,24 +18629,22 @@ function paintPlan(cv, p) {
     if (up) line([at, a], [at, b]);
     else line([a, at], [b, at]);
     for (const e of [a, b]) up ? tick(at, e) : tick(e, at);
-    // too short for its number: that stands before it, beside the cuts
-    const room = Math.abs(b - a),
-      wide = widthOf(text),
-      mid = wide + 6 <= room ? (a + b) / 2 : up ? a + wide / 2 + 7 : a - wide / 2 - 7,
-      ground = css.getPropertyValue(cv.closest('.card') ? '--card' : '--bg');
-    write(text, up ? at : mid, up ? mid : at, { up, ground });
+    const ground = css.getPropertyValue(cv.closest('.card') ? '--card' : '--bg');
+    write(text, up ? at : (a + b) / 2, up ? (a + b) / 2 : at, { up, colour, ground });
   };
-  const all = [...cuts, ...held];
-  for (const [up, whole, spans] of [
-    [0, L, all.filter((c) => c[1] < 1).map((c) => [c[0], c[0] + c[2]])],
-    [1, W, all.filter((c) => c[0] < 1).map((c) => [c[1], c[1] + c[3]])],
+  for (const [up, whole] of [
+    [0, L],
+    [1, W],
   ]) {
-    const { ends, free } = sideOf(spans, whole);
+    const atSide = [...cuts, ...held].filter((c) => c[1 - up] < 1),
+      ends = sortedUnique([0, whole, ...atSide.flatMap((c) => [c[up], c[up] + c[up + 2]])]);
     g.strokeStyle = soft;
     g.lineWidth = 1;
     for (const e of ends) up ? line([X(0) - 3, Y(e)], [X(0) - 9, Y(e)]) : line([X(e), Y(0) + 3], [X(e), Y(0) + 9]);
-    font(base - 1);
-    for (const [from, to] of free) if (to - from < whole) measure(up, from, to, 12, String(Math.floor(to - from)));
+    font(base - 2);
+    for (const c of atSide)
+      if (unread.includes(c) && widthOf(String(c[up + 2])) + 4 <= c[up + 2] * k)
+        measure(up, c[up], c[up] + c[up + 2], 13, String(c[up + 2]), cuts.includes(c) ? red : ink);
     font(base, 600);
     measure(up, 0, whole, 31, up ? String(whole) : `${whole} mm`);
   }
@@ -19350,7 +19415,8 @@ document.addEventListener('visibilitychange', () => {
 // through a small database on the internet (Firebase, set up in platform.js). Who may read it is decided there, by firestore.rules.
 //
 //   What is shared: stock, projects, hardware and paint, materials, locations, other items on the shopping list, the record of what was used,
-//   the maintenance checklist, and the pictures of all these, see sync-photos.js.
+//   the maintenance checklist, the pictures of all these, see sync-photos.js,
+//   and the width of the saw blade.
 //   What never leaves the device: receipts.
 //
 //   state.sync   there only while signed in: uid, email, ws and name = the workspace, refresh = the key that keeps him signed in,
@@ -19366,7 +19432,9 @@ document.addEventListener('visibilitychange', () => {
 //
 // An item is one entry with a name of its own: s:<id> piece, p:<id> project, u:<id> supply, x:<id> other item, e:<time> used wood,
 // t:<id> maintenance task, m:<name> material, l:<name> location, and c:<letters> how far the numbers of labels are given out (c:# for pieces).
+// The width of the saw blade is c:saw, because versions before 0.74 pass over everything with c: and would stumble over a new letter.
 
+const SAW_KEY = 'c:saw';
 const SHARED = { s: 'stock', p: 'projects', u: 'supplies', x: 'extras', e: 'uses', t: 'tasks' };
 const nameKey = (kind, x) => `${kind}:${kind === 'e' ? x.on : x.id}`;
 // everything that is shared, by key. from = the state, or what Undo would bring back
@@ -19376,11 +19444,13 @@ function sharedItems(from) {
     for (const x of from[SHARED[kind]]) out.set(nameKey(kind, x), JSON.parse(canon(withPictures(x, sharedName))));
   for (const m of from.mats) out.set('m:' + m.n, JSON.parse(canon(m)));
   for (const n of from.locs) out.set('l:' + n, { n });
+  if (from.saw) out.set(SAW_KEY, { mm: from.saw });
   return out;
 }
 const sharedItem = (from, key) => {
   const kind = key[0],
     name = key.slice(2);
+  if (key === SAW_KEY) return from.saw ? { mm: from.saw } : null;
   if (kind === 'm') return from.mats.find((m) => m.n === name) || null;
   if (kind === 'l') return from.locs.includes(name) ? { n: name } : null;
   const x = from[SHARED[kind]].find((x) => nameKey(kind, x) === key);
@@ -19389,6 +19459,7 @@ const sharedItem = (from, key) => {
 function putItem(into, key, item) {
   const kind = key[0],
     name = key.slice(2);
+  if (key === SAW_KEY) return setSawWidth(readSawWidth(item?.mm) || KERF);
   if (kind === 'l') {
     if (!item) into.locs = into.locs.filter((l) => l !== name);
     else if (!into.locs.includes(name)) into.locs.push(name);
@@ -19433,7 +19504,8 @@ function changeUndo(changes) {
     const lists = JSON.parse(u.data),
       old = Object.fromEntries(UNDO_LISTS.map((k, i) => [k, lists[i]]));
     if (!SHARED_LISTS.every((k) => old[k])) continue;
-    for (const [key, base, theirs] of changes) putItem(old, key, mergeItem(key[0], base, sharedItem(old, key), theirs));
+    for (const [key, base, theirs] of changes)
+      if (key !== SAW_KEY) putItem(old, key, mergeItem(key[0], base, sharedItem(old, key), theirs));
     inOrder(old);
     u.data = JSON.stringify(UNDO_LISTS.map((k) => old[k]));
   }
@@ -19470,6 +19542,8 @@ function takeIn(changes) {
       state.projects.flatMap((pr) => pr.plan.map((s) => ({ pr, s, p: pieceById(s.p), n: Math.max(1, s.cuts.length) }))),
     gone = state.projects.flatMap((pr) => pr.plan.map((s) => [s.p, pieceById(s.p)]));
   changeUndo(changes);
+  // the saw blade last, as it moves the cuts of all projects, also those that just came in
+  changes.sort(([a], [b]) => (a === SAW_KEY) - (b === SAW_KEY));
   for (const [key, base, theirs] of changes) {
     changeForms(key, base, theirs);
     putItem(state, key, mergeItem(key[0], base, sharedItem(state, key), theirs));
@@ -19676,7 +19750,7 @@ function noteChanges(docs) {
     const mine = sent.findLast((x) => o.includes(x.op) && !old?.o.includes(x.op) && key in x.v),
       from = parsed(mine ? mine.v[key] : (old?.v ?? null));
     base[key] = { v, t, o };
-    if (key[0] === 'c') continue; // how far the numbers are given out; nothing of it shows
+    if (key[0] === 'c' && key !== SAW_KEY) continue; // how far the numbers are given out; nothing of it shows
     changes.push([key, from, parsed(v)]);
   }
   return changes;
@@ -20328,7 +20402,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-80ace13b') {
+    if (all.length && all.at(-1) !== 'sheet-stock-85c95c2a') {
       due = true;
       swap();
     }

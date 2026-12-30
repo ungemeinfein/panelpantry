@@ -1735,6 +1735,10 @@ canvas.flat {
 #phone .drawtools.alone > button {
   padding-inline: var(--inset);
 }
+#full > .saw {
+  flex: none;
+  margin: 6px var(--side) 0;
+}
 #full .planswitch {
   flex: none;
   margin: 8px var(--side) 0;
@@ -2062,10 +2066,11 @@ button.stage,
 .summary + *:not(:has(canvas.flat)) .dots {
   margin-top: -20px;
 }
-.summary + *:not(:has(canvas.flat)) .stage .cutkey {
+.summary + .stage:not(:has(canvas.flat)) > canvas + *,
+.summary + *:not(:has(canvas.flat)) .stage > canvas + * {
   margin-top: -30px;
 }
-.summary + .stage:has(.cutkey) {
+.summary + .stage:has(.saw) {
   margin-bottom: 0;
 }
 .summary + * .gal {

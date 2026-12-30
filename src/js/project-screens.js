@@ -70,7 +70,7 @@ const sheetCard = (pr, s, links) => {
     p,
     s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
     s.taken,
-  )}${s.tight ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${s.cuts.length ? actionButton('enlarge', '', `${icon('enlarge')}Full screen`, 'link withicon') : ''}${links}</div></div></li>`;
+  )}${s.tight || crowded(s.cuts) ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">${sawText()}</span>` : ''}<div class="cardlinks">${s.cuts.length ? actionButton('enlarge', '', `${icon('enlarge')}Full screen`, 'link withicon') : ''}${links}</div></div></li>`;
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 // The filter of the shopping list. What belongs to no project, 0, is also hardware and paint and what was typed in

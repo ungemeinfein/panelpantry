@@ -154,6 +154,17 @@ test(
         assert.deepEqual((await pictures(b.page))[s.projects[0].pic], photo2);
         const sent = JSON.stringify(await itemsOf(ws));
         assert.ok(sent.includes('Ms Private') && !/data:image|receipt/.test(sent));
+        // the saw blade is the same everywhere, changed on either side
+        for (const [from, to, mm] of [
+          [a, b, 3.2],
+          [b, a, 4],
+        ]) {
+          await edit(from.page, (s) => Object.assign(s, { v: 'settings', hist: ['home'] }));
+          await from.page.locator(`[id="saw-${mm}"]`).tap();
+          await rounds(from, to);
+          assert.deepEqual([(await stored(a.page)).saw, (await stored(b.page)).saw], [mm, mm]);
+          await same(a, b);
+        }
         // nothing more to say: a further round writes nothing
         const before = await itemsOf(ws);
         await rounds(a, b);

@@ -98,7 +98,9 @@ document.addEventListener('focusout', (e) =>
 // Tapping a number picks all of it, so typing replaces it instead of landing in the middle. A second tap sets the cursor as usual.
 let justSelected = null;
 document.addEventListener('focusin', (e) => {
-  justSelected = e.target.matches('.num input,.sizes input,[data-re=m2],[data-re=no],[data-re=cut]') ? e.target : null;
+  justSelected = e.target.matches('.num input,.sizes input,[data-re=m2],[data-re=no],[data-re=cut],[data-re=saw]')
+    ? e.target
+    : null;
   justSelected?.select();
 });
 document.addEventListener('click', (e) => {

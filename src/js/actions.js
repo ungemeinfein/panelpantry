@@ -821,6 +821,7 @@ const actions = {
           extras: state.extras,
           tasks: state.tasks,
           given: state.given,
+          saw: state.saw,
           uses: state.uses,
           pics: state.pics,
           receipts,
@@ -847,6 +848,7 @@ const actions = {
       picNo: Object.keys(d.pics).reduce((n, k) => Math.max(n, +k.slice(1) || 0), 0),
     };
     delete state.at;
+    if (!d.saw) state.saw = before.saw;
     state.backedAt = Date.now(); // all of it is in that file
     state.lastNo = Math.max(before.lastNo || 0, d.lastNo);
     state.given = { ...d.given };

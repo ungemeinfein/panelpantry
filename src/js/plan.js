@@ -4,8 +4,8 @@
 // It is only there where something is to be cut or reserved, and one switch, state.flat, sets it for all of those drawings. It is
 // painted on the same canvas as the 3D piece, see paintBox, so full screen and a tap on a grey area work the same.
 //
-// Sizes stand where they are measured: those of a cut inside it, those of the sheet outside, and next to the sheet what stays free,
-// with the saw cut taken off, so it is the size of the offcut.
+// Sizes stand where they are measured: those of a cut inside it, or where that is too small beside the sheet, and those of the sheet
+// outside. What stays free is not measured: it depends on the saw and on how well he cuts, so it would only look exact.
 
 const PLAN_ROOM = { left: 40, top: 28, right: 6, bottom: 48 }; // px around the sheet, for sizes, grain and thickness
 // Height for width. It has to be known before anything is painted, or the page would jump; exact at the width of a phone
@@ -26,25 +26,6 @@ const drawingTools = (html) => {
   const choice = planSwitchFor(html);
   return `<div class="drawtools${choice ? '' : ' alone'}">${choice}<button id="enlarge" data-a="look" data-v="-1" class="quiet withicon"${choice ? ' aria-label="Full screen"' : ''}>${icon('enlarge')}${choice ? '' : 'Full screen'}</button></div>`;
 };
-
-// What stays free along one side of the sheet, and where the cuts beside it begin and end. spans = [from, to] of what lies at that side
-function sideOf(spans, whole) {
-  const ends = [0],
-    free = [];
-  let at = 0;
-  const gap = (to, last) => {
-    const from = at ? at + KERF : 0,
-      until = last ? to : to - KERF;
-    if (until - from >= 1) free.push([from, until]);
-  };
-  for (const [from, to] of spans.sort((a, b) => a[0] - b[0])) {
-    gap(from);
-    ends.push(from, to);
-    at = Math.max(at, to);
-  }
-  gap(whole, 1);
-  return { ends: sortedUnique([...ends, whole]), free };
-}
 
 function paintPlan(cv, p) {
   const full = cv.closest('#full'),
@@ -69,7 +50,8 @@ function paintPlan(cv, p) {
     g.translate(seenW, 0);
     g.rotate(Math.PI / 2);
   }
-  const { left, top, right, bottom } = PLAN_ROOM,
+  const { top, right, bottom } = PLAN_ROOM,
+    left = PLAN_ROOM.left + (full ? 10 : 0), // at the edge of the screen
     k = Math.min((w - left - right) / L, (h - top - bottom) / W),
     x0 = left + (w - left - right - L * k) / 2,
     y0 = top + (h - top - bottom - W * k) / 2 + W * k, // the lower edge, where the 3D piece has its front
@@ -197,16 +179,16 @@ function paintPlan(cv, p) {
       }
     return false;
   };
-  const free = held.filter((a) => !cuts.some((c) => overlap(c, a)));
-  let readable = true;
-  for (const c of cuts) readable = label(c, red, sheetColour) && readable;
-  for (const a of free) label(a, ink, bg);
+  const shown = held.filter((a) => !cuts.some((c) => overlap(c, a))),
+    unread = []; // cuts without their sizes in them
+  for (const c of cuts) if (!label(c, red, sheetColour)) unread.push(c);
   const beside = cv.closest('.card')?.querySelector('.cutsize'); // the card says the size where the drawing can't
-  if (beside) beside.hidden = readable;
+  if (beside) beside.hidden = !unread.length;
+  for (const a of shown) if (!label(a, ink, bg)) unread.push(a);
 
-  // Sizes outside: next to the sheet what stays free, further out the whole. up: the left side
+  // Sizes outside: next to the sheet those of small cuts, further out the whole. up: the left side
   const tick = (x, y) => line([x - 3.5, y + 3.5], [x + 3.5, y - 3.5]);
-  const measure = (up, from, to, away, text) => {
+  const measure = (up, from, to, away, text, colour = ink) => {
     const [a, b] = up ? [Y(from), Y(to)] : [X(from), X(to)],
       at = up ? X(0) - away : Y(0) + away;
     g.strokeStyle = soft;
@@ -214,24 +196,22 @@ function paintPlan(cv, p) {
     if (up) line([at, a], [at, b]);
     else line([a, at], [b, at]);
     for (const e of [a, b]) up ? tick(at, e) : tick(e, at);
-    // too short for its number: that stands before it, beside the cuts
-    const room = Math.abs(b - a),
-      wide = widthOf(text),
-      mid = wide + 6 <= room ? (a + b) / 2 : up ? a + wide / 2 + 7 : a - wide / 2 - 7,
-      ground = css.getPropertyValue(cv.closest('.card') ? '--card' : '--bg');
-    write(text, up ? at : mid, up ? mid : at, { up, ground });
+    const ground = css.getPropertyValue(cv.closest('.card') ? '--card' : '--bg');
+    write(text, up ? at : (a + b) / 2, up ? (a + b) / 2 : at, { up, colour, ground });
   };
-  const all = [...cuts, ...held];
-  for (const [up, whole, spans] of [
-    [0, L, all.filter((c) => c[1] < 1).map((c) => [c[0], c[0] + c[2]])],
-    [1, W, all.filter((c) => c[0] < 1).map((c) => [c[1], c[1] + c[3]])],
+  for (const [up, whole] of [
+    [0, L],
+    [1, W],
   ]) {
-    const { ends, free } = sideOf(spans, whole);
+    const atSide = [...cuts, ...held].filter((c) => c[1 - up] < 1),
+      ends = sortedUnique([0, whole, ...atSide.flatMap((c) => [c[up], c[up] + c[up + 2]])]);
     g.strokeStyle = soft;
     g.lineWidth = 1;
     for (const e of ends) up ? line([X(0) - 3, Y(e)], [X(0) - 9, Y(e)]) : line([X(e), Y(0) + 3], [X(e), Y(0) + 9]);
-    font(base - 1);
-    for (const [from, to] of free) if (to - from < whole) measure(up, from, to, 12, String(Math.floor(to - from)));
+    font(base - 2);
+    for (const c of atSide)
+      if (unread.includes(c) && widthOf(String(c[up + 2])) + 4 <= c[up + 2] * k)
+        measure(up, c[up], c[up] + c[up + 2], 13, String(c[up + 2]), cuts.includes(c) ? red : ink);
     font(base, 600);
     measure(up, 0, whole, 31, up ? String(whole) : `${whole} mm`);
   }

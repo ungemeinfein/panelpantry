@@ -61,6 +61,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('change', (e) => {
+  if (e.target.dataset.re === 'saw') return actions.typedsaw(e.target);
   if (['cut', 'm2', 'no'].includes(e.target.dataset.re)) return actions.setBuying(e.target);
   if (e.target.dataset.re) return actions.rename(e.target.dataset.re, e.target.dataset.v, e.target.value);
   if (e.target.closest('.count')) {

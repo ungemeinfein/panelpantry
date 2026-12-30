@@ -2,9 +2,11 @@
 
 const TIGHT = 10; // mm; sizes are often measured roughly, so 10 mm short may still do
 // Cautious on purpose: better to promise one piece too few than one too many.
-const KERF = 5; // mm lost per saw cut
+const KERF = 5; // mm lost per saw cut, as long as he hasn't set the width of his own saw blade in App settings
+const sawWidth = () => state.saw || KERF;
+const ROUNDING = 1e-6; // a blade of 3.2 mm leaves sums like 806.4000000000001, which must not count as too much
 const MARGIN = 10; // mm kept free on each sheet, for rough edges, sanding and rounded sizes
-const fitCount = (len, a) => Math.max(0, Math.floor((len + KERF + 1e-6) / (a + KERF)));
+const fitCount = (len, a) => Math.max(0, Math.floor((len + sawWidth() + 1e-6) / (a + sawWidth())));
 // One grid, or two grids side by side with the second one turned. Straight cuts only.
 // It finds a good layout, not a proven maximum. cap = pieces per sheet, blocks = grids in drawing order.
 function cutLayout(p, [a, b], m = MARGIN) {
@@ -25,11 +27,11 @@ function cutLayout(p, [a, b], m = MARGIN) {
     const g = grid(0, 0, L, W, pl, pw);
     test(g);
     for (let c = g.c; c > 0; c--) {
-      const x = c * (pl + KERF);
+      const x = c * (pl + sawWidth());
       test({ ...g, c }, grid(x, 0, L - x, W, pw, pl));
     }
     for (let n = g.r; n > 0; n--) {
-      const y = n * (pw + KERF);
+      const y = n * (pw + sawWidth());
       test({ ...g, r: n }, grid(0, y, L, W - y, pw, pl));
     }
   }
@@ -42,7 +44,7 @@ function cutPlaces(lay, n) {
     for (let c = 0; c < g.c; c++)
       for (let i = 0; i < g.r; i++) {
         if (out.length >= n) return out;
-        out.push([g.x + c * (g.pl + KERF), g.y + i * (g.pw + KERF), g.pl, g.pw]);
+        out.push([g.x + c * (g.pl + sawWidth()), g.y + i * (g.pw + sawWidth()), g.pl, g.pw]);
       }
   return out;
 }

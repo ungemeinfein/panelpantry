@@ -291,6 +291,29 @@ test('the cutting plan: one switch for every drawing with cuts, remembered, and 
     await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
     await page.tap('#flat-0');
     assert.deepEqual([await flat.count(), await solid.count()], [0, 1]);
+    // the saw blade
+    const note = page.locator('#view .stage .saw');
+    assert.match(await note.innerText(), /Saw blade 5 mm, included/);
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#opts');
+    await page.tap('#o-settings');
+    await page.locator('[id="saw-3.2"]').tap();
+    assert.equal((await stored(page)).saw, 3.2);
+    await page.fill('#sawtyped', '12');
+    await page.locator('#sawtyped').blur();
+    await page.waitForSelector('.err');
+    assert.equal((await stored(page)).saw, 3.2);
+    await page.fill('#sawtyped', '2,8');
+    await page.locator('#sawtyped').blur();
+    await page.waitForSelector('.err', { state: 'detached' });
+    assert.equal((await stored(page)).saw, 2.8);
+    await page.tap('#back');
+    await page.tap('#b-start-stock');
+    await page.locator('#view .piece', { hasText: '2500' }).first().tap();
+    assert.match(await note.innerText(), /Saw blade 2.8 mm, included/);
+    await page.tap('#enlarge');
+    assert.match(await page.locator('#full').innerText(), /Saw blade 2.8 mm, included/);
   }));
 
 test('a finger on the drawing turns it, beside it the page scrolls', () =>

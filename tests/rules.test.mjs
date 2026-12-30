@@ -27,7 +27,7 @@ const files = [
   'barcode',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -46,6 +46,38 @@ test('numbers typed with a comma or as nonsense', () => {
 
 test('what a person typed cannot become HTML', () => {
   assert.doesNotMatch(app.esc(`<img src=x onerror="a('b')">&`), /[<>"']/);
+});
+
+test('another saw blade: every gap has its width, and nothing loses its reservation', () => {
+  assert.deepEqual(['3,2', '3.2', '0.5', '11', 'x', undefined].map(app.readSawWidth), [3.2, 3.2, 0, 0, 0, 0]);
+  const gaps = (cuts, mm) =>
+    cuts.forEach(([x, y, l, w], i) =>
+      cuts.slice(i + 1).forEach(([X, Y, L, W]) => assert.ok(Math.max(X - x - l, x - X - L, Y - y - w, y - Y - W) >= mm - 1e-6)),
+    ); // prettier-ignore
+  for (const mm of [2.2, 3.2, 1.85, 8]) {
+    fresh([piece(1, 'MDF', 6, 2500, 1250), piece(2, 'MDF', 6, 1213, 640)]);
+    const s = app.now(),
+      project = (id) => ({ id, name: `P${id}`, let: `P${'AB'[id - 1]}`, on: 1, done: 0, date: '2026-12-30', parts: [], plan: [], used: [], skip: [] }), // prettier-ignore
+      [a, b] = (s.projects = [project(1), project(2)]),
+      all = () =>
+        s.projects.flatMap((pr) => pr.plan.flatMap((x) => x.cuts.map((c) => [pr.id, x.p, c[4], c[5]].join())));
+    app.reserveCuts(a, s.stock[0], [400, 300], 9, 1);
+    app.reserveCuts(b, s.stock[0], [350, 210], 6, 1);
+    app.reserveCuts(a, s.stock[1], [600, 300], 4, 1); // 1213 = 600 + 5 + 600 and hardly more
+    app.tidyProjects();
+    const before = all().sort();
+    app.setSawWidth(mm);
+    assert.deepEqual(all().sort(), before);
+    for (const p of s.stock) for (const k of app.sheetsOf(p)) if (!k.on.some((o) => o.tight || app.crowded(o.cuts))) gaps(k.on.flatMap((o) => o.cuts), mm); // prettier-ignore
+    if (mm < 5) assert.ok(s.projects.every((pr) => pr.plan.every((x) => !x.tight && !app.crowded(x.cuts))));
+    // it stays where it is from now on
+    const placed = JSON.stringify(s.projects);
+    app.tidyProjects();
+    assert.equal(JSON.stringify(s.projects), placed);
+    // and Find reckons with it
+    const lay = app.cutLayout(s.stock[0], [333, 207]);
+    gaps(app.cutPlaces(lay, lay.cap), mm);
+  }
 });
 
 test('a piece may be turned to fit, and the tighter side counts', () => {

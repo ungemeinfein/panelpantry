@@ -62,7 +62,7 @@ A known barcode is found in the app's own list (`eans`). Only an unknown one is 
 
 - **Saved data must stay readable.** Phones already hold it. Don't rename fields of `state`, the storage key `sheet-stock` or the backup's app id. If the shape has to change, convert old data in `start.js`.
 - **Never give a piece number twice**, and never change one: it stands on the wood (`numbers.js`).
-- **Never promise too much.** A cut costs 5 mm (`KERF`), and 10 mm per sheet stay free (`MARGIN`).
+- **Never promise too much.** A cut costs what the saw blade is wide (`sawWidth()`, 5 mm unless set in App settings), and 10 mm per sheet stay free (`MARGIN`).
 - **Millimetres everywhere, never centimetres**, on screen and in saved data. Up to version 0.14 sizes were saved in cm; data without the mark `mm` is converted once by `toMillimetres()`.
 - **Anything a person typed goes through `esc()`** before it becomes HTML. The page's security policy also blocks any script but its own.
 - **Every update raises the version** with an entry on top of `changelog.js`, in the same commit: the last part for a small change, the middle one for a new feature. One line per change, small ones too, saying where to look and what should happen.

@@ -67,8 +67,14 @@ const plannedFor = (id, except) =>
     .filter((x) => x.n);
 
 const overlap = ([a, b, l, w], [x, y, k, h]) =>
-  a < x + k + KERF && x < a + l + KERF && b < y + h + KERF && y < b + w + KERF;
-const inside = (p, cuts) => cuts.every(([x, y, l, w]) => x + l <= longSide(p) && y + w <= shortSide(p));
+  a < x + k + sawWidth() - ROUNDING &&
+  x < a + l + sawWidth() - ROUNDING &&
+  b < y + h + sawWidth() - ROUNDING &&
+  y < b + w + sawWidth() - ROUNDING;
+const inside = (p, cuts) =>
+  cuts.every(([x, y, l, w]) => x + l <= longSide(p) + ROUNDING && y + w <= shortSide(p) + ROUNDING);
+// cuts of one sheet with less than the saw takes between them: planned for a thinner blade, and there is no room to move them apart
+const crowded = (cuts) => cuts.some((c, i) => cuts.slice(i + 1).some((t) => overlap(c, t)));
 const moveCuts = (cuts, dx, dy) => cuts.map(([x, y, ...more]) => [x + dx, y + dy, ...more]);
 const reach = (cuts, k) => Math.max(0, ...cuts.map((c) => c[k] + c[k + 2])); // k 0 = along the sheet, 1 = across
 const toOrigin = (cuts) => moveCuts(cuts, -Math.min(...cuts.map((c) => c[0])), -Math.min(...cuts.map((c) => c[1])));
@@ -345,7 +351,11 @@ function restsOf(p, cuts, waiting = []) {
       .map((way) =>
         way
           // the last one says that its longer side runs across the sheet
-          .map((r) => [Math.floor(Math.max(r[2], r[3])), Math.floor(Math.min(r[2], r[3])), r[3] > r[2] ? 1 : 0])
+          .map((r) => [
+            Math.floor(Math.max(r[2], r[3]) + ROUNDING),
+            Math.floor(Math.min(r[2], r[3]) + ROUNDING),
+            r[3] > r[2] ? 1 : 0,
+          ])
           .filter(([l, w]) => w >= KEEP_FROM && l * w >= SCRAP * area(p))
           .sort((a, b) => b[0] * b[1] - a[0] * a[1]),
       )
@@ -479,6 +489,28 @@ function tidyProjects() {
   labelCuts();
 }
 
+// Another saw blade: every sheet that is planned already gets its cuts arranged anew with the right gaps. Where they don't fit any more
+// they stay as they were, see crowded(). Nothing loses its reservation: what found room beside another project's cuts may be tight now.
+// Devices that share this have to use the same width, or each would arrange the cuts its own way, so it is synced, see sync.js.
+function setSawWidth(mm) {
+  if (mm === sawWidth()) return;
+  state.saw = mm;
+  for (const pr of state.projects)
+    for (const s of pr.plan) {
+      const p = pieceById(s.p);
+      if (!p || !s.cuts.length) continue;
+      const again = fillSheet(p, wantOf(s.cuts)).cuts;
+      if (again.length === s.cuts.length) s.cuts = keepLabels(again, s.cuts);
+      s.tight = 1; // tidyProjects() takes it off again where it isn't
+    }
+  tidyProjects();
+}
+// as typed or read from a file; 0 = no width a saw blade can have
+const readSawWidth = (x) => {
+  const mm = Math.round(toNumber(x) * 100) / 100;
+  return mm >= 1 && mm <= 10 ? mm : 0;
+};
+
 // What stays free beside the cuts on a sheet, if they are taken off as one block: two ways to divide it, each into two rectangles.
 const roomBeside = (p, taken, m = 0) => {
   const L = longSide(p) - m,
@@ -486,11 +518,11 @@ const roomBeside = (p, taken, m = 0) => {
   if (!taken.length) return [[[0, 0, L, W]]];
   const x = reach(taken, 0),
     y = reach(taken, 1),
-    right = L - x - KERF,
-    below = W - y - KERF;
+    right = L - x - sawWidth(),
+    below = W - y - sawWidth();
   return [
-    [[x + KERF, 0, right, W], [0, y + KERF, x, below]], // prettier-ignore
-    [[x + KERF, 0, right, y], [0, y + KERF, L, below]], // prettier-ignore
+    [[x + sawWidth(), 0, right, W], [0, y + sawWidth(), x, below]], // prettier-ignore
+    [[x + sawWidth(), 0, right, y], [0, y + sawWidth(), L, below]], // prettier-ignore
   ].map((way) => way.map(([a, b, l, w]) => [a, b, Math.max(0, l), Math.max(0, w)]));
 };
 // Different parts on one sheet, with straight cuts from edge to edge as on a table saw. want = [{ id, l, w, n }].
@@ -521,15 +553,15 @@ function fillSheet(p, want, taken = []) {
           if (!spot) break; // the next one alike doesn't fit either
           const { f, l, w } = spot,
             [X, Y, L, W] = f,
-            right = L - l - KERF,
-            below = W - w - KERF,
+            right = L - l - sawWidth(),
+            below = W - w - sawWidth(),
             across = right > below !== flip; // which of the two cuts goes all the way through
           cuts.push([X, Y, l, w, x.id]);
           free = free
             .filter((a) => a !== f)
             .concat([
-              [X + l + KERF, Y, right, across ? W : w],
-              [X, Y + w + KERF, across ? l : L, below],
+              [X + l + sawWidth(), Y, right, across ? W : w],
+              [X, Y + w + sawWidth(), across ? l : L, below],
             ])
             .filter((a) => a[2] > 0 && a[3] > 0);
         }

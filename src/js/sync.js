@@ -2,7 +2,8 @@
 // through a small database on the internet (Firebase, set up in platform.js). Who may read it is decided there, by firestore.rules.
 //
 //   What is shared: stock, projects, hardware and paint, materials, locations, other items on the shopping list, the record of what was used,
-//   the maintenance checklist, and the pictures of all these, see sync-photos.js.
+//   the maintenance checklist, the pictures of all these, see sync-photos.js,
+//   and the width of the saw blade.
 //   What never leaves the device: receipts.
 //
 //   state.sync   there only while signed in: uid, email, ws and name = the workspace, refresh = the key that keeps him signed in,
@@ -18,7 +19,9 @@
 //
 // An item is one entry with a name of its own: s:<id> piece, p:<id> project, u:<id> supply, x:<id> other item, e:<time> used wood,
 // t:<id> maintenance task, m:<name> material, l:<name> location, and c:<letters> how far the numbers of labels are given out (c:# for pieces).
+// The width of the saw blade is c:saw, because versions before 0.74 pass over everything with c: and would stumble over a new letter.
 
+const SAW_KEY = 'c:saw';
 const SHARED = { s: 'stock', p: 'projects', u: 'supplies', x: 'extras', e: 'uses', t: 'tasks' };
 const nameKey = (kind, x) => `${kind}:${kind === 'e' ? x.on : x.id}`;
 // everything that is shared, by key. from = the state, or what Undo would bring back
@@ -28,11 +31,13 @@ function sharedItems(from) {
     for (const x of from[SHARED[kind]]) out.set(nameKey(kind, x), JSON.parse(canon(withPictures(x, sharedName))));
   for (const m of from.mats) out.set('m:' + m.n, JSON.parse(canon(m)));
   for (const n of from.locs) out.set('l:' + n, { n });
+  if (from.saw) out.set(SAW_KEY, { mm: from.saw });
   return out;
 }
 const sharedItem = (from, key) => {
   const kind = key[0],
     name = key.slice(2);
+  if (key === SAW_KEY) return from.saw ? { mm: from.saw } : null;
   if (kind === 'm') return from.mats.find((m) => m.n === name) || null;
   if (kind === 'l') return from.locs.includes(name) ? { n: name } : null;
   const x = from[SHARED[kind]].find((x) => nameKey(kind, x) === key);
@@ -41,6 +46,7 @@ const sharedItem = (from, key) => {
 function putItem(into, key, item) {
   const kind = key[0],
     name = key.slice(2);
+  if (key === SAW_KEY) return setSawWidth(readSawWidth(item?.mm) || KERF);
   if (kind === 'l') {
     if (!item) into.locs = into.locs.filter((l) => l !== name);
     else if (!into.locs.includes(name)) into.locs.push(name);
@@ -85,7 +91,8 @@ function changeUndo(changes) {
     const lists = JSON.parse(u.data),
       old = Object.fromEntries(UNDO_LISTS.map((k, i) => [k, lists[i]]));
     if (!SHARED_LISTS.every((k) => old[k])) continue;
-    for (const [key, base, theirs] of changes) putItem(old, key, mergeItem(key[0], base, sharedItem(old, key), theirs));
+    for (const [key, base, theirs] of changes)
+      if (key !== SAW_KEY) putItem(old, key, mergeItem(key[0], base, sharedItem(old, key), theirs));
     inOrder(old);
     u.data = JSON.stringify(UNDO_LISTS.map((k) => old[k]));
   }
@@ -122,6 +129,8 @@ function takeIn(changes) {
       state.projects.flatMap((pr) => pr.plan.map((s) => ({ pr, s, p: pieceById(s.p), n: Math.max(1, s.cuts.length) }))),
     gone = state.projects.flatMap((pr) => pr.plan.map((s) => [s.p, pieceById(s.p)]));
   changeUndo(changes);
+  // the saw blade last, as it moves the cuts of all projects, also those that just came in
+  changes.sort(([a], [b]) => (a === SAW_KEY) - (b === SAW_KEY));
   for (const [key, base, theirs] of changes) {
     changeForms(key, base, theirs);
     putItem(state, key, mergeItem(key[0], base, sharedItem(state, key), theirs));
@@ -328,7 +337,7 @@ function noteChanges(docs) {
     const mine = sent.findLast((x) => o.includes(x.op) && !old?.o.includes(x.op) && key in x.v),
       from = parsed(mine ? mine.v[key] : (old?.v ?? null));
     base[key] = { v, t, o };
-    if (key[0] === 'c') continue; // how far the numbers are given out; nothing of it shows
+    if (key[0] === 'c' && key !== SAW_KEY) continue; // how far the numbers are given out; nothing of it shows
     changes.push([key, from, parsed(v)]);
   }
   return changes;

@@ -1,5 +1,6 @@
 // App settings, from the main menu: how the app looks and behaves on this phone. Nothing about the stock or a project belongs here.
-// They are not in the backup, so loading one leaves them as they are.
+// They are not in the backup, so loading one leaves them as they are. The one exception is the saw blade: the plans of all projects go
+// by it, so it is in the backup and the same on all devices.
 
 // One setting with a few answers: options are [value, label], the first one is what a new phone starts with
 const settingSwitch = (action, name, now, options) =>
@@ -27,6 +28,9 @@ const referenceSample = () => {
     : '';
 };
 
+// widths of common saw blades, and the cautious one that counts as long as nothing is set
+const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
+
 Object.assign(screens, {
   settings() {
     return {
@@ -51,7 +55,12 @@ Object.assign(screens, {
           [0, 'Menu'],
           [1, 'Swipe'],
         ],
-      )}</section>`,
+      )}</section><section class="field"><h2>Saw blade width</h2>${settingSwitch(
+        'saw',
+        'Saw blade width',
+        sawWidth(),
+        SAW_WIDTHS.map((mm) => [mm, `${mm} mm`]),
+      )}<label class="lab">Another width, mm<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(sawWidth()) ? '' : sawWidth()}"></label></section>`,
     };
   },
 });
@@ -63,6 +72,17 @@ Object.assign(actions, {
   ref(d) {
     state.ref = d.v;
     render();
+  },
+  saw(d) {
+    setSawWidth(+d.v);
+    render();
+  },
+  typedsaw(input) {
+    const text = input.value.trim(),
+      mm = readSawWidth(text);
+    if (mm) setSawWidth(mm);
+    state.err = text && !mm ? 'A saw blade is between 1 and 10 mm wide.' : '';
+    setTimeout(render, 200); // as in rename()
   },
   cards(d) {
     state.swipes = +d.v;
