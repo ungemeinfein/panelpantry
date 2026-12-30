@@ -1,0 +1,1686 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A piece of stock</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pK1Y1H7EZyYDjNzle+LGjlD085RQ/mnYTjPaAjGo/uY='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#271413" />
+    <meta property="og:title" content="A piece of stock" />
+    <meta property="og:description" content="See it in 3D, with all sizes." />
+    <link rel="icon" href="../favicon-32.png" />
+    <style>
+:root {
+  color-scheme: dark;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-title: var(--font);
+  --title-weight: 600;
+  /* brand colours: maroon #2A0606 and mint #E0EDE4. The background is a softened maroon, the same as in the manifest and the icons; the full maroon stays on the mint buttons. One background from the home screen through every flow */
+  --bg: #271413;
+  --card: #352120; /* what can be tapped, and lists */
+  --fill: #4c3432; /* quieter buttons */
+  --line: #b39a97; /* focus, small marks */
+  --hair: #4a3331; /* thin lines inside a card */
+  --rim: #574a47; /* outlines are solid: a see-through one shines where it crosses something */
+  --lift: none;
+  --ink: #e0ede4;
+  --soft: #d3c1bd;
+  --accent: #e0ede4; /* the main button and whatever is chosen */
+  --on-accent: #2a0606;
+  --cut: #c70016; /* where to cut, on the wood and on light labels */
+  --cut-ink: #ff8d84; /* the same red as text or a mark on the dark background */
+  --warn: #f4b93a; /* careful: something is missing or tight. Red is for cuts only */
+  --on-warn: #2a1a00;
+  --warn-ink: #f4b93a; /* the same amber as text on the background */
+  --desk: #1b0d0c;
+  --pop: #432c2a;
+  --pop-on: #5c4340; /* the sort menu, which lies on top of cards */
+  --tag: #6a1519;
+  --on-tag: #ffd0cb;
+  --mark: #ff5348;
+  --dim: rgba(8, 5, 5, 0.66);
+  --float: 0 14px 40px rgba(0, 0, 0, 0.5);
+  --shade: rgba(0, 0, 0, 0.5);
+  --glow: 0.055; /* how much light lies on the floor under the big drawing, and the shadow on it */
+  --cast: rgba(0, 0, 0, 0.62);
+  --radius: 12px;
+  --gap: 12px;
+  --side: 16px;
+  --inset: 20px; /* from the edge of a button to its label, wherever that starts on the left */
+  --text: 20px; /* everything reads at arm's length */
+  --tap: 76px;
+}
+/* The page behind a shared link. The colours come from the top of ../styles.css, which build.mjs puts in front of this */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html {
+  background: var(--bg);
+  color: var(--ink);
+  font: 18px/1.35 var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+#view {
+  display: grid;
+  align-content: center;
+  gap: 24px;
+  max-width: 600px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: auto;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+canvas.box {
+  display: block;
+  width: 100%;
+  height: calc(clamp(260px, 46vh, 420px) + var(--stack, 0px));
+  touch-action: pan-y; /* turns sideways, while a finger moving up or down scrolls the page */
+  cursor: grab;
+}
+canvas.box:active {
+  cursor: grabbing;
+}
+.card {
+  overflow: hidden;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 18px 20px;
+}
+h1 {
+  font-size: clamp(27px, 8vw, 38px);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+h1 small {
+  color: var(--soft);
+  font-size: 0.55em;
+  font-weight: 400;
+}
+.no {
+  padding: 3px 9px;
+  border: 1.5px solid var(--soft);
+  border-radius: 7px;
+  font-size: 20px;
+  font-weight: 600;
+}
+/* two to a row; one alone takes the whole row. The lines are the gaps between them */
+dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  border-top: 1px solid var(--rim);
+  background: var(--rim);
+}
+dl div {
+  min-width: 0;
+  padding: 12px 20px 14px;
+  background: var(--card);
+}
+dl div:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+dt {
+  color: var(--soft);
+  font-size: 15px;
+}
+dd {
+  font-size: 20px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.asof {
+  color: var(--soft);
+  font-size: 15px;
+  text-align: center;
+}
+/* a computer, or a phone on its side: the drawing at the left, all about it at the right */
+@media (min-width: 900px) {
+  #view:not(.empty) {
+    grid-template-columns: minmax(0, 1.35fr) minmax(340px, 1fr);
+    align-items: center;
+    gap: 16px 48px;
+    max-width: 1200px;
+    padding-inline: 40px;
+  }
+  canvas.box {
+    grid-row: 1/3;
+    height: min(calc(100vh - 48px), 680px);
+  }
+  .card {
+    align-self: end;
+  }
+  .asof {
+    align-self: start;
+  }
+}
+</style>
+  </head>
+  <body>
+    <main id="view"></main>
+    <script>(() => {
+'use strict';
+// Small tools without any knowledge of the app.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const escNoBreak = (s) => esc(s).replace(/-/g, '\u2011'); // no line break inside "3-ply"
+const toNumber = (x) => {
+  const n = parseFloat(String(x).replace(',', '.'));
+  return n > 0 ? n : 0;
+};
+// A price as typed, with a comma or a point: 42,50 or 1.234,50. NaN for anything unclear, such as 1.234, so no price is ever guessed.
+const readPrice = (x) => {
+    let t = String(x).replace(/[\s€]/g, '');
+    if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t) || /^\d{1,3}(,\d{3})+\.\d{1,2}$/.test(t))
+      t = t.slice(0, -3).replace(/[.,]/g, '') + t.slice(-3);
+    return /^\d{1,6}([.,]\d{1,2})?$/.test(t) ? parseFloat(t.replace(',', '.')) : NaN;
+  },
+  priceText = (n) => (n === undefined ? '' : n.toFixed(2));
+// For everything that gets an id: no two alike, also not on two devices that are both offline, and later ones are higher. Never use
+// "the highest one + 1". Data from before 0.36 still has ids like 1, 2, 3; joining a shared list gives them new ones, see sync.js.
+let lastId = 0;
+const newId = () => (lastId = Math.max(lastId + 1, Date.now() * 1000 + Math.floor(Math.random() * 1000)));
+const unique = (a) => [...new Set(a)],
+  sortedUnique = (a) => unique(a).sort((x, y) => x - y);
+const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"
+const MOST = 200, // of one piece, in stock or in a search
+  MOST_TEXT = `${MOST} pieces is the most`;
+const MOST_SUPPLY = 999; // of one kind of hardware or paint
+const piecesText = (n) => (n === 1 ? '1 piece' : n + ' pieces');
+const reducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// Questions about the stock and its presets.
+
+const allows = (a, x) => !a.length || a.includes(x),
+  suitsFilter = (f) => (p) => allows(f.m, p.m) && allows(f.t, p.t);
+const pieceById = (id) => state.stock.find((p) => p.id === id);
+const materialNames = () => state.mats.map((m) => m.n),
+  materialByName = (n) => state.mats.find((m) => m.n === n);
+// at least that long and wide, whichever way round it was asked; either may be empty
+const atLeast = (l, w) => (p) =>
+  l && w
+    ? longSide(p) >= Math.max(l, w) && shortSide(p) >= Math.min(l, w)
+    : longSide(p) >= (l || 0) && shortSide(p) >= (w || 0);
+// saved pieces always have the longer side in l; sizes still being typed may not
+const longSide = (p) => Math.max(p.l, p.w),
+  shortSide = (p) => Math.min(p.l, p.w);
+// identical pieces share one entry, with their number in q
+const countPieces = (list) => list.reduce((n, p) => n + p.q, 0);
+// Own pieces added or edited since the last backup: what a lost phone would take with it. Samples don't count.
+const notBackedUp = () => {
+  const last = state.backedAt || Date.parse(state.backed) || 0;
+  return state.stock.filter((p) => !isSample(p) && (!last || Math.max(p.on || 0, p.ed || 0) > last));
+};
+const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0));
+const suppliesNotBackedUp = () =>
+  state.supplies.filter((s) => !isSampleSupply(s) && Math.max(s.on || 0, s.ed || 0) > (state.backedAt || 0));
+// a few pieces, supplies and receipts, or one that has waited for a week, are worth a dot on the menu icon
+const backupIsDue = (list = [...notBackedUp(), ...suppliesNotBackedUp(), ...receiptsNotBackedUp()]) =>
+  list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
+const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,
+  pieceName = (p) => `${p.m}, ${p.t} mm`;
+// Whatever is new on a saved piece becomes a preset; returns what was learned.
+// A typed thickness first stays with its piece only, as it may be a one-off, such as a board sanded thin. Typed a second time, it joins the list.
+// typed: undefined learns at once (stock from early versions), true counts, false changes nothing. The first thickness of a new material is always learned.
+function learnPresets(p, typed) {
+  const out = [];
+  let m = materialByName(p.m);
+  if (!m) {
+    state.mats.push((m = { n: p.m, t: [], full: [] }));
+    out.push(p.m);
+  }
+  if (!m.t.includes(p.t) && m.t.length && typed !== undefined && !(typed && m.odd?.includes(p.t))) {
+    if (typed) m.odd = [...(m.odd || []), p.t];
+  } else if (!m.t.includes(p.t)) {
+    m.odd = m.odd?.filter((t) => t !== p.t);
+    m.t = sortedUnique([...m.t, p.t]);
+    if (!out.length) out.push(p.t + ' mm');
+  }
+  if (!state.locs.includes(p.loc)) {
+    state.locs.push(p.loc);
+    out.push(p.loc);
+  }
+  return out;
+}
+// An entry just like this new piece, which can then simply count one more. The location is part of it, or he looks in the wrong place.
+// A note or a photo belongs to one piece, so a piece that has one always stays an entry of its own.
+const twinOf = (p) =>
+  p.note || p.photos.length
+    ? undefined
+    : state.stock.find(
+        (x) =>
+          ['m', 't', 'l', 'w', 'loc'].every((k) => x[k] === p[k]) &&
+          !x.g === !p.g &&
+          (x.re === 1) === (p.re === 1) &&
+          x.q + p.q <= MOST &&
+          x.id !== p.id,
+      );
+function addToTwin(x, p) {
+  if (!(isSample(x) && isSample(p))) {
+    const n = samplesIn(x) + samplesIn(p);
+    delete x.s;
+    if (n) x.sq = n;
+  }
+  mergeOrigin(x, p);
+  x.q += p.q;
+  x.ed = Date.now();
+}
+const hasFullSheet = (m, l, w) => m.full.some((f) => f[0] === Math.max(l, w) && f[1] === Math.min(l, w));
+// long side against long side, so turning a piece is allowed
+const neededSize = () => {
+  const a = toNumber(state.find.l),
+    b = toNumber(state.find.w);
+  return [Math.max(a, b), Math.min(a, b)];
+};
+const slack = (p, [a, b]) => Math.min(longSide(p) - a, b ? shortSide(p) - b : 1e9);
+const area = (p) => p.l * p.w;
+// The filter "Status" of My stock. A piece can be two at once: partly reserved, or one of several alike.
+// What is used isn't in the stock any more, so it is only shown when asked for.
+const STATES = { free: 'Free', reserved: 'Reserved', used: 'Used' };
+const suitsStatus = (st) => (p) =>
+  !st.length || (st.includes('free') && freeCount(p) > 0) || (st.includes('reserved') && plannedFor(p.id).length > 0);
+// how many of a piece the filter means: 1 of 3 alike may be reserved
+const statusCount = (st) => (p) =>
+  !st.length || (st.includes('free') && st.includes('reserved'))
+    ? p.q
+    : st.includes('free')
+      ? freeCount(p)
+      : Math.min(
+          p.q,
+          sum(plannedFor(p.id), (x) => x.n),
+        );
+const materialsInStock = () => materialNames().filter((m) => state.stock.some((p) => p.m === m)),
+  thicknessesInStock = (ms) => sortedUnique(state.stock.filter((p) => allows(ms, p.m)).map((p) => p.t)),
+  allThicknesses = (ms) =>
+    sortedUnique([...state.mats.filter((m) => allows(ms, m.n)).flatMap((m) => m.t), ...thicknessesInStock(ms)]);
+// Price per m² and product number differ by thickness and also by sheet size, so each pair has its own entry in m.buy.
+// Without a sheet size the second half stays empty.
+const buyKey = (t, f) => `${t}|${f ? f.join('x') : ''}`;
+// cut to size is an article of its own at the supplier, dearer per m², and only some thicknesses have one
+const cutKey = (t) => `${t}|cut`;
+// the sheet sizes to ask about for one thickness; null = no particular size
+const buySizes = (m, t) => (m.full.length && !m.buy?.[buyKey(t)] ? m.full : [...m.full, null]);
+const forgetBuy = (m, gone) => {
+  for (const k of Object.keys(m.buy || {})) if (gone(...k.split('|'))) delete m.buy[k];
+};
+// the lowest price per m² of a thickness, for the list; undefined when none is entered
+const priceFrom = (m, t) => {
+  const a = buySizes(m, t)
+    .map((f) => m.buy?.[buyKey(t, f)]?.m2)
+    .filter((x) => x !== undefined);
+  return a.length ? { low: Math.min(...a), several: new Set(a).size > 1 } : undefined;
+};
+// up to three pieces much like this one: thickness counts most, then size, then material; the same location only decides between equals
+const similarPieces = (p) => {
+  const off = (a, b) => Math.abs(a - b) / Math.max(a, b);
+  return state.stock
+    .filter((x) => x.id !== p.id)
+    .map((x) => {
+      const t = Math.abs(x.t - p.t),
+        d = Math.max(off(longSide(x), longSide(p)), off(shortSide(x), shortSide(p))),
+        m = x.m === p.m ? 0 : 1,
+        o = x.loc === p.loc ? 0 : 1;
+      return { x, k: [t > 0.5 ? (t <= 3 ? 1 : 9) : 0, d <= 0.15 ? 0 : d <= 0.4 ? 1 : t <= 0.5 && !m ? 2 : 9, m, o, d] };
+    })
+    .filter((a) => !a.k.includes(9))
+    .sort((a, b) => {
+      const i = a.k.findIndex((v, j) => v !== b.k[j]);
+      return i < 0 ? 0 : a.k[i] - b.k[i];
+    })
+    .slice(0, 3)
+    .map((a) => a.x);
+};
+
+// How many identical pieces come out of a sheet, and which sheets to take.
+
+const TIGHT = 10; // mm; sizes are often measured roughly, so 10 mm short may still do
+// Cautious on purpose: better to promise one piece too few than one too many.
+const KERF = 5; // mm lost per saw cut
+const MARGIN = 10; // mm kept free on each sheet, for rough edges, sanding and rounded sizes
+const fitCount = (len, a) => Math.max(0, Math.floor((len + KERF + 1e-6) / (a + KERF)));
+// One grid, or two grids side by side with the second one turned. Straight cuts only.
+// It finds a good layout, not a proven maximum. cap = pieces per sheet, blocks = grids in drawing order.
+function cutLayout(p, [a, b], m = MARGIN) {
+  const L = longSide(p) - m,
+    W = shortSide(p) - m;
+  let best = { cap: 0, blocks: [] };
+  if (!a || !b) return best;
+  const grid = (x, y, l, w, pl, pw) => ({ x, y, pl, pw, c: fitCount(l, pl), r: fitCount(w, pw) });
+  const test = (...g) => {
+    g = g.filter((q) => q.c * q.r);
+    const cap = g.reduce((n, q) => n + q.c * q.r, 0);
+    if (cap > best.cap) best = { cap, blocks: g };
+  };
+  for (const [pl, pw] of [
+    [a, b],
+    [b, a],
+  ]) {
+    const g = grid(0, 0, L, W, pl, pw);
+    test(g);
+    for (let c = g.c; c > 0; c--) {
+      const x = c * (pl + KERF);
+      test({ ...g, c }, grid(x, 0, L - x, W, pw, pl));
+    }
+    for (let n = g.r; n > 0; n--) {
+      const y = n * (pw + KERF);
+      test({ ...g, r: n }, grid(0, y, L, W - y, pw, pl));
+    }
+  }
+  return best;
+}
+// the first n pieces, column by column, so what is left stays in one block
+function cutPlaces(lay, n) {
+  const out = [];
+  for (const g of lay.blocks)
+    for (let c = 0; c < g.c; c++)
+      for (let i = 0; i < g.r; i++) {
+        if (out.length >= n) return out;
+        out.push([g.x + c * (g.pl + KERF), g.y + i * (g.pw + KERF), g.pl, g.pw]);
+      }
+  return out;
+}
+// mm left over beside the first n cuts, on the side where it is tightest
+const spareBeside = (p, n, count) => {
+  const cuts = cutPlaces(cutLayout(p, n), count);
+  if (!cuts.length) return Infinity;
+  const usedL = Math.max(...cuts.map(([x, , l]) => x + l)),
+    usedW = Math.max(...cuts.map(([, y, , w]) => y + w));
+  return Math.min(Math.max(p.l, p.w) - usedL, Math.min(p.l, p.w) - usedW);
+};
+// Offcuts are used up before a full sheet is cut, and a full sheet that is reserved in part before a new one
+const isFullSheet = (p) => !p.off && !!materialByName(p.m) && hasFullSheet(materialByName(p.m), p.l, p.w);
+const sheetTier = (p, taken) => (!isFullSheet(p) ? 0 : taken?.length ? 1 : 2);
+// Then as few sheets as possible: the smallest one that covers the rest, otherwise the one that gives most
+function planCuts(pool, n, want) {
+  const left = pool.flatMap((p) => roomsOf(p, n)).filter((x) => x.cap),
+    out = [];
+  while (want > 0) {
+    const some = left.filter((x) => x.q > 0),
+      tier = Math.min(...some.map((x) => x.tier)),
+      a = some.filter((x) => x.tier === tier);
+    if (!a.length) break;
+    const x =
+      a.filter((x) => x.cap >= want).sort((x, y) => area(x.p) - area(y.p))[0] ||
+      a.sort((x, y) => y.cap - x.cap || area(x.p) - area(y.p))[0];
+    const take = Math.min(want, x.cap),
+      same = out.find((o) => o.p === x.p && o.n === take);
+    if (same) same.times++;
+    else out.push({ p: x.p, n: take, cap: x.cap, times: 1 });
+    x.q--;
+    want -= take;
+  }
+  return { cuts: out, missing: want, sheets: out.reduce((s, o) => s + o.times, 0) };
+}
+
+// What wood looks like: surfaces and edges, painted by hand onto small canvases.
+
+/* A piece in 3D.
+   WebGL draws the textured board, a normal canvas adds shadow, red cuts and sizes on top, so text stays sharp.
+   All drawings share one WebGL canvas. Without WebGL the board gets plain colours instead. */
+// Does a word in the name start like one of these? "oak" finds "Oaks" but not "cloak"; with a ! the word must be exactly that.
+const nameHas = (n, ...w) => {
+  const name = n.toLowerCase();
+  return w.some((x) => new RegExp(`(^|[^\\p{L}])${x.replace('!', '(?!\\p{L})')}`, 'u').test(name));
+};
+/* The look comes from the name, so nobody has to pick one: "Walnut panel" gets walnut, "Beech ply" gets layers.
+   A name that doesn't clearly say what it is stays a plain, neutral board. */
+const woodKind = (n) => {
+  if (nameHas(n, 'mdf', 'hdf', 'fibreboard', 'fiberboard')) return 'mdf';
+  if (nameHas(n, 'osb')) return 'osb';
+  if (nameHas(n, '3-ply', '3 ply', 'three-', 'three ply', 'dreischicht')) return 'ply3';
+  if (nameHas(n, 'ply!', 'plywood', 'multiplex', 'sperrholz')) return 'ply';
+  if (nameHas(n, 'melamin')) return 'white';
+  if (nameHas(n, 'chipboard', 'chip board', 'particle', 'spanplatte'))
+    return nameHas(n, 'white', 'weiß') ? 'white' : 'chip';
+  if (SPECIES.some(([words]) => nameHas(n, ...words)) || nameHas(n, 'solid wood', 'hardwood', 'timber', 'leimholz'))
+    return 'solid';
+  return nameHas(n, 'white', 'weiß') ? 'white' : 'plain';
+};
+// Grain: normally along the longer side; g=1 means across. Only for materials where it shows.
+const showsGrain = (n) => ['ply', 'ply3', 'solid'].includes(woodKind(n));
+const grainLength = (p) => {
+  const a = toNumber(p.l),
+    b = toNumber(p.w);
+  return p.g ? Math.min(a, b) : Math.max(a, b);
+};
+// in words, for thin strips and small pieces where the drawing doesn't show it. Always the real size of the side;
+// on an exact square both are the same, so there it is the side entered first (length) or second (width)
+const isSquare = (p) => toNumber(p.l) === toNumber(p.w);
+const grainSide = (p) =>
+  isSquare(p) ? `along the ${p.g ? 'width' : 'length'}` : `along the ${toNumber(grainLength(p))} mm side`;
+// the same with a small arrow for squares, sloping like that side in the drawing
+const grainHtml = (p) =>
+  grainSide(p) + (isSquare(p) ? `<span class="along${p.g ? ' across' : ''}">${icon('along')}</span>` : '');
+/* Species: colour, then how the grain is drawn.
+   ring: distance between growth rings, late: how dark the late wood is, sharp: how suddenly a ring ends,
+   pore: short dark pores (oak, ash, walnut), fleck: tiny flecks (beech), cloud: slow changes of colour, knot: knots per board */
+const SPECIES = [
+  [['walnut', 'walnuss', 'nuss'], { rgb: [112, 80, 57], ring: 1.5, late: 0.17, sharp: 2, pore: 0.2, cloud: 0.09 }],
+  [['oak', 'eiche'], { rgb: [201, 164, 115], ring: 1.3, late: 0.13, sharp: 2, pore: 0.3, cloud: 0.06 }],
+  [['ash!', 'esche'], { rgb: [222, 199, 160], ring: 1.6, late: 0.17, sharp: 2, pore: 0.24, cloud: 0.05 }],
+  [['beech', 'buche'], { rgb: [217, 176, 137], ring: 2, late: 0.05, sharp: 1.5, fleck: 0.17, cloud: 0.05 }],
+  [['larch', 'lärche', 'douglas'], { rgb: [207, 150, 100], ring: 1.3, late: 0.27, sharp: 3, cloud: 0.05, knot: 0.5 }],
+  [
+    ['spruce', 'pine', 'fichte', 'kiefer', '3-ply', '3 ply', 'three', 'dreischicht'],
+    { rgb: [231, 203, 152], ring: 1.35, late: 0.17, sharp: 3, cloud: 0.04, knot: 0.6 },
+  ],
+  [['cherry', 'kirsch'], { rgb: [190, 126, 84], ring: 1.7, late: 0.1, sharp: 2, cloud: 0.09 }],
+  [['mahogany', 'teak', 'cedar'], { rgb: [158, 96, 62], ring: 1.8, late: 0.11, sharp: 2, pore: 0.18, cloud: 0.09 }],
+  [
+    ['maple', 'ahorn', 'birch', 'birke', 'poplar'],
+    { rgb: [231, 208, 170], ring: 2, late: 0.06, sharp: 2, cloud: 0.05 },
+  ],
+];
+const speciesOf = (n) => (SPECIES.find(([words]) => nameHas(n, ...words)) || SPECIES[1])[1];
+const BASE_COLOURS = {
+  mdf: [188, 156, 120],
+  osb: [211, 175, 125],
+  white: [247, 246, 242],
+  chip: [207, 183, 145],
+  ply: [234, 214, 176],
+  plain: [205, 194, 178],
+};
+const rgb = (c, k = 1, a = 1) => `rgba(${c.map((v) => Math.min(255, v * k) | 0)},${a})`;
+
+// repeatable chance, so a piece looks the same every time
+const chance =
+  (s = 7) =>
+  (a = 1) =>
+    ((s = (s * 16807) % 2147483647) / 2147483647) * a;
+const NOISE = Float32Array.from({ length: 65536 }, chance(11).bind(null, 1));
+// smooth noise from -1 to 1, one bump per unit
+function noise(x, y) {
+  const xi = Math.floor(x),
+    yi = Math.floor(y);
+  let a = x - xi,
+    b = y - yi;
+  a = a * a * (3 - 2 * a);
+  b = b * b * (3 - 2 * b);
+  const r = (yi & 255) << 8,
+    r2 = ((yi + 1) & 255) << 8,
+    i = xi & 255,
+    j = (xi + 1) & 255;
+  const p = NOISE[r | i],
+    q = NOISE[r2 | i];
+  return (p + (NOISE[r | j] - p) * a + (q + (NOISE[r2 | j] - q) * a - p - (NOISE[r | j] - p) * a) * b) * 2 - 1;
+}
+
+/* Brightness of a board at one spot, as if it were sawn out of a log: x along the grain, y across, z down into it.
+   The same rule gives the arches on the face, the lines on the long edge and the curved rings on the end. */
+function sawn(o, seed, middle, depth, x, y, z, end) {
+  let v = y - middle,
+    hot = 0;
+  if (o.knot && !end) {
+    // the grain flows around a knot
+    const kx = ((seed * 37.7) % 80) + 10,
+      dx = (x - kx) / 2.2,
+      dy = v - ((seed * 3.1) % 3) + 1.5,
+      d = dx * dx + dy * dy;
+    if (seed % 10 < o.knot * 10 && d < 60) {
+      v += (dy * 1.5 * Math.exp(-d / 5)) / (0.35 + d);
+      hot = Math.max(0, 1 - d / 0.62);
+    }
+  }
+  const a = v + noise(x * 0.03, seed) * 1.3,
+    b = depth + z + noise(x * 0.021, seed + 40) * 2.6 + (x - 50) * 0.035,
+    r = Math.sqrt(a * a * 1.4 + b * b) / o.ring + noise(x * 0.05, y * 0.6 + seed) * 0.22,
+    late = (r - Math.floor(r)) ** o.sharp * (0.75 + 0.5 * NOISE[(Math.floor(r) * 31 + seed * 7) & 65535]);
+  let k = 1 + o.cloud * noise(x * 0.035, y * 0.35 + seed) - o.late * late;
+  k += 0.025 * (end ? noise(y * 6, z * 6) : noise(x * 0.35, y * 7 + z * 7));
+  if (o.pore)
+    k -=
+      o.pore * Math.max(0, (end ? noise(y * 5, z * 5 + 9) : noise(x * 0.55, (y + z) * 5.5 + 9)) - 0.38) * (1.3 - late);
+  if (o.fleck) k -= o.fleck * Math.max(0, (end ? noise(y * 4, z * 5) : noise(x * 1.1, (y + z) * 5 + 5)) - 0.5);
+  return k * (1 - 0.5 * hot);
+}
+
+const tiles = {}; // painted once per look
+/* The picture for one face. top: a square for 100 × 100 units, of which a piece shows its share (100 units are its longer side).
+   long, end: w × h units, long along the grain, end across it. */
+function paintTexture(m, t, face, w, h) {
+  const K = woodKind(m),
+    top = face === 'top',
+    o = K === 'solid' || K === 'ply3' ? speciesOf(m) : null,
+    b = o ? o.rgb : BASE_COLOURS[K];
+  if (!top) {
+    w = Math.ceil(w / 10) * 10; // a few edges serve all sizes
+    h = Math.max(1, Math.round(h * 2) / 2);
+  }
+  const key = [K, b, face, ...(top ? [] : [K === 'ply' ? t : 0, w, h])].join();
+  if (tiles[key]) return tiles[key];
+  // Edges come in many sizes, so old ones make room. The surfaces stay: one per material, and slower to paint.
+  if (Object.keys(tiles).length > 60)
+    for (const k in tiles) {
+      if (tiles[k].top) continue;
+      if (webgl) {
+        webgl.gl.deleteTexture(webgl.tx.get(tiles[k]) || null);
+        webgl.tx.delete(tiles[k]);
+      }
+      delete tiles[k];
+    }
+  if (top) w = h = 100;
+  const c = document.createElement('canvas');
+  c.width = top ? 512 : 1024;
+  c.height = top ? 512 : 64;
+  if (K === 'white' || K === 'plain') if (top) c.width = c.height = 4;
+  const g = c.getContext('2d'),
+    R = chance();
+  g.fillStyle = rgb(b);
+  g.fillRect(0, 0, c.width, c.height);
+  // colours every pixel: f gives the brightness at a spot, or the brightness and a colour
+  const each = (f, y0 = 0, H = h, c0 = b) => {
+    const W = c.width,
+      p0 = Math.round((y0 / h) * c.height),
+      n = Math.round(((y0 + H) / h) * c.height) - p0,
+      d = g.createImageData(W, n),
+      q = d.data;
+    for (let j = 0, i = 0; j < n; j++)
+      for (let x = 0; x < W; x++, i += 4) {
+        const k = f(((x + 0.5) / W) * w, y0 + ((j + 0.5) / n) * H),
+          e = k > 1 ? 1 : k; // darker wood is also a little redder
+        q[i] = c0[0] * k;
+        q[i + 1] = c0[1] * k * (0.94 + 0.06 * e);
+        q[i + 2] = c0[2] * k * (0.84 + 0.16 * e);
+        q[i + 3] = 255;
+      }
+    g.putImageData(d, 0, p0);
+  };
+  // boards glued side by side, each from another log
+  const boards = (wide, spread, joint) => {
+    const list = [];
+    for (let y = 0, i = 0; y < 100; i++) {
+      const W = wide * (0.8 + R(0.4));
+      list.push({
+        y,
+        end: y + W,
+        seed: i * 13 + 5,
+        middle: y + R(W),
+        depth: 0.8 + R(R() < 0.4 ? 2 : 9),
+        tone: 1 - spread + R(2 * spread),
+      });
+      y += W;
+    }
+    let at = list[0];
+    return (x, y, z, end) => {
+      if (y < at.y || y >= at.end) at = list.find((l) => y < l.end) || list[list.length - 1];
+      const k = at.tone * sawn(o, at.seed, at.middle, at.depth, x, y, z, end);
+      return y - at.y < joint && at !== list[0] ? k * 0.8 : k;
+    };
+  };
+  if (o) {
+    const board = K === 'ply3' ? boards(12, 0.035, 0.16) : boards(7, 0.075, 0.12);
+    if (top) each((x, y) => board(x, y, 0));
+    else if (K === 'solid') each(face === 'end' ? (x, y) => 0.93 * board(20, x, y, 1) : (x, y) => board(x, 0.5, y));
+    else
+      for (const [i, y0, H] of [
+        [0, 0, 0.29],
+        [1, 0.29, 0.42],
+        [2, 0.71, 0.29],
+      ]) {
+        const across = (i === 1) !== (face === 'end');
+        each(
+          across ? (x, y) => 0.8 * board(20, x, y + i * 5, 1) : (x, y) => 1.02 * board(x, 0.5 + i, y),
+          y0 * h,
+          H * h,
+        );
+        if (i) {
+          g.fillStyle = rgb(b, 0.45, 0.75);
+          g.fillRect(0, y0 * 64 - 1.5, c.width, 3);
+        }
+      }
+  }
+  if (K === 'ply') {
+    // peeled off the log in one long sheet: broad, soft flames instead of boards
+    if (top)
+      each((x, y) => {
+        const f = noise(x * 0.022, y * 0.075) * 3.2 + noise(x * 0.05, y * 0.24 + 7) * 0.7 + y * 0.03,
+          r = f * 2.1 - Math.floor(f * 2.1);
+        return (
+          1.01 +
+          0.03 * noise(x * 0.03, y * 0.1 + 50) -
+          0.075 * r * r * r -
+          0.025 * noise(x * 0.3, y * 6) -
+          0.1 * Math.max(0, noise(x * 0.5, y * 5 + 30) - 0.6)
+        );
+      });
+    else {
+      let n = Math.max(3, Math.round(t / 2));
+      n += n % 2 ? 0 : 1;
+      for (let i = 0; i < n; i++) {
+        const dark = (i % 2 === 1) !== (face === 'end');
+        each(
+          dark ? (x, y) => 0.66 + 0.09 * noise(x * 3, y * 4) : (x, y) => 1 + 0.03 * noise(x * 0.3, y * 6 + i),
+          (i * h) / n,
+          h / n,
+        );
+      }
+    }
+  }
+  if (K === 'mdf') {
+    if (top)
+      each(
+        (x, y) => 1 + 0.014 * noise(x * 0.12, y * 0.12) + 0.022 * noise(x * 2.4, y * 2.4) + 0.02 * noise(x * 5, y * 5),
+      );
+    // pressed harder towards both faces
+    else each((x, y) => 0.98 - 0.2 * Math.abs((y / h) * 2 - 1) ** 3 + 0.035 * noise(x * 2.5, (y / h) * 9));
+  }
+  // Chips and strands: painted on a quarter that joins up with itself, then used four times
+  const quarter = (draw, n) => {
+    const S = c.width / 2;
+    for (let i = 0; i < n; i++) {
+      const x = R(S),
+        y = R(S),
+        paint = draw(),
+        near = 30;
+      for (const u of x < near ? [x, x + S] : x > S - near ? [x, x - S] : [x])
+        for (const v of y < near ? [y, y + S] : y > S - near ? [y, y - S] : [y]) paint(u, v);
+    }
+    for (const [x, y] of [
+      [S, 0],
+      [0, S],
+      [S, S],
+    ])
+      g.drawImage(c, 0, 0, S, S, x, y, S, S);
+  };
+  const chips = (y0, H, long, high, n, lo, hi) => {
+    const sx = c.width / w,
+      sy = c.height / h;
+    for (let i = 0; i < n; i++) {
+      const l = long * (0.35 + R()) * sx,
+        d = high * (0.35 + R()) * sy,
+        x = R(c.width),
+        y = (y0 + R(H)) * sy,
+        a = R(0.5) - 0.25;
+      g.fillStyle = rgb(BASE_COLOURS.chip, lo + R(hi - lo), 0.55);
+      g.beginPath();
+      g.ellipse(x, y, l / 2, d / 2, a, 0, 7);
+      g.fill();
+    }
+  };
+  if (K === 'chip' && top)
+    quarter(() => {
+      const l = 1 + R(3.4),
+        d = 0.7 + R(1.6),
+        shade = rgb(b, 0.8 + R(0.33), 0.6);
+      return (x, y) => {
+        g.fillStyle = shade;
+        g.fillRect(x, y, l, d);
+      };
+    }, 7000);
+  if (!top && (K === 'chip' || K === 'white')) {
+    g.fillStyle = rgb(BASE_COLOURS.chip, 0.9);
+    g.fillRect(0, 0, c.width, c.height);
+    chips(h * 0.2, h * 0.6, 1.7, h * 0.13, w * 26, 0.55, 1.15); // coarse in the middle
+    chips(0, h * 0.2, 0.6, h * 0.05, w * 22, 0.82, 1.1); // fine near the faces
+    chips(h * 0.8, h * 0.2, 0.6, h * 0.05, w * 22, 0.82, 1.1);
+    if (K === 'white') {
+      g.fillStyle = rgb(b);
+      g.fillRect(0, 0, c.width, 6);
+      g.fillRect(0, 58, c.width, 6);
+    }
+  }
+  if (K === 'osb') {
+    if (top) {
+      // long thin strands, mostly lying along the sheet, each with its own shade and a few fibres
+      const u = c.width / w;
+      quarter(() => {
+        const l = (2.5 + R(4.5)) * u,
+          d = (0.4 + R(1)) * u,
+          k = 0.88 + R(0.22) - (R() < 0.06 ? 0.25 : 0),
+          c0 = [b[0], b[1] * (0.93 + R(0.08)), b[2] * (0.88 + R(0.2))], // some redder, some paler
+          a = (R() + R() + R() - 1.5) * 1.5,
+          [cut, cut2, fibre, light] = [R(d), R(d), R(d * 0.8), 0.88 + R(0.2)];
+        return (x, y) => {
+          g.save();
+          g.translate(x, y);
+          g.rotate(a);
+          g.fillStyle = rgb(b, 0.55, 0.28);
+          g.fillRect(-l / 2, -d / 2 + 0.8, l + 0.8, d);
+          g.fillStyle = rgb(c0, k);
+          g.beginPath();
+          g.moveTo(-l / 2, -d / 2);
+          g.lineTo(l / 2 - cut, -d / 2);
+          g.lineTo(l / 2, d / 2);
+          g.lineTo(-l / 2 + cut2, d / 2);
+          g.fill();
+          g.fillStyle = rgb(c0, k * light, 0.6);
+          g.fillRect(-l / 2 + d * 0.5, -d / 2 + fibre, l - d, 0.8);
+          g.restore();
+        };
+      }, 1300);
+    } else {
+      g.fillStyle = rgb(b, 0.72);
+      g.fillRect(0, 0, c.width, c.height);
+      for (let i = 0; i < w * 14; i++) {
+        g.fillStyle = rgb(b, R() < 0.12 ? 0.45 : 0.72 + R(0.36));
+        g.fillRect(R(c.width) - 30, R(64), 15 + R(70), 2 + R(5));
+      }
+    }
+  }
+  return (tiles[key] = { c, avg: rgb(top || K !== 'white' ? b : BASE_COLOURS.chip), w, h, top });
+}
+
+let webgl = null;
+function getWebgl() {
+  if (webgl && !webgl.gl.isContextLost()) return webgl;
+  if (webgl === 0) return 0;
+  const cv = document.createElement('canvas'),
+    gl = cv.getContext('webgl', { antialias: true, alpha: true });
+  if (!gl) return (webgl = 0);
+  const pr = gl.createProgram();
+  for (const [t, src] of [
+    [gl.VERTEX_SHADER, 'attribute vec4 p;attribute vec2 u;varying vec2 v;void main(){gl_Position=p;v=u;}'],
+    [
+      gl.FRAGMENT_SHADER,
+      'precision mediump float;varying vec2 v;uniform sampler2D s;uniform float k;void main(){gl_FragColor=vec4(texture2D(s,v).rgb*k,1.);}',
+    ],
+  ]) {
+    const h = gl.createShader(t);
+    gl.shaderSource(h, src);
+    gl.compileShader(h);
+    gl.attachShader(pr, h);
+  }
+  gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return (webgl = 0);
+  gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  [
+    ['p', 4, 0],
+    ['u', 2, 16],
+  ].forEach(([n, c, o]) => {
+    const l = gl.getAttribLocation(pr, n);
+    gl.enableVertexAttribArray(l);
+    gl.vertexAttribPointer(l, c, gl.FLOAT, false, 24, o);
+  });
+  return (webgl = {
+    cv,
+    gl,
+    k: gl.getUniformLocation(pr, 'k'),
+    tx: new Map(),
+    an: gl.getExtension('EXT_texture_filter_anisotropic'),
+  });
+}
+function useTexture(t) {
+  let x = webgl.tx.get(t);
+  const gl = webgl.gl;
+  if (x) {
+    gl.bindTexture(gl.TEXTURE_2D, x);
+    return;
+  }
+  x = gl.createTexture();
+  webgl.tx.set(t, x);
+  gl.bindTexture(gl.TEXTURE_2D, x);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, t.c);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  if (webgl.an) gl.texParameterf(gl.TEXTURE_2D, webgl.an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+}
+const YAW = 0.52,
+  PITCH = 0.66;
+// how high the big drawing floats above the floor, as a share of its longer side. Real pieces would
+// float about 500 mm high; a share looks the same for a sheet and for a small offcut
+const FLOAT = 0.3;
+// Several alike: the big drawing shows every sheet, up to this many and then "+40". The small ones only say "a stack"
+// with two lines under the piece, the same for any count, so nobody counts sheets there.
+const STACK = 10;
+// Real edges would be about a pixel high on a big sheet. Every edge gets a height from its thickness alone, so pieces can be compared.
+// With "Realistic" in App settings it is only kept from getting thinner than a fine line.
+const FINE_LINE = 1.5,
+  edgeHeight = (p) => (state.real ? FINE_LINE : FINE_LINE + p.t * 0.42),
+  gapIn = (n) => (n > 5 ? 5 : 7),
+  LINES = 2,
+  LINE_GAP = 6;
+// the drawing gets this much taller for a stack, so the piece itself stays as big as a single one
+const stackStyle = (p, big) => {
+  const n = Math.min(STACK, p.q || 1);
+  return n > 1 ? ` style="--stack:${Math.round(big ? (n - 1) * (edgeHeight(p) + gapIn(n)) : LINES * LINE_GAP)}px"` : '';
+};
+let yaw = YAW,
+  lean = 0; // the way the big drawing is turned, and how far it is tipped from its usual tilt
+const fraction = (v, a) => Math.max(0, Math.min(1, v / a)); // 0 to 1, for fading
+// The surfaces, in perspective. Each: name, corners top left, top right, bottom right, bottom left (x, y, distance), brightness,
+// size in percent of the longer side, and whether it is seen from behind. turn: the grain runs across the long side.
+function paintFaces(g, w, h, faces, m, t, turn) {
+  if (getWebgl()) {
+    const { cv: c, gl } = webgl,
+      pw = g.canvas.width,
+      ph2 = g.canvas.height;
+    if (c.width < pw) c.width = pw;
+    if (c.height < ph2) c.height = ph2;
+    gl.viewport(0, c.height - ph2, pw, ph2);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    for (const [f0, q, s, w0, h0, back] of faces) {
+      const top = f0 === 'top',
+        f = turn && !top ? (f0 === 'long' ? 'end' : 'long') : f0,
+        [tw, th] = turn && top ? [h0, w0] : [w0, h0],
+        tex = paintTexture(m, t, f, tw, th),
+        [su, sv] = [tw / tex.w, tex.top ? th / tex.h : 1], // the share of the picture this face shows
+        // the first board lies at the front, or at the left when the grain runs across
+        uv = (
+          turn && top
+            ? [
+                [0, 0],
+                [0, 1],
+                [1, 1],
+                [1, 0],
+              ]
+            : top
+              ? [
+                  [0, 1],
+                  [1, 1],
+                  [1, 0],
+                  [0, 0],
+                ]
+              : back
+                ? [
+                    [1, 0],
+                    [0, 0],
+                    [0, 1],
+                    [1, 1],
+                  ]
+                : [
+                    [0, 0],
+                    [1, 0],
+                    [1, 1],
+                    [0, 1],
+                  ]
+        ).map(([u, v]) => [u * su, v * sv]),
+        o = [];
+      for (const i of [0, 1, 3, 2]) {
+        const [x, y, z] = q[i];
+        o.push(((x * 2) / w - 1) * z, (1 - (y * 2) / h) * z, 0, z, ...uv[i]);
+      }
+      useTexture(tex);
+      gl.uniform1f(webgl.k, s);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.STREAM_DRAW);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    g.drawImage(c, 0, 0, pw, ph2, 0, 0, w, h);
+  } else
+    for (const [f, q, s, tw, th] of faces) {
+      path(q);
+      g.fillStyle = paintTexture(m, t, f, tw, th).avg;
+      g.fill();
+      g.fillStyle = `rgba(0,0,0,${1 - s})`;
+      g.fill();
+    }
+}
+const LETTERING = '650 100px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+// Writes on a surface letter by letter, each one leaning the way the wood leans at that spot.
+// spot(u, v): where a point lands on the screen; u along the line, v up from the middle of the letters, in a 100 px font
+function writeLetters(g, s, spot, colour, outline) {
+  g.save();
+  g.font = LETTERING;
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = colour;
+  g.strokeStyle = '#fff';
+  g.lineJoin = 'round';
+  g.lineWidth = outline || 0; // a good pixel showing on each side
+  const start = -g.measureText(s).width / 2;
+  const each = (put) =>
+    [...s].forEach((letter, i) => {
+      const w = g.measureText(letter).width,
+        u = start + g.measureText(s.slice(0, i)).width + w / 2,
+        o = spot(u, 0),
+        e = spot(u + 50, 0),
+        up = spot(u, 50);
+      g.save();
+      g.transform((e[0] - o[0]) / 50, (e[1] - o[1]) / 50, (o[0] - up[0]) / 50, (o[1] - up[1]) / 50, o[0], o[1]);
+      put(letter, -w / 2, 36);
+      g.restore();
+    });
+  if (outline) each((...a) => g.strokeText(...a)); // all outlines first, so none covers the letter before it
+  each((...a) => g.fillText(...a));
+  g.restore();
+}
+// a dark pen, or chalk where the wood itself is dark
+const penFor = (p) => {
+  const [r, g, b] = paintTexture(p.m, p.t, 'top', 100, 100)
+    .avg.match(/[\d.]+/g)
+    .map(Number);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 110 ? '#2b211b' : '#fff';
+};
+// On its page the big drawing floats behind the card at the top: while the page scrolls it slips under that card a little faster than
+// the page moves, and tips flatter, as if one looked past it. In full screen it stays as it is.
+const scrollTip = (cv) =>
+  cv.closest('#view') && !reducedMotion() ? 0.34 * Math.min(1, Math.max(0, $('view').scrollTop) / 320) : 0;
+const floatDrawing = () => {
+  const c = document.querySelector('#view canvas.box[data-big]');
+  if (!c || reducedMotion()) return;
+  const y = $('view').scrollTop; // below 0 while an iPhone bounces
+  c.style.translate = `0 ${-0.22 * Math.max(0, y)}px`;
+  c.style.scale = 1 + Math.max(0, -y) / 900;
+  if (c.getBoundingClientRect().bottom > 0) paintBox(c);
+};
+let floatFrame = 0;
+$('view').addEventListener(
+  'scroll',
+  () => {
+    cancelAnimationFrame(floatFrame);
+    floatFrame = requestAnimationFrame(floatDrawing);
+  },
+  { passive: true },
+);
+const PLAIN_SCALE = 2.5;
+function paintBox(cv) {
+  if (cv.dataset.corner) return paintCorner(cv);
+  const live = cv.dataset.live,
+    p = live
+      ? state.form && {
+          m: state.form.m,
+          g: state.form.g,
+          t: toNumber(state.form.t),
+          l: toNumber(state.form.l) || 10,
+          w: toNumber(state.form.w) || 500,
+        }
+      : pieceById(+cv.dataset.p) || (state.used?.id === +cv.dataset.p && state.used); // just used: it is not in the stock any more
+  if (!p || !cv.clientWidth) return;
+  const w = cv.clientWidth,
+    h = cv.clientHeight,
+    plain = cv.dataset.plain, // for a picture to share: sharp on any screen, without the size reference
+    d = plain ? PLAIN_SCALE : Math.min(devicePixelRatio || 1, 2.5),
+    mini = cv.dataset.mini,
+    big = cv.dataset.big,
+    reach = cv.closest('#full') ? 0.32 : 0.26;
+  let ph = big ? yaw : YAW,
+    tip = big ? PITCH + reach * Math.tanh((lean - scrollTip(cv)) / reach) : PITCH; // tipping gets heavier towards its limit
+  cv.width = w * d;
+  cv.height = h * d;
+  const g = cv.getContext('2d');
+  g.scale(d, d);
+  const L = live ? p.l : longSide(p),
+    W = live ? p.w : shortSide(p),
+    held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [],
+    thing = mini && !plain && referenceSpot(L, W, held), // see reference.js
+    D = Math.max(L, W, thing ? thing.halfL * 2 : 0) * 3.2,
+    pad = mini ? [3, 3, 3, 3] : [34, 8, 66, cv.dataset.big || live ? 40 : 24]; // left, top, right, bottom: room for the sizes
+  const turn = showsGrain(p.m) && !!p.g === L >= W; // grain runs across L
+  let cy, sy, cp, sp;
+  const pose = (a, b) => {
+    cy = Math.cos(a);
+    sy = Math.sin(a);
+    cp = Math.cos(b);
+    sp = Math.sin(b);
+  };
+  pose(ph, tip);
+  const raw = (X, Y, Z) => {
+    const x = X * cy + Z * sy,
+      z = Z * cy - X * sy,
+      q = D - (Y * sp + z * cp);
+    return [(x * D) / q, (-(Y * cp - z * sp) * D) / q, q];
+  };
+  const fit1 = (T, a = [1e9, 1e9, -1e9, -1e9]) => {
+    const include = (X, Y, Z) => {
+      const [x, y] = raw(X, Y, Z);
+      a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
+    };
+    for (const X of [-L / 2, L / 2])
+      for (const Z of [-W / 2, W / 2]) for (const Y of big ? [-FLOAT * Math.max(L, W), 0, T] : [0, T]) include(X, Y, Z);
+    if (thing)
+      for (const u of [-thing.halfL, thing.halfL])
+        for (const v of [-thing.halfW, thing.halfW]) {
+          const base = thing.beside ? 0 : T;
+          include(thing.x - L / 2 + u, v < 0 ? base : base + reference().high, W / 2 - thing.y - v);
+        }
+    return a;
+  };
+  // The big drawing can be turned, so it gets one size and one centre that suit every angle. Fitting each angle anew made it grow and jump.
+  const fit = (T) => {
+    if (!big) return fit1(T);
+    let a;
+    for (const b of [PITCH - reach, PITCH + reach])
+      for (let i = 0; i < 24; i++) {
+        pose((i * Math.PI) / 12, b);
+        a = fit1(T, a);
+      }
+    pose(ph, PITCH);
+    return a;
+  };
+  const sheets = big ? Math.min(STACK, p.q || 1) : 1,
+    gap = gapIn(sheets),
+    lines = !big && !live && p.q > 1 ? LINES : 0,
+    lineGap = LINE_GAP * (mini ? 0.7 : 1);
+  let below = 0; // pixels taken by the sheets under the top one
+  const size = (a) => Math.min((w - pad[0] - pad[2]) / (a[2] - a[0]), (h - below - pad[1] - pad[3]) / (a[3] - a[1]));
+  const edge = state.real ? FINE_LINE : mini ? 1 + p.t * 0.18 : edgeHeight(p) * (live ? 0.8 : 1);
+  const key = [L, W, p.t, w, h, state.real, sheets, lines].join();
+  let T = 0,
+    k,
+    a;
+  if (big && cv.fits?.key === key) ({ T, k, a, below } = cv.fits);
+  else {
+    k = size(fit(0));
+    for (let i = 0; i < 4; i++) {
+      T = Math.max(p.t, edge / k / cp);
+      below = (sheets - 1) * (T * k * cp + gap) + lines * lineGap;
+      k = size(fit(T));
+    }
+    a = fit(T);
+    cv.fits = { key, T, k, a, below };
+  }
+  pose(ph, tip);
+  const ox = pad[0] + (w - pad[0] - pad[2] - (a[2] - a[0]) * k) / 2 - a[0] * k,
+    oy = pad[1] + (h - below - pad[1] - pad[3] - (a[3] - a[1]) * k) / 2 - a[1] * k;
+  const at = (x, Y, y) => {
+    const r = raw(x - L / 2, Y, W / 2 - y);
+    return [r[0] * k + ox, r[1] * k + oy, r[2] / D];
+  }; // x, y as on the cutting plan
+  const path = (q) => {
+    g.beginPath();
+    q.forEach((v, i) => (i ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1])));
+    g.closePath();
+  };
+  const seen = (q) =>
+    q.reduce((s, v, i) => {
+      const n = q[(i + 1) % q.length];
+      return s + v[0] * n[1] - n[0] * v[1];
+    }, 0) > 0;
+  // each side: corners top left, top right, bottom right, bottom left as seen from outside
+  const side = (x1, y1, x2, y2, Y = 0) => [at(x1, Y + T, y1), at(x2, Y + T, y2), at(x2, Y, y2), at(x1, Y, y1)];
+  const U = Math.max(L, W),
+    Tu = (T / U) * 100,
+    drop = T + gap / k / Math.cos(PITCH), // from one sheet of a stack to the next
+    bottom = lines ? (-lines * lineGap) / k / Math.cos(PITCH) : -(sheets - 1) * drop,
+    facesAt = (Y) =>
+      [
+        // the last value: seen from behind, so the picture runs the other way
+        [
+          'top',
+          [at(0, Y + T, W), at(L, Y + T, W), at(L, Y + T, 0), at(0, Y + T, 0)],
+          Y ? 0.5 : 1, // in the shade of the sheet above
+          (L / U) * 100,
+          (W / U) * 100,
+        ],
+        ['long', side(0, 0, L, 0, Y), 0.88, (L / U) * 100, Tu],
+        ['end', side(0, W, 0, 0, Y), 0.76, (W / U) * 100, Tu, !turn],
+        ['long', side(L, W, 0, W, Y), 0.88, (L / U) * 100, Tu, turn],
+        ['end', side(L, 0, L, W, Y), 0.76, (W / U) * 100, Tu],
+      ].filter((f) => seen(f[1]));
+  const look = getComputedStyle(cv);
+  g.save();
+  if (big) {
+    // The big drawing floats above a floor and its shadow lies down there, so it follows every turn and tip.
+    // On a dark background a shadow only shows where there is a little light around it.
+    const u = U * k,
+      floor = bottom - FLOAT * U,
+      [mx, my] = at(L / 2, floor, W / 2),
+      rx = Math.min(w / 2, u * 1.1),
+      ry = Math.min(h - my, rx * 0.6),
+      glow = +look.getPropertyValue('--glow');
+    if (glow) {
+      g.save();
+      g.translate(mx, my);
+      g.scale(1, ry / rx);
+      const light = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      for (let i = 0; i <= 8; i++)
+        light.addColorStop(i / 8, `rgba(255,226,214,${(glow * (1 + Math.cos((Math.PI * i) / 8))) / 2})`);
+      g.fillStyle = light;
+      g.fillRect(-rx, -rx, rx * 2, rx * 2);
+      g.restore();
+    }
+    // only the blurred shadow is wanted, so what casts it is drawn far outside
+    const FAR = 4000;
+    g.shadowColor = look.getPropertyValue('--cast');
+    g.shadowBlur = (0.025 * U + 0.3 * Math.min(L, W)) * k * d; // sharper for thin strips, or nothing is left of it
+    g.shadowOffsetX = (FAR + 0.03 * u) * d;
+    g.shadowOffsetY = 0;
+    g.fillStyle = '#000';
+    path([at(0, floor, W), at(L, floor, W), at(L, floor, 0), at(0, floor, 0)].map(([x, y]) => [x - FAR, y]));
+    g.fill();
+    g.shadowColor = 'transparent';
+  } else {
+    g.shadowColor = look.getPropertyValue('--shade');
+    g.shadowBlur = (mini ? 5 : 14) * d;
+    g.shadowOffsetY = (mini ? 2 : 7) * d;
+  }
+  g.fillStyle = '#8a7a6a';
+  path([at(0, bottom, W), at(L, bottom, W), at(L, bottom, 0), at(0, bottom, 0)]);
+  g.fill();
+  g.restore();
+  // from the lowest sheet up, so each one covers what it hides
+  const faces = [];
+  for (let n = sheets - 1; n >= 0; n--) faces.push(...facesAt(-n * drop));
+  paintFaces(g, w, h, faces, p.m, p.t, turn);
+  g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(42,6,6,.55)';
+  g.lineWidth = mini ? 0.8 : 1.2;
+  for (const f of faces) {
+    if (f[0] === 'top' && f[2] < 1) continue; // half hidden, and its front edges belong to the sides
+    path(f[1]);
+    g.stroke();
+  }
+  g.strokeStyle = look.getPropertyValue('--soft');
+  g.lineWidth = mini ? 1.5 : 2;
+  for (let n = 1; n <= lines; n++) {
+    const Y = (bottom * n) / lines;
+    g.beginPath();
+    for (const e of [at(0, Y, W), at(0, Y, 0), at(L, Y, 0)]) g.lineTo(e[0], e[1]);
+    g.stroke();
+  }
+  // the pieces to cut, in red, also down the edges they touch
+  const css = getComputedStyle(cv),
+    red = css.getPropertyValue('--cut'),
+    ink = css.getPropertyValue('--ink'),
+    bg = css.getPropertyValue('--card');
+  const n = cv.dataset.need ? cv.dataset.need.split(',').map(Number) : [0, 0],
+    mixed = cv.dataset.cuts && JSON.parse(cv.dataset.cuts), // different parts of a project, see projects.js
+    P = mixed || (cv.dataset.at ? JSON.parse(cv.dataset.at) : cutPlaces(cutLayout(p, n), +cv.dataset.n || 0));
+  // what is reserved: greyed out and hatched, with a dashed edge, as it is only an example of where
+  if (big) cv.areas = [];
+  for (const [x, y, l, b, , key] of held) {
+    const top = [at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)];
+    for (const q of [top, ...(y === 0 ? [side(x, 0, x + l, 0)] : []), ...(x === 0 ? [side(0, y + b, 0, y)] : [])]) {
+      if (!seen(q)) continue;
+      path(q);
+      g.fillStyle = 'rgba(66,62,62,.66)';
+      g.fill();
+    }
+    if (big) cv.areas.unshift({ q: top, key });
+    g.save();
+    path(top);
+    g.clip();
+    g.strokeStyle = 'rgba(255,255,255,.3)';
+    g.lineWidth = mini ? 1 : 1.5;
+    g.beginPath();
+    for (let d = 0, step = Math.max(L, W) / (mini ? 11 : 26); d < l + b; d += step) {
+      g.moveTo(...at(x + d, T, y).slice(0, 2));
+      g.lineTo(...at(x + d - b, T, y + b).slice(0, 2));
+    }
+    g.stroke();
+    g.restore();
+    path(top);
+    g.strokeStyle = '#fff';
+    g.lineWidth = mini ? 1 : 1.5;
+    g.setLineDash(mini ? [3, 2] : [6, 4]);
+    g.stroke();
+    g.setLineDash([]);
+  }
+  for (const [x, y, l, b] of P)
+    for (const [q, o] of [
+      [[at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)], 0.24],
+      ...(y === 0 ? [[side(x, 0, x + l, 0), 0.42]] : []),
+      ...(x === 0 ? [[side(0, y + b, 0, y), 0.42]] : []),
+    ]) {
+      if (!seen(q)) continue;
+      path(q);
+      g.globalAlpha = o;
+      g.fillStyle = red;
+      g.fill();
+      g.globalAlpha = 1;
+      g.strokeStyle = red;
+      g.lineWidth = 2;
+      g.stroke();
+    }
+  if (thing)
+    paintReference(
+      g,
+      thing,
+      (x, y, up) => at(x, thing.beside ? up : T + up, y),
+      !thing.beside && [at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)],
+    );
+  if (mini) return;
+  const F = 16,
+    font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`,
+    text = (s, x, y, r = 0, c = ink) => {
+      g.save();
+      g.translate(x, y);
+      g.rotate(r);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 4;
+      g.strokeStyle = cv.closest('.card') ? bg : css.getPropertyValue('--bg');
+      g.strokeText(s, 0, 0);
+      g.fillStyle = c;
+      g.fillText(s, 0, 0);
+      g.restore();
+    };
+  // a size line outside an edge, with the text along it
+  const measure = (q, s, full) => {
+    let [a, b] = [q[3], q[2]],
+      dx = b[0] - a[0],
+      dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    if (len < 34) return;
+    if (big) {
+      const area =
+        Math.abs(
+          q.reduce((n, v, i) => {
+            const m = q[(i + 1) % 4];
+            return n + v[0] * m[1] - m[0] * v[1];
+          }, 0),
+        ) / 2;
+      g.globalAlpha = fraction(area / (full * k * T * k * cp) - 0.06, 0.22) * fraction(len - 34, 16);
+    }
+    const nx = -dy / len,
+      ny = dx / len,
+      o = 11;
+    const A = [a[0] + nx * o, a[1] + ny * o],
+      B = [b[0] + nx * o, b[1] + ny * o];
+    g.strokeStyle = ink;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(...A);
+    g.lineTo(...B);
+    for (const e of [A, B]) {
+      g.moveTo(e[0] - nx * 4, e[1] - ny * 4);
+      g.lineTo(e[0] + nx * 4, e[1] + ny * 4);
+    }
+    g.stroke();
+    let r = Math.atan2(dy, dx);
+    if (r > 1.6) r -= Math.PI;
+    if (r < -1.6) r += Math.PI;
+    text(s, (A[0] + B[0]) / 2 + nx * 14, (A[1] + B[1]) / 2 + ny * 14, r);
+    g.globalAlpha = 1;
+  };
+  g.font = font(F);
+  for (const f of facesAt(bottom))
+    if (f[0] !== 'top' && !(live && f[0] === 'end' && !toNumber(state.form.w)))
+      measure(f[1], (f[0] === 'long' ? L : W) + ' mm', f[0] === 'long' ? L : W);
+  // thickness, at the corner furthest right
+  const c = [
+      [0, 0],
+      [L, 0],
+      [L, W],
+      [0, W],
+    ]
+      .map(([x, y]) => [at(x, T, y), at(x, 0, y)])
+      .sort((a, b) => b[0][0] - a[0][0])[0],
+    x = c[0][0] + 7;
+  if (big) {
+    let n = 0,
+      u = 0,
+      v = 0;
+    for (const [X, Y] of [
+      [0, 0],
+      [L, 0],
+      [L, W],
+      [0, W],
+    ]) {
+      const e = at(X, T, Y),
+        q = Math.exp((e[0] - c[0][0]) / 5);
+      n += q;
+      u += q * e[1];
+      v += q * at(X, 0, Y)[1];
+    }
+    c[0][1] = u / n;
+    c[1][1] = v / n;
+  } // glides from corner to corner
+  g.strokeStyle = ink;
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(x, c[0][1]);
+  g.lineTo(x, c[1][1]);
+  g.moveTo(x - 4, c[0][1]);
+  g.lineTo(x + 4, c[0][1]);
+  g.moveTo(x - 4, c[1][1]);
+  g.lineTo(x + 4, c[1][1]);
+  g.stroke();
+  g.font = font(F);
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillStyle = ink;
+  const tt = String(p.t),
+    ty = (c[0][1] + c[1][1]) / 2;
+  g.fillText(tt, x + 8, ty);
+  const tw = g.measureText(tt).width;
+  g.font = font(12);
+  g.fillText('mm', x + 10 + tw, ty + 1);
+  // more than are drawn
+  if (big && p.q > sheets) {
+    const more = '+' + (p.q - sheets),
+      my = ty + below;
+    g.font = font(F, 700);
+    const mw = g.measureText(more).width + 18;
+    g.fillStyle = look.getPropertyValue('--accent');
+    g.beginPath();
+    g.roundRect(x + 1, my - 14, mw, 28, 14);
+    g.fill();
+    g.fillStyle = look.getPropertyValue('--on-accent');
+    g.fillText(more, x + 10, my + 1);
+  }
+  // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
+  // where it would be too small to read, none: then the card says it next to the count.
+  let sizeAt;
+  if (mixed)
+    for (const [x, y, l, b, label] of P) {
+      const s = `${Math.max(l, b)} × ${Math.min(l, b)}`;
+      g.font = font(100, 650);
+      const high = Math.min(21 / k, (Math.max(l, b) * 0.84) / (g.measureText(s).width / 100), Math.min(l, b) * 0.62);
+      // with a label above it, or only the label where both don't fit: the list below has the size too
+      if (high * k < 11 || (label && Math.min(l, b) * k < 58)) continue;
+      const down = label ? 13 / k : 0;
+      writeOnTop(s, l >= b ? [x + l / 2, y + b / 2 + down] : [x + l / 2 - down, y + b / 2], l >= b ? [1, 0] : [0, 1], high, red, 240 / (high * k)); // prettier-ignore
+    }
+  else if (P[0]) {
+    const s = `${n[0]} × ${n[1]}`,
+      long = Math.max(...n),
+      short = Math.min(...n);
+    g.font = font(100, 650);
+    const wide = g.measureText(s).width / 100, // in font sizes
+      high = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
+      fits = high * k >= 13;
+    if (fits)
+      for (const [x, y, l, b] of P)
+        writeOnTop(
+          s,
+          [x + l / 2, y + b / 2],
+          l >= b ? [1, 0] : [0, 1],
+          high,
+          red,
+          ((big ? 3 : 2.4) * 100) / (high * k),
+        );
+    sizeAt = fits && [wide * high, high];
+    const beside = cv.closest('.card')?.querySelector('.cutsize');
+    if (beside) beside.hidden = fits;
+  }
+  // The number, where it belongs on the wood: with the long side upright like a book, in the top right corner. Like
+  // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
+  if (!live && p.no) {
+    g.font = font(100, 650);
+    const wide = g.measureText(p.no).width / 100,
+      high = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),
+      m = Math.min(high * 0.55, W * 0.12),
+      box = [L - m - high * 0.75, m, L - m, m + wide * high], // x and y from, x and y to
+      hits = ([x1, y1, x2, y2]) =>
+        x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2,
+      crossed = P.some(([x, y, l, b]) => {
+        const whole = x <= box[0] && y <= box[1] && x + l >= box[2] && y + b >= box[3];
+        if (!whole || mixed) return hits([x, y, x + l, y + b]);
+        const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
+        return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
+      });
+    if (high * k >= 10 && !crossed)
+      writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], high, penFor(p));
+  }
+  // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
+  const tags = [];
+  for (const [x, y, l, b, label] of held)
+    if (label && !P.some((c) => overlap(c, [x, y, l, b]))) tag(label, [x, y, l, b], 0, '#fff', '#2a0606');
+  if (mixed)
+    for (const [x, y, l, b, label] of P)
+      if (label) tag(label, [x, y, l, b], Math.min(l, b) * k < 58 ? 0 : -15 / k, red, '#fff');
+  function tag(label, [x, y, l, b], up, colour, on) {
+    const mid = l >= b ? [x + l / 2, y + b / 2 + up] : [x + l / 2 - up, y + b / 2],
+      [mx, my] = at(mid[0], T, mid[1]),
+      far = (u, v) => {
+        const [c, d] = at(u, T, v);
+        return Math.hypot(c - mx, d - my) * 2;
+      },
+      long = Math.max(far(x, mid[1]), far(mid[0], y)),
+      thin = Math.min(far(x, mid[1]), far(mid[0], y));
+    if (thin < 9) return;
+    // where the cuts are narrow, the tags get smaller, step aside along the cut, and at last show only the number: a tap says it all
+    for (const [text, size, any] of [
+      [label, big ? 16 : 14],
+      [label, 12],
+      [label, 10],
+      [label.replace(/\D/g, '') || label, 11],
+      [label.replace(/\D/g, '') || label, 9, 1],
+    ]) {
+      g.font = font(size, 700);
+      const wide = g.measureText(text).width + size * 0.8,
+        high = size * 1.4;
+      if (!any && (wide > long * 1.3 || high > thin * 1.5)) continue;
+      for (const aside of any ? [0] : [0, 0.26, -0.26]) {
+        const [cx, cy] = l >= b ? at(mid[0] + aside * l, T, mid[1]) : at(mid[0], T, mid[1] + aside * b);
+        if (!any && tags.some(([a, c, w, h]) => Math.abs(a - cx) < (w + wide) / 2 && Math.abs(c - cy) < (h + high) / 2)) continue; // prettier-ignore
+        tags.push([cx, cy, wide, high]);
+        g.fillStyle = colour;
+        g.beginPath();
+        g.roundRect(cx - wide / 2, cy - high / 2, wide, high, size * 0.36);
+        g.fill();
+        g.fillStyle = on;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(text, cx, cy + size * 0.05);
+        g.textAlign = 'left';
+        return;
+      }
+    }
+  }
+  // cut sizes are red like the cuts, with a thin white outline as on a map, so they read on any wood
+  function writeOnTop(s, [mx, my], [rx, ry], high, colour, outline) {
+    // rx, ry: reading direction on the sheet; without an outline it is handwriting, which stays as it is
+    const from = at(mx - rx, T, my - ry),
+      to = at(mx + rx, T, my + ry),
+      slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
+    if (outline && slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
+    const f = high / 100;
+    g.save();
+    if (big && outline) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
+    writeLetters(g, s, (u, v) => at(mx + (rx * u - ry * v) * f, T, my + (ry * u + rx * v) * f), colour, outline);
+    g.restore();
+  }
+}
+let lastTurnAt = 0;
+// drawings are painted when they come into view
+const paintWhenSeen = new IntersectionObserver(
+  (es) =>
+    es.forEach((e) => {
+      if (e.isIntersecting) {
+        paintWhenSeen.unobserve(e.target);
+        paintBox(e.target);
+      }
+    }),
+  { rootMargin: '200px' },
+);
+// Runs once from 1 to 0, slowing down into place; with reduced motion it is there at once.
+function easeIn(cv, ms, put) {
+  if (reducedMotion()) return put(0);
+  let t0;
+  const step = (t) => {
+    if (!cv.isConnected || cv.held) return;
+    t0 ??= t;
+    const q = Math.min(1, (t - t0) / ms);
+    put((1 - q) ** 3);
+    if (q < 1) requestAnimationFrame(step);
+  };
+  put(1);
+  requestAnimationFrame(step);
+}
+function paintDrawings(fresh) {
+  paintWhenSeen.disconnect();
+  document.querySelectorAll('canvas.box:not([data-big], [data-corner])').forEach((c) => paintWhenSeen.observe(c));
+  const corner = document.querySelector('canvas.box[data-corner]'),
+    b = document.querySelector('canvas.box[data-big]');
+  if (corner) {
+    if (fresh) easeIn(corner, 1600, (e) => paintCorner(corner, e));
+    else paintCorner(corner);
+  }
+  if (!b) return;
+  floatDrawing();
+  if (!fresh) return paintBox(b);
+  // one turn in one direction; it stays on one side, so no measurement jumps
+  easeIn(b, 1500, (e) => {
+    yaw = YAW + 0.85 * e;
+    lean = 0.14 * e;
+    paintBox(b);
+  });
+}
+document.addEventListener('pointerdown', (e) => {
+  const c = e.target;
+  if (!c.matches?.('canvas.box[data-big]')) return;
+  const me = (c.held = (c.held || 0) + 1);
+  let x = e.clientX,
+    y = e.clientY,
+    at = e.timeStamp,
+    far = 0,
+    vx = 0,
+    vy = 0;
+  const mv = (m) => {
+    if (m.pointerId !== e.pointerId) return;
+    const dx = (m.clientX - x) * 0.009,
+      dy = (m.clientY - y) * 0.005,
+      dt = Math.max(1, m.timeStamp - at);
+    far += Math.abs(m.clientX - x) + Math.abs(m.clientY - y);
+    x = m.clientX;
+    y = m.clientY;
+    at = m.timeStamp;
+    yaw += dx;
+    lean = Math.max(-0.6, Math.min(0.6, lean + dy));
+    vx = vx * 0.6 + (dx / dt) * 0.4;
+    vy = vy * 0.6 + (dy / dt) * 0.4;
+    paintBox(c);
+  };
+  const up = (m) => {
+    if (m.pointerId !== e.pointerId) return;
+    if (far > 6) lastTurnAt = Date.now();
+    removeEventListener('pointermove', mv);
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
+    // let go while moving: it rolls on a little and slows down
+    if (m.type === 'pointercancel' || m.timeStamp - at > 60 || reducedMotion()) return;
+    let t0 = performance.now();
+    const roll = (t) => {
+      const dt = Math.min(40, Math.max(0, t - t0));
+      t0 = t;
+      if (!c.isConnected || c.held !== me || Math.abs(vx) + Math.abs(vy) < 2e-5) return;
+      yaw += vx * dt;
+      lean = Math.max(-0.6, Math.min(0.6, lean + vy * dt));
+      const f = Math.exp(-dt / 150);
+      vx *= f;
+      vy *= f;
+      paintBox(c);
+      requestAnimationFrame(roll);
+    };
+    requestAnimationFrame(roll);
+  };
+  addEventListener('pointermove', mv);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+});
+addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
+// What to grey out, and where the cuts go beside it. Of several alike it is the sheet that the cuts would come from,
+// or else the first that is reserved in part; a whole one only when nothing else is left.
+const drawnAreas = (p, n, count) => {
+  const place = count && n?.[1] ? placeWanted(p, n, count, workProject()) : null,
+    all = place ? [] : sheetsOf(p),
+    sheet = place?.sheet || all.find((k) => k.on.length && !isWhole(k)) || (all.every(isWhole) && all[0]) || { on: [] },
+    whole = sheet.on.find((o) => o.s.whole),
+    held = [
+      ...(whole
+        ? [[0, 0, longSide(p), shortSide(p), whole.pr.let || '', `${whole.pr.id}-w${whole.pr.plan.indexOf(whole.s)}`]]
+        : []),
+      ...takenOn(sheet),
+    ];
+  if (whole) held.whole = 1; // nothing to explain
+  return { held, at: held.length && place ? place.cuts : null, tight: place?.tight };
+};
+const areaData = ({ held, at }) =>
+  (held?.length ? ` data-held="${esc(JSON.stringify(held))}"` : '') +
+  (at ? ` data-at="${esc(JSON.stringify(at))}"` : '');
+const drawingHtml = (p, n, count, big) =>
+  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}"${areaData(drawnAreas(p, n, count))} data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
+const cutsDrawing = (p, cuts, held) =>
+  `<canvas class="box" data-p="${p.id}"${areaData({ held })} data-cuts="${esc(JSON.stringify(cuts))}"${stackStyle(p)} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
+// while a size is being set, the piece changes with it
+const paintLive = () => {
+  const c = document.querySelector('canvas.box[data-live]');
+  if (c && !c.closest('.hid')) paintBox(c);
+  if ($('grainside')) $('grainside').innerHTML = grainHtml(state.form);
+};
+const miniDrawing = (p) =>
+  `<canvas class="box mini" data-mini="1" data-p="${p.id}"${areaData(drawnAreas(p))} aria-hidden="true"></canvas>`;
+// Paints the surfaces of everything in stock ahead of time, one per pause, so no list has to wait for them
+function paintAhead() {
+  const p = state.stock.find((p) => !paintAhead.done.has(p.m));
+  if (!p) return;
+  paintAhead.done.add(p.m);
+  paintTexture(p.m, p.t, 'top', 100, 100);
+  setTimeout(paintAhead, 120);
+}
+paintAhead.done = new Set();
+
+// A link that carries a piece in itself, written by the app (share.js) and read by the page it opens (../piece/piece.js).
+// m material, t thickness, l and w sizes in mm, q how many, no = its number, g 1 = grain across, re 1 = reclaimed, d the day.
+// Links stay in chats for years: a letter may be added here, but none may change its meaning.
+const pieceLink = (p, q) => {
+  const said = {
+    m: p.m,
+    t: p.t,
+    l: longSide(p),
+    w: shortSide(p),
+    q,
+    no: p.no,
+    g: p.g ? 1 : '',
+    re: p.re ? 1 : '',
+    d: dayOf(),
+  };
+  return `${new URL(PIECE_PAGE, location.href)}#${new URLSearchParams(Object.entries(said).filter(([, v]) => v))}`;
+};
+// null for anything that isn't a piece
+const readPieceLink = (hash) => {
+  const said = new URLSearchParams(hash.replace(/^#/, '')),
+    size = (k, most) => {
+      const n = toNumber(said.get(k));
+      return n <= most ? n : 0;
+    },
+    p = {
+      id: 1,
+      m: (said.get('m') || '').trim().slice(0, 60),
+      t: size('t', 500),
+      l: size('l', 20000),
+      w: size('w', 20000),
+      q: Math.floor(size('q', MOST)) || 1,
+      no: /^[A-Z]{1,3}\d{1,6}$/i.test(said.get('no')) ? said.get('no') : '',
+      day: /^\d{4}-\d\d-\d\d$/.test(said.get('d')) && Date.parse(said.get('d')) ? said.get('d') : '',
+    };
+  if (said.get('g') === '1') p.g = 1;
+  if (said.get('re') === '1') p.re = 1;
+  return p.m && p.t && p.l && p.w ? p : null;
+};
+
+// The page behind a shared link: one piece, with the drawing that can be turned and all its facts. Whoever gets the link needs neither
+// the app nor an account.
+//
+// Everything on it comes out of the link itself, see pieceLink() in ../js/share-link.js, from the part after #, which browsers never
+// send to a server. So nothing about the stock is stored or listed anywhere, and nobody finds a piece without having been sent its
+// link. In return the page shows the piece as it was when it was shared, has no photo, and can't be taken back, just like a picture.
+//
+// It must never touch what the app has saved: both live on the same address. Anybody can write such a link, so all of it is checked.
+
+const piece = readPieceLink(location.hash);
+// what the drawing asks for, see ../js/state.js
+const state = { stock: piece ? [piece] : [], real: 0 };
+
+function showPiece(p) {
+  if (!p) {
+    $('view').className = 'empty';
+    $('view').innerHTML =
+      '<div class="card"><header><h1>This link is incomplete</h1></header><dl><div><dd>Please ask for it again.</dd></div></dl></div>';
+    return;
+  }
+  const facts = [
+    ['Material', esc(p.m)],
+    ['Thickness', `${p.t} mm`],
+    [p.q > 1 ? 'Area of each' : 'Area', `${(area(p) / 1e6).toFixed(2)} m²`],
+    ['How many', piecesText(p.q)],
+    ...(showsGrain(p.m) ? [['Grain', grainSide(p).replace(/^a/, 'A')]] : []),
+    ...(p.re ? [['Origin', 'Reclaimed']] : []),
+  ];
+  document.title = `${p.m}, ${longSide(p)} × ${shortSide(p)} × ${p.t} mm`;
+  $('view').innerHTML =
+    `<canvas class="box" data-p="${p.id}" data-big="1"${stackStyle(p, 1)} role="img" aria-label="Drawing of the piece, which can be turned"></canvas><div class="card"><header>${p.no ? `<span class="no">${esc(p.no)}</span>` : ''}<h1>${longSide(p)} × ${shortSide(p)} <small>mm</small></h1></header><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>${p.day ? `<p class="asof">As of ${new Date(p.day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>` : ''}`;
+  paintDrawings(true);
+}
+showPiece(piece);
+addEventListener('hashchange', () => location.reload());
+})();
+</script>
+  </body>
+</html>

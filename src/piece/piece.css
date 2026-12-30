@@ -1,0 +1,113 @@
+/* The page behind a shared link. The colours come from the top of ../styles.css, which build.mjs puts in front of this */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html {
+  background: var(--bg);
+  color: var(--ink);
+  font: 18px/1.35 var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+#view {
+  display: grid;
+  align-content: center;
+  gap: 24px;
+  max-width: 600px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: auto;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+canvas.box {
+  display: block;
+  width: 100%;
+  height: calc(clamp(260px, 46vh, 420px) + var(--stack, 0px));
+  touch-action: pan-y; /* turns sideways, while a finger moving up or down scrolls the page */
+  cursor: grab;
+}
+canvas.box:active {
+  cursor: grabbing;
+}
+.card {
+  overflow: hidden;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 18px 20px;
+}
+h1 {
+  font-size: clamp(27px, 8vw, 38px);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+h1 small {
+  color: var(--soft);
+  font-size: 0.55em;
+  font-weight: 400;
+}
+.no {
+  padding: 3px 9px;
+  border: 1.5px solid var(--soft);
+  border-radius: 7px;
+  font-size: 20px;
+  font-weight: 600;
+}
+/* two to a row; one alone takes the whole row. The lines are the gaps between them */
+dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  border-top: 1px solid var(--rim);
+  background: var(--rim);
+}
+dl div {
+  min-width: 0;
+  padding: 12px 20px 14px;
+  background: var(--card);
+}
+dl div:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+dt {
+  color: var(--soft);
+  font-size: 15px;
+}
+dd {
+  font-size: 20px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.asof {
+  color: var(--soft);
+  font-size: 15px;
+  text-align: center;
+}
+/* a computer, or a phone on its side: the drawing at the left, all about it at the right */
+@media (min-width: 900px) {
+  #view:not(.empty) {
+    grid-template-columns: minmax(0, 1.35fr) minmax(340px, 1fr);
+    align-items: center;
+    gap: 16px 48px;
+    max-width: 1200px;
+    padding-inline: 40px;
+  }
+  canvas.box {
+    grid-row: 1/3;
+    height: min(calc(100vh - 48px), 680px);
+  }
+  .card {
+    align-self: end;
+  }
+  .asof {
+    align-self: start;
+  }
+}

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JaQCMzthHGkZIugkhfr2R0A6LELdrMtCthCKIVq9fQ8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yr4nTPY4JFy0htFCR25pIHJKHKpVt+z62rpgvgue9lI='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3713,6 +3713,9 @@ async function saveFile(f) {
   return true;
 }
 
+// where the page behind a shared link is, see share-link.js. Links already sent stop working when the app moves to another address
+const PIECE_PAGE = 'piece/';
+
 const boot = () => start();
 
 // The database for syncing, see sync.js. The key only says which project is meant and is no secret: what protects the data is
@@ -6369,6 +6372,7 @@ const ICONS = {
     turn: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
     cut: 'M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3z',
     cart: 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1.003 1.003 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z',
+    link: 'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
     share:
       'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z',
     mark: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z',
@@ -7982,6 +7986,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.57',
+    '30 Dec 2026, 14:35',
+    [
+      'New: “Share link” behind the three dots of a piece. It sends a line such as “Look at this piece of 9 mm birch ply” with a link to a page of its own: the drawing to turn with a finger or the mouse, number, all sizes, area, how many, grain, and whether it is reclaimed.',
+      'Whoever opens it needs no app and no account, and sees only this one piece as it was on that day, without location, note or photo.',
+      '“Share” is now called “Share picture”. A browser that can’t share copies the link.',
+    ],
+  ],
   [
     '0.56',
     '30 Dec 2026, 14:20',
@@ -13293,7 +13306,7 @@ ${supplyCounter(s)}
     s.low
       ? optionHtml(s, 'low', 'list', 'Not running low', 'Takes it off the shopping list')
       : optionHtml(s, 'low', 'list', 'Running low', 'Puts it on the shopping list')
-  }${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}</ul>`;
+  }${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share picture')}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -13340,7 +13353,7 @@ Object.assign(actions, {
   // the three dots on its page: what isn't on the page itself
   supplymore(d) {
     const s = supplyById(+d.v);
-    openSheet(`Options for ${nameHtml(s)}`, `<ul>${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
+    openSheet(`Options for ${nameHtml(s)}`, `<ul>${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share picture')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
     prepareShare('supply', s.id);
   },
   supplypics(d) {
@@ -14922,7 +14935,7 @@ Object.assign(actions, {
           ? it('quickreserve', 'mark', `Reserve${what ? ` ${what}` : ''}`, pr ? esc(pr.name) : '') +
             (pr ? it('quickreserve', 'list', 'Reserve for another project', '', 1) : '')
           : ''
-      }${it('quicktake', 'tick', 'I used it')}${it('quickedit', 'edit', 'Edit')}${it('sharepiece', 'share', 'Share')}</ul>`,
+      }${it('quicktake', 'tick', 'I used it')}${it('quickedit', 'edit', 'Edit')}${it('sharepiece', 'share', 'Share picture')}${it('sharelink', 'link', 'Share link')}</ul>`,
     );
     prepareShare('piece', p.id);
   },
@@ -14960,15 +14973,57 @@ Object.assign(actions, {
   },
 });
 
+/* ==== share-link.js ==== */
+// A link that carries a piece in itself, written by the app (share.js) and read by the page it opens (../piece/piece.js).
+// m material, t thickness, l and w sizes in mm, q how many, no = its number, g 1 = grain across, re 1 = reclaimed, d the day.
+// Links stay in chats for years: a letter may be added here, but none may change its meaning.
+const pieceLink = (p, q) => {
+  const said = {
+    m: p.m,
+    t: p.t,
+    l: longSide(p),
+    w: shortSide(p),
+    q,
+    no: p.no,
+    g: p.g ? 1 : '',
+    re: p.re ? 1 : '',
+    d: dayOf(),
+  };
+  return `${new URL(PIECE_PAGE, location.href)}#${new URLSearchParams(Object.entries(said).filter(([, v]) => v))}`;
+};
+// null for anything that isn't a piece
+const readPieceLink = (hash) => {
+  const said = new URLSearchParams(hash.replace(/^#/, '')),
+    size = (k, most) => {
+      const n = toNumber(said.get(k));
+      return n <= most ? n : 0;
+    },
+    p = {
+      id: 1,
+      m: (said.get('m') || '').trim().slice(0, 60),
+      t: size('t', 500),
+      l: size('l', 20000),
+      w: size('w', 20000),
+      q: Math.floor(size('q', MOST)) || 1,
+      no: /^[A-Z]{1,3}\d{1,6}$/i.test(said.get('no')) ? said.get('no') : '',
+      day: /^\d{4}-\d\d-\d\d$/.test(said.get('d')) && Date.parse(said.get('d')) ? said.get('d') : '',
+    };
+  if (said.get('g') === '1') p.g = 1;
+  if (said.get('re') === '1') p.re = 1;
+  return p.m && p.t && p.l && p.w ? p : null;
+};
+
 /* ==== share.js ==== */
-// “Share” behind the three dots: one item as a picture, handed to the phone's share menu. A computer downloads it.
+// “Share picture” and “Share link” behind the three dots, both handed to the phone's share menu. A computer downloads the picture.
+// The link opens a page with the drawing to turn and all sizes, see share-link.js and ../piece/. Hardware and paint have no such
+// drawing, and a link can't carry a photo, so there it is only the picture.
 //
 // The picture is built like the item's card in the list, in the same colours: number and size, the drawing, then the facts in cells.
 // Added to it is what whoever gets it can't see: which way the grain runs and the first photo. Left out is what only concerns the
 // workshop: location, note, projects and what is reserved. Of several alike it says how many are free. The banana is left out too, as
 // the size is written on it.
 //
-// No text goes along: iPhones are known to drop either the text or the picture when both are shared at once. He writes in the chat.
+// No text goes along with the picture: iPhones are known to drop either the text or the picture when both are shared at once. He writes in the chat.
 
 const SHARE_WIDTH = 1080; // px, what messengers show without shrinking it further
 const SHARE_EDGE = 40;
@@ -15155,7 +15210,28 @@ const shareItem = async (kind, id) => {
     showError('Making the picture did not work.');
   }
 };
+// what stands in front of the link; he can still change it in the chat
+const linkText = (p, n) => {
+  // "birch ply" inside a sentence, but MDF, and what he named himself stays as he wrote it
+  const m =
+    startMaterials().some((x) => x.n === p.m) && /^.[a-z]/.test(p.m) ? p.m[0].toLowerCase() + p.m.slice(1) : p.m;
+  return `Look at ${n > 1 ? `these ${n} pieces` : 'this piece'} of ${p.t} mm ${m}, ${sizeText(p)}`;
+};
+
 Object.assign(actions, {
+  // text and link as one, as some apps keep only one of two
+  async sharelink(d) {
+    const p = pieceById(+d.v),
+      n = freeCount(p) || p.q,
+      text = `${linkText(p, n)}\n${pieceLink(p, n)}`;
+    try {
+      if (navigator.share) return await navigator.share({ text });
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+    if (!(await copyText(text))) return showError('Copying did not work here.');
+    openSheet('Link copied', `<p class="about"><b>Link copied</b> ${esc(linkText(p, n))}</p>`);
+  },
   sharepiece: (d) => shareItem('piece', +d.v),
   sharesupply(d) {
     leaveOverlays();
@@ -16949,7 +17025,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-997da321') {
+    if (all.length && all.at(-1) !== 'sheet-stock-0c878127') {
       due = true;
       swap();
     }

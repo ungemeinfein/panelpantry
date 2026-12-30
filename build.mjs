@@ -1,8 +1,9 @@
-// Puts src/ together into the one page that is served: index.html, plus sw.js for offline use.
+// Puts src/ together into what is served: index.html with the whole app, sw.js for offline use, and piece/index.html, the small page
+// behind a shared link.
 //
-//   node build.mjs                                    writes index.html and sw.js next to this file
+//   node build.mjs                                    writes them next to this file
 //   node build.mjs --overlay <folder> --out <folder>  builds another edition: files in the overlay
-//                                                     (same paths as in src/) take the place of ours
+//                                                     (same paths as in src/) take the place of ours; without the small page
 //
 // No dependencies. The scripts share one scope and run in the order below.
 import { createHash } from 'node:crypto';
@@ -19,12 +20,40 @@ export const SCRIPTS = [
   // pieces of screen
   'icons', 'textures', 'reference', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
-  'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'sample-pictures', 'supply-form', 'supply-list', 'extras', 'tasks', 'wheel', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'card-menu', 'share', 'settings', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos',
+  'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'sample-pictures', 'supply-form', 'supply-list', 'extras', 'tasks', 'wheel', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'card-menu', 'share-link', 'share', 'settings', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos',
   // last, as start.js sets everything going
   'start', 'update',
 ];
 
+// The page behind a shared link takes the drawing from the app, so there is only one. None of these may start anything or read what is
+// saved: src/piece/piece.js, which comes last, has a state of its own.
+const PIECE_SCRIPTS = ['helpers', 'stock', 'cutting', 'textures', 'drawing', 'share-link'];
+
 const hash = (text, how, as) => createHash(how).update(text).digest(as);
+
+// only this very script may run, and nothing may be loaded but what is named
+const policy = (script, ...more) =>
+  `<meta http-equiv="Content-Security-Policy" content="${[
+    "default-src 'none'",
+    `script-src 'sha256-${hash(script, 'sha256', 'base64')}'`,
+    "style-src 'unsafe-inline'",
+    ...more,
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ')}" />`;
+const fill = (page, parts) => page.replace(/<!-- (csp|styles|extra|script) -->/g, (_, name) => parts[name]);
+
+function buildPiecePage() {
+  const read = (path) => readFileSync(join(root, 'src', path), 'utf8'),
+    code = [...PIECE_SCRIPTS.map((name) => read(`js/${name}.js`)), read('piece/piece.js')].join('\n'),
+    script = `(() => {\n'use strict';\n${code}})();\n`,
+    colours = read('styles.css').match(/^:root \{[^]*?^\}/m)[0];
+  return fill(read('piece/index.html'), {
+    csp: policy(script, "img-src 'self' data:"),
+    styles: `<style>\n${colours}\n${read('piece/piece.css')}</style>`,
+    script: `<script>${script}</script>`,
+  });
+}
 
 export function build({ overlay, out = root } = {}) {
   const read = (path, as = 'utf8') => {
@@ -47,14 +76,22 @@ export function build({ overlay, out = root } = {}) {
   const page = read('index.html');
   const worker = read('sw.js');
 
+  const piecePage = overlay ? '' : buildPiecePage();
+
   // the version covers everything that is saved for offline use, icons included
   const saved = readdirSync(root)
     .filter((f) => /\.(png|webmanifest)$/.test(f))
     .sort();
   const version = hash(
-    [page, styles, extra, script, worker, ...saved.map((f) => hash(readFileSync(join(root, f)), 'sha1', 'hex'))].join(
-      '\n',
-    ),
+    [
+      page,
+      styles,
+      extra,
+      script,
+      worker,
+      piecePage,
+      ...saved.map((f) => hash(readFileSync(join(root, f)), 'sha1', 'hex')),
+    ].join('\n'),
     'sha1',
     'hex',
   ).slice(0, 8);
@@ -62,28 +99,28 @@ export function build({ overlay, out = root } = {}) {
 
   // only this very script may run, and the page may talk to nothing but its own address and the servers named in platform.js
   const servers = new Set([...read('js/platform.js').matchAll(/'(https?:\/\/[\w.:-]+)/g)].map((x) => x[1]));
-  const csp = [
-    "default-src 'none'",
-    `script-src 'sha256-${hash(script, 'sha256', 'base64')}'`,
-    "style-src 'unsafe-inline'",
+  const csp = policy(
+    script,
     "img-src 'self' data: blob:",
     ["connect-src 'self'", ...servers].join(' '),
     "manifest-src 'self'",
     "worker-src 'self'",
-    "base-uri 'none'",
-    "form-action 'none'",
-  ].join('; ');
+  );
 
   const parts = {
-    csp: `<meta http-equiv="Content-Security-Policy" content="${csp}" />`,
+    csp,
     styles: `<style>\n${styles}</style>`,
     extra,
     script: `<script>${script}</script>`,
   };
-  const html = page.replace(/<!-- (csp|styles|extra|script) -->/g, (_, name) => parts[name]);
+  const html = fill(page, parts);
 
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'index.html'), html);
+  if (piecePage) {
+    mkdirSync(join(out, 'piece'), { recursive: true });
+    writeFileSync(join(out, 'piece/index.html'), piecePage);
+  }
   writeFileSync(join(out, 'sw.js'), worker.replaceAll('__VERSION__', version));
   return { version, size: html.length };
 }

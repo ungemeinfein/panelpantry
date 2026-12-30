@@ -24,6 +24,9 @@ async function saveFile(f) {
   return true;
 }
 
+// where the page behind a shared link is, see share-link.js. Links already sent stop working when the app moves to another address
+const PIECE_PAGE = 'piece/';
+
 const boot = () => start();
 
 // The database for syncing, see sync.js. The key only says which project is meant and is no secret: what protects the data is

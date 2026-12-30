@@ -5,6 +5,7 @@ const CACHE = 'sheet-stock-__VERSION__';
 const FILES = [
   './',
   'index.html',
+  'piece/',
   'manifest.webmanifest',
   'icon-192.png',
   'icon-512.png',

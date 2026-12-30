@@ -1,11 +1,13 @@
-// “Share” behind the three dots: one item as a picture, handed to the phone's share menu. A computer downloads it.
+// “Share picture” and “Share link” behind the three dots, both handed to the phone's share menu. A computer downloads the picture.
+// The link opens a page with the drawing to turn and all sizes, see share-link.js and ../piece/. Hardware and paint have no such
+// drawing, and a link can't carry a photo, so there it is only the picture.
 //
 // The picture is built like the item's card in the list, in the same colours: number and size, the drawing, then the facts in cells.
 // Added to it is what whoever gets it can't see: which way the grain runs and the first photo. Left out is what only concerns the
 // workshop: location, note, projects and what is reserved. Of several alike it says how many are free. The banana is left out too, as
 // the size is written on it.
 //
-// No text goes along: iPhones are known to drop either the text or the picture when both are shared at once. He writes in the chat.
+// No text goes along with the picture: iPhones are known to drop either the text or the picture when both are shared at once. He writes in the chat.
 
 const SHARE_WIDTH = 1080; // px, what messengers show without shrinking it further
 const SHARE_EDGE = 40;
@@ -192,7 +194,28 @@ const shareItem = async (kind, id) => {
     showError('Making the picture did not work.');
   }
 };
+// what stands in front of the link; he can still change it in the chat
+const linkText = (p, n) => {
+  // "birch ply" inside a sentence, but MDF, and what he named himself stays as he wrote it
+  const m =
+    startMaterials().some((x) => x.n === p.m) && /^.[a-z]/.test(p.m) ? p.m[0].toLowerCase() + p.m.slice(1) : p.m;
+  return `Look at ${n > 1 ? `these ${n} pieces` : 'this piece'} of ${p.t} mm ${m}, ${sizeText(p)}`;
+};
+
 Object.assign(actions, {
+  // text and link as one, as some apps keep only one of two
+  async sharelink(d) {
+    const p = pieceById(+d.v),
+      n = freeCount(p) || p.q,
+      text = `${linkText(p, n)}\n${pieceLink(p, n)}`;
+    try {
+      if (navigator.share) return await navigator.share({ text });
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+    if (!(await copyText(text))) return showError('Copying did not work here.');
+    openSheet('Link copied', `<p class="about"><b>Link copied</b> ${esc(linkText(p, n))}</p>`);
+  },
   sharepiece: (d) => shareItem('piece', +d.v),
   sharesupply(d) {
     leaveOverlays();

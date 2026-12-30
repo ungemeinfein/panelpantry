@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.57',
+    '30 Dec 2026, 14:35',
+    [
+      'New: “Share link” behind the three dots of a piece. It sends a line such as “Look at this piece of 9 mm birch ply” with a link to a page of its own: the drawing to turn with a finger or the mouse, number, all sizes, area, how many, grain, and whether it is reclaimed.',
+      'Whoever opens it needs no app and no account, and sees only this one piece as it was on that day, without location, note or photo.',
+      '“Share” is now called “Share picture”. A browser that can’t share copies the link.',
+    ],
+  ],
+  [
     '0.56',
     '30 Dec 2026, 14:20',
     [

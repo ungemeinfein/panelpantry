@@ -3186,3 +3186,56 @@ test('share: a piece and a bucket of paint go to the phone as one picture each',
     },
     { samples: true },
   ));
+
+test('share link: the page behind it shows the piece alone, whatever the link says', () =>
+  phone(async (page, context) => {
+    await page.addInitScript(() => (navigator.share = async (d) => void (window.shared = d)));
+    await page.reload();
+    await page.tap('#b-start-stock');
+    await page.locator('.more').first().tap();
+    await page.tap('#c-sharelink');
+    await page.waitForFunction(() => window.shared);
+    const { text, ...rest } = await page.evaluate(() => window.shared),
+      [line, link] = text.split('\n'),
+      { stock } = await stored(page),
+      no = new URLSearchParams(link.split('#')[1]).get('no'),
+      p = stock.find((x) => x.no === no);
+    assert.deepEqual(rest, {});
+    assert.match(line, /^Look at (this piece|these \d+ pieces) of [\d.]+ mm .+, \d+ × \d+ mm$/);
+    // nothing that only concerns the workshop
+    assert.deepEqual([...new URLSearchParams(link.split('#')[1]).keys()].filter((k) => !'m t l w q no g re d'.split(' ').includes(k)), []); // prettier-ignore
+
+    // somebody else's phone
+    const other = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }),
+      there = await other.newPage(),
+      errors = [];
+    there.setDefaultTimeout(5000);
+    there.on('pageerror', (e) => errors.push(e.message));
+    there.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await there.goto(link);
+    assert.equal(await there.locator('h1').innerText(), `${p.l} × ${p.w} mm`);
+    const said = await there.locator('dl').innerText();
+    for (const x of [p.m, `${p.t} mm`]) assert.ok(said.includes(x), x);
+    assert.equal(await there.evaluate(() => localStorage.length), 0);
+    // it is painted, and a finger turns it
+    const picture = () => there.evaluate(() => document.querySelector('canvas').toDataURL());
+    await there.waitForTimeout(1700);
+    const before = await picture();
+    await there.mouse.move(100, 200);
+    await there.mouse.down();
+    await there.mouse.move(220, 200, { steps: 4 });
+    await there.mouse.up();
+    assert.notEqual(await picture(), before);
+    // a link somebody made up
+    const open = async (hash) => {
+      await there.goto('about:blank');
+      await there.goto(`${url}piece/#${hash}`);
+      return there.locator('#view').innerText();
+    };
+    assert.match(await open('m=<img src=x onerror=alert(1)>&t=9&l=900&w=600&no=<b>&q=9999'), /<img src=x[^]*1 piece/);
+    assert.equal(await there.locator('#view img, .no').count(), 0);
+    for (const bad of ['', 'm=MDF', 'm=MDF&t=9&l=900&w=-1', 'm=MDF&t=9&l=1e9&w=5'])
+      assert.match(await open(bad), /This link is incomplete/);
+    assert.deepEqual(errors, []);
+    await other.close();
+  }));
