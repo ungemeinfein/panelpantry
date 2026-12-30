@@ -1063,7 +1063,7 @@ test('reserving a cut from Find: greyed out for others, and it moves to the offc
     await page.tap('#undoit');
     // cut for one project, and the other one's part waits for an offcut
     await page.tap('#use');
-    await page.locator('.pick', { hasText: 'Desk' }).tap();
+    await page.locator('.rows .boxed', { hasText: 'Desk' }).tap();
     await page.tap('#next');
     assert.match(await page.locator('#view').innerText(), /Still reserved: 800 × 300 mm for Bed/);
     await page.tap('#b-left-');
@@ -1379,7 +1379,7 @@ test('reserve a piece, use it for a project, and no question without projects', 
     await page.tap(await nth(page, '#project-1'));
     await page.tap('#b-fromstock-');
     await page.tap(`#hold-${single.id}`);
-    assert.equal(await page.getAttribute(`#hold-${single.id}`, 'aria-pressed'), 'true');
+    assert.equal(await page.getAttribute(`#hold-${single.id}`, 'aria-checked'), 'true');
     await page.locator(`#hold-${single.id}`).click();
     assert.deepEqual((await stored(page)).projects[0].plan, []);
     await page.locator(`#hold-${single.id}`).click();
@@ -1944,7 +1944,7 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     // only the box picks, a tap on the rest opens the piece, and back leads to the same ticks
     await page.locator('.tick').first().tap();
     assert.equal(await page.locator('.tick[aria-checked=true]').count(), 1);
-    await page.locator('.where').first().tap();
+    await page.locator('.rows .piece.line').first().tap();
     await page.waitForSelector('#view canvas[data-big]');
     await page.tap('#back');
     assert.equal(await page.locator('.tick[aria-checked=true]').count(), 1);
@@ -2003,7 +2003,7 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     await page.tap('#use');
     assert.match(await title(page), /Which did you cut/);
     assert.equal(await page.locator('#next').isDisabled(), true);
-    await page.locator('.pick', { hasText: 'Bar' }).tap();
+    await page.locator('.rows .boxed', { hasText: 'Bar' }).tap();
     await page.tap('#next');
     await page.tap('#b-suggested-0');
     await page.tap('#next');
@@ -2023,8 +2023,8 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     assert.deepEqual((await stored(page)).projects, start.projects);
     await page.locator('[data-a=pickall]').tap();
     await page.tap('#next');
-    const kept = await page.locator('.pick').count();
-    await page.locator('.pick').first().tap();
+    const kept = await page.locator('.rows .boxed').count();
+    await page.locator('.rows .boxed').first().tap();
     await page.tap('#next');
     if (kept > 1) {
       assert.match(await title(page), /Write these/);
@@ -2051,6 +2051,56 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     await letters.fill('bed');
     await page.tap('#next');
     assert.equal((await stored(page)).projects[1].let, 'BE');
+  }));
+
+test('a piece is the same item in every list: number and size first, a tap opens it, the dots everywhere but where a box asks', () =>
+  phone(async (page) => {
+    const { stock } = await stored(page),
+      id = async () => (await stored(page)).id,
+      // number and size are on one line, and nothing covers the size
+      heads = () =>
+        page.locator('.rows .piece:has(> .pic)').evaluateAll((all) =>
+          all.map((x) => {
+            const [plate, size, pic] = ['.plate', 'b', 'canvas'].map((q) => x.querySelector(q)?.getBoundingClientRect());
+            return Math.abs((plate.top + plate.bottom) / 2 - (size.top + size.bottom) / 2) < 5 && plate.right < size.left && pic.top > size.top + 9;
+          }),
+        ); // prettier-ignore
+    await page.tap('#b-start-stock');
+    assert.ok((await heads()).every(Boolean));
+    // back in the list, it is where it was left
+    const last = page.locator('.rows .piece').last();
+    await last.scrollIntoViewIfNeeded();
+    const top = await page.evaluate(() => document.querySelector('#view').scrollTop);
+    assert.ok(top > 100);
+    await last.tap();
+    await page.tap('#back');
+    assert.equal(await page.evaluate(() => document.querySelector('#view').scrollTop), top);
+    // similar pieces have the same menu, and it is about them
+    await page.locator('.rows .piece').first().tap();
+    const first = await id(),
+      alike = page.locator('.alike .piece').first(),
+      other = +(await alike.getAttribute('data-v'));
+    assert.ok((await heads()).every(Boolean));
+    await page.locator('.alike .more').first().tap();
+    await page.tap('#c-quickedit');
+    assert.equal(await title(page), 'Edit piece');
+    await page.tap('#next');
+    assert.equal(await id(), other);
+    await page.tap('#back');
+    assert.equal(await id(), first);
+    await page.tap('#back');
+    await page.tap('#back');
+    // the box reserves, the rest opens
+    await newProject(page, 'Bed', []);
+    await page.tap('#b-fromstock-');
+    assert.equal(await page.locator('.more').count(), 0);
+    assert.equal(await page.locator('.rows canvas').count(), stock.length);
+    const one = stock.find((p) => p.q === 1);
+    await page.tap(`#hold-${one.id}`);
+    await page.locator(`#p-${one.id}`).tap();
+    assert.equal(await id(), one.id);
+    await page.tap('#back');
+    assert.equal(await page.getAttribute(`#hold-${one.id}`, 'aria-checked'), 'true');
   }));
 
 test('the page of a piece: no main button from My stock, and the menu at the top edits and uses it', () =>

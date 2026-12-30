@@ -139,6 +139,8 @@ const actions = {
     render();
     if (['howmany', 'whichproject', 'whatused'].includes(was) && state.v === 'stock' && state.take?.top)
       $('view').scrollTop = state.take.top;
+    // back from the page of a piece: the list is where he left it
+    if (was === 'piece' && state.v === openedFrom?.v) $('view').scrollTop = openedFrom.top;
     if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
   },
   go(d) {
@@ -203,7 +205,10 @@ const actions = {
       (state.trail ??= []).push([state.id, state.cut]);
       state.hist.push('piece');
       shownScreen = 'next';
-    } else state.trail = [];
+    } else {
+      state.trail = [];
+      openedFrom = { v: state.v, top: $('view').scrollTop };
+    }
     state.id = +d.v;
     state.cut = +d.n || 0;
     go('piece');

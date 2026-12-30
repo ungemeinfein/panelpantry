@@ -45,12 +45,15 @@ const readTasks = (list) => {
 };
 
 let removingTasks = 0; // the list shows Remove instead of the ticks
-const taskRow = (x) => {
-  const text = `<span><b class="name">${esc(x.text)}</b>${x.last ? `<small>${lastDoneText(x.last)}</small>` : ''}</span>`;
-  return removingTasks
-    ? `<li><div class="piece plain">${text}${actionButton('droptask', x.id, 'Remove', 'quiet')}</div></li>`
-    : `<li><button class="piece plain task" id="task-${x.id}" data-a="ticktask" data-v="${x.id}" role="checkbox" aria-checked="${!!x.done}"><i class="tickbox">${x.done ? icon('tick') : ''}</i>${text}</button></li>`;
-};
+const taskRow = (x) =>
+  listItem({
+    name: 1,
+    title: esc(x.text),
+    facts: [x.last && lastDoneText(x.last)],
+    ...(removingTasks
+      ? { side: actionButton('droptask', x.id, 'Remove', 'quiet') }
+      : { id: `task-${x.id}`, tick: { a: 'ticktask', v: x.id, on: x.done } }),
+  });
 
 Object.assign(screens, {
   tasks() {

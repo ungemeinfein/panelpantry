@@ -1,4 +1,4 @@
-// My stock: pushing a row to the left shows Edit and Used behind it. In Find it is Reserve and Used, behind a result. It never does more than that by itself, however far it is pushed.
+// My stock and similar pieces: pushing a row to the left shows Edit and Used behind it. In Find it is Reserve and Used, behind a result. It never does more than that by itself, however far it is pushed.
 {
   const W = 176;
   let row = null,
@@ -14,7 +14,7 @@
     const { can, what } = reservable(pieceById(+v), +n),
       pr = workProject(),
       used = button('quicktake', 'tick', 'Used', v, n);
-    if (state.v === 'stock') return `<div class="acts">${button('quickedit', 'edit', 'Edit', v)}${used}</div>`;
+    if (state.v !== 'results') return `<div class="acts">${button('quickedit', 'edit', 'Edit', v)}${used}</div>`;
     // what is close but doesn't fit has a low row, without room for the project: there it is always asked
     if (row.closest('.rows')) return `<div class="acts">${can ? button('quickreserve', 'mark', 'Reserve', v, n, 1) : button('quickedit', 'edit', 'Edit', v)}${used}</div>`; // prettier-ignore
     return `<div class="acts tall">${can ? `<div class="for">${button('quickreserve', 'mark', `Reserve${what ? `<small>${what}</small>` : ''}${pr ? `<small>${esc(pr.name)}</small>` : ''}`, v, n)}${pr ? button('quickreserve', '', 'Change project', v, n, 1) : ''}</div>` : ''}${used}</div>`;
@@ -40,10 +40,10 @@
       quiet = Date.now();
     }
     row = null;
-    if (!state?.swipes || !['stock', 'results'].includes(state.v) || e.button) return;
+    if (!state?.swipes || !['stock', 'results', 'piece'].includes(state.v) || e.button) return;
     if (e.target.closest('.swipe')) return; // photos beside the drawing: there a swipe goes through them
     const b = e.target.closest('.rows .piece, .list .piece');
-    if (!b || e.clientX - $('phone').getBoundingClientRect().left < 24) return;
+    if (b?.dataset.a !== 'open' || e.clientX - $('phone').getBoundingClientRect().left < 24) return;
     row = b.parentNode;
     x0 = e.clientX;
     y0 = e.clientY;

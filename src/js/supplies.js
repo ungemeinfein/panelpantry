@@ -117,6 +117,7 @@ const nameHtml = (s) =>
   esc(screwName(s))
     .replace(/ (?=(mm|cm|ml|l)\b)/g, '\u00a0')
     .replace(/ × /g, '\u00a0×\u00a0'); // no line break inside a size
+// Not a listItem(), as counting is the whole point of this list: the steppers need the full width below the name. The text is the same.
 const supplyRow = (s) => {
   const packed = s.k !== 'piece',
     facts = [
@@ -128,11 +129,11 @@ const supplyRow = (s) => {
     path = `supply-${s.id}.q`,
     name = nameHtml(s),
     pic = state.pics[s.pics[0]];
-  return `<li class="supply" id="supply-${s.id}"><div class="what${pic ? ' pic' : ''}">${
+  return `<li class="supply" id="supply-${s.id}"><div class="top${pic ? ' pic' : ''}">${
     pic
       ? `<button class="thumb" id="b-pics-${s.id}" data-a="look" data-s="${s.id}" data-v="0" aria-label="Show ${s.pics.length === 1 ? 'the picture' : `${s.pics.length} pictures`} of ${name}"><img src="${esc(pic)}" alt="">${s.pics.length > 1 ? `<i>${s.pics.length}</i>` : ''}</button>`
       : ''
-  }<button class="open" id="b-editsupply-${s.id}" data-a="editsupply" data-v="${s.id}" aria-label="Edit ${name}"><span><b>${name}</b><small>${facts.join('<br>')}</small></span></button><button class="lowmark${s.low ? ' on' : ''}" id="b-low-${s.id}" data-a="low" data-v="${s.id}" aria-pressed="${!!s.low}">Running low</button></div>
+  }<button class="open" id="b-editsupply-${s.id}" data-a="editsupply" data-v="${s.id}" aria-label="Edit ${name}"><span>${itemText({ name: 1, title: name, facts })}</span></button><button class="lowmark${s.low ? ' on' : ''}" id="b-low-${s.id}" data-a="low" data-v="${s.id}" aria-pressed="${!!s.low}">Running low</button></div>
 <div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less-${s.id}" aria-label="One fewer, ${name}"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><output id="n-${path}" data-in="${path}">${s.q}</output><span>${packed ? 'new' : s.q === 1 ? 'piece' : 'pieces'}</span></div><button data-a="step" data-k="${path}" data-v="1" id="more-${s.id}" aria-label="One more, ${name}"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>${
     packed && supplyTotal(s)
       ? `<div class="opened"><span>${s.o ? `${s.o} opened` : ''}</span>${s.o ? `<button class="quiet" id="b-emptied-${s.id}" data-a="emptied" data-v="${s.id}">Empty</button>` : ''}${s.q ? `<button class="quiet" id="b-openone-${s.id}" data-a="openone" data-v="${s.id}">Open one</button>` : ''}</div>`

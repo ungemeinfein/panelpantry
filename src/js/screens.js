@@ -213,7 +213,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       });
     return {
       h: x
-        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div><ul class="rows"><li><div class="piece"><span>${factsHtml(x, pieceName(x), 1)}</span><span class="pic">${miniDrawing(x)}${amountHtml(x)}</span></div></li></ul><p class="soft">Together that makes ${x.q + n}.</p>`
+        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div>${listHtml([listItem({ ...pieceText(x, pieceName(x)), pic: pieceSide(x) })])}<p class="soft">Together that makes ${x.q + n}.</p>`
         : '',
       b:
         actionButton('twin', 'apart', 'Keep separate', 'link') +
@@ -245,18 +245,13 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
 <div class="links sort">${state.stock.length ? `<p id="count">${any ? `${f.free ? sum(all, freeCount) : countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
 ${
   flat && all.length
-    ? `<ul class="rows">${[...all]
-        .sort((a, b) => compare(a, b) || area(b) - area(a))
-        .map(row)
-        .join('')}</ul>`
+    ? listHtml([...all].sort((a, b) => compare(a, b) || area(b) - area(a)).map(row))
     : g
         .map((x) => {
           const a = all
             .filter((p) => p[k] === x)
             .sort((p, q) => (k === 'm' ? p.t - q.t || area(q) - area(p) : area(q) - area(p)));
-          return a.length
-            ? `<section class="field"><h2>${esc(x)}</h2><ul class="rows">${a.map(row).join('')}</ul></section>`
-            : '';
+          return a.length ? `<section class="field"><h2>${esc(x)}</h2>${listHtml(a.map(row))}</section>` : '';
         })
         .join('') || `<h2>${any ? 'No piece like that in stock.' : 'No stock yet.'}</h2>`
 }`,

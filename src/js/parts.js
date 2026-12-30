@@ -55,17 +55,37 @@ const sortButtons = (short) => {
     sortMenuOpen ? `<div class="menu" role="group" aria-label="Sort by">${menu.join('')}</div>` : ''
   }`;
 };
-// the size leads, material or thickness follows, everything else is quieter
-const factsHtml = (p, mat, loc, n) =>
-  `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || p.re || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${reclaimedHtml(p)}${n ? amountHtml(p) : ''}</span>` : ''}${plannedHtml(p)}${remarkHtml(p)}`;
-// one piece in a list; what = its second line, count = how many cuts were asked for
-const stockRow = (p, what, { place = true, tags = [], count } = {}) =>
-  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button>${moreButton(p, count)}</li>`;
-// The same card with nothing in it, for when nothing fits: the markup of stockRow, with a bar where each line of text would be.
+// The text of a piece, wherever it is in a list: its number and size, then what it is, where, for whom it is reserved, and its note
+const pieceText = (p, what, { place = true, amount, tags = [] } = {}) => ({
+  labels: plateHtml(p),
+  title: bigSizeHtml(p),
+  what: [what && `<span>${esc(what)}</span>`, amount && amountHtml(p)].filter(Boolean).join(' '),
+  facts: [place && factHtml('place', esc(p.loc)), reclaimedHtml(p)],
+  extra: plannedHtml(p) + remarkHtml(p) + tagsHtml(tags),
+});
+const pieceSide = (p) => miniDrawing(p) + amountHtml(p);
+// one piece of the stock in a list; what = its second line, count = how many cuts were asked for
+const stockRow = (p, what, { place, tags, count } = {}) =>
+  listItem({
+    id: `p-${p.id}`,
+    open: ['open', p.id, count],
+    ...pieceText(p, what, { place, tags }),
+    pic: pieceSide(p),
+    dots: moreButton(p, count),
+  });
+// The same item with nothing in it, for when nothing fits: a bar where each line of text would be.
 // It never moves, or it would look like loading.
 const emptyCard = () => {
-  const bar = (em) => `<i style="width:${em}em">&nbsp;</i>`;
-  return `<ul class="rows skeleton" aria-hidden="true"><li><div class="piece"><span><b>${bar(5.6)}</b><span class="what">${bar(7.6)}</span><span class="facts"><span class="plate">${bar(1.4)}</span><span class="fact">${bar(6.2)}</span></span><span class="tags"><span class="tag">${bar(6.6)}</span></span></span><span class="pic"><svg viewBox="0 0 92 76"><path d="M3 34 65 15l25 25v5L27 64 3 40z"/></svg></span></div></li></ul>`;
+  const bar = (em) => `<i style="width:${em}em">&nbsp;</i>`,
+    item = listItem({
+      labels: `<span class="plate">${bar(1.4)}</span>`,
+      title: bar(5.6),
+      what: bar(7.6),
+      facts: [`<span class="fact">${bar(6.2)}</span>`],
+      extra: tagsHtml([bar(6.6)]),
+      pic: '<svg viewBox="0 0 92 76"><path d="M3 34 65 15l25 25v5L27 64 3 40z"/></svg>',
+    });
+  return `<ul class="rows skeleton" aria-hidden="true">${item}</ul>`;
 };
 // "Added 3 months ago, edited last week", only where the date is known
 const timeAgo = (t) => {
@@ -141,7 +161,7 @@ const detailsHtml = (p) => {
 const similarHtml = (p) => {
   const a = similarPieces(p);
   return a.length
-    ? `<section class="alike"><h2>Similar pieces</h2><ul class="rows">${a.map((x) => stockRow(x, pieceName(x))).join('')}</ul></section>`
+    ? `<section class="alike"><h2>Similar pieces</h2>${listHtml(a.map((x) => stockRow(x, pieceName(x))))}</section>`
     : '';
 };
 // under a drawing with cuts: what the saw takes is counted in, and a warning when hardly anything stays beside the cuts
@@ -164,7 +184,7 @@ const sawNote = (p, n, count) => {
 const resultCard = (p, n, count, tag, extra) => {
   const a = photosOf(p),
     k = a.length + 1;
-  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
+  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${itemText(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), { amount: 1 }))}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;

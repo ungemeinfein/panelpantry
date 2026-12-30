@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/85DaoCjz9hwvUiQ0xQekqrzrI8Fgr8osUZMqPP+8/w='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-T+RjGZMe6as4j0l0DWet/herHLgtu8MJNBaWnRGu9ww='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -789,9 +789,6 @@ canvas.box[data-corner] {
   color: var(--soft);
   margin: 0 0 10px;
 }
-#phone :is(.misses, .skeleton) .piece b {
-  font-size: 20px;
-}
 /* a new section keeps its distance from the one before and sits close to its own cards */
 #view > :is(.rows, .list) + h2,
 #view > .alike,
@@ -1465,9 +1462,9 @@ textarea::placeholder {
   padding: 16px var(--inset);
   font-weight: 400;
 }
-.piece b,
+.head b,
 .dim {
-  font-size: 27px;
+  font-size: 22px;
   line-height: 1.15;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -1487,8 +1484,9 @@ textarea::placeholder {
   font-size: 19px;
   font-weight: 600;
   margin-top: 3px;
+  overflow-wrap: anywhere;
 }
-/* My stock: one card per group, a thin line between pieces */
+/* lists: one card per group, a thin line between the items. The item itself is described in list-item.js */
 .rows {
   border-radius: var(--radius);
   background: var(--card);
@@ -1508,8 +1506,11 @@ textarea::placeholder {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  min-height: 104px;
-  padding: 14px 14px 14px var(--inset);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 12px;
+  align-content: center;
+  min-height: var(--tap);
+  padding: 12px 14px 12px 18px;
 }
 .rows .piece:active {
   transform: none;
@@ -1519,13 +1520,21 @@ textarea::placeholder {
   font-size: 20px;
   font-weight: 400;
 }
-/* every list has the same text: the size leads, material or name follows, the rest is quieter */
-.rows .piece b {
-  font-size: 22px;
+/* every item has the same text, in rows and on the big cards: number and size lead, material or name follows, the rest is quieter */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  min-width: 0;
 }
-.rows .piece .facts {
-  gap: 4px 10px;
-  font-size: 16px;
+.rows li:has(> .more) .head,
+.list li:has(> .more) .head {
+  padding-right: 34px; /* clear of the dots */
+}
+.text {
+  display: block;
+  min-width: 0;
 }
 .pic {
   position: relative;
@@ -1578,10 +1587,21 @@ textarea::placeholder {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
-  margin-top: 7px;
-  font-size: 17px;
+  gap: 2px 14px;
+  margin-top: 4px;
+  font-size: 16px;
   color: var(--soft);
+}
+.facts > span {
+  flex: 1 0 100%; /* one to a line */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.from {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
 }
 .note {
   font-style: italic;
@@ -2233,16 +2253,66 @@ li:has(> .more) {
   height: 52px;
   padding: 0 0 6px 14px; /* the dots sit close to the corner, clear of the drawing, and the whole area can be tapped */
 }
-/* a piece in a list: the drawing gets all the width the size leaves free, and lies low enough to pass under the dots */
+/* with a drawing: number and size have the first line to themselves, and the drawing reaches up beside them */
 .rows .piece:has(> .pic) {
   --pic: clamp(88px, 100vw - 240px, 136px);
   grid-template-columns: minmax(0, 1fr) var(--pic);
-  gap: 8px;
+  column-gap: 8px;
   padding: 12px 8px 12px 18px;
 }
+.piece:has(> .pic) > .head {
+  grid-column: 1 / -1;
+}
 .rows .pic {
-  align-self: end;
-  margin-bottom: -4px;
+  grid-area: 2 / 2;
+  align-self: start; /* so it is in the same place however much text there is */
+  margin: calc(60px - var(--pic) * 0.62) 0 -4px; /* two lines of text beside it, whatever its size */
+}
+/* the drawing fades out behind the dots, just in that corner: the ends of a long piece have to stay visible */
+li:has(> .more) .pic canvas {
+  mask-image: radial-gradient(circle 44px at calc(100% - 9px) -4px, transparent 38%, #000);
+}
+/* anything else at the right: a button, a picture, how many */
+.rows .piece:has(> .side) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.side {
+  grid-area: 1 / 2;
+  align-self: center;
+}
+.text + .side {
+  grid-row: 1 / span 2;
+}
+.side strong {
+  font-size: 30px;
+}
+.side > .quiet {
+  min-height: 56px;
+  padding-inline: 16px;
+  font-size: 17px;
+}
+.side .amount {
+  font-size: 18px;
+}
+/* the box to tick: a button of its own as high as the row where the rest opens the item, else the whole row ticks */
+.rows .piece.boxed {
+  padding-left: 62px;
+}
+/* less room beside the box: a smaller drawing, all of it below the size */
+.rows .piece.boxed:has(> .pic) {
+  --pic: 92px;
+  padding-left: 62px;
+}
+.boxed > .pic {
+  margin-top: -6px;
+}
+.boxed > .tickbox {
+  position: absolute;
+  left: 16px;
+  top: calc(50% - 15px);
+}
+.rows li:has(> .boxed) {
+  position: relative;
 }
 #sheet .about {
   margin: 0;
@@ -2471,30 +2541,9 @@ li:has(> .more) {
   display: grid;
   gap: 12px;
 }
-/* projects: rows without a drawing */
-.piece.plain {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.rows .piece.plain {
-  min-height: var(--tap);
-}
-.piece .name {
+.head .name {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.plain > .ic {
-  width: 30px;
-  height: 30px;
-  color: var(--line);
-}
-.plain > .quiet {
-  min-height: 56px;
-  padding-inline: 16px;
-  font-size: 17px;
-}
-.times {
-  font-size: 24px;
-  font-weight: 700;
 }
 .tag.tobuy {
   background: var(--warn);
@@ -2612,12 +2661,6 @@ li:has(> .more) {
 .added span {
   overflow-wrap: anywhere;
 }
-.held .ic:last-child {
-  color: var(--ink);
-}
-.piece.plain:disabled {
-  opacity: 0.55;
-}
 #reserve span,
 #next span {
   min-width: 0;
@@ -2636,11 +2679,7 @@ li:has(> .more) {
   font-size: 16px;
   font-weight: 400;
 }
-.facts.lines {
-  display: grid;
-  gap: 2px;
-}
-.plain img {
+.side img {
   width: auto;
   height: auto;
   max-width: 92px;
@@ -2928,7 +2967,7 @@ input[type='date'] {
   gap: 12px;
   padding: 14px;
 }
-.supply .what {
+.supply .top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 84px;
   gap: 10px;
@@ -2947,7 +2986,7 @@ input[type='date'] {
   text-align: left;
 }
 /* its first picture shows them all full screen */
-.supply .what.pic {
+.supply .top.pic {
   grid-template-columns: 64px minmax(0, 1fr) 84px;
 }
 #phone .supply .thumb {
@@ -2984,17 +3023,6 @@ input[type='date'] {
 }
 .supply .open span {
   min-width: 0;
-}
-.supply .open b {
-  display: block;
-  font-size: 21px;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-.supply .open small {
-  color: var(--soft);
-  font-size: 17px;
-  font-weight: 400;
 }
 #phone .lowmark {
   min-height: 56px;
@@ -3159,15 +3187,6 @@ input[type='date'] {
   align-items: center;
   gap: 4px 10px;
 }
-.piece.line.pick {
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: 14px;
-}
-/* in the list of everything reserved: the box is a button of its own, as high as the row, and the rest opens the piece */
-.rows .piece.where {
-  grid-template-columns: minmax(0, 1fr);
-  padding: 12px 10px 12px 62px;
-}
 #phone .rows .tick {
   position: absolute;
   z-index: 1;
@@ -3196,21 +3215,6 @@ input[type='date'] {
   background: var(--accent);
   color: var(--on-accent);
 }
-.others .piece:has(small) .name {
-  display: block;
-}
-.rows .task .name,
-.others:has(#b-edittasks-) .name {
-  font-size: 21px;
-}
-.others .piece small {
-  color: var(--soft);
-}
-/* the maintenance checklist: the box stands before the words */
-.rows .piece.plain.task {
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 16px;
-}
 .tickbox .ic {
   width: 22px;
   height: 22px;
@@ -3234,9 +3238,6 @@ input[type='date'] {
 }
 .sizes.two {
   grid-template-columns: 1fr 1fr;
-}
-.newno strong {
-  font-size: 30px;
 }
 #sheet .about.cut p {
   margin: 0 0 6px;
@@ -3682,6 +3683,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 let pendingBackup = null;
 let state,
   shownScreen = '',
+  openedFrom = null, // the list a piece was opened from, and how far it was scrolled
   recogniser = null,
   micMessage = '';
 const freshState = () => ({
@@ -7423,6 +7425,19 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.42',
+    '30 Dec 2026, 12:24',
+    [
+      'Every list in the app is built from the same item now. Number and size stand together on the first line, as on the page of a piece, then material and thickness, then where it is.',
+      'Similar pieces have the three dots too, with the same menu as in My stock.',
+      'The drawing fades out in the corner behind the three dots, and is always in the same place, however much text there is.',
+      'Project > Reserve from my stock: the pieces have their drawing, the box at the left reserves, and a tap on the rest opens the piece.',
+      'Page of a piece: the reserved cuts have three dots at the top right, not an arrow.',
+      'How many there are is the same light badge in every list, and only there for more than one.',
+      'Back from a piece, a list is where you left it and no longer at the top.',
+    ],
+  ],
+  [
     '0.41.1',
     '30 Dec 2026, 12:20',
     [
@@ -8020,6 +8035,63 @@ const openChangelog = () => {
   markVersionSeen();
 };
 
+/* ==== list-item.js ==== */
+// One item of a list, the same in every list of the app. Whatever it stands for, each thing has one place:
+//
+//   +--------------------------------------------+
+//   | [box]  LABEL Title                     ... |   head: what it is called and how big it is, as on top of its page
+//   |        Second line                 picture |   what it is: material and thickness, or the name of a part
+//   |        quiet facts                 or side |   where it is, whose it is; one to a line
+//   |        tags, reserved for, note            |
+//   +--------------------------------------------+
+//
+// What a tap does is the same everywhere too:
+//   - It opens the item. Only the box ticks it.
+//   - Three dots, top right, are on everything that can be used, reserved or changed without opening it: pieces of the stock and
+//     reserved cuts, in every list that shows them.
+//   - On a screen that asks something ("Which did you cut?", "Reserve from my stock") the box is the answer, so there are no dots.
+//     Where nothing can be opened, the whole row ticks.
+//   - Projects, parts and supplies have no dots: one tap opens the very screen where all of that is done.
+//   - On the shopping list the one thing to do is a button at the right, "Got it".
+//
+// The amount is always the same badge, only for more than one: on the drawing, else at the right, and in the second line where the
+// right is taken by a button or the item is a big card.
+//
+// Not items, on purpose: receipts (tiles, the picture is what he recognises), answers to a question (buttons) and the fields of
+// "Materials and locations". The big cards of Find and of a project (resultCard, sheetCard) show where to cut, so they have
+// a big drawing below, but the same text above it: itemText().
+// Which list shows what: docs/list-items.md
+
+// labels = numbers in front of the title; name = the title is words and may break, a size never does
+const itemText = ({ labels = '', title, name, what = '', facts = [], extra = '' }) => {
+  const lines = facts.filter(Boolean),
+    rest = `${what ? `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>` : ''}${lines.length ? `<span class="facts">${lines.map((x) => `<span>${x}</span>`).join('')}</span>` : ''}${extra}`;
+  return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${rest ? `<span class="text">${rest}</span>` : ''}`;
+};
+const tagsHtml = (tags) =>
+  tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : '';
+const tickBox = (on) => `<i class="tickbox">${on ? icon('tick') : ''}</i>`;
+const dotsButton = (a, v, label, { n, id } = {}) =>
+  `<button class="more"${id ? ` id="${id}"` : ''} data-a="${a}" data-v="${v}"${n === undefined ? '' : ` data-n="${n}"`} aria-label="Options for ${label}">${icon('menu')}</button>`;
+
+// Besides the text of itemText():
+//   open  [action, v, n] of a tap on the item; without it and without a box it is only there to read
+//   tick  { a, v, on, label, id, off }: a box at the left. off = can't be ticked now
+//   pic   the small drawing; side = anything else at the right: a badge, a button, a picture
+//   dots  from dotsButton()
+const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', ...text }) => {
+  const picks = tick && `data-a="${tick.a}" data-v="${esc(tick.v)}" role="checkbox" aria-checked="${!!tick.on}"${tick.off ? ' disabled' : ''}`, // prettier-ignore
+    box = tick ? tickBox(tick.on) : '',
+    tag = open || tick ? 'button' : 'div',
+    does = open
+      ? ` data-a="${open[0]}" data-v="${esc(open[1])}"${open[2] === undefined ? '' : ` data-n="${open[2]}"`}`
+      : tick
+        ? ` ${picks}`
+        : '';
+  return `<li>${open && tick ? `<button class="tick" id="${tick.id}" ${picks} aria-label="${tick.label}">${box}</button>` : ''}<${tag} class="piece${tick ? ' boxed' : ''}${kind ? ` ${kind}` : ''}"${id ? ` id="${id}"` : ''}${does}>${open ? '' : box}${itemText(text)}${pic ? `<span class="pic">${pic}</span>` : side ? `<span class="side">${side}</span>` : ''}</${tag}>${dots}</li>`;
+};
+const listHtml = (items) => `<ul class="rows">${items.join('')}</ul>`;
+
 /* ==== parts.js ==== */
 // Pieces of screen that several screens share. Everything here returns HTML text, with esc() around whatever a person typed.
 
@@ -8078,17 +8150,37 @@ const sortButtons = (short) => {
     sortMenuOpen ? `<div class="menu" role="group" aria-label="Sort by">${menu.join('')}</div>` : ''
   }`;
 };
-// the size leads, material or thickness follows, everything else is quieter
-const factsHtml = (p, mat, loc, n) =>
-  `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || p.re || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${reclaimedHtml(p)}${n ? amountHtml(p) : ''}</span>` : ''}${plannedHtml(p)}${remarkHtml(p)}`;
-// one piece in a list; what = its second line, count = how many cuts were asked for
-const stockRow = (p, what, { place = true, tags = [], count } = {}) =>
-  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button>${moreButton(p, count)}</li>`;
-// The same card with nothing in it, for when nothing fits: the markup of stockRow, with a bar where each line of text would be.
+// The text of a piece, wherever it is in a list: its number and size, then what it is, where, for whom it is reserved, and its note
+const pieceText = (p, what, { place = true, amount, tags = [] } = {}) => ({
+  labels: plateHtml(p),
+  title: bigSizeHtml(p),
+  what: [what && `<span>${esc(what)}</span>`, amount && amountHtml(p)].filter(Boolean).join(' '),
+  facts: [place && factHtml('place', esc(p.loc)), reclaimedHtml(p)],
+  extra: plannedHtml(p) + remarkHtml(p) + tagsHtml(tags),
+});
+const pieceSide = (p) => miniDrawing(p) + amountHtml(p);
+// one piece of the stock in a list; what = its second line, count = how many cuts were asked for
+const stockRow = (p, what, { place, tags, count } = {}) =>
+  listItem({
+    id: `p-${p.id}`,
+    open: ['open', p.id, count],
+    ...pieceText(p, what, { place, tags }),
+    pic: pieceSide(p),
+    dots: moreButton(p, count),
+  });
+// The same item with nothing in it, for when nothing fits: a bar where each line of text would be.
 // It never moves, or it would look like loading.
 const emptyCard = () => {
-  const bar = (em) => `<i style="width:${em}em">&nbsp;</i>`;
-  return `<ul class="rows skeleton" aria-hidden="true"><li><div class="piece"><span><b>${bar(5.6)}</b><span class="what">${bar(7.6)}</span><span class="facts"><span class="plate">${bar(1.4)}</span><span class="fact">${bar(6.2)}</span></span><span class="tags"><span class="tag">${bar(6.6)}</span></span></span><span class="pic"><svg viewBox="0 0 92 76"><path d="M3 34 65 15l25 25v5L27 64 3 40z"/></svg></span></div></li></ul>`;
+  const bar = (em) => `<i style="width:${em}em">&nbsp;</i>`,
+    item = listItem({
+      labels: `<span class="plate">${bar(1.4)}</span>`,
+      title: bar(5.6),
+      what: bar(7.6),
+      facts: [`<span class="fact">${bar(6.2)}</span>`],
+      extra: tagsHtml([bar(6.6)]),
+      pic: '<svg viewBox="0 0 92 76"><path d="M3 34 65 15l25 25v5L27 64 3 40z"/></svg>',
+    });
+  return `<ul class="rows skeleton" aria-hidden="true">${item}</ul>`;
 };
 // "Added 3 months ago, edited last week", only where the date is known
 const timeAgo = (t) => {
@@ -8164,7 +8256,7 @@ const detailsHtml = (p) => {
 const similarHtml = (p) => {
   const a = similarPieces(p);
   return a.length
-    ? `<section class="alike"><h2>Similar pieces</h2><ul class="rows">${a.map((x) => stockRow(x, pieceName(x))).join('')}</ul></section>`
+    ? `<section class="alike"><h2>Similar pieces</h2>${listHtml(a.map((x) => stockRow(x, pieceName(x))))}</section>`
     : '';
 };
 // under a drawing with cuts: what the saw takes is counted in, and a warning when hardly anything stays beside the cuts
@@ -8187,7 +8279,7 @@ const sawNote = (p, n, count) => {
 const resultCard = (p, n, count, tag, extra) => {
   const a = photosOf(p),
     k = a.length + 1;
-  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
+  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${itemText(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), { amount: 1 }))}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
@@ -9037,7 +9129,7 @@ function resultsHtml() {
     const miss = (p, tags, count) => stockRow(p, pieceName(p), { tags, count });
     h = `<div class="nofit"><h1>Nothing fits</h1><p>${!pool.length ? 'None of that in your stock' : k === 1 ? 'The only one you have is too small' : k === 2 ? 'Both you have are too small' : `All ${k} you have are too small`}</p>${emptyCard()}</div>`;
     if (small.length || other.length)
-      h += `<section class="misses"><h2>Close, but not a match</h2><ul class="rows">${small.map((p) => miss(p, says(p), 0)).join('')}${other.map((p) => miss(p, [off1(p)], n[1] ? 1 : 0)).join('')}</ul></section>`;
+      h += `<section class="misses"><h2>Close, but not a match</h2>${listHtml([...small.map((p) => miss(p, says(p), 0)), ...other.map((p) => miss(p, [off1(p)], n[1] ? 1 : 0))])}</section>`;
   }
   return h;
 }
@@ -9258,7 +9350,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       });
     return {
       h: x
-        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div><ul class="rows"><li><div class="piece"><span>${factsHtml(x, pieceName(x), 1)}</span><span class="pic">${miniDrawing(x)}${amountHtml(x)}</span></div></li></ul><p class="soft">Together that makes ${x.q + n}.</p>`
+        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div>${listHtml([listItem({ ...pieceText(x, pieceName(x)), pic: pieceSide(x) })])}<p class="soft">Together that makes ${x.q + n}.</p>`
         : '',
       b:
         actionButton('twin', 'apart', 'Keep separate', 'link') +
@@ -9290,18 +9382,13 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
 <div class="links sort">${state.stock.length ? `<p id="count">${any ? `${f.free ? sum(all, freeCount) : countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
 ${
   flat && all.length
-    ? `<ul class="rows">${[...all]
-        .sort((a, b) => compare(a, b) || area(b) - area(a))
-        .map(row)
-        .join('')}</ul>`
+    ? listHtml([...all].sort((a, b) => compare(a, b) || area(b) - area(a)).map(row))
     : g
         .map((x) => {
           const a = all
             .filter((p) => p[k] === x)
             .sort((p, q) => (k === 'm' ? p.t - q.t || area(q) - area(p) : area(q) - area(p)));
-          return a.length
-            ? `<section class="field"><h2>${esc(x)}</h2><ul class="rows">${a.map(row).join('')}</ul></section>`
-            : '';
+          return a.length ? `<section class="field"><h2>${esc(x)}</h2>${listHtml(a.map(row))}</section>` : '';
         })
         .join('') || `<h2>${any ? 'No piece like that in stock.' : 'No stock yet.'}</h2>`
 }`,
@@ -9600,7 +9687,14 @@ const statusTags = (s, q) => {
   return a ? `<span class="tags">${a}</span>` : '';
 };
 const partRow = (pr, x) =>
-  `<li><button class="piece plain" id="part-${x.id}" data-a="editpart" data-v="${x.id}"><span><b>${bigSizeHtml(x)}</b>${x.name ? `<span class="what">${esc(x.name)}</span>` : ''}${statusTags(partStatus(pr, x), x.q)}</span><span class="times">${x.q}×</span></button></li>`;
+  listItem({
+    id: `part-${x.id}`,
+    open: ['editpart', x.id],
+    title: bigSizeHtml(x),
+    what: esc(x.name),
+    extra: statusTags(partStatus(pr, x), x.q),
+    side: amountHtml(x),
+  });
 const byKind = (parts) =>
   unique(parts.map(kindOf))
     .map((k) => parts.filter((x) => kindOf(x) === k))
@@ -9609,7 +9703,7 @@ const partsHtml = (pr) =>
   byKind(pr.parts)
     .map(
       (a) =>
-        `<section class="field"><h2>${esc(pieceName(a[0]))}</h2><ul class="rows">${a.map((x) => partRow(pr, x)).join('')}</ul></section>`,
+        `<section class="field"><h2>${esc(pieceName(a[0]))}</h2>${listHtml(a.map((x) => partRow(pr, x)))}</section>`,
     )
     .join('');
 // one sheet with all its cuts; links = what can be done with it
@@ -9619,7 +9713,7 @@ const sheetCard = (pr, s, links) => {
     count = (x) => s.cuts.filter((c) => c[4] === x.id).length,
     label = (c) => (c[5] && s.times < 2 ? cutLabel(pr, c) : ''), // of several alike each has labels of its own
     marks = (x) => s.cuts.filter((c) => c[4] === x.id).map(label).filter(Boolean).map(markHtml).join(''); // prettier-ignore
-  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(
+  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${itemText(pieceText(p, pieceName(p)))}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(
     p,
     s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
     s.taken,
@@ -9666,15 +9760,23 @@ const projectChoice = (action, first = [], except) => {
 // one project in a list, with its picture on the right
 const projectRow = (pr) => {
   const s = projectStatus(pr),
-    facts = [
+    pic = state.pics[pr.pic];
+  return listItem({
+    id: `project-${pr.id}`,
+    open: ['openproject', pr.id],
+    name: 1,
+    title: projectHtml(pr),
+    facts: [
       isSampleProject(pr) && 'Sample',
       esc(pr.client),
       dayText(pr.date),
       dueText(pr),
       s.q && partsText(s.q),
       reservedText(pr),
-    ].filter(Boolean);
-  return `<li><button class="piece plain" id="project-${pr.id}" data-a="openproject" data-v="${pr.id}"><span><b class="name">${projectHtml(pr)}</b><span class="facts lines">${facts.map((x) => `<span>${x}</span>`).join('')}</span>${pr.done ? '' : statusTags(s, s.q)}</span>${state.pics[pr.pic] ? `<img src="${esc(state.pics[pr.pic])}" alt="">` : icon('more')}</button></li>`;
+    ],
+    extra: pr.done ? '' : statusTags(s, s.q),
+    side: pic && `<img src="${esc(pic)}" alt="">`,
+  });
 };
 const projectField = (k, label, value, go) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="60" enterkeyhint="next" id="n-np.${k}" data-in="np.${k}" data-go="${go}" value="${esc(value)}"></label>`;
@@ -9703,10 +9805,7 @@ Object.assign(screens, {
               ['Done', done.slice(0, DONE_SHOWN)],
             ]
               .filter(([, list]) => list.length)
-              .map(
-                ([t, list]) =>
-                  `<section class="field"><h2>${t}</h2><ul class="rows">${list.map(projectRow).join('')}</ul></section>`,
-              )
+              .map(([t, list]) => `<section class="field"><h2>${t}</h2>${listHtml(list.map(projectRow))}</section>`)
               .join('')
           : '<h2>No projects yet.</h2>'
       }${done.length > DONE_SHOWN ? actionButton('go', 'archive', `${icon('stock')}<span>Everything done<small>${projectsText(done.length)}</small></span>`, 'withicon entry') : ''}`,
@@ -9720,10 +9819,7 @@ Object.assign(screens, {
       h: `<h1>Done</h1>${unique(all.map((pr) => pr.date.slice(0, 4)))
         .map(
           (y) =>
-            `<section class="field"><h2>${y}</h2><ul class="rows">${all
-              .filter((pr) => pr.date.startsWith(y))
-              .map(projectRow)
-              .join('')}</ul></section>`,
+            `<section class="field"><h2>${y}</h2>${listHtml(all.filter((pr) => pr.date.startsWith(y)).map(projectRow))}</section>`,
         )
         .join('')}`,
     };
@@ -9780,7 +9876,7 @@ ${
           : ''
       }${partsHtml(pr)}${
         pr.used.length
-          ? `<section class="field"><h2>Used from stock</h2><ul class="rows">${pr.used.map((x) => `<li><div class="piece plain"><span><b>${bigSizeHtml(x)}</b><span class="what">${esc(pieceName(x))}</span></span><span class="times">${x.q}×</span></div></li>`).join('')}</ul></section>`
+          ? `<section class="field"><h2>Used from stock</h2>${listHtml(pr.used.map((x) => listItem({ title: bigSizeHtml(x), what: esc(pieceName(x)), side: amountHtml(x) })))}</section>`
           : ''
       }
 ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
@@ -9793,13 +9889,19 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             : '',
     };
   },
-  // the whole stock: a tap reserves a piece for the project, or releases it again
+  // the whole stock: the box reserves a piece for the project, or releases it again
   p_stock() {
     const pr = currentProject(),
       wanted = pr.parts.map(kindOf),
       row = (p) => {
         const own = heldCount(pr, p.id);
-        return `<li><button class="piece plain${own ? ' held' : ''}" id="hold-${p.id}" data-a="hold" data-v="${p.id}" aria-pressed="${!!own}"${own || freeCount(p) > 0 ? '' : ' disabled'}><span>${factsHtml(p, '', 1)}${own ? `<span class="tags"><span class="tag">${p.q > 1 ? own + ' reserved' : 'Reserved'}</span></span>` : ''}</span>${own ? icon('tick') : ''}</button></li>`;
+        return listItem({
+          id: `p-${p.id}`,
+          open: ['open', p.id],
+          tick: { a: 'hold', v: p.id, on: own, id: `hold-${p.id}`, off: !own && freeCount(p) <= 0, label: `Reserve ${p.no || ''} ${sizeText(p)}` }, // prettier-ignore
+          ...pieceText(p, '', { tags: own && p.q > 1 ? [`${own} reserved`] : [] }),
+          pic: pieceSide(p),
+        });
       };
     return {
       h: `<div><h1>Reserve from my stock</h1><p class="soft">${projectHtml(pr)}</p></div>${
@@ -9807,10 +9909,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           .sort((a, b) => wanted.includes(kindOf(b[0])) - wanted.includes(kindOf(a[0])))
           .map(
             (a) =>
-              `<section class="field"><h2>${esc(pieceName(a[0]))}</h2><ul class="rows">${a
-                .sort((x, y) => area(y) - area(x))
-                .map(row)
-                .join('')}</ul></section>`,
+              `<section class="field"><h2>${esc(pieceName(a[0]))}</h2>${listHtml(a.sort((x, y) => area(y) - area(x)).map(row))}</section>`,
           )
           .join('') || '<h2>No stock yet.</h2>'
       }`,
@@ -9876,13 +9975,23 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           : ''
       }${
         buy
-          ? `<h2>To buy</h2><ul class="rows">${pr.parts
-              .filter((x) => missing[x.id])
-              .map((x) => {
-                const near = nearFit(pr, x);
-                return `<li><div class="piece plain"><span><b>${bigSizeHtml(x)}</b><span class="what">${esc(pieceName(x))}</span>${x.name ? `<span class="facts">${esc(x.name)}</span>` : ''}${near ? `<span class="facts">You have ${sizeText(near)}${near.no ? ` (${near.no})` : ''}. Measure first, it might just fit.</span>` : ''}</span><span class="times">${missing[x.id]}×</span></div></li>`;
-              })
-              .join('')}</ul>`
+          ? `<h2>To buy</h2>${listHtml(
+              pr.parts
+                .filter((x) => missing[x.id])
+                .map((x) => {
+                  const near = nearFit(pr, x);
+                  return listItem({
+                    title: bigSizeHtml(x),
+                    what: esc(pieceName(x)),
+                    facts: [
+                      esc(x.name),
+                      near &&
+                        `You have ${sizeText(near)}${near.no ? ` (${near.no})` : ''}. Measure first, it might just fit.`,
+                    ],
+                    side: amountHtml({ q: missing[x.id] }),
+                  });
+                }),
+            )}`
           : ''
       }`,
       b: `<button class="main" id="next" data-a="plan">${have ? 'Reserve these pieces' : 'Put it on the shopping list'}</button>`,
@@ -9933,29 +10042,41 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           ? ''
           : `<div class="total"><b>${aboutPrice(costs.sum).replace('a', 'A')}</b><p>Not included: ${leftOut.join(', ')}</p></div>`,
       row = (g, r, a, label, pr) =>
-        `<li><div class="piece plain"><span><b>${bigSizeHtml(r)}</b><span class="facts">${r.n}×${r.from.some(([, x]) => x.name) ? ' ' + esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')) : ''}</span>${
-          state.shop || pr
-            ? ''
-            : `<span class="facts">${unique(r.from.map(([pr]) => pr))
-                .map(projectHtml)
-                .join(', ')}</span>`
-        }</span><button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w, pr?.id || ''].join('|'))}">${label}</button></div></li>`,
+        listItem({
+          title: bigSizeHtml(r),
+          what: [amountHtml({ q: r.n }), esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', '))]
+            .filter(Boolean)
+            .join(' '),
+          facts: [!state.shop && !pr && unique(r.from.map(([pr]) => pr)).map(projectHtml).join(', ')], // prettier-ignore
+          side: `<button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w, pr?.id || ''].join('|'))}">${label}</button>`,
+        }),
       list = ({ groups, costs, pr }, a, label, priced) =>
         groups
           .map(
             (g, i) =>
-              `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${priced ? costLine(g, costs.all[i]) : ''}</div><ul class="rows">${g.rows.map((r) => row(g, r, a, label, pr)).join('')}</ul></section>`,
+              `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${priced ? costLine(g, costs.all[i]) : ''}</div>${listHtml(g.rows.map((r) => row(g, r, a, label, pr)))}</section>`,
           )
           .join(''),
       sheets = ({ groups, costs }) =>
         groups
           .map((g, i) => {
             const s = fullSheetsFor(g);
-            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g, costs.all[i])}</div><ul class="rows"><li><div class="piece plain">${
-              s
-                ? `<span><b>${bigSizeHtml({ l: s.f[0], w: s.f[1] })}</b><span class="facts">For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}</span>${s.no ? `<span class="facts">Product number ${esc(s.no)}</span>` : ''}</span><span class="times">${s.n}×</span>`
-                : `<span class="facts">${materialByName(g.m)?.full.length ? 'Too big for a full sheet' : 'No full sheet size entered'}</span>`
-            }</div></li></ul></section>`;
+            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g, costs.all[i])}</div>${listHtml(
+              [
+                s
+                  ? listItem({
+                      title: bigSizeHtml({ l: s.f[0], w: s.f[1] }),
+                      facts: [`For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}`, s.no && `Product number ${esc(s.no)}`], // prettier-ignore
+                      side: amountHtml({ q: s.n }),
+                    })
+                  : listItem({
+                      name: 1,
+                      title: materialByName(g.m)?.full.length
+                        ? 'Too big for a full sheet'
+                        : 'No full sheet size entered',
+                    }),
+              ],
+            )}</section>`;
           })
           .join('');
     const name = ({ pr, costs }, priced) =>
@@ -9990,20 +10111,21 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             : '<p>Nothing left to buy.</p>'
       }${
         supplies.length
-          ? `<section class="field"><h2${byProject ? ' class="part"' : ''}>Supplies</h2><ul class="rows">${supplies
-              .map(
-                (s) =>
-                  `<li><div class="piece plain"><span><b class="name">${nameHtml(s)}</b><span class="facts lines">${[
+          ? `<section class="field"><h2${byProject ? ' class="part"' : ''}>Supplies</h2>${listHtml(
+              supplies.map((s) =>
+                listItem({
+                  name: 1,
+                  title: nameHtml(s),
+                  facts: [
                     inPaint(s) && volumeText(s.ml),
                     s.k === 'box' && 'Boxes',
                     leftText(s),
                     s.no && `Product number ${esc(s.no)}`,
-                  ]
-                    .filter(Boolean)
-                    .map((x) => `<span>${x}</span>`)
-                    .join('')}</span></span>${actionButton('gotsupply', s.id, 'Got it', 'quiet')}</div></li>`,
-              )
-              .join('')}</ul></section>`
+                  ],
+                  side: actionButton('gotsupply', s.id, 'Got it', 'quiet'),
+                }),
+              ),
+            )}</section>`
           : ''
       }${
         bought.length
@@ -10490,6 +10612,8 @@ const actions = {
     render();
     if (['howmany', 'whichproject', 'whatused'].includes(was) && state.v === 'stock' && state.take?.top)
       $('view').scrollTop = state.take.top;
+    // back from the page of a piece: the list is where he left it
+    if (was === 'piece' && state.v === openedFrom?.v) $('view').scrollTop = openedFrom.top;
     if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
   },
   go(d) {
@@ -10554,7 +10678,10 @@ const actions = {
       (state.trail ??= []).push([state.id, state.cut]);
       state.hist.push('piece');
       shownScreen = 'next';
-    } else state.trail = [];
+    } else {
+      state.trail = [];
+      openedFrom = { v: state.v, top: $('view').scrollTop };
+    }
     state.id = +d.v;
     state.cut = +d.n || 0;
     go('piece');
@@ -12169,6 +12296,7 @@ const nameHtml = (s) =>
   esc(screwName(s))
     .replace(/ (?=(mm|cm|ml|l)\b)/g, '\u00a0')
     .replace(/ × /g, '\u00a0×\u00a0'); // no line break inside a size
+// Not a listItem(), as counting is the whole point of this list: the steppers need the full width below the name. The text is the same.
 const supplyRow = (s) => {
   const packed = s.k !== 'piece',
     facts = [
@@ -12180,11 +12308,11 @@ const supplyRow = (s) => {
     path = `supply-${s.id}.q`,
     name = nameHtml(s),
     pic = state.pics[s.pics[0]];
-  return `<li class="supply" id="supply-${s.id}"><div class="what${pic ? ' pic' : ''}">${
+  return `<li class="supply" id="supply-${s.id}"><div class="top${pic ? ' pic' : ''}">${
     pic
       ? `<button class="thumb" id="b-pics-${s.id}" data-a="look" data-s="${s.id}" data-v="0" aria-label="Show ${s.pics.length === 1 ? 'the picture' : `${s.pics.length} pictures`} of ${name}"><img src="${esc(pic)}" alt="">${s.pics.length > 1 ? `<i>${s.pics.length}</i>` : ''}</button>`
       : ''
-  }<button class="open" id="b-editsupply-${s.id}" data-a="editsupply" data-v="${s.id}" aria-label="Edit ${name}"><span><b>${name}</b><small>${facts.join('<br>')}</small></span></button><button class="lowmark${s.low ? ' on' : ''}" id="b-low-${s.id}" data-a="low" data-v="${s.id}" aria-pressed="${!!s.low}">Running low</button></div>
+  }<button class="open" id="b-editsupply-${s.id}" data-a="editsupply" data-v="${s.id}" aria-label="Edit ${name}"><span>${itemText({ name: 1, title: name, facts })}</span></button><button class="lowmark${s.low ? ' on' : ''}" id="b-low-${s.id}" data-a="low" data-v="${s.id}" aria-pressed="${!!s.low}">Running low</button></div>
 <div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less-${s.id}" aria-label="One fewer, ${name}"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><output id="n-${path}" data-in="${path}">${s.q}</output><span>${packed ? 'new' : s.q === 1 ? 'piece' : 'pieces'}</span></div><button data-a="step" data-k="${path}" data-v="1" id="more-${s.id}" aria-label="One more, ${name}"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>${
     packed && supplyTotal(s)
       ? `<div class="opened"><span>${s.o ? `${s.o} opened` : ''}</span>${s.o ? `<button class="quiet" id="b-emptied-${s.id}" data-a="emptied" data-v="${s.id}">Empty</button>` : ''}${s.q ? `<button class="quiet" id="b-openone-${s.id}" data-a="openone" data-v="${s.id}">Open one</button>` : ''}</div>`
@@ -12428,13 +12556,13 @@ function addOneByOne(what, list, add) {
 }
 const extrasHtml = () =>
   state.extras.length
-    ? `<section class="field others"><h2>Other items</h2><ul class="rows">${[...state.extras]
-        .reverse() // the newest on top, right under the field
-        .map(
-          (x) =>
-            `<li><div class="piece plain"><span><b class="name">${esc(x.text)}</b></span>${actionButton('gotextra', x.id, 'Got it', 'quiet')}</div></li>`,
-        )
-        .join('')}</ul></section>`
+    ? `<section class="field others"><h2>Other items</h2>${listHtml(
+        [...state.extras]
+          .reverse() // the newest on top, right under the field
+          .map((x) =>
+            listItem({ name: 1, title: esc(x.text), side: actionButton('gotextra', x.id, 'Got it', 'quiet') }),
+          ),
+      )}</section>`
     : '';
 // from a backup file
 const readExtras = (list) =>
@@ -12507,12 +12635,15 @@ const readTasks = (list) => {
 };
 
 let removingTasks = 0; // the list shows Remove instead of the ticks
-const taskRow = (x) => {
-  const text = `<span><b class="name">${esc(x.text)}</b>${x.last ? `<small>${lastDoneText(x.last)}</small>` : ''}</span>`;
-  return removingTasks
-    ? `<li><div class="piece plain">${text}${actionButton('droptask', x.id, 'Remove', 'quiet')}</div></li>`
-    : `<li><button class="piece plain task" id="task-${x.id}" data-a="ticktask" data-v="${x.id}" role="checkbox" aria-checked="${!!x.done}"><i class="tickbox">${x.done ? icon('tick') : ''}</i>${text}</button></li>`;
-};
+const taskRow = (x) =>
+  listItem({
+    name: 1,
+    title: esc(x.text),
+    facts: [x.last && lastDoneText(x.last)],
+    ...(removingTasks
+      ? { side: actionButton('droptask', x.id, 'Remove', 'quiet') }
+      : { id: `task-${x.id}`, tick: { a: 'ticktask', v: x.id, on: x.done } }),
+  });
 
 Object.assign(screens, {
   tasks() {
@@ -13154,7 +13285,7 @@ sheet.addEventListener('click', (e) => {
 }
 
 /* ==== card-menu.js ==== */
-// What can be done with a piece without opening it, in My stock and in the results of Find.
+// What can be done with a piece without opening it, in every list of pieces: My stock, the results of Find, similar pieces.
 //
 // Two ways to get there while they are being tried out, switched in App settings (settings.js): a button with three dots on every card, which opens
 // a small menu (the default), or pushing the card to the left (state.swipes = 1, see swipe.js).
@@ -13162,9 +13293,9 @@ sheet.addEventListener('click', (e) => {
 // To settle for swiping: remove moreButton(), actions.cardmenu, its entry in settings.js and actions.cards.
 
 const moreButton = (p, n) =>
-  state.swipes || !['stock', 'results'].includes(state.v)
+  state.swipes
     ? ''
-    : `<button class="more" id="more-${p.id}-${n || 0}" data-a="cardmenu" data-v="${p.id}" data-n="${n || 0}" aria-label="Options for ${esc(pieceName(p))}, ${sizeText(p)}">${icon('menu')}</button>`;
+    : dotsButton('cardmenu', p.id, `${esc(pieceName(p))}, ${sizeText(p)}`, { n: n || 0, id: `more-${p.id}-${n || 0}` });
 
 // the same menu on the piece's own page, however the cards are set. It stands beside the size and never in the bar at the very top:
 // there they would look like the main menu
@@ -13179,6 +13310,12 @@ const reservable = (p, n) => {
     can: freeCount(p) > 0 || (cut && !sheetsOf(p).every(isWhole)),
     what: cut ? `${n > 1 ? `${n}× ` : ''}${size.join(' × ')} mm` : '',
   };
+};
+
+// From the page of a piece, for itself or for one of the similar pieces below: that one's page is where each of these leads back to
+const onItsPage = ({ v, ask }, what) => {
+  if (+v !== state.id) actions.open({ v });
+  actions[what]({ v: ask });
 };
 
 Object.assign(actions, {
@@ -13201,11 +13338,11 @@ Object.assign(actions, {
   cardpick(d) {
     const { go: what, v, n, ask } = d;
     leaveSheet();
-    if (state.v === 'piece') return actions[what.replace('quick', '').replace('take', 'use')]({ v: ask });
     actions[what]({ v, n, ask });
   },
   // these lead back to the list they were picked in
   quickedit(d) {
+    if (state.v === 'piece') return onItsPage(d, 'edit');
     const top = $('view').scrollTop,
       found = state.v === 'results';
     state.id = +d.v;
@@ -13216,6 +13353,7 @@ Object.assign(actions, {
   },
   // In Find a used piece counts towards what is needed, as it does from its own page
   quicktake(d) {
+    if (state.v === 'piece') return onItsPage(d, 'use');
     const top = $('view').scrollTop,
       found = state.v === 'results';
     state.id = +d.v;
@@ -13225,6 +13363,7 @@ Object.assign(actions, {
     save();
   },
   quickreserve(d) {
+    if (state.v === 'piece') return onItsPage(d, 'reserve');
     state.id = +d.v;
     state.cut = state.v === 'results' ? +d.n || 0 : 0;
     actions.reserve({ v: d.ask });
@@ -13315,18 +13454,29 @@ const projectHtml = (pr) => {
   return `${esc(start)}<span class="letters">${esc(end)} <span class="mark">${pr.let}</span></span>`;
 };
 const nameOfPart = (x) => x.c && x.pr.parts.find((y) => y.id === x.c[4])?.name;
-// tick = to pick several, otherwise a tap shows the options and the project stands above the line; where = the list of everything
-// reserved: it says which piece a cut is on, a tap opens that piece as in every list, and only the box at the left picks
-const lineRow = (x, tick, where) => {
-  const on = state.picked?.includes(x.key),
-    name = nameOfPart(x),
+const wholeText = (x) => `Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}`;
+// One reserved cut in a list. The label in front of the size is its own; the number of the sheet it is on is one of the facts.
+//   'piece'  on the page of its sheet: a tap shows the options, as a cut has no page
+//   'all'    in the list of everything reserved: a tap opens the sheet, the box picks
+//   'ask'    under "Which did you cut?": the whole row picks
+const lineRow = (x, where) => {
+  const name = nameOfPart(x),
     size = sizeOfLine(x),
-    picks = `data-a="pickline" data-v="${x.key}" role="checkbox" aria-checked="${!!on}"`,
-    box = `<i class="tickbox">${on ? icon('tick') : ''}</i>`;
-  // the list of everything reserved: the same lines as a piece in My stock, only with the cut's label beside the piece's number
-  if (where)
-    return `<li><button class="tick" id="tick-${x.key}" ${picks} aria-label="Pick ${x.label}, ${sizeText(size)}">${box}</button><button class="piece where" id="line-${x.key}" data-a="open" data-v="${x.p.id}"><span><b>${bigSizeHtml(size)}</b><span class="what">${esc(pieceName(x.p))}</span><span class="facts">${markHtml(x.label)}${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>${x.c ? (name ? `<span class="facts">${esc(name)}</span>` : '') : `<span class="facts">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}</span></button><button class="more" data-a="cutmenu" data-v="${x.key}" aria-label="Options for ${x.label}, ${sizeText(size)}">${icon('menu')}</button></li>`;
-  return `<li><button class="piece plain line${tick ? ' pick' : ''}" id="line-${x.key}" ${tick ? picks : `data-a="cutmenu" data-v="${x.key}"`}>${tick ? box : ''}<span><span class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></span>${tick ? `<span class="what">${esc(x.pr.name)}${name ? `, ${esc(name)}` : ''}</span>` : name ? `<span class="what">${esc(name)}</span>` : ''}${x.c ? '' : `<span class="what">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}</span>${tick ? '' : icon('more')}</button></li>`;
+    tick = { a: 'pickline', v: x.key, on: state.picked?.includes(x.key), id: `tick-${x.key}`, label: `Pick ${x.label}, ${sizeText(size)}` }, // prettier-ignore
+    dots = dotsButton('cutmenu', x.key, `${x.label}, ${sizeText(size)}`),
+    head = { id: `line-${x.key}`, kind: 'line', labels: markHtml(x.label), title: bigSizeHtml(size) },
+    part = x.c ? esc(name || '') : wholeText(x);
+  if (where === 'all')
+    return listItem({
+      ...head,
+      open: ['open', x.p.id],
+      tick,
+      what: esc(pieceName(x.p)),
+      facts: [`<span class="from">${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>`, part],
+      dots,
+    });
+  if (where === 'ask') return listItem({ ...head, tick, what: part, facts: [projectHtml(x.pr)] });
+  return listItem({ ...head, open: ['cutmenu', x.key], what: part, dots });
 };
 // one card on the page of a piece, by project; held = what is grey in the drawing above it
 const linesHtml = (p, held) => {
@@ -13339,7 +13489,7 @@ const linesHtml = (p, held) => {
           (pr) =>
             `<li class="whose">${projectHtml(pr)}</li>${all
               .filter((x) => x.pr === pr)
-              .map((x) => lineRow(x))
+              .map((x) => lineRow(x, 'piece'))
               .join('')}`,
         )
         .join('')}</ul></section>`
@@ -13495,7 +13645,7 @@ Object.assign(screens, {
           .map((pr) => {
             const own = all.filter((x) => x.pr === pr),
               full = own.every((x) => picked.includes(x.key));
-            return `<section class="field"><div class="grouphead"><h2>${only ? partsText(own.length).replace('part', 'cut') : projectHtml(pr)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? 'None' : 'Select all', 'link') : ''}</div><ul class="rows">${own.map((x) => lineRow(x, 1, 1)).join('')}</ul></section>`;
+            return `<section class="field"><div class="grouphead"><h2>${only ? partsText(own.length).replace('part', 'cut') : projectHtml(pr)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? 'None' : 'Select all', 'link') : ''}</div>${listHtml(own.map((x) => lineRow(x, 'all')))}</section>`;
           })
           .join('') || '<h2>Nothing is reserved.</h2>'
       }`,
@@ -13511,7 +13661,7 @@ Object.assign(screens, {
       lines = all.filter((x) => state.picked.includes(x.key)),
       size = neededSize();
     return {
-      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>Which did you cut?</h1><ul class="rows">${all.map((x) => lineRow(x, 1)).join('')}</ul>`,
+      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>Which did you cut?</h1>${listHtml(all.map((x) => lineRow(x, 'ask')))}`,
       b: `${actionButton('useother', '', state.cut && size[1] ? `Something else, ${size.join(' × ')} mm` : p.q > 1 ? 'I used a whole one' : 'I used the whole piece', 'link')}<button class="main" id="next" data-a="usepicked"${lines.length ? '' : ' disabled'}>${pickedText(lines)}</button>`,
     };
   },
@@ -13531,12 +13681,15 @@ Object.assign(screens, {
       h: `<div><h1>What is left?</h1><p class="soft">Calculated sizes</p></div>${state.rests.list
         .map((u, i) =>
           u.rest.length
-            ? `<section class="field"><h2>From ${u.no ? u.no + ', ' : ''}${esc(pieceName(u))}</h2><ul class="rows">${u.rest
-                .map(
-                  ([l, w], j) =>
-                    `<li><button class="piece plain line pick" id="rest-${i}-${j}" data-a="keeprest" data-v="${i}-${j}" role="checkbox" aria-checked="${!!u.keep[j]}"><i class="tickbox">${u.keep[j] ? icon('tick') : ''}</i><span><b>${bigSizeHtml({ l, w })}</b></span></button></li>`,
-                )
-                .join('')}</ul></section>`
+            ? `<section class="field"><h2>From ${u.no ? u.no + ', ' : ''}${esc(pieceName(u))}</h2>${listHtml(
+                u.rest.map(([l, w], j) =>
+                  listItem({
+                    id: `rest-${i}-${j}`,
+                    tick: { a: 'keeprest', v: `${i}-${j}`, on: u.keep[j] },
+                    title: bigSizeHtml({ l, w }),
+                  }),
+                ),
+              )}</section>`
             : '',
         )
         .join('')}`,
@@ -13546,13 +13699,18 @@ Object.assign(screens, {
   },
   marks() {
     return {
-      h: `<h1>Write these on the offcuts</h1><ul class="rows">${state.marks.list
-        .map(([id, n]) => [pieceById(id), n])
-        .map(
-          ([p, n]) =>
-            `<li><div class="piece plain newno"><span><b>${bigSizeHtml(p)}</b><span class="what">${esc(pieceName(p))}${n > 1 ? `, ${n} pieces` : ''}</span></span><strong>${p.no}</strong></div></li>`,
-        )
-        .join('')}</ul>`,
+      h: `<h1>Write these on the offcuts</h1>${listHtml(
+        state.marks.list
+          .map(([id, n]) => [pieceById(id), n])
+          // the number is what this screen is about, so here it is big and not in front of the size
+          .map(([p, n]) =>
+            listItem({
+              title: bigSizeHtml(p),
+              what: `${esc(pieceName(p))}${n > 1 ? `, ${n} pieces` : ''}`,
+              side: `<strong>${p.no}</strong>`,
+            }),
+          ),
+      )}`,
       b: '<button class="main" id="next" data-a="marksdone">Done</button>',
       nobar: 1,
     };
@@ -13765,7 +13923,7 @@ document.addEventListener(
 );
 
 /* ==== swipe.js ==== */
-// My stock: pushing a row to the left shows Edit and Used behind it. In Find it is Reserve and Used, behind a result. It never does more than that by itself, however far it is pushed.
+// My stock and similar pieces: pushing a row to the left shows Edit and Used behind it. In Find it is Reserve and Used, behind a result. It never does more than that by itself, however far it is pushed.
 {
   const W = 176;
   let row = null,
@@ -13781,7 +13939,7 @@ document.addEventListener(
     const { can, what } = reservable(pieceById(+v), +n),
       pr = workProject(),
       used = button('quicktake', 'tick', 'Used', v, n);
-    if (state.v === 'stock') return `<div class="acts">${button('quickedit', 'edit', 'Edit', v)}${used}</div>`;
+    if (state.v !== 'results') return `<div class="acts">${button('quickedit', 'edit', 'Edit', v)}${used}</div>`;
     // what is close but doesn't fit has a low row, without room for the project: there it is always asked
     if (row.closest('.rows')) return `<div class="acts">${can ? button('quickreserve', 'mark', 'Reserve', v, n, 1) : button('quickedit', 'edit', 'Edit', v)}${used}</div>`; // prettier-ignore
     return `<div class="acts tall">${can ? `<div class="for">${button('quickreserve', 'mark', `Reserve${what ? `<small>${what}</small>` : ''}${pr ? `<small>${esc(pr.name)}</small>` : ''}`, v, n)}${pr ? button('quickreserve', '', 'Change project', v, n, 1) : ''}</div>` : ''}${used}</div>`;
@@ -13807,10 +13965,10 @@ document.addEventListener(
       quiet = Date.now();
     }
     row = null;
-    if (!state?.swipes || !['stock', 'results'].includes(state.v) || e.button) return;
+    if (!state?.swipes || !['stock', 'results', 'piece'].includes(state.v) || e.button) return;
     if (e.target.closest('.swipe')) return; // photos beside the drawing: there a swipe goes through them
     const b = e.target.closest('.rows .piece, .list .piece');
-    if (!b || e.clientX - $('phone').getBoundingClientRect().left < 24) return;
+    if (b?.dataset.a !== 'open' || e.clientX - $('phone').getBoundingClientRect().left < 24) return;
     row = b.parentNode;
     x0 = e.clientX;
     y0 = e.clientY;
@@ -14800,7 +14958,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-ea572559') {
+    if (all.length && all.at(-1) !== 'sheet-stock-0e837136') {
       due = true;
       swap();
     }

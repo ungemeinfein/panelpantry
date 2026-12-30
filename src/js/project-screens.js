@@ -40,7 +40,14 @@ const statusTags = (s, q) => {
   return a ? `<span class="tags">${a}</span>` : '';
 };
 const partRow = (pr, x) =>
-  `<li><button class="piece plain" id="part-${x.id}" data-a="editpart" data-v="${x.id}"><span><b>${bigSizeHtml(x)}</b>${x.name ? `<span class="what">${esc(x.name)}</span>` : ''}${statusTags(partStatus(pr, x), x.q)}</span><span class="times">${x.q}×</span></button></li>`;
+  listItem({
+    id: `part-${x.id}`,
+    open: ['editpart', x.id],
+    title: bigSizeHtml(x),
+    what: esc(x.name),
+    extra: statusTags(partStatus(pr, x), x.q),
+    side: amountHtml(x),
+  });
 const byKind = (parts) =>
   unique(parts.map(kindOf))
     .map((k) => parts.filter((x) => kindOf(x) === k))
@@ -49,7 +56,7 @@ const partsHtml = (pr) =>
   byKind(pr.parts)
     .map(
       (a) =>
-        `<section class="field"><h2>${esc(pieceName(a[0]))}</h2><ul class="rows">${a.map((x) => partRow(pr, x)).join('')}</ul></section>`,
+        `<section class="field"><h2>${esc(pieceName(a[0]))}</h2>${listHtml(a.map((x) => partRow(pr, x)))}</section>`,
     )
     .join('');
 // one sheet with all its cuts; links = what can be done with it
@@ -59,7 +66,7 @@ const sheetCard = (pr, s, links) => {
     count = (x) => s.cuts.filter((c) => c[4] === x.id).length,
     label = (c) => (c[5] && s.times < 2 ? cutLabel(pr, c) : ''), // of several alike each has labels of its own
     marks = (x) => s.cuts.filter((c) => c[4] === x.id).map(label).filter(Boolean).map(markHtml).join(''); // prettier-ignore
-  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(
+  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${itemText(pieceText(p, pieceName(p)))}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(
     p,
     s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
     s.taken,
@@ -106,15 +113,23 @@ const projectChoice = (action, first = [], except) => {
 // one project in a list, with its picture on the right
 const projectRow = (pr) => {
   const s = projectStatus(pr),
-    facts = [
+    pic = state.pics[pr.pic];
+  return listItem({
+    id: `project-${pr.id}`,
+    open: ['openproject', pr.id],
+    name: 1,
+    title: projectHtml(pr),
+    facts: [
       isSampleProject(pr) && 'Sample',
       esc(pr.client),
       dayText(pr.date),
       dueText(pr),
       s.q && partsText(s.q),
       reservedText(pr),
-    ].filter(Boolean);
-  return `<li><button class="piece plain" id="project-${pr.id}" data-a="openproject" data-v="${pr.id}"><span><b class="name">${projectHtml(pr)}</b><span class="facts lines">${facts.map((x) => `<span>${x}</span>`).join('')}</span>${pr.done ? '' : statusTags(s, s.q)}</span>${state.pics[pr.pic] ? `<img src="${esc(state.pics[pr.pic])}" alt="">` : icon('more')}</button></li>`;
+    ],
+    extra: pr.done ? '' : statusTags(s, s.q),
+    side: pic && `<img src="${esc(pic)}" alt="">`,
+  });
 };
 const projectField = (k, label, value, go) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="60" enterkeyhint="next" id="n-np.${k}" data-in="np.${k}" data-go="${go}" value="${esc(value)}"></label>`;
@@ -143,10 +158,7 @@ Object.assign(screens, {
               ['Done', done.slice(0, DONE_SHOWN)],
             ]
               .filter(([, list]) => list.length)
-              .map(
-                ([t, list]) =>
-                  `<section class="field"><h2>${t}</h2><ul class="rows">${list.map(projectRow).join('')}</ul></section>`,
-              )
+              .map(([t, list]) => `<section class="field"><h2>${t}</h2>${listHtml(list.map(projectRow))}</section>`)
               .join('')
           : '<h2>No projects yet.</h2>'
       }${done.length > DONE_SHOWN ? actionButton('go', 'archive', `${icon('stock')}<span>Everything done<small>${projectsText(done.length)}</small></span>`, 'withicon entry') : ''}`,
@@ -160,10 +172,7 @@ Object.assign(screens, {
       h: `<h1>Done</h1>${unique(all.map((pr) => pr.date.slice(0, 4)))
         .map(
           (y) =>
-            `<section class="field"><h2>${y}</h2><ul class="rows">${all
-              .filter((pr) => pr.date.startsWith(y))
-              .map(projectRow)
-              .join('')}</ul></section>`,
+            `<section class="field"><h2>${y}</h2>${listHtml(all.filter((pr) => pr.date.startsWith(y)).map(projectRow))}</section>`,
         )
         .join('')}`,
     };
@@ -220,7 +229,7 @@ ${
           : ''
       }${partsHtml(pr)}${
         pr.used.length
-          ? `<section class="field"><h2>Used from stock</h2><ul class="rows">${pr.used.map((x) => `<li><div class="piece plain"><span><b>${bigSizeHtml(x)}</b><span class="what">${esc(pieceName(x))}</span></span><span class="times">${x.q}×</span></div></li>`).join('')}</ul></section>`
+          ? `<section class="field"><h2>Used from stock</h2>${listHtml(pr.used.map((x) => listItem({ title: bigSizeHtml(x), what: esc(pieceName(x)), side: amountHtml(x) })))}</section>`
           : ''
       }
 ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
@@ -233,13 +242,19 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             : '',
     };
   },
-  // the whole stock: a tap reserves a piece for the project, or releases it again
+  // the whole stock: the box reserves a piece for the project, or releases it again
   p_stock() {
     const pr = currentProject(),
       wanted = pr.parts.map(kindOf),
       row = (p) => {
         const own = heldCount(pr, p.id);
-        return `<li><button class="piece plain${own ? ' held' : ''}" id="hold-${p.id}" data-a="hold" data-v="${p.id}" aria-pressed="${!!own}"${own || freeCount(p) > 0 ? '' : ' disabled'}><span>${factsHtml(p, '', 1)}${own ? `<span class="tags"><span class="tag">${p.q > 1 ? own + ' reserved' : 'Reserved'}</span></span>` : ''}</span>${own ? icon('tick') : ''}</button></li>`;
+        return listItem({
+          id: `p-${p.id}`,
+          open: ['open', p.id],
+          tick: { a: 'hold', v: p.id, on: own, id: `hold-${p.id}`, off: !own && freeCount(p) <= 0, label: `Reserve ${p.no || ''} ${sizeText(p)}` }, // prettier-ignore
+          ...pieceText(p, '', { tags: own && p.q > 1 ? [`${own} reserved`] : [] }),
+          pic: pieceSide(p),
+        });
       };
     return {
       h: `<div><h1>Reserve from my stock</h1><p class="soft">${projectHtml(pr)}</p></div>${
@@ -247,10 +262,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           .sort((a, b) => wanted.includes(kindOf(b[0])) - wanted.includes(kindOf(a[0])))
           .map(
             (a) =>
-              `<section class="field"><h2>${esc(pieceName(a[0]))}</h2><ul class="rows">${a
-                .sort((x, y) => area(y) - area(x))
-                .map(row)
-                .join('')}</ul></section>`,
+              `<section class="field"><h2>${esc(pieceName(a[0]))}</h2>${listHtml(a.sort((x, y) => area(y) - area(x)).map(row))}</section>`,
           )
           .join('') || '<h2>No stock yet.</h2>'
       }`,
@@ -316,13 +328,23 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           : ''
       }${
         buy
-          ? `<h2>To buy</h2><ul class="rows">${pr.parts
-              .filter((x) => missing[x.id])
-              .map((x) => {
-                const near = nearFit(pr, x);
-                return `<li><div class="piece plain"><span><b>${bigSizeHtml(x)}</b><span class="what">${esc(pieceName(x))}</span>${x.name ? `<span class="facts">${esc(x.name)}</span>` : ''}${near ? `<span class="facts">You have ${sizeText(near)}${near.no ? ` (${near.no})` : ''}. Measure first, it might just fit.</span>` : ''}</span><span class="times">${missing[x.id]}×</span></div></li>`;
-              })
-              .join('')}</ul>`
+          ? `<h2>To buy</h2>${listHtml(
+              pr.parts
+                .filter((x) => missing[x.id])
+                .map((x) => {
+                  const near = nearFit(pr, x);
+                  return listItem({
+                    title: bigSizeHtml(x),
+                    what: esc(pieceName(x)),
+                    facts: [
+                      esc(x.name),
+                      near &&
+                        `You have ${sizeText(near)}${near.no ? ` (${near.no})` : ''}. Measure first, it might just fit.`,
+                    ],
+                    side: amountHtml({ q: missing[x.id] }),
+                  });
+                }),
+            )}`
           : ''
       }`,
       b: `<button class="main" id="next" data-a="plan">${have ? 'Reserve these pieces' : 'Put it on the shopping list'}</button>`,
@@ -373,29 +395,41 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           ? ''
           : `<div class="total"><b>${aboutPrice(costs.sum).replace('a', 'A')}</b><p>Not included: ${leftOut.join(', ')}</p></div>`,
       row = (g, r, a, label, pr) =>
-        `<li><div class="piece plain"><span><b>${bigSizeHtml(r)}</b><span class="facts">${r.n}×${r.from.some(([, x]) => x.name) ? ' ' + esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')) : ''}</span>${
-          state.shop || pr
-            ? ''
-            : `<span class="facts">${unique(r.from.map(([pr]) => pr))
-                .map(projectHtml)
-                .join(', ')}</span>`
-        }</span><button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w, pr?.id || ''].join('|'))}">${label}</button></div></li>`,
+        listItem({
+          title: bigSizeHtml(r),
+          what: [amountHtml({ q: r.n }), esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', '))]
+            .filter(Boolean)
+            .join(' '),
+          facts: [!state.shop && !pr && unique(r.from.map(([pr]) => pr)).map(projectHtml).join(', ')], // prettier-ignore
+          side: `<button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w, pr?.id || ''].join('|'))}">${label}</button>`,
+        }),
       list = ({ groups, costs, pr }, a, label, priced) =>
         groups
           .map(
             (g, i) =>
-              `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${priced ? costLine(g, costs.all[i]) : ''}</div><ul class="rows">${g.rows.map((r) => row(g, r, a, label, pr)).join('')}</ul></section>`,
+              `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${priced ? costLine(g, costs.all[i]) : ''}</div>${listHtml(g.rows.map((r) => row(g, r, a, label, pr)))}</section>`,
           )
           .join(''),
       sheets = ({ groups, costs }) =>
         groups
           .map((g, i) => {
             const s = fullSheetsFor(g);
-            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g, costs.all[i])}</div><ul class="rows"><li><div class="piece plain">${
-              s
-                ? `<span><b>${bigSizeHtml({ l: s.f[0], w: s.f[1] })}</b><span class="facts">For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}</span>${s.no ? `<span class="facts">Product number ${esc(s.no)}</span>` : ''}</span><span class="times">${s.n}×</span>`
-                : `<span class="facts">${materialByName(g.m)?.full.length ? 'Too big for a full sheet' : 'No full sheet size entered'}</span>`
-            }</div></li></ul></section>`;
+            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g, costs.all[i])}</div>${listHtml(
+              [
+                s
+                  ? listItem({
+                      title: bigSizeHtml({ l: s.f[0], w: s.f[1] }),
+                      facts: [`For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}`, s.no && `Product number ${esc(s.no)}`], // prettier-ignore
+                      side: amountHtml({ q: s.n }),
+                    })
+                  : listItem({
+                      name: 1,
+                      title: materialByName(g.m)?.full.length
+                        ? 'Too big for a full sheet'
+                        : 'No full sheet size entered',
+                    }),
+              ],
+            )}</section>`;
           })
           .join('');
     const name = ({ pr, costs }, priced) =>
@@ -430,20 +464,21 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             : '<p>Nothing left to buy.</p>'
       }${
         supplies.length
-          ? `<section class="field"><h2${byProject ? ' class="part"' : ''}>Supplies</h2><ul class="rows">${supplies
-              .map(
-                (s) =>
-                  `<li><div class="piece plain"><span><b class="name">${nameHtml(s)}</b><span class="facts lines">${[
+          ? `<section class="field"><h2${byProject ? ' class="part"' : ''}>Supplies</h2>${listHtml(
+              supplies.map((s) =>
+                listItem({
+                  name: 1,
+                  title: nameHtml(s),
+                  facts: [
                     inPaint(s) && volumeText(s.ml),
                     s.k === 'box' && 'Boxes',
                     leftText(s),
                     s.no && `Product number ${esc(s.no)}`,
-                  ]
-                    .filter(Boolean)
-                    .map((x) => `<span>${x}</span>`)
-                    .join('')}</span></span>${actionButton('gotsupply', s.id, 'Got it', 'quiet')}</div></li>`,
-              )
-              .join('')}</ul></section>`
+                  ],
+                  side: actionButton('gotsupply', s.id, 'Got it', 'quiet'),
+                }),
+              ),
+            )}</section>`
           : ''
       }${
         bought.length

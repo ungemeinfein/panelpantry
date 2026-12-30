@@ -105,7 +105,7 @@ function resultsHtml() {
     const miss = (p, tags, count) => stockRow(p, pieceName(p), { tags, count });
     h = `<div class="nofit"><h1>Nothing fits</h1><p>${!pool.length ? 'None of that in your stock' : k === 1 ? 'The only one you have is too small' : k === 2 ? 'Both you have are too small' : `All ${k} you have are too small`}</p>${emptyCard()}</div>`;
     if (small.length || other.length)
-      h += `<section class="misses"><h2>Close, but not a match</h2><ul class="rows">${small.map((p) => miss(p, says(p), 0)).join('')}${other.map((p) => miss(p, [off1(p)], n[1] ? 1 : 0)).join('')}</ul></section>`;
+      h += `<section class="misses"><h2>Close, but not a match</h2>${listHtml([...small.map((p) => miss(p, says(p), 0)), ...other.map((p) => miss(p, [off1(p)], n[1] ? 1 : 0))])}</section>`;
   }
   return h;
 }

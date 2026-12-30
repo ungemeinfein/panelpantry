@@ -1,4 +1,4 @@
-// What can be done with a piece without opening it, in My stock and in the results of Find.
+// What can be done with a piece without opening it, in every list of pieces: My stock, the results of Find, similar pieces.
 //
 // Two ways to get there while they are being tried out, switched in App settings (settings.js): a button with three dots on every card, which opens
 // a small menu (the default), or pushing the card to the left (state.swipes = 1, see swipe.js).
@@ -6,9 +6,9 @@
 // To settle for swiping: remove moreButton(), actions.cardmenu, its entry in settings.js and actions.cards.
 
 const moreButton = (p, n) =>
-  state.swipes || !['stock', 'results'].includes(state.v)
+  state.swipes
     ? ''
-    : `<button class="more" id="more-${p.id}-${n || 0}" data-a="cardmenu" data-v="${p.id}" data-n="${n || 0}" aria-label="Options for ${esc(pieceName(p))}, ${sizeText(p)}">${icon('menu')}</button>`;
+    : dotsButton('cardmenu', p.id, `${esc(pieceName(p))}, ${sizeText(p)}`, { n: n || 0, id: `more-${p.id}-${n || 0}` });
 
 // the same menu on the piece's own page, however the cards are set. It stands beside the size and never in the bar at the very top:
 // there they would look like the main menu
@@ -23,6 +23,12 @@ const reservable = (p, n) => {
     can: freeCount(p) > 0 || (cut && !sheetsOf(p).every(isWhole)),
     what: cut ? `${n > 1 ? `${n}× ` : ''}${size.join(' × ')} mm` : '',
   };
+};
+
+// From the page of a piece, for itself or for one of the similar pieces below: that one's page is where each of these leads back to
+const onItsPage = ({ v, ask }, what) => {
+  if (+v !== state.id) actions.open({ v });
+  actions[what]({ v: ask });
 };
 
 Object.assign(actions, {
@@ -45,11 +51,11 @@ Object.assign(actions, {
   cardpick(d) {
     const { go: what, v, n, ask } = d;
     leaveSheet();
-    if (state.v === 'piece') return actions[what.replace('quick', '').replace('take', 'use')]({ v: ask });
     actions[what]({ v, n, ask });
   },
   // these lead back to the list they were picked in
   quickedit(d) {
+    if (state.v === 'piece') return onItsPage(d, 'edit');
     const top = $('view').scrollTop,
       found = state.v === 'results';
     state.id = +d.v;
@@ -60,6 +66,7 @@ Object.assign(actions, {
   },
   // In Find a used piece counts towards what is needed, as it does from its own page
   quicktake(d) {
+    if (state.v === 'piece') return onItsPage(d, 'use');
     const top = $('view').scrollTop,
       found = state.v === 'results';
     state.id = +d.v;
@@ -69,6 +76,7 @@ Object.assign(actions, {
     save();
   },
   quickreserve(d) {
+    if (state.v === 'piece') return onItsPage(d, 'reserve');
     state.id = +d.v;
     state.cut = state.v === 'results' ? +d.n || 0 : 0;
     actions.reserve({ v: d.ask });

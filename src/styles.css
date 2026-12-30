@@ -772,9 +772,6 @@ canvas.box[data-corner] {
   color: var(--soft);
   margin: 0 0 10px;
 }
-#phone :is(.misses, .skeleton) .piece b {
-  font-size: 20px;
-}
 /* a new section keeps its distance from the one before and sits close to its own cards */
 #view > :is(.rows, .list) + h2,
 #view > .alike,
@@ -1448,9 +1445,9 @@ textarea::placeholder {
   padding: 16px var(--inset);
   font-weight: 400;
 }
-.piece b,
+.head b,
 .dim {
-  font-size: 27px;
+  font-size: 22px;
   line-height: 1.15;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -1470,8 +1467,9 @@ textarea::placeholder {
   font-size: 19px;
   font-weight: 600;
   margin-top: 3px;
+  overflow-wrap: anywhere;
 }
-/* My stock: one card per group, a thin line between pieces */
+/* lists: one card per group, a thin line between the items. The item itself is described in list-item.js */
 .rows {
   border-radius: var(--radius);
   background: var(--card);
@@ -1491,8 +1489,11 @@ textarea::placeholder {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  min-height: 104px;
-  padding: 14px 14px 14px var(--inset);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 12px;
+  align-content: center;
+  min-height: var(--tap);
+  padding: 12px 14px 12px 18px;
 }
 .rows .piece:active {
   transform: none;
@@ -1502,13 +1503,21 @@ textarea::placeholder {
   font-size: 20px;
   font-weight: 400;
 }
-/* every list has the same text: the size leads, material or name follows, the rest is quieter */
-.rows .piece b {
-  font-size: 22px;
+/* every item has the same text, in rows and on the big cards: number and size lead, material or name follows, the rest is quieter */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  min-width: 0;
 }
-.rows .piece .facts {
-  gap: 4px 10px;
-  font-size: 16px;
+.rows li:has(> .more) .head,
+.list li:has(> .more) .head {
+  padding-right: 34px; /* clear of the dots */
+}
+.text {
+  display: block;
+  min-width: 0;
 }
 .pic {
   position: relative;
@@ -1561,10 +1570,21 @@ textarea::placeholder {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
-  margin-top: 7px;
-  font-size: 17px;
+  gap: 2px 14px;
+  margin-top: 4px;
+  font-size: 16px;
   color: var(--soft);
+}
+.facts > span {
+  flex: 1 0 100%; /* one to a line */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.from {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
 }
 .note {
   font-style: italic;
@@ -2216,16 +2236,66 @@ li:has(> .more) {
   height: 52px;
   padding: 0 0 6px 14px; /* the dots sit close to the corner, clear of the drawing, and the whole area can be tapped */
 }
-/* a piece in a list: the drawing gets all the width the size leaves free, and lies low enough to pass under the dots */
+/* with a drawing: number and size have the first line to themselves, and the drawing reaches up beside them */
 .rows .piece:has(> .pic) {
   --pic: clamp(88px, 100vw - 240px, 136px);
   grid-template-columns: minmax(0, 1fr) var(--pic);
-  gap: 8px;
+  column-gap: 8px;
   padding: 12px 8px 12px 18px;
 }
+.piece:has(> .pic) > .head {
+  grid-column: 1 / -1;
+}
 .rows .pic {
-  align-self: end;
-  margin-bottom: -4px;
+  grid-area: 2 / 2;
+  align-self: start; /* so it is in the same place however much text there is */
+  margin: calc(60px - var(--pic) * 0.62) 0 -4px; /* two lines of text beside it, whatever its size */
+}
+/* the drawing fades out behind the dots, just in that corner: the ends of a long piece have to stay visible */
+li:has(> .more) .pic canvas {
+  mask-image: radial-gradient(circle 44px at calc(100% - 9px) -4px, transparent 38%, #000);
+}
+/* anything else at the right: a button, a picture, how many */
+.rows .piece:has(> .side) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.side {
+  grid-area: 1 / 2;
+  align-self: center;
+}
+.text + .side {
+  grid-row: 1 / span 2;
+}
+.side strong {
+  font-size: 30px;
+}
+.side > .quiet {
+  min-height: 56px;
+  padding-inline: 16px;
+  font-size: 17px;
+}
+.side .amount {
+  font-size: 18px;
+}
+/* the box to tick: a button of its own as high as the row where the rest opens the item, else the whole row ticks */
+.rows .piece.boxed {
+  padding-left: 62px;
+}
+/* less room beside the box: a smaller drawing, all of it below the size */
+.rows .piece.boxed:has(> .pic) {
+  --pic: 92px;
+  padding-left: 62px;
+}
+.boxed > .pic {
+  margin-top: -6px;
+}
+.boxed > .tickbox {
+  position: absolute;
+  left: 16px;
+  top: calc(50% - 15px);
+}
+.rows li:has(> .boxed) {
+  position: relative;
 }
 #sheet .about {
   margin: 0;
@@ -2454,30 +2524,9 @@ li:has(> .more) {
   display: grid;
   gap: 12px;
 }
-/* projects: rows without a drawing */
-.piece.plain {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.rows .piece.plain {
-  min-height: var(--tap);
-}
-.piece .name {
+.head .name {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.plain > .ic {
-  width: 30px;
-  height: 30px;
-  color: var(--line);
-}
-.plain > .quiet {
-  min-height: 56px;
-  padding-inline: 16px;
-  font-size: 17px;
-}
-.times {
-  font-size: 24px;
-  font-weight: 700;
 }
 .tag.tobuy {
   background: var(--warn);
@@ -2595,12 +2644,6 @@ li:has(> .more) {
 .added span {
   overflow-wrap: anywhere;
 }
-.held .ic:last-child {
-  color: var(--ink);
-}
-.piece.plain:disabled {
-  opacity: 0.55;
-}
 #reserve span,
 #next span {
   min-width: 0;
@@ -2619,11 +2662,7 @@ li:has(> .more) {
   font-size: 16px;
   font-weight: 400;
 }
-.facts.lines {
-  display: grid;
-  gap: 2px;
-}
-.plain img {
+.side img {
   width: auto;
   height: auto;
   max-width: 92px;
@@ -2911,7 +2950,7 @@ input[type='date'] {
   gap: 12px;
   padding: 14px;
 }
-.supply .what {
+.supply .top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 84px;
   gap: 10px;
@@ -2930,7 +2969,7 @@ input[type='date'] {
   text-align: left;
 }
 /* its first picture shows them all full screen */
-.supply .what.pic {
+.supply .top.pic {
   grid-template-columns: 64px minmax(0, 1fr) 84px;
 }
 #phone .supply .thumb {
@@ -2967,17 +3006,6 @@ input[type='date'] {
 }
 .supply .open span {
   min-width: 0;
-}
-.supply .open b {
-  display: block;
-  font-size: 21px;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-.supply .open small {
-  color: var(--soft);
-  font-size: 17px;
-  font-weight: 400;
 }
 #phone .lowmark {
   min-height: 56px;
@@ -3142,15 +3170,6 @@ input[type='date'] {
   align-items: center;
   gap: 4px 10px;
 }
-.piece.line.pick {
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: 14px;
-}
-/* in the list of everything reserved: the box is a button of its own, as high as the row, and the rest opens the piece */
-.rows .piece.where {
-  grid-template-columns: minmax(0, 1fr);
-  padding: 12px 10px 12px 62px;
-}
 #phone .rows .tick {
   position: absolute;
   z-index: 1;
@@ -3179,21 +3198,6 @@ input[type='date'] {
   background: var(--accent);
   color: var(--on-accent);
 }
-.others .piece:has(small) .name {
-  display: block;
-}
-.rows .task .name,
-.others:has(#b-edittasks-) .name {
-  font-size: 21px;
-}
-.others .piece small {
-  color: var(--soft);
-}
-/* the maintenance checklist: the box stands before the words */
-.rows .piece.plain.task {
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 16px;
-}
 .tickbox .ic {
   width: 22px;
   height: 22px;
@@ -3217,9 +3221,6 @@ input[type='date'] {
 }
 .sizes.two {
   grid-template-columns: 1fr 1fr;
-}
-.newno strong {
-  font-size: 30px;
 }
 #sheet .about.cut p {
   margin: 0 0 6px;

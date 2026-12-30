@@ -26,18 +26,29 @@ const projectHtml = (pr) => {
   return `${esc(start)}<span class="letters">${esc(end)} <span class="mark">${pr.let}</span></span>`;
 };
 const nameOfPart = (x) => x.c && x.pr.parts.find((y) => y.id === x.c[4])?.name;
-// tick = to pick several, otherwise a tap shows the options and the project stands above the line; where = the list of everything
-// reserved: it says which piece a cut is on, a tap opens that piece as in every list, and only the box at the left picks
-const lineRow = (x, tick, where) => {
-  const on = state.picked?.includes(x.key),
-    name = nameOfPart(x),
+const wholeText = (x) => `Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}`;
+// One reserved cut in a list. The label in front of the size is its own; the number of the sheet it is on is one of the facts.
+//   'piece'  on the page of its sheet: a tap shows the options, as a cut has no page
+//   'all'    in the list of everything reserved: a tap opens the sheet, the box picks
+//   'ask'    under "Which did you cut?": the whole row picks
+const lineRow = (x, where) => {
+  const name = nameOfPart(x),
     size = sizeOfLine(x),
-    picks = `data-a="pickline" data-v="${x.key}" role="checkbox" aria-checked="${!!on}"`,
-    box = `<i class="tickbox">${on ? icon('tick') : ''}</i>`;
-  // the list of everything reserved: the same lines as a piece in My stock, only with the cut's label beside the piece's number
-  if (where)
-    return `<li><button class="tick" id="tick-${x.key}" ${picks} aria-label="Pick ${x.label}, ${sizeText(size)}">${box}</button><button class="piece where" id="line-${x.key}" data-a="open" data-v="${x.p.id}"><span><b>${bigSizeHtml(size)}</b><span class="what">${esc(pieceName(x.p))}</span><span class="facts">${markHtml(x.label)}${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>${x.c ? (name ? `<span class="facts">${esc(name)}</span>` : '') : `<span class="facts">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}</span></button><button class="more" data-a="cutmenu" data-v="${x.key}" aria-label="Options for ${x.label}, ${sizeText(size)}">${icon('menu')}</button></li>`;
-  return `<li><button class="piece plain line${tick ? ' pick' : ''}" id="line-${x.key}" ${tick ? picks : `data-a="cutmenu" data-v="${x.key}"`}>${tick ? box : ''}<span><span class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></span>${tick ? `<span class="what">${esc(x.pr.name)}${name ? `, ${esc(name)}` : ''}</span>` : name ? `<span class="what">${esc(name)}</span>` : ''}${x.c ? '' : `<span class="what">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}</span>${tick ? '' : icon('more')}</button></li>`;
+    tick = { a: 'pickline', v: x.key, on: state.picked?.includes(x.key), id: `tick-${x.key}`, label: `Pick ${x.label}, ${sizeText(size)}` }, // prettier-ignore
+    dots = dotsButton('cutmenu', x.key, `${x.label}, ${sizeText(size)}`),
+    head = { id: `line-${x.key}`, kind: 'line', labels: markHtml(x.label), title: bigSizeHtml(size) },
+    part = x.c ? esc(name || '') : wholeText(x);
+  if (where === 'all')
+    return listItem({
+      ...head,
+      open: ['open', x.p.id],
+      tick,
+      what: esc(pieceName(x.p)),
+      facts: [`<span class="from">${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>`, part],
+      dots,
+    });
+  if (where === 'ask') return listItem({ ...head, tick, what: part, facts: [projectHtml(x.pr)] });
+  return listItem({ ...head, open: ['cutmenu', x.key], what: part, dots });
 };
 // one card on the page of a piece, by project; held = what is grey in the drawing above it
 const linesHtml = (p, held) => {
@@ -50,7 +61,7 @@ const linesHtml = (p, held) => {
           (pr) =>
             `<li class="whose">${projectHtml(pr)}</li>${all
               .filter((x) => x.pr === pr)
-              .map((x) => lineRow(x))
+              .map((x) => lineRow(x, 'piece'))
               .join('')}`,
         )
         .join('')}</ul></section>`
@@ -206,7 +217,7 @@ Object.assign(screens, {
           .map((pr) => {
             const own = all.filter((x) => x.pr === pr),
               full = own.every((x) => picked.includes(x.key));
-            return `<section class="field"><div class="grouphead"><h2>${only ? partsText(own.length).replace('part', 'cut') : projectHtml(pr)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? 'None' : 'Select all', 'link') : ''}</div><ul class="rows">${own.map((x) => lineRow(x, 1, 1)).join('')}</ul></section>`;
+            return `<section class="field"><div class="grouphead"><h2>${only ? partsText(own.length).replace('part', 'cut') : projectHtml(pr)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? 'None' : 'Select all', 'link') : ''}</div>${listHtml(own.map((x) => lineRow(x, 'all')))}</section>`;
           })
           .join('') || '<h2>Nothing is reserved.</h2>'
       }`,
@@ -222,7 +233,7 @@ Object.assign(screens, {
       lines = all.filter((x) => state.picked.includes(x.key)),
       size = neededSize();
     return {
-      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>Which did you cut?</h1><ul class="rows">${all.map((x) => lineRow(x, 1)).join('')}</ul>`,
+      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>Which did you cut?</h1>${listHtml(all.map((x) => lineRow(x, 'ask')))}`,
       b: `${actionButton('useother', '', state.cut && size[1] ? `Something else, ${size.join(' × ')} mm` : p.q > 1 ? 'I used a whole one' : 'I used the whole piece', 'link')}<button class="main" id="next" data-a="usepicked"${lines.length ? '' : ' disabled'}>${pickedText(lines)}</button>`,
     };
   },
@@ -242,12 +253,15 @@ Object.assign(screens, {
       h: `<div><h1>What is left?</h1><p class="soft">Calculated sizes</p></div>${state.rests.list
         .map((u, i) =>
           u.rest.length
-            ? `<section class="field"><h2>From ${u.no ? u.no + ', ' : ''}${esc(pieceName(u))}</h2><ul class="rows">${u.rest
-                .map(
-                  ([l, w], j) =>
-                    `<li><button class="piece plain line pick" id="rest-${i}-${j}" data-a="keeprest" data-v="${i}-${j}" role="checkbox" aria-checked="${!!u.keep[j]}"><i class="tickbox">${u.keep[j] ? icon('tick') : ''}</i><span><b>${bigSizeHtml({ l, w })}</b></span></button></li>`,
-                )
-                .join('')}</ul></section>`
+            ? `<section class="field"><h2>From ${u.no ? u.no + ', ' : ''}${esc(pieceName(u))}</h2>${listHtml(
+                u.rest.map(([l, w], j) =>
+                  listItem({
+                    id: `rest-${i}-${j}`,
+                    tick: { a: 'keeprest', v: `${i}-${j}`, on: u.keep[j] },
+                    title: bigSizeHtml({ l, w }),
+                  }),
+                ),
+              )}</section>`
             : '',
         )
         .join('')}`,
@@ -257,13 +271,18 @@ Object.assign(screens, {
   },
   marks() {
     return {
-      h: `<h1>Write these on the offcuts</h1><ul class="rows">${state.marks.list
-        .map(([id, n]) => [pieceById(id), n])
-        .map(
-          ([p, n]) =>
-            `<li><div class="piece plain newno"><span><b>${bigSizeHtml(p)}</b><span class="what">${esc(pieceName(p))}${n > 1 ? `, ${n} pieces` : ''}</span></span><strong>${p.no}</strong></div></li>`,
-        )
-        .join('')}</ul>`,
+      h: `<h1>Write these on the offcuts</h1>${listHtml(
+        state.marks.list
+          .map(([id, n]) => [pieceById(id), n])
+          // the number is what this screen is about, so here it is big and not in front of the size
+          .map(([p, n]) =>
+            listItem({
+              title: bigSizeHtml(p),
+              what: `${esc(pieceName(p))}${n > 1 ? `, ${n} pieces` : ''}`,
+              side: `<strong>${p.no}</strong>`,
+            }),
+          ),
+      )}`,
       b: '<button class="main" id="next" data-a="marksdone">Done</button>',
       nobar: 1,
     };

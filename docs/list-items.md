@@ -1,0 +1,29 @@
+# List items
+
+Every list in the app uses one component, `listItem()` in `src/js/list-item.js`. The rules (what goes where, what a tap does, who has three dots) are written at the top of that file. This page says which list uses what, and why the few exceptions exist.
+
+A new list starts with `listItem()`. If something doesn't fit, extend the component or add a line with a reason below; don't write a row by hand.
+
+| List                                                                                 | Built by          | In front  | A tap             | Right                    | Dots |
+| ------------------------------------------------------------------------------------ | ----------------- | --------- | ----------------- | ------------------------ | ---- |
+| My stock, similar pieces, "Close, but not a match"                                   | `stockRow`        | number    | opens the piece   | drawing                  | yes  |
+| Reserve from my stock                                                                | `listItem`        | number    | opens, box ticks  | drawing                  | no   |
+| Everything reserved                                                                  | `lineRow 'all'`   | cut label | opens, box ticks  |                          | yes  |
+| Reserved, on the page of a piece                                                     | `lineRow 'piece'` | cut label | shows the options |                          | yes  |
+| Which did you cut?                                                                   | `lineRow 'ask'`   | cut label | ticks             |                          | no   |
+| What is left?                                                                        | `listItem`        |           | ticks             |                          | no   |
+| Write these on the offcuts, "You already have one of these", used from stock, to buy | `listItem`        |           | only to read      | number, drawing, amount  | no   |
+| Projects                                                                             | `projectRow`      |           | opens the project | its picture              | no   |
+| Parts of a project                                                                   | `partRow`         |           | opens the part    | amount                   | no   |
+| Shopping list, with supplies and other items                                         | `listItem`        |           |                   | "Got it"                 | no   |
+| Maintenance checklist                                                                | `taskRow`         |           | ticks             | "Remove", while removing | no   |
+
+## Why some differ
+
+- **No dots where a box asks something.** The box is the answer; a second menu beside it would offer the same thing twice.
+- **No dots on projects, parts, supplies.** One tap opens the screen where everything about them is changed. Pieces and cuts have dots because using and reserving them happens many times a day.
+- **No drawing for cuts and parts.** Several cuts share one sheet; the sheet's page shows where they are.
+- **The number is big at the right in "Write these on the offcuts".** It is what the screen is about.
+- **Hardware and paint** (`supplyRow`) is laid out by itself, because counting with the big −1 and +1 is the point of that list. It uses the same text, `itemText()`. Its picture is at the left, as "Running low" is at the right.
+- **Big cards** in Find (`resultCard`) and in a project (`sheetCard`) show where to cut, so the drawing is big. The text above it is `itemText()` too. A project's cards have buttons of their own instead of dots.
+- **Receipts** are tiles: he recognises them by the picture.

@@ -21,13 +21,13 @@ function addOneByOne(what, list, add) {
 }
 const extrasHtml = () =>
   state.extras.length
-    ? `<section class="field others"><h2>Other items</h2><ul class="rows">${[...state.extras]
-        .reverse() // the newest on top, right under the field
-        .map(
-          (x) =>
-            `<li><div class="piece plain"><span><b class="name">${esc(x.text)}</b></span>${actionButton('gotextra', x.id, 'Got it', 'quiet')}</div></li>`,
-        )
-        .join('')}</ul></section>`
+    ? `<section class="field others"><h2>Other items</h2>${listHtml(
+        [...state.extras]
+          .reverse() // the newest on top, right under the field
+          .map((x) =>
+            listItem({ name: 1, title: esc(x.text), side: actionButton('gotextra', x.id, 'Got it', 'quiet') }),
+          ),
+      )}</section>`
     : '';
 // from a backup file
 const readExtras = (list) =>

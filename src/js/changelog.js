@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.42',
+    '30 Dec 2026, 12:24',
+    [
+      'Every list in the app is built from the same item now. Number and size stand together on the first line, as on the page of a piece, then material and thickness, then where it is.',
+      'Similar pieces have the three dots too, with the same menu as in My stock.',
+      'The drawing fades out in the corner behind the three dots, and is always in the same place, however much text there is.',
+      'Project > Reserve from my stock: the pieces have their drawing, the box at the left reserves, and a tap on the rest opens the piece.',
+      'Page of a piece: the reserved cuts have three dots at the top right, not an arrow.',
+      'How many there are is the same light badge in every list, and only there for more than one.',
+      'Back from a piece, a list is where you left it and no longer at the top.',
+    ],
+  ],
+  [
     '0.41.1',
     '30 Dec 2026, 12:20',
     [
