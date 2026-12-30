@@ -1,13 +1,14 @@
-// “Share picture” and “Share link” behind the three dots, both handed to the phone's share menu. A computer downloads the picture.
-// The link opens a page with the drawing to turn and all sizes, see share-link.js and ../piece/. Hardware and paint have no such
-// drawing, and a link can't carry a photo, so there it is only the picture.
+// “Share” behind the three dots: a picture, and for a piece also a line of text with a link to its own page, where the drawing can be
+// turned, see share-link.js and ../piece/. The phone's share menu gets all of it at once. A computer downloads the picture and copies
+// the text.
 //
 // The picture is built like the item's card in the list, in the same colours: number and size, the drawing, then the facts in cells.
 // Added to it is what whoever gets it can't see: which way the grain runs and the first photo. Left out is what only concerns the
 // workshop: location, note, projects and what is reserved. Of several alike it says how many are free. The banana is left out too, as
 // the size is written on it.
 //
-// No text goes along with the picture: iPhones are known to drop either the text or the picture when both are shared at once. He writes in the chat.
+// iPhones are reported to drop the picture when there is text with it, and Android to send both (WebKit bug 251500). That is fine for a
+// piece, as the link gets through and says it all. Hardware and paint have no page, so there nothing goes along with the picture.
 
 const SHARE_WIDTH = 1080; // px, what messengers show without shrinking it further
 const SHARE_EDGE = 40;
@@ -187,13 +188,6 @@ const prepareShare = (kind, id) => {
   sharing = null;
   setTimeout(() => sheet.open && shareReady(kind, id), 350);
 };
-const shareItem = async (kind, id) => {
-  try {
-    await saveFile(await shareReady(kind, id));
-  } catch {
-    showError('Making the picture did not work.');
-  }
-};
 // what stands in front of the link; he can still change it in the chat
 const linkText = (p, n) => {
   // "birch ply" inside a sentence, but MDF, and what he named himself stays as he wrote it
@@ -202,20 +196,19 @@ const linkText = (p, n) => {
   return `Look at ${n > 1 ? `these ${n} pieces` : 'this piece'} of ${p.t} mm ${m}, ${sizeText(p)}`;
 };
 
+const shareItem = async (kind, id) => {
+  const p = kind === 'piece' && pieceById(id),
+    n = p && (freeCount(p) || p.q),
+    text = p ? `${linkText(p, n)}\n${pieceLink(p, n)}` : '';
+  try {
+    const done = await saveFile(await shareReady(kind, id), text);
+    if (done !== 'saved' || !text || !(await copyText(text))) return;
+    openSheet('Picture saved, link copied', '<p class="about"><b>Picture saved, link copied</b></p>');
+  } catch {
+    showError('Sharing did not work here.');
+  }
+};
 Object.assign(actions, {
-  // text and link as one, as some apps keep only one of two
-  async sharelink(d) {
-    const p = pieceById(+d.v),
-      n = freeCount(p) || p.q,
-      text = `${linkText(p, n)}\n${pieceLink(p, n)}`;
-    try {
-      if (navigator.share) return await navigator.share({ text });
-    } catch (e) {
-      if (e.name === 'AbortError') return;
-    }
-    if (!(await copyText(text))) return showError('Copying did not work here.');
-    openSheet('Link copied', `<p class="about"><b>Link copied</b> ${esc(linkText(p, n))}</p>`);
-  },
   sharepiece: (d) => shareItem('piece', +d.v),
   sharesupply(d) {
     leaveOverlays();

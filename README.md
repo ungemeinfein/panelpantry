@@ -33,7 +33,7 @@ The photo behind the logo is `src/home-workshop.jpg`. To swap it, save another u
 
 Every list uses the same item, `list-item.js`; which list shows what, and why, is in [docs/list-items.md](docs/list-items.md).
 
-`src/piece/` is the page behind “Share link”, built into `piece/index.html`. It borrows the drawing from the app and gets everything else from the link itself (`share-link.js`), so nothing is stored for it. Sent links must keep working: add to the link, never change what a letter in it means.
+`src/piece/` is the page behind the link that “Share” sends along, built into `piece/index.html`. It borrows the drawing from the app and gets everything else from the link itself (`share-link.js`), so nothing is stored for it. Sent links must keep working: add to the link, never change what a letter in it means.
 
 `build.mjs` lists the files in the order they run. They share one scope, so a name may exist only once.
 

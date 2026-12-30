@@ -7,12 +7,14 @@ const STORAGE_KEY = 'sheet-stock';
 // Placeholder photos for the sample pieces, by piece number. None here.
 const DEMO_PHOTOS = {};
 
-// Gives a file to the person: the phone's share sheet or a download. True when it was handed over.
-async function saveFile(f) {
-  if (touchScreen.matches && navigator.canShare?.({ files: [f] }))
+// Gives a file to the person: the phone's share sheet or a download. text = what goes along where it is shared.
+// 'shared' or 'saved', false when it was called off.
+async function saveFile(f, text) {
+  const all = { files: [f], ...(text && { text }) };
+  if (touchScreen.matches && navigator.canShare?.(all))
     try {
-      await navigator.share({ files: [f] });
-      return true;
+      await navigator.share(all);
+      return 'shared';
     } catch (e) {
       if (e.name === 'AbortError') return false;
     }
@@ -21,7 +23,7 @@ async function saveFile(f) {
   a.download = f.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
-  return true;
+  return 'saved';
 }
 
 // where the page behind a shared link is, see share-link.js. Links already sent stop working when the app moves to another address

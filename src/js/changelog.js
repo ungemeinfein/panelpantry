@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.58',
+    '30 Dec 2026, 14:40',
+    [
+      'Sharing a piece is one thing again: “Share” behind the three dots sends the picture together with a line and the link to its page.',
+      'On a computer it saves the picture and copies the line with the link.',
+      'Hardware and paint are shared as a picture, without a link.',
+    ],
+  ],
+  [
     '0.57',
     '30 Dec 2026, 14:35',
     [

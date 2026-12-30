@@ -3161,8 +3161,7 @@ test('share: a piece and a bucket of paint go to the phone as one picture each',
         return page.evaluate(() => window.shared);
       };
       const piece = await share('.more', '#c-sharepiece');
-      // only the picture: with text beside it, iPhones drop one of the two
-      assert.deepEqual(Object.keys(piece).sort(), ['active', 'files', 'h', 'w']);
+      assert.match(piece.text, /^Look at .+ mm\nhttp\S+\/piece\/#m=\S+$/);
       assert.equal(piece.files.length, 1);
       assert.match(piece.files[0][0], /^[\w ,.-]+ \d+ x \d+ x [\d.]+ mm\.jpg$/);
       assert.deepEqual([piece.files[0][1], piece.w, piece.active], ['image/jpeg', 1080, true]);
@@ -3180,6 +3179,8 @@ test('share: a piece and a bucket of paint go to the phone as one picture each',
       await lookAt(page, 'paint');
       await page.tap('#b-start-supplies');
       const bucket = await share('.more', '#u-sharesupply');
+      // they have no page, and with text beside it an iPhone would drop the picture
+      assert.equal('text' in bucket, false);
       assert.match(bucket.files[0][0], /litres?\.jpg$|ml\.jpg$/);
       await page.locator('.piece').first().tap();
       assert.equal((await share('#pieceopts', '#u-sharesupply')).files[0][0], bucket.files[0][0]);
@@ -3187,13 +3188,16 @@ test('share: a piece and a bucket of paint go to the phone as one picture each',
     { samples: true },
   ));
 
-test('share link: the page behind it shows the piece alone, whatever the link says', () =>
+test('share: the page behind it shows the piece alone, whatever the link says', () =>
   phone(async (page, context) => {
-    await page.addInitScript(() => (navigator.share = async (d) => void (window.shared = d)));
+    await page.addInitScript(() => {
+      navigator.canShare = () => true;
+      navigator.share = async ({ files, ...d }) => void (window.shared = d);
+    });
     await page.reload();
     await page.tap('#b-start-stock');
     await page.locator('.more').first().tap();
-    await page.tap('#c-sharelink');
+    await page.tap('#c-sharepiece');
     await page.waitForFunction(() => window.shared);
     const { text, ...rest } = await page.evaluate(() => window.shared),
       [line, link] = text.split('\n'),
