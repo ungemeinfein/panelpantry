@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.44.2',
+    '30 Dec 2026, 12:36',
+    [
+      'Home screen: when switching between sheet wood, hardware and paint, the big buttons on show still leave with the finger, but the next ones fade in where they stay instead of coming in from the side.',
+      'Adding or editing hardware and paint: the bar at the top says so, and the page no longer repeats it.',
+      'Repair: the text fields for hardware, paint and project details no longer sit in a frame that cut them off.',
+    ],
+  ],
+  [
     '0.45',
     '30 Dec 2026, 12:34',
     [

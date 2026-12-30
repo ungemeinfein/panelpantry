@@ -3437,7 +3437,7 @@ input[type='date'] {
   padding: 12px var(--inset);
   border-top: 1px solid var(--hair);
 }
-.details {
+dl.details {
   margin: 0;
   padding-inline: var(--inset);
   border: 1px solid var(--rim);
@@ -3445,22 +3445,22 @@ input[type='date'] {
   background: var(--card);
   font-size: 17px;
 }
-.details div {
+dl.details div {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
   gap: 12px;
   padding-block: 12px;
 }
-.details div + div {
+dl.details div + div {
   border-top: 1px solid var(--hair);
 }
-.details dt {
+dl.details dt {
   color: var(--soft);
 }
-.details .none {
+dl.details .none {
   color: var(--soft);
 }
-.details dd {
+dl.details dd {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

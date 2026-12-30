@@ -436,7 +436,7 @@ const homeButtons = (tab) => {
     name = tab === 'paint' ? 'paint' : 'hardware';
   return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}`;
 };
-// All of them are there side by side, so that a swipe can pull the next ones in, see wheel.js. Only those on show can be used.
+// All of them are there at once, so that a swipe can fade the next ones in, see wheel.js. Only those on show can be used.
 const pagesHtml = () =>
   `<div id="pages">${Object.keys(TABS)
     .map((k) =>
@@ -490,9 +490,7 @@ function headerHtml(stay) {
             ? 'My paint'
             : 'My hardware'
           : state.v === 'u_form'
-            ? inPaint(state.sup)
-              ? 'Paint'
-              : 'Hardware'
+            ? `${state.sup.id ? 'Edit' : 'Add'} ${inPaint(state.sup) ? 'paint' : 'hardware'}`
             : RECEIPT_SCREENS.includes(state.v)
               ? 'Receipts'
               : a

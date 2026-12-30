@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MIoP9tcAGDW5POyKriDAoJ101VIy9lY7h/h99Em4TJM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qa3Js8REEcWIY8TITHtvXmc1I/06hiHEUXQHigFfNEQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3454,7 +3454,7 @@ input[type='date'] {
   padding: 12px var(--inset);
   border-top: 1px solid var(--hair);
 }
-.details {
+dl.details {
   margin: 0;
   padding-inline: var(--inset);
   border: 1px solid var(--rim);
@@ -3462,22 +3462,22 @@ input[type='date'] {
   background: var(--card);
   font-size: 17px;
 }
-.details div {
+dl.details div {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
   gap: 12px;
   padding-block: 12px;
 }
-.details div + div {
+dl.details div + div {
   border-top: 1px solid var(--hair);
 }
-.details dt {
+dl.details dt {
   color: var(--soft);
 }
-.details .none {
+dl.details .none {
   color: var(--soft);
 }
-.details dd {
+dl.details dd {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -7518,6 +7518,15 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.44.2',
+    '30 Dec 2026, 12:36',
+    [
+      'Home screen: when switching between sheet wood, hardware and paint, the big buttons on show still leave with the finger, but the next ones fade in where they stay instead of coming in from the side.',
+      'Adding or editing hardware and paint: the bar at the top says so, and the page no longer repeats it.',
+      'Repair: the text fields for hardware, paint and project details no longer sit in a frame that cut them off.',
+    ],
+  ],
+  [
     '0.45',
     '30 Dec 2026, 12:34',
     [
@@ -9712,7 +9721,7 @@ const homeButtons = (tab) => {
     name = tab === 'paint' ? 'paint' : 'hardware';
   return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}`;
 };
-// All of them are there side by side, so that a swipe can pull the next ones in, see wheel.js. Only those on show can be used.
+// All of them are there at once, so that a swipe can fade the next ones in, see wheel.js. Only those on show can be used.
 const pagesHtml = () =>
   `<div id="pages">${Object.keys(TABS)
     .map((k) =>
@@ -9766,9 +9775,7 @@ function headerHtml(stay) {
             ? 'My paint'
             : 'My hardware'
           : state.v === 'u_form'
-            ? inPaint(state.sup)
-              ? 'Paint'
-              : 'Hardware'
+            ? `${state.sup.id ? 'Edit' : 'Add'} ${inPaint(state.sup) ? 'paint' : 'hardware'}`
             : RECEIPT_SCREENS.includes(state.v)
               ? 'Receipts'
               : a
@@ -12535,7 +12542,7 @@ Object.assign(screens, {
       packed = s.k !== 'piece',
       paint = inPaint(s);
     return {
-      h: `<h1>${s.id ? (paint ? 'Edit paint' : 'Edit hardware') : paint ? 'Add paint' : 'Add hardware'}</h1>${
+      h: `<h1 class="vh">${s.id ? (paint ? 'Edit paint' : 'Edit hardware') : paint ? 'Add paint' : 'Add hardware'}</h1>${
         paint
           ? ''
           : twoWays('Count', 'countby', s.k, [
@@ -12895,7 +12902,7 @@ Object.assign(actions, {
 /* ==== wheel.js ==== */
 // The row of pills on the home screen: which stock it is about. The chosen one always sits in the middle and the others beside it,
 // so the row goes round: after the last comes the first again. A swipe turns it, and so does a tap on a pill at the side.
-// The big buttons below move along with it, one page for each pill, and can be swiped just the same.
+// The big buttons below change along with it, one page for each pill, and can be swiped just the same.
 //
 // Every pill is there twice, or one would have to jump from one end to the other in plain sight. All of them lie on top of each other
 // in the middle, and paintWheel() pushes each to its place.
@@ -12903,7 +12910,7 @@ Object.assign(actions, {
 const TAB_KEYS = Object.keys(TABS);
 const WHEEL_GAP = 3, // on top of what the smaller size leaves
   WHEEL_SMALLER = 0.12, // how much smaller the ones at the side are
-  WHEEL_MS = 320;
+  WHEEL_MS = 380;
 const wheelHtml = () =>
   `<div id="wheel" role="group" aria-label="What to look at">${[0, 1]
     .flatMap((copy) =>
@@ -12948,17 +12955,27 @@ function paintWheel() {
   });
   paintPages();
 }
-// The pages lie on top of each other too. The next one is a whole screen away, so three of them are enough to go round.
+// The pages lie on top of each other too. The one that was on show leaves with the finger, and the next one doesn't come in from the
+// side but appears where it stays, once most of the first is gone: side by side they looked like a board being pushed around.
+let wheelRest = 0; // the pill in the middle before all this
 function paintPages() {
-  const box = $('pages'),
-    n = TAB_KEYS.length,
-    width = box.clientWidth;
+  const n = TAB_KEYS.length,
+    box = $('pages');
+  if (!wheelFrame && !wheelDrag) wheelRest = Math.round(wheelAt);
+  while (Math.abs(wheelAt - wheelRest) >= 1) wheelRest += Math.sign(wheelAt - wheelRest);
+  const gone = wheelAt - wheelRest,
+    far = Math.abs(gone),
+    leaving = wrap(wheelRest, n),
+    coming = wrap(wheelRest + Math.sign(gone), n);
   [...box.children].forEach((page, i) => {
-    const away = wrap(i - wheelAt + n / 2, n) - n / 2,
-      far = Math.abs(away);
-    page.style.transform = away ? `translateX(${away * width}px)` : '';
-    page.style.opacity = 1 - Math.min(1, far) * 0.6;
-    page.style.visibility = far < 0.999 ? '' : 'hidden';
+    const shown = Math.max(0, i === leaving ? 1 - far / 0.65 : i === coming ? (far - 0.4) / 0.6 : 0);
+    page.style.transform = !far
+      ? ''
+      : i === leaving
+        ? `translateX(${-gone * box.clientWidth}px)`
+        : `scale(${0.96 + 0.04 * shown})`;
+    page.style.opacity = shown;
+    page.style.visibility = shown ? '' : 'hidden';
   });
 }
 function turnWheel(to) {
@@ -15259,7 +15276,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-b68c9b28') {
+    if (all.length && all.at(-1) !== 'sheet-stock-d0124670') {
       due = true;
       swap();
     }

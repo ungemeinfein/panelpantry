@@ -173,7 +173,7 @@ Object.assign(screens, {
       packed = s.k !== 'piece',
       paint = inPaint(s);
     return {
-      h: `<h1>${s.id ? (paint ? 'Edit paint' : 'Edit hardware') : paint ? 'Add paint' : 'Add hardware'}</h1>${
+      h: `<h1 class="vh">${s.id ? (paint ? 'Edit paint' : 'Edit hardware') : paint ? 'Add paint' : 'Add hardware'}</h1>${
         paint
           ? ''
           : twoWays('Count', 'countby', s.k, [

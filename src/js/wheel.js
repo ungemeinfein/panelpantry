@@ -1,6 +1,6 @@
 // The row of pills on the home screen: which stock it is about. The chosen one always sits in the middle and the others beside it,
 // so the row goes round: after the last comes the first again. A swipe turns it, and so does a tap on a pill at the side.
-// The big buttons below move along with it, one page for each pill, and can be swiped just the same.
+// The big buttons below change along with it, one page for each pill, and can be swiped just the same.
 //
 // Every pill is there twice, or one would have to jump from one end to the other in plain sight. All of them lie on top of each other
 // in the middle, and paintWheel() pushes each to its place.
@@ -8,7 +8,7 @@
 const TAB_KEYS = Object.keys(TABS);
 const WHEEL_GAP = 3, // on top of what the smaller size leaves
   WHEEL_SMALLER = 0.12, // how much smaller the ones at the side are
-  WHEEL_MS = 320;
+  WHEEL_MS = 380;
 const wheelHtml = () =>
   `<div id="wheel" role="group" aria-label="What to look at">${[0, 1]
     .flatMap((copy) =>
@@ -53,17 +53,27 @@ function paintWheel() {
   });
   paintPages();
 }
-// The pages lie on top of each other too. The next one is a whole screen away, so three of them are enough to go round.
+// The pages lie on top of each other too. The one that was on show leaves with the finger, and the next one doesn't come in from the
+// side but appears where it stays, once most of the first is gone: side by side they looked like a board being pushed around.
+let wheelRest = 0; // the pill in the middle before all this
 function paintPages() {
-  const box = $('pages'),
-    n = TAB_KEYS.length,
-    width = box.clientWidth;
+  const n = TAB_KEYS.length,
+    box = $('pages');
+  if (!wheelFrame && !wheelDrag) wheelRest = Math.round(wheelAt);
+  while (Math.abs(wheelAt - wheelRest) >= 1) wheelRest += Math.sign(wheelAt - wheelRest);
+  const gone = wheelAt - wheelRest,
+    far = Math.abs(gone),
+    leaving = wrap(wheelRest, n),
+    coming = wrap(wheelRest + Math.sign(gone), n);
   [...box.children].forEach((page, i) => {
-    const away = wrap(i - wheelAt + n / 2, n) - n / 2,
-      far = Math.abs(away);
-    page.style.transform = away ? `translateX(${away * width}px)` : '';
-    page.style.opacity = 1 - Math.min(1, far) * 0.6;
-    page.style.visibility = far < 0.999 ? '' : 'hidden';
+    const shown = Math.max(0, i === leaving ? 1 - far / 0.65 : i === coming ? (far - 0.4) / 0.6 : 0);
+    page.style.transform = !far
+      ? ''
+      : i === leaving
+        ? `translateX(${-gone * box.clientWidth}px)`
+        : `scale(${0.96 + 0.04 * shown})`;
+    page.style.opacity = shown;
+    page.style.visibility = shown ? '' : 'hidden';
   });
 }
 function turnWheel(to) {
