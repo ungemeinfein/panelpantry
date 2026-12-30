@@ -60,7 +60,7 @@ const factsHtml = (p, mat, loc, n) =>
   `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || p.re || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${reclaimedHtml(p)}${n ? amountHtml(p) : ''}</span>` : ''}${plannedHtml(p)}${remarkHtml(p)}`;
 // one piece in a list; what = its second line, count = how many cuts were asked for
 const stockRow = (p, what, { place = true, tags = [], count } = {}) =>
-  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
+  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button>${moreButton(p, count)}</li>`;
 // The same card with nothing in it, for when nothing fits: the markup of stockRow, with a bar where each line of text would be.
 // It never moves, or it would look like loading.
 const emptyCard = () => {
@@ -125,7 +125,7 @@ const sawNote = (p, n, count) => {
 const resultCard = (p, n, count, tag, extra) => {
   const a = photosOf(p),
     k = a.length + 1;
-  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div></li>`;
+  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${factsHtml(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), 1, 1)}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;

@@ -6,7 +6,6 @@ const PROJECT_SCREENS = [
   'p_name',
   'project',
   'p_stock',
-  'workon',
   'p_mat',
   'p_thick',
   'p_part',
@@ -88,9 +87,9 @@ const reservedText = (pr) => (pr.plan.length ? `${piecesText(pr.plan.length)} re
 // someone who has only those would think they are gone. Unless a used piece is just added to its record, picking one opens it again.
 const projectChoice = (action, first = []) => {
   const button = (small) => (pr) =>
-      actionButton(action, pr.id, `<span>${esc(pr.name)}${small ? `<small>${small}</small>` : ''}</span>`, action === 'setwork' && pr.id === state.work ? 'on' : ''), // prettier-ignore
+      actionButton(action, pr.id, `<span>${esc(pr.name)}${small ? `<small>${small}</small>` : ''}</span>`, !record && pr.id === state.work ? 'on' : ''), // prettier-ignore
     done = archivedProjects().slice(0, 5),
-    record = action === 'forproject' && !['reserve', 'work'].includes(state.take.then);
+    record = action === 'forproject' && state.take.then !== 'reserve';
   return `<div class="col1">${unique([...first, ...activeProjects()].filter(Boolean))
     .map(button())
     .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>${
@@ -98,13 +97,6 @@ const projectChoice = (action, first = []) => {
       ? `<section class="field"><h2>Done</h2><div class="col1">${done.map(button(record ? '' : 'Goes back to in progress')).join('')}</div></section>`
       : ''
   }`;
-};
-// at the top of Find: the project he is working on, a tap opens it; without one a way to pick it
-const workChip = () => {
-  const pr = workProject();
-  return pr || activeProjects().length
-    ? `<div class="chosen work">${actionButton(pr ? 'openwork' : 'workon', '', `${icon('list')}<span>${pr ? esc(pr.name) : 'Choose project'}</span>`, pr ? 'now' : '')}</div>`
-    : '';
 };
 // one project in a list, with its picture on the right
 const projectRow = (pr) => {
@@ -211,13 +203,9 @@ ${
           ([v, t, now]) =>
             `<button id="is-${v}" data-a="setstatus" data-v="${v}" class="${now ? 'on' : ''}" aria-pressed="${!!now}">${t}</button>`,
         )
-        .join('')}</div>${
-        pr.done
-          ? ''
-          : pr.id === state.work
-            ? `<div class="working"><p>${icon('tick')}Picked in Find</p><div class="links">${actionButton('workon', '', 'Change', 'link')}${actionButton('setwork', 0, 'Clear', 'link')}</div></div>`
-            : `<div class="links">${actionButton('setwork', pr.id, 'Use in Find', 'link')}</div>`
-      }${pic ? `<button class="projectpic" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
+        .join(
+          '',
+        )}</div>${pic ? `<button class="projectpic" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
           ? `<section class="field"><h2>Cut from stock</h2><ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : 'I cut this', 'quiet') + release(x))).join('')}</ul></section>`
           : ''
@@ -230,7 +218,7 @@ ${
           ? `<section class="field"><h2>Used from stock</h2><ul class="rows">${pr.used.map((x) => `<li><div class="piece plain"><span><b>${bigSizeHtml(x)}</b><span class="what">${esc(pieceName(x))}</span></span><span class="times">${x.q}×</span></div></li>`).join('')}</ul></section>`
           : ''
       }
-${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
+${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
       b: pr.done
         ? ''
         : ready
@@ -238,13 +226,6 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
           : s.open
             ? '<button class="main" id="next" data-a="check">Check my stock</button>'
             : '',
-    };
-  },
-  // which project Find works for
-  workon() {
-    return {
-      h: `<h1>Choose project</h1>${projectChoice('setwork')}`,
-      b: '<button class="main" id="next" data-a="setwork" data-v="0">No project</button>',
     };
   },
   // the whole stock: a tap reserves a piece for the project, or releases it again
@@ -472,7 +453,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
   p_pick() {
     const x = state.part;
     return {
-      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1>${projectChoice('pickproject')}`,
+      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1>${projectChoice('pickproject', [workProject()])}`,
       b: '<button class="main" id="next" data-a="noproject">No project</button>',
     };
   },

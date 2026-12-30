@@ -1287,7 +1287,14 @@ textarea {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+/* right above the button it belongs to */
+#phone #bar #b-reserve-ask {
+  grid-column: 1;
+  min-width: 100%;
+  margin-bottom: -6px;
+}
 #reserve {
+  grid-column: 1;
   padding-inline: 10px;
 }
 .typing #bar .link,
@@ -2055,12 +2062,13 @@ button.stage {
   font-weight: 400;
   color: var(--soft);
 }
-/* a row of My stock, pushed aside to show what can be done with it */
-.rows li.swiped {
+/* a row of My stock or a result of Find, pushed aside to show what can be done with it */
+li.swiped {
   position: relative;
   overflow: hidden;
 }
-.rows .piece {
+#phone .rows .piece,
+#phone .list .piece {
   touch-action: pan-y;
 }
 .swiped .piece {
@@ -2092,13 +2100,110 @@ button.stage {
   background: var(--fill);
   color: var(--ink);
 }
-#phone .acts #q-used {
+#phone .acts #q-take {
   background: var(--accent);
   color: var(--on-accent);
 }
 .acts .ic {
   width: 28px;
   height: 28px;
+}
+/* a result is much taller than a row, so there they are one above the other, with room for what they say */
+.list li.swiped {
+  border-radius: 16px;
+}
+.acts.tall {
+  grid-template: 1fr auto / 1fr;
+}
+#phone .tall button {
+  gap: 6px;
+  padding: 8px 12px;
+}
+#phone .tall button:first-child:last-child {
+  grid-row: 1 / -1;
+}
+.tall small {
+  display: block;
+  max-width: 152px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 17px;
+  font-weight: 400;
+}
+.tall .for {
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+#phone .tall #q-change {
+  min-height: 56px;
+  font-size: 16px;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+#phone .tall #q-take {
+  min-height: 104px;
+}
+/* the button for the options on a piece: the right end of a row, the top corner of a result */
+li:has(> .more) {
+  position: relative;
+}
+#phone .more {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 60px;
+  height: 60px;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-content: center;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+}
+.more .ic {
+  width: 28px;
+  height: 28px;
+}
+#phone .rows .more {
+  width: 52px;
+  height: 100%;
+}
+.rows li:has(> .more) .piece {
+  grid-template-columns: minmax(0, 1fr) 64px;
+  gap: 10px;
+  padding-right: 50px;
+}
+.rows li:has(> .more) .pic canvas {
+  width: 100%;
+  height: auto;
+}
+.rows li:has(> .more) .pic .amount {
+  top: -16px;
+  right: -8px;
+}
+#sheet .about {
+  margin: 0;
+  padding: 6px 24px 14px;
+  border-bottom: 1px solid var(--rim);
+  color: var(--soft);
+  font-size: 18px;
+}
+#sheet .about b {
+  color: var(--ink);
+}
+#sheet .try {
+  display: grid;
+  gap: 10px;
+  padding: 8px 24px 16px;
+  border-bottom: 1px solid var(--rim);
+}
+#sheet .try h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 550;
 }
 #full {
   width: 100%;
@@ -2457,43 +2562,17 @@ button.stage {
 .piece.plain:disabled {
   opacity: 0.55;
 }
-.work button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.work span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.work .ic {
-  flex: none;
-  width: 22px;
-  height: 22px;
-}
-.working p {
-  font-weight: 600;
-}
-.working .ic {
-  width: 22px;
-  height: 22px;
-  margin-right: 6px;
-  vertical-align: -5px;
-}
-#reserve span {
+#reserve span,
+#next span {
   min-width: 0;
 }
-#reserve small {
+#reserve small,
+#next small {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 17px;
-}
-.working {
-  display: grid;
-  gap: 8px;
 }
 .col1 small {
   display: block;

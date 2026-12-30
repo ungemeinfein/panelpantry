@@ -5,6 +5,27 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.30',
+    '30 Dec 2026, 09:42',
+    [
+      'Every piece in My stock and in the results of Find has a button with three dots: reserve, reserve for another project, “I used it” and edit, without opening the piece.',
+      'With a size in Find, it says which cut is reserved, for example “Reserve 3× 600 × 400 mm”, and for which project.',
+      'To try out: the menu has a switch “Options on a piece”. With “Swipe” the three dots are gone, and pushing a piece to the left shows the options, now in Find too. Only one of the two will stay.',
+      'After reserving or editing from the list, the list is back at the same place.',
+    ],
+  ],
+  [
+    '0.29',
+    '30 Dec 2026, 09:42',
+    [
+      'Find no longer mentions projects at the start. Which project it is for is asked only when “Reserve for a project” is tapped.',
+      'The project picked last stays picked, and its name is on the Reserve button, in My stock too. “Change project” right above it reserves for another one, which is then remembered.',
+      'Once that project is done or deleted, Reserve asks again.',
+      'What isn’t in stock: “Put it on the shopping list” shows the project as well, with “Change project” above it.',
+      'A project’s page: “Find a piece” starts a search for that project, and the back button leads there again. It replaces “Use in Find”.',
+    ],
+  ],
+  [
     '0.28',
     '30 Dec 2026, 09:34',
     [

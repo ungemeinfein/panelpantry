@@ -260,29 +260,11 @@ Object.assign(actions, {
     state.hist = [];
     go('used', 1);
   },
-  // from Find, with Back leading there again
-  openwork() {
-    state.pr = state.work;
-    go('project');
-  },
-  workon() {
-    state.part = null;
-    state.take = { q: 1, then: 'work' }; // for a project that is made on the way
-    go('workon');
-  },
-  setwork(d) {
-    state.work = +d.v;
-    if (projectById(state.work)?.done) dropUndo();
-    reopen(projectById(state.work));
-    state.take = null;
-    const at = state.hist.lastIndexOf('workon');
-    if (state.v !== 'workon' && at < 0) return render();
-    const before = at < 0 ? state.hist : state.hist.slice(0, at),
-      inFind = (v) => v === 'f_mat' || v === 'results';
-    if (before.at(-1) === 'project' && !inFind(before.at(-2))) return openProject(state.work || state.pr);
-    if (before.at(-1) === 'project') before.pop();
-    state.hist = before.slice(0, -1);
-    go(before.at(-1) || 'home', 1);
+  // a search that starts on a project's page is for that project, and Back leads there again
+  findfor() {
+    state.work = state.pr;
+    actions.start({ v: 'find' });
+    state.hist = ['home', 'projects', 'project'];
   },
   fromstock() {
     go('p_stock');
@@ -298,23 +280,32 @@ Object.assign(actions, {
     state.take = { q: 1, then: 'reserve', pr: pr.id };
     freeCount(p) > 1 ? go('howmany') : askProject(1);
   },
-  reserve() {
+  // ask = for another project than the one picked last, whose name is on the button
+  reserve(d) {
     // from Find with a size: only the cuts, and how many sheets is a question only if one isn't enough
     const n = freeCount(pieceById(state.id)),
       size = neededSize(),
       cuts = state.cut && size[1] ? { size, n: state.cut } : null,
       enough = cuts && (state.find.q || 1) - (state.find.got || 0) <= cuts.n;
-    state.take = { q: 1, then: 'reserve', pr: findProject()?.id, cuts };
+    state.take = {
+      q: 1,
+      then: 'reserve',
+      pr: d.v === 'ask' ? 0 : workProject()?.id,
+      cuts,
+      ...(['stock', 'results'].includes(state.v) && { top: $('view').scrollTop }),
+    };
     n > 1 && !enough ? go('howmany') : askProject(1);
   },
   // the project was picked, 0 = none
   forproject(d) {
-    const { q, then, cuts } = state.take;
-    if (then === 'work') return actions.setwork(d);
+    const { q, then, cuts, pr: given, top } = state.take;
     if (then !== 'reserve') return actions.take(q, projectById(+d.v));
     const pr = projectById(+d.v),
       p = pieceById(state.id),
-      from = Math.max(state.hist.lastIndexOf('piece'), state.hist.lastIndexOf('p_stock'));
+      from =
+        top === undefined
+          ? Math.max(state.hist.lastIndexOf('piece'), state.hist.lastIndexOf('p_stock'))
+          : Math.max(state.hist.lastIndexOf('results'), state.hist.lastIndexOf('stock'));
     const what = cuts
       ? `${cuts.n * q > 1 ? `${cuts.n * q} × ` : ''}${cuts.size.join(' × ')} mm`
       : q > 1
@@ -322,6 +313,7 @@ Object.assign(actions, {
         : 'Piece';
     rememberUndo(`${what} reserved for ${pr.name}.${pr.done ? ' It is in progress again.' : ''}`);
     reopen(pr);
+    if (!given) state.work = pr.id; // it stays picked until he picks another one
     if (!cuts) reservePiece(pr, p, q);
     else if (reserveCuts(pr, p, cuts.size, cuts.n, q)) state.undo.text += ' It may be tight.';
     state.cut = 0; // the drawing shows it as reserved now
@@ -332,6 +324,7 @@ Object.assign(actions, {
       if (v !== state.v) {
         go(v, 1);
         $('hold-' + p.id)?.scrollIntoView({ block: 'center' });
+        if (top !== undefined) $('view').scrollTop = top;
         return;
       }
     }
@@ -416,13 +409,13 @@ Object.assign(actions, {
     }
   },
   // from Find: what the stock doesn't cover
-  tolist() {
+  tolist(d) {
     const f = state.find,
       [l, w] = neededSize(),
       n = missingInSearch();
     state.take = null;
     state.part = { ...blankPart(), m: f.m[0], t: f.t[0], l, w, q: n, buy: n };
-    if (workProject()) actions.pickproject({ v: state.work });
+    if (workProject() && d.v !== 'ask') actions.pickproject({ v: state.work });
     else go('p_pick');
   },
   // on the list without a project
@@ -442,6 +435,7 @@ Object.assign(actions, {
     const { name, m, t, l, w, q, buy } = state.part;
     dropUndo();
     reopen(projectById(+d.v));
+    state.work = +d.v;
     addPart(projectById(+d.v), { name, m, t, l, w, q, buy });
     state.part = null;
     state.flow = 'projects';

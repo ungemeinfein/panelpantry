@@ -1,4 +1,4 @@
-// My stock: pushing a row to the left shows Edit and Used behind it. It never does more than that by itself, however far it is pushed.
+// My stock: pushing a row to the left shows Edit and Used behind it. In Find it is Reserve and Used, behind a result. It never does more than that by itself, however far it is pushed.
 {
   const W = 176;
   let row = null,
@@ -8,7 +8,18 @@
     at = 0,
     going = 0,
     quiet = 0;
-  const open = () => document.querySelector('.rows .swiped.open');
+  const button = (go, i, text, v, n, ask) =>
+    `<button data-a="${go}" data-v="${v}" data-n="${n || 0}"${ask ? ' data-ask="ask"' : ''} id="q-${ask ? 'change' : go.slice(5)}">${i ? icon(i) : ''}<span>${text}</span></button>`;
+  const actsOf = (v, n) => {
+    const { can, what } = reservable(pieceById(+v), +n),
+      pr = workProject(),
+      used = button('quicktake', 'tick', 'Used', v, n);
+    if (state.v === 'stock') return `<div class="acts">${button('quickedit', 'edit', 'Edit', v)}${used}</div>`;
+    // what is close but doesn't fit has a low row, without room for the project: there it is always asked
+    if (row.closest('.rows')) return `<div class="acts">${can ? button('quickreserve', 'mark', 'Reserve', v, n, 1) : button('quickedit', 'edit', 'Edit', v)}${used}</div>`; // prettier-ignore
+    return `<div class="acts tall">${can ? `<div class="for">${button('quickreserve', 'mark', `Reserve${what ? `<small>${what}</small>` : ''}${pr ? `<small>${esc(pr.name)}</small>` : ''}`, v, n)}${pr ? button('quickreserve', '', 'Change project', v, n, 1) : ''}</div>` : ''}${used}</div>`;
+  };
+  const open = () => document.querySelector('.swiped.open');
   const settle = (li, show) => {
     const b = li.querySelector('.piece');
     b.classList.add('back');
@@ -29,8 +40,9 @@
       quiet = Date.now();
     }
     row = null;
-    if (state?.v !== 'stock' || e.button) return;
-    const b = e.target.closest('.rows .piece');
+    if (!state?.swipes || !['stock', 'results'].includes(state.v) || e.button) return;
+    if (e.target.closest('.swipe')) return; // photos beside the drawing: there a swipe goes through them
+    const b = e.target.closest('.rows .piece, .list .piece');
     if (!b || e.clientX - $('phone').getBoundingClientRect().left < 24) return;
     row = b.parentNode;
     x0 = e.clientX;
@@ -52,12 +64,8 @@
       if (Math.abs(dx) < 12 || (dx > 0 && !from)) return;
       going = 1;
       if (!row.querySelector('.acts')) {
-        const v = b.dataset.v;
         row.classList.add('swiped');
-        row.insertAdjacentHTML(
-          'beforeend',
-          `<div class="acts"><button data-a="quickedit" data-v="${v}" id="q-edit">${icon('edit')}Edit</button><button data-a="quickused" data-v="${v}" id="q-used">${icon('tick')}Used</button></div>`,
-        );
+        row.insertAdjacentHTML('beforeend', actsOf(b.dataset.v, b.dataset.n));
       }
       b.classList.remove('back');
     }

@@ -712,7 +712,7 @@ addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach
 // What to grey out, and where the cuts go beside it. Of several alike it is the sheet that the cuts would come from,
 // or else the first that is reserved in part; a whole one only when nothing else is left.
 const drawnAreas = (p, n, count) => {
-  const place = count && n?.[1] ? placeWanted(p, n, count, findProject()) : null,
+  const place = count && n?.[1] ? placeWanted(p, n, count, workProject()) : null,
     all = place ? [] : sheetsOf(p),
     sheet = place?.sheet || all.find((k) => k.on.length && !isWhole(k)) || (all.every(isWhole) && all[0]) || { on: [] },
     whole = sheet.on.find((o) => o.s.whole),

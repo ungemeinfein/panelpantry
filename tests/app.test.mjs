@@ -1030,7 +1030,9 @@ test('reserving a cut from Find: greyed out for others, and it moves to the offc
       await page.tap('#b-skip-');
       await answer(page, [l, w, '1']);
       await page.locator('[data-a=open]').first().tap();
-      await page.tap('#reserve');
+      // the project picked last is on the button, another one has to be picked first
+      const change = page.locator('#b-reserve-ask');
+      await ((await change.count()) ? change : page.locator('#reserve')).tap();
       await page.tap(`#b-forproject-${id}`);
     };
     await reserve('800', '300', 1);
@@ -1274,7 +1276,11 @@ test('saving an edit leads back to where it started: the page of the piece, or t
     await page.tap('#back');
     assert.deepEqual(await at(), ['piece', ['home', 'stock'], id]);
     await page.tap('#back');
-    // swiped in My stock
+    // swiped in My stock, once that is switched on in the menu
+    await page.tap('#opts');
+    await page.tap('#cards-1');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
     const row = page.locator(`#p-${id}`);
     await row.evaluate((r) => r.scrollIntoView({ block: 'center' })); // clear of the message with Undo
     const box = await row.boundingBox(),
@@ -1395,48 +1401,138 @@ test('reserve a piece, use it for a project, and no question without projects', 
     assert.deepEqual([s.projects[0].plan.length, s.projects[0].used.length], [many.q - 1, 2]);
   }));
 
-test('the project he is working on: picked in Find, reserved for in one tap, changed and cleared', () =>
+test('Find asks for a project only at Reserve, and the one picked last stays until it is changed', () =>
   phone(async (page) => {
+    const search = async () => {
+      await page.locator('[data-a=tick]:has-text("MDF")').first().tap();
+      for (let i = 0; i < 5 && !(await page.locator('[data-a=open]').count()); i++)
+        await page.tap(i ? '#b-skip-, #next' : '#next');
+      await page.locator('[data-a=open]').first().tap();
+      await page.waitForSelector('#use');
+    };
+    const reserve = () => page.locator('#reserve').innerText();
+    const plans = async () => Object.fromEntries((await stored(page)).projects.map((pr) => [pr.name, pr.plan.length]));
     assert.equal(await page.locator('.big > button').count(), 3);
+    for (const name of ['Bed', 'Desk']) {
+      await newProject(page, name, []);
+      await page.tap('#back');
+      await page.tap('#back');
+    }
     await page.tap('#b-start-find');
-    assert.equal(await page.locator('.work').count(), 0, 'nothing about projects as long as there are none');
-    await page.tap('#back');
-    await newProject(page, 'Bed', []);
-    await page.tap('#back');
-    await page.tap('#back');
-    await page.tap('#b-start-find');
-    await page.tap('.work button');
-    await page.tap('#b-newproject-keep');
-    await page.fill('[id="n-np.name"]', 'Desk');
-    await page.tap('#next');
-    assert.equal(await title(page), 'Specify material');
-    assert.equal(await page.locator('.work').innerText(), 'Desk');
-    await page.locator('[data-a=tick]:has-text("MDF")').first().tap();
-    for (let i = 0; i < 5 && !(await page.locator('[data-a=open]').count()); i++)
-      await page.tap(i ? '#b-skip-, #next' : '#next');
-    await page.waitForSelector('.work');
-    await page.locator('[data-a=open]').first().tap();
-    assert.match(await page.locator('#reserve').innerText(), /Reserve for\s+Desk/);
+    assert.doesNotMatch(await page.locator('#phone').innerText(), /project/i, 'nothing about projects at the start');
+    await search();
+    assert.match(await reserve(), /Reserve for\s+a project/);
+    assert.equal(await page.locator('#b-reserve-ask').count(), 0);
     await page.tap('#reserve');
     if (await page.locator('#b-takeall-').count()) await page.tap('#next');
-    let s = await stored(page);
-    const desk = s.projects.find((pr) => pr.name === 'Desk');
-    assert.deepEqual([desk.plan.length, s.v], [1, 'piece']);
+    await page.locator('[data-a=forproject]', { hasText: 'Desk' }).tap();
+    assert.equal((await stored(page)).v, 'piece');
+    assert.deepEqual(await plans(), { Bed: 0, Desk: 1 });
+    // the next search, and My stock too, go on with it
     await page.tap('#back');
-    // the chip opens the project, and Back leads to the search again
-    await page.tap('.work button');
-    assert.equal(await title(page), 'Desk');
+    await page.tap('#home');
+    await page.tap('#b-start-stock');
+    await page.locator('.rows [data-a=open]').first().tap();
+    assert.match(await reserve(), /Reserve for\s+Desk/);
+    // another one, picked right there, is on the button from then on
+    const left = () => page.locator('#reserve').count();
+    await page.tap('#b-reserve-ask');
+    if (await page.locator('#b-takeall-').count()) await page.tap('#next');
+    assert.equal(await title(page), 'Reserve for which project?');
+    await page.locator('[data-a=forproject]', { hasText: 'Bed' }).tap();
+    assert.deepEqual(await plans(), { Bed: 1, Desk: 1 });
+    await page.tap('#undoit');
+    assert.ok(await left());
+    assert.match(await reserve(), /Reserve for\s+Bed/);
+    // a search from a project's page is for that project, and Back leads there again
     await page.tap('#back');
-    assert.equal((await stored(page)).v, 'results');
-    await page.tap('.work button');
-    await page.tap('#b-workon-');
-    await page.locator('[data-a=setwork]', { hasText: 'Bed' }).tap();
-    assert.equal(await page.locator('.work').innerText(), 'Bed');
-    await page.tap('.work button');
-    await page.tap('#b-setwork-0');
+    await page.tap('#back');
+    await openProjects(page);
+    await page.locator('[data-a=openproject]', { hasText: 'Bed' }).tap();
+    await page.tap('#b-findfor-');
+    assert.equal(await title(page), 'Specify material');
+    await page.tap('#back');
     assert.equal(await title(page), 'Bed');
+    await page.tap('#b-findfor-');
+    await search();
+    assert.match(await reserve(), /Reserve for\s+Bed/);
+    // a project that is done is not reserved for by mistake
     await page.tap('#back');
-    assert.equal(await page.locator('.work').innerText(), 'Choose project');
+    await page.tap('#home');
+    await openProjects(page);
+    await page.locator('[data-a=openproject]', { hasText: 'Bed' }).tap();
+    await page.tap('#is-done');
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#b-start-stock');
+    await page.locator('.rows [data-a=open]').first().tap();
+    assert.match(await reserve(), /Reserve for\s+a project/);
+  }));
+
+test('the options on a piece: a menu on every card, or swiping, in My stock and in Find', () =>
+  phone(async (page, context) => {
+    await newProject(page, 'Desk', []);
+    await page.tap('#back');
+    await page.tap('#back');
+    const plan = async () => (await stored(page)).projects.find((pr) => pr.name === 'Desk').plan;
+    const search = async () => {
+      await page.tap('#b-start-find');
+      await page.locator('[data-a=tick]:has-text("Birch ply")').first().tap();
+      await page.tap('#next');
+      await page.tap('#b-skip-');
+      await answer(page, ['600', '400', '1']);
+      await page.waitForSelector('.list .piece');
+    };
+    const shut = () => page.waitForSelector('#sheet:not([open])', { state: 'attached' });
+    // My stock: the menu doesn't open the piece, and reserving comes back to the list
+    await page.tap('#b-start-stock');
+    await page.locator('.rows .more').first().tap();
+    assert.equal((await stored(page)).v, 'stock');
+    assert.equal(await page.locator('#c-quickreserve-ask').count(), 0, 'no other project as long as none is picked');
+    await page.tap('#c-quickreserve');
+    if (await page.locator('#b-takeall-').count()) await page.tap('#next');
+    await page.locator('[data-a=forproject]', { hasText: 'Desk' }).tap();
+    assert.deepEqual([(await stored(page)).v, (await plan()).length], ['stock', 1]);
+    await page.tap('#undoit');
+    await page.tap('#back');
+    // Find: it names the cut and the project, and only the cut is reserved
+    await search();
+    await page.locator('.list .more').first().tap();
+    assert.match(await page.locator('#c-quickreserve').innerText(), /Reserve 600 × 400 mm\s+Desk/);
+    await page.tap('#c-quickreserve');
+    await page.waitForSelector('#undoit');
+    assert.equal((await stored(page)).v, 'results');
+    assert.deepEqual(
+      (await plan()).map((s) => [s.cuts.length, s.whole]),
+      [[1, undefined]],
+    );
+    await page.tap('#undoit');
+    // editing leads back to the results
+    await page.locator('.list .more').first().tap();
+    await page.tap('#c-quickedit');
+    await page.tap('#next');
+    assert.equal((await stored(page)).v, 'results');
+    // the same by swiping
+    await page.tap('#home');
+    await page.tap('#opts');
+    await page.tap('#cards-1');
+    await page.keyboard.press('Escape');
+    await shut();
+    await search();
+    assert.equal(await page.locator('.more').count(), 0);
+    const box = await page.locator('.list .piece').first().boundingBox(),
+      cdp = await context.newCDPSession(page),
+      touch = (type, x) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: Math.round(box.y + 40) }] : [] });
+    await touch('touchStart', 300);
+    for (let x = 290; x >= 110; x -= 15) await touch('touchMove', x);
+    await touch('touchEnd');
+    await page.waitForTimeout(500);
+    assert.match(await page.locator('#q-reserve').innerText(), /Reserve\s+600 × 400 mm\s+Desk/);
+    await page.tap('#q-reserve');
+    await page.waitForSelector('#undoit');
+    assert.equal((await plan())[0].cuts.length, 1);
+    assert.equal((await stored(page)).v, 'results');
   }));
 
 test('what is not in stock can be searched for, and goes on the shopping list without a project', () =>

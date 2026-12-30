@@ -13,7 +13,7 @@
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
 //            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets, shopBy 1 = by project,
-//            work = the project he is working on (0 = none): Reserve in Find goes straight to it
+//            work = the project picked last (0 = none): Reserve goes straight to it, its name is on the button
 //   uses     what was taken from the stock and when, see usage.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
@@ -21,6 +21,7 @@
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
+//   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14
 //   r2..r5   which one-time conversions of older data are done

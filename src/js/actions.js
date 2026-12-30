@@ -106,7 +106,7 @@ const actions = {
     state.hist = list ? ['home'] : [];
     state.job = 0;
     state.form = state.used = null;
-    go(list ? 'stock' : 'home', 1);
+    go(list ? (list.top === undefined ? 'stock' : 'results') : 'home', 1);
   },
   back() {
     if (sortMenuOpen) {
@@ -234,6 +234,14 @@ const actions = {
       $('view').scrollTop = t;
       return;
     }
+    if (state.form?.list?.top !== undefined) {
+      const { top } = state.form.list;
+      state.form = state.used = null;
+      state.hist = ['home'];
+      go('results', 1);
+      $('view').scrollTop = top;
+      return;
+    }
     if (state.form?.list) {
       const n = state.form.id || state.form.at || state.stock.at(-1).id;
       if (!state.form.id) state.sf = freshNavigation().sf;
@@ -277,7 +285,7 @@ const actions = {
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
     openSheet(
       'Menu',
-      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul>`,
+      `${cardSwitch()}<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul>`,
     );
   },
   shutsheet() {
@@ -670,21 +678,6 @@ const actions = {
     const p = state.used;
     state.form = { ...blankForm(), m: p.m, t: p.t, loc: p.loc, re: p.re, left: 1, max: p.l };
     go('a_len');
-  },
-  // the two shortcuts behind a row of My stock; both come back to the list
-  quickedit(d) {
-    state.id = +d.v;
-    state.cut = 0;
-    actions.edit();
-    state.form.list = 1;
-    save();
-  },
-  quickused(d) {
-    const top = $('view').scrollTop;
-    state.id = +d.v;
-    state.cut = 0;
-    state.take = { q: 1, then: 'use', top };
-    pieceById(state.id).q > 1 ? go('howmany') : askProject(1);
   },
   undo() {
     if (state.undo.draft) {

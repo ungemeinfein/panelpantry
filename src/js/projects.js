@@ -40,9 +40,8 @@ function completeProjects() {
     pr.date ??= dayOf();
   }
 }
-// the one he is working on, and the same only while he is in Find: elsewhere "Reserve" asks
+// the one picked last: "Reserve" goes to it until another one is picked
 const workProject = () => projectById(state.work);
-const findProject = () => (state.flow === 'find' ? workProject() : undefined);
 const currentProject = () => projectById(state.pr);
 const sum = (list, value) => list.reduce((n, x) => n + value(x), 0);
 const plannedCount = (pr, id) => sum(pr.plan, (s) => s.cuts.filter((c) => c[4] === id).length);

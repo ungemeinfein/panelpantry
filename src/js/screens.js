@@ -21,7 +21,7 @@ const screens = {
     const a = materialsInStock(),
       f = state.find;
     return {
-      h: `${f.fix ? '' : workChip()}${!f.fix && !f.got ? searchField() : ''}${f.fix ? searchPills(0) : ''}<h1>Specify material</h1>${tickButtons('find.m', materialNames(), f.m, escNoBreak, a)}`,
+      h: `${!f.fix && !f.got ? searchField() : ''}${f.fix ? searchPills(0) : ''}<h1>Specify material</h1>${tickButtons('find.m', materialNames(), f.m, escNoBreak, a)}`,
       b:
         (f.fix || f.got ? '' : `<button class="main" id="done" data-a="ask">Show pieces</button>`) +
         nextOrSkip(f.m.length),
@@ -59,12 +59,13 @@ const screens = {
     const f = state.find;
     return {
       h:
-        workChip() +
         (f.heard && !f.got ? `<p class="heard">“${esc(f.say.trim())}”</p>` : '') +
         searchPills(4) +
         (f.heard && !f.got ? f.open.map((x) => `<p class="hint">${esc(x)}.</p>`).join('') : '') +
         resultsHtml(),
-      b: missingInSearch() ? '<button class="main" id="next" data-a="tolist">Put it on a shopping list</button>' : '',
+      b: missingInSearch()
+        ? `${workProject() ? actionButton('tolist', 'ask', 'Change project', 'link') : ''}<button class="main" id="next" data-a="tolist"><span>Put it on ${workProject() ? `the shopping list<small>${esc(workProject().name)}</small>` : 'a shopping list'}</span></button>`
+        : '',
     };
   },
   piece() {
@@ -83,7 +84,7 @@ const screens = {
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}
 ${noteField('piece.note', p.note, 'Note')}${sinceHtml(p)}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}`,
-      b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 || (c && n[1] && !sheetsOf(p).every(isWhole)) ? `<button id="reserve" data-a="reserve"><span>Reserve for ${findProject() ? `<small>${esc(findProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
+      b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 || (c && n[1] && !sheetsOf(p).every(isWhole)) ? `${workProject() ? actionButton('reserve', 'ask', 'Change project', 'link') : ''}<button id="reserve" data-a="reserve"><span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
     };
   },
   howmany() {
