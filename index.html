@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qa3Js8REEcWIY8TITHtvXmc1I/06hiHEUXQHigFfNEQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G7E93bd4Co0jSyqtHaMmXkW0WOCoHDSWE+9MAxBrG1o='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -7518,7 +7518,7 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
-    '0.44.2',
+    '0.45.1',
     '30 Dec 2026, 12:36',
     [
       'Home screen: when switching between sheet wood, hardware and paint, the big buttons on show still leave with the finger, but the next ones fade in where they stay instead of coming in from the side.',
@@ -15276,7 +15276,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-d0124670') {
+    if (all.length && all.at(-1) !== 'sheet-stock-42897116') {
       due = true;
       swap();
     }

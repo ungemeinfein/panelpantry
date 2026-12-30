@@ -5,7 +5,7 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
-    '0.44.2',
+    '0.45.1',
     '30 Dec 2026, 12:36',
     [
       'Home screen: when switching between sheet wood, hardware and paint, the big buttons on show still leave with the finger, but the next ones fade in where they stay instead of coming in from the side.',
