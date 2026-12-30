@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.51.2',
+    '30 Dec 2026, 13:02',
+    [
+      'Reserved cuts: the letters of the project no longer show twice. With cuts that have their own label (MB1) the project stands there by name only.',
+      'A piece that is reserved as a whole has no label in front of its size any more, as it has its own number. The letters stand with the name of the project.',
+    ],
+  ],
+  [
     '0.51.1',
     '30 Dec 2026, 12:59',
     [

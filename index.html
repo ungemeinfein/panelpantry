@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-68y4V45zpZK2IYvajIjCkXtbclg0QH1mHgJ3e9dtoC8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-J2lgWiKCunh3FsJtMIlcyF5mMbD14cdFtExkbJq9UQU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -7873,6 +7873,14 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.51.2',
+    '30 Dec 2026, 13:02',
+    [
+      'Reserved cuts: the letters of the project no longer show twice. With cuts that have their own label (MB1) the project stands there by name only.',
+      'A piece that is reserved as a whole has no label in front of its size any more, as it has its own number. The letters stand with the name of the project.',
+    ],
+  ],
+  [
     '0.51.1',
     '30 Dec 2026, 12:59',
     [
@@ -10684,7 +10692,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           kind: on ? 'ticked' : '',
           title: bigSizeHtml(r),
           what: esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
-          facts: [!state.shop && !pr && unique(r.from.map(([pr]) => pr)).map(projectHtml).join(', ')], // prettier-ignore
+          facts: [!state.shop && !pr && unique(r.from.map(([pr]) => pr)).map((pr) => projectHtml(pr)).join(', ')], // prettier-ignore
           side: amountHtml({ q: r.n }),
           tick: { a: on ? 'unbought' : 'bought', v: key, on },
         });
@@ -14793,7 +14801,7 @@ Object.assign(actions, {
 // Everything that is reserved, cut by cut: marked as cut, changed, given to another project or released. The same few options show up
 // wherever a cut does: on the page of its piece, after a tap on its grey area in the drawing, and in the list of all of them.
 
-// One line per cut, and one per piece that is reserved as a whole (c missing). key stays the same until the plan changes.
+// One line per cut, and one per piece that is reserved as a whole (c missing; it has no label but its own number, P17). key stays the same until the plan changes.
 const reservedLines = (fits = () => true) =>
   [...activeProjects(), ...archivedProjects()].flatMap((pr) =>
     pr.plan
@@ -14801,7 +14809,7 @@ const reservedLines = (fits = () => true) =>
         const p = pieceById(s.p);
         return s.cuts.length
           ? s.cuts.map((c) => ({ key: cutKeyOf(pr, c), pr, p, s, c, label: cutLabel(pr, c) }))
-          : [{ key: `${pr.id}-w${i}`, pr, p, s, label: pr.let || '' }];
+          : [{ key: `${pr.id}-w${i}`, pr, p, s, label: '' }];
       })
       .filter((x) => x.p && fits(x))
       .sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true })),
@@ -14811,9 +14819,10 @@ const onPiece = (id) => reservedLines((x) => x.p.id === id);
 const sizeOfLine = (x) => (x.c ? { l: Math.max(x.c[2], x.c[3]), w: Math.min(x.c[2], x.c[3]) } : x.p);
 // a small filled tag, never a frame: that is how the numbers on the wood look
 const markHtml = (label) => (label ? `<span class="mark"><span class="vh">Cut </span>${label}</span>` : '');
-// a project's name with its letters behind it, wherever it stands as text: that is how he learns what MB1 belongs to
-const projectHtml = (pr) => {
-  if (!pr.let || pr.done || pr.loose) return esc(pr.name);
+// a project's name with its letters behind it, wherever it stands as text: that is how he learns what MB1 belongs to.
+// Only where the labels of its cuts stand right next to it they are left out, or the same tag is there twice: lines = what is listed there.
+const projectHtml = (pr, lines = []) => {
+  if (!pr.let || pr.done || pr.loose || lines.some((x) => x.pr === pr && x.c)) return esc(pr.name);
   const [, start, end] = pr.name.match(/^(.*?)(\S{0,14})$/s); // the end of the name keeps the letters company
   return `${esc(start)}<span class="letters">${esc(end)} <span class="mark">${pr.let}</span></span>`;
 };
@@ -14826,8 +14835,9 @@ const wholeText = (x) => `Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}`;
 const lineRow = (x, where) => {
   const name = nameOfPart(x),
     size = sizeOfLine(x),
-    tick = { a: 'pickline', v: x.key, on: state.picked?.includes(x.key), id: `tick-${x.key}`, label: `Pick ${x.label}, ${sizeText(size)}` }, // prettier-ignore
-    dots = dotsButton('cutmenu', x.key, `${x.label}, ${sizeText(size)}`),
+    called = `${x.label || wholeText(x)}, ${sizeText(size)}`,
+    tick = { a: 'pickline', v: x.key, on: state.picked?.includes(x.key), id: `tick-${x.key}`, label: `Pick ${called}` }, // prettier-ignore
+    dots = dotsButton('cutmenu', x.key, called),
     head = { id: `line-${x.key}`, kind: 'line', labels: markHtml(x.label), title: bigSizeHtml(size) },
     part = x.c ? esc(name || '') : wholeText(x);
   if (where === 'all')
@@ -14839,7 +14849,7 @@ const lineRow = (x, where) => {
       facts: [`<span class="from">${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>`, part],
       dots,
     });
-  if (where === 'ask') return listItem({ ...head, tick, what: part, facts: [projectHtml(x.pr)] });
+  if (where === 'ask') return listItem({ ...head, tick, what: part, facts: [projectHtml(x.pr, [x])] });
   return listItem({ ...head, open: ['cutmenu', x.key], what: part, dots });
 };
 // one card on the page of a piece, by project; held = what is grey in the drawing above it
@@ -14851,7 +14861,7 @@ const linesHtml = (p, held) => {
       )
         .map(
           (pr) =>
-            `<li class="whose">${projectHtml(pr)}</li>${all
+            `<li class="whose">${projectHtml(pr, all)}</li>${all
               .filter((x) => x.pr === pr)
               .map((x) => lineRow(x, 'piece'))
               .join('')}`,
@@ -14987,12 +14997,12 @@ Object.assign(screens, {
       picked = (state.picked = (state.picked || []).filter((k) => all.some((x) => x.key === k))),
       lines = all.filter((x) => picked.includes(x.key));
     return {
-      h: `${only ? `<h1><span class="vh">Reserved for </span>${projectHtml(projectById(only))}</h1>` : '<h1 class="vh">Reserved</h1>'}${
+      h: `${only ? `<h1><span class="vh">Reserved for </span>${projectHtml(projectById(only), all)}</h1>` : '<h1 class="vh">Reserved</h1>'}${
         unique(all.map((x) => x.pr))
           .map((pr) => {
             const own = all.filter((x) => x.pr === pr),
               full = own.every((x) => picked.includes(x.key));
-            return `<section class="field"><div class="grouphead"><h2>${only ? partsText(own.length).replace('part', 'cut') : projectHtml(pr)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? 'None' : 'Select all', 'link') : ''}</div>${listHtml(own.map((x) => lineRow(x, 'all')))}</section>`;
+            return `<section class="field"><div class="grouphead"><h2>${only ? partsText(own.length).replace('part', 'cut') : projectHtml(pr, own)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? 'None' : 'Select all', 'link') : ''}</div>${listHtml(own.map((x) => lineRow(x, 'all')))}</section>`;
           })
           .join('') || '<h2>Nothing is reserved.</h2>'
       }`,
@@ -15092,8 +15102,8 @@ Object.assign(actions, {
       it = (go, i, t, small) =>
         `<li><button data-a="${go}" data-v="${x.key}" id="x-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
     openSheet(
-      `Options for ${x.label}, ${sizeText(size)}`,
-      `<div class="about cut"><p class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></p><p>For ${projectHtml(x.pr)}${name ? `, ${esc(name)}` : ''}</p><p>${x.c ? 'On' : `Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'},`} ${esc(pieceName(x.p))} ${plateHtml(x.p)}</p></div><ul>${it('useline', 'tick', x.c ? 'I cut this' : 'I used it')}${x.c ? it('recut', 'edit', 'Change size') : ''}${it('moveline', 'list', 'Move to another project')}${it('dropline', 'clear', 'Remove reservation', x.c ? 'Free again, and off the project’s list' : 'Free again for other projects')}</ul>`,
+      `Options for ${x.label || wholeText(x)}, ${sizeText(size)}`,
+      `<div class="about cut"><p class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></p><p>For ${projectHtml(x.pr, [x])}${name ? `, ${esc(name)}` : ''}</p><p>${x.c ? 'On' : `Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'},`} ${esc(pieceName(x.p))} ${plateHtml(x.p)}</p></div><ul>${it('useline', 'tick', x.c ? 'I cut this' : 'I used it')}${x.c ? it('recut', 'edit', 'Change size') : ''}${it('moveline', 'list', 'Move to another project')}${it('dropline', 'clear', 'Remove reservation', x.c ? 'Free again, and off the project’s list' : 'Free again for other projects')}</ul>`,
     );
   },
   useline(d) {
@@ -16306,7 +16316,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-dce2f8b8') {
+    if (all.length && all.at(-1) !== 'sheet-stock-74fa62db') {
       due = true;
       swap();
     }

@@ -1970,10 +1970,10 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     await onlyStatus(page, 'reserved');
     await page.tap('#tickoff');
     assert.equal(await page.locator('.tick').count(), 5);
-    assert.match(
+    assert.equal(
       await page.locator('.grouphead h2').innerText(),
-      /Murphy bed\s+MB/,
-      'the letters stand behind the name',
+      'Murphy bed',
+      'the letters are on the labels of its cuts',
     );
     // the same text as in the other view
     const looks = () =>
@@ -2005,6 +2005,7 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     const onBig = await page.locator('.line').count();
     assert.ok(onBig >= 2);
     assert.equal(await page.locator('.whose').count(), 1, 'the project is named once');
+    assert.equal(await page.locator('.whose .mark').count(), 0, 'its letters are on the labels of the cuts already');
     const box = await page.locator('#view canvas[data-big]').boundingBox();
     let hit = 0;
     for (let i = 3; i < 8 && !hit; i++) {
@@ -2096,6 +2097,23 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     await page.tap('#next');
     assert.equal((await stored(page)).projects[1].let, 'BE');
   }));
+
+test('a piece reserved as a whole shows the letters of the project once, beside its name', () =>
+  phone(
+    async (page) => {
+      const { stock, projects } = await stored(page),
+        one = stock.find((p) => p.q === 1 && !projects.some((pr) => pr.plan.some((x) => x.p === p.id)));
+      await page.tap('#b-start-stock');
+      await page.locator(`#p-${one.id}`).tap();
+      await page.tap('#reserve');
+      await page.locator('[data-a=askpick]').first().tap();
+      await page.tap('#askgo');
+      await page.waitForSelector('.whose');
+      assert.equal(await page.locator('.whose .mark').count(), 1);
+      assert.equal(await page.locator('.line .mark').count(), 0);
+    },
+    { samples: true },
+  ));
 
 test('a piece is the same item in every list: number and size first, a tap opens it, the dots everywhere but where a box asks', () =>
   phone(async (page) => {

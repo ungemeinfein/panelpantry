@@ -395,7 +395,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           kind: on ? 'ticked' : '',
           title: bigSizeHtml(r),
           what: esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
-          facts: [!state.shop && !pr && unique(r.from.map(([pr]) => pr)).map(projectHtml).join(', ')], // prettier-ignore
+          facts: [!state.shop && !pr && unique(r.from.map(([pr]) => pr)).map((pr) => projectHtml(pr)).join(', ')], // prettier-ignore
           side: amountHtml({ q: r.n }),
           tick: { a: on ? 'unbought' : 'bought', v: key, on },
         });
