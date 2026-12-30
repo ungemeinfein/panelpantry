@@ -3000,10 +3000,30 @@ input[type='date'] {
 }
 /* which stock the home screen is about, see wheel.js. The row never moves, or a second swipe would miss it: without Find, two buttons share the room of three */
 #view.home .big {
-  grid-template-rows: 56px repeat(3, minmax(80px, 1fr));
+  grid-template-rows: 56px minmax(min-content, 1fr);
 }
-#view.home .two {
-  grid-template-rows: 56px repeat(2, minmax(80px, 1fr));
+/* the big buttons of all three, on top of each other; wheel.js moves them. The room around is for the frame of a pressed button */
+#pages {
+  display: grid;
+  margin: -5px calc(-1 * var(--side));
+  padding: 5px var(--side);
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.page {
+  grid-area: 1 / 1;
+  display: grid;
+  gap: 10px;
+  grid-auto-rows: minmax(80px, 1fr);
+  will-change: transform;
+}
+/* a swipe is no tap */
+#phone #pages.sliding button {
+  background: var(--card);
+  box-shadow: var(--lift);
+  transform: none;
 }
 #wheel {
   position: relative;
@@ -3020,7 +3040,10 @@ input[type='date'] {
   width: auto;
   min-height: 56px;
   height: 56px;
-  padding: 0 17px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 17px 0 14px;
   border-radius: 99px;
   background: color-mix(in srgb, var(--bg) 80%, transparent);
   box-shadow: none;
@@ -3030,13 +3053,27 @@ input[type='date'] {
     background 0.15s,
     color 0.15s;
 }
+#wheel .ic {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
 #phone #wheel .on {
   border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);
 }
 @media (max-width: 345px) {
-  .home .big > button {
+  #phone #wheel button {
+    gap: 5px;
+    padding: 0 13px 0 10px;
+    font-size: 19px;
+  }
+  #wheel .ic {
+    width: 21px;
+    height: 21px;
+  }
+  .home .page > button {
     gap: 14px;
     font-size: 21px;
   }

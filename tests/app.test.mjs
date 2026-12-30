@@ -1424,7 +1424,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     };
     const reserve = () => page.locator('#reserve').innerText();
     const plans = async () => Object.fromEntries((await stored(page)).projects.map((pr) => [pr.name, pr.plan.length]));
-    assert.equal(await page.locator('.big > button').count(), 3);
+    assert.equal(await page.locator('.page:not([inert]) button').count(), 3);
     for (const name of ['Bed', 'Desk']) {
       await newProject(page, name, []);
       await page.tap('#back');
@@ -2360,6 +2360,35 @@ test('supplies come back from a backup, nothing malformed gets through, and samp
     },
     { samples: 1 },
   ));
+
+test('swiping the big buttons turns the pills along and opens nothing, adding is always the last button', () =>
+  phone(async (page, context) => {
+    const touch = await context.newCDPSession(page),
+      { y } = await page.locator('#b-start-stock').boundingBox(),
+      put = (type, x, at = y + 30) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: at }] }),
+      swipe = async (from, to, down = 0) => {
+        await put('touchStart', from);
+        for (let k = 1; k <= 6; k++) await put('touchMove', from + ((to - from) * k) / 6, y + 30 + (down * k) / 6);
+        await put('touchEnd');
+        await page.waitForTimeout(450);
+        return page.locator('#wheel .on').innerText();
+      },
+      last = () => page.locator('.page:not([inert]) button').last().innerText();
+    assert.match(await last(), /Add a piece/);
+    assert.equal(await swipe(300, 150), 'Hardware');
+    assert.match(await last(), /Add hardware/);
+    const { x, width } = await page.locator('.page:not([inert])').boundingBox();
+    assert.equal(Math.round(x + width / 2), (await page.evaluate(() => innerWidth)) / 2, 'they end in the middle');
+    assert.equal(await page.locator('.page:visible').count(), 1);
+    assert.equal(await swipe(300, 150), 'Paint');
+    assert.equal(await swipe(100, 250), 'Hardware');
+    assert.equal(await swipe(200, 230, 120), 'Hardware', 'that was a scroll');
+    assert.equal(await swipe(8, 200), 'Hardware', 'from the edge it is the way back');
+    assert.equal(await swipe(300, 150), 'Paint');
+    await page.tap('#b-start-supplies');
+    assert.match(await page.locator('#where').innerText(), /My paint/);
+  }));
 
 test('swiping the pills goes round in both directions, and a tiny move or a scroll changes nothing', () =>
   phone(async (page, context) => {

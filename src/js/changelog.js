@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.39',
+    '30 Dec 2026, 12:11',
+    [
+      'Home screen: a swipe to the left or right across the big buttons switches between sheet wood, hardware and paint too. The buttons follow the finger, and the pills turn along.',
+      'The next buttons slide in as a whole, two or three of them, so nothing jumps or changes its size on the way. Tapping a pill moves them the same way.',
+      'New order: finding and looking first, adding always at the bottom.',
+      'The pills each have their icon, the same one as on “See my …” below.',
+    ],
+  ],
+  [
     '0.38.1',
     '30 Dec 2026, 12:04',
     [

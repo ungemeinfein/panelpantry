@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-d4bkzDT6xm6Lg7qvumRhNxlz2WDKUYTfNLe422VpOfQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Yj/e9rsUvPsEcea8y3tSMY8wYWnjBJmp1+2dWQ8PR7c='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3017,10 +3017,30 @@ input[type='date'] {
 }
 /* which stock the home screen is about, see wheel.js. The row never moves, or a second swipe would miss it: without Find, two buttons share the room of three */
 #view.home .big {
-  grid-template-rows: 56px repeat(3, minmax(80px, 1fr));
+  grid-template-rows: 56px minmax(min-content, 1fr);
 }
-#view.home .two {
-  grid-template-rows: 56px repeat(2, minmax(80px, 1fr));
+/* the big buttons of all three, on top of each other; wheel.js moves them. The room around is for the frame of a pressed button */
+#pages {
+  display: grid;
+  margin: -5px calc(-1 * var(--side));
+  padding: 5px var(--side);
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.page {
+  grid-area: 1 / 1;
+  display: grid;
+  gap: 10px;
+  grid-auto-rows: minmax(80px, 1fr);
+  will-change: transform;
+}
+/* a swipe is no tap */
+#phone #pages.sliding button {
+  background: var(--card);
+  box-shadow: var(--lift);
+  transform: none;
 }
 #wheel {
   position: relative;
@@ -3037,7 +3057,10 @@ input[type='date'] {
   width: auto;
   min-height: 56px;
   height: 56px;
-  padding: 0 17px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 17px 0 14px;
   border-radius: 99px;
   background: color-mix(in srgb, var(--bg) 80%, transparent);
   box-shadow: none;
@@ -3047,13 +3070,27 @@ input[type='date'] {
     background 0.15s,
     color 0.15s;
 }
+#wheel .ic {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
 #phone #wheel .on {
   border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);
 }
 @media (max-width: 345px) {
-  .home .big > button {
+  #phone #wheel button {
+    gap: 5px;
+    padding: 0 13px 0 10px;
+    font-size: 19px;
+  }
+  #wheel .ic {
+    width: 21px;
+    height: 21px;
+  }
+  .home .page > button {
     gap: 14px;
     font-size: 21px;
   }
@@ -7227,6 +7264,16 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.39',
+    '30 Dec 2026, 12:11',
+    [
+      'Home screen: a swipe to the left or right across the big buttons switches between sheet wood, hardware and paint too. The buttons follow the finger, and the pills turn along.',
+      'The next buttons slide in as a whole, two or three of them, so nothing jumps or changes its size on the way. Tapping a pill moves them the same way.',
+      'New order: finding and looking first, adding always at the bottom.',
+      'The pills each have their icon, the same one as on “See my …” below.',
+    ],
+  ],
+  [
     '0.38.1',
     '30 Dec 2026, 12:04',
     [
@@ -8813,10 +8860,8 @@ const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irr
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
   home() {
-    const tot = countPieces(state.stock),
-      tab = tabNow();
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big${tab === 'wood' ? '' : ' two'}">${wheelHtml()}${tab === 'wood' ? `${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}` : supplyButtons(tab)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${wheelHtml()}${pagesHtml()}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
   },
   // find a piece
@@ -9202,12 +9247,25 @@ const menuButton = () => {
   const due = backupIsDue();
   return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', backup needed' : ''}</span>${icon('burger')}</button>`;
 };
-// hardware and paint have nothing to match, so no Find
-const supplyButtons = (tab) => {
+// The big buttons of each stock, the most used first. Hardware and paint have nothing to match, so no Find.
+const homeButtons = (tab) => {
+  if (tab === 'wood') {
+    const n = countPieces(state.stock);
+    return `${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${n} ${n === 1 ? 'piece' : 'pieces'}</small></span>`)}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}`;
+  }
   const n = suppliesIn(tab).length,
     name = tab === 'paint' ? 'paint' : 'hardware';
-  return `${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}`;
+  return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}`;
 };
+// All of them are there side by side, so that a swipe can pull the next ones in, see wheel.js. Only those on show can be used.
+const pagesHtml = () =>
+  `<div id="pages">${Object.keys(TABS)
+    .map((k) =>
+      k === tabNow()
+        ? `<div class="page">${homeButtons(k)}</div>`
+        : `<div class="page" inert>${homeButtons(k).replace(/ id="[^"]*"/g, '')}</div>`,
+    )
+    .join('')}</div>`;
 // the shopping list of everything, one tap from the home screen, with how much is on it
 const cartButton = () => {
   const n = toBuyCount();
@@ -12308,6 +12366,7 @@ Object.assign(actions, {
 /* ==== wheel.js ==== */
 // The row of pills on the home screen: which stock it is about. The chosen one always sits in the middle and the others beside it,
 // so the row goes round: after the last comes the first again. A swipe turns it, and so does a tap on a pill at the side.
+// The big buttons below move along with it, one page for each pill, and can be swiped just the same.
 //
 // Every pill is there twice, or one would have to jump from one end to the other in plain sight. All of them lie on top of each other
 // in the middle, and paintWheel() pushes each to its place.
@@ -12315,11 +12374,11 @@ Object.assign(actions, {
 const TAB_KEYS = Object.keys(TABS);
 const WHEEL_GAP = 3, // on top of what the smaller size leaves
   WHEEL_SMALLER = 0.12, // how much smaller the ones at the side are
-  WHEEL_MS = 240;
+  WHEEL_MS = 320;
 const wheelHtml = () =>
   `<div id="wheel" role="group" aria-label="What to look at">${[0, 1]
     .flatMap((copy) =>
-      TAB_KEYS.map((k) => `<button id="kind-${k}-${copy}" data-a="pickkind" data-v="${k}">${TABS[k].name}</button>`),
+      TAB_KEYS.map((k) => `<button id="kind-${k}-${copy}" data-a="pickkind" data-v="${k}">${icon(TABS[k].pic)}${TABS[k].name}</button>`),
     )
     .join('')}</div>`;
 // Where the row stands: a whole number is a pill in the middle, and it counts on endlessly in both directions.
@@ -12327,7 +12386,7 @@ let wheelAt = 0,
   wheelFrame = 0;
 const wrap = (n, length) => ((n % length) + length) % length;
 const wheelIndex = () => TAB_KEYS.indexOf(tabNow());
-// the middle of pill n, in pixels from the middle of pill 0; they are as wide as their words
+// the middle of pill n, in pixels from the middle of pill 0; they are as wide as their icon and words
 const pillPlaces = (row) => {
   const width = TAB_KEYS.map((k, i) => row.children[i].offsetWidth),
     n = width.length,
@@ -12355,6 +12414,20 @@ function paintWheel() {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
   });
+  paintPages();
+}
+// The pages lie on top of each other too. The next one is a whole screen away, so three of them are enough to go round.
+function paintPages() {
+  const box = $('pages'),
+    n = TAB_KEYS.length,
+    width = box.clientWidth;
+  [...box.children].forEach((page, i) => {
+    const away = wrap(i - wheelAt + n / 2, n) - n / 2,
+      far = Math.abs(away);
+    page.style.transform = away ? `translateX(${away * width}px)` : '';
+    page.style.opacity = 1 - Math.min(1, far) * 0.6;
+    page.style.visibility = far < 0.999 ? '' : 'hidden';
+  });
 }
 function turnWheel(to) {
   cancelAnimationFrame(wheelFrame);
@@ -12375,26 +12448,30 @@ function turnWheel(to) {
   vibrate(10);
   render();
 }
-let wheelDrag = null, // from = where the row stood, x, y = where the finger went down, going 1 = it is a swipe
+let wheelDrag = null, // from = where the row stood, x, y = where the finger went down, going 1 = it is a swipe, page 1 = on the big buttons
   wheelLetGo = 0;
 document.addEventListener('pointerdown', (e) => {
-  if (wheelDrag || e.button || !e.isPrimary || !e.target.closest?.('#wheel')) return;
-  wheelDrag = { from: wheelAt, x: e.clientX, y: e.clientY, going: 0, last: e.clientX, at: e.timeStamp, speed: 0 };
+  if (wheelDrag || e.button || !e.isPrimary || !e.target.closest?.('#wheel, #pages')) return;
+  const page = !!e.target.closest('#pages');
+  if (page && e.clientX - $('phone').getBoundingClientRect().left < 24) return; // from the edge it is the phone's way back
+  wheelDrag = { page, from: wheelAt, x: e.clientX, y: e.clientY, going: 0, last: e.clientX, at: e.timeStamp, speed: 0 };
 });
 document.addEventListener('pointermove', (e) => {
   const d = wheelDrag,
     row = $('wheel');
   if (!d || !e.isPrimary || !row) return;
   if (!d.going) {
-    if (Math.abs(e.clientX - d.x) < 8) return;
+    const across = Math.abs(e.clientX - d.x);
+    if (across < 8 || across < Math.abs(e.clientY - d.y)) return;
     d.going = 1;
+    $('pages').classList.add('sliding');
     cancelAnimationFrame(wheelFrame); // caught while it was still turning
     wheelFrame = 0;
     d.from = wheelAt;
     d.x = d.last = e.clientX;
   }
   const place = pillPlaces(row),
-    pitch = place(TAB_KEYS.length) / TAB_KEYS.length,
+    pitch = d.page ? $('pages').clientWidth : place(TAB_KEYS.length) / TAB_KEYS.length, // what is under the finger stays there
     ms = e.timeStamp - d.at;
   if (ms > 0) d.speed = (e.clientX - d.last) / ms;
   d.last = e.clientX;
@@ -12402,25 +12479,30 @@ document.addEventListener('pointermove', (e) => {
   wheelAt = d.from - (e.clientX - d.x) / pitch;
   paintWheel();
 });
+// Otherwise the browser takes the swipe for a scroll that is still running out, and now and then swallows the next tap
+document.addEventListener('touchmove', (e) => wheelDrag?.going && e.cancelable && e.preventDefault(), {
+  passive: false,
+});
 for (const end of ['pointerup', 'pointercancel'])
   document.addEventListener(end, (e) => {
     const d = wheelDrag;
     if (!d || !e.isPrimary) return;
     wheelDrag = null;
     if (!d.going) return;
+    $('pages')?.classList.remove('sliding');
     wheelLetGo = Date.now();
     const start = Math.round(d.from),
       moved = wheelAt - start,
       flick = e.timeStamp - d.at < 60 && Math.abs(d.speed) > 0.3 && Math.sign(d.speed) === -Math.sign(moved);
     let to = Math.round(wheelAt);
-    if (to === start && end === 'pointerup' && (flick || Math.abs(moved) > 0.25)) to += Math.sign(moved); // a short swipe is enough
+    if (to === start && end === 'pointerup' && (flick || Math.abs(moved) > (d.page ? 0.2 : 0.25))) to += Math.sign(moved); // a short swipe is enough
     turnWheel(to);
   });
-// the end of a swipe is not a tap on the pill under the finger
+// the end of a swipe is not a tap on what is under the finger
 document.addEventListener(
   'click',
   (e) => {
-    if (Date.now() - wheelLetGo < 400 && e.target.closest('#wheel')) {
+    if (Date.now() - wheelLetGo < 400 && e.target.closest('#wheel, #pages')) {
       e.stopPropagation();
       e.preventDefault();
     }
@@ -14507,7 +14589,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-aff02db2') {
+    if (all.length && all.at(-1) !== 'sheet-stock-84ed107b') {
       due = true;
       swap();
     }

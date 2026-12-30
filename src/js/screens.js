@@ -10,10 +10,8 @@ const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irr
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
   home() {
-    const tot = countPieces(state.stock),
-      tab = tabNow();
     return {
-      h: `<h1 class="brand">${LOGO}</h1><div class="big${tab === 'wood' ? '' : ' two'}">${wheelHtml()}${tab === 'wood' ? `${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${tot} ${tot === 1 ? 'piece' : 'pieces'}</small></span>`)}` : supplyButtons(tab)}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
+      h: `<h1 class="brand">${LOGO}</h1><div class="big">${wheelHtml()}${pagesHtml()}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
   },
   // find a piece
@@ -399,12 +397,25 @@ const menuButton = () => {
   const due = backupIsDue();
   return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', backup needed' : ''}</span>${icon('burger')}</button>`;
 };
-// hardware and paint have nothing to match, so no Find
-const supplyButtons = (tab) => {
+// The big buttons of each stock, the most used first. Hardware and paint have nothing to match, so no Find.
+const homeButtons = (tab) => {
+  if (tab === 'wood') {
+    const n = countPieces(state.stock);
+    return `${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${n} ${n === 1 ? 'piece' : 'pieces'}</small></span>`)}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}`;
+  }
   const n = suppliesIn(tab).length,
     name = tab === 'paint' ? 'paint' : 'hardware';
-  return `${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}`;
+  return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}`;
 };
+// All of them are there side by side, so that a swipe can pull the next ones in, see wheel.js. Only those on show can be used.
+const pagesHtml = () =>
+  `<div id="pages">${Object.keys(TABS)
+    .map((k) =>
+      k === tabNow()
+        ? `<div class="page">${homeButtons(k)}</div>`
+        : `<div class="page" inert>${homeButtons(k).replace(/ id="[^"]*"/g, '')}</div>`,
+    )
+    .join('')}</div>`;
 // the shopping list of everything, one tap from the home screen, with how much is on it
 const cartButton = () => {
   const n = toBuyCount();

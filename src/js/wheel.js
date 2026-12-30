@@ -1,5 +1,6 @@
 // The row of pills on the home screen: which stock it is about. The chosen one always sits in the middle and the others beside it,
 // so the row goes round: after the last comes the first again. A swipe turns it, and so does a tap on a pill at the side.
+// The big buttons below move along with it, one page for each pill, and can be swiped just the same.
 //
 // Every pill is there twice, or one would have to jump from one end to the other in plain sight. All of them lie on top of each other
 // in the middle, and paintWheel() pushes each to its place.
@@ -7,11 +8,11 @@
 const TAB_KEYS = Object.keys(TABS);
 const WHEEL_GAP = 3, // on top of what the smaller size leaves
   WHEEL_SMALLER = 0.12, // how much smaller the ones at the side are
-  WHEEL_MS = 240;
+  WHEEL_MS = 320;
 const wheelHtml = () =>
   `<div id="wheel" role="group" aria-label="What to look at">${[0, 1]
     .flatMap((copy) =>
-      TAB_KEYS.map((k) => `<button id="kind-${k}-${copy}" data-a="pickkind" data-v="${k}">${TABS[k].name}</button>`),
+      TAB_KEYS.map((k) => `<button id="kind-${k}-${copy}" data-a="pickkind" data-v="${k}">${icon(TABS[k].pic)}${TABS[k].name}</button>`),
     )
     .join('')}</div>`;
 // Where the row stands: a whole number is a pill in the middle, and it counts on endlessly in both directions.
@@ -19,7 +20,7 @@ let wheelAt = 0,
   wheelFrame = 0;
 const wrap = (n, length) => ((n % length) + length) % length;
 const wheelIndex = () => TAB_KEYS.indexOf(tabNow());
-// the middle of pill n, in pixels from the middle of pill 0; they are as wide as their words
+// the middle of pill n, in pixels from the middle of pill 0; they are as wide as their icon and words
 const pillPlaces = (row) => {
   const width = TAB_KEYS.map((k, i) => row.children[i].offsetWidth),
     n = width.length,
@@ -47,6 +48,20 @@ function paintWheel() {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
   });
+  paintPages();
+}
+// The pages lie on top of each other too. The next one is a whole screen away, so three of them are enough to go round.
+function paintPages() {
+  const box = $('pages'),
+    n = TAB_KEYS.length,
+    width = box.clientWidth;
+  [...box.children].forEach((page, i) => {
+    const away = wrap(i - wheelAt + n / 2, n) - n / 2,
+      far = Math.abs(away);
+    page.style.transform = away ? `translateX(${away * width}px)` : '';
+    page.style.opacity = 1 - Math.min(1, far) * 0.6;
+    page.style.visibility = far < 0.999 ? '' : 'hidden';
+  });
 }
 function turnWheel(to) {
   cancelAnimationFrame(wheelFrame);
@@ -67,26 +82,30 @@ function turnWheel(to) {
   vibrate(10);
   render();
 }
-let wheelDrag = null, // from = where the row stood, x, y = where the finger went down, going 1 = it is a swipe
+let wheelDrag = null, // from = where the row stood, x, y = where the finger went down, going 1 = it is a swipe, page 1 = on the big buttons
   wheelLetGo = 0;
 document.addEventListener('pointerdown', (e) => {
-  if (wheelDrag || e.button || !e.isPrimary || !e.target.closest?.('#wheel')) return;
-  wheelDrag = { from: wheelAt, x: e.clientX, y: e.clientY, going: 0, last: e.clientX, at: e.timeStamp, speed: 0 };
+  if (wheelDrag || e.button || !e.isPrimary || !e.target.closest?.('#wheel, #pages')) return;
+  const page = !!e.target.closest('#pages');
+  if (page && e.clientX - $('phone').getBoundingClientRect().left < 24) return; // from the edge it is the phone's way back
+  wheelDrag = { page, from: wheelAt, x: e.clientX, y: e.clientY, going: 0, last: e.clientX, at: e.timeStamp, speed: 0 };
 });
 document.addEventListener('pointermove', (e) => {
   const d = wheelDrag,
     row = $('wheel');
   if (!d || !e.isPrimary || !row) return;
   if (!d.going) {
-    if (Math.abs(e.clientX - d.x) < 8) return;
+    const across = Math.abs(e.clientX - d.x);
+    if (across < 8 || across < Math.abs(e.clientY - d.y)) return;
     d.going = 1;
+    $('pages').classList.add('sliding');
     cancelAnimationFrame(wheelFrame); // caught while it was still turning
     wheelFrame = 0;
     d.from = wheelAt;
     d.x = d.last = e.clientX;
   }
   const place = pillPlaces(row),
-    pitch = place(TAB_KEYS.length) / TAB_KEYS.length,
+    pitch = d.page ? $('pages').clientWidth : place(TAB_KEYS.length) / TAB_KEYS.length, // what is under the finger stays there
     ms = e.timeStamp - d.at;
   if (ms > 0) d.speed = (e.clientX - d.last) / ms;
   d.last = e.clientX;
@@ -94,25 +113,30 @@ document.addEventListener('pointermove', (e) => {
   wheelAt = d.from - (e.clientX - d.x) / pitch;
   paintWheel();
 });
+// Otherwise the browser takes the swipe for a scroll that is still running out, and now and then swallows the next tap
+document.addEventListener('touchmove', (e) => wheelDrag?.going && e.cancelable && e.preventDefault(), {
+  passive: false,
+});
 for (const end of ['pointerup', 'pointercancel'])
   document.addEventListener(end, (e) => {
     const d = wheelDrag;
     if (!d || !e.isPrimary) return;
     wheelDrag = null;
     if (!d.going) return;
+    $('pages')?.classList.remove('sliding');
     wheelLetGo = Date.now();
     const start = Math.round(d.from),
       moved = wheelAt - start,
       flick = e.timeStamp - d.at < 60 && Math.abs(d.speed) > 0.3 && Math.sign(d.speed) === -Math.sign(moved);
     let to = Math.round(wheelAt);
-    if (to === start && end === 'pointerup' && (flick || Math.abs(moved) > 0.25)) to += Math.sign(moved); // a short swipe is enough
+    if (to === start && end === 'pointerup' && (flick || Math.abs(moved) > (d.page ? 0.2 : 0.25))) to += Math.sign(moved); // a short swipe is enough
     turnWheel(to);
   });
-// the end of a swipe is not a tap on the pill under the finger
+// the end of a swipe is not a tap on what is under the finger
 document.addEventListener(
   'click',
   (e) => {
-    if (Date.now() - wheelLetGo < 400 && e.target.closest('#wheel')) {
+    if (Date.now() - wheelLetGo < 400 && e.target.closest('#wheel, #pages')) {
       e.stopPropagation();
       e.preventDefault();
     }
