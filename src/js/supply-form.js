@@ -9,8 +9,11 @@ const stepsOf = (s) =>
     box: ['u_kind', 'u_name', 'u_size', 'u_loc', 'u_form'],
     bucket: ['u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_form'],
   })[s.k];
-const SUPPLY_STEPS = [...SCAN_SCREENS, 'u_kind', 'u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_locnew', 'u_form'];
-const stepNow = () => (state.v === 'u_locnew' ? 'u_loc' : state.v);
+const SUPPLY_STEPS = [...SCAN_SCREENS, 'u_kind', 'u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_locnew', 'u_form', 'u_twin', 'u_more'];
+const stepNow = () => {
+  if (['u_twin', 'u_more'].includes(state.v)) return state.sup.saving ? 'u_form' : knownAfter(state.sup);
+  return state.v === 'u_locnew' ? 'u_loc' : state.v;
+};
 // for the bar at the top: [which step, of how many], nothing while only one answer is changed
 const supplyStep = () => {
   const s = state.sup;
@@ -31,6 +34,7 @@ const toStep = (v) => {
 const supplyAnswered = () => {
   const s = state.sup;
   if (!s.fix) {
+    if (!s.id && stepNow() === knownAfter(s) && askTwin(0)) return;
     const all = stepsOf(s);
     return toStep(all[all.indexOf(stepNow()) + 1]);
   }
@@ -202,6 +206,7 @@ Object.assign(actions, {
     actions.newsupply();
   },
   newsupply(d) {
+    state.scan = null;
     const paint = state.tab === 'paint';
     state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', pics: [], eans: [] }; // prettier-ignore
     if (d === 1) return; // from a barcode, which says where to go on
@@ -276,7 +281,6 @@ Object.assign(actions, {
   supplynext() {
     const s = state.sup;
     if (state.v === 'u_code') return actions.codetyped();
-    if (state.v === 'u_known') return actions.addscanned();
     if (state.v === 'u_name') {
       if (!s.name.trim()) return showError('Give it a name first.');
       if (inPaint(s)) s.ral ||= ralInName(s.name);
@@ -301,39 +305,11 @@ Object.assign(actions, {
     supplyAnswered();
   },
   savesupply() {
-    const x = state.sup;
-    const name = x.name.trim(),
-      paint = inPaint(x),
-      ml = paint ? millilitres(x) : 0;
-    if (!name) return actions.supplyfix({ v: 'u_name' });
-    if ((paint && !ml) || sizeError(x)) return actions.supplyfix({ v: 'u_size' });
-    const kept = {
-      k: x.k,
-      name,
-      q: pieceCount(x.q, MOST_SUPPLY, 0),
-      o: x.k === 'piece' ? 0 : pieceCount(x.o, MOST_SUPPLY, 0),
-      ml,
-      len: x.k === 'box' ? Math.round(toNumber(x.len)) : 0,
-      d: x.k === 'box' ? oneDecimal(x.d) : 0,
-      ...(paint && x.base && { base: x.base }),
-      ...(paint && readColour(x.ral) && { ral: readColour(x.ral) }),
-      loc: x.loc,
-      no: x.no.trim(),
-      pics: x.pics,
-      ...(x.eans?.length && { eans: readEans(x.eans) }),
-    };
-    const twin = state.supplies.find(
-      (s) =>
-        s.id !== x.id &&
-        s.name.toLowerCase() === name.toLowerCase() &&
-        ['k', 'ml', 'len', 'd', 'base', 'ral'].every((k) => (s[k] || '') === (kept[k] || '')),
-    );
-    if (twin && !x.id && kept.eans) {
-      // it was on the list all along, only without its barcode
-      state.scan = { code: kept.eans[0], q: Math.max(1, kept.q), id: twin.id, look: 'none' };
-      return actions.scanpick({ v: twin.id });
-    }
-    if (twin) return showError('That is already on the list.');
+    const x = state.sup,
+      kept = supplyTyped(x);
+    if (!kept.name) return actions.supplyfix({ v: 'u_name' });
+    if ((inPaint(x) && !kept.ml) || sizeError(x)) return actions.supplyfix({ v: 'u_size' });
+    if (askTwin(1)) return;
     dropUndo();
     if (x.loc && !state.locs.includes(x.loc)) state.locs.push(x.loc);
     let s = supplyById(x.id);
@@ -346,7 +322,7 @@ Object.assign(actions, {
     } else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
     supplyChanged(s, before);
     state.sup = null;
-    state.tab = paint ? 'paint' : 'hardware';
+    state.tab = inPaint(s) ? 'paint' : 'hardware';
     if (x.id && state.hist.at(-1) === 'supply') return actions.back();
     showSupply(s);
   },

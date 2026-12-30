@@ -16,7 +16,7 @@
 //
 // Whether a box is nearly empty is not kept: new or opened is all that anyone keeps up to date.
 
-const SCAN_SCREENS = ['u_scan', 'u_code', 'u_known', 'u_which', 'u_new', 'u_mine']; // around a barcode, see scan.js
+const SCAN_SCREENS = ['u_scan', 'u_code', 'u_which', 'u_new', 'u_mine']; // around a barcode, see scan.js
 const SUPPLY_SCREENS = [
   'supplies',
   'supply',
@@ -30,6 +30,8 @@ const SUPPLY_SCREENS = [
   'u_locnew',
   'u_form',
   ...SCAN_SCREENS,
+  'u_twin',
+  'u_more',
 ];
 const TABS = {
   wood: { name: 'Sheet wood', pic: 'stock' },
@@ -185,21 +187,24 @@ const supplyPicture = (s) => {
 };
 // Only to read, like every list: name, how many, and what helps to find it. A tap opens its page, and what changes something without
 // opening it is behind the three dots.
-const supplyRow = (s, { place = true } = {}) =>
+const supplyItem = (s, { place = true } = {}) => ({
+  name: 1,
+  title: nameHtml(s),
+  what: amountText(s),
+  facts: [
+    sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
+    esc(ralText(s.ral)),
+    sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
+  ],
+  extra: s.low ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : 'To buy'], 'tobuy') : '',
+  pic: supplyPicture(s),
+});
+const supplyRow = (s, more) =>
   listItem({
+    ...supplyItem(s, more),
     id: `supply-${s.id}`,
     kind: 'supply',
     open: ['opensupply', s.id],
-    name: 1,
-    title: nameHtml(s),
-    what: amountText(s),
-    facts: [
-      sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
-      esc(ralText(s.ral)),
-      sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
-    ],
-    extra: s.low ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : 'To buy'], 'tobuy') : '',
-    pic: supplyPicture(s),
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
 // how many are there, boxes and buckets only the new ones, between −1 and +1

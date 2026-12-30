@@ -1,7 +1,7 @@
 // Barcodes on boxes and buckets. A code is only a number: the name comes from what he typed in the first time (eans of a supply) or,
 // for a code the app has never seen, from a free public list on the web. That list is asked for nothing but the number.
 //
-//   state.scan   the code just scanned, while adding hardware or paint: code, q = how many are being added, id = the one it belongs to,
+//   state.scan   the code just scanned, while adding hardware or paint: code, id = the one it belongs to,
 //                look = what the public list says: 'busy', 'none', 'off' (no answer) or what guessFrom() makes of it
 //
 // Several supplies may share a code: tinted paint has the code of its white base, whatever the colour.
@@ -150,9 +150,10 @@ function scanned(code) {
   const there = withEan(code);
   // the camera is a step nobody wants to come back to
   while (['u_scan', 'u_code'].includes(state.hist.at(-1))) state.hist.pop();
-  state.scan = { code, q: 1, id: there.length === 1 ? there[0].id : 0, look: 'busy' };
+  state.scan = { code, id: there.length === 1 ? there[0].id : 0, look: 'busy' };
   if (there.length === 1) state.tab = inPaint(there[0]) ? 'paint' : 'hardware';
-  go(there.length === 1 ? 'u_known' : there.length ? 'u_which' : 'u_new', 1);
+  if (there.length === 1) return openTwin(there[0].id, 1);
+  go(there.length ? 'u_which' : 'u_new', 1);
 }
 async function lookUp(scan) {
   lookingUp = scan.code;
@@ -171,6 +172,15 @@ async function lookUp(scan) {
   state.scan.look = look;
   if (state.v === 'u_new') render();
 }
+// “Add and scan the next”: text = what was added
+function scanNext(code, text) {
+  skipped = { code, gone: 0 };
+  actions.newsupply(1);
+  state.sup.added = text;
+  state.hist = ['home'];
+  state.v = 'supplies';
+  go('u_scan');
+}
 const scanButton = () => {
   const s = state.sup;
   return SCANNER && !s.id && !s.fix && !s.eans?.length
@@ -188,7 +198,6 @@ const eanRow = (s, action) =>
     facts: [inPaint(s) && volumeText(s.ml), esc(ralText(s.ral)), s.loc && factHtml('place', esc(s.loc))],
     pic: supplyPicture(s),
   });
-const newOnes = (s, n) => plural(n, s.k);
 
 Object.assign(screens, {
   u_scan() {
@@ -205,15 +214,6 @@ Object.assign(screens, {
     return {
       h: `<h1>Type the number</h1><p>It stands below the bars and mostly has 13 digits.</p>${textInput('sup.code', state.sup.code, 'Such as 4003530158407').replace('type="text"', 'type="text" inputmode="numeric" maxlength="20"')}`,
       b: nextButton(),
-    };
-  },
-  u_known() {
-    const { id, q } = state.scan,
-      s = supplyById(id);
-    return {
-      h: `<h1>You have this one</h1>${listHtml([listItem({ name: 1, apart: true, kind: 'supply', title: nameHtml(s), what: amountText(s), facts: [inPaint(s) && volumeText(s.ml), esc(ralText(s.ral)), s.loc && factHtml('place', esc(s.loc))], pic: supplyPicture(s) })])}
-<section class="field"><h2>How many are new?</h2>${countInput('scan.q', q, 'addscanned')}</section><div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>`,
-      b: `${actionButton('addscanned', 'more', 'Add and scan the next', 'link')}<button class="main" id="next" data-a="addscanned">Add</button>`,
     };
   },
   u_which() {
@@ -275,34 +275,12 @@ Object.assign(actions, {
   scanpick(d) {
     const s = supplyById(+d.v);
     if (!s) return render();
-    s.eans = readEans([...(s.eans || []), state.scan.code]);
-    s.ed = Date.now();
     state.scan.id = s.id;
     state.tab = inPaint(s) ? 'paint' : 'hardware';
-    go('u_known', 1);
+    openTwin(s.id, 1); // it gets the code when something is added to it
   },
   scanmine() {
     go('u_mine');
-  },
-  addscanned(d = {}) {
-    const { id, q } = state.scan,
-      s = supplyById(id),
-      n = Math.min(pieceCount(q), MOST_SUPPLY - s.q),
-      before = supplyTotal(s);
-    rememberUndo(`Added ${newOnes(s, n)}: ${supplyName(s)}.`);
-    s.q += n;
-    supplyChanged(s, before);
-    skipped = d.v === 'more' ? { code: state.scan.code, gone: 0 } : null;
-    state.scan = null;
-    if (d.v === 'more') {
-      actions.newsupply(1);
-      state.sup.added = `Added ${newOnes(s, n)}: ${supplyName(s)}.`;
-      state.hist = ['home'];
-      state.v = 'supplies';
-      return go('u_scan');
-    }
-    state.sup = null;
-    showSupply(s);
   },
   // the same code on something that isn't in the list yet: what is alike is filled in, the colour is asked for
   scandifferent() {
@@ -316,7 +294,9 @@ Object.assign(actions, {
           base: like.base,
         }
       : 'none';
+    const others = withEan(state.scan.code).map((s) => s.id);
     actions.scannew({ v: 'found' });
+    state.sup.apart = others; // he just said that it is none of them, so that isn't asked again
   },
   // on to the questions, with everything filled in that is known
   scannew(d) {

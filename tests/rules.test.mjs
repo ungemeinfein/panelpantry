@@ -17,6 +17,7 @@ const files = [
   'projects',
   'sentence',
   'merge',
+  'similar',
   'ral',
   'textures',
   'parts',
@@ -24,7 +25,7 @@ const files = [
   'barcode',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -704,4 +705,47 @@ test('what a public list says about a product fills in name and size, and nothin
   assert.equal(guess('Box 300 x 200', 'X').len, undefined);
   assert.equal(app.guessFrom({ brands: 'Spax' }), null);
   assert.equal(app.guessFrom(undefined), null);
+});
+
+test('hardware and paint: similar names are worth a question, real differences are not', () => {
+  const paint = (name, more) => ({ k: 'bucket', name, ml: 10000, len: 0, d: 0, no: '', ...more }),
+    piece = (name) => ({ k: 'piece', name, ml: 0, len: 0, d: 0, no: '' }),
+    box = (name, d, len) => ({ k: 'box', name, ml: 0, len, d, no: '' }),
+    alike = (a, b) => app.similarSupplies(a, [b]).length === 1 && app.similarSupplies(b, [a]).length === 1;
+  for (const [a, b] of [
+    ['White paint', 'white  Paint'],
+    ['White paint', 'Paint, white'],
+    ['White paint', 'Whitepaint 10 l'],
+    ['White paint', 'Whte paint'],
+    ['White paint', 'White wall paint'],
+    ['Capacryl PU-Satin', 'Caparol Capacryl PU Satin'],
+    ['Weißlack', 'Weiss Lack'],
+    ['Möbelöl', 'Moebeloel'],
+    ['White paint RAL 9010', 'White paint'],
+  ])
+    assert.ok(alike(paint(a), paint(b)), `${a} = ${b}`);
+  for (const [a, b] of [
+    ['White paint', 'Blue paint'],
+    ['White wall paint', 'White ceiling paint'],
+    ['Oak stain', 'Ash stain'],
+    ['10', '20'],
+  ])
+    assert.ok(!alike(paint(a), paint(b)), `${a} is not ${b}`);
+  const white = paint('White paint', { ral: '9010', base: 'water', no: 'A1' });
+  assert.ok(alike(white, paint('White paint')), 'not said is no difference');
+  for (const more of [{ ml: 2500 }, { ral: '9016' }, { base: 'solvent' }, { no: 'A2' }])
+    assert.ok(!alike(white, { ...white, ...more }), JSON.stringify(more));
+  assert.ok(alike(white, paint('Something else', { no: 'A1' })), 'the same item number');
+  assert.ok(alike(piece('Butt hinge 60 mm'), piece('Butt hinges 60mm')));
+  assert.ok(!alike(piece('Butt hinge 60 mm'), piece('Butt hinge 80 mm')));
+  assert.ok(alike(box('Screws', 4, 50), box('Wood screws', 4, 50)));
+  assert.ok(alike(box('Screws', 4, 50), box('Screw', 0, 50)));
+  assert.ok(!alike(box('Screws', 4, 50), box('Screws', 4, 60)));
+  assert.ok(!alike(piece('Screws'), box('Screws', 4, 50)));
+  const list = ['White paint matt indoor', 'White paint', 'White paint matt', 'White paint B', 'Blue'].map((n) => paint(n));
+  assert.deepEqual(
+    app.similarSupplies(paint('white paint'), list).map((s) => s.name),
+    ['White paint', 'White paint matt', 'White paint B'],
+    'the closest first, three at most',
+  );
 });

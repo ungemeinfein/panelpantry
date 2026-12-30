@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/amd/pMGXCCimoFh+Yqb7jhXvvWHhYT0t2UPkYRyRAM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZRD2tJUKr3nr3jcawtPDx53W8JXgezyQIFzq0yc3QJU=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3708,6 +3708,9 @@ dl.details dd {
   padding: 8px 12px;
   border-left: 1px solid var(--hair);
 }
+.apart .foot {
+  display: block; /* else a box in front of it opens an empty line here */
+}
 .apart .foot > * {
   display: flex;
   flex-wrap: wrap;
@@ -3745,7 +3748,7 @@ dl.details dd {
 .apart > .boxed .cells > span {
   padding-left: 13px;
 }
-.apart > .boxed > * {
+.apart > .boxed > :not(.tickbox) {
   border-left: 1px solid var(--hair);
 }
 .apart .from > span {
@@ -6759,6 +6762,82 @@ function mergeItem(kind, base, mine, theirs) {
   return kind === 's' && !out.q ? null : out;
 }
 
+/* ==== similar.js ==== */
+// Is this new hardware or paint something he already has, only written a little differently? Names are typed freely, so the same tin
+// can come as "White paint", "Paint, white" or "Whitepaint 10 l". This only finds what is worth asking about, see supply-twin.js:
+// nothing is ever put together without his yes.
+//
+// A real difference is never asked about: another size, colour, type, item number, or another number in the name (35 and 60 mm).
+// What one of the two doesn't say is no difference. Then all words of the shorter name have to be in the other, in any order,
+// where a typo or a plural doesn't count. So "White paint" is like "White wall paint", but not like "Blue paint".
+
+const MOST_SIMILAR = 3;
+const NO_MATTER = ['and', 'und', 'with', 'mit', 'for', 'fur', 'of', 'the', 'mm', 'ral'];
+// how many letters are different, missing or too many
+function lettersOff(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, k) => k);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let k = 1; k <= b.length; k++)
+      next[k] = Math.min(next[k - 1] + 1, row[k] + 1, row[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+const sameWord = (a, b) => {
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  if (short === long || (short.length > 2 && long.startsWith(short) && long.length - short.length < 3)) return true;
+  return short.length > 3 && lettersOff(short, long) <= (short.length > 7 ? 2 : 1);
+};
+// the words and the numbers in a name, without the size that has a field of its own
+function nameParts({ name, k }) {
+  let t = name
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/([aou])e/g, '$1') // ue and ü are the same
+    .replace(/\bral\s*\d{4}\b/g, ' ');
+  if (k === 'bucket') t = t.replace(/\d+(?:[.,]\d+)?\s*(?:ml|ltr|l|lit(?:er|re)s?)\b/g, ' ');
+  if (k === 'box') t = t.replace(/\d+(?:[.,]\d+)?\s*[x×*]\s*\d+/g, ' ');
+  return {
+    words: (t.match(/\p{L}+/gu) || []).filter((w) => !NO_MATTER.includes(w)),
+    numbers: (t.match(/\d+(?:[.,]\d+)?/g) || []).map((n) => n.replace(',', '.')),
+  };
+}
+// how far apart two names are: 0 = the same, more = more words that only one of them has, Infinity = something else
+function nameDistance(a, b) {
+  const [x, y] = [nameParts(a), nameParts(b)],
+    within = (p, q) => p.every((n) => q.includes(n));
+  if (x.numbers.length && y.numbers.length && !within(x.numbers, y.numbers) && !within(y.numbers, x.numbers))
+    return Infinity;
+  const [short, long] = [x.words, y.words].sort((p, q) => p.length - q.length);
+  if (!short.length) return long.length || a.name.trim().toLowerCase() !== b.name.trim().toLowerCase() ? Infinity : 0;
+  const left = [...long],
+    all = short.every((w) => {
+      const exact = left.indexOf(w),
+        at = exact < 0 ? left.findIndex((v) => sameWord(v, w)) : exact;
+      if (at >= 0) left.splice(at, 1);
+      return at >= 0;
+    });
+  if (all) return left.length;
+  // written as one word, or as two
+  const [p, q] = [x.words.join(''), y.words.join('')].sort((m, n) => m.length - n.length);
+  if (sameWord(p, q)) return 0;
+  return p.length > 5 && q.includes(p) ? 1 : Infinity;
+}
+// x = the new one, as it would be saved; the closest first
+function similarSupplies(x, list) {
+  const differ = (s, f) => s[f] && x[f] && s[f] !== x[f];
+  return list
+    .filter((s) => s.k === x.k && (x.k !== 'bucket' || s.ml === x.ml) && !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)))
+    .map((s) => [x.no && s.no === x.no ? 0 : nameDistance(x, s), s])
+    .filter(([far]) => far < Infinity)
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, MOST_SIMILAR)
+    .map(([, s]) => s);
+}
+
 /* ==== ral.js ==== */
 // RAL Classic, the four-digit colour codes on tins of paint, with the closest a screen gets to each. A sample is there to tell two buckets
 // apart and never to choose a colour by: screens differ, and metallic or luminous paint can't be shown at all.
@@ -8805,6 +8884,16 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.67',
+    '30 Dec 2026, 16:19',
+    [
+      'Adding hardware or paint that looks a lot like something you have, only with a slightly different name: the app shows it and asks whether it is the same. “Yes, add to it” counts it there, “No, it\'s different” makes it an item of its own.',
+      'After scanning a barcode you have, you can now say how many are new and how many are opened.',
+      'It asks right after name and size, so nothing else has to be filled in. Another size, colour or type is never taken for the same.',
+      'Two that are on the list already: change the name of one to that of the other, and the app offers to make them one. Undo takes it back.',
+    ],
+  ],
   [
     '0.66',
     '30 Dec 2026, 16:10',
@@ -11467,8 +11556,8 @@ const screenIsStale = () =>
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
   (SUPPLY_STEPS.includes(state.v) && !state.sup) ||
-  (['u_known', 'u_which', 'u_new', 'u_mine'].includes(state.v) && !state.scan) ||
-  (state.v === 'u_known' && !supplyById(state.scan.id)) ||
+  (['u_which', 'u_new', 'u_mine'].includes(state.v) && !state.scan) ||
+  (['u_twin', 'u_more'].includes(state.v) && !supplyById(state.sup.pick)) ||
   (state.v === 'supply' && !supplyById(state.sid)) ||
   (state.v === 'u_filter' && !Object.hasOwn(SUPPLY_FILTERS, state.uq || '')) ||
   (state.v === 'receipt' && !receiptById(state.receipt)) ||
@@ -14172,7 +14261,7 @@ Object.assign(actions, {
 //
 // Whether a box is nearly empty is not kept: new or opened is all that anyone keeps up to date.
 
-const SCAN_SCREENS = ['u_scan', 'u_code', 'u_known', 'u_which', 'u_new', 'u_mine']; // around a barcode, see scan.js
+const SCAN_SCREENS = ['u_scan', 'u_code', 'u_which', 'u_new', 'u_mine']; // around a barcode, see scan.js
 const SUPPLY_SCREENS = [
   'supplies',
   'supply',
@@ -14186,6 +14275,8 @@ const SUPPLY_SCREENS = [
   'u_locnew',
   'u_form',
   ...SCAN_SCREENS,
+  'u_twin',
+  'u_more',
 ];
 const TABS = {
   wood: { name: 'Sheet wood', pic: 'stock' },
@@ -14341,21 +14432,24 @@ const supplyPicture = (s) => {
 };
 // Only to read, like every list: name, how many, and what helps to find it. A tap opens its page, and what changes something without
 // opening it is behind the three dots.
-const supplyRow = (s, { place = true } = {}) =>
+const supplyItem = (s, { place = true } = {}) => ({
+  name: 1,
+  title: nameHtml(s),
+  what: amountText(s),
+  facts: [
+    sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
+    esc(ralText(s.ral)),
+    sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
+  ],
+  extra: s.low ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : 'To buy'], 'tobuy') : '',
+  pic: supplyPicture(s),
+});
+const supplyRow = (s, more) =>
   listItem({
+    ...supplyItem(s, more),
     id: `supply-${s.id}`,
     kind: 'supply',
     open: ['opensupply', s.id],
-    name: 1,
-    title: nameHtml(s),
-    what: amountText(s),
-    facts: [
-      sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
-      esc(ralText(s.ral)),
-      sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
-    ],
-    extra: s.low ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : 'To buy'], 'tobuy') : '',
-    pic: supplyPicture(s),
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
 // how many are there, boxes and buckets only the new ones, between −1 and +1
@@ -14657,8 +14751,11 @@ const stepsOf = (s) =>
     box: ['u_kind', 'u_name', 'u_size', 'u_loc', 'u_form'],
     bucket: ['u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_form'],
   })[s.k];
-const SUPPLY_STEPS = [...SCAN_SCREENS, 'u_kind', 'u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_locnew', 'u_form'];
-const stepNow = () => (state.v === 'u_locnew' ? 'u_loc' : state.v);
+const SUPPLY_STEPS = [...SCAN_SCREENS, 'u_kind', 'u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_locnew', 'u_form', 'u_twin', 'u_more'];
+const stepNow = () => {
+  if (['u_twin', 'u_more'].includes(state.v)) return state.sup.saving ? 'u_form' : knownAfter(state.sup);
+  return state.v === 'u_locnew' ? 'u_loc' : state.v;
+};
 // for the bar at the top: [which step, of how many], nothing while only one answer is changed
 const supplyStep = () => {
   const s = state.sup;
@@ -14679,6 +14776,7 @@ const toStep = (v) => {
 const supplyAnswered = () => {
   const s = state.sup;
   if (!s.fix) {
+    if (!s.id && stepNow() === knownAfter(s) && askTwin(0)) return;
     const all = stepsOf(s);
     return toStep(all[all.indexOf(stepNow()) + 1]);
   }
@@ -14850,6 +14948,7 @@ Object.assign(actions, {
     actions.newsupply();
   },
   newsupply(d) {
+    state.scan = null;
     const paint = state.tab === 'paint';
     state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', pics: [], eans: [] }; // prettier-ignore
     if (d === 1) return; // from a barcode, which says where to go on
@@ -14924,7 +15023,6 @@ Object.assign(actions, {
   supplynext() {
     const s = state.sup;
     if (state.v === 'u_code') return actions.codetyped();
-    if (state.v === 'u_known') return actions.addscanned();
     if (state.v === 'u_name') {
       if (!s.name.trim()) return showError('Give it a name first.');
       if (inPaint(s)) s.ral ||= ralInName(s.name);
@@ -14949,39 +15047,11 @@ Object.assign(actions, {
     supplyAnswered();
   },
   savesupply() {
-    const x = state.sup;
-    const name = x.name.trim(),
-      paint = inPaint(x),
-      ml = paint ? millilitres(x) : 0;
-    if (!name) return actions.supplyfix({ v: 'u_name' });
-    if ((paint && !ml) || sizeError(x)) return actions.supplyfix({ v: 'u_size' });
-    const kept = {
-      k: x.k,
-      name,
-      q: pieceCount(x.q, MOST_SUPPLY, 0),
-      o: x.k === 'piece' ? 0 : pieceCount(x.o, MOST_SUPPLY, 0),
-      ml,
-      len: x.k === 'box' ? Math.round(toNumber(x.len)) : 0,
-      d: x.k === 'box' ? oneDecimal(x.d) : 0,
-      ...(paint && x.base && { base: x.base }),
-      ...(paint && readColour(x.ral) && { ral: readColour(x.ral) }),
-      loc: x.loc,
-      no: x.no.trim(),
-      pics: x.pics,
-      ...(x.eans?.length && { eans: readEans(x.eans) }),
-    };
-    const twin = state.supplies.find(
-      (s) =>
-        s.id !== x.id &&
-        s.name.toLowerCase() === name.toLowerCase() &&
-        ['k', 'ml', 'len', 'd', 'base', 'ral'].every((k) => (s[k] || '') === (kept[k] || '')),
-    );
-    if (twin && !x.id && kept.eans) {
-      // it was on the list all along, only without its barcode
-      state.scan = { code: kept.eans[0], q: Math.max(1, kept.q), id: twin.id, look: 'none' };
-      return actions.scanpick({ v: twin.id });
-    }
-    if (twin) return showError('That is already on the list.');
+    const x = state.sup,
+      kept = supplyTyped(x);
+    if (!kept.name) return actions.supplyfix({ v: 'u_name' });
+    if ((inPaint(x) && !kept.ml) || sizeError(x)) return actions.supplyfix({ v: 'u_size' });
+    if (askTwin(1)) return;
     dropUndo();
     if (x.loc && !state.locs.includes(x.loc)) state.locs.push(x.loc);
     let s = supplyById(x.id);
@@ -14994,7 +15064,7 @@ Object.assign(actions, {
     } else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
     supplyChanged(s, before);
     state.sup = null;
-    state.tab = paint ? 'paint' : 'hardware';
+    state.tab = inPaint(s) ? 'paint' : 'hardware';
     if (x.id && state.hist.at(-1) === 'supply') return actions.back();
     showSupply(s);
   },
@@ -15006,6 +15076,141 @@ Object.assign(actions, {
     state.sup = null;
     state.hist = ['home'];
     go('supplies', 1);
+  },
+});
+
+/* ==== supply-twin.js ==== */
+// "You already have something like this": while hardware or paint is added, or changed so that it looks like another one. What counts
+// as similar is in similar.js. It is asked as soon as name and size are known, so that he doesn't fill in the rest for nothing, and
+// once more on saving, for what was only said after that. He decides; what he called different isn't asked about again.
+//
+//   state.sup   twins = the similar ones, pick = the one that is ticked, apart = the ones he said are something else,
+//               saving = 1 while it is asked on saving, when the numbers are typed already
+
+// the last question before it is known what it is
+const knownAfter = (s) => (s.k === 'piece' ? 'u_name' : 'u_size');
+// what is being added or edited, as it will be saved
+const supplyTyped = (x) => {
+  const paint = inPaint(x),
+    ral = readColour(x.ral);
+  return {
+    k: x.k,
+    name: x.name.trim(),
+    q: pieceCount(x.q, MOST_SUPPLY, 0),
+    o: x.k === 'piece' ? 0 : pieceCount(x.o, MOST_SUPPLY, 0),
+    ml: paint ? millilitres(x) : 0,
+    len: x.k === 'box' ? Math.round(toNumber(x.len)) : 0,
+    d: x.k === 'box' ? oneDecimal(x.d) : 0,
+    ...(paint && x.base && { base: x.base }),
+    ...(paint && ral && { ral }),
+    loc: x.loc,
+    no: x.no.trim(),
+    pics: x.pics,
+    ...(x.eans?.length && { eans: readEans(x.eans) }),
+  };
+};
+// asks if there is something to ask, and says whether it did
+function askTwin(saving) {
+  const x = state.sup,
+    now = supplyTyped(x),
+    was = supplyById(x.id);
+  if (was && ['k', 'name', 'ml', 'len', 'd', 'base', 'ral', 'no'].every((f) => (was[f] || '') === (now[f] || '')))
+    return false; // only its number, place or pictures were changed
+  const found = similarSupplies(
+    now,
+    state.supplies.filter((s) => s.id !== x.id && !x.apart?.includes(s.id)),
+  );
+  if (!found.length) return false;
+  Object.assign(x, { twins: found.map((s) => s.id), pick: found[0].id, saving });
+  go('u_twin');
+  return true;
+}
+// Counts it to the one that is there. That one keeps what it says, and only gets what it lacked.
+function addToSupply(s, x, id) {
+  const before = supplyTotal(s),
+    old = supplyById(id),
+    n = x.q + x.o;
+  rememberUndo(old ? `${old.name} is now part of ${s.name}.` : `Added ${plural(n, s.k)} to ${s.name}.`);
+  s.q = Math.min(MOST_SUPPLY, s.q + x.q);
+  s.o = Math.min(MOST_SUPPLY, s.o + x.o);
+  for (const f of ['base', 'ral', 'loc', 'no', 'len', 'd']) if (!s[f] && x[f]) s[f] = x[f];
+  s.pics = [...new Set([...s.pics, ...x.pics])].slice(0, MAXPICS);
+  if (x.eans) s.eans = readEans([...(s.eans || []), ...x.eans]);
+  if (s.loc && !state.locs.includes(s.loc)) state.locs.push(s.loc);
+  delete s.s; // his own is in it now, so it doesn't leave with the samples
+  if (old) {
+    if (old.low && !s.low) Object.assign(s, { low: old.low, ...(old.want && { want: old.want }) });
+    state.supplies = state.supplies.filter((y) => y !== old);
+  }
+  supplyChanged(s, before);
+  state.sup = null;
+  state.tab = inPaint(s) ? 'paint' : 'hardware';
+}
+// straight to "How many are you adding?" for one that is known already, by its barcode for example; state.sup has to be there
+function openTwin(id, replace) {
+  Object.assign(state.sup, { pick: id, k: supplyById(id).k });
+  go('u_more', replace);
+}
+// state.scan is kept while a scanned one is looked at, see scan.js
+const byBarcode = (x) => !x.id && state.scan?.id === x.pick;
+
+const twinCard = (s, tick) => listItem({ ...supplyItem(s), id: `twin-${s.id}`, kind: 'supply', apart: true, tick });
+Object.assign(screens, {
+  u_twin() {
+    const { twins, pick, name, id } = state.sup,
+      list = twins.map(supplyById).filter(Boolean),
+      one = list.length === 1;
+    return {
+      h: `<div><h1>${one ? 'Is it this one?' : 'Is it one of these?'}</h1><p class="soft">${esc(name.trim())} looks a lot like what you already have.</p></div>${listHtml(
+        list.map((s) => twinCard(s, !one && { a: 'picktwin', v: s.id, on: s.id === pick })),
+      )}`,
+      b: `${actionButton('nottwin', '', "No, it's different", 'link')}<button class="main" id="next" data-a="istwin">Yes, ${id ? 'make them one' : 'add to it'}</button>`,
+    };
+  },
+  u_more() {
+    const x = state.sup,
+      s = supplyById(x.pick),
+      scan = byBarcode(x),
+      many = { piece: 'pieces', box: 'boxes', bucket: 'buckets' }[s.k];
+    return {
+      h: `<h1>${scan ? 'You have this one' : 'How many are you adding?'}</h1>${listHtml([scan ? twinCard(s) : listItem({ name: 1, title: nameHtml(s), what: amountText(s) })])}<section class="field"><h2>${s.k === 'piece' ? 'Quantity' : `New ${many}`}</h2>${countInput('sup.q', x.q, 'typed')}</section>${
+        s.k === 'piece' ? '' : `<section class="field"><h2>Opened ${many}</h2>${countInput('sup.o', x.o, 'typed')}</section>`
+      }${scan ? `<div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>` : ''}`,
+      b: `${scan ? actionButton('addtwin', 'more', 'Add and scan the next', 'link') : ''}<button class="main" id="next" data-a="addtwin">Add</button>`,
+    };
+  },
+});
+Object.assign(actions, {
+  picktwin(d) {
+    state.sup.pick = +d.v;
+    render();
+  },
+  istwin() {
+    const x = state.sup;
+    if (!x.saving) return openTwin(x.pick);
+    const s = supplyById(x.pick);
+    addToSupply(s, supplyTyped(x), x.id);
+    showSupply(s);
+  },
+  addtwin(d) {
+    const x = state.sup,
+      code = byBarcode(x) && state.scan.code,
+      s = supplyById(x.pick),
+      typed = supplyTyped(x),
+      more = { ...typed, eans: code ? [code] : typed.eans };
+    if (!(more.q + more.o)) return showError('Add at least one.');
+    addToSupply(s, more);
+    state.scan = null;
+    if (d?.v === 'more') return scanNext(code, state.undo.text);
+    showSupply(s);
+  },
+  // on with the questions, or with saving
+  nottwin() {
+    const x = state.sup;
+    x.apart = [...(x.apart || []), ...x.twins];
+    state.v = state.hist.pop();
+    if (x.saving) actions.savesupply();
+    else supplyAnswered();
   },
 });
 
@@ -15068,7 +15273,7 @@ Object.assign(actions, {
 // Barcodes on boxes and buckets. A code is only a number: the name comes from what he typed in the first time (eans of a supply) or,
 // for a code the app has never seen, from a free public list on the web. That list is asked for nothing but the number.
 //
-//   state.scan   the code just scanned, while adding hardware or paint: code, q = how many are being added, id = the one it belongs to,
+//   state.scan   the code just scanned, while adding hardware or paint: code, id = the one it belongs to,
 //                look = what the public list says: 'busy', 'none', 'off' (no answer) or what guessFrom() makes of it
 //
 // Several supplies may share a code: tinted paint has the code of its white base, whatever the colour.
@@ -15217,9 +15422,10 @@ function scanned(code) {
   const there = withEan(code);
   // the camera is a step nobody wants to come back to
   while (['u_scan', 'u_code'].includes(state.hist.at(-1))) state.hist.pop();
-  state.scan = { code, q: 1, id: there.length === 1 ? there[0].id : 0, look: 'busy' };
+  state.scan = { code, id: there.length === 1 ? there[0].id : 0, look: 'busy' };
   if (there.length === 1) state.tab = inPaint(there[0]) ? 'paint' : 'hardware';
-  go(there.length === 1 ? 'u_known' : there.length ? 'u_which' : 'u_new', 1);
+  if (there.length === 1) return openTwin(there[0].id, 1);
+  go(there.length ? 'u_which' : 'u_new', 1);
 }
 async function lookUp(scan) {
   lookingUp = scan.code;
@@ -15238,6 +15444,15 @@ async function lookUp(scan) {
   state.scan.look = look;
   if (state.v === 'u_new') render();
 }
+// “Add and scan the next”: text = what was added
+function scanNext(code, text) {
+  skipped = { code, gone: 0 };
+  actions.newsupply(1);
+  state.sup.added = text;
+  state.hist = ['home'];
+  state.v = 'supplies';
+  go('u_scan');
+}
 const scanButton = () => {
   const s = state.sup;
   return SCANNER && !s.id && !s.fix && !s.eans?.length
@@ -15255,7 +15470,6 @@ const eanRow = (s, action) =>
     facts: [inPaint(s) && volumeText(s.ml), esc(ralText(s.ral)), s.loc && factHtml('place', esc(s.loc))],
     pic: supplyPicture(s),
   });
-const newOnes = (s, n) => plural(n, s.k);
 
 Object.assign(screens, {
   u_scan() {
@@ -15272,15 +15486,6 @@ Object.assign(screens, {
     return {
       h: `<h1>Type the number</h1><p>It stands below the bars and mostly has 13 digits.</p>${textInput('sup.code', state.sup.code, 'Such as 4003530158407').replace('type="text"', 'type="text" inputmode="numeric" maxlength="20"')}`,
       b: nextButton(),
-    };
-  },
-  u_known() {
-    const { id, q } = state.scan,
-      s = supplyById(id);
-    return {
-      h: `<h1>You have this one</h1>${listHtml([listItem({ name: 1, apart: true, kind: 'supply', title: nameHtml(s), what: amountText(s), facts: [inPaint(s) && volumeText(s.ml), esc(ralText(s.ral)), s.loc && factHtml('place', esc(s.loc))], pic: supplyPicture(s) })])}
-<section class="field"><h2>How many are new?</h2>${countInput('scan.q', q, 'addscanned')}</section><div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>`,
-      b: `${actionButton('addscanned', 'more', 'Add and scan the next', 'link')}<button class="main" id="next" data-a="addscanned">Add</button>`,
     };
   },
   u_which() {
@@ -15342,34 +15547,12 @@ Object.assign(actions, {
   scanpick(d) {
     const s = supplyById(+d.v);
     if (!s) return render();
-    s.eans = readEans([...(s.eans || []), state.scan.code]);
-    s.ed = Date.now();
     state.scan.id = s.id;
     state.tab = inPaint(s) ? 'paint' : 'hardware';
-    go('u_known', 1);
+    openTwin(s.id, 1); // it gets the code when something is added to it
   },
   scanmine() {
     go('u_mine');
-  },
-  addscanned(d = {}) {
-    const { id, q } = state.scan,
-      s = supplyById(id),
-      n = Math.min(pieceCount(q), MOST_SUPPLY - s.q),
-      before = supplyTotal(s);
-    rememberUndo(`Added ${newOnes(s, n)}: ${supplyName(s)}.`);
-    s.q += n;
-    supplyChanged(s, before);
-    skipped = d.v === 'more' ? { code: state.scan.code, gone: 0 } : null;
-    state.scan = null;
-    if (d.v === 'more') {
-      actions.newsupply(1);
-      state.sup.added = `Added ${newOnes(s, n)}: ${supplyName(s)}.`;
-      state.hist = ['home'];
-      state.v = 'supplies';
-      return go('u_scan');
-    }
-    state.sup = null;
-    showSupply(s);
   },
   // the same code on something that isn't in the list yet: what is alike is filled in, the colour is asked for
   scandifferent() {
@@ -15383,7 +15566,9 @@ Object.assign(actions, {
           base: like.base,
         }
       : 'none';
+    const others = withEan(state.scan.code).map((s) => s.id);
     actions.scannew({ v: 'found' });
+    state.sup.apart = others; // he just said that it is none of them, so that isn't asked again
   },
   // on to the questions, with everything filled in that is known
   scannew(d) {
@@ -18921,7 +19106,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-97b20674') {
+    if (all.length && all.at(-1) !== 'sheet-stock-93ad5d81') {
       due = true;
       swap();
     }

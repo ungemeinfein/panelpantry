@@ -16,6 +16,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 | Write these on the offcuts, "You already have one of these", used from stock, to buy | `listItem`        |           | only to read                  | number, drawing, amount  | no   |
 | Hardware, paint (`supplyRow`)                                                        | `listItem`        |           | opens its page                | picture, colour sample   | yes  |
 | Which one is it?, after scanning a barcode (`eanRow`)                                | `listItem`        |           | picks it                      | picture, colour sample   | no   |
+| Is it this one?, while adding hardware or paint                                      | `twinCard`        |           | only to read; several tick one | picture, colour sample   | no   |
 | Projects                                                                             | `projectRow`      |           | opens the project             | its picture              | no   |
 | Parts of a project                                                                   | `partRow`         |           | opens the part                |                          | no   |
 | Shopping list, with supplies and other items                                         | `listItem`        |           | ticks, and strikes it through | amount                   | no   |

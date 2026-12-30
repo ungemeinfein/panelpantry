@@ -3691,6 +3691,9 @@ dl.details dd {
   padding: 8px 12px;
   border-left: 1px solid var(--hair);
 }
+.apart .foot {
+  display: block; /* else a box in front of it opens an empty line here */
+}
 .apart .foot > * {
   display: flex;
   flex-wrap: wrap;
@@ -3728,7 +3731,7 @@ dl.details dd {
 .apart > .boxed .cells > span {
   padding-left: 13px;
 }
-.apart > .boxed > * {
+.apart > .boxed > :not(.tickbox) {
   border-left: 1px solid var(--hair);
 }
 .apart .from > span {
