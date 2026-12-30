@@ -71,6 +71,7 @@ const wanted = (s) => (s.low && s.want) || 0;
 // None left does not mean that he wants more of it: the job may be done. So nothing goes on the shopping list by itself
 const supplyChanged = (s, before) => {
   s.ed = Date.now();
+  if (before && !supplyTotal(s)) askWhenSettled(s.id); // see ran-out.js
   if (!before && supplyTotal(s) && s.low === 2) s.low = 0;
 };
 // for the end of the copied shopping list
@@ -301,11 +302,11 @@ Object.assign(actions, {
     leaveOverlays();
     const s = supplyById(+d.v),
       before = supplyTotal(s);
-    rememberUndo(`Empty: ${supplyName(s)}.${before === 1 ? ' None left.' : ''}`);
-    if (before === 1 && !s.low) state.undo.buy = s.id; // the message offers it
+    rememberUndo(`Empty: ${supplyName(s)}.`);
     s.o--;
     supplyChanged(s, before);
     render();
+    if (before === 1) openRanOut(s, state.undo.data);
   },
   // ticked off on the shopping list: how many there are now is worth a question, as the stock goes by it
   gotsupply(d) {

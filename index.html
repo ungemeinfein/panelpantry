@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-adQX/VP8CU/2s9GcsArFTk36/649p8Pm1b0LAd5Uxls='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-io6G1HAtAmXCmghfQJT+E26XRbX46S60bN65m74L09E='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -8692,6 +8692,14 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.65',
+    '30 Dec 2026, 16:06',
+    [
+      'Hardware and paint: when the last one is gone, the app asks what to do with the item: “Keep and add to shopping list”, “Keep” or “Remove”. It asks once the number stays at zero, not while you are still counting.',
+      'Closing the question keeps the item with none left. “Undo” takes back the answer, and after “The opened bucket is empty” the bucket comes back with it.',
+    ],
+  ],
+  [
     '0.64',
     '30 Dec 2026, 16:00',
     [
@@ -12079,13 +12087,9 @@ function render() {
   const u = $('undo');
   u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));
   const on =
-    u.hidden || state.v === 'shop'
-      ? ''
-      : state.undo.listed
-        ? '<button id="tolisted" data-a="shop" data-v="0">Open list</button>'
-        : supplyById(state.undo.buy)
-          ? `<button id="tobuy" data-a="buysupply" data-v="${state.undo.buy}">Buy more</button>`
-          : '';
+    !u.hidden && state.undo.listed && state.v !== 'shop'
+      ? '<button id="tolisted" data-a="shop" data-v="0">Open list</button>'
+      : '';
   u.innerHTML = u.hidden
     ? ''
     : `<p>${esc(state.undo.text)}</p><div><button id="undoit" data-a="undo">${state.undo.draft ? 'Carry on' : 'Undo'}</button>${on}</div>`;
@@ -12208,7 +12212,6 @@ document.addEventListener('focusout', (e) => {
 let undoPulledAt = 0; // a swipe that ends on the Undo button is not a tap on it
 // call before any change that a mis-tap could cause
 // While offcuts are being added, each step remembers the one before, so Undo takes them back one at a time and the used piece last.
-// undo.buy: an item that has just run out, so the message offers to buy more of it
 // listed: it put something on the shopping list, so the message leads there too
 const rememberUndo = (t, listed) => {
   state.undo = {
@@ -14095,6 +14098,7 @@ const wanted = (s) => (s.low && s.want) || 0;
 // None left does not mean that he wants more of it: the job may be done. So nothing goes on the shopping list by itself
 const supplyChanged = (s, before) => {
   s.ed = Date.now();
+  if (before && !supplyTotal(s)) askWhenSettled(s.id); // see ran-out.js
   if (!before && supplyTotal(s) && s.low === 2) s.low = 0;
 };
 // for the end of the copied shopping list
@@ -14325,11 +14329,11 @@ Object.assign(actions, {
     leaveOverlays();
     const s = supplyById(+d.v),
       before = supplyTotal(s);
-    rememberUndo(`Empty: ${supplyName(s)}.${before === 1 ? ' None left.' : ''}`);
-    if (before === 1 && !s.low) state.undo.buy = s.id; // the message offers it
+    rememberUndo(`Empty: ${supplyName(s)}.`);
     s.o--;
     supplyChanged(s, before);
     render();
+    if (before === 1) openRanOut(s, state.undo.data);
   },
   // ticked off on the shopping list: how many there are now is worth a question, as the stock goes by it
   gotsupply(d) {
@@ -16184,6 +16188,79 @@ Object.assign(actions, {
     buyLoose({ m, t, l: Math.max(a, b), w: Math.min(a, b), q });
     state.part = null;
     actions.back();
+  },
+});
+
+/* ==== ran-out.js ==== */
+// The last one of an item is gone: does he want to keep it, with none left, or is it done with? Asked every time, and only once the
+// number has settled: not while −1 is held down or tapped on. Closing it without an answer keeps the item.
+//
+// Only for hardware and paint. A sheet that is used up leaves My stock anyway, stays under "Used", and no row with a zero is left behind.
+
+const SETTLED_AFTER = 700; // ms without a tap
+let ranOut = null, // what the question is about: id, undo = what brings back the last one, if there is something. Never saved
+  ranOutTimer,
+  pressed = false, // a finger is down: what opens now would be under it
+  pressedAt = 0;
+for (const w of ['pointerdown', 'pointerup', 'pointercancel'])
+  document.addEventListener(
+    w,
+    () => {
+      pressed = w === 'pointerdown';
+      pressedAt = Date.now();
+    },
+    true,
+  );
+
+// called whenever the last one goes, see supplyChanged()
+function askWhenSettled(id) {
+  clearTimeout(ranOutTimer);
+  ranOutTimer = setTimeout(() => {
+    const s = supplyById(id);
+    if (!s || supplyTotal(s) || !['supplies', 'supply'].includes(state.v) || $('full').open) return;
+    if (sheet.open && !sheet.querySelector(`[data-supply="${id}"]`)) return; // he went on to something else
+    if (pressed || Date.now() - pressedAt < SETTLED_AFTER) return askWhenSettled(id);
+    openRanOut(s);
+  }, SETTLED_AFTER);
+}
+function openRanOut(s, undo) {
+  clearTimeout(ranOutTimer);
+  leaveOverlays();
+  ranOut = { id: s.id, undo };
+  const listed = wanted(s) ? `${wanted(s)} on the shopping list` : 'On the shopping list';
+  openSheet(
+    'None left',
+    `<p class="about"><b>${nameHtml(s)}</b> None left</p><ul>${s.low ? '' : optionHtml(s, 'keeptobuy', 'cart', 'Keep and add to shopping list')}${optionHtml(s, 'keepsupply', 'tick', 'Keep', s.low ? listed : '')}${optionHtml(s, 'removesupply', 'clear', 'Remove')}</ul>`,
+  );
+  if (undo) sheet.dataset.stay = true;
+}
+// one Undo for both: the answer, and the last one that went before it
+const rememberAnswer = (text, listed) => {
+  rememberUndo(text, listed);
+  if (ranOut?.undo) state.undo.data = ranOut.undo;
+};
+
+Object.assign(actions, {
+  keepsupply() {
+    leaveOverlays();
+  },
+  keeptobuy(d) {
+    leaveOverlays();
+    const s = supplyById(+d.v);
+    if (!s) return;
+    rememberAnswer(`1× ${supplyName(s)} on the shopping list.`, 1);
+    s.low = s.want = 1;
+    s.ed = Date.now();
+    render();
+  },
+  removesupply(d) {
+    leaveOverlays();
+    const s = supplyById(+d.v);
+    if (!s) return;
+    rememberAnswer(`Removed: ${supplyName(s)}.`);
+    state.supplies = state.supplies.filter((x) => x !== s);
+    if (state.v === 'supply') actions.back();
+    else render();
   },
 });
 
@@ -18341,7 +18418,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-03401b6d') {
+    if (all.length && all.at(-1) !== 'sheet-stock-f1740af4') {
       due = true;
       swap();
     }

@@ -2690,9 +2690,19 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap(await nth(page, '#more-2'));
     await page.tap('#u-emptied');
     assert.deepEqual(await now(), [0, 0, 0], 'none left, but only he puts it on the list');
-    await page.tap('#tobuy');
-    assert.equal(await question(page), 'Buy more');
-    await page.keyboard.press('Escape');
+    assert.match(
+      await page.locator('#sheet').innerText(),
+      /White[^]*None left[^]*Keep and add to shopping list\s+Keep\s+Remove/,
+    );
+    await page.tap('#u-removesupply');
+    assert.equal(await supply(page, 'White'), undefined);
+    await page.tap('#undoit');
+    assert.deepEqual(await now(), [0, 1, 0], 'one Undo for both');
+    await page.tap(await nth(page, '#more-2'));
+    await page.tap('#u-emptied');
+    await page.tap('#u-keeptobuy');
+    assert.deepEqual(await now(), [0, 0, 1]);
+    assert.equal(await page.locator('#tolisted').count(), 1);
     await page.tap('#undoit');
     assert.deepEqual(await now(), [0, 1, 0]);
     await page.tap(await nth(page, '#supply-2'));
@@ -3248,7 +3258,7 @@ test('samples from before the RAL codes get theirs once, with the new one, and o
     { samples: 1 },
   ));
 
-test('holding −1 on the last ones stops at none and leaves the shopping list alone', () =>
+test('holding −1 on the last ones stops at none and asks what to do with it, once let go', () =>
   phone(async (page) => {
     await lookAt(page, 'hardware');
     await newSupply(page, { kind: 'piece', name: 'Hinge' });
@@ -3260,12 +3270,25 @@ test('holding −1 on the last ones stops at none and leaves the shopping list a
     const { x, y } = await page.locator('#less').boundingBox();
     await page.mouse.move(x + 20, y + 20);
     await page.mouse.down();
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(1900);
+    assert.equal(await page.locator('#u-keepsupply').count(), 0, 'not under the finger');
     await page.mouse.up();
+    await page.tap('#u-keepsupply');
     const { q, low } = await supply(page, 'Hinge');
     assert.deepEqual([q, low], [0, 0]);
+    // on its page: counted up again at once there is no question, and Remove leads back to the list
+    await page.tap(await nth(page, '#supply-1'));
     await page.tap('#plus');
-    assert.equal((await supply(page, 'Hinge')).q, 1);
+    await page.tap('#less');
+    await page.tap('#plus');
+    await page.waitForTimeout(900);
+    assert.equal(await page.locator('#sheet').isVisible(), false);
+    await page.tap('#less');
+    await page.tap('#u-removesupply');
+    assert.equal((await stored(page)).v, 'supplies');
+    assert.equal(await supply(page, 'Hinge'), undefined);
+    await page.tap('#undoit');
+    assert.equal((await supply(page, 'Hinge')).q, 0);
   }));
 
 test('supplies come back from a backup, nothing malformed gets through, and samples go together', () =>

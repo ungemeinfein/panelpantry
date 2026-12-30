@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.65',
+    '30 Dec 2026, 16:06',
+    [
+      'Hardware and paint: when the last one is gone, the app asks what to do with the item: “Keep and add to shopping list”, “Keep” or “Remove”. It asks once the number stays at zero, not while you are still counting.',
+      'Closing the question keeps the item with none left. “Undo” takes back the answer, and after “The opened bucket is empty” the bucket comes back with it.',
+    ],
+  ],
+  [
     '0.64',
     '30 Dec 2026, 16:00',
     [

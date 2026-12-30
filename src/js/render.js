@@ -71,13 +71,9 @@ function render() {
   const u = $('undo');
   u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));
   const on =
-    u.hidden || state.v === 'shop'
-      ? ''
-      : state.undo.listed
-        ? '<button id="tolisted" data-a="shop" data-v="0">Open list</button>'
-        : supplyById(state.undo.buy)
-          ? `<button id="tobuy" data-a="buysupply" data-v="${state.undo.buy}">Buy more</button>`
-          : '';
+    !u.hidden && state.undo.listed && state.v !== 'shop'
+      ? '<button id="tolisted" data-a="shop" data-v="0">Open list</button>'
+      : '';
   u.innerHTML = u.hidden
     ? ''
     : `<p>${esc(state.undo.text)}</p><div><button id="undoit" data-a="undo">${state.undo.draft ? 'Carry on' : 'Undo'}</button>${on}</div>`;
