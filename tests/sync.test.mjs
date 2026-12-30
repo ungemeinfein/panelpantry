@@ -236,7 +236,7 @@ test('an answer that got lost counts only once, and Undo leaves alone what other
       await b.page.tap('#b-start-stock');
       await b.page.tap(`#p-${id}`);
       await b.page.tap('#use');
-      await b.page.tap('#next');
+      await b.page.tap('#askgo');
       await b.page.waitForSelector('#undoit');
       await compare(b);
       assert.equal((await stored(b.page)).stock[0].q, 6);
