@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.31',
+    '30 Dec 2026, 10:29',
+    [
+      'Shopping list: a field at the top adds anything else, for example sandpaper. Type it or say it, then “Add”. Several can follow one after another.',
+      'These items stand under “Other items”. “Got it” takes one off the list, with Undo, and nothing goes into the stock. They count in the number on the cart.',
+      'They are not in the text for the supplier. As long as there are any, the button says “Copy for supplier” or “Send to supplier”.',
+      'They are in the backup as well.',
+    ],
+  ],
+  [
     '0.30',
     '30 Dec 2026, 09:42',
     [

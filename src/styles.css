@@ -1278,6 +1278,15 @@ textarea {
 .notef p {
   margin-top: 8px;
 }
+/* with something in the field, Add takes the place of the microphone */
+#addextra,
+#phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ #mic,
+.typing:has([data-in='extra.text']) #bar {
+  display: none;
+}
+#phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ #addextra {
+  display: grid;
+}
 #done,
 .typing #done ~ #use,
 .typing #reserve {

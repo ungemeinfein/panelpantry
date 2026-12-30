@@ -4,6 +4,7 @@ let noteOpen = '';
 const HINTS = {
   'piece.note': 'e.g. one edge chipped',
   'form.note': 'e.g. one edge chipped',
+  'extra.text': 'e.g. sandpaper',
   'find.say': 'e.g. 12 mil ply, 1200 by 600',
 };
 // Find starts with one big button to speak. Only where the phone can't listen does a tap open a field, for the keyboard's own microphone
@@ -80,7 +81,7 @@ const closeNote = () => {
     t = n?.querySelector('textarea');
   if (
     !t ||
-    t.dataset.in === 'find.say' ||
+    ['find.say', 'extra.text'].includes(t.dataset.in) ||
     recogniser ||
     micMessage ||
     document.activeElement === t ||
@@ -133,7 +134,10 @@ function updateMic() {
   }
   b.className = recogniser ? 'on' : '';
   b.innerHTML = icon(recogniser ? 'stop' : 'mic');
-  b.setAttribute('aria-label', recogniser ? 'Stop listening' : 'Speak the note');
+  b.setAttribute(
+    'aria-label',
+    recogniser ? 'Stop listening' : b.dataset.k === 'extra.text' ? 'Speak' : 'Speak the note',
+  );
   $('n-' + b.dataset.k).placeholder = recogniser ? ' ' : HINTS[b.dataset.k] || '';
   $('micmsg').textContent = micMessage;
 }
@@ -358,7 +362,7 @@ function listen(path) {
     o[k] = [base, t]
       .filter(Boolean)
       .join(base && !/[.,;!?]$/.test(base) ? ', ' : ' ')
-      .slice(0, 300);
+      .slice(0, path === 'extra.text' ? 100 : 300);
     const f = field();
     if (f) f.value = o[k];
     if (path === 'piece.note') o.ed = Date.now();

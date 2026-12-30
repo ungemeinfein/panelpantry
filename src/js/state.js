@@ -17,6 +17,7 @@
 //   uses     what was taken from the stock and when, see usage.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
+//   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
 //   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
@@ -44,6 +45,8 @@ const freshState = () => ({
   work: 0,
   uses: [],
   supplies: [],
+  extras: [],
+  extra: { text: '' },
   receipts: [],
   ...(HOSTED
     ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }

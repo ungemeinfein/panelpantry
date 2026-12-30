@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Sxw1niyESoCSQ2bO/X1RhSyjfGIQF0s+3XXmdFdJJ9Y='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tIcGhg5TI6j0s0eueIibuRInAAFXsyMMq5HiePSmNLs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1294,6 +1294,15 @@ textarea {
 }
 .notef p {
   margin-top: 8px;
+}
+/* with something in the field, Add takes the place of the microphone */
+#addextra,
+#phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ #mic,
+.typing:has([data-in='extra.text']) #bar {
+  display: none;
+}
+#phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ #addextra {
+  display: grid;
 }
 #done,
 .typing #done ~ #use,
@@ -3228,6 +3237,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   uses     what was taken from the stock and when, see usage.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
+//   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
 //   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
 //   undo     what the undo bar brings back
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
@@ -3255,6 +3265,8 @@ const freshState = () => ({
   work: 0,
   uses: [],
   supplies: [],
+  extras: [],
+  extra: { text: '' },
   receipts: [],
   ...(HOSTED
     ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
@@ -6513,6 +6525,16 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.31',
+    '30 Dec 2026, 10:29',
+    [
+      'Shopping list: a field at the top adds anything else, for example sandpaper. Type it or say it, then “Add”. Several can follow one after another.',
+      'These items stand under “Other items”. “Got it” takes one off the list, with Undo, and nothing goes into the stock. They count in the number on the cart.',
+      'They are not in the text for the supplier. As long as there are any, the button says “Copy for supplier” or “Send to supplier”.',
+      'They are in the backup as well.',
+    ],
+  ],
+  [
     '0.30',
     '30 Dec 2026, 09:42',
     [
@@ -7437,6 +7459,7 @@ let noteOpen = '';
 const HINTS = {
   'piece.note': 'e.g. one edge chipped',
   'form.note': 'e.g. one edge chipped',
+  'extra.text': 'e.g. sandpaper',
   'find.say': 'e.g. 12 mil ply, 1200 by 600',
 };
 // Find starts with one big button to speak. Only where the phone can't listen does a tap open a field, for the keyboard's own microphone
@@ -7513,7 +7536,7 @@ const closeNote = () => {
     t = n?.querySelector('textarea');
   if (
     !t ||
-    t.dataset.in === 'find.say' ||
+    ['find.say', 'extra.text'].includes(t.dataset.in) ||
     recogniser ||
     micMessage ||
     document.activeElement === t ||
@@ -7566,7 +7589,10 @@ function updateMic() {
   }
   b.className = recogniser ? 'on' : '';
   b.innerHTML = icon(recogniser ? 'stop' : 'mic');
-  b.setAttribute('aria-label', recogniser ? 'Stop listening' : 'Speak the note');
+  b.setAttribute(
+    'aria-label',
+    recogniser ? 'Stop listening' : b.dataset.k === 'extra.text' ? 'Speak' : 'Speak the note',
+  );
   $('n-' + b.dataset.k).placeholder = recogniser ? ' ' : HINTS[b.dataset.k] || '';
   $('micmsg').textContent = micMessage;
 }
@@ -7791,7 +7817,7 @@ function listen(path) {
     o[k] = [base, t]
       .filter(Boolean)
       .join(base && !/[.,;!?]$/.test(base) ? ', ' : ' ')
-      .slice(0, 300);
+      .slice(0, path === 'extra.text' ? 100 : 300);
     const f = field();
     if (f) f.value = o[k];
     if (path === 'piece.note') o.ed = Date.now();
@@ -8490,7 +8516,7 @@ const sheetCard = (pr, s, links) => {
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
 // what is on the list of all projects: wood and supplies
-const toBuyCount = () => sum(everyList(), (pr) => projectStatus(pr).buy) + lowSupplies().length;
+const toBuyCount = () => sum(everyList(), (pr) => projectStatus(pr).buy) + lowSupplies().length + state.extras.length;
 // the list as it is on show, to copy or send; supplies belong to no project
 const listText = () =>
   [shoppingText(shoppingList(shoppingScope()), !!state.shopFull), state.shop ? '' : suppliesToBuy(lowSupplies())]
@@ -8821,12 +8847,13 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       seg = (label, id, a, now, choices) =>
         `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`;
     const share = touchScreen.matches && navigator.share,
-      copy = copiedText && copiedText === listText() ? 'Copied' : 'Copy list';
+      apart = !state.shop && state.extras.length, // those are not in the text
+      copy = copiedText && copiedText === listText() ? 'Copied' : apart ? 'Copy for supplier' : 'Copy list';
     return {
       h: `${
         state.shop
           ? `<div><h1>Shopping list</h1><p class="soft">${esc(scope[0].name)}</p></div>`
-          : '<h1 class="vh">Shopping list</h1>'
+          : `<h1 class="vh">Shopping list</h1>${extraField()}${extrasHtml()}`
       }${
         !state.shop && (groups.length || bought.length)
           ? seg('Show', 'show', 'shopby', byProject, [
@@ -8840,7 +8867,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
               ['', 'Cut to size'],
               ['1', 'Full sheets'],
             ])}${total}${lists.map((x) => name(x, 1) + (full ? sheets(x) : list(x, 'bought', 'Got it', 1))).join('')}`
-          : supplies.length
+          : supplies.length || (!state.shop && state.extras.length)
             ? ''
             : '<p>Nothing left to buy.</p>'
       }${
@@ -8872,7 +8899,9 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           ? ''
           : share
             ? actionButton('copylist', '', copy, 'link') +
-              '<button class="main" id="next" data-a="sharelist">Send list</button>'
+              '<button class="main" id="next" data-a="sharelist">' +
+              (apart ? 'Send to supplier' : 'Send list') +
+              '</button>'
             : `<button class="main" id="next" data-a="copylist">${copy}</button>`,
     };
   },
@@ -8898,11 +8927,18 @@ function startTyping(e) {
   const v = $('view');
   scrollBeforeTyping ??= v.scrollTop;
   let n = e.closest('.num,.notef,.partin') || e.closest('li,label,.col2') || e;
-  const lone = n.matches('.notef');
+  const lone = n.matches('.notef'),
+    stays = n.matches('.extra') ? '.others,.err' : ''; // one item after another: what is on the list stays in sight
   const pair = n.matches('.col2');
   for (; n !== v; n = n.parentNode)
     for (const x of n.parentNode.children)
-      if (x !== n && (lone || !x.matches('h1,h2,.err,.limit')) && !(pair && x.id === 'addfull')) x.classList.add('hid');
+      if (
+        x !== n &&
+        !(stays && x.matches(stays)) &&
+        (lone || !x.matches('h1,h2,.err,.limit')) &&
+        !(pair && x.id === 'addfull')
+      )
+        x.classList.add('hid');
   $('phone').classList.add('typing');
   v.scrollTop = 0;
   fitAboveKeyboard();
@@ -9185,6 +9221,7 @@ const rememberUndo = (t) => {
       state.receipts,
       state.uses,
       state.supplies,
+      state.extras,
     ]),
     ...(state.form?.left && state.used && { used: JSON.stringify(state.used), prev: state.undo }),
   };
@@ -9878,12 +9915,15 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g, projects, receipts, uses, supplies;
+    let g, projects, receipts, uses, supplies, extras;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses, supplies] = JSON.parse(u.data);
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses, supplies, extras] = JSON.parse(
+      u.data,
+    );
     if (projects) state.projects = projects;
     if (receipts) state.receipts = receipts;
     if (supplies) state.supplies = supplies;
+    if (extras) state.extras = extras;
     if (uses) state.uses = uses;
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
@@ -9959,6 +9999,7 @@ const actions = {
           lastNo: state.lastNo,
           projects: state.projects,
           supplies: state.supplies,
+          extras: state.extras,
           uses: state.uses,
           pics: state.pics,
           receipts,
@@ -11164,6 +11205,58 @@ Object.assign(actions, {
   },
 });
 
+/* ==== extras.js ==== */
+// Anything else on the shopping list, just words: sandpaper, coffee. The app keeps no stock of it, so once bought it is only taken off.
+// It belongs to no project, and stays out of the text for the wood supplier.
+
+const extraField = () => {
+  const p = 'extra.text';
+  return `<div class="notef extra"><label class="lab" for="n-${p}">Add an item</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="100" id="n-${p}" data-in="${p}" data-go="addextra" placeholder="${recogniser ? ' ' : HINTS[p]}">${esc(state.extra.text)}</textarea><button data-a="mic" data-k="${p}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? 'Stop listening' : 'Speak'}">${icon(recogniser ? 'stop' : 'mic')}</button><button data-a="addextra" id="addextra" class="main">Add</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
+};
+const extrasHtml = () =>
+  state.extras.length
+    ? `<section class="field others"><h2>Other items</h2><ul class="rows">${[...state.extras]
+        .reverse() // the newest on top, right under the field
+        .map(
+          (x) =>
+            `<li><div class="piece plain"><span><b class="name">${esc(x.text)}</b></span>${actionButton('gotextra', x.id, 'Got it', 'quiet')}</div></li>`,
+        )
+        .join('')}</ul></section>`
+    : '';
+// from a backup file
+const readExtras = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((x) =>
+      String(x?.text || '')
+        .trim()
+        .slice(0, 100),
+    ) // prettier-ignore
+    .filter(Boolean)
+    .map((text, i) => ({ id: i + 1, text }));
+
+Object.assign(actions, {
+  addextra() {
+    const text = state.extra.text.trim().replace(/\s+/g, ' '),
+      typing = document.activeElement?.id === 'n-extra.text';
+    stopListening();
+    updateMic();
+    if (!text) return $('n-extra.text').focus();
+    if (state.extras.some((x) => x.text.toLowerCase() === text.toLowerCase()))
+      return showError('That is already on the list.');
+    dropUndo();
+    state.extras.push({ id: Math.max(0, ...state.extras.map((x) => x.id)) + 1, text });
+    state.extra.text = micMessage = state.err = '';
+    render();
+    if (typing) $('n-extra.text').focus(); // the next one can follow right away
+  },
+  gotextra(d) {
+    const x = state.extras.find((x) => x.id === +d.v);
+    rememberUndo(`Off the list: ${x.text}.`);
+    state.extras = state.extras.filter((y) => y !== x);
+    render();
+  },
+});
+
 /* ==== wheel.js ==== */
 // The row of pills on the home screen: which stock it is about. The chosen one always sits in the middle and the others beside it,
 // so the row goes round: after the last comes the first again. A swipe turns it, and so does a tap on a pill at the side.
@@ -11521,6 +11614,7 @@ async function readBackup(file) {
       uses: readUses(o.uses, new Map((Array.isArray(o.projects) ? o.projects : []).map((pr, i) => [pr.id, i + 1]))),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
+    d.extras = readExtras(o.extras);
     d.supplies = readSupplies(o.supplies, pics, d.locs);
     Object.assign(d, readReceipts(o.receipts, o.files));
     if (!d.locs.length) throw 0;
@@ -12083,6 +12177,8 @@ const start = async (d) => {
   state.uses ??= [];
   state.receipts ??= [];
   state.supplies ??= [];
+  state.extras ??= [];
+  state.extra ??= { text: '' };
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.noNumbers; // and piece numbers could be switched off
   delete state.load; // earlier versions kept a backup in here that was never loaded
@@ -12169,7 +12265,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-d83e7c9b') {
+    if (all.length && all.at(-1) !== 'sheet-stock-efee532c') {
       due = true;
       swap();
     }

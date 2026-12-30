@@ -63,7 +63,7 @@ const sheetCard = (pr, s, links) => {
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
 // what is on the list of all projects: wood and supplies
-const toBuyCount = () => sum(everyList(), (pr) => projectStatus(pr).buy) + lowSupplies().length;
+const toBuyCount = () => sum(everyList(), (pr) => projectStatus(pr).buy) + lowSupplies().length + state.extras.length;
 // the list as it is on show, to copy or send; supplies belong to no project
 const listText = () =>
   [shoppingText(shoppingList(shoppingScope()), !!state.shopFull), state.shop ? '' : suppliesToBuy(lowSupplies())]
@@ -394,12 +394,13 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       seg = (label, id, a, now, choices) =>
         `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`;
     const share = touchScreen.matches && navigator.share,
-      copy = copiedText && copiedText === listText() ? 'Copied' : 'Copy list';
+      apart = !state.shop && state.extras.length, // those are not in the text
+      copy = copiedText && copiedText === listText() ? 'Copied' : apart ? 'Copy for supplier' : 'Copy list';
     return {
       h: `${
         state.shop
           ? `<div><h1>Shopping list</h1><p class="soft">${esc(scope[0].name)}</p></div>`
-          : '<h1 class="vh">Shopping list</h1>'
+          : `<h1 class="vh">Shopping list</h1>${extraField()}${extrasHtml()}`
       }${
         !state.shop && (groups.length || bought.length)
           ? seg('Show', 'show', 'shopby', byProject, [
@@ -413,7 +414,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
               ['', 'Cut to size'],
               ['1', 'Full sheets'],
             ])}${total}${lists.map((x) => name(x, 1) + (full ? sheets(x) : list(x, 'bought', 'Got it', 1))).join('')}`
-          : supplies.length
+          : supplies.length || (!state.shop && state.extras.length)
             ? ''
             : '<p>Nothing left to buy.</p>'
       }${
@@ -445,7 +446,9 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           ? ''
           : share
             ? actionButton('copylist', '', copy, 'link') +
-              '<button class="main" id="next" data-a="sharelist">Send list</button>'
+              '<button class="main" id="next" data-a="sharelist">' +
+              (apart ? 'Send to supplier' : 'Send list') +
+              '</button>'
             : `<button class="main" id="next" data-a="copylist">${copy}</button>`,
     };
   },

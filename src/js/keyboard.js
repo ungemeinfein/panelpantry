@@ -9,11 +9,18 @@ function startTyping(e) {
   const v = $('view');
   scrollBeforeTyping ??= v.scrollTop;
   let n = e.closest('.num,.notef,.partin') || e.closest('li,label,.col2') || e;
-  const lone = n.matches('.notef');
+  const lone = n.matches('.notef'),
+    stays = n.matches('.extra') ? '.others,.err' : ''; // one item after another: what is on the list stays in sight
   const pair = n.matches('.col2');
   for (; n !== v; n = n.parentNode)
     for (const x of n.parentNode.children)
-      if (x !== n && (lone || !x.matches('h1,h2,.err,.limit')) && !(pair && x.id === 'addfull')) x.classList.add('hid');
+      if (
+        x !== n &&
+        !(stays && x.matches(stays)) &&
+        (lone || !x.matches('h1,h2,.err,.limit')) &&
+        !(pair && x.id === 'addfull')
+      )
+        x.classList.add('hid');
   $('phone').classList.add('typing');
   v.scrollTop = 0;
   fitAboveKeyboard();

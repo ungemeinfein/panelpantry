@@ -685,12 +685,15 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g, projects, receipts, uses, supplies;
+    let g, projects, receipts, uses, supplies, extras;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses, supplies] = JSON.parse(u.data);
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses, supplies, extras] = JSON.parse(
+      u.data,
+    );
     if (projects) state.projects = projects;
     if (receipts) state.receipts = receipts;
     if (supplies) state.supplies = supplies;
+    if (extras) state.extras = extras;
     if (uses) state.uses = uses;
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
@@ -766,6 +769,7 @@ const actions = {
           lastNo: state.lastNo,
           projects: state.projects,
           supplies: state.supplies,
+          extras: state.extras,
           uses: state.uses,
           pics: state.pics,
           receipts,

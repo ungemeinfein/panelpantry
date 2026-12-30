@@ -30,6 +30,8 @@ const start = async (d) => {
   state.uses ??= [];
   state.receipts ??= [];
   state.supplies ??= [];
+  state.extras ??= [];
+  state.extra ??= { text: '' };
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.noNumbers; // and piece numbers could be switched off
   delete state.load; // earlier versions kept a backup in here that was never loaded

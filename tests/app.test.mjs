@@ -1597,6 +1597,54 @@ test('the shopping list opens from the home screen, with everything or by projec
     assert.equal(await page.locator('[data-a=bought]').count(), 2);
   }));
 
+test('anything can go on the shopping list, and stays out of the text for the supplier', () =>
+  phone(async (page) => {
+    await newProject(page, 'Doors', [['2790', '2065', '3']]);
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#cart');
+    const field = page.locator('[id="n-extra.text"]');
+    assert.ok(await page.locator('#mic').isVisible());
+    await field.fill('Sandpaper, 120 <b>');
+    assert.ok(!(await page.locator('#mic').isVisible()));
+    await page.tap('#addextra');
+    await field.fill('Coffee');
+    await field.press('Enter');
+    assert.equal(await field.evaluate((e) => e === document.activeElement && e.value), '', 'ready for the next one');
+    const names = () => page.locator('.rows b.name').allInnerTexts();
+    assert.deepEqual(await names(), ['Coffee', 'Sandpaper, 120 <b>']);
+    assert.ok(await page.locator('.others').isVisible(), 'in sight while typing');
+    await field.fill('coffee');
+    await field.press('Enter');
+    assert.ok(await page.locator('.err', { hasText: 'already on the list' }).isVisible());
+    assert.equal((await names()).length, 2);
+    await field.fill('');
+    await field.evaluate((e) => e.blur());
+    await page.evaluate(() => {
+      navigator.share = undefined;
+      navigator.clipboard.writeText = async (t) => (window.copied = t);
+    });
+    await page.tap('#show-1');
+    assert.equal((await names()).length, 2);
+    assert.equal(await page.locator('#next').innerText(), 'Copy for supplier');
+    await page.tap('#next');
+    await page.waitForSelector('#next:has-text("Copied")');
+    assert.doesNotMatch(await page.evaluate(() => window.copied), /coffee|sand/i);
+    const before = (await stored(page)).stock;
+    await page.tap('#b-gotextra-2');
+    await page.tap('#undoit');
+    assert.equal((await names()).length, 2);
+    await page.tap('#b-gotextra-2');
+    assert.deepEqual((await stored(page)).stock, before);
+    await page.tap('#back');
+    assert.equal(await page.locator('#cart i').innerText(), '4');
+    await page.reload();
+    await page.waitForSelector('#cart');
+    assert.equal((await stored(page)).extras.length, 1);
+  }));
+
 test('a price entered from the shopping list shows up there as a rough total', () =>
   phone(async (page) => {
     await newProject(page, 'Doors', [['2700', '2000', '3']]);
