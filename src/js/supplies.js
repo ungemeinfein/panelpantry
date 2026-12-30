@@ -80,11 +80,20 @@ const supplyLook = (s) =>
     ...(s.base ? [s.base] : []),
   ]);
 const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
+// A sample that is there already keeps its counts and only gets what it lacks: samples had no pictures, types or places up to 0.47
 function addSampleSupplies() {
-  for (const x of sampleSupplies()) {
-    const s = { ...x, id: newId(), on: Date.now() };
+  for (const { pic, place, ...x } of sampleSupplies()) {
+    const there = state.supplies.find(
+      (y) => isSampleSupply(y) && ['k', 'name', 'ml', 'len', 'd'].every((f) => y[f] === x[f]),
+    );
+    if (there?.pics.length) continue;
+    const s = there || { ...x, id: newId(), on: Date.now() };
+    s.loc ||= state.locs[place] || '';
+    s.no ||= x.no;
+    if (x.base) s.base ??= x.base;
+    s.pics = pic ? [addPic(drawSample(pic))] : [];
     s.s = supplyLook(s);
-    if (!state.supplies.some((y) => y.s === s.s && isSampleSupply(y))) state.supplies.push(s);
+    if (!there) state.supplies.push(s);
   }
 }
 // Up to 0.33 each had one picture, and the size of screws was part of the name

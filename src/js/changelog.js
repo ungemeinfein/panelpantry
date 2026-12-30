@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.50',
+    '30 Dec 2026, 12:53',
+    [
+      'Samples for hardware and paint: 21 instead of 8, most with a drawn picture, so that every filter finds something. Some are opened, running low or used up.',
+      'They appear by themselves where samples are still in use. Own entries stay as they are, and removed samples do not come back.',
+    ],
+  ],
+  [
     '0.49.1',
     '30 Dec 2026, 12:52',
     [

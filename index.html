@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xqxIkSuyk7x0VUrPJWCdOTY4RsRz3OfPRBpbKAohjbo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Vjs9KBNnS/08BGLBxduuHWzt0rWob8W5YGzKX1ZIsBk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3730,30 +3730,32 @@ const sampleProjects = () =>
     on,
     parts: parts.map(([name, m, t, l, w, q], i) => ({ id: i + 1, name, m, t, l, w, q, cut: 0, got: 0, buy: 0 })),
   }));
-// made up as well, until there are real names; [how it is counted, name, unopened, opened, ml, thickness, length]
+// Made up as well, until there are real names. Every filter finds some, and a few have no picture, place or type, as in real life.
+// place = the first or second location there is; pic = which drawing in which colours, see sample-pictures.js
 const sampleSupplies = () =>
   [
-    ['piece', 'Concealed hinge 35 mm', 14, 0, 0],
-    ['piece', 'Piano hinge, brass', 2, 0, 0],
-    ['piece', 'Butt hinge 60 mm', 6, 0, 0],
-    ['box', 'Screws', 4, 0, 0, 4, 50],
-    ['box', 'Screws', 0, 1, 0, 3.5, 30],
-    ['bucket', 'White paint', 2, 0, 10000],
-    ['bucket', 'Clear varnish', 1, 1, 2500],
-    ['bucket', 'Oak stain', 1, 0, 750],
-  ].map(([k, name, q, o, ml, d = 0, len = 0]) => ({
-    k,
-    name,
-    q,
-    o,
-    ml,
-    len,
-    d,
-    loc: '',
-    no: '',
-    pics: [],
-    low: k === 'box' && !q ? 1 : 0,
-  }));
+    { k: 'piece', name: 'Concealed hinge 35 mm', q: 14, place: 0, no: '10-235', pic: ['concealed'] },
+    { k: 'piece', name: 'Piano hinge, brass', q: 2, place: 1, pic: ['piano', BRASS] },
+    { k: 'piece', name: 'Butt hinge 60 mm', q: 6, place: 0, no: '10-060', pic: ['butt', STEEL] },
+    { k: 'piece', name: 'Drawer runner 450 mm', q: 3, place: 1, no: '22-450', pic: ['runner'] },
+    { k: 'piece', name: 'Shelf pin 5 mm', q: 40, place: 0, pic: ['pins', BRASS] },
+    { k: 'piece', name: 'Handle, black', q: 5, pic: ['handle', ['#5a5557', '#2a2527']] },
+    { k: 'piece', name: 'Magnetic catch', q: 8, place: 0 },
+    { k: 'piece', name: 'Furniture leg 100 mm', q: 0, low: 2 },
+    { k: 'box', name: 'Screws', q: 4, d: 4, len: 50, place: 0, no: '30-450', pic: ['box', STEEL] },
+    { k: 'box', name: 'Screws', q: 0, o: 1, d: 3.5, len: 30, low: 1, place: 0, pic: ['box', STEEL] },
+    { k: 'box', name: 'Screws', q: 2, o: 1, d: 5, len: 80, place: 1, pic: ['box', STEEL] },
+    { k: 'box', name: 'Brass screws', q: 0, o: 1, d: 3, len: 20, pic: ['box', BRASS] },
+    { k: 'bucket', name: 'White paint', q: 2, ml: 10000, base: 'water', place: 1, no: '50-010', pic: ['bucket', '#f6f5ef'] },
+    { k: 'bucket', name: 'Grey primer', q: 1, ml: 5000, base: 'water', place: 1, pic: ['bucket', '#8d9496'] },
+    { k: 'bucket', name: 'Clear varnish', q: 1, o: 1, ml: 2500, base: 'water', place: 0, no: '51-025', pic: ['tin', '#e9c98f'] },
+    { k: 'bucket', name: 'Oak stain', q: 1, ml: 750, base: 'water', place: 0, pic: ['tin', '#a86b32'] },
+    { k: 'bucket', name: 'Hard wax oil', q: 1, o: 1, ml: 2500, base: 'solvent', place: 0, pic: ['tin', '#d3a03f'] },
+    { k: 'bucket', name: 'Black lacquer', q: 0, o: 1, ml: 750, base: 'solvent', low: 1, place: 0, pic: ['tin', '#262325'] },
+    { k: 'bucket', name: 'White spirit', q: 0, o: 1, ml: 1000, base: 'solvent', place: 1, pic: ['canister', '#4d7fa8'] },
+    { k: 'bucket', name: 'Blue paint', q: 0, o: 1, ml: 375, base: 'water' },
+    { k: 'bucket', name: 'Linseed oil', q: 2, ml: 1000 },
+  ].map((s) => ({ o: 0, ml: 0, len: 0, d: 0, no: '', low: 0, ...s }));
 // They carry s, what they looked like. With other details or parts, or once own pieces went into it, a project counts as their own.
 const projectLook = (pr) =>
   JSON.stringify([pr.name, pr.client, pr.due, pr.pic, pr.parts.map((x) => [x.name, x.m, x.t, x.l, x.w, x.q])]);
@@ -4025,8 +4027,9 @@ function markSamplesOnce() {
   if (!state.r6) addSampleProjects();
   state.r6 = 1;
   // whoever has removed the samples doesn't get new ones
-  if (!state.r7 && (state.stock.some(isSample) || state.projects.some(isSampleProject))) addSampleSupplies();
-  state.r7 = 1;
+  // r7 was the first eight for hardware and paint, r8 the ones with pictures
+  if (!state.r8 && [[state.stock, isSample], [state.projects, isSampleProject], [state.supplies, isSampleSupply]].some(([list, is]) => list.some(is))) addSampleSupplies(); // prettier-ignore
+  state.r7 = state.r8 = 1;
   if (state.r5) return;
   state.r5 = 1;
   if (HOSTED) {
@@ -7580,6 +7583,14 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.50',
+    '30 Dec 2026, 12:53',
+    [
+      'Samples for hardware and paint: 21 instead of 8, most with a drawn picture, so that every filter finds something. Some are opened, running low or used up.',
+      'They appear by themselves where samples are still in use. Own entries stay as they are, and removed samples do not come back.',
+    ],
+  ],
   [
     '0.49.1',
     '30 Dec 2026, 12:52',
@@ -12630,11 +12641,20 @@ const supplyLook = (s) =>
     ...(s.base ? [s.base] : []),
   ]);
 const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
+// A sample that is there already keeps its counts and only gets what it lacks: samples had no pictures, types or places up to 0.47
 function addSampleSupplies() {
-  for (const x of sampleSupplies()) {
-    const s = { ...x, id: newId(), on: Date.now() };
+  for (const { pic, place, ...x } of sampleSupplies()) {
+    const there = state.supplies.find(
+      (y) => isSampleSupply(y) && ['k', 'name', 'ml', 'len', 'd'].every((f) => y[f] === x[f]),
+    );
+    if (there?.pics.length) continue;
+    const s = there || { ...x, id: newId(), on: Date.now() };
+    s.loc ||= state.locs[place] || '';
+    s.no ||= x.no;
+    if (x.base) s.base ??= x.base;
+    s.pics = pic ? [addPic(drawSample(pic))] : [];
     s.s = supplyLook(s);
-    if (!state.supplies.some((y) => y.s === s.s && isSampleSupply(y))) state.supplies.push(s);
+    if (!there) state.supplies.push(s);
   }
 }
 // Up to 0.33 each had one picture, and the size of screws was part of the name
@@ -12842,6 +12862,137 @@ Object.assign(actions, {
     render();
   },
 });
+
+/* ==== sample-pictures.js ==== */
+// Simple drawings for the samples of hardware and paint, so that nobody's photos are needed. Painted here once and then kept
+// as pictures like any other, because the backup only takes real pictures.
+//
+// Each takes the canvas, 600 × 600, and the colour or colours of the sample.
+
+const INK = '#33191c';
+const STEEL = ['#eef1f0', '#a9b2b1'];
+const BRASS = ['#f0d894', '#b98f3c'];
+const DRAWINGS = {
+  // a big plastic bucket with a handle
+  bucket(c, paint) {
+    shade(c, 'M150 190 L450 190 L418 500 Q300 530 182 500 Z', ['#ffffff', '#c9cfcd']);
+    shade(c, 'M165 300 L435 300 L423 425 Q300 445 177 425 Z', [paint, paint]);
+    line(c, 'M152 215 Q300 420 448 215', 9, '#7d8785');
+    shade(c, 'M135 160 Q300 130 465 160 L465 196 Q300 222 135 196 Z', ['#ffffff', '#b9c1bf']);
+    dot(c, 152, 215, 13, '#7d8785');
+    dot(c, 448, 215, 13, '#7d8785');
+  },
+  // a metal tin, its lid closed
+  tin(c, paint) {
+    shade(c, 'M165 185 L435 185 L435 480 Q300 520 165 480 Z', STEEL);
+    shade(c, 'M165 245 Q300 280 435 245 L435 430 Q300 468 165 430 Z', [paint, paint]);
+    shade(c, oval(300, 185, 145, 42), ['#f7f9f8', '#8f9998']);
+    shade(c, oval(300, 183, 108, 27), ['#c5cccb', '#eef1f0']);
+  },
+  // a square canister with a screw cap
+  canister(c, paint) {
+    shade(c, 'M170 205 Q170 180 195 180 L405 180 Q430 180 430 205 L430 490 Q430 510 410 510 L190 510 Q170 510 170 490 Z', STEEL);
+    shade(c, 'M170 270 L430 270 L430 440 L170 440 Z', [paint, paint]);
+    shade(c, 'M215 110 L285 110 L285 180 L215 180 Z', [INK, INK]);
+    line(c, 'M320 178 Q320 135 360 135 Q400 135 400 178', 14, '#7d8785');
+  },
+  // a box of screws with one of them on the label
+  box(c, metal) {
+    shade(c, 'M110 250 L300 320 L300 520 L110 440 Z', ['#c79b69', '#b58755']);
+    shade(c, 'M300 320 L490 250 L490 440 L300 520 Z', ['#dbb486', '#cda374']);
+    shade(c, 'M110 250 L300 185 L490 250 L300 320 Z', ['#ecccA3', '#dfb98b']);
+    c.save();
+    c.translate(300, 150);
+    c.rotate(-0.35);
+    screw(c, metal);
+    c.restore();
+  },
+  // for kitchen doors: the cup on the left, the arm on the right
+  concealed(c) {
+    shade(c, 'M250 255 L470 255 Q490 255 490 275 L490 325 Q490 345 470 345 L250 345 Z', STEEL);
+    shade(c, 'M120 200 Q120 180 140 180 L260 180 Q280 180 280 200 L280 400 Q280 420 260 420 L140 420 Q120 420 120 400 Z', STEEL);
+    shade(c, oval(200, 300, 62, 62), ['#8f9998', '#d8dddc']);
+    for (const [x, y] of [[200, 208], [200, 392], [350, 300], [440, 300]]) hole(c, x, y); // prettier-ignore
+  },
+  // two leaves and the pin between them
+  butt(c, metal) {
+    leaves(c, metal, 150, 450, 140, 460);
+    for (const y of [190, 300, 410]) for (const x of [205, 395]) hole(c, x, y);
+  },
+  // the same, long and narrow
+  piano(c, metal) {
+    c.translate(300, 300);
+    c.rotate(0.6);
+    c.translate(-300, -300);
+    leaves(c, metal, 235, 365, 45, 555);
+    for (let y = 85; y < 540; y += 72) for (const x of [260, 340]) hole(c, x, y, 7);
+  },
+  // two rails, pulled apart
+  runner(c) {
+    c.translate(300, 300);
+    c.rotate(-0.3);
+    c.translate(-300, -300);
+    shade(c, 'M60 250 L390 250 L390 350 L60 350 Z', STEEL);
+    shade(c, 'M230 272 L550 272 L550 328 L230 328 Z', ['#ffffff', '#8f9998']);
+    for (const x of [105, 175, 480, 520]) hole(c, x, 300, 10);
+  },
+  // for shelves: three of them
+  pins(c, metal) {
+    for (const [x, y] of [[190, 235], [340, 300], [215, 400]]) {
+      shade(c, `M${x} ${y - 17} L${x + 135} ${y - 17} L${x + 135} ${y + 17} L${x} ${y + 17} Z`, metal);
+      shade(c, `M${x - 22} ${y - 42} L${x + 8} ${y - 42} L${x + 8} ${y + 42} L${x - 22} ${y + 42} Z`, metal);
+    }
+  },
+  handle(c, colour) {
+    shade(c, 'M130 300 L175 300 L175 390 L130 390 Z', colour);
+    shade(c, 'M425 300 L470 300 L470 390 L425 390 Z', colour);
+    shade(c, 'M110 250 Q110 235 125 235 L475 235 Q490 235 490 250 L490 285 Q490 300 475 300 L125 300 Q110 300 110 285 Z', colour);
+  },
+};
+const oval = (x, y, a, b) => `M${x - a} ${y} A${a} ${b} 0 1 0 ${x + a} ${y} A${a} ${b} 0 1 0 ${x - a} ${y} Z`;
+// lighter on the left, darker on the right, with an outline
+function shade(c, path, [light, dark]) {
+  const p = new Path2D(path),
+    g = c.createLinearGradient(110, 0, 490, 0);
+  g.addColorStop(0, light);
+  g.addColorStop(1, dark);
+  c.fillStyle = g;
+  c.fill(p);
+  c.lineWidth = 6;
+  c.strokeStyle = INK;
+  c.stroke(p);
+}
+function line(c, path, width, colour) {
+  c.lineWidth = width;
+  c.strokeStyle = colour;
+  c.stroke(new Path2D(path));
+}
+function dot(c, x, y, r, colour) {
+  c.fillStyle = colour;
+  c.fill(new Path2D(oval(x, y, r, r)));
+}
+const hole = (c, x, y, r = 14) => dot(c, x, y, r, INK);
+function leaves(c, metal, left, right, top, bottom) {
+  shade(c, `M${left} ${top} L${right} ${top} L${right} ${bottom} L${left} ${bottom} Z`, metal);
+  shade(c, `M282 ${top - 12} L318 ${top - 12} L318 ${bottom + 12} L282 ${bottom + 12} Z`, metal);
+  for (let k = 1; k < 5; k++) line(c, `M282 ${top + ((bottom - top) * k) / 5} L318 ${top + ((bottom - top) * k) / 5}`, 5, INK);
+}
+function screw(c, metal) {
+  shade(c, 'M-110 -13 L120 -13 L165 0 L120 13 L-110 13 Z', metal);
+  for (let x = -45; x < 125; x += 21) line(c, `M${x} -20 L${x + 11} 20`, 6, INK);
+  shade(c, 'M-155 -38 L-140 -38 L-105 -13 L-105 13 L-140 38 L-155 38 Z', metal);
+}
+// [drawing, colours], see sampleSupplies()
+function drawSample([name, colours]) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 600;
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#dcebe3';
+  c.fillRect(0, 0, 600, 600);
+  c.lineJoin = c.lineCap = 'round';
+  DRAWINGS[name](c, colours);
+  return canvas.toDataURL('image/png');
+}
 
 /* ==== supply-form.js ==== */
 // Adding hardware or paint, one question after the other as for a piece of wood, with "Check and save" at the end. Editing starts there:
@@ -15797,7 +15948,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-da5a3dfd') {
+    if (all.length && all.at(-1) !== 'sheet-stock-b31df0dc') {
       due = true;
       swap();
     }

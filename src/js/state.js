@@ -260,8 +260,9 @@ function markSamplesOnce() {
   if (!state.r6) addSampleProjects();
   state.r6 = 1;
   // whoever has removed the samples doesn't get new ones
-  if (!state.r7 && (state.stock.some(isSample) || state.projects.some(isSampleProject))) addSampleSupplies();
-  state.r7 = 1;
+  // r7 was the first eight for hardware and paint, r8 the ones with pictures
+  if (!state.r8 && [[state.stock, isSample], [state.projects, isSampleProject], [state.supplies, isSampleSupply]].some(([list, is]) => list.some(is))) addSampleSupplies(); // prettier-ignore
+  state.r7 = state.r8 = 1;
   if (state.r5) return;
   state.r5 = 1;
   if (HOSTED) {

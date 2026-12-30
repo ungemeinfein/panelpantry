@@ -833,6 +833,7 @@ test('a near miss names each problem on a label of its own, on one line', () =>
     });
     await page.reload();
     const tags = page.locator('.misses .tag');
+    await tags.first().waitFor();
     assert.deepEqual(await tags.allInnerTexts(), ['680 mm too short', '310 mm too narrow']);
     for (const t of await tags.all()) assert.ok((await t.boundingBox()).height < 36);
   }));
@@ -2646,6 +2647,51 @@ test('supplies saved by earlier versions keep their picture, and the screws amon
     { samples: 1 },
   ));
 
+test('phones with the first samples get the new ones once, with pictures, and keep their counts and own entries', () =>
+  phone(
+    async (page) => {
+      // as it was up to 0.48: bare samples, one of them counted down, one renamed and so his own
+      const before = (keep) =>
+        page.evaluate((keep) => {
+          const s = JSON.parse(localStorage.getItem('sheet-stock')),
+            bare = (x) => {
+              const { base, ...y } = { ...x, loc: '', no: '', pics: [] };
+              y.s = JSON.stringify([y.k, y.name, y.ml, '', '', '', ...(y.len ? [y.len, y.d, []] : [])]);
+              return y;
+            };
+          s.supplies = s.supplies.filter((x) => ['White paint', 'Oak stain'].includes(x.name)).map(bare);
+          s.supplies[0].q = 1;
+          s.supplies[1].name = 'My stain';
+          if (!keep) Object.assign(s, { supplies: [s.supplies[1]], stock: [], projects: [] });
+          delete s.r8;
+          localStorage.setItem('sheet-stock', JSON.stringify(s));
+        }, keep);
+      await before(true);
+      for (let k = 0; k < 2; k++) {
+        await page.reload();
+        await page.waitForSelector('#wheel .on');
+        const { supplies } = await stored(page),
+          white = supplies.filter((x) => x.name === 'White paint'),
+          [mine] = supplies.filter((x) => x.name === 'My stain');
+        assert.equal(supplies.length, 22);
+        assert.deepEqual([white.length, white[0].q, white[0].base, white[0].pics.length], [1, 1, 'water', 1]);
+        assert.deepEqual([mine.pics, mine.loc], [[], '']);
+      }
+      await lookAt(page, 'paint');
+      await page.tap('#b-start-supplies');
+      const drawn = page.locator('.supply img');
+      assert.equal(await drawn.count(), 7);
+      assert.ok(await drawn.evaluateAll((all) => all.every((x) => x.naturalWidth === 600)));
+      await page.goBack();
+      await page.waitForSelector('#wheel .on');
+      await before(false);
+      await page.reload();
+      await page.waitForSelector('#wheel .on');
+      assert.equal((await stored(page)).supplies.length, 1, 'whoever removed the samples gets none');
+    },
+    { samples: 1 },
+  ));
+
 test('holding −1 on the last ones stops at none and marks it as running low', () =>
   phone(async (page) => {
     await lookAt(page, 'hardware');
@@ -2670,9 +2716,9 @@ test('holding −1 on the last ones stops at none and marks it as running low', 
 test('supplies come back from a backup, nothing malformed gets through, and samples go together', () =>
   phone(
     async (page) => {
-      assert.equal((await stored(page)).supplies.length, 8);
+      assert.equal((await stored(page)).supplies.length, 21);
       await page.tap('#opts');
-      assert.match(await page.locator('#o-nosamples').innerText(), /8 supplies/);
+      assert.match(await page.locator('#o-nosamples').innerText(), /21 supplies/);
       await page.tap('#o-nosamples');
       assert.equal((await stored(page)).supplies.length, 0);
       await page.reload();
