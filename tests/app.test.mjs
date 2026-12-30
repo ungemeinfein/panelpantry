@@ -4464,6 +4464,13 @@ test('what is used is noted for the day, and Undo takes it back', () =>
     await page.tap('#u-emptied');
     const day = async () => (await stored(page)).days.map((x) => x.s);
     assert.deepEqual(await day(), [{ '7|750': -1 }]);
+    // the message lies on top of the card, whatever reaches down to it
+    const onTop = await page.evaluate(() => {
+      document.querySelector('.summary').style.paddingBottom = '400px';
+      const r = document.querySelector('#undoit').getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).id;
+    });
+    assert.equal(onTop, 'undoit');
     await page.tap('#undoit');
     assert.deepEqual(await day(), [{}]);
   }));

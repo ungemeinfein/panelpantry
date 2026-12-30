@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rED2Z9Y/+XVTJN52sslQsZF0v3NEhFhtT0DblbUgeqI=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PBrJ0lmZgbBIzVImuyyZc3PWdsqJapCGsXWLKAjyBSQ=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3146,7 +3146,7 @@ input[type='date'] {
 /* takes no room itself, so the message floats over the page, right above the bottom bar, and nothing moves when it comes or goes */
 #toast {
   position: relative;
-  z-index: 1;
+  z-index: 3; /* above the cards of a page, which would take the tap on Undo */
   flex: none;
   height: 0;
 }
@@ -9664,6 +9664,13 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.76.1',
+    '30 Dec 2026, 19:15',
+    [
+      'Repaired: on the page of a piece, hardware or paint, the message at the bottom could slip under the card, so that “Undo” didn’t react. It is always on top now.',
+    ],
+  ],
   [
     '0.76',
     '30 Dec 2026, 19:11',
@@ -21242,7 +21249,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-3052ada9') {
+    if (all.length && all.at(-1) !== 'sheet-stock-398e6de9') {
       due = true;
       swap();
     }

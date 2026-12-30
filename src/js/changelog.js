@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.76.1',
+    '30 Dec 2026, 19:15',
+    [
+      'Repaired: on the page of a piece, hardware or paint, the message at the bottom could slip under the card, so that “Undo” didn’t react. It is always on top now.',
+    ],
+  ],
+  [
     '0.76',
     '30 Dec 2026, 19:11',
     [
