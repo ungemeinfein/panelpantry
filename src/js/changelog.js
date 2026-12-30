@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.51.1',
+    '30 Dec 2026, 12:59',
+    [
+      'Maintenance checklist: the samples now bring made-up dates, from a few days to over a year ago, to show how the list looks in use. A real tick replaces them, and “Remove samples” clears them.',
+    ],
+  ],
+  [
     '0.51',
     '30 Dec 2026, 13:01',
     [

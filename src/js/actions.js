@@ -302,12 +302,13 @@ const actions = {
       active = activeProjects().length,
       sp = state.projects.filter(isSampleProject).length,
       su = state.supplies.filter(isSampleSupply).length,
+      sd = state.tasks.filter(isSampleTime).length,
       it = (v, i, t, small, due) =>
         `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
     openSheet(
       'Menu',
-      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${SYNC ? it('sync', 'sync', 'Sync between devices', state.sync ? esc(state.sync.stop ? 'Signed out' : state.sync.name) : '') : soon('sync', 'Sync between devices')}</ul>`,
+      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su || sd ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su), sd && (sd === 1 ? '1 maintenance date' : `${sd} maintenance dates`)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${SYNC ? it('sync', 'sync', 'Sync between devices', state.sync ? esc(state.sync.stop ? 'Signed out' : state.sync.name) : '') : soon('sync', 'Sync between devices')}</ul>`,
     );
   },
   shutsheet() {
@@ -756,11 +757,13 @@ const actions = {
     addSamples();
     addSampleProjects();
     addSampleSupplies();
+    addSampleTimes();
     render();
   },
   // takes out only what the samples brought: own and edited pieces stay, and so does every material and location in use
   nosamples() {
     rememberUndo('Samples removed.');
+    removeSampleTimes();
     state.projects = state.projects.filter((pr) => !isSampleProject(pr)); // first, while its pieces are still known
     state.supplies = state.supplies.filter((s) => !isSampleSupply(s));
     state.stock = state.stock.filter((p) => samplesIn(p) < p.q);

@@ -255,15 +255,19 @@ function addSampleProjects() {
     if (!state.projects.some((y) => y.s === pr.s && isSampleProject(y))) state.projects.push(pr);
   }
 }
+const hasSamples = () =>
+  state.stock.some(isSample) || state.projects.some(isSampleProject) || state.supplies.some(isSampleSupply);
 // Once per phone. Hosted copies from the first hour started empty: they get the samples next to whatever is there, unless someone already loaded or removed them.
 // Elsewhere the samples were there, but not marked yet.
 function markSamplesOnce() {
   if (!state.r6) addSampleProjects();
   state.r6 = 1;
   // whoever has removed the samples doesn't get new ones
-  // r7 was the first eight for hardware and paint, r8 the ones with pictures
-  if (!state.r8 && [[state.stock, isSample], [state.projects, isSampleProject], [state.supplies, isSampleSupply]].some(([list, is]) => list.some(is))) addSampleSupplies(); // prettier-ignore
+  // r7 was the first eight for hardware and paint, r8 the ones with pictures, r9 the times in the maintenance checklist
+  if (!state.r8 && hasSamples()) addSampleSupplies();
   state.r7 = state.r8 = 1;
+  if (!state.r9 && hasSamples()) addSampleTimes();
+  state.r9 = 1;
   if (state.r5) return;
   state.r5 = 1;
   if (HOSTED) {

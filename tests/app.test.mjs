@@ -2840,6 +2840,11 @@ test('the maintenance checklist: tick, add, remove, fresh every day, and it is i
     const day = 864e5,
       now = Date.now();
     await page.clock.install({ time: now });
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('sheet-stock'));
+      for (const x of s.tasks) x.last = 0;
+      addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+    });
     await page.reload();
     await page.tap('#opts');
     await page.tap('#o-tasks');
@@ -2958,6 +2963,35 @@ test('the bar at the top names the open part of the app, and the page does not r
       await page.waitForSelector('#b-start-stock');
     }
   }));
+
+test('the maintenance checklist has made-up dates while the samples are there, and a real tick replaces them', () =>
+  phone(
+    async (page) => {
+      const open = async () => {
+          await page.tap('#opts');
+          await page.tap('#o-tasks');
+        },
+        text = (id) => page.locator(`#task-${id}`).innerText();
+      await open();
+      assert.match(await text('blades'), /Last done 3 months ago/);
+      assert.match(await text('tables'), /Not done yet/);
+      await page.tap('#task-blades');
+      assert.match(await text('blades'), /Done today/);
+      await page.tap('#back');
+      await page.tap('#opts');
+      assert.match(await page.locator('#o-nosamples').innerText(), /5 maintenance dates/);
+      await page.tap('#o-nosamples');
+      await open();
+      assert.match(await text('compressor'), /Not done yet/);
+      assert.match(await text('blades'), /Done today/, 'his own tick stays');
+      await page.tap('#task-blades');
+      assert.match(await text('blades'), /Not done yet/, 'the made-up one does not come back');
+      await page.reload();
+      await page.waitForSelector('#task-compressor');
+      assert.match(await text('compressor'), /Not done yet/);
+    },
+    { samples: true },
+  ));
 
 test('a ticked item at the bottom stays in view when the button appears', () =>
   phone(

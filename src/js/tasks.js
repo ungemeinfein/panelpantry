@@ -2,7 +2,7 @@
 // made, so every day starts with a fresh list, and when it was last done stays. Nothing is ever due and nothing reminds.
 //
 //   state.tasks  id, text, done 1 = ticked on the day of last, last = when it was ticked last, in ms, was = the last time before that day,
-//                for a tick by mistake
+//                for a tick by mistake, s = the made-up time that came with the samples; a real tick takes its place
 //   state.task   the one being typed in
 //
 // Ids are the same on every device for the ready-made ones and random for his own, so that lists can be brought together later.
@@ -17,6 +17,19 @@ const STARTER_TASKS = {
   safety: 'Check first aid kit and fire extinguisher',
 };
 const starterTasks = () => Object.entries(STARTER_TASKS).map(([id, text]) => ({ id, text, done: 0, last: 0, was: 0 }));
+// Made-up times for the ready-made ones, in days ago, to show what the list looks like after a year. One is left at "Not done yet".
+const SAMPLE_DAYS = { compressor: 24, blades: 95, extractor: 4, filters: 160, chisels: 65, safety: 400 };
+const isSampleTime = (x) => !!x.s && x.last === x.s;
+function addSampleTimes() {
+  for (const x of state.tasks) if (SAMPLE_DAYS[x.id] && !x.last) x.last = x.s = Date.now() - SAMPLE_DAYS[x.id] * 864e5;
+}
+function removeSampleTimes() {
+  for (const x of state.tasks) {
+    if (isSampleTime(x)) x.last = 0;
+    if (x.was === x.s) x.was = 0;
+    delete x.s;
+  }
+}
 const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
 const isTicked = (x) => !!x.done && isToday(x.last);
 const doneTasks = () => state.tasks.filter(isTicked).length;
@@ -37,6 +50,7 @@ const readTasks = (list) => {
         done: x?.done ? 1 : 0,
         last: time(x?.last),
         was: time(x?.was),
+        ...(x?.s && { s: time(x.s) }),
       }))
       .filter((x) => x.text && /^[a-z0-9]{1,30}$/.test(x.id) && !seen.has(x.id) && seen.add(x.id)),
   };
