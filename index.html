@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HM7f6qQ4Q/DVdnD0By/u4BnSG44YfV/+dyNnuE+gxM0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-adQX/VP8CU/2s9GcsArFTk36/649p8Pm1b0LAd5Uxls='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3785,7 +3785,6 @@ dl.details dd {
   margin: 0;
   color: var(--soft);
 }
-#ralnow .now,
 #ralnow button {
   display: flex;
   align-items: center;
@@ -3838,6 +3837,113 @@ button small > .ral {
   height: 18px;
   margin-right: 8px;
   vertical-align: -3px;
+}
+#ralnow .now .ic {
+  margin-left: auto;
+  color: var(--line);
+}
+/* the colour on the page of a paint opens its card, the whole cell is the button */
+.summary dd .showcolour {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% + var(--inset) + 12px);
+  min-height: 0;
+  margin: -34px -12px -12px calc(-1 * var(--inset));
+  padding: 34px 12px 12px var(--inset);
+  border: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  text-align: left;
+}
+.showcolour > .ic {
+  width: 30px;
+  height: 30px;
+  margin-top: -20px;
+  color: var(--line);
+}
+/* a colour filling the screen, see colour-card.js. The card is white paper, as neutral as it gets, whatever the app looks like */
+#full.colour,
+#full.colour::backdrop {
+  background: var(--colour);
+}
+#bare {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+#bare:active {
+  transform: none;
+}
+#full.colour section {
+  flex: none;
+  padding: 20px var(--side) 0;
+  background: #fff;
+  color: #1d1d1d;
+  border-top: 1px solid #d9d9d9;
+}
+#full.colour section[hidden] {
+  display: none;
+}
+#full.colour h2 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.1;
+}
+#full.colour p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 4px 0 14px;
+  font-size: 20px;
+}
+#full.colour p span,
+#full.colour dt,
+#full.colour small {
+  color: #5c5c5c;
+}
+#full.colour dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  margin: 0 0 14px;
+}
+#full.colour dt {
+  font-size: 15px;
+}
+#full.colour dd {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#full.colour small {
+  display: block;
+  font-size: 15px;
+}
+#full.colour #shut {
+  width: 100%;
+  margin: 14px 0 max(16px, env(safe-area-inset-bottom));
+  background: #ececec;
+  color: #1d1d1d;
+}
+/* the phone lying on its side: the card stands beside the colour */
+@media (orientation: landscape) and (max-height: 500px) {
+  #full.colour[open] {
+    flex-direction: row;
+  }
+  #full.colour section {
+    width: 320px;
+    overflow-y: auto;
+    border: 0;
+  }
 }
 </style>
   </head>
@@ -6869,6 +6975,28 @@ const ralHtml = (code) =>
     ? `<span class="fact">${ralDot(code)}<span>${ralText(code).replace('RAL ', 'RAL\u00a0')}</span></span>`
     : '';
 
+// The same colour in other systems, as [name, value]. All of them are worked out from the screen colour. CMYK is the plain formula
+// without the profile of any printer, so it is a start and not a print order. Pantone and NCS can't be worked out, only looked up.
+function colourValues(code) {
+  const hex = ralColour(code),
+    [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+    top = Math.max(r, g, b),
+    low = Math.min(r, g, b),
+    span = top - low,
+    light = (top + low) / 510,
+    turn = !span ? 0 : top === r ? ((g - b) / span + 6) % 6 : top === g ? (b - r) / span + 2 : (r - g) / span + 4,
+    percent = (x) => Math.round(x * 100);
+  return [
+    ['HEX', hex.toUpperCase()],
+    ['RGB', [r, g, b].join(' ')],
+    ['CMYK', [...[r, g, b].map((x) => percent(top ? 1 - x / top : 0)), percent(1 - top / 255)].join(' ')],
+    [
+      'HSL',
+      `${Math.round(turn * 60) % 360}° ${percent(span ? span / 255 / (1 - Math.abs(2 * light - 1)) : 0)}% ${percent(light)}%`,
+    ],
+  ];
+}
+
 // ---- groups for the filter, as in a shop: "red" is everything that is roughly red, from pink to purple. A colour in between is in
 // several. The first digit of the code alone won't do: pink is spread over the 3000s and 4000s, and turquoise is both blue and green.
 const COLOUR_GROUPS = {
@@ -8563,6 +8691,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.64',
+    '30 Dec 2026, 16:00',
+    [
+      'Tap the colour on the page of a paint and it fills the screen, like a colour card from the paint shop: with the RAL code, its name in English and German, and the HEX, RGB, CMYK and HSL values.',
+      'Tap the colour there to hide the text, so there is nothing but the colour. Another tap brings it back. The screen stays on meanwhile, so the phone can lean next to the tin.',
+      'It opens while typing a RAL code too, by tapping the sample under the field.',
+    ],
+  ],
   [
     '0.63',
     '30 Dec 2026, 15:57',
@@ -14132,7 +14269,7 @@ Object.assign(screens, {
           ...(inPaint(s) ? [['Type', BASES[s.base]], ['Size', volumeText(s.ml)]] : []), // prettier-ignore
           ['Location', esc(s.loc)],
           ['Quantity', amountText(s)],
-          ...(inPaint(s) ? [['Colour', ralHtml(s.ral)]] : []),
+          ...(inPaint(s) ? [['Colour', colourButton(s.ral)]] : []),
         ],
       )}
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}
@@ -14454,7 +14591,7 @@ const ralShown = (typed) => {
     [code] = found,
     more = found.length - MOST_RAL;
   if (readRal(typed))
-    return `<p class="now">${ralDot(code)}<span>${ralName(code)}<small>${ralGerman(code)}</small></span></p>`;
+    return `<button class="now" id="showcolour" data-a="showcolour" data-v="${code}">${ralDot(code)}<span>${ralName(code)}<small>${ralGerman(code)}</small></span>${icon('more')}</button>`;
   if (!typed || typed === CLEAR)
     return `<p>What the label says, in English or German.</p><button id="ral-clear" data-a="pickral" data-v="${CLEAR}" class="${typed ? 'on' : ''}" aria-pressed="${!!typed}">${ralDot(CLEAR)}<span>Transparent<small>Varnish, wax, oil</small></span></button>`;
   if (!found.length)
@@ -14715,6 +14852,61 @@ Object.assign(actions, {
     state.sup = null;
     state.hist = ['home'];
     go('supplies', 1);
+  },
+});
+
+/* ==== colour-card.js ==== */
+// One RAL colour filling the screen, like the card of a paint shop: the colour, and below it what it is called in other systems. To hold
+// the phone next to a tin or lean it against something. A tap on the colour hides the rest, another brings it back.
+
+// Leaning somewhere, the screen must not go dark. Phones that don't know this, or refuse, just do so as usual
+let awake = null;
+const stayAwake = async () => {
+  try {
+    const lock = await navigator.wakeLock?.request('screen');
+    if ($('full').open && $('full').className === 'colour') awake = lock;
+    else lock?.release();
+  } catch {}
+};
+// the phone lets go of it by itself when the app is put away
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && $('full').open && $('full').className === 'colour') stayAwake();
+});
+$('full').addEventListener('close', () => {
+  $('full').className = '';
+  $('full').style.removeProperty('--colour');
+  awake?.release().catch(() => {});
+  awake = null;
+});
+
+const colourButton = (code) =>
+  isRal(code)
+    ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code)}<span class="vh">, show full screen</span>${icon('more')}</button>`
+    : ralHtml(code);
+
+Object.assign(actions, {
+  showcolour({ v }) {
+    if (!isRal(v) || $('full').open) return;
+    const f = $('full');
+    f.className = 'colour';
+    f.style.setProperty('--colour', ralColour(v));
+    f.setAttribute('aria-label', ralText(v));
+    f.innerHTML = `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="Show only the colour"></button><section><h2>RAL ${v}</h2><p>${ralName(v)}<span lang="de">${ralGerman(v)}</span></p><dl>${colourValues(
+      v,
+    )
+      .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
+      .join(
+        '',
+      )}</dl><small>Close, not exact. Judge it with the screen bright and night mode off.</small><button id="shut" data-a="shut">Close</button></section>`;
+    f.showModal();
+    $('shut').focus({ preventScroll: true });
+    historyForOverlay();
+    stayAwake();
+  },
+  barecolour() {
+    const bare = $('bare').getAttribute('aria-pressed') !== 'true';
+    $('bare').setAttribute('aria-pressed', bare);
+    document.querySelector('#full section').hidden = bare;
   },
 });
 
@@ -18149,7 +18341,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-29b5e3d5') {
+    if (all.length && all.at(-1) !== 'sheet-stock-03401b6d') {
       due = true;
       swap();
     }

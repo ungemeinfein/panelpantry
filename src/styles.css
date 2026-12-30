@@ -3768,7 +3768,6 @@ dl.details dd {
   margin: 0;
   color: var(--soft);
 }
-#ralnow .now,
 #ralnow button {
   display: flex;
   align-items: center;
@@ -3821,4 +3820,111 @@ button small > .ral {
   height: 18px;
   margin-right: 8px;
   vertical-align: -3px;
+}
+#ralnow .now .ic {
+  margin-left: auto;
+  color: var(--line);
+}
+/* the colour on the page of a paint opens its card, the whole cell is the button */
+.summary dd .showcolour {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% + var(--inset) + 12px);
+  min-height: 0;
+  margin: -34px -12px -12px calc(-1 * var(--inset));
+  padding: 34px 12px 12px var(--inset);
+  border: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  text-align: left;
+}
+.showcolour > .ic {
+  width: 30px;
+  height: 30px;
+  margin-top: -20px;
+  color: var(--line);
+}
+/* a colour filling the screen, see colour-card.js. The card is white paper, as neutral as it gets, whatever the app looks like */
+#full.colour,
+#full.colour::backdrop {
+  background: var(--colour);
+}
+#bare {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+#bare:active {
+  transform: none;
+}
+#full.colour section {
+  flex: none;
+  padding: 20px var(--side) 0;
+  background: #fff;
+  color: #1d1d1d;
+  border-top: 1px solid #d9d9d9;
+}
+#full.colour section[hidden] {
+  display: none;
+}
+#full.colour h2 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.1;
+}
+#full.colour p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 4px 0 14px;
+  font-size: 20px;
+}
+#full.colour p span,
+#full.colour dt,
+#full.colour small {
+  color: #5c5c5c;
+}
+#full.colour dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  margin: 0 0 14px;
+}
+#full.colour dt {
+  font-size: 15px;
+}
+#full.colour dd {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#full.colour small {
+  display: block;
+  font-size: 15px;
+}
+#full.colour #shut {
+  width: 100%;
+  margin: 14px 0 max(16px, env(safe-area-inset-bottom));
+  background: #ececec;
+  color: #1d1d1d;
+}
+/* the phone lying on its side: the card stands beside the colour */
+@media (orientation: landscape) and (max-height: 500px) {
+  #full.colour[open] {
+    flex-direction: row;
+  }
+  #full.colour section {
+    width: 320px;
+    overflow-y: auto;
+    border: 0;
+  }
 }

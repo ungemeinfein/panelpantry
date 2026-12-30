@@ -3153,6 +3153,37 @@ test('paint has a RAL colour, found by number or name, with a sample in the list
     assert.match(await page.locator('#view').innerText(), /2\.5 litres\s+RAL.1016 Sulfur yellow/);
   }));
 
+test('the colour of a paint fills the screen, with its values, or with nothing but the colour', () =>
+  phone(async (page) => {
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Tin', size: '1', ral: '1016' });
+    await page.tap('#next');
+    await page.tap('.supply');
+    const full = page.locator('#full'),
+      open = () => full.evaluate((x) => x.open);
+    await page.tap('#showcolour');
+    assert.match(await full.innerText(), /RAL 1016\s+Sulfur yellow\s+Schwefelgelb[^]*#F1DD38[^]*241 221 56/);
+    assert.equal(await full.evaluate((x) => getComputedStyle(x).backgroundColor), 'rgb(241, 221, 56)');
+    await page.tap('#bare');
+    assert.equal(await page.locator('#full section').isVisible(), false);
+    assert.equal((await page.locator('#bare').boundingBox()).height, 740);
+    await page.tap('#bare');
+    await page.tap('#shut');
+    assert.equal(await open(), false);
+    // the phone's back button only closes it
+    await page.tap('#showcolour');
+    await page.goBack();
+    assert.equal(await open(), false);
+    assert.match(await page.locator('.summary').innerText(), /Tin/);
+    // while entering one, too
+    await page.tap('[id^=b-editsupply-]');
+    await page.tap('#r-u_ral');
+    await page.tap('#ralnow #showcolour');
+    assert.equal(await open(), true);
+    await page.tap('#shut');
+    assert.equal(await page.locator('[id="n-sup.ral"]').inputValue(), '1016');
+  }));
+
 test('paint is filtered by colour: red reaches from pink to purple, varnish is transparent, and only what is there is offered', () =>
   phone(async (page) => {
     const one = (id, name, ral) => ({ id, k: 'bucket', name, q: 1, o: 0, ml: 750, len: 0, d: 0, loc: '', no: '', pics: [], low: 0, ...(ral && { ral }) }); // prettier-ignore

@@ -23,7 +23,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem newId canon timeAgo readRal readColour colourGroups findRal ralInName ralText ralColour RAL';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -674,4 +674,10 @@ test('colours fall into the groups of the filter, those in between into several,
   for (const code in groups) assert.equal(app.colourGroups(code).join(' '), groups[code], code);
   for (const code in app.RAL) assert.ok(app.colourGroups(code).length, code);
   assert.deepEqual(app.colourGroups(undefined), []);
+});
+
+test('a RAL colour in the other systems', () => {
+  assert.deepEqual(app.colourValues('1016'), [['HEX', '#F1DD38'], ['RGB', '241 221 56'], ['CMYK', '0 8 77 5'], ['HSL', '54° 87% 58%']]); // prettier-ignore
+  assert.deepEqual(app.colourValues('7004').slice(2), [['CMYK', '0 0 0 39'], ['HSL', '0° 0% 61%']]); // prettier-ignore
+  for (const code in app.RAL) for (const [, x] of app.colourValues(code)) assert.doesNotMatch(x, /NaN|-/);
 });

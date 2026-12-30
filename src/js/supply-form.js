@@ -76,7 +76,7 @@ const ralShown = (typed) => {
     [code] = found,
     more = found.length - MOST_RAL;
   if (readRal(typed))
-    return `<p class="now">${ralDot(code)}<span>${ralName(code)}<small>${ralGerman(code)}</small></span></p>`;
+    return `<button class="now" id="showcolour" data-a="showcolour" data-v="${code}">${ralDot(code)}<span>${ralName(code)}<small>${ralGerman(code)}</small></span>${icon('more')}</button>`;
   if (!typed || typed === CLEAR)
     return `<p>What the label says, in English or German.</p><button id="ral-clear" data-a="pickral" data-v="${CLEAR}" class="${typed ? 'on' : ''}" aria-pressed="${!!typed}">${ralDot(CLEAR)}<span>Transparent<small>Varnish, wax, oil</small></span></button>`;
   if (!found.length)

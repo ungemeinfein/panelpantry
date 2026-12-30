@@ -245,7 +245,7 @@ Object.assign(screens, {
           ...(inPaint(s) ? [['Type', BASES[s.base]], ['Size', volumeText(s.ml)]] : []), // prettier-ignore
           ['Location', esc(s.loc)],
           ['Quantity', amountText(s)],
-          ...(inPaint(s) ? [['Colour', ralHtml(s.ral)]] : []),
+          ...(inPaint(s) ? [['Colour', colourButton(s.ral)]] : []),
         ],
       )}
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}

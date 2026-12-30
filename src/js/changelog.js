@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.64',
+    '30 Dec 2026, 16:00',
+    [
+      'Tap the colour on the page of a paint and it fills the screen, like a colour card from the paint shop: with the RAL code, its name in English and German, and the HEX, RGB, CMYK and HSL values.',
+      'Tap the colour there to hide the text, so there is nothing but the colour. Another tap brings it back. The screen stays on meanwhile, so the phone can lean next to the tin.',
+      'It opens while typing a RAL code too, by tapping the sample under the field.',
+    ],
+  ],
+  [
     '0.63',
     '30 Dec 2026, 15:57',
     [
