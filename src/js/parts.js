@@ -94,19 +94,26 @@ const timeAgo = (t) => {
                 ? 'over a year ago'
                 : Math.floor(m / 12) + ' years ago';
 };
+// The top of a piece's page: what it takes to find the wood, always in the same places. The number and the size share the first line,
+// then two columns, and a last line only when something is reserved.
+const summaryHtml = (p) => {
+  const cell = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
+  return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', p.q)}</dl>${plannedHtml(p, 1)}</section>`;
+};
 // Everything about a piece that he rarely needs, in one card on its page: a row for each thing that is known. The number, how many
-// and where it is are not repeated here, they are at the top.
+// and where it is are not repeated here, they are at the top. Only to read: "Edit" changes all of it, the note too.
 const detailsHtml = (p) => {
   const upper = (t) => t[0].toUpperCase() + t.slice(1),
     added = p.on ? timeAgo(p.on) : '',
     edited = p.ed ? timeAgo(p.ed) : '',
     rows = [
+      ['Note', esc((p.note || '').trim())],
       ['Grain', showsGrain(p.m) && upper(grainHtml(p))],
       ['Origin', p.re && 'Reclaimed'],
       ['Added', added && upper(added)],
       ['Edited', edited && edited !== added && upper(edited)],
     ].filter(([, t]) => t);
-  return `<section class="field"><div class="grouphead"><h2>Details</h2>${actionButton('edit', '', icon('edit') + 'Edit', 'link withicon')}</div><div class="details">${noteField('piece.note', p.note, 'Note')}${rows.length ? `<dl>${rows.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>` : ''}</div></section>`;
+  return `<section class="field"><div class="grouphead"><h2>Details</h2>${actionButton('edit', '', icon('edit') + 'Edit', 'link withicon')}</div>${rows.length ? `<dl class="details">${rows.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>` : ''}</section>`;
 };
 const similarHtml = (p) => {
   const a = similarPieces(p);

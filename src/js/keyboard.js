@@ -84,7 +84,6 @@ function stopTyping(keep) {
   }
 }
 document.addEventListener('focusin', (e) => {
-  if (e.target.matches('.notef textarea')) noteOpen = e.target.dataset.in;
   if (e.target.matches(TEXT_FIELDS)) startTyping(e.target);
 });
 document.addEventListener('focusout', (e) =>

@@ -10,7 +10,8 @@ const moreButton = (p, n) =>
     ? ''
     : `<button class="more" id="more-${p.id}-${n || 0}" data-a="cardmenu" data-v="${p.id}" data-n="${n || 0}" aria-label="Options for ${esc(pieceName(p))}, ${sizeText(p)}">${icon('menu')}</button>`;
 
-// the same menu at the top of the piece's own page, however the cards are set
+// the same menu on the piece's own page, however the cards are set. It stands beside the size and never in the bar at the very top:
+// there the same three dots mean the main menu
 const pieceMenuButton = () =>
   `<button id="pieceopts" data-a="cardmenu" data-v="${state.id}" data-n="${state.cut || 0}"><span class="vh">Options for this piece</span>${icon('menu')}</button>`;
 

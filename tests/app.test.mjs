@@ -194,13 +194,14 @@ test('a finger on the drawing turns it, beside it the page scrolls', () =>
       await page.waitForTimeout(1700); // its own turn on arrival
       const drawing = page.locator('canvas.big'),
         box = await drawing.boundingBox(),
+        bar = await page.locator('#bar').boundingBox(),
         picture = () => drawing.evaluate((c) => c.toDataURL()),
         scrolled = () => page.locator('#view').evaluate((v) => v.scrollTop);
       const cdp = await context.newCDPSession(page);
       const pullUp = async (x) => {
         const touch = (type, y) =>
           cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-        const y = box.y + box.height * 0.8;
+        const y = Math.min(box.y + box.height * 0.8, bar.y - 10); // not on the buttons at the bottom
         await touch('touchStart', y);
         for (let i = 1; i <= 8; i++) await touch('touchMove', y - i * 14);
         await touch('touchEnd');
@@ -840,7 +841,6 @@ test('a piece just like one that is there can be counted with it, and Undo takes
       await page.locator('[data-a=full]').first().tap();
       await page.locator(`[data-a=al][data-v="${twin.loc}"]`).tap();
       if (note) {
-        if (await page.locator('#view [data-a=note]').count()) await page.locator('#view [data-a=note]').tap();
         await page.locator('#view textarea').fill(note);
         await page.evaluate(() => document.activeElement.blur());
         await page.waitForSelector('#phone:not(.typing) #next');
@@ -2020,12 +2020,26 @@ test('the page of a piece: no main button from My stock, and the menu at the top
     await page.locator(`#p-${stock.find((p) => p.q > 2).id}`).click();
     await page.waitForSelector('#reserve');
     assert.equal(await page.locator('#use.main, #reserve.main').count(), 0);
+    assert.equal(
+      await page.locator('#head #pieceopts, #head #opts').count(),
+      0,
+      'three dots up there are the main menu',
+    );
     await page.tap('#pieceopts');
     assert.equal(await page.evaluate(() => document.querySelector('#sheet').scrollTop), 0, 'its first line is in view');
     await page.tap('#c-quickedit');
     assert.equal(await title(page), 'Edit piece');
     await page.tap('#back');
     assert.equal((await stored(page)).v, 'piece');
+    // the note is only read here, and changed with everything else
+    assert.equal(await page.locator('#view textarea').count(), 0);
+    await page.tap('#b-edit-');
+    await page.locator('#view textarea').fill('One corner chipped');
+    await page.locator('#view textarea').blur();
+    await page.waitForSelector('#phone:not(.typing) #next');
+    await page.tap('#next');
+    assert.match(await page.locator('.details').innerText(), /Note\s+One corner chipped/);
+    await page.tap('#undoit');
     await page.tap('#pieceopts');
     await page.tap('#c-quicktake');
     assert.match(await title(page), /How many did you use/);

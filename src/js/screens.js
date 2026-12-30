@@ -74,10 +74,10 @@ const screens = {
       c = state.cut,
       cut = c && n[1]; // from Find with a size: reserving that cut is what he came for, so only then is there a main button
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${amountHtml(p)}${factHtml('place', esc(p.loc))}</p>${plannedHtml(p, 1)}</div>
+      h: `${summaryHtml(p)}
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}
 ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(p)}`,
-      b: `<button class="main" id="done" data-a="typed">Done</button>${reservable(p, c).can ? `<button id="reserve" data-a="reserve"${cut ? ' class="main"' : ''}>${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`,
+      b: `${reservable(p, c).can ? `<button id="reserve" data-a="reserve"${cut ? ' class="main"' : ''}>${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`,
     };
   },
   howmany() {
@@ -395,7 +395,7 @@ const STEPS = {
 // a dot on the icon says that something in the menu is waiting: so far only an overdue backup
 const menuButton = () => {
   const due = backupIsDue();
-  return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', backup needed' : ''}</span>${icon('menu')}</button>`;
+  return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', backup needed' : ''}</span>${icon('burger')}</button>`;
 };
 // hardware and paint have nothing to match, so no Find
 const supplyButtons = (tab) => {
@@ -470,7 +470,7 @@ function headerHtml(stay) {
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' || (state.v === 'reserved' && !state.only) ? addButton + menuButton() : state.v === 'piece' ? pieceMenuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' || (state.v === 'reserved' && !state.only) ? addButton + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||

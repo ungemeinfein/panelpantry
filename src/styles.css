@@ -116,8 +116,7 @@
   width: 32px;
   height: 32px;
 }
-#head #opts,
-#head #pieceopts {
+#head #opts {
   grid-column: 3;
 }
 /* so has the home screen: the shopping list, and the menu */
@@ -342,29 +341,6 @@ textarea:focus-visible {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 5px;
-}
-.said {
-  margin-block: -4px;
-}
-.said > div {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-.said .lab {
-  margin: 0;
-}
-.said > div p {
-  margin: 0;
-  padding-block: 4px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-#phone .said .link {
-  flex: none;
-  margin-block: -8px;
 }
 #bar:empty {
   display: none;
@@ -1288,12 +1264,10 @@ textarea {
 #phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ .addone {
   display: grid;
 }
-#done,
-.typing #done ~ #use,
-.typing #reserve {
+#done {
   display: none;
 }
-#phone:not(.typing) #bar:has(#reserve) {
+#bar:has(#reserve) {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
@@ -1334,10 +1308,6 @@ textarea {
   font-style: italic;
   overflow-wrap: anywhere;
   margin-bottom: -6px;
-}
-.typing .details dl,
-.typing .alike {
-  display: none;
 }
 .piece .note .fact span {
   display: -webkit-box;
@@ -1520,11 +1490,6 @@ textarea::placeholder {
   right: -4px;
   top: -6px;
   box-shadow: 0 0 0 3px var(--card);
-}
-.mat {
-  font-size: 22px;
-  font-weight: 600;
-  margin-top: 4px;
 }
 /* the pin stays with the first line of a long name */
 .place {
@@ -3206,25 +3171,94 @@ input[type='date'] {
   min-height: 60px;
   padding-block: 8px;
 }
-.details {
+/* its top: a grid with thin lines, so everything has its place */
+.summary {
+  overflow: hidden;
   border: 1px solid var(--rim);
   border-radius: var(--radius);
   background: var(--card);
 }
-.details .notef {
+.summary .first {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: var(--inset);
+}
+.summary .dim {
+  flex: 1;
+  padding-block: 16px;
+  font-size: min(30px, 7.7vw);
+}
+#phone #pieceopts {
+  flex: none;
+  align-self: stretch;
+  display: grid;
+  place-content: center;
+  width: 52px;
+  margin-left: -12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+#phone #pieceopts:active {
+  background: var(--fill);
+}
+#pieceopts .ic {
+  width: 28px;
+  height: 28px;
+}
+/* four digits each way only just fit there */
+@media (max-width: 345px) {
+  .summary .unit {
+    display: none;
+  }
+}
+.summary dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  margin: 0;
+}
+.summary dl div {
+  padding: 10px 12px 12px var(--inset);
+  border-top: 1px solid var(--hair);
+}
+.summary dl div:nth-child(even) {
+  padding-left: 16px;
+  border-left: 1px solid var(--hair);
+}
+.summary dt {
+  color: var(--soft);
+  font-size: 15px;
+}
+.summary dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.summary .reserved {
   margin: 0;
   padding: 12px var(--inset);
+  border-top: 1px solid var(--hair);
 }
-.details dl {
+.details {
   margin: 0;
   padding-inline: var(--inset);
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
   font-size: 17px;
 }
-.details dl div {
+.details div {
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-columns: 72px minmax(0, 1fr);
   gap: 12px;
   padding-block: 12px;
+}
+.details div + div {
   border-top: 1px solid var(--hair);
 }
 .details dt {
@@ -3232,11 +3266,8 @@ input[type='date'] {
 }
 .details dd {
   margin: 0;
-}
-.said .link .ic {
-  display: block;
-  width: 24px;
-  height: 24px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 #reserve,
 #use {

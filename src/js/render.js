@@ -23,7 +23,7 @@ function render() {
   if (shownScreen !== state.v) {
     sortMenuOpen = 0;
     stopListening();
-    micMessage = noteOpen = '';
+    micMessage = '';
     searchByKeyboard = 0;
   }
   const el = document.activeElement,

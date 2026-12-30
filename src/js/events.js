@@ -37,7 +37,6 @@ document.addEventListener('input', (e) => {
   const [o, k] = fieldAt(p);
   sayLimits(e.target);
   o[k] = e.target.value;
-  if (p === 'piece.note') o.ed = Date.now();
   syncTape();
   save();
 });

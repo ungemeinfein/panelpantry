@@ -40,7 +40,7 @@ const formAnswered = (v) => answerGiven(state.form, v),
 const fieldAt = (k) => {
   const [o, p] = k.split('.');
   if (o.startsWith('supply-')) return [supplyById(+o.slice(7)), p]; // a row in the list of supplies
-  return [o === 'piece' ? pieceById(state.id) : state[o], p];
+  return [state[o], p];
 };
 // one more or one fewer, of pieces or millimetres; false when it can't go any further
 const countOne = (d) => {
@@ -541,16 +541,7 @@ const actions = {
     go('results');
   },
   mic(d) {
-    noteOpen = d.k;
     listen(d.k);
-  },
-  note(d) {
-    noteOpen = d.k;
-    micMessage = '';
-    render();
-    const t = $('n-' + d.k);
-    t.focus();
-    t.setSelectionRange(t.value.length, t.value.length);
   },
   typed() {
     document.activeElement.blur();

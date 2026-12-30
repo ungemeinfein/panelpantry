@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.37.1',
+    '30 Dec 2026, 11:55',
+    [
+      'The page of a piece has only one “Edit”, beside “Details”. The note is a line in that card, without a pencil of its own, and “+ Add a note” is gone.',
+      'The top of that page is a grid with thin lines: number and size in the first line, below them material and thickness, location and quantity, each in its own place. A last line appears when something is reserved.',
+      'The three dots for one piece moved from the bar at the top into that grid, beside the size. In the bar they looked like the main menu.',
+      'The main menu has three lines as its icon again, on the home screen and in My stock. Three dots always mean the options for one item.',
+      'The note is written, changed and spoken where everything else about a piece is edited. The field is open there right away.',
+    ],
+  ],
+  [
     '0.37',
     '30 Dec 2026, 11:36',
     [
