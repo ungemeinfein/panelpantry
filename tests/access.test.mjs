@@ -5,18 +5,22 @@ import { PROJECT, clearAll, newPerson, request, setWorkspace } from './server.mj
 
 const DOCS = `projects/${PROJECT}/databases/(default)/documents`;
 let anna, ben, stranger, removed;
-const write = (token, uid, { ws = 'one', id = 's:1', fields = {}, at = true, verb = 'update' } = {}) =>
+const write = (
+  token,
+  uid,
+  { ws = 'one', in: place = 'shared', id = 's:1', fields = {}, all, at = true, verb = 'update' } = {},
+) =>
   request(
     'POST',
     ':commit',
     {
       writes: [
         verb === 'delete'
-          ? { delete: `${DOCS}/workspaces/${ws}/items/${id}` }
+          ? { delete: `${DOCS}/workspaces/${ws}/${place}/${id}` }
           : {
               update: {
-                name: `${DOCS}/workspaces/${ws}/items/${id}`,
-                fields: { v: { stringValue: '{}' }, gone: { booleanValue: false }, ops: { arrayValue: {} }, by: { stringValue: uid }, ...fields }, // prettier-ignore
+                name: `${DOCS}/workspaces/${ws}/${place}/${id}`,
+                fields: all || { v: { stringValue: '{}' }, gone: { booleanValue: false }, ops: { arrayValue: {} }, by: { stringValue: uid }, ...fields }, // prettier-ignore
               },
               ...(at && { updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }),
             },
@@ -24,8 +28,9 @@ const write = (token, uid, { ws = 'one', id = 's:1', fields = {}, at = true, ver
     },
     token,
   );
-const search = (token, ws, from = 'items') =>
-  request('POST', `${ws ? `/workspaces/${ws}` : ''}:runQuery`, { structuredQuery: { from: [{ collectionId: from, allDescendants: from === 'items' && !ws }] } }, token); // prettier-ignore
+const picture = (uid, more) => ({ type: { stringValue: 'image/jpeg' }, d: { bytesValue: 'aGVsbG8=' }, by: { stringValue: uid }, ...more }); // prettier-ignore
+const search = (token, ws, from = 'shared') =>
+  request('POST', `${ws ? `/workspaces/${ws}` : ''}:runQuery`, { structuredQuery: { from: [{ collectionId: from, allDescendants: from !== 'workspaces' && !ws }] } }, token); // prettier-ignore
 
 before(async () => {
   await clearAll();
@@ -33,6 +38,7 @@ before(async () => {
   await setWorkspace('one', [anna.localId, removed.localId]);
   await setWorkspace('two', [ben.localId]);
   assert.equal((await write(anna.idToken, anna.localId)).status, 200);
+  assert.equal((await write(anna.idToken, anna.localId, { in: 'photos', id: 'a', all: picture(anna.localId) })).status, 200); // prettier-ignore
   assert.equal((await write(removed.idToken, removed.localId, { id: 's:2' })).status, 200);
   assert.equal((await write(ben.idToken, ben.localId, { ws: 'two' })).status, 200);
   await setWorkspace('one', [anna.localId]);
@@ -40,7 +46,7 @@ before(async () => {
 const refused = (r, what) => assert.equal(r.status, 403, `${what}: ${r.status}`);
 
 test('a member reads and writes the own workspace', async () => {
-  assert.equal((await request('GET', '/workspaces/one/items/s:1', null, anna.idToken)).status, 200);
+  assert.equal((await request('GET', '/workspaces/one/shared/s:1', null, anna.idToken)).status, 200);
   assert.equal((await search(anna.idToken, 'one')).body.filter((x) => x.document).length, 2);
 });
 for (const [who, token] of [
@@ -53,9 +59,15 @@ for (const [who, token] of [
     const t = token(),
       uid = { [ben.idToken]: ben, [removed.idToken]: removed }[t]?.localId || stranger.localId;
     refused(await request('GET', '/workspaces/one', null, t), 'workspace');
-    refused(await request('GET', '/workspaces/one/items', null, t), 'list');
-    refused(await request('GET', '/workspaces/one/items/s:1', null, t), 'item');
+    refused(await request('GET', '/workspaces/one/shared', null, t), 'list');
+    refused(await request('GET', '/workspaces/one/shared/s:1', null, t), 'item');
     refused(await search(t, 'one'), 'search');
+    refused(await request('GET', '/workspaces/one/photos', null, t), 'list of pictures');
+    refused(await request('GET', '/workspaces/one/photos/a', null, t), 'picture');
+    refused(await search(t, '', 'photos'), 'pictures in all workspaces');
+    refused(await write(t, uid, { in: 'photos', id: 'b', all: picture(uid) }), 'add a picture');
+    refused(await write(t, uid, { in: 'photos', id: 'a', verb: 'delete' }), 'erase a picture');
+    refused(await request('GET', '/workspaces/one/items', null, t), 'the place up to 0.52');
     refused(await search(t, ''), 'search in all workspaces');
     refused(await search(t, '', 'workspaces'), 'all workspaces');
     refused(await write(t, uid), 'change');
@@ -80,4 +92,22 @@ test('not even a member changes the member list, erases for good, signs as someb
   refused(await write(t, me, { fields: { more: { stringValue: 'x' } } }), 'unknown field');
   refused(await write(t, me, { fields: { v: { integerValue: 1 } } }), 'wrong type');
   refused(await write(t, me, { fields: { v: { stringValue: 'x'.repeat(200001) } } }), 'too much');
+});
+test('a member adds, reads and erases pictures, but never changes one; the place from before 0.53 can only be read', async () => {
+  const t = anna.idToken,
+    me = anna.localId,
+    put = (id, more, options) => write(t, me, { in: 'photos', id, all: picture(me, more), ...options });
+  assert.equal((await request('GET', '/workspaces/one/photos/a', null, t)).body.fields.d.bytesValue, 'aGVsbG8=');
+  refused(await put('a'), 'change');
+  refused(await put('c', { type: { stringValue: 'text/html' } }), 'not a picture');
+  refused(await put('c', { d: { stringValue: 'x' } }), 'wrong type');
+  refused(await put('c', { d: { bytesValue: Buffer.alloc(1000001).toString('base64') } }), 'too much');
+  refused(await put('c', { more: { stringValue: 'x' } }), 'unknown field');
+  refused(await put('c', { by: { stringValue: ben.localId } }), 'other name');
+  refused(await put('c', {}, { at: false }), 'no time');
+  assert.equal((await put('c')).status, 200);
+  assert.equal((await write(t, me, { in: 'photos', id: 'c', verb: 'delete' })).status, 200);
+  assert.equal((await request('GET', '/workspaces/one/photos/c', null, t)).status, 404);
+  assert.equal((await request('GET', '/workspaces/one/items', null, t)).status, 200);
+  refused(await write(t, me, { in: 'items' }), 'old place');
 });

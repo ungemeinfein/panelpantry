@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 import { build } from '../build.mjs';
-import { PASSWORD, SYNC, switchOff, clearAll, itemsOf, newPerson, setWorkspace } from './server.mjs';
+import { PASSWORD, SYNC, switchOff, clearAll, itemsOf, newPerson, photosOf, request, setWorkspace } from './server.mjs';
 
 let server, browser, url;
 const people = {};
@@ -79,12 +79,39 @@ const compare = async ({ page }) => {
 const rounds = async (...devices) => {
   for (let i = 0; i < 2; i++) for (const d of devices) await compare(d);
 };
-// the shared part of what a device knows, without what stays on it
+// the pictures of a device: all it has, by name; they are in the browser's database
+const pictures = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((ok) => {
+        indexedDB.open('sheet-stock', 1).onsuccess = ({ target: { result: db } }) => {
+          const store = db.transaction('pics').objectStore('pics'),
+            keys = store.getAllKeys(),
+            all = store.getAll();
+          all.onsuccess = () => (db.close(), ok(Object.fromEntries(keys.result.map((k, i) => [k, all.result[i]]))));
+        };
+      }),
+  );
+// waits until this many of the pictures that are referred to have arrived
+const arrived = async (page, n) => {
+  for (let i = 0; ; i++) {
+    const s = await stored(page),
+      pics = await pictures(page),
+      used = new Set([...s.stock.flatMap((p) => p.photos), ...s.supplies.flatMap((x) => x.pics), ...s.projects.map((x) => x.pic)]); // prettier-ignore
+    const there = [...used].filter((k) => pics[k]).length;
+    if (there === n) return;
+    assert.ok(i < 40, `${there} of ${n} pictures`);
+    await page.waitForTimeout(200);
+  }
+};
+// the shared part of what a device knows, the pictures themselves in place of their names, which differ
 const shared = async ({ page }) => {
   const s = await stored(page),
-    bare = (list, k) => list.map((x) => ({ ...x, [k]: undefined }));
+    pics = await pictures(page),
+    show = (k) => pics[k] || k,
+    drawn = (list) => list.map((x) => ({ ...x, ...(x.photos && { photos: x.photos.map(show) }), ...(x.pics && { pics: x.pics.map(show), s: !!x.s }), ...(x.pic && { pic: show(x.pic) }) })); // prettier-ignore
   const sorted = (x) => JSON.parse(JSON.stringify(x), (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v); // prettier-ignore
-  return sorted({ stock: bare(s.stock, 'photos'), projects: bare(s.projects, 'pic'), supplies: bare(s.supplies, 'pics'), extras: s.extras, uses: s.uses, mats: [...s.mats].sort((a, b) => (a.n < b.n ? -1 : 1)), locs: [...s.locs].sort() }); // prettier-ignore
+  return sorted({ stock: drawn(s.stock), projects: drawn(s.projects), supplies: drawn(s.supplies), extras: s.extras, uses: s.uses, tasks: s.tasks, mats: [...s.mats].sort((a, b) => (a.n < b.n ? -1 : 1)), locs: [...s.locs].sort() }); // prettier-ignore
 };
 const same = async (a, b) => assert.deepEqual(await shared(a), await shared(b));
 const numbers = (s) => s.stock.map((p) => p.no);
@@ -108,29 +135,31 @@ const project = (id, name, more) => ({ id, name, client: 'Ms Private', date: '20
 const near = (s, name) => s.stock.find((p) => p.note === name);
 
 test(
-  'the first device brings its stock, the second one sees it, and photos never leave',
+  'the first device brings its stock, the second one sees it, pictures too, receipts never',
   { concurrency: false },
   async () => {
-    const photo = 'data:image/png;base64,iVBORw0KGgo=';
+    const photo = 'data:image/png;base64,iVBORw0KGgo=',
+      photo2 = 'data:image/jpeg;base64,/9j/4AAQ';
     await pair(
       async (a, b, { ws }) => {
         await settled(b.page, 0);
+        await arrived(a.page, 2);
+        await rounds(a, b);
+        await arrived(b.page, 2);
         await same(a, b);
         const s = await stored(b.page);
         assert.deepEqual([s.stock.length, s.stock[0].q, s.projects[0].name, s.projects[0].plan[0].p], [2, 5, 'Bed', s.stock[0].id]); // prettier-ignore
-        assert.equal((await stored(a.page)).stock[0].photos.length, 1);
-        assert.deepEqual(
-          [(await stored(a.page)).supplies[0].pics, s.supplies[0].pics, s.supplies[0].len],
-          [['p1'], [], 50],
-        );
+        assert.equal(s.supplies[0].len, 50);
+        assert.deepEqual((await photosOf(ws)).sort(), [photo, photo2].sort());
+        assert.deepEqual((await pictures(b.page))[s.projects[0].pic], photo2);
         const sent = JSON.stringify(await itemsOf(ws));
-        assert.ok(sent.includes('Ms Private') && !/data:image|photos|"pics?"|receipt/.test(sent));
+        assert.ok(sent.includes('Ms Private') && !/data:image|receipt/.test(sent));
         // nothing more to say: a further round writes nothing
         const before = await itemsOf(ws);
         await rounds(a, b);
         assert.deepEqual(await itemsOf(ws), before);
       },
-      { stock: [piece({ id: 1, q: 5, no: 'M1', photos: ['p1'] }), piece({ id: 2, m: 'OSB', t: 12, no: 'O2' })], pics: { p1: photo }, lastNo: 2, supplies: [{ id: 7, k: 'box', name: 'Screws', q: 2, o: 0, ml: 0, len: 50, d: 4, loc: '', no: '', pics: ['p1'], low: 0, on: 1 }], projects: [project(1, 'Bed', { parts: [part()], plan: [{ p: 1, cuts: [[0, 0, 400, 300, 1]] }] })] }, // prettier-ignore
+      { stock: [piece({ id: 1, q: 5, no: 'M1', photos: ['p1'] }), piece({ id: 2, m: 'OSB', t: 12, no: 'O2' })], pics: { p1: photo, p2: photo2 }, lastNo: 2, supplies: [{ id: 7, k: 'box', name: 'Screws', q: 2, o: 0, ml: 0, len: 50, d: 4, loc: '', no: '', pics: ['p1'], low: 0, on: 1 }], projects: [project(1, 'Bed', { pic: 'p2', parts: [part()], plan: [{ p: 1, cuts: [[0, 0, 400, 300, 1]] }] })] }, // prettier-ignore
     );
   },
 );
@@ -139,12 +168,15 @@ test('all the samples: both devices agree and leave it at that', async () => {
   await pair(async (a, b, { ws }) => {
     await settled(b.page, 0);
     await rounds(a, b);
+    const drawn = Object.keys(await pictures(a.page)).length;
+    assert.ok(drawn > 5);
+    await arrived(b.page, drawn);
     await same(a, b);
     assert.ok((await stored(b.page)).stock.length > 10);
     const before = await itemsOf(ws);
     await rounds(a, b);
     assert.deepEqual(await itemsOf(ws), before);
-    // the second device knows them as samples, although their pictures stayed behind
+    // the second device knows them as samples, although it calls their pictures by other names
     await b.page.tap('#back');
     await b.page.tap('#opts');
     await b.page.tap('#o-nosamples');
@@ -337,4 +369,62 @@ test('wrong password, and somebody who is on no list', async () => {
   // the password is kept nowhere
   assert.ok(!(await d.page.evaluate(() => JSON.stringify(localStorage))).includes(PASSWORD));
   await d.context.close();
+});
+
+test('the maintenance checklist is shared: a tick, an own task, and one removed on both sides of a gap', async () => {
+  await pair(async (a, b) => {
+    await settled(b.page, 0);
+    await rounds(a, b);
+    const now = Date.now();
+    await edit(a.page, (s) => {
+      Object.assign(s.tasks.find((x) => x.id === 'blades'), { done: 1, last: now, was: 0 }); // prettier-ignore
+      s.tasks = s.tasks.filter((x) => x.id !== 'safety');
+    });
+    await edit(b.page, (s) => s.tasks.unshift({ id: 'tmjx1abcd', text: 'Oil the vice', done: 0, last: 0, was: 0 }));
+    await rounds(a, b);
+    await same(a, b);
+    const { tasks } = await stored(b.page);
+    assert.deepEqual([tasks[0].text, tasks.length, tasks.find((x) => x.id === 'blades').last, tasks.some((x) => x.id === 'safety')], ['Oil the vice', 7, now, false]); // prettier-ignore
+  });
+});
+
+test('two devices with 0.52 move over: counts, new pictures and labels stay right, and an old version can no longer write', async () => {
+  const photo = 'data:image/png;base64,iVBORw0KGgo=';
+  await pair(
+    async (a, b, { ws, x }) => {
+      await settled(b.page, 0);
+      await rounds(a, b);
+      // as 0.52 left it: everything in the old place, no pictures or tasks there, and the second device has none either
+      const items = (await itemsOf(ws)).filter((i) => i.key[0] !== 't'),
+        plain = ({ photos, pic, pics, ...v }) => (void photos, void pic, void pics, v),
+        times = {};
+      for (const { key, v } of items) {
+        const { body } = await request('PATCH', `/workspaces/${ws}/items/${encodeURIComponent(encodeURIComponent(key))}`, { fields: { v: { stringValue: JSON.stringify(plain(v)) }, gone: { booleanValue: false }, ops: { arrayValue: {} }, at: { timestampValue: new Date().toISOString() }, by: { stringValue: x.localId } } }, 'owner'); // prettier-ignore
+        times[key] = [body.updateTime, JSON.stringify(plain(v))];
+      }
+      const { body } = await request('GET', `/workspaces/${ws}/shared?pageSize=300`, null, 'owner');
+      await Promise.all([a, b].map((d) => d.context.route(/8085|9099/, (r) => r.abort())));
+      for (const d of body.documents) await request('DELETE', d.name.split('/documents')[1].replaceAll('%', '%25'), null, 'owner'); // prettier-ignore
+      const old = (s) => {
+        for (const k of ['form', 'names', 'up', 'unused']) delete s.sync[k];
+        s.sync.base = Object.fromEntries(Object.entries(times).map(([k, [t, v]]) => [k, { t, v, o: [] }]));
+        Object.assign(s.sync, { at: new Date().toISOString(), sent: [], stop: 'list' });
+      };
+      await edit(a.page, (s) => (old(s), (s.stock[0].q -= 1)));
+      await edit(b.page, (s) => (old(s), (s.stock[0].q -= 2), (s.stock[0].photos = []), (s.projects[0].pic = '')));
+      const before = [await stored(a.page), await stored(b.page)].map((s) => s.sync.blocks['#']);
+      await Promise.all([a, b].map((d) => d.context.unroute(/8085|9099/)));
+      await rounds(a, b);
+      await arrived(b.page, 1);
+      await same(a, b);
+      const [s, t] = [await stored(a.page), await stored(b.page)];
+      assert.deepEqual([s.stock[0].q, s.sync.form, t.sync.form, s.sync.stop], [2, 2, 2, '']);
+      assert.equal(t.projects[0].pic, t.stock[0].photos[0]);
+      assert.ok(before[0][0][1] < before[1][0][0] || before[1][0][1] < before[0][0][0]);
+      assert.deepEqual([s.sync.blocks['#'], t.sync.blocks['#']], before);
+      const given = (await itemsOf(ws)).find((i) => i.key === 'c:#').v.n;
+      assert.ok(given >= Math.max(before[0].at(-1)[1], before[1].at(-1)[1]));
+    },
+    { stock: [piece({ id: 1, q: 5, no: 'M1', photos: ['p1'] })], pics: { p1: photo }, picNo: 1, lastNo: 1, projects: [project(1, 'Bed', { pic: 'p1' })] }, // prettier-ignore
+  );
 });

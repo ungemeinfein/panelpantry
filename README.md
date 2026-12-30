@@ -1,6 +1,6 @@
 # Panel Pantry
 
-A small web app for woodworking shops: which sheets and offcuts are in stock, where they are, and which of them a job fits on. It runs on the phone alone, without an account and without tracking, and works offline. Whoever signs in shares stock and projects between devices through a small database (Firebase); photos and receipts never leave the device.
+A small web app for woodworking shops: which sheets and offcuts are in stock, where they are, and which of them a job fits on. It runs on the phone alone, without an account and without tracking, and works offline. Whoever signs in shares stock and projects between devices through a small database (Firebase); receipts never leave the device.
 
 Live: https://ungemeinfein.github.io/panelpantry/
 
@@ -42,8 +42,8 @@ A tap goes this way: `events.js` finds the button's `data-a`, the action changes
 Each device keeps everything itself and compares notes with the server every few seconds: `sync.js` (what is sent and when, signing in), `merge.js` (what happens when two devices changed the same thing), `blocks.js` (numbers for labels, given to each device in advance so that no two devices use the same one).
 
 - **`firestore.rules` is what protects the data**, not the key in `platform.js`, which is public by design. Only the people on a workspace's member list can read or write it, and that list can only be changed in the Firebase console. Changed rules have to be published there by hand; run `npm run test:sync` first.
-- A workspace is a document `workspaces/<name>` with `name` (text) and `members` (a list of user ids). Everything in it is under `items`, one entry per piece, project and so on. With user accounts later, everybody gets a workspace of their own.
-- Whatever is added to `state` and should be shared has to be named in `sync.js`; anything else stays on the device. **Photos, pictures and receipts are never sent.**
+- A workspace is a document `workspaces/<name>` with `name` (text) and `members` (a list of user ids). Everything in it is under `shared`, one entry per piece, project and so on, and the pictures one by one under `photos` (`sync-photos.js`). `items` is where the entries were up to 0.52 and can only be read. With user accounts later, everybody gets a workspace of their own.
+- Whatever is added to `state` and should be shared has to be named in `sync.js`; anything else stays on the device. **Receipts are never sent.** Pictures are called differently on each device: a new kind of thing with pictures needs its field in `withPictures()` and `picturesShared()`.
 - New things get their id from `newId()`, never "the highest one + 1".
 - `tidyProjects()` runs on every device and has to come to the same result everywhere, or two devices would correct each other forever.
 

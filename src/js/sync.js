@@ -1,8 +1,9 @@
 // The same stock on several devices. Each keeps all of it, so everything works without a connection; in between they compare notes
 // through a small database on the internet (Firebase, set up in platform.js). Who may read it is decided there, by firestore.rules.
 //
-//   What is shared: stock, projects, hardware and paint, materials, locations, other items on the shopping list, the record of what was used.
-//   What never leaves the device: photos, pictures and receipts.
+//   What is shared: stock, projects, hardware and paint, materials, locations, other items on the shopping list, the record of what was used,
+//   the maintenance checklist, and the pictures of all these, see sync-photos.js.
+//   What never leaves the device: receipts.
 //
 //   state.sync   there only while signed in: uid, email, ws and name = the workspace, refresh = the key that keeps him signed in,
 //                base    what this device and the server last agreed on, per item: v = the item as text or null, t = its version there,
@@ -12,24 +13,19 @@
 //                at      how far the changes were read; sure 1 = nothing can turn up late before that
 //                blocks  numbers for labels that only this device gives out, see takeNumber()
 //                last    when it last compared notes; stop = why it doesn't any more: 'signin' or 'list'
-//   state.kept   photos of shared pieces while signed out, so they are back after signing in again
+//                form    2 since the maintenance checklist and pictures are shared, see moveOver()
+//                names, up, unused  for pictures, see sync-photos.js
 //
 // An item is one entry with a name of its own: s:<id> piece, p:<id> project, u:<id> supply, x:<id> other item, e:<time> used wood,
-// m:<name> material, l:<name> location, and c:<letters> how far the numbers of labels are given out (c:# for pieces).
+// t:<id> maintenance task, m:<name> material, l:<name> location, and c:<letters> how far the numbers of labels are given out (c:# for pieces).
 
-const SHARED = { s: 'stock', p: 'projects', u: 'supplies', x: 'extras', e: 'uses' };
-const OWN_FIELDS = { s: { photos: [] }, p: { pic: '' }, u: { pics: [] } }; // stay on the device, with what they are at first
+const SHARED = { s: 'stock', p: 'projects', u: 'supplies', x: 'extras', e: 'uses', t: 'tasks' };
 const nameKey = (kind, x) => `${kind}:${kind === 'e' ? x.on : x.id}`;
-const withoutOwn = (kind, x) => {
-  const out = { ...x };
-  for (const k of ['photos', 'pics', 'pic']) delete out[k]; // whatever kind it is, so a new one with pictures is safe as well
-  return out;
-};
 // everything that is shared, by key. from = the state, or what Undo would bring back
 function sharedItems(from) {
   const out = new Map();
   for (const kind in SHARED)
-    for (const x of from[SHARED[kind]]) out.set(nameKey(kind, x), JSON.parse(canon(withoutOwn(kind, x))));
+    for (const x of from[SHARED[kind]]) out.set(nameKey(kind, x), JSON.parse(canon(withPictures(x, sharedName))));
   for (const m of from.mats) out.set('m:' + m.n, JSON.parse(canon(m)));
   for (const n of from.locs) out.set('l:' + n, { n });
   return out;
@@ -40,7 +36,7 @@ const sharedItem = (from, key) => {
   if (kind === 'm') return from.mats.find((m) => m.n === name) || null;
   if (kind === 'l') return from.locs.includes(name) ? { n: name } : null;
   const x = from[SHARED[kind]].find((x) => nameKey(kind, x) === key);
-  return x ? withoutOwn(kind, x) : null;
+  return x ? withPictures(x, sharedName) : null;
 };
 function putItem(into, key, item) {
   const kind = key[0],
@@ -56,10 +52,7 @@ function putItem(into, key, item) {
     if (at >= 0) list.splice(at, 1);
     return;
   }
-  const own = OWN_FIELDS[kind],
-    old = list[at] || state.kept?.[key],
-    x = { ...item };
-  for (const k in own) x[k] = old?.[k] ?? structuredClone(own[k]);
+  const x = withPictures(item, nameHere);
   if (at >= 0) list[at] = x;
   else list.push(x);
 }
@@ -67,6 +60,10 @@ function putItem(into, key, item) {
 const inOrder = (from) => {
   for (const kind of ['s', 'p', 'u', 'x']) from[SHARED[kind]].sort((a, b) => a.id - b.id);
   from.uses.sort((a, b) => a.on - b.on);
+  // his own ones first, the newest on top; their ids start with the time
+  const ready = Object.keys(STARTER_TASKS),
+    place = (x) => ready.indexOf(x.id);
+  from.tasks.sort((a, b) => place(a) - place(b) || (a.id < b.id ? 1 : -1));
 };
 const UNDO_LISTS = [
   'stock',
@@ -97,11 +94,15 @@ const SHARED_LISTS = [...Object.values(SHARED), 'mats', 'locs'];
 // a form that is open takes over what was changed elsewhere, except where he has typed something else
 function changeForms(key, base, theirs) {
   const kind = key[0],
-    id = +key.slice(2),
+    id = +key.slice(2);
+  base &&= withPictures(base, nameHere);
+  theirs &&= withPictures(theirs, nameHere);
+  const pictures = (k) => ['photos', 'pics'].includes(k),
     follow = (o, b, t) => {
       const text = (x) => String(x || ''); // a form has '' where the list has 0
       for (const k in t)
-        if (k in o && text(o[k]) === text(b?.[k]) && text(o[k]) !== text(t[k])) o[k] = structuredClone(t[k]);
+        if (k in o && pictures(k)) o[k] = mergeValue(k, b?.[k] || [], o[k], t[k]);
+        else if (k in o && text(o[k]) === text(b?.[k]) && text(o[k]) !== text(t[k])) o[k] = structuredClone(t[k]);
     };
   if (kind === 's' && state.form?.id === id) {
     if (theirs) return follow(state.form, base, theirs);
@@ -161,10 +162,10 @@ class SyncError extends Error {
 const PATIENCE_MS = 20000;
 let idToken = '',
   idTokenEnds = 0;
-async function ask(url, options) {
+async function ask(url, options, patience = PATIENCE_MS) {
   let r;
   try {
-    r = await fetch(url, { ...options, signal: AbortSignal.timeout(PATIENCE_MS), referrerPolicy: 'origin' });
+    r = await fetch(url, { ...options, signal: AbortSignal.timeout(patience), referrerPolicy: 'origin' });
   } catch {
     throw new SyncError('offline');
   }
@@ -181,12 +182,20 @@ async function ask(url, options) {
     code: r.status,
   });
 }
-const postJson = (url, body, token) =>
-  ask(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
-    body: JSON.stringify(body),
-  });
+// without a body it only reads
+const postJson = (url, body, token, patience) =>
+  ask(
+    url,
+    {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        ...(body && { 'content-type': 'application/json' }),
+        ...(token && { authorization: `Bearer ${token}` }),
+      },
+      ...(body && { body: JSON.stringify(body) }),
+    },
+    patience,
+  );
 async function signInWith(email, password) {
   const d = await postJson(`${SYNC.signIn}/accounts:signInWithPassword?key=${SYNC.key}`, {
     email,
@@ -217,9 +226,9 @@ async function tokenNow() {
   return idToken;
 }
 const DOCS = () => `projects/${SYNC.project}/databases/(default)/documents`;
-async function database(path, body, token) {
+async function database(path, body, token, patience) {
   try {
-    return await postJson(`${SYNC.data}/${DOCS()}${path}`, body, token || (await tokenNow()));
+    return await postJson(`${SYNC.data}/${DOCS()}${path}`, body, token || (await tokenNow()), patience);
   } catch (e) {
     if (e.code === 401) {
       idToken = '';
@@ -248,10 +257,10 @@ async function workspacesOf(uid, token) {
     .filter((x) => x.document)
     .map(({ document: x }) => ({ ws: x.name.split('/').pop(), name: x.fields.name?.stringValue || 'Workshop' }));
 }
-const docName = (ws, key) => `${DOCS()}/workspaces/${ws}/items/${encodeURIComponent(key)}`;
+const docName = (ws, key) => `${DOCS()}/workspaces/${ws}/shared/${encodeURIComponent(key)}`;
 const PAGE = 300;
 // what changed on the server since at, as [{ key, v, t, o, at }], and the server's own time
-async function readChanges({ ws, at }, token) {
+async function readChanges({ ws, at, from: place = 'shared' }, token) {
   const out = [];
   let from = null,
     now = '';
@@ -260,7 +269,7 @@ async function readChanges({ ws, at }, token) {
       `/workspaces/${ws}:runQuery`,
       {
         structuredQuery: {
-          from: [{ collectionId: 'items' }],
+          from: [{ collectionId: place }],
           ...(at && {
             where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { timestampValue: at } } },
           }),
@@ -300,7 +309,7 @@ async function writeItems(items, op) {
           },
         },
         updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
-        currentDocument: base[key] ? { updateTime: base[key].t } : { exists: false },
+        currentDocument: base[key]?.t ? { updateTime: base[key].t } : { exists: false },
       })),
     });
   return d.writeResults.map((x) => x.updateTime);
@@ -324,11 +333,22 @@ function noteChanges(docs) {
   }
   return changes;
 }
-async function pull() {
+// Up to 0.52 the entries were in another place on the server, without pictures and tasks, and a page that still runs such a version
+// would take them for a mistake. So the first round reads that place for the last time and goes on in the new one, where nothing
+// is known to exist yet (no t). Whoever comes second finds there what the first one brought. Can go once nobody has a version that old.
+async function moveOver() {
+  const who = state.sync;
+  await readChanges({ ws: who.ws, at: new Date().toISOString() }); // refused as long as the rules on the server are the old ones
+  await pull('items');
+  if (state.sync !== who) return;
+  for (const key in who.base) Object.assign(who.base[key], { t: '', o: [] });
+  Object.assign(who, { at: '', sure: 0, sent: [], form: 2 });
+}
+async function pull(place) {
   const { at, sure } = state.sync,
     from = at && !sure ? new Date(Date.parse(at) - 5000).toISOString() : at,
     who = state.sync,
-    { docs, now } = await readChanges({ ws: who.ws, at: from });
+    { docs, now } = await readChanges({ ws: who.ws, at: from, from: place });
   if (state.sync !== who) return;
   await quietMoment();
   if (state.sync !== who) return;
@@ -348,9 +368,11 @@ const changedItems = () => {
     out = [];
   for (const [key, x] of now) {
     const v = canon(x);
-    if (base[key]?.v !== v) out.push([key, v]);
+    if (base[key]?.v !== v || !base[key].t) out.push([key, v]);
   }
-  for (const key in base) if (key[0] !== 'c' && base[key].v !== null && !now.has(key)) out.push([key, null]);
+  for (const key in base)
+    if (key[0] === 'c') !base[key].t && out.push([key, base[key].v]);
+    else if (base[key].v !== null && !now.has(key)) out.push([key, null]);
   return out;
 };
 const MOST_WRITES = 200;
@@ -358,7 +380,9 @@ async function push() {
   const who = state.sync;
   for (;;) {
     const blocks = blocksToTake(),
-      items = [...blocks.map(([k, , to]) => ['c:' + k, canon({ n: to })]), ...changedItems()].slice(0, MOST_WRITES);
+      items = [...new Map([...changedItems(), ...blocks.map(([k, , to]) => ['c:' + k, canon({ n: to })])])]
+        .sort(([a], [b]) => (b[0] === 'c') - (a[0] === 'c')) // the numbers first, as they are noted as taken once this is sent
+        .slice(0, MOST_WRITES);
     if (!items.length) return;
     const op = newId().toString(36);
     who.sent = [...who.sent, { op, v: Object.fromEntries(items) }].slice(-3);
@@ -387,6 +411,8 @@ async function round() {
   const who = state.sync;
   pushDue = 0;
   try {
+    if (who.form !== 2) await moveOver();
+    if (state.sync !== who) return;
     for (let tries = 0; ; tries++) {
       await pull();
       if (state.sync !== who) return;
@@ -400,6 +426,7 @@ async function round() {
     who.last = Date.now();
     who.trouble = '';
   } catch (e) {
+    if (e.why === 'list' && (await isStillMember(who))) e.why = 'other'; // it isn't him, the rules on the server are out of date
     if (state.sync !== who) return;
     who.trouble = e.why || 'other';
     if (!e.why) console.error(e);
@@ -408,7 +435,15 @@ async function round() {
   save();
   showSyncStatus();
   planSync(!who.trouble && changedItems().length ? 1500 : undefined);
+  if (!who.trouble) movePhotos();
 }
+const isStillMember = async ({ uid, ws }) => {
+  try {
+    return (await workspacesOf(uid)).some((x) => x.ws === ws);
+  } catch {
+    return true; // nobody knows, so he isn't told that he is off the list
+  }
+};
 function planSync(ms) {
   clearTimeout(syncTimer);
   if (!state?.sync || state.sync.stop || document.hidden) return;
@@ -457,14 +492,16 @@ const agoText = (ms) => {
 };
 const syncStatus = () => {
   const { last, trouble, stop } = state.sync,
-    n = changedItems().length,
+    n = changedItems().length + photosToSend().length,
     waiting = n ? ` ${n === 1 ? 'One change is' : n + ' changes are'} waiting to be sent.` : '';
   if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting;
   if (stop === 'list') return 'You are no longer on the list for this workspace.' + waiting;
   if (trouble === 'offline') return `No connection right now. Everything works, and it catches up by itself.${waiting}`;
   if (trouble === 'busy') return `The free amount for today is used up. It goes on tomorrow.${waiting}`;
   if (trouble) return `That didn’t work. It tries again by itself.${waiting}`;
-  return last ? `Up to date, checked ${agoText(last)}.` : 'Getting everything…';
+  return last
+    ? `Up to date, checked ${agoText(last)}.${photosToGet().length ? ' Pictures are still coming.' : ''}`
+    : 'Getting everything…';
 };
 function showSyncStatus() {
   if ($('syncstate')) $('syncstate').textContent = syncStatus();
@@ -476,8 +513,8 @@ Object.assign(screens, {
     const s = state.sync;
     return {
       h: !s
-        ? `<h1 class="vh">Sync between devices</h1><p>Sign in with the same email on your phone and computer to see the same stock and projects on both. Photos and receipts stay on each device.</p>${signInForm()}`
-        : `<h1>${esc(s.name)}</h1><p>Signed in as ${esc(s.email)}</p><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects and the shopping list are shared. Photos and receipts stay on this device.</p><div class="links">${s.stop === 'signin' ? '' : actionButton('synctry', '', 'Check now', 'link')}${actionButton('signout', '', 'Sign out', 'link')}</div>`,
+        ? `<h1 class="vh">Sync between devices</h1><p>Sign in with the same email on your phone and computer to see the same stock and projects on both. Receipts stay on each device.</p>${signInForm()}`
+        : `<h1>${esc(s.name)}</h1><p>Signed in as ${esc(s.email)}</p><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are shared. Receipts stay on this device.</p><div class="links">${s.stop === 'signin' ? '' : actionButton('synctry', '', 'Check now', 'link')}${actionButton('signout', '', 'Sign out', 'link')}</div>`,
     };
   },
   // what is on this device and not in the shared list yet
@@ -496,6 +533,15 @@ Object.assign(screens, {
 const BEFORE = STORAGE_KEY + '-before-sync'; // what this device had of its own, for when he signs out
 const OWN_LISTS = [...SHARED_LISTS, 'lastLoc', 'lastNo', 'given', 'ownNo', 'smp', 'work'];
 let joining = null;
+// pictures of what comes back when he signs out; they must not be cleared away meanwhile
+const picturesBefore = () => {
+  try {
+    const { stock, supplies, projects } = JSON.parse(localStorage.getItem(BEFORE));
+    return [...stock.flatMap((p) => p.photos), ...supplies.flatMap((s) => s.pics), ...projects.map((pr) => pr.pic)];
+  } catch {
+    return [];
+  }
+};
 // Old ids like 1, 2, 3 are on every device. Here everything gets one of its own, and what refers to it follows.
 function freshIds() {
   const pieces = new Map(),
@@ -558,6 +604,8 @@ async function joinNow(add) {
       state.projects = state.projects.filter((pr) => !isSampleProject(pr));
       state.supplies = state.supplies.filter((s) => !isSampleSupply(s));
       state.stock = state.stock.filter((p) => !isSample(p));
+      // the ready-made tasks are there already, or somebody has removed them
+      state.tasks = state.tasks.filter((x) => !STARTER_TASKS[x.id] || (x.last && !isSampleTime(x)));
     }
     freshIds();
   } else {
@@ -566,7 +614,8 @@ async function joinNow(add) {
     state.given = {};
   }
   forgetScreens();
-  state.sync = { ...who, base: {}, sent: [], at: '', sure: 0, blocks: {}, last: 0, trouble: '', stop: '' };
+  state.sync = { ...who, form: 2, base: {}, sent: [], at: '', sure: 0, blocks: {}, last: 0, trouble: '', stop: '' };
+  Object.assign(state.sync, { names: {}, up: {}, unused: {} });
   state.v = 'sync';
   state.hist = ['home'];
   render();
@@ -574,18 +623,14 @@ async function joinNow(add) {
   if (state.v === 'sync') render();
 }
 function signOut() {
-  const kept = { ...state.kept };
-  for (const kind in OWN_FIELDS)
-    for (const x of state[SHARED[kind]])
-      if (Object.keys(OWN_FIELDS[kind]).some((k) => x[k]?.length))
-        kept[nameKey(kind, x)] = Object.fromEntries(Object.keys(OWN_FIELDS[kind]).map((k) => [k, x[k]]));
   let old = null;
   try {
     old = JSON.parse(localStorage.getItem(BEFORE));
   } catch {}
   const fresh = freshState();
-  for (const k of OWN_LISTS) state[k] = old ? old[k] : fresh[k];
-  state.kept = kept;
+  for (const k of OWN_LISTS)
+    if (k !== 'tasks') state[k] = old ? old[k] : fresh[k];
+    else if (!old || old.tasks) state.tasks = old?.tasks || starterTasks(); // up to 0.52 they were not shared, so they stay
   delete state.sync;
   idToken = '';
   forgetScreens();
@@ -644,7 +689,7 @@ Object.assign(actions, {
     joinNow(!!d.v);
   },
   signout() {
-    const n = changedItems().length;
+    const n = changedItems().length + photosToSend().length;
     openSheet(
       'Sign out',
       `<div class="ask"><p>${n ? `${n === 1 ? 'One change has' : n + ' changes have'} not been sent yet and would be lost. ` : ''}The shared list leaves this device, and what it had before is back.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,

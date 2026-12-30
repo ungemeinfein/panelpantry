@@ -79,16 +79,7 @@ const supplyLook = (s) =>
     ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
     ...(s.base ? [s.base] : []),
   ]);
-// pictures aren't synced: on another device a sample has none, but its mark still names the one it was made with
-const isSampleSupply = (s) => {
-  if (!s.s || s.s === supplyLook(s)) return !!s.s;
-  if (s.pics?.length) return false;
-  try {
-    return s.s === supplyLook({ ...s, pics: [JSON.parse(s.s)[5]].filter(Boolean) });
-  } catch {
-    return false; // not from this app
-  }
-};
+const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
 // A sample that is there already keeps its counts and only gets what it lacks: samples had no pictures, types or places up to 0.47
 function addSampleSupplies() {
   for (const { pic, place, ...x } of sampleSupplies()) {

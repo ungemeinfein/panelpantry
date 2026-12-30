@@ -24,8 +24,9 @@ const shrinkImage = (file, side) =>
     };
     im.src = url;
   });
+// enough to recognise a sheet or a bucket, also full screen; small, as every device gets them all
 const shrinkPhoto = async (file) =>
-  (await shrinkImage(file, photoDb ? 1280 : 640)).toDataURL('image/jpeg', photoDb ? 0.7 : 0.6);
+  (await shrinkImage(file, photoDb ? 960 : 640)).toDataURL('image/jpeg', photoDb ? 0.65 : 0.6);
 // the one picture of a project; from the photo library too, as it may well be a drawing
 async function addProjectPicture(file) {
   const at = state.v,

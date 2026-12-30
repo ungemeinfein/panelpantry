@@ -82,6 +82,7 @@ const actions = {
     );
     for (const pr of state.projects) used.add(pr.pic);
     for (const s of state.supplies) s.pics.forEach((k) => used.add(k));
+    if (state.sync) for (const k of picturesBefore()) used.add(k);
     for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
     emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished

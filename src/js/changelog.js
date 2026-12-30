@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.53',
+    '30 Dec 2026, 13:49',
+    [
+      'Syncing now brings the pictures along: of pieces, hardware, paint and projects. The stock comes first, then the pictures one after the other.',
+      'The maintenance checklist is shared as well: ticks, own items and removed ones.',
+      'New pictures are saved a bit smaller, 960 instead of 1280 pixels on the longer side. Still sharp full screen on a phone.',
+      'Receipts and the app settings stay on each device.',
+    ],
+  ],
+  [
     '0.52',
     '30 Dec 2026, 13:25',
     [

@@ -66,6 +66,8 @@ const start = async (d) => {
   if (!d && !opened) arrive();
   opened = true;
   if (!SYNC) delete state.sync;
+  delete state.kept; // photos of shared pieces, from when they were not shared
+  if (state.sync && state.sync.form !== 2) Object.assign(state.sync, { stop: '', names: {}, up: {}, unused: {} });
   render();
   planSync(300);
 };

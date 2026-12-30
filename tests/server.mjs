@@ -29,11 +29,11 @@ export const switchOff = (uid) =>
   call(`${SYNC.signIn}/projects/${PROJECT}/accounts:update`, 'POST', { localId: uid, disableUser: true }, 'owner');
 export const setWorkspace = (ws, members) =>
   request('PATCH', `/workspaces/${ws}`, { fields: { name: { stringValue: 'Test workshop' }, members: { arrayValue: { values: members.map((x) => ({ stringValue: x })) } } } }, 'owner'); // prettier-ignore
-export const itemsOf = async (ws) => {
+export const itemsOf = async (ws, place = 'shared') => {
   const out = [];
   let page = '';
   do {
-    const { body } = await request('GET', `/workspaces/${ws}/items?pageSize=300${page && `&pageToken=${page}`}`, null, 'owner'); // prettier-ignore
+    const { body } = await request('GET', `/workspaces/${ws}/${place}?pageSize=300${page && `&pageToken=${page}`}`, null, 'owner'); // prettier-ignore
     out.push(...(body.documents || []));
     page = body.nextPageToken;
   } while (page);
@@ -43,6 +43,8 @@ export const itemsOf = async (ws) => {
     v: d.fields.v.stringValue ? JSON.parse(d.fields.v.stringValue) : null,
   }));
 };
+export const photosOf = async (ws) =>
+  ((await request('GET', `/workspaces/${ws}/photos?pageSize=300`, null, 'owner')).body.documents || []).map((d) => `data:${d.fields.type.stringValue};base64,${d.fields.d.bytesValue}`); // prettier-ignore
 export const clearAll = async () => {
   await fetch(`http://127.0.0.1:8085/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' }); // prettier-ignore
   await fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE', headers: { authorization: 'Bearer owner' } }); // prettier-ignore

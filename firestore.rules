@@ -7,23 +7,43 @@ service cloud.firestore {
     match /workspaces/{workspace} {
       allow read: if request.auth != null && request.auth.uid in resource.data.members;
 
-      match /items/{item} {
-        function isMember() {
-          return request.auth != null
-            && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspace)).data.members;
-        }
+      function isMember() {
+        return request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspace)).data.members;
+      }
+      function isMine(d) {
+        return d.at == request.time && d.by == request.auth.uid;
+      }
+
+      // stock, projects and everything else in words and numbers
+      match /shared/{item} {
         // removed things stay as an empty entry, so the other devices hear of it
         function isProper(d) {
           return d.keys().hasOnly(['v', 'gone', 'ops', 'at', 'by'])
             && d.keys().hasAll(['v', 'gone', 'ops', 'at', 'by'])
             && d.v is string && d.v.size() < 200000
             && d.gone is bool
-            && d.ops is list && d.ops.size() < 9
-            && d.at == request.time
-            && d.by == request.auth.uid;
+            && d.ops is list && d.ops.size() < 9;
         }
         allow read: if isMember();
-        allow create, update: if isMember() && isProper(request.resource.data);
+        allow create, update: if isMember() && isProper(request.resource.data) && isMine(request.resource.data);
+      }
+
+      // pictures; one is never changed, only added or erased
+      match /photos/{photo} {
+        function isPicture(d) {
+          return d.keys().hasOnly(['type', 'd', 'at', 'by'])
+            && d.keys().hasAll(['type', 'd', 'at', 'by'])
+            && d.type in ['image/jpeg', 'image/png', 'image/webp']
+            && d.d is bytes && d.d.size() < 1000000;
+        }
+        allow read, delete: if isMember();
+        allow create: if isMember() && isPicture(request.resource.data) && isMine(request.resource.data);
+      }
+
+      // where the shared things were up to version 0.52; devices with that version fetch the last of it from here
+      match /items/{item} {
+        allow read: if isMember();
       }
     }
     // everything else is refused, as nothing else allows it

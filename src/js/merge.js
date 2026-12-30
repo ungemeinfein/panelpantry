@@ -32,7 +32,7 @@ function mergeValue(name, base, mine, theirs, counts = true) {
 function mergeFields(base, mine, theirs, counts) {
   const out = {};
   for (const k of unique([...Object.keys(theirs), ...Object.keys(mine)])) {
-    const v = mergeValue(k, base[k], mine[k], theirs[k], counts);
+    const v = mergeValue(k, base[k] ?? (k === 'pic' ? '' : undefined), mine[k], theirs[k], counts);
     if (v !== undefined) out[k] = v;
   }
   return out;
@@ -73,6 +73,7 @@ const onePlaceEach = (plan) => {
     }))
     .filter((s, i) => s.cuts.length || s.whole || !plan[i].cuts.length);
 };
+const tickedLast = (x) => (x.last === x.s ? 0 : x.last);
 // one item, or null where it doesn't exist (any more). kind = the letter its key starts with, see sync.js
 function mergeItem(kind, base, mine, theirs) {
   if (alike(mine, base)) return theirs;
@@ -83,6 +84,8 @@ function mergeItem(kind, base, mine, theirs) {
     const x = mine || theirs;
     return base && kind === 's' && x.q > base.q ? { ...x, q: x.q - base.q } : base ? null : x;
   }
+  // a task that is ready-made on both: the later tick counts, and a made-up one from the samples counts least
+  if (kind === 't' && !base) return tickedLast(mine) > tickedLast(theirs) ? mine : theirs;
   const out = mergeFields(base || {}, mine, theirs, kind !== 'm');
   return kind === 's' && !out.q ? null : out;
 }
