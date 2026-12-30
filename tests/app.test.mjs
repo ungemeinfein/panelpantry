@@ -2883,10 +2883,12 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#undoit');
     assert.deepEqual(await now(), [0, 1, 0]);
     await page.tap(await nth(page, '#supply-2'));
-    assert.match(await page.locator('.check').innerText(), /Put on the shopping list/);
+    assert.match(await page.locator('.summary').innerText(), /Put on the shopping list/);
+    assert.equal(await page.locator('#bar #u-emptied').count(), 1, 'the stock is changed at the bottom');
+    assert.equal(await page.locator('#bar #u-buysupply').count(), 0, 'what to buy is not');
     await page.tap('#u-buysupply');
     await page.tap('#askgo');
-    assert.match(await page.locator('.check').innerText(), /On the shopping list: 1\s+Take it off/);
+    assert.match(await page.locator('.tolist').innerText(), /1 on the shopping list\s+Change\s+Take it off/);
     await page.tap('#u-offlist');
     assert.deepEqual(await now(), [0, 1, 0]);
     await page.tap('#undoit');
@@ -3073,7 +3075,7 @@ test('buy more of a paint: how many, and off the list again', () =>
     assert.deepEqual(await now(), [q, 1, 3]);
     assert.match(await page.locator(`#supply-${id} .tobuy`).innerText(), /3 to buy/);
     await page.tap(`#supply-${id}`);
-    assert.match(await page.locator('#u-buysupply').innerText(), /On the shopping list: 3/);
+    assert.match(await page.locator('.tolist').innerText(), /3 on the shopping list/);
     await page.tap('#back');
     await page.tap('#back');
     await page.tap('#cart');

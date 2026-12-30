@@ -2795,6 +2795,8 @@ li:has(> .more) {
   }
 }
 #phone .entry {
+  background: var(--fill); /* a card has the darker colour and an outline, a button is filled: docs/buttons.md */
+  border-color: transparent;
   justify-content: flex-start;
   gap: 16px;
   padding-inline: var(--inset);
@@ -3290,7 +3292,7 @@ input[type='date'] {
 }
 .tally span {
   color: var(--soft);
-  font-size: 17px;
+  font-size: 15px;
 }
 .volume input[type='text'] {
   height: 68px;
@@ -3593,7 +3595,10 @@ input[type='date'] {
   padding: 10px 12px 12px var(--inset);
   border-top: 1px solid var(--hair);
 }
-.summary dl div:nth-child(even) {
+.summary dl .wide {
+  grid-column: 1 / -1;
+}
+.summary dl .right {
   padding-left: 16px;
   border-left: 1px solid var(--hair);
 }
@@ -3689,8 +3694,44 @@ dl.details dd {
 .still .gal > button:not(:only-child) {
   min-width: calc(100% - 40px);
 }
-#view .still.check button > :is(span, .switch) {
-  grid-row: 1/3;
+/* what to buy, a button on the card itself */
+.tolist,
+.opened {
+  display: grid;
+  gap: 10px;
+}
+.tolist {
+  padding: 12px;
+  border-top: 1px solid var(--hair);
+}
+.tolist.two,
+.opened.two {
+  grid-template-columns: 1fr 1fr;
+}
+.tolist p {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 0 8px;
+  font-weight: 600;
+}
+.tolist .ic {
+  width: 24px;
+  height: 24px;
+}
+#phone :is(.tolist, .opened) button {
+  min-height: 56px;
+  text-align: center;
+}
+.opened {
+  margin-top: 10px;
+}
+.summary dd small {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
 }
 .summary .name {
   overflow-wrap: anywhere;
@@ -3936,9 +3977,6 @@ dl.details dd {
 .check .ral {
   margin-right: 10px;
   vertical-align: -3px;
-}
-.summary dl > :last-child:nth-child(odd) {
-  grid-column: 1/-1;
 }
 button small > .ral {
   width: 18px;

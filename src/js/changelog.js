@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.71',
+    '30 Dec 2026, 17:06',
+    [
+      'The page of hardware and paint is one card now, with everything known about it, and the pictures right below. The separate “Details” are gone.',
+      'What is in stock is at the bottom and always in view: −1 and +1, now labelled “In stock”, and below it “Open a new bucket” or “The opened bucket is empty”.',
+      '“Put on the shopping list” is a real button on the card. Once it is on the list, the card says how many, with “Change” and “Take it off”.',
+      'A button is now filled, and a card only has an outline, so they no longer look alike. Also on the page of a project and when keeping offcuts.',
+    ],
+  ],
+  [
     '0.70',
     '30 Dec 2026, 16:57',
     [

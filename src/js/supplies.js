@@ -210,7 +210,7 @@ const supplyRow = (s, more) =>
 // how many are there, boxes and buckets only the new ones, between −1 and +1
 const supplyCounter = (s) => {
   const path = `supply-${s.id}.q`;
-  return `<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><output id="n-${path}" data-in="${path}">${s.q}</output><span>${s.k === 'piece' ? (s.q === 1 ? 'piece' : 'pieces') : 'new'}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>`;
+  return `<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><span>In stock</span><output id="n-${path}" data-in="${path}">${s.q}</output><span>${s.k === 'piece' ? (s.q === 1 ? 'piece' : 'pieces') : 'new' + (s.o ? `, ${s.o} opened` : '')}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>`;
 };
 const openText = (s) => `Open a new ${s.k}`;
 const emptyText = (s) => `${s.o > 1 ? 'An' : 'The'} opened ${s.k} is empty`;
@@ -239,11 +239,16 @@ const refreshSupplyOptions = () => {
 };
 
 Object.assign(screens, {
-  // The page of one: built like the page of a piece. What changes how many there are is at the bottom, where a piece has its switch.
+  // The page of one: all that is known on one card, as it is short, with the pictures below. What to buy is on the card, what is in
+  // stock at the bottom, where a piece has its switch: see docs/buttons.md
   supply() {
     const s = supplyById(state.sid),
       pics = picturesIn(s),
-      row = (a, t, i) => `<button id="u-${a}" data-a="${a}" data-v="${s.id}"><span>${t}</span>${icon(i)}</button>`;
+      [[, added], edited] = datesOf(s),
+      button = (a, t, i = '') =>
+        `<button id="u-${a}" class="quiet withicon" data-a="${a}" data-v="${s.id}">${i && icon(i)}<span>${t}</span></button>`,
+      toOpen = s.k !== 'piece' && s.q,
+      both = toOpen && s.o;
     return {
       h: `${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymore" data-v="${s.id}"><span class="vh">Options</span>${icon('menu')}</button>`,
@@ -251,13 +256,18 @@ Object.assign(screens, {
           ...(inPaint(s) ? [['Type', BASES[s.base]], ['Size', volumeText(s.ml)]] : []), // prettier-ignore
           ['Location', esc(s.loc)],
           ['Quantity', amountText(s)],
-          ...(inPaint(s) ? [['Colour', colourButton(s.ral)]] : []),
+          ...(inPaint(s) && s.ral ? [['Colour', colourButton(s.ral), 1]] : []),
+          ['Item no.', esc(s.no)],
+          ['Added', added + (edited ? `<small>Edited ${timeAgo(s.ed)}</small>` : '')],
+          ...(s.eans?.length ? [['Barcode', s.eans.join('<br>'), 1]] : []),
         ],
+        s.low
+          ? `<div class="tolist two"><p>${icon('cart')}${wanted(s)} on the shopping list</p>${button('buysupply', 'Change')}${button('offlist', 'Take it off')}</div>`
+          : `<div class="tolist">${button('buysupply', 'Put on the shopping list', 'cart')}</div>`,
       )}
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}
-<div class="check still">${s.k !== 'piece' && s.q ? row('openone', openText(s), s.k === 'bucket' ? 'bucket' : 'stock') : ''}${s.o ? row('emptied', emptyText(s), 'clear') : ''}${row('buysupply', s.low ? `On the shopping list${wanted(s) ? `: ${wanted(s)}` : ''}` : 'Put on the shopping list', 'cart')}${s.low ? row('offlist', 'Take it off the list', 'clear') : ''}</div>
-${detailsCard([['Item no.', esc(s.no)], s.eans?.length && ['Barcode', s.eans.join('<br>')], ...datesOf(s)], editLink('editsupply', s.id))}`,
-      b: supplyCounter(s),
+<div class="links still">${editLink('editsupply', s.id)}</div>`,
+      b: `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? 'Open a new one' : openText(s)) : ''}${s.o ? button('emptied', both ? 'Opened one is empty' : emptyText(s)) : ''}</div>` : ''}`,
     };
   },
 });

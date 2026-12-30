@@ -156,8 +156,15 @@ const timeAgo = (t) => {
 // then two columns. planned = a last line when something is reserved, for where the switch at the bottom doesn't say it.
 // used = so many of them were just used
 // The page of hardware or paint has the same card: first = the line with the name, cells = [name, value], a dash where there is none
-const summaryCard = (first, cells, more = '') =>
-  `<section class="summary"><div class="first">${first}</div><dl>${cells.map(([k, t]) => `<div><dt>${k}</dt>${t || t === 0 ? `<dd>${t}</dd>` : NOTHING}</div>`).join('')}</dl>${more}</section>`;
+// cells: [label, text, 1 = takes the whole line], two to a line
+const summaryCard = (first, cells, more = '') => {
+  let right = 1;
+  const cell = ([k, t, wide]) => {
+    right = wide ? 1 : 1 - right;
+    return `<div${wide ? ' class="wide"' : right ? ' class="right"' : ''}><dt>${k}</dt>${t || t === 0 ? `<dd>${t}</dd>` : NOTHING}</div>`;
+  };
+  return `<section class="summary"><div class="first">${first}</div><dl>${cells.map(cell).join('')}</dl>${more}</section>`;
+};
 const NOTHING = '<dd class="none"><span class="vh">Nothing entered</span><span aria-hidden="true">–</span></dd>';
 const summaryHtml = (p, planned, used) =>
   summaryCard(

@@ -117,7 +117,7 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
         ...(p.waiting || []).map((x) => `Still reserved: ${escNoBreak(waitingText(x))}`),
       ].filter(Boolean);
     return {
-      h: `${summaryHtml(p, 0, p.n)}${facts.length || rest.length ? `<section class="field offcuts"><h2>Offcuts</h2>${facts.map((t) => `<p>${t}</p>`).join('')}${rest.map((r) => actionButton('suggested', p.rest.indexOf(r), `<span>Keep ${r[0]} × ${r[1]} mm<small>Calculated</small></span>`)).join('')}</section>` : ''}<div class="stage gone">${drawingHtml({ ...p, q: p.n }, 0, 0, 1)}</div>`,
+      h: `${summaryHtml(p, 0, p.n)}${facts.length || rest.length ? `<section class="field offcuts"><h2>Offcuts</h2>${facts.map((t) => `<p>${t}</p>`).join('')}${rest.map((r) => actionButton('suggested', p.rest.indexOf(r), `<span>Keep ${r[0]} × ${r[1]} mm<small>Calculated</small></span>`, 'quiet')).join('')}</section>` : ''}<div class="stage gone">${drawingHtml({ ...p, q: p.n }, 0, 0, 1)}</div>`,
       b: `<div class="after">${actionButton('left', '', kept.length || rest.length ? 'Add another offcut' : 'Add an offcut')}${actionButton('finish', '', 'Done')}</div>${stateSwitch(p, 1)}`,
     };
   },
