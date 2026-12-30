@@ -2858,34 +2858,45 @@ input[type='date'] {
   gap: 10px;
   align-items: end;
 }
-/* which stock the home screen is about; the buttons keep their places when Find goes, and the label stays right above the first */
+/* which stock the home screen is about, see wheel.js. The row never moves, or a second swipe would miss it: without Find, two buttons share the room of three */
 #view.home .big {
   grid-template-rows: 56px repeat(3, minmax(80px, 1fr));
 }
-#phone #kind {
-  justify-self: start;
+#view.home .two {
+  grid-template-rows: 56px repeat(2, minmax(80px, 1fr));
+}
+#wheel {
+  position: relative;
+  margin-inline: calc(-1 * var(--side));
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#phone #wheel button {
+  position: absolute;
+  left: 50%;
+  top: 0;
   width: auto;
   min-height: 56px;
   height: 56px;
-  gap: 12px;
-  padding: 0 18px 0 var(--inset);
+  padding: 0 17px;
   border-radius: 99px;
   background: color-mix(in srgb, var(--bg) 80%, transparent);
+  box-shadow: none;
   font-size: 20px;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
-#phone #kind .ic {
-  width: 26px;
-  height: 26px;
-}
-.home .two #kind {
-  grid-row: 1 / 3;
-  align-self: end;
-}
-#sheet li .ic:last-child:not(:first-child) {
-  margin-left: auto;
+#phone #wheel .on {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 @media (max-width: 345px) {
-  .home .big button:not(#kind) {
+  .home .big > button {
     gap: 14px;
     font-size: 21px;
   }

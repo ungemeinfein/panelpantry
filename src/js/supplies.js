@@ -155,23 +155,6 @@ Object.assign(screens, {
 // ---- what a tap does
 
 Object.assign(actions, {
-  // the label above the buttons of the home screen: which stock they are for
-  kinds() {
-    openSheet(
-      'What to look at',
-      `<ul>${Object.entries(TABS)
-        .map(
-          ([k, { name, pic }]) =>
-            `<li><button data-a="pickkind" data-v="${k}" id="o-${k}" aria-pressed="${k === tabNow()}">${icon(pic)}<span>${name}</span>${k === tabNow() ? icon('tick') : ''}</button></li>`,
-        )
-        .join('')}</ul>`,
-    );
-  },
-  pickkind(d) {
-    leaveSheet();
-    state.tab = d.v;
-    render();
-  },
   startsupply() {
     state.undo = null;
     state.hist = [];

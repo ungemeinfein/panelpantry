@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.27',
+    '30 Dec 2026, 09:32',
+    [
+      'Home screen, an experiment: “Sheet wood”, “Hardware” and “Paint” are now a row of pills to swipe, instead of the label with the switch icon. The chosen one always snaps to the middle, and the row goes round without an end.',
+      'A short swipe is enough, and tapping a pill at the side brings it to the middle too.',
+      'The row stays in one place. With hardware or paint, “Add” and “See” now share the room of all three buttons, so they are bigger there.',
+      'Opening the app still starts on sheet wood.',
+    ],
+  ],
+  [
     '0.26.2',
     '30 Dec 2026, 01:24',
     [

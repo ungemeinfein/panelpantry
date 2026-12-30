@@ -442,6 +442,7 @@ test('the grain direction is also said in words', () =>
       set = async (number) => {
         await page.fill('.num input', number);
         await page.locator('.num input').blur();
+        await page.waitForSelector('#phone:not(.typing)');
       };
     await page.tap('#b-start-add');
     await page.tap('[id="b-am-Birch ply"]');
@@ -1396,7 +1397,7 @@ test('reserve a piece, use it for a project, and no question without projects', 
 
 test('the project he is working on: picked in Find, reserved for in one tap, changed and cleared', () =>
   phone(async (page) => {
-    assert.equal(await page.locator('.big button:not(#kind)').count(), 3);
+    assert.equal(await page.locator('.big > button').count(), 3);
     await page.tap('#b-start-find');
     assert.equal(await page.locator('.work').count(), 0, 'nothing about projects as long as there are none');
     await page.tap('#back');
@@ -1720,28 +1721,31 @@ test('My stock marks what is reserved, and can hide it', () =>
   }));
 
 const lookAt = async (page, kind) => {
-  await page.tap('#kind');
-  await page.tap('#o-' + kind);
+  await page.locator(`#wheel [data-v=${kind}]:visible`).first().click();
+  await page.waitForFunction((k) => {
+    const b = document.querySelector('#wheel .on'),
+      { left, width } = b.getBoundingClientRect();
+    return b.dataset.v === k && Math.abs(left + width / 2 - innerWidth / 2) < 1;
+  }, kind);
 };
 const supply = async (page, name) => (await stored(page)).supplies.find((s) => s.name === name);
 
-test('the label on the home screen switches to hardware and paint, whose buttons stay where they were', () =>
+test('the pills on the home screen switch to hardware and paint, and the row stays where it is', () =>
   phone(async (page) => {
-    const top = (id) => page.locator(id).evaluate((b) => b.getBoundingClientRect().top),
-      before = [await top('#b-start-add'), await top('#b-start-stock')];
-    assert.match(await page.locator('#kind').innerText(), /Sheet wood/);
+    const top = () => page.locator('#wheel').evaluate((b) => b.getBoundingClientRect().top),
+      before = await top();
+    assert.match(await page.locator('#wheel .on').innerText(), /Sheet wood/);
     for (const kind of ['hardware', 'paint']) {
       await lookAt(page, kind);
       assert.equal(await page.locator('#b-start-find').count(), 0);
-      const now = [await top('#b-startsupply-'), await top('#b-start-supplies')];
-      now.forEach((y, i) => assert.ok(Math.abs(y - before[i]) < 1, `${kind}: ${now} instead of ${before}`));
+      assert.equal(await top(), before);
     }
     await page.tap('#b-start-supplies');
     await page.tap('#back');
-    assert.match(await page.locator('#kind').innerText(), /Paint/);
+    assert.match(await page.locator('#wheel .on').innerText(), /Paint/);
     await page.reload();
     await page.waitForSelector('#b-start-find');
-    assert.match(await page.locator('#kind').innerText(), /Sheet wood/, 'opened again it starts on wood');
+    assert.match(await page.locator('#wheel .on').innerText(), /Sheet wood/, 'opened again it starts on wood');
   }));
 
 test('hinges by the piece, paint by the bucket: open one, empty it, buy more from the shopping list', () =>
@@ -1819,7 +1823,7 @@ test('supplies come back from a backup, nothing malformed gets through, and samp
       await page.tap('#o-nosamples');
       assert.equal((await stored(page)).supplies.length, 0);
       await page.reload();
-      await page.waitForSelector('#kind');
+      await page.waitForSelector('#wheel .on');
       assert.equal((await stored(page)).supplies.length, 0, 'removed ones stay away');
       await openFiles(page);
       const good = { k: 'bucket', name: '<img src=x onerror=alert(1)>', ml: 750, q: 2, o: 1, loc: 'Workshop', low: 1 };
@@ -1827,7 +1831,7 @@ test('supplies come back from a backup, nothing malformed gets through, and samp
       await page.waitForSelector('#b-doload-');
       assert.match(await page.locator('#view').innerText(), /Supplies now: 0, in the backup: 2/);
       await page.tap('#b-doload-');
-      await page.waitForSelector('#kind');
+      await page.waitForSelector('#wheel .on');
       const [a, b] = (await stored(page)).supplies;
       assert.deepEqual([a.q, a.o, a.ml, a.loc, a.low], [2, 1, 750, 'Workshop', 1]);
       assert.deepEqual([b.q, b.o, b.loc, b.pic, b.low], [999, 0, '', '', 0]);
@@ -1837,3 +1841,26 @@ test('supplies come back from a backup, nothing malformed gets through, and samp
     },
     { samples: 1 },
   ));
+
+test('swiping the pills goes round in both directions, and a tiny move or a scroll changes nothing', () =>
+  phone(async (page, context) => {
+    const touch = await context.newCDPSession(page),
+      { y } = await page.locator('#wheel').boundingBox(),
+      swipe = async (dx, dy = 0) => {
+        const at = (k) => [{ x: 180 + dx * k, y: y + 28 + dy * k }];
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+        for (let k = 1; k <= 6; k++)
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(k / 6) });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForTimeout(450); // until a tap counts again
+        return page.locator('#wheel .on').innerText();
+      };
+    const seen = [];
+    for (const dx of [-90, -90, -90, 90]) seen.push(await swipe(dx));
+    assert.deepEqual(seen, ['Hardware', 'Paint', 'Sheet wood', 'Paint']);
+    assert.equal(await page.locator('#b-start-find').count(), 0);
+    assert.equal(await swipe(0, 90), 'Paint');
+    assert.equal(await swipe(5), 'Paint');
+    const visible = await page.locator('#wheel button:visible').allInnerTexts();
+    assert.deepEqual(visible.sort(), ['Hardware', 'Paint', 'Sheet wood']);
+  }));
