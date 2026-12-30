@@ -61,9 +61,10 @@ const screens = {
         searchPills(4) +
         (f.heard && !f.got ? f.open.map((x) => `<p class="hint">${esc(x)}.</p>`).join('') : '') +
         resultsHtml(),
-      b: missingInSearch()
-        ? `${workProject() ? actionButton('tolist', 'ask', 'Change project', 'link') : ''}<button class="main" id="next" data-a="tolist"><span>Put it on ${workProject() ? `the shopping list<small>${esc(workProject().name)}</small>` : 'a shopping list'}</span></button>`
-        : '',
+      b:
+        missingInSearch() || nothingFits()
+          ? `${workProject() ? actionButton('tolist', 'ask', 'Change project', 'link') : ''}<button class="main" id="next" data-a="tolist"><span>Put it on ${workProject() ? `the shopping list<small>${esc(workProject().name)}</small>` : 'a shopping list'}</span></button>`
+          : '',
     };
   },
   piece() {
@@ -101,7 +102,7 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
       more = p.q > n;
     return {
       h: `<div class="write"><h1>Write this on ${n === 1 ? `the ${more ? 'new one' : left ? 'offcut' : 'piece'}` : n === 2 ? `both ${more ? 'new ones' : 'of them'}` : `all ${n} ${more ? 'new ones' : 'of them'}`}</h1><p class="number">${p.no}</p>${old ? `<p>Cross out ${old} if it’s still there.</p>` : ''}${cornerHtml(p)}</div>`,
-      b: '<button class="main" id="next" data-a="written">Done</button>',
+      b: `${left ? '' : actionButton('another', '', `<span>Add another<small>${escNoBreak(p.m)}, ${mmText(p.t)}</small></span>`, 'quiet')}<button class="main" id="next" data-a="written">Done</button>`,
       nobar: 1,
     };
   },
@@ -244,35 +245,45 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
         .filter(suitsFilter(f))
         .filter(atLeast(toNumber(f.l), toNumber(f.w)))
         .filter(suitsStatus(f.st)),
+      found = searchIn(all, stockWords, f.txt),
       there = !f.st.length || f.st.some((x) => x !== 'used'),
-      used = f.st.includes('used')
-        ? state.uses.filter(suitsFilter(f)).filter(atLeast(toNumber(f.l), toNumber(f.w)))
-        : [],
+      gone = searchIn(
+        state.uses.filter(suitsFilter(f)).filter(atLeast(toNumber(f.l), toNumber(f.w))),
+        pieceWords,
+        f.txt,
+      ),
+      // a number that is still on the wood, although the piece was marked as used: say so
+      showUsed = f.st.includes('used') || (!f.st.length && !!f.txt?.trim() && !found.length && gone.length > 0),
       cuts = f.st.includes('reserved') ? reservedLines().length : 0,
       size = minSizeText(f.l, f.w),
-      any = f.m.length || f.t.length || size || f.st.length;
+      any = f.m.length || f.t.length || size || f.st.length || !!f.txt?.trim();
+    if (!state.stock.length && !state.uses.length)
+      return {
+        h: '<h1 class="vh">My stock</h1><h2>No stock yet.</h2>',
+        b: '<button class="main" id="next" data-a="addhere">Add your first piece</button>',
+      };
     return {
-      h: `<h1 class="vh">My stock</h1>${filterChips([
+      h: `<h1 class="vh">My stock</h1>${searchHtml()}${filterChips([
         ['spick', 'm', 'Material', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : ''],
         ['spick', 't', 'Thickness', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : ''], // prettier-ignore
         ['ssize', '', 'Size', size],
         ...(state.stock.length || state.uses.length ? [['spick', 'st', 'Status', orList(Object.keys(STATES).filter((x) => f.st.includes(x)).map((x) => STATES[x]))]] : []), // prettier-ignore
       ])}
-${listTools(!state.stock.length || !there ? '' : any ? `${sum(all, statusCount(f.st))} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock)), any, state.stock.length > 1)}${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${cuts === 1 ? '1 reservation' : `${cuts} reservations`}</small><span>Tick off what was cut</span>${icon('more')}</button></div>` : ''}
-${
-  !there
-    ? ''
-    : flat && all.length
-      ? listHtml([...all].sort((a, b) => compare(a, b) || area(b) - area(a)).map(row))
-      : g
-          .map((x) => {
-            const a = all
-              .filter((p) => p[k] === x)
-              .sort((p, q) => (k === 'm' ? p.t - q.t || area(q) - area(p) : area(q) - area(p)));
-            return a.length ? `<section class="field"><h2>${esc(x)}</h2>${listHtml(a.map(row))}</section>` : '';
-          })
-          .join('') || `<h2>${any ? 'No piece like that in stock.' : 'No stock yet.'}</h2>`
-}${f.st.includes('used') ? usedHtml(used) : ''}`,
+${listTools(!state.stock.length || !there ? '' : any ? `${sum(found, statusCount(f.st))} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock)), any, state.stock.length > 1)}${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${cuts === 1 ? '1 reservation' : `${cuts} reservations`}</small><span>Tick off what was cut</span>${icon('more')}</button></div>` : ''}
+<div id="hits">${
+        !there
+          ? ''
+          : flat && found.length
+            ? listHtml([...found].sort((a, b) => compare(a, b) || area(b) - area(a)).map(row))
+            : g
+                .map((x) => {
+                  const a = found
+                    .filter((p) => p[k] === x)
+                    .sort((p, q) => (k === 'm' ? p.t - q.t || area(q) - area(p) : area(q) - area(p)));
+                  return a.length ? `<section class="field"><h2>${esc(x)}</h2>${listHtml(a.map(row))}</section>` : '';
+                })
+                .join('') || `<h2>${any ? 'No piece like that in stock.' : 'No stock yet.'}</h2>`
+      }${showUsed ? usedHtml(gone) : ''}</div>`,
     };
   },
   s_mat() {
@@ -467,7 +478,7 @@ function headerHtml(stay) {
   if (state.v === 'home') return cartButton() + menuButton();
   const a = state.v.startsWith('a_'),
     f = state.form,
-    find = state.flow ? state.flow === 'find' : /^(f_|results)/.test(state.v);
+    find = state.flow ? state.flow === 'find' : /^(f_|b_|results)/.test(state.v);
   const t =
     SECTIONS[state.v] ||
     (state.v === 'p_part'
@@ -507,7 +518,7 @@ function headerHtml(stay) {
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of ${of}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? addButton() + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of ${of}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
@@ -534,5 +545,7 @@ const screenIsStale = () =>
   (state.v === 'join' && !joining) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
   (state.v === 'thickness' && !materialByName(state.mat)?.t.includes(state.matT)) ||
+  (state.v === 'b_mat' && !state.find.buy) ||
+  (state.v === 'b_thick' && !state.find.buy?.m) ||
   (state.v === 'moveto' && !state.locs.includes(state.from)) ||
   !screens[state.v];

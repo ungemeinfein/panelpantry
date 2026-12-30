@@ -364,6 +364,17 @@ function restsOf(p, cuts, waiting = []) {
     )[0]?.way || []
   );
 }
+// The same after a search in Find: cuts = what he searched for, taken = what the project had reserved there and was cut with it.
+// The cut may be one of those already; otherwise both have to find a place on the sheet.
+function restsBeside(p, taken, cuts, waiting) {
+  const [{ l, w }] = wantOf(cuts),
+    same = taken.filter((c) => Math.max(c[2], c[3]) === l && Math.min(c[2], c[3]) === w).length,
+    more = cuts.slice(same).map((c) => [...c.slice(0, 4), 'found']);
+  if (!taken.length || !more.length) return restsOf(p, taken.length ? taken : cuts, waiting);
+  const all = [...taken, ...more],
+    placed = fillSheet(p, wantOf(all)).cuts;
+  return placed.length === all.length ? restsOf(p, placed, waiting) : [];
+}
 // The offcut p takes over what was reserved on the sheet it comes from, as much as fits. Returns what still waits, and for whom it did fit.
 function moveWaiting(p, waiting) {
   const moved = [],

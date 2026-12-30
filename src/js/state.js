@@ -18,7 +18,7 @@
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
-//   sf, by, rev  filters and sorting of My stock; sf.st = which of STATES to show, empty = all that is there
+//   sf, by, rev  filters and sorting of My stock; sf.st = which of STATES to show, empty = all that is there; sf.txt = what is searched for, see search.js
 //   tasks    the maintenance checklist, see tasks.js; task = the item being typed in
 //   undo     what the undo bar brings back
 //   given    the last number of a cut for each pair of letters, see "Labels" in projects.js
@@ -63,7 +63,7 @@ const freshState = () => ({
 });
 // m and t hold every material and thickness that will do; empty means it doesn't matter
 const blankSearch = () => ({ m: [], t: [], l: '', w: '', q: 1, got: 0 });
-// what the add and edit screens fill in; id 0 = not saved yet. Later also: g, note, left (an offcut), list (came from My stock), fix and old (one answer is being changed)
+// what the add and edit screens fill in; id 0 = not saved yet. Later also: g, note, left (an offcut), list (came from My stock), more ("Add another": material, thickness and location are those of the last one), fix and old (one answer is being changed)
 const blankForm = () => ({ id: 0, m: '', t: 0, l: '', w: '', q: 1, loc: '', photos: [], re: 0 });
 const freshNavigation = () => ({
   r3: 1,
@@ -72,7 +72,7 @@ const freshNavigation = () => ({
   find: blankSearch(),
   cut: 0,
   job: 0,
-  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [], st: [] },
+  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [], st: [], txt: null },
   by: 'm',
   id: 0,
   form: null,

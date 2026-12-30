@@ -423,11 +423,30 @@ Object.assign(actions, {
   // from Find: what the stock doesn't cover
   tolist(d) {
     const f = state.find,
-      [l, w] = neededSize(),
-      n = missingInSearch();
+      one = (a) => (a.length === 1 ? a[0] : 0);
+    f.buy = { m: one(f.m), t: one(f.t), ask: d.v === 'ask' };
+    actions.buynext();
+  },
+  buymat(d) {
+    Object.assign(state.find.buy, { m: d.v, t: 0 });
+    actions.buynext();
+  },
+  buythick(d) {
+    state.find.buy.t = +d.v;
+    actions.buynext();
+  },
+  // whatever the search left open is asked first
+  buynext() {
+    const { buy, q } = state.find,
+      [l, w] = neededSize();
+    if (!buy.m) return go('b_mat');
+    const ts = toBuyThicknesses(buy.m);
+    if (!buy.t && ts.length > 1) return go('b_thick');
+    const t = buy.t || ts[0],
+      n = missingInSearch() || q || 1;
     state.take = null;
-    state.part = { ...blankPart(), m: f.m[0], t: f.t[0], l, w, q: n, buy: n };
-    if (workProject() && d.v !== 'ask') actions.pickproject({ v: state.work });
+    state.part = { ...blankPart(), m: buy.m, t, l, w, q: n, buy: n };
+    if (workProject() && !buy.ask) actions.pickproject({ v: state.work });
     else {
       go('p_pick');
       $('view').querySelector('.col1 .on')?.scrollIntoView({ block: 'nearest' }); // the one picked last

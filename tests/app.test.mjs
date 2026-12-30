@@ -880,6 +880,159 @@ test('a piece just like one that is there can be counted with it, and Undo takes
     assert.equal(stock.at(-1).note, 'Scratched');
   }));
 
+test('Add another keeps material, thickness and location, and asks only for the size', () =>
+  phone(async (page) => {
+    const before = (await stored(page)).stock.length;
+    await page.tap('#b-start-stock');
+    await page.tap('#addhere');
+    await page.tap('#b-am-MDF');
+    await page.tap('#b-at-6');
+    await page.tap('#b-cut-');
+    await answer(page, ['740', '410']);
+    await page.locator('[data-a=al]').last().tap();
+    await page.tap('#next');
+    // after a cut piece straight to the length
+    await page.tap('#b-another-');
+    assert.equal(await title(page), 'Specify length');
+    await answer(page, ['810', '420']);
+    assert.equal(await title(page), 'Check and save');
+    await page.tap('#next');
+    const { stock } = await stored(page),
+      [a, b] = stock.slice(-2);
+    assert.equal(stock.length, before + 2);
+    assert.deepEqual([b.m, b.t, b.loc, b.l, b.w, b.q], ['MDF', 6, a.loc, 810, 420, 1]);
+    // changed his mind: nothing is lost and nothing half-entered is offered
+    await page.tap('#b-another-');
+    await page.tap('#home');
+    assert.equal((await stored(page)).v, 'stock');
+    assert.equal((await stored(page)).stock.length, before + 2);
+    assert.equal(await page.getByText('Not saved.').count(), 0);
+    // after a full sheet the sheet sizes are offered again
+    await page.tap('#back');
+    await addFullSheet(page);
+    await page.tap('#b-start-add');
+    await page.tap('#b-am-MDF');
+    await page.tap('#b-at-6');
+    await page.locator('[data-a=full]').first().tap();
+    await page.locator('[data-a=al]').first().tap();
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.tap('#b-another-');
+    assert.equal(await title(page), 'Specify size');
+  }));
+
+test('used from Find: what is left beside the cut is offered as an offcut, from My stock it is not', () =>
+  phone(async (page) => {
+    const p = (await stored(page)).stock.find((x) => x.m === 'Birch ply' && x.t === 12);
+    await page.tap('#b-start-find');
+    await page.locator('[data-a=tick]:has-text("Birch ply")').tap();
+    await page.tap('#next');
+    await page.locator('[data-a=tick]:has-text("12 mm")').tap();
+    await page.tap('#next');
+    await answer(page, ['600', '400', '1']);
+    await page.locator('#view .piece').first().tap();
+    await page.tap('#use');
+    if (await page.locator('#askgo').count()) await page.tap('#askgo');
+    const rest = page.locator('[data-a=suggested]');
+    assert.ok((await rest.count()) > 0);
+    const { used } = await stored(page);
+    for (const [l, w] of used.rest) assert.ok(l <= p.l && w <= p.l && l * w <= p.l * p.w - 600 * 400);
+    assert.ok(used.rest.reduce((n, [l, w]) => n + l * w, 0) <= p.l * p.w - 600 * 400);
+    await rest.first().tap();
+    assert.equal(await title(page), 'Check and save');
+    await page.tap('#next');
+    assert.equal(await page.locator('#b-another-').count(), 0, 'an offcut goes back to its sheet');
+    await page.tap('#next');
+    const { stock } = await stored(page);
+    assert.deepEqual([stock.at(-1).l, stock.at(-1).w, stock.at(-1).off], [...used.rest[0].slice(0, 2), 1]);
+    assert.equal(await rest.count(), used.rest.length - 1);
+    await page.tap('#b-finish-');
+    while (!(await page.locator('#b-start-stock').count())) await page.tap('#back');
+    await page.tap('#b-start-stock');
+    await page.locator('#view .piece').first().tap();
+    await page.tap('#use');
+    if (await page.locator('#askgo').count()) await page.tap('#askgo');
+    assert.equal(await rest.count(), 0);
+  }));
+
+test('the lists can be searched for a number, a material, a size or a note', () =>
+  phone(
+    async (page) => {
+      const { stock } = await stored(page),
+        shown = async () => (await page.locator('#hits .plate').allInnerTexts()).map((t) => t.split('\n').pop()),
+        numbers = (fits) => stock.filter(fits).map((p) => p.no).sort(), // prettier-ignore
+        look = async (text, fits) => {
+          await page.fill('#n-search', text);
+          assert.deepEqual((await shown()).sort(), numbers(fits), text);
+        };
+      await page.tap('#b-start-stock');
+      assert.equal(await page.locator('#n-search').count(), 0, 'only an icon until it is needed');
+      await page.tap('#search');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'n-search');
+      const p = stock.find((x) => x.m === 'Birch ply' && x.t === 12);
+      await look(p.no.toLowerCase(), (x) => x === p);
+      await look('M1', (x) => x.no === 'M1');
+      await look('plywood', (x) => /ply/.test(x.m));
+      await look(`${p.l}x${p.w}`, (x) => x.l === p.l && x.w === p.w);
+      await look('mdf 6 mm', (x) => x.m === 'MDF' && x.t === 6);
+      await look('10', (x) => x === p || x.t === 10);
+      await look('corner missing', (x) => /corner.*missing/i.test(x.note));
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'n-search', 'the keyboard stays');
+      await look('nonsense', () => false);
+      assert.match(await page.locator('#hits').innerText(), /No piece like that/);
+      // a hit opens, and on the way back the search is still there
+      await page.fill('#n-search', p.no);
+      await page.locator('#hits .piece').tap();
+      assert.equal((await stored(page)).id, p.id);
+      await page.tap('#back');
+      assert.equal(await page.inputValue('#n-search'), p.no);
+      await page.tap('#endsearch');
+      assert.equal((await shown()).length, stock.length);
+      // the next visit starts without it
+      await page.tap('#search');
+      await page.fill('#n-search', 'oak');
+      await page.tap('#back');
+      await page.tap('#b-start-stock');
+      assert.equal(await page.locator('#n-search').count(), 0);
+      // the same for paint
+      await page.tap('#back');
+      await page.locator('[data-a=pickkind][data-v=paint]:visible').first().tap();
+      await page.tap('#b-start-supplies');
+      const paint = (await stored(page)).supplies.filter((s) => s.k === 'bucket');
+      await page.tap('#search');
+      await page.fill('#n-search', 'lacquer');
+      assert.equal(await page.locator('#hits .piece').count(), paint.filter((s) => /lacquer/i.test(s.name)).length);
+    },
+    { samples: true },
+  ));
+
+test('nothing fits and the thickness was left open: it is asked before it goes on the shopping list', () =>
+  phone(async (page) => {
+    await page.tap('#b-start-find');
+    await page.locator('[data-a=tick]:has-text("Oak panel")').tap();
+    await page.tap('#next');
+    await page.tap('#b-skip-');
+    await answer(page, ['2400', '500', '2']);
+    await page.tap('[data-a=tolist]');
+    assert.equal(await title(page), 'Which thickness to buy?');
+    const t = page.locator('[data-a=buythick]').first(),
+      mm = +(await t.getAttribute('data-v'));
+    await t.tap();
+    await page.tap('#next');
+    const [pr] = (await stored(page)).projects;
+    assert.deepEqual(pr.parts.map((x) => [x.m, x.t, x.l, x.w, x.buy]), [['Oak panel', mm, 2400, 500, 2]]); // prettier-ignore
+  }));
+
+test('an empty list has a button to add the first one', () =>
+  phone(async (page) => {
+    await page.tap('#opts');
+    await page.tap('#o-nosamples');
+    await page.tap('#b-start-stock');
+    assert.equal(await page.locator('#search').count(), 0);
+    await page.getByText('Add your first piece').tap();
+    assert.equal(await title(page), 'Specify material');
+  }));
+
 test('pulling past the end stretches every screen and lets go again', () =>
   phone(async (page) => {
     const cdp = await page.context().newCDPSession(page);

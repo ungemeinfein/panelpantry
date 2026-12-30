@@ -148,17 +148,24 @@
   text-align: center;
 }
 /* My stock has two buttons on the right: add, and the menu */
-#head:has(#addhere) {
-  grid-template-columns: 116px minmax(0, 1fr) 58px 58px;
+/* the name of the list stays in the middle, and gives way to the left where three icons need the room */
+#head:has(.tools) {
+  grid-template-columns: minmax(48px, 1fr) auto minmax(max-content, 1fr);
 }
-#head #addhere {
-  grid-column: 3;
+#head .tools {
+  display: flex;
+  justify-content: flex-end;
+  padding-right: 5px;
 }
-#head #addhere ~ #opts {
-  grid-column: 4;
+#head .tools button {
+  width: 48px;
 }
-#head:has(#addhere) #back {
-  width: 72px;
+#head #search .ic {
+  width: 28px;
+  height: 28px;
+}
+#head:has(.tools) #back {
+  width: 48px;
 }
 #head #home {
   grid-column: 3;
@@ -633,6 +640,43 @@ canvas.box[data-corner] {
   text-align: left;
   padding-inline: var(--inset) 4px;
 }
+.search {
+  position: relative;
+}
+#phone .search input {
+  width: 100%;
+  height: 58px;
+  padding-right: 60px;
+}
+#phone #endsearch {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  min-height: 0;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+#endsearch .ic {
+  width: 24px;
+  height: 24px;
+}
+#hits {
+  display: grid;
+  gap: 20px;
+}
+#bar > .quiet {
+  margin-bottom: 10px;
+}
+#bar > .quiet small {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
 /* as wide as their words, with the same space on every side; long answers move to a second line */
 .filters {
   position: relative; /* the chips are measured from here */
@@ -792,7 +836,8 @@ canvas.box[data-corner] {
 /* a new section keeps its distance from the one before and sits close to its own cards */
 #view > :is(.rows, .list) + h2,
 #view > .alike,
-#view > .field + .field {
+#view > .field + .field,
+#hits > .field + .field {
   margin-top: 24px;
 }
 #view > h2:has(+ :is(.rows, .list)) {

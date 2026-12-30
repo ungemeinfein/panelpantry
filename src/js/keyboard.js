@@ -8,9 +8,11 @@ function startTyping(e) {
   stopTyping(1);
   const v = $('view');
   scrollBeforeTyping ??= v.scrollTop;
-  let n = e.closest('.num,.notef,.partin') || e.closest('li,label,.col2') || e;
+  let n = e.closest('.num,.notef,.partin,.search') || e.closest('li,label,.col2') || e;
   const lone = n.matches('.notef'),
-    stays = n.matches('.extra') ? '.others,.err' : ''; // one item after another: what is on the list stays in sight
+    // one item after another: what is on the list stays in sight, and so does what a search finds
+    stays = n.matches('.extra') ? '.others,.err' : n.matches('.search') ? '#hits' : '';
+  if (n.matches('.search')) scrollBeforeTyping = 0;
   const pair = n.matches('.col2');
   for (; n !== v; n = n.parentNode)
     for (const x of n.parentNode.children)

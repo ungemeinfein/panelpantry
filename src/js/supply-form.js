@@ -276,7 +276,7 @@ Object.assign(actions, {
     state.tab = paint ? 'paint' : 'hardware';
     if (x.id && state.hist.at(-1) === 'supply') return actions.back();
     state.hist = ['home'];
-    if (!suitsSupplyFilter(supplyFilter())(s)) Object.assign(supplyFilter(), blankSupplyFilter());
+    if (supplyFilter().txt || !suitsSupplyFilter(supplyFilter())(s)) Object.assign(supplyFilter(), blankSupplyFilter());
     go('supplies', 1);
     $('supply-' + s.id).scrollIntoView({ block: 'center' });
   },

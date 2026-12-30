@@ -2,7 +2,7 @@
 // parts.js). Whatever changes in one of the three lists changes in all of them, or has its reason in docs/list-items.md.
 //
 //   state.uf  one entry per list, hardware and paint: b, k, st = what is picked of each filter below, empty = everything;
-//             by and rev = the sorting. The picks of an open question are in state.sf.pick, as in My stock
+//             by and rev = the sorting, txt = what is searched for, see search.js. The picks of an open question are in state.sf.pick, as in My stock
 //   state.uq  which filter is being asked for: b, k or st
 
 const SUPPLY_FILTERS = {
@@ -29,7 +29,7 @@ const SUPPLY_FILTERS = {
   },
 };
 const filtersOf = (tab) => (tab === 'paint' ? ['b', 'st'] : ['k', 'st']);
-const blankSupplyFilter = () => ({ b: [], k: [], st: [] });
+const blankSupplyFilter = () => ({ b: [], k: [], st: [], txt: null });
 const supplyFilter = () => {
   const tab = state.tab === 'paint' ? 'paint' : 'hardware';
   state.uf ??= {};
@@ -59,26 +59,32 @@ Object.assign(screens, {
       f = supplyFilter(),
       { by, cmp, compare } = sorting(),
       all = suppliesIn(state.tab),
-      list = all.filter(suitsSupplyFilter(f)).sort((a, b) => compare(a, b) || bySupplyName(a, b)),
-      any = filtersOf(state.tab).some((x) => f[x].length),
+      list = searchIn(all.filter(suitsSupplyFilter(f)), supplyWords, f.txt).sort(
+        (a, b) => compare(a, b) || bySupplyName(a, b),
+      ),
+      any = filtersOf(state.tab).some((x) => f[x].length) || !!f.txt?.trim(),
       head = `<h1 class="vh">${paint ? 'My paint' : 'My hardware'}</h1>`;
-    if (!all.length) return { h: `${head}<h2>${paint ? 'No paint yet.' : 'No hardware yet.'}</h2>` };
+    if (!all.length)
+      return {
+        h: `${head}<h2>${paint ? 'No paint yet.' : 'No hardware yet.'}</h2>`,
+        b: `<button class="main" id="next" data-a="newsupply">Add your first ${paint ? 'paint' : 'hardware'}</button>`,
+      };
     return {
-      h: `${head}${filterChips(filtersOf(state.tab).map((x) => ['spick', x, SUPPLY_FILTERS[x].name, filterNames(x, f[x])]))}
+      h: `${head}${searchHtml()}${filterChips(filtersOf(state.tab).map((x) => ['spick', x, SUPPLY_FILTERS[x].name, filterNames(x, f[x])]))}
 ${listTools(any ? `${list.length} of ${all.length}` : plural(all.length, 'item'), any, all.length > 1)}
-${
-  !list.length
-    ? `<h2>Nothing like that on the list.</h2>`
-    : by === 'loc'
-      ? unique(list.map((s) => s.loc))
-          .sort(cmp)
-          .map(
-            (l) =>
-              `<section class="field"><h2>${esc(l) || 'No location'}</h2>${listHtml(list.filter((s) => s.loc === l).map((s) => supplyRow(s, { place: false })))}</section>`,
-          )
-          .join('')
-      : listHtml(list.map((s) => supplyRow(s)))
-}`,
+<div id="hits">${
+        !list.length
+          ? `<h2>Nothing like that on the list.</h2>`
+          : by === 'loc'
+            ? unique(list.map((s) => s.loc))
+                .sort(cmp)
+                .map(
+                  (l) =>
+                    `<section class="field"><h2>${esc(l) || 'No location'}</h2>${listHtml(list.filter((s) => s.loc === l).map((s) => supplyRow(s, { place: false })))}</section>`,
+                )
+                .join('')
+            : listHtml(list.map((s) => supplyRow(s)))
+      }</div>`,
     };
   },
   u_filter() {

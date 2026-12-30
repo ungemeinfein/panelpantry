@@ -25,6 +25,8 @@ const backToPiece = (p) => {
   state.form = null;
   go('piece', 1);
 };
+// one after another from the same pile: the place is known, and can still be changed on "Check and save"
+const afterSize = () => (state.form.more ? 'a_done' : 'a_loc');
 const formAnswered = (v) => answerGiven(state.form, v),
   searchAnswered = () => {
     const f = state.find,
@@ -371,7 +373,7 @@ const actions = {
   },
   full(d) {
     [state.form.l, state.form.w] = d.v.split('x');
-    formAnswered('a_loc');
+    formAnswered(afterSize());
   },
   cut() {
     if (!state.form.fix) state.form.l = state.form.w = '';
@@ -528,7 +530,7 @@ const actions = {
         },
         a_len: () => (toNumber(f.l) ? go('a_wid') : showError('Pick a length first.')),
         a_wid: () =>
-          toNumber(f.w) ? (f.left ? go('a_done') : formAnswered('a_loc')) : showError('Pick a width first.'),
+          toNumber(f.w) ? (f.left ? go('a_done') : formAnswered(afterSize())) : showError('Pick a width first.'),
         a_locnew: () => {
           f.loc = matchName(state.locs, f.loc.trim());
           f.loc ? formAnswered('a_done') : showError('Give it a name first.');
@@ -643,6 +645,17 @@ const actions = {
     state.label = null;
     left && state.used ? go('used', 1) : actions.finish();
   },
+  // the next one from the same pile: only its size is asked. After a cut piece it starts right at the length
+  another() {
+    const p = pieceById(state.label.id),
+      list = state.form?.list,
+      m = materialByName(p.m),
+      cut = !m.full.length || !hasFullSheet(m, p.l, p.w);
+    state.label = null;
+    state.form = { ...blankForm(), m: p.m, t: p.t, loc: p.loc, more: 1, ...(list && { list: 1 }) };
+    state.hist = ['home', ...(list ? ['stock'] : []), 'a_mat', 'a_thick', ...(cut ? ['a_size'] : [])];
+    go(cut ? 'a_len' : 'a_size', 1);
+  },
   // "You already have 2 of these": count them together, or keep the new one apart
   twin(d) {
     state.form[d.v] = 1;
@@ -682,7 +695,11 @@ const actions = {
     state.take = null;
     state.used = state.form = null;
     rememberUndo(`Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.`);
-    const { cut, lost, waiting } = useSheets(p, sheetsToUse(p, n, pr), pr);
+    // found with a size: what was cut is known, and so is what should be left
+    const need = neededSize(),
+      cuts = state.cut && need[1] ? cutPlaces(cutLayout(p, need), state.cut) : [],
+      was = { ...p },
+      { cut, lost, waiting, taken } = useSheets(p, sheetsToUse(p, n, pr), pr);
     if (lost.length) state.undo.text += ` It was reserved for ${lost.join(' and ')}.`;
     if (cut) state.undo.text += ` ${partsText(cut)} marked as cut.`;
     state.used = {
@@ -690,6 +707,7 @@ const actions = {
       n,
       log: logUse(p, n, pr),
       waiting,
+      ...(cuts.length && { rest: restsBeside(was, taken, cuts, waiting) }),
       ...(top !== undefined && { list: 1, top }),
       ...(pr && state.flow === 'projects' && pr.id === state.pr && { pr: pr.id }), // it started on the project's page
     };

@@ -17,6 +17,7 @@ const awayForLong = () => {
 // a piece that was typed in but not saved, with everything needed to go on with it
 const unsavedPiece = () => {
   const f = state.form;
+  if (f?.more && !toNumber(f.w)) return null; // "Add another", and then nothing more to add
   return f && f.m && !(f.id && JSON.stringify(f) === JSON.stringify(pieceById(f.id)))
     ? { form: f, used: state.used, job: state.job, hist: state.hist, v: state.v, flow: state.flow }
     : null;

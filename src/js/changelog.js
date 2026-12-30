@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.60',
+    '30 Dec 2026, 14:56',
+    [
+      'Adding several pieces: after saving, “Add another” keeps material, thickness and location and asks only for the size. All of it can still be changed under “Check and save”.',
+      'Found a piece with a size and tapped “I used it”: what is left of the sheet is worked out and offered as “Keep 1250 × 995 mm”. The sizes can still be corrected before saving.',
+      'New: a magnifier at the top of My stock, My hardware and My paint. It searches for a number on the wood, a material, a size, a location or words from the note, and the list follows every letter.',
+      'A number that is still on the wood although the piece was marked as used shows up under “Used”.',
+      'When nothing fits and the material or thickness doesn’t matter, Find can put it on the shopping list too. It asks first which one to buy.',
+      'An empty list has a big button to add the first piece, paint or hardware.',
+    ],
+  ],
+  [
     '0.59',
     '30 Dec 2026, 14:57',
     [

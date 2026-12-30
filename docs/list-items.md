@@ -49,7 +49,8 @@ My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and 
 | My paint    | Type, Status                      | Name, Amount left, Size, Location, Recent     |
 | Find        | asked before the list             | Least waste, then as My stock                 |
 
+- **Search** is an icon in the bar at the top of the three lists, see `src/js/search.js`. It is for when browsing and filtering don't lead there, such as a number read off the wood, so it takes no room until it is tapped. It works within the filters that are on. Find has none: there he says what he needs.
 - **Status** means something else per list, as other things can happen: wood is free, reserved or used, a bucket is unopened, opened or running low.
 - **Projects, the shopping list and the checklist** have neither: they are short, and in the order things are done.
 
-Adding works the same in all three lists: the plus at the top right, one question per screen with "Step n of m" and Cancel in the bar, "Check and save" at the end, and editing opens that same summary. Wood asks in `screens.js` (`a_…`), hardware and paint in `supply-form.js` (`u_…`).
+Adding works the same in all three lists: the plus at the top right, one question per screen with "Step n of m" and Cancel in the bar, "Check and save" at the end, and editing opens that same summary. “Add another” is only there for wood: a pile of offcuts shares material, thickness and location, and its number to write down comes in between. Hardware and paint have nothing to carry over, and saving leads to the list, with the plus in view. Wood asks in `screens.js` (`a_…`), hardware and paint in `supply-form.js` (`u_…`).

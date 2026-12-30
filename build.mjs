@@ -20,7 +20,7 @@ export const SCRIPTS = [
   // pieces of screen
   'icons', 'textures', 'reference', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
-  'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'sample-pictures', 'supply-form', 'supply-list', 'extras', 'tasks', 'wheel', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'buy-more', 'card-menu', 'share-link', 'share', 'settings', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos',
+  'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'sample-pictures', 'supply-form', 'supply-list', 'search', 'extras', 'tasks', 'wheel', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'buy-more', 'card-menu', 'share-link', 'share', 'settings', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos',
   // last, as start.js sets everything going
   'start', 'update',
 ];

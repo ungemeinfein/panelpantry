@@ -406,7 +406,7 @@ Object.assign(actions, {
     const u = state.used,
       [l, w, turned] = u.rest[+d.v];
     actions.left();
-    Object.assign(state.form, { l: String(l), w: String(w), g: !u.g !== !turned ? 1 : 0 });
+    Object.assign(state.form, { l: String(l), w: String(w), q: u.n || 1, g: !u.g !== !turned ? 1 : 0 });
     state.hist = ['used'];
     go('a_done', 1);
   },

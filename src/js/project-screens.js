@@ -148,7 +148,35 @@ const missingInSearch = () => {
   return planCuts(pool, n, (f.q || 1) - (f.got || 0)).missing;
 };
 
+// Nothing in stock is big enough, but the search left open which material or thickness: before that goes on a shopping list, it is asked
+const nothingFits = () => {
+  const f = state.find,
+    n = neededSize();
+  return !!n[1] && !f.got && !state.stock.some((p) => suitsFilter(f)(p) && slack(p, n) >= MARGIN);
+};
+const toBuyThicknesses = (m) => {
+  const all = allThicknesses([m]),
+    asked = all.filter((t) => state.find.t.includes(t));
+  return asked.length ? asked : all;
+};
+
 Object.assign(screens, {
+  b_mat() {
+    const { m } = state.find;
+    return {
+      h: `${searchPills(4)}<h1>Which material to buy?</h1><div class="col2">${(m.length ? m : materialNames()).map((x) => actionButton('buymat', x, escNoBreak(x))).join('')}</div>`,
+    };
+  },
+  b_thick() {
+    const { m } = state.find.buy;
+    return {
+      h: `${searchPills(4)}<h1>Which thickness to buy?</h1><p class="soft">${esc(m)}</p><div class="col3">${toBuyThicknesses(
+        m,
+      )
+        .map((t) => actionButton('buythick', t, `${t} mm`))
+        .join('')}</div>`,
+    };
+  },
   projects() {
     const active = activeProjects(),
       done = archivedProjects();
