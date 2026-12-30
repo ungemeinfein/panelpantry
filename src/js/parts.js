@@ -373,6 +373,7 @@ const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 // The most is what the app allows, or for "How many did you use?" what is there.
 const mostOf = (path) => {
+  if (path === 'sup.o') return pieceCount(state.sup.q, MOST_SUPPLY, 0); // the open ones are among them
   if (leastOf(path) === 0) return MOST_SUPPLY;
   if (path === 'bought.q') return Math.max(1, MOST_SUPPLY - (supplyById(state.bought?.id)?.q || 0));
   if (path !== 'take.q') return MOST;
@@ -385,7 +386,7 @@ const countInput = (path, q, go) => {
   const most = mostOf(path),
     least = leastOf(path),
     n = pieceCount(q, most, least);
-  return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n <= least ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most ? ' hidden' : ''}>${path === 'take.q' ? (most < pieceById(state.id).q ? 'The others are reserved' : 'That’s all of them') : most === MOST ? MOST_TEXT : `${most} is the most`}</p>`;
+  return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n <= least ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most || !most ? ' hidden' : ''}>${path === 'sup.o' ? 'That’s all of them' : path === 'take.q' ? (most < pieceById(state.id).q ? 'The others are reserved' : 'That’s all of them') : most === MOST ? MOST_TEXT : `${most} is the most`}</p>`;
 };
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {
@@ -399,7 +400,8 @@ function sayLimits(input) {
     if (v > most) input.value = most;
     less.disabled = v <= leastOf(input.dataset.in);
     plus.disabled = v >= most;
-    if (p) p.hidden = v < most;
+    if (p) p.hidden = v < most || !most;
+    if (input.dataset.in === 'sup.q' && $('n-sup.o')) sayLimits($('n-sup.o'));
   } else if (p) {
     p.textContent = roundedText(v);
     p.hidden = !p.textContent;

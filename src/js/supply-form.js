@@ -118,6 +118,10 @@ const eanLinks = (s) =>
 const twoWays = (label, action, now, choices) =>
   `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
 
+// how many there are, and how many of them are open, as in “3 buckets, 1 open”; also for adding to one that is there, see supply-twin.js
+const countSupply = (x) =>
+  `<section class="field"><h2>Quantity</h2>${countInput('sup.q', x.q, 'typed')}</section>${x.k === 'piece' ? '' : `<section class="field"><h2>How many of them are open?</h2>${countInput('sup.o', x.o, 'typed')}</section>`}`;
+
 Object.assign(screens, {
   u_kind() {
     return {
@@ -182,11 +186,7 @@ Object.assign(screens, {
           : '';
     return {
       h: `${s.id ? `<h1 class="vh">Edit ${inPaint(s) ? 'paint' : 'hardware'}</h1>` : '<h1>Check and save</h1>'}<div class="check">${row('u_kind', 'Counted as', KINDS[s.k])}${row('u_name', 'Name', s.name.trim())}${row('u_size', 'Size', typedSize(s))}${row('u_type', 'Type', BASES[s.base])}${row('u_ral', 'Colour', ralText(readColour(s.ral)), ralDot(readColour(s.ral)))}${row('u_loc', 'Location', s.loc)}</div>
-<section class="field"><h2>${s.k === 'piece' ? 'Quantity' : `New ${s.k === 'box' ? 'boxes' : 'buckets'}`}</h2>${countInput('sup.q', s.q, 'typed')}</section>${
-        s.k === 'piece'
-          ? ''
-          : `<section class="field"><h2>Opened ${s.k === 'box' ? 'boxes' : 'buckets'}</h2>${countInput('sup.o', s.o, 'typed')}</section>`
-      }
+${countSupply(s)}
 <section class="field"><h2>Pictures</h2>${
         pics.length
           ? `<div class="col2 pics">${pics.map((k, i) => `<div><button data-a="look" data-v="${i}" aria-label="Show picture ${i + 1} full screen"><img src="${esc(state.pics[k])}" alt=""></button><button data-a="nosupplypicture" data-v="${i}" aria-label="Remove picture ${i + 1}">Remove</button></div>`).join('')}</div>` // prettier-ignore
@@ -229,7 +229,7 @@ Object.assign(actions, {
     const s = supplyById(+d.v),
       { id, k, name, q, o, ml, len, d: thick, base = '', ral = '', loc, no, pics, eans = [] } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, loc, no, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, loc, no, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');

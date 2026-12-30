@@ -3,6 +3,7 @@
 // once more on saving, for what was only said after that. He decides; what he called different isn't asked about again.
 //
 //   state.sup   twins = the similar ones, pick = the one that is ticked, apart = the ones he said are something else,
+//               q = how many in all while it is typed, the open ones (o) included; supplyTyped() tells them apart
 //               saving = 1 while it is asked on saving, when the numbers are typed already
 
 // the last question before it is known what it is
@@ -10,12 +11,14 @@ const knownAfter = (s) => (s.k === 'piece' ? 'u_name' : 'u_size');
 // what is being added or edited, as it will be saved
 const supplyTyped = (x) => {
   const paint = inPaint(x),
-    ral = readColour(x.ral);
+    ral = readColour(x.ral),
+    all = pieceCount(x.q, MOST_SUPPLY, 0),
+    open = x.k === 'piece' ? 0 : pieceCount(x.o, all, 0);
   return {
     k: x.k,
     name: x.name.trim(),
-    q: pieceCount(x.q, MOST_SUPPLY, 0),
-    o: x.k === 'piece' ? 0 : pieceCount(x.o, MOST_SUPPLY, 0),
+    q: all - open,
+    o: open,
     ml: paint ? millilitres(x) : 0,
     len: x.k === 'box' ? Math.round(toNumber(x.len)) : 0,
     d: x.k === 'box' ? oneDecimal(x.d) : 0,
@@ -89,14 +92,9 @@ Object.assign(screens, {
   u_more() {
     const x = state.sup,
       s = supplyById(x.pick),
-      scan = byBarcode(x),
-      many = { piece: 'pieces', box: 'boxes', bucket: 'buckets' }[s.k];
+      scan = byBarcode(x);
     return {
-      h: `<h1>${scan ? 'You have this one' : 'How many are you adding?'}</h1>${listHtml([scan ? twinCard(s) : listItem({ name: 1, title: nameHtml(s), what: amountText(s) })])}<section class="field"><h2>${s.k === 'piece' ? 'Quantity' : `New ${many}`}</h2>${countInput('sup.q', x.q, 'typed')}</section>${
-        s.k === 'piece'
-          ? ''
-          : `<section class="field"><h2>Opened ${many}</h2>${countInput('sup.o', x.o, 'typed')}</section>`
-      }${scan ? `<div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>` : ''}`,
+      h: `<h1>${scan ? 'You have this one' : 'How many are you adding?'}</h1>${listHtml([scan ? twinCard(s) : listItem({ name: 1, title: nameHtml(s), what: amountText(s) })])}${countSupply(x)}${scan ? `<div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>` : ''}`,
       b: `${scan ? actionButton('addtwin', 'more', 'Add and scan the next', 'link') : ''}<button class="main" id="next" data-a="addtwin">Add</button>`,
     };
   },

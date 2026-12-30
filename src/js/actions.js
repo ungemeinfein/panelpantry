@@ -41,7 +41,7 @@ const formAnswered = (v) => answerGiven(state.form, v),
   };
 const fieldAt = (k) => {
   const [o, p] = k.split('.');
-  if (o.startsWith('supply-')) return [supplyById(+o.slice(7)), p]; // a row in the list of supplies
+  if (o.startsWith('supply-')) return [allOf(supplyById(+o.slice(7))), p]; // how many of it there are
   return [state[o], p];
 };
 // one more or one fewer, of pieces or millimetres; false when it can't go any further
@@ -53,7 +53,7 @@ const countOne = (d) => {
       ? pieceCount(pieceCount(o[k], mostOf(d.k), leastOf(d.k)) + +d.v, mostOf(d.k), leastOf(d.k))
       : String(Math.max(0, Math.round((toNumber(o[k]) + +d.v) * 10) / 10) || '');
   if (d.k.startsWith('supply-') && String(o[k]) !== was) {
-    supplyChanged(o, +was + o.o);
+    supplyChanged(supplyById(+d.k.slice(7).split('.')[0]), +was);
     dropUndo();
   }
   return String(o[k]) !== was;

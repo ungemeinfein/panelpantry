@@ -35,7 +35,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 - **No drawing for cuts and parts.** Several cuts share one sheet; the sheet's page shows where they are.
 - **The amount** is a fact like the others, and only there for more than one: “2 pieces” beside the thickness on a card, a plain “2×” at the right of a line.
 - **The number is big at the right in "Write these on the offcuts".** It is what the screen is about.
-- **Hardware and paint** say how many there are in words ("2 buckets, 1 opened"), as it is what the list is about. Their facts stand side by side, as no drawing needs the room. Paint with a RAL code has a round sample of the colour beside its picture, or alone and bigger without one (`ral.js`); wood and hardware have none, as only paint is told apart by its colour.
+- **Hardware and paint** say how many there are in words ("2 buckets, 1 open"), as it is what the list is about. Their facts stand side by side, as no drawing needs the room. Paint with a RAL code has a round sample of the colour beside its picture, or alone and bigger without one (`ral.js`); wood and hardware have none, as only paint is told apart by its colour.
 - **Big cards** in Find (`resultCard`) and in a project (`sheetCard`) show where to cut, so the drawing is big. The text above it is `itemText()` too. A project's cards have buttons of their own instead of dots.
 - **Used pieces** are only there to read: no drawing, no dots, softer colours. They have their own part below the stock, and only when the filter "Status" asks for them.
 - **Everything reserved** is a screen of its own behind the filter "Status" > Reserved, as its items are cuts and not pieces of the stock.
@@ -53,7 +53,7 @@ My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and 
 | Find        | asked before the list             | Least waste, then as My stock                 |
 
 - **Search** is an icon in the bar at the top of the three lists, see `src/js/search.js`. It is for when browsing and filtering don't lead there, such as a number read off the wood, so it takes no room until it is tapped. It works within the filters that are on. Find has none: there he says what he needs.
-- **Status** means something else per list, as other things can happen: wood is free, reserved or used, a bucket is unopened, opened or to buy.
+- **Status** means something else per list, as other things can happen: wood is free, reserved or used, a bucket is unopened, open or to buy.
 - **Colour** is only there for paint, and offers only the groups he has, as there are thirteen. A colour in between is in several groups, so “Red” reaches from pink to purple. Varnish, wax and oil are “Transparent”.
 - **Projects, the shopping list and the checklist** have neither: they are short, and in the order things are done. The shopping list has one filter, by project, once there is more than one on it.
 

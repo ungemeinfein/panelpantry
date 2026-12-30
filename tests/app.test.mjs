@@ -2949,10 +2949,38 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
       return [q, o, low];
     };
     assert.deepEqual(await now(), [0, 1, 0]);
-    assert.match(await page.locator('.summary').innerText(), /1 bucket, opened/);
-    assert.equal(await page.locator('#less').isDisabled(), true);
+    assert.match(await page.locator('.summary').innerText(), /1 bucket, open/);
+    // the number at the bottom is the one on the card, open ones included
+    const tally = () => page.locator('#bar .tally').innerText();
+    assert.match(await tally(), /1\s+bucket, open/);
+    await page.tap('#plus');
+    await page.tap('#plus');
+    assert.deepEqual(await now(), [2, 1, 0]);
+    assert.match(await page.locator('.summary').innerText(), /3 buckets, 1 open/);
+    assert.match(await tally(), /3\s+buckets, 1 open/);
+    // editing counts the same way, and there are never more open ones than there are
+    await page.tap('[id^=b-editsupply-]');
+    assert.equal(await page.locator('[id="n-sup.q"]').inputValue(), '3');
+    assert.equal(await page.locator('[id="n-sup.o"]').inputValue(), '1');
+    await page.fill('[id="n-sup.o"]', '9');
+    await page.locator('[id="n-sup.o"]').blur();
+    await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('#next');
+    assert.deepEqual(await now(), [0, 3, 0]);
+    assert.match(await tally(), /3\s+buckets, all open/);
+    await page.tap('[id^=b-editsupply-]');
+    await page.fill('[id="n-sup.o"]', '1');
+    await page.locator('[id="n-sup.o"]').blur();
+    await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('#next');
+    assert.deepEqual(await now(), [2, 1, 0]);
+    // −1 leaves the open one alone as long as there is another
+    await page.tap('#less');
+    await page.tap('#less');
+    assert.deepEqual(await now(), [0, 1, 0]);
+    assert.equal(await page.locator('#less').isDisabled(), false);
     await page.tap('#back');
-    assert.match(await page.locator('.supply').innerText(), /1 bucket, opened/);
+    assert.match(await page.locator('.supply').innerText(), /1 bucket, open/);
     await page.tap(await nth(page, '#more-2'));
     await page.tap('#u-emptied');
     assert.deepEqual(await now(), [0, 0, 0], 'none left, but only he puts it on the list');
@@ -2986,7 +3014,7 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     assert.match(await page.locator('.supply .tobuy').innerText(), /1 to buy/);
     await page.tap('#back');
     await page.tap('#b-shop-0, #cart, [data-a=shop]');
-    assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+In stock: 1 bucket, opened/);
+    assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+In stock: 1 bucket, open/);
     const line = await nth(page, '#low-2'),
       row = `li:has(> ${line}) > [data-a=linemenu]`;
     await buyLine(page, row);
@@ -3361,7 +3389,7 @@ test('adding something very similar offers to count it to the one that is there'
     await type('q', '0');
     await page.tap('#next');
     assert.match(await page.locator('.err').innerText(), /at least one/);
-    await type('q', '2');
+    await type('q', '3');
     await type('o', '1');
     await page.tap('#next');
     assert.deepEqual(

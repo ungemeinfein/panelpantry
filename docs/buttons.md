@@ -17,10 +17,10 @@ Never put an action into a row of a card that looks like the facts beside it. Th
 
 The bar at the bottom never scrolls away. It holds only what the screen is for:
 
-| Screen                        | At the bottom                                                                                                       |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| The page of anything in stock | What is in stock. Wood: free, reserved, used. Hardware and paint: how many, open a new one, the opened one is empty |
-| A question, or a form         | Next or Save, and the way past it                                                                                   |
-| A project                     | Its next step: check my stock, done                                                                                 |
+| Screen                        | At the bottom                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| The page of anything in stock | What is in stock. Wood: free, reserved, used. Hardware and paint: how many in all, open a new one, the open one is empty |
+| A question, or a form         | Next or Save, and the way past it                                                                                        |
+| A project                     | Its next step: check my stock, done                                                                                      |
 
 Everything else is in the page and scrolls with it. So putting something on the shopping list is not at the bottom, as it changes nothing in the stock: hardware and paint have it as a button on their card. Wood has "Buy more" behind the three dots only, as an offcut is hardly ever bought again.

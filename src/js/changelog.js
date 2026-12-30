@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.76',
+    '30 Dec 2026, 19:11',
+    [
+      'Boxes and buckets are counted the same way everywhere: the number is all there are, open ones included, such as “3 buckets, 1 open”. At the bottom of an item’s page it used to be only the unopened ones.',
+      '−1 and +1 change that same number. −1 takes an unopened one as long as there is any. When the open one is used up, tap “The open one is empty”.',
+      'Adding, editing and scanning ask for the quantity in all, and then “How many of them are open?”.',
+    ],
+  ],
+  [
     '0.75',
     '30 Dec 2026, 19:06',
     [

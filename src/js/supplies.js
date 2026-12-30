@@ -1,7 +1,8 @@
 // Supplies: hardware, screws and paint. Unlike wood they are only counted, never measured.
 //
 //   state.supplies  id, k = how it is counted: piece (hinges), box (screws) or bucket (paint, varnish and everything else liquid),
-//                   name, q = how many are there, of boxes and buckets the unopened ones, o = how many are opened,
+//                   name, q = how many are there, of boxes and buckets the unopened ones, o = how many are open. On the
+//                   screen it is always both together, “3 buckets, 1 open”, see supplyTotal() and allOf(),
 //                   ml = size of a bucket in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
@@ -14,7 +15,7 @@
 //                   want = how many to buy, from "Buy more", see buy-more.js; counts only while low is set
 //   state.bought    while the shopping list asks how many were bought: id, q
 //
-// Whether a box is nearly empty is not kept: new or opened is all that anyone keeps up to date.
+// Whether a box is nearly empty is not kept: new or open is all that anyone keeps up to date.
 
 const SCAN_SCREENS = ['u_scan', 'u_code', 'u_which', 'u_new', 'u_mine']; // around a barcode, see scan.js
 const SUPPLY_SCREENS = [
@@ -58,11 +59,24 @@ function sizeOutOfName(name) {
   if (!len || toNumber(d) > MOST_D || toNumber(len) > MOST_LEN || toNumber(len) <= toNumber(d)) return null;
   return { name: rest.trim() || 'Screws', d: oneDecimal(d), len: toNumber(len) };
 }
-// what is there, in words: “5 buckets, 1 opened”. The opened ones are among them
+// The number between −1 and +1 is all there are, the same as in words. One more is a new one. One fewer is an unopened one as long as there
+// is any, so the open one stays what it is: that it is empty has a button of its own
+const allOf = (s) => ({
+  get all() {
+    return supplyTotal(s);
+  },
+  set all(n) {
+    s.o = Math.min(s.o, n);
+    s.q = n - s.o;
+  },
+});
+// what is there, in words: “5 buckets, 1 open”. The open ones are among them
 const amountText = (s) => {
   const n = supplyTotal(s);
   if (!n) return 'None left';
-  return plural(n, s.k) + (!s.o ? '' : s.o < n ? `, ${s.o} opened` : n > 1 ? ', all opened' : ', opened');
+  return (
+    plural(n, s.k) + (!s.o ? '' : s.o < n ? `, ${s.o} open` : n > 2 ? ', all open' : n > 1 ? ', both open' : ', open')
+  );
 };
 const lowSupplies = () => state.supplies.filter((s) => s.low).sort(bySupplyName);
 const bySupplyName = (a, b) => a.name.localeCompare(b.name) || a.ml - b.ml || a.len - b.len || a.d - b.d || a.id - b.id;
@@ -197,13 +211,14 @@ const supplyRow = (s, more) =>
     open: ['opensupply', s.id],
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
-// how many are there, boxes and buckets only the new ones, between −1 and +1
 const supplyCounter = (s) => {
-  const path = `supply-${s.id}.q`;
-  return `<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><span>In stock</span><output id="n-${path}" data-in="${path}">${s.q}</output><span>${s.k === 'piece' ? (s.q === 1 ? 'piece' : 'pieces') : 'new' + (s.o ? `, ${s.o} opened` : '')}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>`;
+  const path = `supply-${s.id}.all`,
+    n = supplyTotal(s),
+    unit = n ? amountText(s).replace(/^\d+ /, '') : plural(0, s.k).replace(/^\d+ /, '');
+  return `<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n ? '' : ' disabled'}>−1</button><div class="tally"><span>In stock</span><output id="n-${path}" data-in="${path}">${n}</output><span>${unit}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>`;
 };
 const openText = (s) => `Open a new ${s.k}`;
-const emptyText = (s) => `${s.o > 1 ? 'An' : 'The'} opened ${s.k} is empty`;
+const emptyText = (s) => `${s.o > 1 ? 'An' : 'The'} open ${s.k} is empty`;
 const picturesIn = (s) => s.pics.map((k) => state.pics[k]).filter(Boolean);
 const optionHtml = (s, go, i, t, small) =>
   `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
@@ -257,7 +272,7 @@ Object.assign(screens, {
       )}
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}
 <div class="links still">${editLink('editsupply', s.id)}</div>`,
-      b: `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? 'Open a new one' : openText(s)) : ''}${s.o ? button('emptied', both ? 'Opened one is empty' : emptyText(s)) : ''}</div>` : ''}`,
+      b: `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? 'Open another' : openText(s)) : ''}${s.o ? button('emptied', both ? `${s.o > 1 ? 'An' : 'The'} open one is empty` : emptyText(s)) : ''}</div>` : ''}`,
     };
   },
 });
