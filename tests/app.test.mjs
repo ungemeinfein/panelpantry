@@ -2064,6 +2064,7 @@ test('the page of a piece: no main button from My stock, and the menu at the top
     await page.tap('#back');
     assert.equal((await stored(page)).v, 'piece');
     // the note is only read here, and changed with everything else
+    assert.match(await page.locator('.details').innerText(), /Note\s+Nothing entered/);
     assert.equal(await page.locator('#view textarea').count(), 0);
     await page.tap('#b-edit-');
     await page.locator('#view textarea').fill('One corner chipped');

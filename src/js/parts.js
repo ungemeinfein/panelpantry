@@ -120,7 +120,8 @@ const stateSwitch = (p) => {
       `<button id="${id}" data-a="${a}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
   return `<div class="seg state" role="group" aria-label="Status">${part('free', 'free', 'Free', !any)}${part(more ? 'reserve' : 'held', more ? 'reserve' : 'toreserved', 'Reserved', any, small)}${part('use', 'use', 'Used', false)}</div>`;
 };
-// Everything about a piece that he rarely needs, in one card on its page: a row for each thing that is known. The number, how many
+// Everything about a piece that he rarely needs, in one card on its page: always the same rows, with a dash where nothing is entered
+// (grain only for wood that has one, edited only once it was). The number, how many
 // and where it is are not repeated here, they are at the top. Only to read: "Edit" changes all of it, the note too.
 const detailsHtml = (p) => {
   const upper = (t) => t[0].toUpperCase() + t.slice(1),
@@ -128,12 +129,12 @@ const detailsHtml = (p) => {
     edited = p.ed ? timeAgo(p.ed) : '',
     rows = [
       ['Note', esc((p.note || '').trim())],
-      ['Grain', showsGrain(p.m) && upper(grainHtml(p))],
+      showsGrain(p.m) && ['Grain', upper(grainHtml(p))],
       ['Origin', p.re && 'Reclaimed'],
       ['Added', added && upper(added)],
-      ['Edited', edited && edited !== added && upper(edited)],
-    ].filter(([, t]) => t);
-  return `<section class="field"><div class="grouphead"><h2>Details</h2>${actionButton('edit', '', icon('edit') + 'Edit', 'link withicon')}</div>${rows.length ? `<dl class="details">${rows.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>` : ''}</section>`;
+      edited && edited !== added && ['Edited', upper(edited)],
+    ].filter(Boolean);
+  return `<section class="field"><div class="grouphead"><h2>Details</h2>${actionButton('edit', '', icon('edit') + 'Edit', 'link withicon')}</div><dl class="details">${rows.map(([k, t]) => `<div><dt>${k}</dt>${t ? `<dd>${t}</dd>` : '<dd class="none"><span class="vh">Nothing entered</span><span aria-hidden="true">–</span></dd>'}</div>`).join('')}</dl></section>`;
 };
 const similarHtml = (p) => {
   const a = similarPieces(p);

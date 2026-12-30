@@ -12,7 +12,10 @@ const WHEEL_GAP = 3, // on top of what the smaller size leaves
 const wheelHtml = () =>
   `<div id="wheel" role="group" aria-label="What to look at">${[0, 1]
     .flatMap((copy) =>
-      TAB_KEYS.map((k) => `<button id="kind-${k}-${copy}" data-a="pickkind" data-v="${k}">${icon(TABS[k].pic)}${TABS[k].name}</button>`),
+      TAB_KEYS.map(
+        (k) =>
+          `<button id="kind-${k}-${copy}" data-a="pickkind" data-v="${k}">${icon(TABS[k].pic)}${TABS[k].name}</button>`,
+      ),
     )
     .join('')}</div>`;
 // Where the row stands: a whole number is a pill in the middle, and it counts on endlessly in both directions.
@@ -129,7 +132,8 @@ for (const end of ['pointerup', 'pointercancel'])
       moved = wheelAt - start,
       flick = e.timeStamp - d.at < 60 && Math.abs(d.speed) > 0.3 && Math.sign(d.speed) === -Math.sign(moved);
     let to = Math.round(wheelAt);
-    if (to === start && end === 'pointerup' && (flick || Math.abs(moved) > (d.page ? 0.2 : 0.25))) to += Math.sign(moved); // a short swipe is enough
+    if (to === start && end === 'pointerup' && (flick || Math.abs(moved) > (d.page ? 0.2 : 0.25)))
+      to += Math.sign(moved); // a short swipe is enough
     turnWheel(to);
   });
 // the end of a swipe is not a tap on what is under the finger

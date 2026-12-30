@@ -3360,6 +3360,9 @@ input[type='date'] {
 .details dt {
   color: var(--soft);
 }
+.details .none {
+  color: var(--soft);
+}
 .details dd {
   margin: 0;
   white-space: pre-wrap;

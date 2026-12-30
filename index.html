@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Yj/e9rsUvPsEcea8y3tSMY8wYWnjBJmp1+2dWQ8PR7c='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEbvQnmRo1mKoZwSIGNnaKwcbyVak+r0B3z4zJQM1xQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3375,6 +3375,9 @@ input[type='date'] {
   border-top: 1px solid var(--hair);
 }
 .details dt {
+  color: var(--soft);
+}
+.details .none {
   color: var(--soft);
 }
 .details dd {
@@ -7264,6 +7267,13 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.39.1',
+    '30 Dec 2026, 12:11',
+    [
+      'The “Details” card on the page of a piece is always there, with a dash where nothing is entered. Before, a piece without details had only the title and “Edit”.',
+    ],
+  ],
+  [
     '0.39',
     '30 Dec 2026, 12:11',
     [
@@ -7951,7 +7961,8 @@ const stateSwitch = (p) => {
       `<button id="${id}" data-a="${a}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
   return `<div class="seg state" role="group" aria-label="Status">${part('free', 'free', 'Free', !any)}${part(more ? 'reserve' : 'held', more ? 'reserve' : 'toreserved', 'Reserved', any, small)}${part('use', 'use', 'Used', false)}</div>`;
 };
-// Everything about a piece that he rarely needs, in one card on its page: a row for each thing that is known. The number, how many
+// Everything about a piece that he rarely needs, in one card on its page: always the same rows, with a dash where nothing is entered
+// (grain only for wood that has one, edited only once it was). The number, how many
 // and where it is are not repeated here, they are at the top. Only to read: "Edit" changes all of it, the note too.
 const detailsHtml = (p) => {
   const upper = (t) => t[0].toUpperCase() + t.slice(1),
@@ -7959,12 +7970,12 @@ const detailsHtml = (p) => {
     edited = p.ed ? timeAgo(p.ed) : '',
     rows = [
       ['Note', esc((p.note || '').trim())],
-      ['Grain', showsGrain(p.m) && upper(grainHtml(p))],
+      showsGrain(p.m) && ['Grain', upper(grainHtml(p))],
       ['Origin', p.re && 'Reclaimed'],
       ['Added', added && upper(added)],
-      ['Edited', edited && edited !== added && upper(edited)],
-    ].filter(([, t]) => t);
-  return `<section class="field"><div class="grouphead"><h2>Details</h2>${actionButton('edit', '', icon('edit') + 'Edit', 'link withicon')}</div>${rows.length ? `<dl class="details">${rows.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>` : ''}</section>`;
+      edited && edited !== added && ['Edited', upper(edited)],
+    ].filter(Boolean);
+  return `<section class="field"><div class="grouphead"><h2>Details</h2>${actionButton('edit', '', icon('edit') + 'Edit', 'link withicon')}</div><dl class="details">${rows.map(([k, t]) => `<div><dt>${k}</dt>${t ? `<dd>${t}</dd>` : '<dd class="none"><span class="vh">Nothing entered</span><span aria-hidden="true">–</span></dd>'}</div>`).join('')}</dl></section>`;
 };
 const similarHtml = (p) => {
   const a = similarPieces(p);
@@ -12378,7 +12389,10 @@ const WHEEL_GAP = 3, // on top of what the smaller size leaves
 const wheelHtml = () =>
   `<div id="wheel" role="group" aria-label="What to look at">${[0, 1]
     .flatMap((copy) =>
-      TAB_KEYS.map((k) => `<button id="kind-${k}-${copy}" data-a="pickkind" data-v="${k}">${icon(TABS[k].pic)}${TABS[k].name}</button>`),
+      TAB_KEYS.map(
+        (k) =>
+          `<button id="kind-${k}-${copy}" data-a="pickkind" data-v="${k}">${icon(TABS[k].pic)}${TABS[k].name}</button>`,
+      ),
     )
     .join('')}</div>`;
 // Where the row stands: a whole number is a pill in the middle, and it counts on endlessly in both directions.
@@ -12495,7 +12509,8 @@ for (const end of ['pointerup', 'pointercancel'])
       moved = wheelAt - start,
       flick = e.timeStamp - d.at < 60 && Math.abs(d.speed) > 0.3 && Math.sign(d.speed) === -Math.sign(moved);
     let to = Math.round(wheelAt);
-    if (to === start && end === 'pointerup' && (flick || Math.abs(moved) > (d.page ? 0.2 : 0.25))) to += Math.sign(moved); // a short swipe is enough
+    if (to === start && end === 'pointerup' && (flick || Math.abs(moved) > (d.page ? 0.2 : 0.25)))
+      to += Math.sign(moved); // a short swipe is enough
     turnWheel(to);
   });
 // the end of a swipe is not a tap on what is under the finger
@@ -14589,7 +14604,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-84ed107b') {
+    if (all.length && all.at(-1) !== 'sheet-stock-ea3f453a') {
       due = true;
       swap();
     }

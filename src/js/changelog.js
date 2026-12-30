@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.39.1',
+    '30 Dec 2026, 12:11',
+    [
+      'The “Details” card on the page of a piece is always there, with a dash where nothing is entered. Before, a piece without details had only the title and “Edit”.',
+    ],
+  ],
+  [
     '0.39',
     '30 Dec 2026, 12:11',
     [
