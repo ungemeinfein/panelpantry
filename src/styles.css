@@ -168,8 +168,16 @@
   font-size: 17px;
   font-weight: 500;
 }
+/* nothing on the right: more room for a long name, still in the middle */
+#head:not(:has(#home, #addhere, #opts)) {
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+}
+#head:not(:has(#home, #addhere, #opts)) #back {
+  width: 72px;
+}
 #where {
   grid-column: 2;
+  text-wrap: balance;
 }
 #where small {
   display: block;

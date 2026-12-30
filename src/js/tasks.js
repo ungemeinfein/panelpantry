@@ -1,7 +1,8 @@
-// The maintenance checklist, from the main menu: what gets forgotten in the workshop. Ticked off on a maintenance day, then
-// unticked in one go for the next one. No dates to keep to and no reminders.
+// The maintenance checklist, from the main menu: what gets forgotten in the workshop. A tick counts for the day it was
+// made, so every day starts with a fresh list, and when it was last done stays. Nothing is ever due and nothing reminds.
 //
-//   state.tasks  id, text, done 1 = ticked, last = when it was ticked last, in ms, was = the time before that, for a tick by mistake
+//   state.tasks  id, text, done 1 = ticked on the day of last, last = when it was ticked last, in ms, was = the last time before that day,
+//                for a tick by mistake
 //   state.task   the one being typed in
 //
 // Ids are the same on every device for the ready-made ones and random for his own, so that lists can be brought together later.
@@ -16,14 +17,11 @@ const STARTER_TASKS = {
   safety: 'Check first aid kit and fire extinguisher',
 };
 const starterTasks = () => Object.entries(STARTER_TASKS).map(([id, text]) => ({ id, text, done: 0, last: 0, was: 0 }));
-const doneTasks = () => state.tasks.filter((x) => x.done).length;
+const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
+const isTicked = (x) => !!x.done && isToday(x.last);
+const doneTasks = () => state.tasks.filter(isTicked).length;
 const tasksText = () => `${doneTasks()} of ${state.tasks.length} done`;
-const lastDoneText = (ms) => {
-  const day = (d) => new Date(d).toDateString(),
-    now = new Date();
-  if (day(ms) === day(now)) return 'Done today';
-  return `Last done ${new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
-};
+const lastDoneText = (ms) => (!ms ? 'Not done yet' : isToday(ms) ? 'Done today' : `Last done ${timeAgo(ms)}`);
 // from a backup file; older ones have no checklist, then the one on the phone stays
 const readTasks = (list) => {
   if (!Array.isArray(list)) return {};
@@ -49,10 +47,10 @@ const taskRow = (x) =>
   listItem({
     name: 1,
     title: esc(x.text),
-    facts: [x.last && lastDoneText(x.last)],
+    facts: [lastDoneText(x.last)],
     ...(removingTasks
       ? { side: actionButton('droptask', x.id, 'Remove', 'quiet') }
-      : { id: `task-${x.id}`, tick: { a: 'ticktask', v: x.id, on: x.done } }),
+      : { id: `task-${x.id}`, tick: { a: 'ticktask', v: x.id, on: isTicked(x) } }),
   });
 
 Object.assign(screens, {
@@ -64,8 +62,6 @@ Object.assign(screens, {
           ? `<section class="field others"><div class="grouphead"><h2>${tasksText()}</h2>${actionButton('edittasks', '', removingTasks ? 'Done' : 'Remove items', 'link')}</div><ul class="rows">${state.tasks.map(taskRow).join('')}</ul></section>`
           : ''
       }`,
-      b:
-        doneTasks() && !removingTasks ? '<button class="quiet" id="next" data-a="unticktasks">Untick all</button>' : '',
     };
   },
 });
@@ -73,15 +69,9 @@ Object.assign(actions, {
   ticktask(d) {
     const x = state.tasks.find((x) => x.id === d.v);
     dropUndo();
-    if (x.done) Object.assign(x, { done: 0, last: x.was });
-    else Object.assign(x, { done: 1, was: x.last, last: Date.now() });
+    if (isTicked(x)) Object.assign(x, { done: 0, last: x.was });
+    else Object.assign(x, { done: 1, was: isToday(x.last) ? x.was : x.last, last: Date.now() });
     render();
-  },
-  unticktasks() {
-    rememberUndo('All unticked.');
-    for (const x of state.tasks) x.done = 0;
-    render();
-    $('view').scrollTop = 0;
   },
   addtask() {
     const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

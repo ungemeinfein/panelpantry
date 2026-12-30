@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F3CMDuN7qUi/D0tqJ54qcJCpE/3VnB0yLyilw8WQAOg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mKjQ1OfIAmOdjo8yoHfOaqu/VPeQjYiBE0WwXYeC0XE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -185,8 +185,16 @@
   font-size: 17px;
   font-weight: 500;
 }
+/* nothing on the right: more room for a long name, still in the middle */
+#head:not(:has(#home, #addhere, #opts)) {
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+}
+#head:not(:has(#home, #addhere, #opts)) #back {
+  width: 72px;
+}
 #where {
   grid-column: 2;
+  text-wrap: balance;
 }
 #where small {
   display: block;
@@ -7574,6 +7582,16 @@ function paintCorner(cv, away = 0) {
 const RELEASES = [
   [
     '0.48',
+    '30 Dec 2026, 12:50',
+    [
+      'Maintenance checklist: every day starts with a fresh list. What was ticked yesterday is unticked today. “Untick all” is gone.',
+      'Each item always says when it was last done: today, yesterday, then in days, weeks, months and years. Without a tick so far it says “Not done yet”.',
+      'Unticking something ticked by mistake brings back the time before that.',
+      'Long names in the bar at the top, such as “Materials and locations”, have more room and stay on one line.',
+    ],
+  ],
+  [
+    '0.48',
     '30 Dec 2026, 12:47',
     [
       'Adding hardware and paint goes step by step, like adding a piece of wood: one question at a time, the step in the bar at the top, Cancel at the right, and “Check and save” at the end.',
@@ -8430,7 +8448,7 @@ const emptyCard = () => {
     });
   return `<ul class="rows skeleton" aria-hidden="true">${item}</ul>`;
 };
-// "Added 3 months ago, edited last week", only where the date is known
+// "Added 3 months ago, edited last week", "Last done yesterday", only where the date is known. Counts calendar days, never hours.
 const timeAgo = (t) => {
   const a = new Date(t),
     b = new Date(),
@@ -13279,10 +13297,11 @@ Object.assign(actions, {
 });
 
 /* ==== tasks.js ==== */
-// The maintenance checklist, from the main menu: what gets forgotten in the workshop. Ticked off on a maintenance day, then
-// unticked in one go for the next one. No dates to keep to and no reminders.
+// The maintenance checklist, from the main menu: what gets forgotten in the workshop. A tick counts for the day it was
+// made, so every day starts with a fresh list, and when it was last done stays. Nothing is ever due and nothing reminds.
 //
-//   state.tasks  id, text, done 1 = ticked, last = when it was ticked last, in ms, was = the time before that, for a tick by mistake
+//   state.tasks  id, text, done 1 = ticked on the day of last, last = when it was ticked last, in ms, was = the last time before that day,
+//                for a tick by mistake
 //   state.task   the one being typed in
 //
 // Ids are the same on every device for the ready-made ones and random for his own, so that lists can be brought together later.
@@ -13297,14 +13316,11 @@ const STARTER_TASKS = {
   safety: 'Check first aid kit and fire extinguisher',
 };
 const starterTasks = () => Object.entries(STARTER_TASKS).map(([id, text]) => ({ id, text, done: 0, last: 0, was: 0 }));
-const doneTasks = () => state.tasks.filter((x) => x.done).length;
+const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
+const isTicked = (x) => !!x.done && isToday(x.last);
+const doneTasks = () => state.tasks.filter(isTicked).length;
 const tasksText = () => `${doneTasks()} of ${state.tasks.length} done`;
-const lastDoneText = (ms) => {
-  const day = (d) => new Date(d).toDateString(),
-    now = new Date();
-  if (day(ms) === day(now)) return 'Done today';
-  return `Last done ${new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
-};
+const lastDoneText = (ms) => (!ms ? 'Not done yet' : isToday(ms) ? 'Done today' : `Last done ${timeAgo(ms)}`);
 // from a backup file; older ones have no checklist, then the one on the phone stays
 const readTasks = (list) => {
   if (!Array.isArray(list)) return {};
@@ -13330,10 +13346,10 @@ const taskRow = (x) =>
   listItem({
     name: 1,
     title: esc(x.text),
-    facts: [x.last && lastDoneText(x.last)],
+    facts: [lastDoneText(x.last)],
     ...(removingTasks
       ? { side: actionButton('droptask', x.id, 'Remove', 'quiet') }
-      : { id: `task-${x.id}`, tick: { a: 'ticktask', v: x.id, on: x.done } }),
+      : { id: `task-${x.id}`, tick: { a: 'ticktask', v: x.id, on: isTicked(x) } }),
   });
 
 Object.assign(screens, {
@@ -13345,8 +13361,6 @@ Object.assign(screens, {
           ? `<section class="field others"><div class="grouphead"><h2>${tasksText()}</h2>${actionButton('edittasks', '', removingTasks ? 'Done' : 'Remove items', 'link')}</div><ul class="rows">${state.tasks.map(taskRow).join('')}</ul></section>`
           : ''
       }`,
-      b:
-        doneTasks() && !removingTasks ? '<button class="quiet" id="next" data-a="unticktasks">Untick all</button>' : '',
     };
   },
 });
@@ -13354,15 +13368,9 @@ Object.assign(actions, {
   ticktask(d) {
     const x = state.tasks.find((x) => x.id === d.v);
     dropUndo();
-    if (x.done) Object.assign(x, { done: 0, last: x.was });
-    else Object.assign(x, { done: 1, was: x.last, last: Date.now() });
+    if (isTicked(x)) Object.assign(x, { done: 0, last: x.was });
+    else Object.assign(x, { done: 1, was: isToday(x.last) ? x.was : x.last, last: Date.now() });
     render();
-  },
-  unticktasks() {
-    rememberUndo('All unticked.');
-    for (const x of state.tasks) x.done = 0;
-    render();
-    $('view').scrollTop = 0;
   },
   addtask() {
     const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -15762,7 +15770,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-b9bed7cf') {
+    if (all.length && all.at(-1) !== 'sheet-stock-a272ce75') {
       due = true;
       swap();
     }

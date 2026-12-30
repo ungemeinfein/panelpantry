@@ -6,6 +6,16 @@
 const RELEASES = [
   [
     '0.48',
+    '30 Dec 2026, 12:50',
+    [
+      'Maintenance checklist: every day starts with a fresh list. What was ticked yesterday is unticked today. “Untick all” is gone.',
+      'Each item always says when it was last done: today, yesterday, then in days, weeks, months and years. Without a tick so far it says “Not done yet”.',
+      'Unticking something ticked by mistake brings back the time before that.',
+      'Long names in the bar at the top, such as “Materials and locations”, have more room and stay on one line.',
+    ],
+  ],
+  [
+    '0.48',
     '30 Dec 2026, 12:47',
     [
       'Adding hardware and paint goes step by step, like adding a piece of wood: one question at a time, the step in the bar at the top, Cancel at the right, and “Check and save” at the end.',

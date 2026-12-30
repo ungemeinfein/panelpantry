@@ -96,7 +96,7 @@ const emptyCard = () => {
     });
   return `<ul class="rows skeleton" aria-hidden="true">${item}</ul>`;
 };
-// "Added 3 months ago, edited last week", only where the date is known
+// "Added 3 months ago, edited last week", "Last done yesterday", only where the date is known. Counts calendar days, never hours.
 const timeAgo = (t) => {
   const a = new Date(t),
     b = new Date(),

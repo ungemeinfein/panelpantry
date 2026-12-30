@@ -2775,8 +2775,12 @@ test('the thickness in drawings is one setting for all of them, and stays after 
     assert.notEqual(after[1], before[1]);
   }));
 
-test('the maintenance checklist: tick, add, remove, untick all, and it is in the backup', () =>
+test('the maintenance checklist: tick, add, remove, fresh every day, and it is in the backup', () =>
   phone(async (page) => {
+    const day = 864e5,
+      now = Date.now();
+    await page.clock.install({ time: now });
+    await page.reload();
     await page.tap('#opts');
     await page.tap('#o-tasks');
     assert.equal(await title(page), 'Maintenance checklist');
@@ -2784,12 +2788,11 @@ test('the maintenance checklist: tick, add, remove, untick all, and it is in the
       ticked = () => page.locator('[role=checkbox][aria-checked=true]').count(),
       first = await names();
     assert.ok(first.includes('Bleed the compressor'));
-    assert.equal(await page.locator('#next').count(), 0, 'nothing to untick yet');
     // a tick by mistake leaves no date behind
     await page.tap('#task-compressor');
     assert.match(await page.locator('#task-compressor').innerText(), /Done today/);
     await page.tap('#task-compressor');
-    assert.doesNotMatch(await page.locator('#task-compressor').innerText(), /one today/);
+    assert.match(await page.locator('#task-compressor').innerText(), /Not done yet/);
     const field = page.locator('[id="n-task.text"]');
     await field.fill('Oil <b> the bandsaw');
     await page.tap('#addtask');
@@ -2803,12 +2806,23 @@ test('the maintenance checklist: tick, add, remove, untick all, and it is in the
     await page.tap('#task-compressor');
     await page.tap('#task-blades');
     assert.equal(await ticked(), 2);
-    await page.tap('#next');
+    assert.equal(await page.locator('#bar button').count(), 0, 'no button that could cover the last one');
+    // the next day: nothing ticked, the date stays, also when the app was left open (it then starts at home)
+    const text = () => page.locator('#task-compressor').innerText();
+    await page.clock.setSystemTime(now + day);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForSelector('#b-start-stock');
+    await page.tap('#opts');
+    await page.tap('#o-tasks');
     assert.equal(await ticked(), 0);
-    await page.tap('#undoit');
-    assert.equal(await ticked(), 2);
-    await page.tap('#next');
-    assert.match(await page.locator('#task-compressor').innerText(), /Done today/, 'the date stays');
+    assert.match(await text(), /Last done yesterday/);
+    // ticked and unticked again: the date from before is back
+    await page.tap('#task-compressor');
+    assert.match(await text(), /Done today/);
+    assert.equal(await ticked(), 1);
+    await page.tap('#task-compressor');
+    assert.match(await text(), /Last done yesterday/);
+    assert.equal(await ticked(), 0);
     await page.tap('#b-edittasks-');
     await page.tap('#b-droptask-blades');
     assert.equal((await names()).length, first.length);
@@ -2886,22 +2900,42 @@ test('the bar at the top names the open part of the app, and the page does not r
   }));
 
 test('a ticked item at the bottom stays in view when the button appears', () =>
-  phone(async (page) => {
-    await page.tap('#opts');
-    await page.tap('#o-tasks');
-    // the last one that is fully in view
-    const id = await page.evaluate(() => {
-      const end = document.querySelector('#view').getBoundingClientRect().bottom;
-      return [...document.querySelectorAll('.rows [role=checkbox]')]
-        .filter((x) => x.closest('li').getBoundingClientRect().bottom <= end)
-        .at(-1).id;
-    });
-    await page.locator('#' + id).tap();
-    await page.waitForSelector('#next');
-    await page.waitForFunction(
-      (id) =>
-        document.getElementById(id).closest('li').getBoundingClientRect().bottom <=
-        document.querySelector('#bar').getBoundingClientRect().top,
-      id,
-    );
-  }));
+  phone(
+    async (page) => {
+      await openFiles(page);
+      await give(
+        page,
+        backup({
+          mats: [{ n: 'MDF', t: [19], full: [] }],
+          stock: [{ m: 'MDF', t: 19, l: 2000, w: 1000, q: 1, loc: 'Workshop', photos: [] }],
+        }),
+      );
+      await page.tap('#b-doload-');
+      await page.waitForSelector('#b-start-stock');
+      await newProject(page, 'Shelf', [['600', '300', '6']]);
+      await page.tap('#next');
+      await page.tap('#next');
+      await page.tap('#back');
+      await page.tap('#back');
+      await page.tap('#b-start-stock');
+      await onlyStatus(page, 'reserved');
+      await page.tap('#tickoff');
+      assert.equal(await page.locator('#bar button').count(), 0);
+      // the last one that is fully in view
+      const id = await page.evaluate(() => {
+        const end = document.querySelector('#view').getBoundingClientRect().bottom;
+        return [...document.querySelectorAll('.tick')]
+          .filter((x) => x.closest('li').getBoundingClientRect().bottom <= end)
+          .at(-1).id;
+      });
+      await page.locator('#' + id).tap();
+      await page.waitForSelector('#bar button');
+      await page.waitForFunction(
+        (id) =>
+          document.getElementById(id).closest('li').getBoundingClientRect().bottom <=
+          document.querySelector('#bar').getBoundingClientRect().top,
+        id,
+      );
+    },
+    { viewport: { width: 360, height: 600 } },
+  ));

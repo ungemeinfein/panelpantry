@@ -22,7 +22,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem newId canon';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem newId canon timeAgo';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -613,4 +613,16 @@ test('ids are never given twice and grow', () => {
   const ids = Array.from({ length: 5000 }, app.newId);
   assert.equal(new Set(ids).size, 5000);
   assert.ok(ids.every((x, i) => Number.isSafeInteger(x) && (!i || x > ids[i - 1])));
+});
+
+test('how long ago: calendar days, then weeks, months and years, never hours', () => {
+  const now = new Date(),
+    ago = (y, m, d) => app.timeAgo(new Date(now.getFullYear() - y, now.getMonth() - m, now.getDate() - d, 23, 59));
+  assert.deepEqual(
+    [0, 1, 3, 6, 8, 20].map((d) => ago(0, 0, d)),
+    ['today', 'yesterday', '3 days ago', '6 days ago', 'last week', '2 weeks ago'],
+  );
+  assert.match(ago(0, 5, 0), /^[45] months ago$/); // 4 when that month has no such day
+  assert.equal(ago(1, 0, 3), 'over a year ago');
+  assert.equal(ago(3, 0, 3), '3 years ago');
 });
