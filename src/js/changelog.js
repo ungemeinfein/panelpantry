@@ -5,7 +5,7 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
-    '0.48',
+    '0.49',
     '30 Dec 2026, 12:50',
     [
       'Maintenance checklist: every day starts with a fresh list. What was ticked yesterday is unticked today. “Untick all” is gone.',

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mKjQ1OfIAmOdjo8yoHfOaqu/VPeQjYiBE0WwXYeC0XE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7mxeKatv4P2UgozuJ5oUXekukaB2hDAM/QpHyNl28ds='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -7581,7 +7581,7 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
-    '0.48',
+    '0.49',
     '30 Dec 2026, 12:50',
     [
       'Maintenance checklist: every day starts with a fresh list. What was ticked yesterday is unticked today. “Untick all” is gone.',
@@ -15770,7 +15770,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-a272ce75') {
+    if (all.length && all.at(-1) !== 'sheet-stock-a3d1e4b2') {
       due = true;
       swap();
     }
