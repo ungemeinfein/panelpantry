@@ -215,6 +215,10 @@ test('a finger on the drawing turns it, beside it the page scrolls', () =>
       const turned = await picture();
       await pullUp(box.x + 3);
       assert.ok((await scrolled()) > 0);
+      // while it scrolls the drawing tips along; back at the top it is as he left it
+      assert.notEqual(await picture(), turned);
+      await page.locator('#view').evaluate((v) => (v.scrollTop = 0));
+      await page.waitForTimeout(200);
       assert.equal(await picture(), turned);
     },
     { viewport: { width: 360, height: 560 } },

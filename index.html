@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEbvQnmRo1mKoZwSIGNnaKwcbyVak+r0B3z4zJQM1xQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hXSfzDBAVhyJ3B5lY2daGsZpwn6dW/0Monxq6LODGh8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1602,7 +1602,7 @@ canvas.box {
   grid-column: 1/-1;
 }
 canvas.big {
-  height: calc(215px + var(--stack, 0px));
+  height: calc(clamp(250px, 40vh, 320px) + var(--stack, 0px));
   pointer-events: auto;
   touch-action: none; /* a finger on the drawing turns and tips it, and never scrolls */
   cursor: grab;
@@ -1904,6 +1904,47 @@ button.stage,
   max-width: 100%;
   max-height: 290px;
   border-radius: 8px;
+}
+/* on the page of a piece the drawing takes the whole width and starts behind the card above it */
+.summary + * {
+  --under: 46px;
+  margin-top: calc(-20px - var(--under));
+}
+.summary + .stage {
+  width: auto;
+  margin: calc(-20px - var(--under)) calc(var(--side) * -1) -32px;
+}
+/* below the drawing there is only its shadow, so what follows moves up, and lies above it for a finger */
+.summary + * ~ *,
+.summary + * .dots,
+.summary + * :is(.cutkey, .saw) {
+  position: relative;
+  z-index: 1;
+}
+.summary + * .dots {
+  margin-top: -20px;
+}
+.summary + * .stage .cutkey {
+  margin-top: -30px;
+}
+.summary + .stage:has(.cutkey) {
+  margin-bottom: 0;
+}
+.summary + * .gal {
+  padding-left: 0;
+}
+.summary + * .gal > .stage {
+  flex-basis: calc(100% - 40px);
+}
+.summary + * .gal img {
+  max-height: 250px;
+}
+.summary + * .gal > button {
+  height: auto;
+}
+.summary + * .gal > button:not(.stage) {
+  place-items: center start; /* or a narrow photo would not peek in */
+  padding-top: var(--under);
 }
 /* free strips over both ends of the drawing, so there is always a place to scroll from */
 .stage::before,
@@ -3286,6 +3327,8 @@ input[type='date'] {
 }
 /* its top: a grid with thin lines, so everything has its place */
 .summary {
+  position: relative;
+  z-index: 2; /* the drawing floats behind it */
   overflow: hidden;
   border: 1px solid var(--rim);
   border-radius: var(--radius);
@@ -6582,6 +6625,27 @@ const penFor = (p) => {
     .map(Number);
   return 0.299 * r + 0.587 * g + 0.114 * b > 110 ? '#2b211b' : '#fff';
 };
+// On its page the big drawing floats behind the card at the top: while the page scrolls it slips under that card a little faster than
+// the page moves, and tips flatter, as if one looked past it. In full screen it stays as it is.
+const scrollTip = (cv) =>
+  cv.closest('#view') && !reducedMotion() ? 0.34 * Math.min(1, Math.max(0, $('view').scrollTop) / 320) : 0;
+const floatDrawing = () => {
+  const c = document.querySelector('#view canvas.box[data-big]');
+  if (!c || reducedMotion()) return;
+  const y = $('view').scrollTop; // below 0 while an iPhone bounces
+  c.style.translate = `0 ${-0.22 * Math.max(0, y)}px`;
+  c.style.scale = 1 + Math.max(0, -y) / 900;
+  if (c.getBoundingClientRect().bottom > 0) paintBox(c);
+};
+let floatFrame = 0;
+$('view').addEventListener(
+  'scroll',
+  () => {
+    cancelAnimationFrame(floatFrame);
+    floatFrame = requestAnimationFrame(floatDrawing);
+  },
+  { passive: true },
+);
 function paintBox(cv) {
   if (cv.dataset.corner) return paintCorner(cv);
   const live = cv.dataset.live,
@@ -6602,7 +6666,7 @@ function paintBox(cv) {
     big = cv.dataset.big,
     reach = cv.closest('#full') ? 0.32 : 0.26;
   let ph = big ? yaw : YAW,
-    tip = big ? PITCH + reach * Math.tanh(lean / reach) : PITCH; // tipping gets heavier towards its limit
+    tip = big ? PITCH + reach * Math.tanh((lean - scrollTip(cv)) / reach) : PITCH; // tipping gets heavier towards its limit
   cv.width = w * d;
   cv.height = h * d;
   const g = cv.getContext('2d');
@@ -7093,6 +7157,7 @@ function paintDrawings(fresh) {
     else paintCorner(corner);
   }
   if (!b) return;
+  floatDrawing();
   if (!fresh) return paintBox(b);
   // one turn in one direction; it stays on one side, so no measurement jumps
   easeIn(b, 1500, (e) => {
@@ -7266,6 +7331,16 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.40',
+    '30 Dec 2026, 12:14',
+    [
+      'The drawing on the page of a piece is a good deal bigger. It floats behind the card at the top, which may cover a corner of it, and the empty space around it is mostly gone.',
+      'While that page scrolls, the drawing slips under the card a little faster than the rest moves, and tips flatter.',
+      'Pulled past its end, the page no longer stretches as a whole: the cards move apart and the drawing comes closer. On an iPhone, whose pages bounce by themselves, only the drawing grows.',
+      'Both sides of the drawing still scroll the page. With “reduce motion” switched on in the phone, none of this moves.',
+    ],
+  ],
   [
     '0.39.1',
     '30 Dec 2026, 12:11',
@@ -13691,7 +13766,17 @@ if (!CSS.supports('-webkit-touch-callout', 'none')) {
     pull = 0, // -1 to 1, negative at the lower end
     frame = 0;
   document.documentElement.classList.add('ownstretch');
+  // The page of a piece is not stretched as a whole: its cards move apart, each a little further than the one before, and the drawing
+  // behind them comes closer
+  const spread = () => {
+    const parts = [...view.children],
+      far = pull < 0 ? parts.length - 1 : 0;
+    parts.forEach((e, i) => (e.style.translate = pull ? `0 ${pull * (6 + 16 * Math.abs(i - far))}px` : ''));
+    const drawing = view.querySelector('canvas.big');
+    if (drawing) drawing.style.scale = 1 + 0.12 * Math.max(0, pull);
+  };
   const show = () => {
+    if (state.v === 'piece') return spread();
     view.style.transformOrigin = pull < 0 ? '50% 100%' : '50% 0';
     view.style.transform = pull ? `scaleY(${1 + MOST * Math.abs(pull)})` : '';
     if (state.v === 'home')
@@ -14604,7 +14689,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-ea3f453a') {
+    if (all.length && all.at(-1) !== 'sheet-stock-68aedf49') {
       due = true;
       swap();
     }

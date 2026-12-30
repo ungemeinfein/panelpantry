@@ -1585,7 +1585,7 @@ canvas.box {
   grid-column: 1/-1;
 }
 canvas.big {
-  height: calc(215px + var(--stack, 0px));
+  height: calc(clamp(250px, 40vh, 320px) + var(--stack, 0px));
   pointer-events: auto;
   touch-action: none; /* a finger on the drawing turns and tips it, and never scrolls */
   cursor: grab;
@@ -1887,6 +1887,47 @@ button.stage,
   max-width: 100%;
   max-height: 290px;
   border-radius: 8px;
+}
+/* on the page of a piece the drawing takes the whole width and starts behind the card above it */
+.summary + * {
+  --under: 46px;
+  margin-top: calc(-20px - var(--under));
+}
+.summary + .stage {
+  width: auto;
+  margin: calc(-20px - var(--under)) calc(var(--side) * -1) -32px;
+}
+/* below the drawing there is only its shadow, so what follows moves up, and lies above it for a finger */
+.summary + * ~ *,
+.summary + * .dots,
+.summary + * :is(.cutkey, .saw) {
+  position: relative;
+  z-index: 1;
+}
+.summary + * .dots {
+  margin-top: -20px;
+}
+.summary + * .stage .cutkey {
+  margin-top: -30px;
+}
+.summary + .stage:has(.cutkey) {
+  margin-bottom: 0;
+}
+.summary + * .gal {
+  padding-left: 0;
+}
+.summary + * .gal > .stage {
+  flex-basis: calc(100% - 40px);
+}
+.summary + * .gal img {
+  max-height: 250px;
+}
+.summary + * .gal > button {
+  height: auto;
+}
+.summary + * .gal > button:not(.stage) {
+  place-items: center start; /* or a narrow photo would not peek in */
+  padding-top: var(--under);
 }
 /* free strips over both ends of the drawing, so there is always a place to scroll from */
 .stage::before,
@@ -3269,6 +3310,8 @@ input[type='date'] {
 }
 /* its top: a grid with thin lines, so everything has its place */
 .summary {
+  position: relative;
+  z-index: 2; /* the drawing floats behind it */
   overflow: hidden;
   border: 1px solid var(--rim);
   border-radius: var(--radius);

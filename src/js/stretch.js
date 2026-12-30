@@ -8,7 +8,17 @@ if (!CSS.supports('-webkit-touch-callout', 'none')) {
     pull = 0, // -1 to 1, negative at the lower end
     frame = 0;
   document.documentElement.classList.add('ownstretch');
+  // The page of a piece is not stretched as a whole: its cards move apart, each a little further than the one before, and the drawing
+  // behind them comes closer
+  const spread = () => {
+    const parts = [...view.children],
+      far = pull < 0 ? parts.length - 1 : 0;
+    parts.forEach((e, i) => (e.style.translate = pull ? `0 ${pull * (6 + 16 * Math.abs(i - far))}px` : ''));
+    const drawing = view.querySelector('canvas.big');
+    if (drawing) drawing.style.scale = 1 + 0.12 * Math.max(0, pull);
+  };
   const show = () => {
+    if (state.v === 'piece') return spread();
     view.style.transformOrigin = pull < 0 ? '50% 100%' : '50% 0';
     view.style.transform = pull ? `scaleY(${1 + MOST * Math.abs(pull)})` : '';
     if (state.v === 'home')

@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.40',
+    '30 Dec 2026, 12:14',
+    [
+      'The drawing on the page of a piece is a good deal bigger. It floats behind the card at the top, which may cover a corner of it, and the empty space around it is mostly gone.',
+      'While that page scrolls, the drawing slips under the card a little faster than the rest moves, and tips flatter.',
+      'Pulled past its end, the page no longer stretches as a whole: the cards move apart and the drawing comes closer. On an iPhone, whose pages bounce by themselves, only the drawing grows.',
+      'Both sides of the drawing still scroll the page. With “reduce motion” switched on in the phone, none of this moves.',
+    ],
+  ],
+  [
     '0.39.1',
     '30 Dec 2026, 12:11',
     [

@@ -182,6 +182,27 @@ const penFor = (p) => {
     .map(Number);
   return 0.299 * r + 0.587 * g + 0.114 * b > 110 ? '#2b211b' : '#fff';
 };
+// On its page the big drawing floats behind the card at the top: while the page scrolls it slips under that card a little faster than
+// the page moves, and tips flatter, as if one looked past it. In full screen it stays as it is.
+const scrollTip = (cv) =>
+  cv.closest('#view') && !reducedMotion() ? 0.34 * Math.min(1, Math.max(0, $('view').scrollTop) / 320) : 0;
+const floatDrawing = () => {
+  const c = document.querySelector('#view canvas.box[data-big]');
+  if (!c || reducedMotion()) return;
+  const y = $('view').scrollTop; // below 0 while an iPhone bounces
+  c.style.translate = `0 ${-0.22 * Math.max(0, y)}px`;
+  c.style.scale = 1 + Math.max(0, -y) / 900;
+  if (c.getBoundingClientRect().bottom > 0) paintBox(c);
+};
+let floatFrame = 0;
+$('view').addEventListener(
+  'scroll',
+  () => {
+    cancelAnimationFrame(floatFrame);
+    floatFrame = requestAnimationFrame(floatDrawing);
+  },
+  { passive: true },
+);
 function paintBox(cv) {
   if (cv.dataset.corner) return paintCorner(cv);
   const live = cv.dataset.live,
@@ -202,7 +223,7 @@ function paintBox(cv) {
     big = cv.dataset.big,
     reach = cv.closest('#full') ? 0.32 : 0.26;
   let ph = big ? yaw : YAW,
-    tip = big ? PITCH + reach * Math.tanh(lean / reach) : PITCH; // tipping gets heavier towards its limit
+    tip = big ? PITCH + reach * Math.tanh((lean - scrollTip(cv)) / reach) : PITCH; // tipping gets heavier towards its limit
   cv.width = w * d;
   cv.height = h * d;
   const g = cv.getContext('2d');
@@ -693,6 +714,7 @@ function paintDrawings(fresh) {
     else paintCorner(corner);
   }
   if (!b) return;
+  floatDrawing();
   if (!fresh) return paintBox(b);
   // one turn in one direction; it stays on one side, so no measurement jumps
   easeIn(b, 1500, (e) => {
