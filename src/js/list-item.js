@@ -3,7 +3,7 @@
 //   +--------------------------------------------+
 //   | [box]  LABEL Title                     ... |   head: what it is called and how big it is, as on top of its page
 //   |        Second line                 picture |   what it is: material and thickness, or the name of a part
-//   |        quiet facts                 or side |   where it is, whose it is; one to a line
+//   |        quiet facts                 or side |   where it is, whose it is; one to a line beside a drawing, else side by side
 //   |        tags, reserved for, note            |
 //   +--------------------------------------------+
 //

@@ -18,7 +18,7 @@
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
-//   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
+//   sf, by, rev  filters and sorting of My stock; sf.st = which of STATES to show, empty = all that is there
 //   tasks    the maintenance checklist, see tasks.js; task = the item being typed in
 //   undo     what the undo bar brings back
 //   given    the last number of a cut for each pair of letters, see "Labels" in projects.js
@@ -71,7 +71,7 @@ const freshNavigation = () => ({
   find: blankSearch(),
   cut: 0,
   job: 0,
-  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [], free: 0 },
+  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [], st: [] },
   by: 'm',
   id: 0,
   form: null,

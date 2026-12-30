@@ -126,9 +126,8 @@ const supplyRow = (s) => {
     open: ['supplymenu', s.id],
     name: 1,
     title: nameHtml(s),
-    what: amountText(s),
+    what: amountText(s) + (s.low ? ` <span class="tag tobuy">${supplyTotal(s) ? 'Running low' : 'To buy'}</span>` : ''),
     facts: [inPaint(s) && volumeText(s.ml), s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'],
-    extra: s.low ? `<span class="tags"><span class="tag tobuy">${supplyTotal(s) ? 'Running low' : 'To buy'}</span></span>` : '', // prettier-ignore
     pic: pic && `<img src="${esc(pic)}" alt="">`,
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });

@@ -10,6 +10,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 | Reserve from my stock                                                                | `listItem`        | number    | opens, box ticks  | drawing                  | no   |
 | Everything reserved                                                                  | `lineRow 'all'`   | cut label | opens, box ticks  |                          | yes  |
 | Reserved, on the page of a piece                                                     | `lineRow 'piece'` | cut label | shows the options |                          | yes  |
+| Used, in My stock (`usedRow`)                                                        | `listItem`        | number    | only to read      | amount                   | no   |
 | Which did you cut?                                                                   | `lineRow 'ask'`   | cut label | ticks             |                          | no   |
 | What is left?                                                                        | `listItem`        |           | ticks             |                          | no   |
 | Write these on the offcuts, "You already have one of these", used from stock, to buy | `listItem`        |           | only to read      | number, drawing, amount  | no   |
@@ -27,4 +28,6 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 - **The number is big at the right in "Write these on the offcuts".** It is what the screen is about.
 - **Hardware and paint** have no page, as there is little more to say than the row does. So a tap opens the same options as the dots, like a reserved cut on the page of its piece. How many there are is said in words ("2 buckets, 1 opened"), as it is what the list is about.
 - **Big cards** in Find (`resultCard`) and in a project (`sheetCard`) show where to cut, so the drawing is big. The text above it is `itemText()` too. A project's cards have buttons of their own instead of dots.
+- **Used pieces** are only there to read: no drawing, no dots, softer colours. They have their own part below the stock, and only when the filter "Status" asks for them.
+- **Everything reserved** is a screen of its own behind the filter "Status" > Reserved, as its items are cuts and not pieces of the stock.
 - **Receipts** are tiles: he recognises them by the picture.

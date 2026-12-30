@@ -83,6 +83,21 @@ const neededSize = () => {
 };
 const slack = (p, [a, b]) => Math.min(longSide(p) - a, b ? shortSide(p) - b : 1e9);
 const area = (p) => p.l * p.w;
+// The filter "Status" of My stock. A piece can be two at once: partly reserved, or one of several alike.
+// What is used isn't in the stock any more, so it is only shown when asked for.
+const STATES = { free: 'Free', reserved: 'Reserved', used: 'Used' };
+const suitsStatus = (st) => (p) =>
+  !st.length || (st.includes('free') && freeCount(p) > 0) || (st.includes('reserved') && plannedFor(p.id).length > 0);
+// how many of a piece the filter means: 1 of 3 alike may be reserved
+const statusCount = (st) => (p) =>
+  !st.length || (st.includes('free') && st.includes('reserved'))
+    ? p.q
+    : st.includes('free')
+      ? freeCount(p)
+      : Math.min(
+          p.q,
+          sum(plannedFor(p.id), (x) => x.n),
+        );
 const materialsInStock = () => materialNames().filter((m) => state.stock.some((p) => p.m === m)),
   thicknessesInStock = (ms) => sortedUnique(state.stock.filter((p) => allows(ms, p.m)).map((p) => p.t)),
   allThicknesses = (ms) =>

@@ -43,6 +43,8 @@ const start = async (d) => {
   for (const o of [state.sf, state.find])
     for (const k of ['m', 't']) if (!Array.isArray(o[k])) o[k] = o[k] ? [o[k]] : []; // one choice each in earlier versions
   state.sf.pick ??= [];
+  state.sf.st ??= state.sf.free ? ['free'] : []; // until 0.43 reserved pieces could only be hidden
+  delete state.sf.free;
   migratePhotos();
   photoDb ??= await openDb();
   if (photoDb) {

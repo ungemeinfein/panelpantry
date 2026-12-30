@@ -171,7 +171,7 @@ const actions = {
   },
   spick(d) {
     state.sf.pick = [...state.sf[d.v]];
-    go(d.v === 'm' ? 's_mat' : 's_thick');
+    go({ m: 's_mat', t: 's_thick', st: 's_state' }[d.v]);
   },
   ssize() {
     state.sf.tmp = state.sf.l;
@@ -190,10 +190,6 @@ const actions = {
     f.w = f.tmpw;
     state.hist.pop(); // past the length, straight back to the list
     actions.back();
-  },
-  sfree() {
-    state.sf.free = state.sf.free ? 0 : 1;
-    render();
   },
   sall() {
     state.sf = freshNavigation().sf;
@@ -469,6 +465,10 @@ const actions = {
         },
         s_thick: () => {
           state.sf.t = state.sf.pick;
+          actions.back();
+        },
+        s_state: () => {
+          state.sf.st = state.sf.pick;
           actions.back();
         },
         s_long: () => {

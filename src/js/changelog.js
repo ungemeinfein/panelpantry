@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.45',
+    '30 Dec 2026, 12:34',
+    [
+      'My stock is one list again. The switch “All pieces / Reserved” and “Hide reserved” are gone.',
+      'New filter “Status” instead: Free, Reserved and Used, as many as you like. Without a pick you see all that is there.',
+      '“Used” shows what was used, when and for which project, in a part of its own below the list. It goes back to version 0.24, and used sample pieces are not kept.',
+      'With “Reserved” picked, “Tick off what was cut” leads to the list of all reserved cuts, by project.',
+      'My hardware and My paint: slimmer rows. Size and place stand side by side, and “Running low” beside the amount.',
+    ],
+  ],
+  [
     '0.44',
     '30 Dec 2026, 12:33',
     [

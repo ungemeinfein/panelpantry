@@ -1229,7 +1229,7 @@ test('reclaimed: a switch while adding, passed on to offcuts, kept apart, rememb
     await page.locator(`#p-${p.id}`).click();
     await page.tap('#use');
     let { uses } = await stored(page);
-    assert.deepEqual(uses, [{ on: uses[0].on, m: 'MDF', t: 6, l: 2800, w: 2070, q: 1, re: 1 }]);
+    assert.deepEqual(uses, [{ on: uses[0].on, m: 'MDF', t: 6, l: 2800, w: 2070, q: 1, re: 1, no: p.no }]);
     // its offcut
     await page.tap('#b-left-');
     for (const n of ['l', 'w']) {
@@ -1932,7 +1932,8 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     await page.tap('#back');
     // the page of the piece lists them, and a tap on the grey area opens the same options
     await page.tap('#b-start-stock');
-    await page.tap('#view-reserved');
+    await onlyStatus(page, 'reserved');
+    await page.tap('#tickoff');
     assert.equal(await page.locator('.tick').count(), 5);
     assert.match(
       await page.locator('.grouphead h2').innerText(),
@@ -1955,7 +1956,7 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     await page.waitForSelector('#view canvas[data-big]');
     await page.tap('#back');
     assert.equal(await page.locator('.tick[aria-checked=true]').count(), 1);
-    await page.tap('#view-stock');
+    await page.tap('#back');
     assert.deepEqual(await looks(), reservedLooks);
     // the drawing is wide, and the three dots are in the corner above it
     const row = page.locator('.rows li:has(> .more)').first(),
@@ -2022,7 +2023,7 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     assert.deepEqual([s.projects[0].parts[0].cut, s.projects[0].plan], [1, []]);
     assert.equal((await cuts())[1].split(' ').length, 4);
     // all the others at once
-    await page.tap('#view-reserved');
+    await page.tap('#tickoff');
     const start = await stored(page);
     await page.locator('[data-a=pickall]').tap();
     await page.tap('#next');
@@ -2044,7 +2045,7 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
       s.projects[1].parts.reduce((n, x) => n + x.cut, 0),
       4,
     );
-    assert.equal(await page.locator('#view-reserved').count(), 0, 'nothing is reserved any more');
+    assert.equal(await page.locator('#tickoff').count(), 0, 'nothing is reserved any more');
     // the letters
     await page.tap('#back');
     await openProjects(page);
@@ -2220,10 +2221,26 @@ test('the switch on the page of a piece: free, reserved, used', () =>
     assert.equal((await stored(page)).stock.length, stock.length - 1);
   }));
 
-test('My stock marks what is reserved, and can hide it', () =>
+// changes what is saved, and opens the app again with it
+const setState = async (page, change) => {
+  await page.evaluate(`{
+    const s = JSON.parse(localStorage.getItem('sheet-stock'));
+    (${change})(s);
+    addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+  }`);
+  await page.reload();
+  await page.waitForSelector('#view > *');
+};
+const onlyStatus = async (page, ...which) => {
+  await page.tap('#b-spick-st');
+  for (const x of which) await page.tap(`#k-${x}`);
+  await page.tap('#next');
+};
+
+test('My stock is one list, and Status picks what is free, reserved or used', () =>
   phone(async (page) => {
     await page.tap('#b-start-stock');
-    assert.equal(await page.locator('#b-sfree-').count(), 0, 'nothing to hide yet');
+    assert.equal(await page.locator('.seg').count(), 0);
     await page.tap('#back');
     await newProject(page, 'Bed', []);
     const { stock } = await stored(page),
@@ -2240,12 +2257,38 @@ test('My stock marks what is reserved, and can hide it', () =>
     await page.tap('#b-start-stock');
     assert.match(await page.locator(`#p-${single.id}`).innerText(), /Reserved\s+Bed/);
     assert.match(await page.locator(`#p-${many.id}`).innerText(), /1 of 3 reserved\s+Bed/);
-    await page.tap('#b-sfree-');
+    await onlyStatus(page, 'free');
     assert.equal(await page.locator(`#p-${single.id}`).count(), 0);
     assert.equal(await page.locator(`#p-${many.id}`).count(), 1);
     assert.equal(await page.locator('#count').innerText(), `${all - 2} of ${all}`);
     await page.tap('#b-sall-');
     assert.equal(await page.locator(`#p-${single.id}`).count(), 1);
+    // reserved only, with the way to the list where cuts are ticked off, and back
+    await onlyStatus(page, 'reserved');
+    assert.equal(await page.locator('.rows li').count(), 2);
+    assert.equal(await page.locator('#count').innerText(), `2 of ${all}`);
+    await page.tap('#tickoff');
+    assert.equal(await page.locator('.tick').count(), 2);
+    await page.tap('#back');
+    assert.equal(await page.locator('#b-spick-st').innerText(), 'Reserved');
+    // what was used stands in a part of its own, only to read, and the other filters count there too
+    await setState(page, (s) => {
+      s.uses = [
+        { on: Date.parse('2026-12-28T12:00'), m: 'MDF', t: 19, l: 900, w: 400, q: 2, no: 'M77', pr: s.projects[0].id },
+        { on: Date.parse('2026-12-29T12:00'), m: 'Plywood', t: 9, l: 500, w: 300, q: 1 },
+      ];
+    });
+    assert.equal(await page.locator('#usedup').count(), 0, 'off unless picked');
+    await onlyStatus(page, 'reserved', 'used');
+    assert.equal(await page.locator('#tickoff').count(), 0);
+    assert.equal(await page.locator('#view .rows button').count(), 0);
+    const gone = await page.locator('#usedup li').allInnerTexts();
+    assert.match(gone[0], /500 × 300[^]*Plywood, 9\smm[^]*Used 29 December 2026/);
+    assert.match(gone[1], /M77\s+900 × 400[^]*For Bed[^]*2×/);
+    await setState(page, (s) => {
+      s.sf.m = ['MDF'];
+    });
+    assert.equal(await page.locator('#usedup li').count(), 1);
   }));
 
 const lookAt = async (page, kind) => {

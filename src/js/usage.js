@@ -1,7 +1,7 @@
 // What was taken from the stock and when, so that a year can later be summed up: how much of the wood was reclaimed.
 //
 //   state.uses  one entry per "I used it" or cut sheet: on = when, in ms, m, t, l, w, q as for pieces, pr = id of the project, if any,
-//               re and off as they were on the piece, back = mm² that came back into the stock as offcuts.
+//               re, off and no (its number) as they were on the piece, back = mm² that came back into the stock as offcuts.
 //
 // What was really used is l * w * q - back; an offcut has an entry of its own once it is used too. Samples are left out.
 // A piece's re: 1 = reclaimed, 0 = not, missing = never asked, as on everything from before 0.24. Missing never counts as new.
@@ -14,7 +14,7 @@ function logUse(p, n, pr) {
   if (own < 1) return 0;
   const { m, t, l, w } = p,
     on = Math.max(Date.now(), (state.uses.at(-1)?.on || 0) + 1);
-  state.uses.push({ on, m, t, l, w, q: own, ...originOf(p), ...(pr && { pr: pr.id }) });
+  state.uses.push({ on, m, t, l, w, q: own, ...originOf(p), ...(p.no && { no: p.no }), ...(pr && { pr: pr.id }) });
   return on;
 }
 function logOffcut(on, p) {
@@ -44,9 +44,28 @@ function readUses(list, projectIds) {
         t: toNumber(u.t),
         ...size,
         ...readOrigin(u),
+        ...(/^[A-Z]{1,2}\d{1,3}$/.test(u.no) && { no: u.no }),
         ...(projectIds.has(u.pr) && { pr: projectIds.get(u.pr) }),
         ...(back && { back }),
       };
     })
     .filter((u) => u.on && u.m && u.t && u.l && u.w && u.q);
 }
+
+// My stock > Status > Used: only to read, as nothing of it is there any more. The newest first, and not years of it.
+const USED_SHOWN = 100;
+const usedRow = (u) =>
+  listItem({
+    kind: 'gone',
+    labels: plateHtml(u),
+    title: bigSizeHtml(u),
+    what: `${esc(`${u.m}, ${u.t} mm`)}`,
+    facts: [
+      `Used ${dayText(dayOf(new Date(u.on)))}`,
+      projectById(u.pr) && `<span class="for">For ${projectHtml(projectById(u.pr))}</span>`,
+      reclaimedHtml(u),
+    ],
+    side: amountHtml(u),
+  });
+const usedHtml = (list) =>
+  `<section class="field" id="usedup"><h2>Used</h2>${list.length ? listHtml([...list].reverse().slice(0, USED_SHOWN).map(usedRow)) : '<p class="soft">Nothing like that was used yet.</p>'}${list.length > USED_SHOWN ? `<p class="soft">The newest ${USED_SHOWN} of ${list.length}.</p>` : ''}${state.stock.some(isSample) ? '<p class="soft">Used sample pieces are not kept here.</p>' : ''}</section>`;

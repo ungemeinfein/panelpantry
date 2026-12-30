@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-z9U/yOK5cYX1HR1ivuEqN4E8BY6M3jF6ZctMy19VLb4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MIoP9tcAGDW5POyKriDAoJ101VIy9lY7h/h99Em4TJM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1597,6 +1597,11 @@ textarea::placeholder {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* side by side where no drawing needs the room at the right */
+.rows .piece:not(:has(> .pic)) > .text > .facts > span,
+.rows .supply > .text > .facts > span {
+  flex: 0 1 auto;
+}
 .from {
   display: inline-flex;
   flex-wrap: wrap;
@@ -3088,6 +3093,13 @@ input[type='date'] {
 }
 
 /* supplies: a picture instead of a drawing, clear of the dots; counting is in the options */
+.supply .tag {
+  display: inline-block;
+  margin: 0;
+  padding: 1px 9px;
+  font-size: 15px;
+  white-space: nowrap;
+}
 .rows .supply:has(> .pic) {
   --pic: 72px;
 }
@@ -3495,6 +3507,12 @@ input[type='date'] {
   top: 0;
   min-height: 0;
 }
+
+/* used pieces: only a record, so quieter than what is there */
+.rows .gone .head,
+.rows .gone .what {
+  color: var(--soft);
+}
 </style>
   </head>
   <body>
@@ -3704,7 +3722,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
-//   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
+//   sf, by, rev  filters and sorting of My stock; sf.st = which of STATES to show, empty = all that is there
 //   tasks    the maintenance checklist, see tasks.js; task = the item being typed in
 //   undo     what the undo bar brings back
 //   given    the last number of a cut for each pair of letters, see "Labels" in projects.js
@@ -3757,7 +3775,7 @@ const freshNavigation = () => ({
   find: blankSearch(),
   cut: 0,
   job: 0,
-  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [], free: 0 },
+  sf: { m: [], t: [], l: '', w: '', tmp: '', tmpw: '', pick: [], st: [] },
   by: 'm',
   id: 0,
   form: null,
@@ -4056,6 +4074,21 @@ const neededSize = () => {
 };
 const slack = (p, [a, b]) => Math.min(longSide(p) - a, b ? shortSide(p) - b : 1e9);
 const area = (p) => p.l * p.w;
+// The filter "Status" of My stock. A piece can be two at once: partly reserved, or one of several alike.
+// What is used isn't in the stock any more, so it is only shown when asked for.
+const STATES = { free: 'Free', reserved: 'Reserved', used: 'Used' };
+const suitsStatus = (st) => (p) =>
+  !st.length || (st.includes('free') && freeCount(p) > 0) || (st.includes('reserved') && plannedFor(p.id).length > 0);
+// how many of a piece the filter means: 1 of 3 alike may be reserved
+const statusCount = (st) => (p) =>
+  !st.length || (st.includes('free') && st.includes('reserved'))
+    ? p.q
+    : st.includes('free')
+      ? freeCount(p)
+      : Math.min(
+          p.q,
+          sum(plannedFor(p.id), (x) => x.n),
+        );
 const materialsInStock = () => materialNames().filter((m) => state.stock.some((p) => p.m === m)),
   thicknessesInStock = (ms) => sortedUnique(state.stock.filter((p) => allows(ms, p.m)).map((p) => p.t)),
   allThicknesses = (ms) =>
@@ -4262,7 +4295,7 @@ function planCuts(pool, n, want) {
 // What was taken from the stock and when, so that a year can later be summed up: how much of the wood was reclaimed.
 //
 //   state.uses  one entry per "I used it" or cut sheet: on = when, in ms, m, t, l, w, q as for pieces, pr = id of the project, if any,
-//               re and off as they were on the piece, back = mm² that came back into the stock as offcuts.
+//               re, off and no (its number) as they were on the piece, back = mm² that came back into the stock as offcuts.
 //
 // What was really used is l * w * q - back; an offcut has an entry of its own once it is used too. Samples are left out.
 // A piece's re: 1 = reclaimed, 0 = not, missing = never asked, as on everything from before 0.24. Missing never counts as new.
@@ -4275,7 +4308,7 @@ function logUse(p, n, pr) {
   if (own < 1) return 0;
   const { m, t, l, w } = p,
     on = Math.max(Date.now(), (state.uses.at(-1)?.on || 0) + 1);
-  state.uses.push({ on, m, t, l, w, q: own, ...originOf(p), ...(pr && { pr: pr.id }) });
+  state.uses.push({ on, m, t, l, w, q: own, ...originOf(p), ...(p.no && { no: p.no }), ...(pr && { pr: pr.id }) });
   return on;
 }
 function logOffcut(on, p) {
@@ -4305,12 +4338,31 @@ function readUses(list, projectIds) {
         t: toNumber(u.t),
         ...size,
         ...readOrigin(u),
+        ...(/^[A-Z]{1,2}\d{1,3}$/.test(u.no) && { no: u.no }),
         ...(projectIds.has(u.pr) && { pr: projectIds.get(u.pr) }),
         ...(back && { back }),
       };
     })
     .filter((u) => u.on && u.m && u.t && u.l && u.w && u.q);
 }
+
+// My stock > Status > Used: only to read, as nothing of it is there any more. The newest first, and not years of it.
+const USED_SHOWN = 100;
+const usedRow = (u) =>
+  listItem({
+    kind: 'gone',
+    labels: plateHtml(u),
+    title: bigSizeHtml(u),
+    what: `${esc(`${u.m}, ${u.t} mm`)}`,
+    facts: [
+      `Used ${dayText(dayOf(new Date(u.on)))}`,
+      projectById(u.pr) && `<span class="for">For ${projectHtml(projectById(u.pr))}</span>`,
+      reclaimedHtml(u),
+    ],
+    side: amountHtml(u),
+  });
+const usedHtml = (list) =>
+  `<section class="field" id="usedup"><h2>Used</h2>${list.length ? listHtml([...list].reverse().slice(0, USED_SHOWN).map(usedRow)) : '<p class="soft">Nothing like that was used yet.</p>'}${list.length > USED_SHOWN ? `<p class="soft">The newest ${USED_SHOWN} of ${list.length}.</p>` : ''}${state.stock.some(isSample) ? '<p class="soft">Used sample pieces are not kept here.</p>' : ''}</section>`;
 
 /* ==== projects.js ==== */
 // Projects: the parts one build needs, which sheets they are cut from, and what has to be bought.
@@ -7466,6 +7518,17 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.45',
+    '30 Dec 2026, 12:34',
+    [
+      'My stock is one list again. The switch “All pieces / Reserved” and “Hide reserved” are gone.',
+      'New filter “Status” instead: Free, Reserved and Used, as many as you like. Without a pick you see all that is there.',
+      '“Used” shows what was used, when and for which project, in a part of its own below the list. It goes back to version 0.24, and used sample pieces are not kept.',
+      'With “Reserved” picked, “Tick off what was cut” leads to the list of all reserved cuts, by project.',
+      'My hardware and My paint: slimmer rows. Size and place stand side by side, and “Running low” beside the amount.',
+    ],
+  ],
+  [
     '0.44',
     '30 Dec 2026, 12:33',
     [
@@ -8115,7 +8178,7 @@ const openChangelog = () => {
 //   +--------------------------------------------+
 //   | [box]  LABEL Title                     ... |   head: what it is called and how big it is, as on top of its page
 //   |        Second line                 picture |   what it is: material and thickness, or the name of a part
-//   |        quiet facts                 or side |   where it is, whose it is; one to a line
+//   |        quiet facts                 or side |   where it is, whose it is; one to a line beside a drawing, else side by side
 //   |        tags, reserved for, note            |
 //   +--------------------------------------------+
 //
@@ -9456,25 +9519,44 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       all = state.stock
         .filter(suitsFilter(f))
         .filter(atLeast(toNumber(f.l), toNumber(f.w)))
-        .filter((p) => !f.free || freeCount(p) > 0),
-      held = state.stock.some((p) => plannedFor(p.id).length), // nothing reserved, nothing to hide
+        .filter(suitsStatus(f.st)),
+      there = !f.st.length || f.st.some((x) => x !== 'used'),
+      used = f.st.includes('used')
+        ? state.uses.filter(suitsFilter(f)).filter(atLeast(toNumber(f.l), toNumber(f.w)))
+        : [],
+      cuts = f.st.includes('reserved') ? reservedLines().length : 0,
       size = minSizeText(f.l, f.w),
-      any = f.m.length || f.t.length || size || f.free;
+      any = f.m.length || f.t.length || size || f.st.length;
     return {
-      h: `<h1 class="vh">My stock</h1>${stockViews()}<div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${held || f.free ? actionButton('sfree', '', 'Hide reserved', f.free ? 'on' : '') : ''}</div></div></div>
-<div class="links sort">${state.stock.length ? `<p id="count">${any ? `${f.free ? sum(all, freeCount) : countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
+      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${
+        state.stock.length || state.uses.length
+          ? actionButton(
+              'spick',
+              'st',
+              orList(
+                Object.keys(STATES)
+                  .filter((x) => f.st.includes(x))
+                  .map((x) => STATES[x]),
+              ) || 'Status',
+              f.st.length ? 'on' : '',
+            )
+          : ''
+      }</div></div></div>
+<div class="links sort">${state.stock.length && there ? `<p id="count">${any ? `${sum(all, statusCount(f.st))} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${cuts === 1 ? '1 reservation' : `${cuts} reservations`}</small><span>Tick off what was cut</span>${icon('more')}</button></div>` : ''}
 ${
-  flat && all.length
-    ? listHtml([...all].sort((a, b) => compare(a, b) || area(b) - area(a)).map(row))
-    : g
-        .map((x) => {
-          const a = all
-            .filter((p) => p[k] === x)
-            .sort((p, q) => (k === 'm' ? p.t - q.t || area(q) - area(p) : area(q) - area(p)));
-          return a.length ? `<section class="field"><h2>${esc(x)}</h2>${listHtml(a.map(row))}</section>` : '';
-        })
-        .join('') || `<h2>${any ? 'No piece like that in stock.' : 'No stock yet.'}</h2>`
-}`,
+  !there
+    ? ''
+    : flat && all.length
+      ? listHtml([...all].sort((a, b) => compare(a, b) || area(b) - area(a)).map(row))
+      : g
+          .map((x) => {
+            const a = all
+              .filter((p) => p[k] === x)
+              .sort((p, q) => (k === 'm' ? p.t - q.t || area(q) - area(p) : area(q) - area(p)));
+            return a.length ? `<section class="field"><h2>${esc(x)}</h2>${listHtml(a.map(row))}</section>` : '';
+          })
+          .join('') || `<h2>${any ? 'No piece like that in stock.' : 'No stock yet.'}</h2>`
+}${f.st.includes('used') ? usedHtml(used) : ''}`,
     };
   },
   s_mat() {
@@ -9489,6 +9571,14 @@ ${
     return {
       h: `${answerPills(orList(f.m))}<h1>Filter by thickness</h1>${tickButtons('sf.pick', thicknessesInStock(f.m), f.pick, (t) => t + ' mm')}`,
       b: nextButton(f.pick.length ? 'Show pieces' : 'All thicknesses'),
+    };
+  },
+  s_state() {
+    const f = state.sf,
+      n = { free: sum(state.stock, statusCount(['free'])), reserved: sum(state.stock, statusCount(['reserved'])), used: sum(state.uses, (u) => u.q) }; // prettier-ignore
+    return {
+      h: `<h1>Filter by status</h1>${tickButtons('sf.pick', Object.keys(STATES), f.pick, (x) => `<span>${STATES[x]}<small>${piecesText(n[x])}</small></span>`)}<p class="soft">Without a pick you see all that is there, free and reserved.</p>`,
+      b: nextButton(f.pick.length ? 'Show pieces' : 'All pieces'),
     };
   },
   s_long() {
@@ -9653,6 +9743,7 @@ const SECTIONS = {
   tasks: 'Maintenance checklist',
   sync: 'Sync between devices',
   join: 'Sync between devices',
+  reserved: 'Reserved',
   shop: 'Shopping list',
   u_got: 'Shopping list',
 };
@@ -9668,8 +9759,7 @@ function headerHtml(stay) {
         ? 'Edit part'
         : 'Add parts'
       : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
-          (state.flow === 'projects' &&
-            ['piece', 'used', 'howmany', 'recut', 'reserved', 'rests', 'marks'].includes(state.v))
+          (state.flow === 'projects' && ['piece', 'used', 'howmany', 'recut', 'rests', 'marks'].includes(state.v))
         ? 'My projects'
         : state.v === 'supplies'
           ? state.tab === 'paint'
@@ -9701,7 +9791,7 @@ function headerHtml(stay) {
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) || (state.v === 'reserved' && !state.only) ? addButton() + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? addButton() + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
@@ -10731,7 +10821,7 @@ const actions = {
   },
   spick(d) {
     state.sf.pick = [...state.sf[d.v]];
-    go(d.v === 'm' ? 's_mat' : 's_thick');
+    go({ m: 's_mat', t: 's_thick', st: 's_state' }[d.v]);
   },
   ssize() {
     state.sf.tmp = state.sf.l;
@@ -10750,10 +10840,6 @@ const actions = {
     f.w = f.tmpw;
     state.hist.pop(); // past the length, straight back to the list
     actions.back();
-  },
-  sfree() {
-    state.sf.free = state.sf.free ? 0 : 1;
-    render();
   },
   sall() {
     state.sf = freshNavigation().sf;
@@ -11029,6 +11115,10 @@ const actions = {
         },
         s_thick: () => {
           state.sf.t = state.sf.pick;
+          actions.back();
+        },
+        s_state: () => {
+          state.sf.st = state.sf.pick;
           actions.back();
         },
         s_long: () => {
@@ -12398,9 +12488,8 @@ const supplyRow = (s) => {
     open: ['supplymenu', s.id],
     name: 1,
     title: nameHtml(s),
-    what: amountText(s),
+    what: amountText(s) + (s.low ? ` <span class="tag tobuy">${supplyTotal(s) ? 'Running low' : 'To buy'}</span>` : ''),
     facts: [inPaint(s) && volumeText(s.ml), s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'],
-    extra: s.low ? `<span class="tags"><span class="tag tobuy">${supplyTotal(s) ? 'Running low' : 'To buy'}</span></span>` : '', // prettier-ignore
     pic: pic && `<img src="${esc(pic)}" alt="">`,
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
@@ -13735,21 +13824,6 @@ const linesHtml = (p, held) => {
         .join('')}</ul></section>`
     : '';
 };
-// My stock has two views: every piece, or everything that is reserved
-const stockViews = () => {
-  const n = reservedLines().length;
-  return n || state.v === 'reserved'
-    ? `<div class="seg" role="group" aria-label="Show">${[
-        ['stock', 'All pieces'],
-        ['reserved', `Reserved <small>${n}</small>`],
-      ]
-        .map(
-          ([v, t]) =>
-            `<button id="view-${v}" data-a="stockview" data-v="${v}" class="${state.v === v ? 'on' : ''}" aria-pressed="${state.v === v}">${t}</button>`,
-        )
-        .join('')}</div>`
-    : '';
-};
 const cutWord = (lines) => (lines.every((x) => !x.c) ? 'used' : 'cut');
 const pickedText = (lines) =>
   lines.length > 1 ? `I ${cutWord(lines)} these ${lines.length}` : lines.length ? `I ${cutWord(lines)} ${lines[0].c ? lines[0].label : 'it'}` : 'I cut these'; // prettier-ignore
@@ -13770,8 +13844,7 @@ const whence = () => {
 const returnTo = ({ v, hist, id, only, flow, top, gone }) => {
   Object.assign(state, { hist: [...hist], id, only, flow, form: null, used: null, rests: null, picked: [] });
   while (v === 'piece' && (gone || !pieceById(id))) v = state.hist.pop() || 'home';
-  if (v === 'reserved' && !reservedLines((x) => !only || x.pr.id === only).length)
-    v = only ? state.hist.pop() : 'stock';
+  if (v === 'reserved' && !reservedLines((x) => !only || x.pr.id === only).length) v = state.hist.pop() || 'stock';
   go(v || 'home', 1);
   $('view').scrollTop = gone && v === openedFrom?.v ? openedFrom.top : top;
 };
@@ -13879,7 +13952,7 @@ Object.assign(screens, {
       picked = (state.picked = (state.picked || []).filter((k) => all.some((x) => x.key === k))),
       lines = all.filter((x) => picked.includes(x.key));
     return {
-      h: `${only ? `<div><h1>Reserved</h1><p class="soft">${projectHtml(projectById(only))}</p></div>` : `<h1 class="vh">Reserved</h1>${stockViews()}`}${
+      h: `${only ? `<h1><span class="vh">Reserved for </span>${projectHtml(projectById(only))}</h1>` : '<h1 class="vh">Reserved</h1>'}${
         unique(all.map((x) => x.pr))
           .map((pr) => {
             const own = all.filter((x) => x.pr === pr),
@@ -13946,12 +14019,7 @@ Object.assign(screens, {
 });
 
 Object.assign(actions, {
-  stockview(d) {
-    state.only = 0;
-    state.picked = [];
-    go(d.v, 1);
-  },
-  // from the project's page
+  // from the project's page, or with 0 from My stock
   reservedof(d) {
     state.only = +d.v;
     state.picked = [];
@@ -15108,6 +15176,8 @@ const start = async (d) => {
   for (const o of [state.sf, state.find])
     for (const k of ['m', 't']) if (!Array.isArray(o[k])) o[k] = o[k] ? [o[k]] : []; // one choice each in earlier versions
   state.sf.pick ??= [];
+  state.sf.st ??= state.sf.free ? ['free'] : []; // until 0.43 reserved pieces could only be hidden
+  delete state.sf.free;
   migratePhotos();
   photoDb ??= await openDb();
   if (photoDb) {
@@ -15189,7 +15259,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-82e2bdf5') {
+    if (all.length && all.at(-1) !== 'sheet-stock-b68c9b28') {
       due = true;
       swap();
     }

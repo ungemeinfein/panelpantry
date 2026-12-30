@@ -67,21 +67,6 @@ const linesHtml = (p, held) => {
         .join('')}</ul></section>`
     : '';
 };
-// My stock has two views: every piece, or everything that is reserved
-const stockViews = () => {
-  const n = reservedLines().length;
-  return n || state.v === 'reserved'
-    ? `<div class="seg" role="group" aria-label="Show">${[
-        ['stock', 'All pieces'],
-        ['reserved', `Reserved <small>${n}</small>`],
-      ]
-        .map(
-          ([v, t]) =>
-            `<button id="view-${v}" data-a="stockview" data-v="${v}" class="${state.v === v ? 'on' : ''}" aria-pressed="${state.v === v}">${t}</button>`,
-        )
-        .join('')}</div>`
-    : '';
-};
 const cutWord = (lines) => (lines.every((x) => !x.c) ? 'used' : 'cut');
 const pickedText = (lines) =>
   lines.length > 1 ? `I ${cutWord(lines)} these ${lines.length}` : lines.length ? `I ${cutWord(lines)} ${lines[0].c ? lines[0].label : 'it'}` : 'I cut these'; // prettier-ignore
@@ -102,8 +87,7 @@ const whence = () => {
 const returnTo = ({ v, hist, id, only, flow, top, gone }) => {
   Object.assign(state, { hist: [...hist], id, only, flow, form: null, used: null, rests: null, picked: [] });
   while (v === 'piece' && (gone || !pieceById(id))) v = state.hist.pop() || 'home';
-  if (v === 'reserved' && !reservedLines((x) => !only || x.pr.id === only).length)
-    v = only ? state.hist.pop() : 'stock';
+  if (v === 'reserved' && !reservedLines((x) => !only || x.pr.id === only).length) v = state.hist.pop() || 'stock';
   go(v || 'home', 1);
   $('view').scrollTop = gone && v === openedFrom?.v ? openedFrom.top : top;
 };
@@ -211,7 +195,7 @@ Object.assign(screens, {
       picked = (state.picked = (state.picked || []).filter((k) => all.some((x) => x.key === k))),
       lines = all.filter((x) => picked.includes(x.key));
     return {
-      h: `${only ? `<div><h1>Reserved</h1><p class="soft">${projectHtml(projectById(only))}</p></div>` : `<h1 class="vh">Reserved</h1>${stockViews()}`}${
+      h: `${only ? `<h1><span class="vh">Reserved for </span>${projectHtml(projectById(only))}</h1>` : '<h1 class="vh">Reserved</h1>'}${
         unique(all.map((x) => x.pr))
           .map((pr) => {
             const own = all.filter((x) => x.pr === pr),
@@ -278,12 +262,7 @@ Object.assign(screens, {
 });
 
 Object.assign(actions, {
-  stockview(d) {
-    state.only = 0;
-    state.picked = [];
-    go(d.v, 1);
-  },
-  // from the project's page
+  // from the project's page, or with 0 from My stock
   reservedof(d) {
     state.only = +d.v;
     state.picked = [];

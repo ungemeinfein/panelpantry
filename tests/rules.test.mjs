@@ -166,7 +166,7 @@ test('reclaimed and new stay apart, and two alike only keep what is true of both
 });
 
 test('what was used is remembered without samples, less its offcuts, and survives a backup', () => {
-  const own = { ...piece(1, 'MDF', 19, 1000, 500, 3), re: 1, off: 1 },
+  const own = { ...piece(1, 'MDF', 19, 1000, 500, 3), re: 1, off: 1, no: 'M5' },
     mixed = { ...piece(2, 'MDF', 6, 1000, 500, 3), sq: 2 };
   fresh([own, mixed]);
   const on = app.logUse(own, 2, { id: 7 });
@@ -178,7 +178,7 @@ test('what was used is remembered without samples, less its offcuts, and survive
   const { uses } = app.now(),
     size = { l: 1000, w: 500 };
   assert.deepEqual(uses, [
-    { on, m: 'MDF', t: 19, ...size, q: 2, re: 1, off: 1, pr: 7, back: 220000 },
+    { on, m: 'MDF', t: 19, ...size, q: 2, re: 1, off: 1, no: 'M5', pr: 7, back: 220000 },
     { on: uses[1].on, m: 'MDF', t: 6, ...size, q: 1 },
   ]);
   assert.ok(uses[1].on > on);

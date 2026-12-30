@@ -243,25 +243,44 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       all = state.stock
         .filter(suitsFilter(f))
         .filter(atLeast(toNumber(f.l), toNumber(f.w)))
-        .filter((p) => !f.free || freeCount(p) > 0),
-      held = state.stock.some((p) => plannedFor(p.id).length), // nothing reserved, nothing to hide
+        .filter(suitsStatus(f.st)),
+      there = !f.st.length || f.st.some((x) => x !== 'used'),
+      used = f.st.includes('used')
+        ? state.uses.filter(suitsFilter(f)).filter(atLeast(toNumber(f.l), toNumber(f.w)))
+        : [],
+      cuts = f.st.includes('reserved') ? reservedLines().length : 0,
       size = minSizeText(f.l, f.w),
-      any = f.m.length || f.t.length || size || f.free;
+      any = f.m.length || f.t.length || size || f.st.length;
     return {
-      h: `<h1 class="vh">My stock</h1>${stockViews()}<div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${held || f.free ? actionButton('sfree', '', 'Hide reserved', f.free ? 'on' : '') : ''}</div></div></div>
-<div class="links sort">${state.stock.length ? `<p id="count">${any ? `${f.free ? sum(all, freeCount) : countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
+      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${
+        state.stock.length || state.uses.length
+          ? actionButton(
+              'spick',
+              'st',
+              orList(
+                Object.keys(STATES)
+                  .filter((x) => f.st.includes(x))
+                  .map((x) => STATES[x]),
+              ) || 'Status',
+              f.st.length ? 'on' : '',
+            )
+          : ''
+      }</div></div></div>
+<div class="links sort">${state.stock.length && there ? `<p id="count">${any ? `${sum(all, statusCount(f.st))} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${cuts === 1 ? '1 reservation' : `${cuts} reservations`}</small><span>Tick off what was cut</span>${icon('more')}</button></div>` : ''}
 ${
-  flat && all.length
-    ? listHtml([...all].sort((a, b) => compare(a, b) || area(b) - area(a)).map(row))
-    : g
-        .map((x) => {
-          const a = all
-            .filter((p) => p[k] === x)
-            .sort((p, q) => (k === 'm' ? p.t - q.t || area(q) - area(p) : area(q) - area(p)));
-          return a.length ? `<section class="field"><h2>${esc(x)}</h2>${listHtml(a.map(row))}</section>` : '';
-        })
-        .join('') || `<h2>${any ? 'No piece like that in stock.' : 'No stock yet.'}</h2>`
-}`,
+  !there
+    ? ''
+    : flat && all.length
+      ? listHtml([...all].sort((a, b) => compare(a, b) || area(b) - area(a)).map(row))
+      : g
+          .map((x) => {
+            const a = all
+              .filter((p) => p[k] === x)
+              .sort((p, q) => (k === 'm' ? p.t - q.t || area(q) - area(p) : area(q) - area(p)));
+            return a.length ? `<section class="field"><h2>${esc(x)}</h2>${listHtml(a.map(row))}</section>` : '';
+          })
+          .join('') || `<h2>${any ? 'No piece like that in stock.' : 'No stock yet.'}</h2>`
+}${f.st.includes('used') ? usedHtml(used) : ''}`,
     };
   },
   s_mat() {
@@ -276,6 +295,14 @@ ${
     return {
       h: `${answerPills(orList(f.m))}<h1>Filter by thickness</h1>${tickButtons('sf.pick', thicknessesInStock(f.m), f.pick, (t) => t + ' mm')}`,
       b: nextButton(f.pick.length ? 'Show pieces' : 'All thicknesses'),
+    };
+  },
+  s_state() {
+    const f = state.sf,
+      n = { free: sum(state.stock, statusCount(['free'])), reserved: sum(state.stock, statusCount(['reserved'])), used: sum(state.uses, (u) => u.q) }; // prettier-ignore
+    return {
+      h: `<h1>Filter by status</h1>${tickButtons('sf.pick', Object.keys(STATES), f.pick, (x) => `<span>${STATES[x]}<small>${piecesText(n[x])}</small></span>`)}<p class="soft">Without a pick you see all that is there, free and reserved.</p>`,
+      b: nextButton(f.pick.length ? 'Show pieces' : 'All pieces'),
     };
   },
   s_long() {
@@ -440,6 +467,7 @@ const SECTIONS = {
   tasks: 'Maintenance checklist',
   sync: 'Sync between devices',
   join: 'Sync between devices',
+  reserved: 'Reserved',
   shop: 'Shopping list',
   u_got: 'Shopping list',
 };
@@ -455,8 +483,7 @@ function headerHtml(stay) {
         ? 'Edit part'
         : 'Add parts'
       : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
-          (state.flow === 'projects' &&
-            ['piece', 'used', 'howmany', 'recut', 'reserved', 'rests', 'marks'].includes(state.v))
+          (state.flow === 'projects' && ['piece', 'used', 'howmany', 'recut', 'rests', 'marks'].includes(state.v))
         ? 'My projects'
         : state.v === 'supplies'
           ? state.tab === 'paint'
@@ -488,7 +515,7 @@ function headerHtml(stay) {
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) || (state.v === 'reserved' && !state.only) ? addButton() + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? addButton() + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
