@@ -82,7 +82,7 @@ const leaveOverlays = () => {
 // the offcut of a sheet that was cut, straight into the stock
 function addOffcut(u, [l, w, turned]) {
   const p = {
-      id: nextId(),
+      id: newId(),
       m: u.m,
       t: u.t,
       l,

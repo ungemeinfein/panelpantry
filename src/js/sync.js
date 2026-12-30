@@ -1,0 +1,657 @@
+// The same stock on several devices. Each keeps all of it, so everything works without a connection; in between they compare notes
+// through a small database on the internet (Firebase, set up in platform.js). Who may read it is decided there, by firestore.rules.
+//
+//   What is shared: stock, projects, hardware and paint, materials, locations, other items on the shopping list, the record of what was used.
+//   What never leaves the device: photos, pictures and receipts.
+//
+//   state.sync   there only while signed in: uid, email, ws and name = the workspace, refresh = the key that keeps him signed in,
+//                base    what this device and the server last agreed on, per item: v = the item as text or null, t = its version there,
+//                        o = the last few uploads that are in it
+//                sent    the last uploads, each with its name (op) and what was in it. An upload can arrive although the answer got
+//                        lost; its name in o then tells that these changes are not to be counted a second time
+//                at      how far the changes were read; sure 1 = nothing can turn up late before that
+//                blocks  numbers for labels that only this device gives out, see takeNumber()
+//                last    when it last compared notes; stop = why it doesn't any more: 'signin' or 'list'
+//   state.kept   photos of shared pieces while signed out, so they are back after signing in again
+//
+// An item is one entry with a name of its own: s:<id> piece, p:<id> project, u:<id> supply, x:<id> other item, e:<time> used wood,
+// m:<name> material, l:<name> location, and c:<letters> how far the numbers of labels are given out (c:# for pieces).
+
+const SHARED = { s: 'stock', p: 'projects', u: 'supplies', x: 'extras', e: 'uses' };
+const OWN_FIELDS = { s: { photos: [] }, p: { pic: '' }, u: { pics: [] } }; // stay on the device, with what they are at first
+const nameKey = (kind, x) => `${kind}:${kind === 'e' ? x.on : x.id}`;
+const withoutOwn = (kind, x) => {
+  const out = { ...x };
+  for (const k of ['photos', 'pics', 'pic']) delete out[k]; // whatever kind it is, so a new one with pictures is safe as well
+  return out;
+};
+// everything that is shared, by key. from = the state, or what Undo would bring back
+function sharedItems(from) {
+  const out = new Map();
+  for (const kind in SHARED)
+    for (const x of from[SHARED[kind]]) out.set(nameKey(kind, x), JSON.parse(canon(withoutOwn(kind, x))));
+  for (const m of from.mats) out.set('m:' + m.n, JSON.parse(canon(m)));
+  for (const n of from.locs) out.set('l:' + n, { n });
+  return out;
+}
+const sharedItem = (from, key) => {
+  const kind = key[0],
+    name = key.slice(2);
+  if (kind === 'm') return from.mats.find((m) => m.n === name) || null;
+  if (kind === 'l') return from.locs.includes(name) ? { n: name } : null;
+  const x = from[SHARED[kind]].find((x) => nameKey(kind, x) === key);
+  return x ? withoutOwn(kind, x) : null;
+};
+function putItem(into, key, item) {
+  const kind = key[0],
+    name = key.slice(2);
+  if (kind === 'l') {
+    if (!item) into.locs = into.locs.filter((l) => l !== name);
+    else if (!into.locs.includes(name)) into.locs.push(name);
+    return;
+  }
+  const list = kind === 'm' ? into.mats : into[SHARED[kind]],
+    at = list.findIndex((x) => (kind === 'm' ? x.n === name : nameKey(kind, x) === key));
+  if (!item) {
+    if (at >= 0) list.splice(at, 1);
+    return;
+  }
+  const own = OWN_FIELDS[kind],
+    old = list[at] || state.kept?.[key],
+    x = { ...item };
+  for (const k in own) x[k] = old?.[k] ?? structuredClone(own[k]);
+  if (at >= 0) list[at] = x;
+  else list.push(x);
+}
+// the same order everywhere, or two devices would arrange the cuts of a project differently and correct each other forever
+const inOrder = (from) => {
+  for (const kind of ['s', 'p', 'u', 'x']) from[SHARED[kind]].sort((a, b) => a.id - b.id);
+  from.uses.sort((a, b) => a.on - b.on);
+};
+const UNDO_LISTS = [
+  'stock',
+  'mats',
+  'locs',
+  'lastLoc',
+  'got',
+  'projects',
+  'receipts',
+  'uses',
+  'supplies',
+  'extras',
+  'tasks',
+]; // in the order of rememberUndo()
+// Undo puts back whole lists. What came in from elsewhere since then has to be in them, or Undo would take that back, too.
+function changeUndo(changes) {
+  for (let u = state.undo; u; u = u.prev) {
+    if (!u.data) continue;
+    const lists = JSON.parse(u.data),
+      old = Object.fromEntries(UNDO_LISTS.map((k, i) => [k, lists[i]]));
+    if (!SHARED_LISTS.every((k) => old[k])) continue;
+    for (const [key, base, theirs] of changes) putItem(old, key, mergeItem(key[0], base, sharedItem(old, key), theirs));
+    inOrder(old);
+    u.data = JSON.stringify(UNDO_LISTS.map((k) => old[k]));
+  }
+}
+const SHARED_LISTS = [...Object.values(SHARED), 'mats', 'locs'];
+// a form that is open takes over what was changed elsewhere, except where he has typed something else
+function changeForms(key, base, theirs) {
+  const kind = key[0],
+    id = +key.slice(2),
+    follow = (o, b, t) => {
+      const text = (x) => String(x || ''); // a form has '' where the list has 0
+      for (const k in t)
+        if (k in o && text(o[k]) === text(b?.[k]) && text(o[k]) !== text(t[k])) o[k] = structuredClone(t[k]);
+    };
+  if (kind === 's' && state.form?.id === id) {
+    if (theirs) return follow(state.form, base, theirs);
+    state.form = null;
+    state.news = 'That piece was just used or removed on another device.';
+  }
+  if (kind === 'p' && theirs) {
+    if (state.np?.id === id) follow(state.np, base, theirs);
+    const part = (pr) => pr?.parts.find((x) => x.id === state.part?.id);
+    if (state.pr === id && state.part?.id && part(theirs)) follow(state.part, part(base), part(theirs));
+  }
+  if (kind === 'u' && theirs && state.sup?.id === id) follow(state.sup, base, theirs);
+}
+// changes = [[key, base, theirs]]: puts them together with what was changed here
+function takeIn(changes) {
+  const planned = () =>
+      state.projects.flatMap((pr) => pr.plan.map((s) => ({ pr, s, p: pieceById(s.p), n: Math.max(1, s.cuts.length) }))),
+    gone = state.projects.flatMap((pr) => pr.plan.map((s) => [s.p, pieceById(s.p)]));
+  changeUndo(changes);
+  for (const [key, base, theirs] of changes) {
+    changeForms(key, base, theirs);
+    putItem(state, key, mergeItem(key[0], base, sharedItem(state, key), theirs));
+  }
+  inOrder(state);
+  // one side removed a material or location that the other side has just used
+  for (const p of state.stock) {
+    if (!materialByName(p.m)) state.mats.push({ n: p.m, t: [p.t], full: [] });
+    if (!state.locs.includes(p.loc)) state.locs.push(p.loc);
+  }
+  if (!state.locs.length) state.locs.push('Workshop');
+  if (!state.locs.includes(state.lastLoc)) state.lastLoc = state.locs[0];
+  // reservations that can't both be: the same sheet twice, or on one that was used meanwhile
+  const before = planned(),
+    known = new Map(gone);
+  tidyProjects();
+  const after = planned(),
+    count = (list, x) => list.filter((y) => y.pr.id === x.pr.id && y.s.p === x.s.p).reduce((n, y) => n + y.n, 0),
+    lost = unique(
+      before
+        .filter((x) => count(after, x) < count(before, x))
+        .map((x) => {
+          const p = x.p || known.get(x.s.p);
+          return `${p ? `${pieceName(p)}${p.no ? ` (${p.no})` : ''}` : 'A piece'} for ${x.pr.name}`;
+        }),
+    );
+  if (lost.length) state.news = `No longer reserved: ${lost.join('; ')}. It was used or reserved on another device.`;
+}
+
+// ---- talking to the server
+
+class SyncError extends Error {
+  constructor(why, more = '') {
+    super(more || why);
+    this.why = why; // offline, signin (signed out by the server), list (not a member), again (somebody was faster), busy, other
+  }
+}
+const PATIENCE_MS = 20000;
+let idToken = '',
+  idTokenEnds = 0;
+async function ask(url, options) {
+  let r;
+  try {
+    r = await fetch(url, { ...options, signal: AbortSignal.timeout(PATIENCE_MS), referrerPolicy: 'origin' });
+  } catch {
+    throw new SyncError('offline');
+  }
+  let d;
+  try {
+    d = await r.json();
+  } catch {
+    throw new SyncError(r.ok ? 'offline' : 'other', `Status ${r.status}`);
+  }
+  if (r.ok) return d;
+  const e = (Array.isArray(d) ? d[0] : d)?.error || {};
+  throw Object.assign(new SyncError('other', String(e.message || r.status)), {
+    status: e.status || '',
+    code: r.status,
+  });
+}
+const postJson = (url, body, token) =>
+  ask(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
+    body: JSON.stringify(body),
+  });
+async function signInWith(email, password) {
+  const d = await postJson(`${SYNC.signIn}/accounts:signInWithPassword?key=${SYNC.key}`, {
+    email,
+    password,
+    returnSecureToken: true,
+  });
+  idToken = d.idToken;
+  idTokenEnds = Date.now() + d.expiresIn * 1000;
+  return { uid: d.localId, email: d.email || email, refresh: d.refreshToken };
+}
+async function tokenNow() {
+  if (idToken && Date.now() < idTokenEnds - 3e5) return idToken;
+  let d;
+  try {
+    d = await ask(`${SYNC.token}/token?key=${SYNC.key}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: state.sync.refresh }).toString(),
+    });
+  } catch (e) {
+    // the password was changed, or the sign-in switched off
+    if (e.code === 400 || e.code === 403) e.why = 'signin';
+    throw e;
+  }
+  idToken = d.id_token;
+  idTokenEnds = Date.now() + d.expires_in * 1000;
+  state.sync.refresh = d.refresh_token;
+  return idToken;
+}
+const DOCS = () => `projects/${SYNC.project}/databases/(default)/documents`;
+async function database(path, body, token) {
+  try {
+    return await postJson(`${SYNC.data}/${DOCS()}${path}`, body, token || (await tokenNow()));
+  } catch (e) {
+    if (e.code === 401) {
+      idToken = '';
+      e.why = 'offline'; // the next try gets a new one
+    }
+    if (e.status === 'PERMISSION_DENIED') e.why = 'list';
+    if (['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'ABORTED', 'NOT_FOUND'].includes(e.status)) e.why = 'again';
+    if (e.status === 'RESOURCE_EXHAUSTED') e.why = 'busy';
+    throw e;
+  }
+}
+// the workspaces this person is a member of. One for now; with accounts later, everybody has at least their own
+async function workspacesOf(uid, token) {
+  const d = await database(
+    ':runQuery',
+    {
+      structuredQuery: {
+        from: [{ collectionId: 'workspaces' }],
+        where: { fieldFilter: { field: { fieldPath: 'members' }, op: 'ARRAY_CONTAINS', value: { stringValue: uid } } },
+        limit: 10,
+      },
+    },
+    token,
+  );
+  return d
+    .filter((x) => x.document)
+    .map(({ document: x }) => ({ ws: x.name.split('/').pop(), name: x.fields.name?.stringValue || 'Workshop' }));
+}
+const docName = (ws, key) => `${DOCS()}/workspaces/${ws}/items/${encodeURIComponent(key)}`;
+const PAGE = 300;
+// what changed on the server since at, as [{ key, v, t, o, at }], and the server's own time
+async function readChanges({ ws, at }, token) {
+  const out = [];
+  let from = null,
+    now = '';
+  for (;;) {
+    const d = await database(
+      `/workspaces/${ws}:runQuery`,
+      {
+        structuredQuery: {
+          from: [{ collectionId: 'items' }],
+          ...(at && {
+            where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { timestampValue: at } } },
+          }),
+          orderBy: [{ field: { fieldPath: 'at' } }, { field: { fieldPath: '__name__' } }],
+          ...(from && { startAt: { before: false, values: from } }),
+          limit: PAGE,
+        },
+      },
+      token,
+    );
+    const docs = d.filter((x) => x.document).map((x) => x.document);
+    now = d.at(-1)?.readTime || now;
+    for (const x of docs)
+      out.push({
+        key: decodeURIComponent(x.name.split('/').pop()),
+        v: x.fields.gone.booleanValue ? null : x.fields.v.stringValue,
+        t: x.updateTime,
+        o: (x.fields.ops.arrayValue.values || []).map((y) => y.stringValue),
+        at: x.fields.at.timestampValue,
+      });
+    if (docs.length < PAGE) return { docs: out, now };
+    from = [{ timestampValue: docs.at(-1).fields.at.timestampValue }, { referenceValue: docs.at(-1).name }];
+  }
+}
+// all of it or nothing. Refused if anybody changed one of them since this device last read it
+async function writeItems(items, op) {
+  const { ws, uid, base } = state.sync,
+    d = await database(':commit', {
+      writes: items.map(([key, v]) => ({
+        update: {
+          name: docName(ws, key),
+          fields: {
+            v: { stringValue: v ?? '' },
+            gone: { booleanValue: v === null },
+            ops: { arrayValue: { values: [...(base[key]?.o || []).slice(-4), op].map((x) => ({ stringValue: x })) } },
+            by: { stringValue: uid },
+          },
+        },
+        updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+        currentDocument: base[key] ? { updateTime: base[key].t } : { exists: false },
+      })),
+    });
+  return d.writeResults.map((x) => x.updateTime);
+}
+
+// ---- comparing notes
+
+const parsed = (v) => (v ? JSON.parse(v) : null);
+// what the server sent, as changes for takeIn(); keeps the books at the same time
+function noteChanges(docs) {
+  const { base, sent } = state.sync,
+    changes = [];
+  for (const { key, v, t, o } of docs) {
+    const old = base[key];
+    if (old?.t === t) continue;
+    const mine = sent.findLast((x) => o.includes(x.op) && !old?.o.includes(x.op) && key in x.v),
+      from = parsed(mine ? mine.v[key] : (old?.v ?? null));
+    base[key] = { v, t, o };
+    if (key[0] === 'c') continue; // how far the numbers are given out; nothing of it shows
+    changes.push([key, from, parsed(v)]);
+  }
+  return changes;
+}
+async function pull() {
+  const { at, sure } = state.sync,
+    from = at && !sure ? new Date(Date.parse(at) - 5000).toISOString() : at,
+    who = state.sync,
+    { docs, now } = await readChanges({ ws: who.ws, at: from });
+  if (state.sync !== who) return;
+  await quietMoment();
+  if (state.sync !== who) return;
+  const changes = noteChanges(docs),
+    last = docs.at(-1)?.at || at;
+  // An upload can become visible a moment after a later one. So the last seconds are read again, until they are over.
+  who.sure = last === at && Date.parse(now) - Date.parse(last) > 5000 ? 1 : 0;
+  who.at = last;
+  if (changes.length) {
+    takeIn(changes);
+    shownNews();
+  }
+}
+const changedItems = () => {
+  const { base } = state.sync,
+    now = sharedItems(state),
+    out = [];
+  for (const [key, x] of now) {
+    const v = canon(x);
+    if (base[key]?.v !== v) out.push([key, v]);
+  }
+  for (const key in base) if (key[0] !== 'c' && base[key].v !== null && !now.has(key)) out.push([key, null]);
+  return out;
+};
+const MOST_WRITES = 200;
+async function push() {
+  const who = state.sync;
+  for (;;) {
+    const blocks = blocksToTake(),
+      items = [...blocks.map(([k, , to]) => ['c:' + k, canon({ n: to })]), ...changedItems()].slice(0, MOST_WRITES);
+    if (!items.length) return;
+    const op = newId().toString(36);
+    who.sent = [...who.sent, { op, v: Object.fromEntries(items) }].slice(-3);
+    if (!save()) throw new SyncError('other', 'No room'); // without this note, a lost answer would make it count things twice
+    const times = await writeItems(items, op);
+    if (state.sync !== who) return;
+    items.forEach(
+      ([key, v], i) => (who.base[key] = { v, t: times[i], o: [...(who.base[key]?.o || []).slice(-4), op] }),
+    );
+    who.sent = who.sent.filter((x) => x.op !== op);
+    for (const [k, from, to] of blocks) (who.blocks[k] ??= []).push([from, to]);
+    if (blocks.length && numberStock() + labelCuts()) redraw();
+    save();
+  }
+}
+let syncing = null,
+  syncTimer = 0,
+  lastTouch = Date.now(),
+  pushDue = 0;
+const NEWS_MS = 10000, // how often it looks for changes while somebody is using the app
+  IDLE_MS = 60000; // and when it only lies there
+// one round: read what others did, then send what was done here. Never two at once
+const syncNow = () => (syncing ??= round().finally(() => (syncing = null)));
+async function round() {
+  if (!state.sync || state.sync.stop) return;
+  const who = state.sync;
+  pushDue = 0;
+  try {
+    for (let tries = 0; ; tries++) {
+      await pull();
+      if (state.sync !== who) return;
+      try {
+        await push();
+        break;
+      } catch (e) {
+        if (e.why !== 'again' || tries > 5) throw e;
+      }
+    }
+    who.last = Date.now();
+    who.trouble = '';
+  } catch (e) {
+    if (state.sync !== who) return;
+    who.trouble = e.why || 'other';
+    if (!e.why) console.error(e);
+    if (['signin', 'list'].includes(e.why)) who.stop = e.why;
+  }
+  save();
+  showSyncStatus();
+  planSync(!who.trouble && changedItems().length ? 1500 : undefined);
+}
+function planSync(ms) {
+  clearTimeout(syncTimer);
+  if (!state?.sync || state.sync.stop || document.hidden) return;
+  const idle = Date.now() - lastTouch > 3e5 || state.sync.trouble === 'busy';
+  syncTimer = setTimeout(syncNow, ms ?? (idle ? IDLE_MS : NEWS_MS));
+}
+// after each change that was saved
+function syncSoon() {
+  if (!state.sync || state.sync.stop || syncing || pushDue) return;
+  if (!changedItems().length) return;
+  pushDue = 1;
+  planSync(1500);
+}
+document.addEventListener('visibilitychange', () => (document.hidden ? clearTimeout(syncTimer) : planSync(300)));
+addEventListener('online', () => planSync(300));
+let fingerDown = 0;
+document.addEventListener('pointerdown', () => ((fingerDown = 1), (lastTouch = Date.now())), true);
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => (fingerDown = 0), true);
+
+// ---- on the screen
+
+// Changes from elsewhere never come in under his fingers: not while he types, drags, talks or has a menu open
+const isBusy = () =>
+  fingerDown ||
+  recogniser ||
+  sheet.open ||
+  $('full').open ||
+  ['rests', 'marks', 'join'].includes(state.v) ||
+  !!document.activeElement?.matches('input,textarea');
+const quietMoment = async () => {
+  while (isBusy()) await new Promise((ok) => setTimeout(ok, 300));
+};
+function redraw() {
+  if (!isBusy()) render();
+}
+const shownNews = () => {
+  shownScreen === state.v && render();
+};
+const newsHtml = () =>
+  state.news
+    ? `<div class="news" role="status"><p>${esc(state.news)}</p>${actionButton('newsread', '', 'OK', 'quiet')}</div>`
+    : '';
+const agoText = (ms) => {
+  const min = Math.floor((Date.now() - ms) / 6e4);
+  return min < 1 ? 'just now' : min < 60 ? `${min} min ago` : `on ${dayText(dayOf(new Date(ms)))}`;
+};
+const syncStatus = () => {
+  const { last, trouble, stop } = state.sync,
+    n = changedItems().length,
+    waiting = n ? ` ${n === 1 ? 'One change is' : n + ' changes are'} waiting to be sent.` : '';
+  if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting;
+  if (stop === 'list') return 'You are no longer on the list for this workspace.' + waiting;
+  if (trouble === 'offline') return `No connection right now. Everything works, and it catches up by itself.${waiting}`;
+  if (trouble === 'busy') return `The free amount for today is used up. It goes on tomorrow.${waiting}`;
+  if (trouble) return `That didn’t work. It tries again by itself.${waiting}`;
+  return last ? `Up to date, checked ${agoText(last)}.` : 'Getting everything…';
+};
+function showSyncStatus() {
+  if ($('syncstate')) $('syncstate').textContent = syncStatus();
+}
+const signInForm = () =>
+  `<form id="signin"><label class="lab">Email<input type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}></label><label class="lab">Password<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">Sign in</button></form>`;
+Object.assign(screens, {
+  sync() {
+    const s = state.sync;
+    return {
+      h: !s
+        ? `<h1>Sync between devices</h1><p>Sign in with the same email on your phone and computer to see the same stock and projects on both. Photos and receipts stay on each device.</p>${signInForm()}`
+        : `<h1>${esc(s.name)}</h1><p>Signed in as ${esc(s.email)}</p><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects and the shopping list are shared. Photos and receipts stay on this device.</p><div class="links">${s.stop === 'signin' ? '' : actionButton('synctry', '', 'Check now', 'link')}${actionButton('signout', '', 'Sign out', 'link')}</div>`,
+    };
+  },
+  // what is on this device and not in the shared list yet
+  join() {
+    const { pieces, projects } = joining.own,
+      what = [pieces && piecesText(pieces), projects && projectsText(projects)].filter(Boolean).join(' and ');
+    return {
+      h: `<div><h1>What about the ${what} on this device?</h1><p class="soft">A number that is already taken in the shared list will change.</p></div><div class="big">${actionButton('joinwith', 'add', '<span>Add them to the shared list</span>')}${actionButton('joinwith', '', '<span>Leave them out<small>They come back when you sign out</small></span>')}</div>`,
+      nobar: 1,
+    };
+  },
+});
+
+// ---- signing in and out
+
+const BEFORE = STORAGE_KEY + '-before-sync'; // what this device had of its own, for when he signs out
+const OWN_LISTS = [...SHARED_LISTS, 'lastLoc', 'lastNo', 'given', 'ownNo', 'smp', 'work'];
+let joining = null;
+// Old ids like 1, 2, 3 are on every device. Here everything gets one of its own, and what refers to it follows.
+function freshIds() {
+  const pieces = new Map(),
+    projects = new Map(),
+    renew = (list, seen) => {
+      for (const x of list) {
+        const id = newId();
+        seen?.set(x.id, id);
+        x.id = id;
+      }
+    };
+  renew(state.stock, pieces);
+  renew(state.projects, projects);
+  renew(state.supplies);
+  renew(state.extras);
+  for (const pr of state.projects) {
+    pr.plan = pr.plan.filter((s) => pieces.has(s.p)).map((s) => ({ ...s, p: pieces.get(s.p) }));
+    pr.skip = pr.skip.map((id) => pieces.get(id)).filter(Boolean);
+  }
+  for (const u of state.uses) if (u.pr) u.pr = projects.get(u.pr);
+  state.work = projects.get(state.work) || 0;
+}
+const forgetScreens = () => {
+  Object.assign(state, freshNavigation(), { np: null, part: null, sup: null, bought: null, rests: null, marks: null });
+  Object.assign(state, { pr: 0, shop: 0, flow: '' });
+};
+async function signIn(email, password) {
+  const who = await signInWith(email, password);
+  if (state.sync) {
+    // signed in again after the server had signed him out
+    Object.assign(state.sync, { refresh: who.refresh, stop: '', trouble: '' });
+    render();
+    return syncNow();
+  }
+  const [place] = await workspacesOf(who.uid, idToken);
+  if (!place) throw new SyncError('list');
+  const { docs } = await readChanges({ ws: place.ws, at: '' }, idToken);
+  joining = {
+    who: { ...who, ...place },
+    empty: !docs.some((x) => x.v !== null && x.key[0] !== 'c'),
+    own: {
+      pieces: countPieces(state.stock.filter((p) => !isSample(p))),
+      projects: state.projects.filter((pr) => !pr.loose && !isSampleProject(pr)).length,
+    },
+  };
+  // an empty workspace gets all there is, samples included; otherwise samples stay out and he decides about the rest
+  if (!joining.empty && (joining.own.pieces || joining.own.projects)) go('join', 1);
+  else await joinNow(joining.empty);
+}
+async function joinNow(add) {
+  const { who, empty } = joining;
+  joining = null;
+  try {
+    localStorage.setItem(BEFORE, JSON.stringify(Object.fromEntries(OWN_LISTS.map((k) => [k, state[k]]))));
+  } catch {
+    return showError('This device has no room left for syncing.');
+  }
+  if (add) {
+    if (!empty) {
+      state.projects = state.projects.filter((pr) => !isSampleProject(pr));
+      state.supplies = state.supplies.filter((s) => !isSampleSupply(s));
+      state.stock = state.stock.filter((p) => !isSample(p));
+    }
+    freshIds();
+  } else {
+    for (const k of SHARED_LISTS) state[k] = [];
+    state.work = 0;
+    state.given = {};
+  }
+  forgetScreens();
+  state.sync = { ...who, base: {}, sent: [], at: '', sure: 0, blocks: {}, last: 0, trouble: '', stop: '' };
+  state.v = 'sync';
+  state.hist = ['home'];
+  render();
+  await syncNow();
+  if (state.v === 'sync') render();
+}
+function signOut() {
+  const kept = { ...state.kept };
+  for (const kind in OWN_FIELDS)
+    for (const x of state[SHARED[kind]])
+      if (Object.keys(OWN_FIELDS[kind]).some((k) => x[k]?.length))
+        kept[nameKey(kind, x)] = Object.fromEntries(Object.keys(OWN_FIELDS[kind]).map((k) => [k, x[k]]));
+  let old = null;
+  try {
+    old = JSON.parse(localStorage.getItem(BEFORE));
+  } catch {}
+  const fresh = freshState();
+  for (const k of OWN_LISTS) state[k] = old ? old[k] : fresh[k];
+  state.kept = kept;
+  delete state.sync;
+  idToken = '';
+  forgetScreens();
+  state.v = 'home';
+  render();
+  localStorage.removeItem(BEFORE);
+}
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'signin') return;
+  e.preventDefault();
+  const button = $('signinnow'),
+    say = (t) => {
+      const p = $('signinerr');
+      if (!p) return;
+      p.textContent = t;
+      p.hidden = !t;
+      button.disabled = false;
+      button.textContent = 'Sign in';
+    };
+  say('');
+  button.disabled = true;
+  button.textContent = 'Signing in…';
+  try {
+    const mail = $('mail').value.trim(),
+      pass = $('pass').value;
+    document.activeElement?.blur();
+    await signIn(mail, pass);
+  } catch (e) {
+    if (!e.why) console.error(e);
+    say(
+      e.why === 'offline'
+        ? 'No connection. Signing in needs one.'
+        : e.why === 'list'
+          ? 'This sign-in is right, but it is not on the list of any workspace yet.'
+          : /INVALID|EMAIL_NOT_FOUND|MISSING/.test(e.message)
+            ? 'That email and password don’t match.'
+            : /TOO_MANY/.test(e.message)
+              ? 'Too many tries. Wait a few minutes.'
+              : /DISABLED/.test(e.message)
+                ? 'This sign-in was switched off.'
+                : 'That didn’t work. Try again in a moment.',
+    );
+  }
+});
+Object.assign(actions, {
+  newsread() {
+    state.news = '';
+    render();
+  },
+  synctry() {
+    state.sync.stop = '';
+    $('syncstate').textContent = 'Checking…';
+    syncNow();
+  },
+  joinwith(d) {
+    joinNow(!!d.v);
+  },
+  signout() {
+    const n = changedItems().length;
+    openSheet(
+      'Sign out',
+      `<div class="ask"><p>${n ? `${n === 1 ? 'One change has' : n + ' changes have'} not been sent yet and would be lost. ` : ''}The shared list leaves this device, and what it had before is back.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+    );
+  },
+  signoutnow() {
+    leaveSheet();
+    signOut();
+  },
+});

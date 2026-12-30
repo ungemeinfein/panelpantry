@@ -1,0 +1,31 @@
+rules_version = '2';
+// Who may see what on the server. Pasted into the Firebase console (Firestore > Rules); tests/access.test.mjs checks every line of it.
+// Nobody gets in without signing in, and signing in alone opens nothing: a person has to be on the member list of a workspace.
+// That list can only be changed in the Firebase console, never by the app.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /workspaces/{workspace} {
+      allow read: if request.auth != null && request.auth.uid in resource.data.members;
+
+      match /items/{item} {
+        function isMember() {
+          return request.auth != null
+            && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspace)).data.members;
+        }
+        // removed things stay as an empty entry, so the other devices hear of it
+        function isProper(d) {
+          return d.keys().hasOnly(['v', 'gone', 'ops', 'at', 'by'])
+            && d.keys().hasAll(['v', 'gone', 'ops', 'at', 'by'])
+            && d.v is string && d.v.size() < 200000
+            && d.gone is bool
+            && d.ops is list && d.ops.size() < 9
+            && d.at == request.time
+            && d.by == request.auth.uid;
+        }
+        allow read: if isMember();
+        allow create, update: if isMember() && isProper(request.resource.data);
+      }
+    }
+    // everything else is refused, as nothing else allows it
+  }
+}

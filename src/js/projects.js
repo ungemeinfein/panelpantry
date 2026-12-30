@@ -87,7 +87,9 @@ const wantOf = (cuts) => {
 // The letters are taken from the project's name and can be changed in its details. No two projects at work have the same.
 const lettersTaken = (pr, letters) => state.projects.some((o) => o !== pr && !o.done && o.let === letters);
 const freeLetters = (pr, letters) =>
-  !sheetPair(letters) && !lettersTaken(pr, letters) && (state.given[letters] || 0) < MOST_NUMBER - MOST;
+  !sheetPair(letters) &&
+  !lettersTaken(pr, letters) &&
+  Math.max(state.given[letters] || 0, givenOnline(letters)) < MOST_NUMBER - MOST;
 function lettersFor(pr) {
   const words = pr.name.normalize('NFD').replace(/[^a-z\s-]/gi, '').toUpperCase().split(/[\s-]+/).filter(Boolean), // prettier-ignore
     all = words.join('') || 'A',
@@ -108,21 +110,32 @@ const cutsOf = (pr) => pr.plan.flatMap((s) => s.cuts);
 function setLetters(pr, letters) {
   if (pr.let === letters) return;
   pr.let = letters;
-  if (state.given[letters]) for (const c of cutsOf(pr)) c.splice(5);
+  if (state.given[letters] || countedOnline(letters)) for (const c of cutsOf(pr)) c.splice(5);
 }
+// Returns how many labels were given. While syncing, letters that other devices know, too, have numbers in blocks, see sync.js.
 function labelCuts() {
+  let labelled = 0;
   for (const pr of state.projects) {
     if (pr.loose || pr.done) continue;
     const at = (c) => pr.parts.findIndex((x) => x.id === c[4]),
       cuts = cutsOf(pr).sort((a, b) => at(a) - at(b)), // the same size gets numbers in a row
       seen = new Set();
     if (!pr.let || lettersTaken(pr, pr.let)) setLetters(pr, lettersFor(pr));
-    if ((state.given[pr.let] || 0) + cuts.filter((c) => !c[5]).length > MOST_NUMBER) setLetters(pr, lettersFor(pr));
+    if ((state.given[pr.let] || 0) + cuts.filter((c) => !c[5]).length > MOST_NUMBER || usedUpOnline(pr.let))
+      setLetters(pr, lettersFor(pr));
     for (const c of cuts) seen.has(c[5]) ? c.splice(5) : c[5] && seen.add(c[5]);
     let last = Math.max(state.given[pr.let] || 0, ...seen);
-    for (const c of cuts) if (!c[5]) c[5] = ++last;
+    for (const c of cuts) {
+      if (c[5]) continue;
+      const n = countedOnline(pr.let) ? takeNumber(pr.let) : last + 1;
+      if (!n) break;
+      c[5] = n;
+      last = Math.max(last, n);
+      labelled++;
+    }
     if (last) state.given[pr.let] = last;
   }
+  return labelled;
 }
 // the same cuts arranged anew keep their labels
 const keepLabels = (cuts, old) => {
@@ -266,7 +279,7 @@ function reserveCuts(pr, p, [l, w], c, q) {
   return tight;
 }
 const addPart = (pr, x) => {
-  const part = { cut: 0, got: 0, buy: 0, ...x, id: Math.max(0, ...pr.parts.map((y) => y.id)) + 1 };
+  const part = { cut: 0, got: 0, buy: 0, ...x, id: newId() };
   pr.parts.push(part);
   return part;
 };
@@ -691,7 +704,7 @@ const shoppingText = (groups, full) =>
     .join('\n\n');
 
 // from a backup file: only what the app knows. ids = the new id of each piece in that file, pics = its photos
-function readProjects(list, ids, pics) {
+function readProjects(list, ids, pics, own = []) {
   const count = (x, most = MOST) => Math.min(most, Math.floor(toNumber(x))),
     text = (x) => String(x ?? '').slice(0, 80);
   return (Array.isArray(list) ? list : []).map((pr, i) => {
@@ -700,7 +713,7 @@ function readProjects(list, ids, pics) {
         const l = Math.round(toNumber(x.l)),
           w = Math.round(toNumber(x.w));
         return {
-          id: count(x.id, 1e9),
+          id: count(x.id, Number.MAX_SAFE_INTEGER),
           name: text(x.name),
           m: text(x.m),
           t: toNumber(x.t),
@@ -714,7 +727,7 @@ function readProjects(list, ids, pics) {
       })
       .filter((x, k, all) => x.id && x.m && x.t && x.w && all.findIndex((y) => y.id === x.id) === k);
     return {
-      id: i + 1,
+      id: own[i]?.[1] || newId(),
       name: text(pr.name) || 'Project',
       client: text(pr.client),
       date: isDay(pr.date) ? pr.date : dayOf(),

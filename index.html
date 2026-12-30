@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G4TUIJq4GKWdAyBfSTt2wTd9w0Zu6XUdGcFLqoG1ZUg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zMWNyWzoVuYB1p6DZ4dO3RLEXhGsDc2Y3hAanQtx3aY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3158,6 +3158,56 @@ input[type='date'] {
 .cutlist .mark {
   margin-right: 4px;
 }
+
+/* syncing: signing in, and what happened on another device */
+#signin {
+  display: grid;
+  gap: 16px;
+}
+#signin input {
+  width: 100%;
+  height: var(--tap);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  padding: 0 16px;
+  font: inherit;
+  font-size: 20px;
+}
+#signin input:focus-visible {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.news {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
+  border: 1.5px solid var(--warn);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.news p {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 17px;
+}
+/* over the photo, below the icons */
+.home > .news {
+  position: absolute;
+  z-index: 2;
+  top: calc(64px + env(safe-area-inset-top));
+  left: var(--side);
+  right: var(--side);
+}
+#sheet .ask {
+  display: grid;
+  gap: 16px;
+  padding: 8px var(--side) 0;
+}
 </style>
   </head>
   <body>
@@ -3201,6 +3251,10 @@ async function saveFile(f) {
 
 const boot = () => start();
 
+// The database for syncing, see sync.js. The key only says which project is meant and is no secret: what protects the data is
+// firestore.rules on the server. null = no syncing, the menu then says "Soon". The page may only talk to addresses named in this file.
+const SYNC = null;
+
 /* ==== helpers.js ==== */
 // Small tools without any knowledge of the app.
 const $ = (id) => document.getElementById(id);
@@ -3218,6 +3272,10 @@ const readPrice = (x) => {
     return /^\d{1,6}([.,]\d{1,2})?$/.test(t) ? parseFloat(t.replace(',', '.')) : NaN;
   },
   priceText = (n) => (n === undefined ? '' : n.toFixed(2));
+// For everything that gets an id: no two alike, also not on two devices that are both offline, and later ones are higher. Never use
+// "the highest one + 1". Data from before 0.36 still has ids like 1, 2, 3; joining a shared list gives them new ones, see sync.js.
+let lastId = 0;
+const newId = () => (lastId = Math.max(lastId + 1, Date.now() * 1000 + Math.floor(Math.random() * 1000)));
 const unique = (a) => [...new Set(a)],
   sortedUnique = (a) => unique(a).sort((x, y) => x - y);
 const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"
@@ -3317,7 +3375,19 @@ const sampleSupplies = () =>
     ['bucket', 'White paint', 2, 0, 10000],
     ['bucket', 'Clear varnish', 1, 1, 2500],
     ['bucket', 'Oak stain', 1, 0, 750],
-  ].map(([k, name, q, o, ml, d = 0, len = 0]) => ({ k, name, q, o, ml, len, d, loc: '', no: '', pics: [], low: k === 'box' && !q ? 1 : 0 }));
+  ].map(([k, name, q, o, ml, d = 0, len = 0]) => ({
+    k,
+    name,
+    q,
+    o,
+    ml,
+    len,
+    d,
+    loc: '',
+    no: '',
+    pics: [],
+    low: k === 'box' && !q ? 1 : 0,
+  }));
 // They carry s, what they looked like. With other details or parts, or once own pieces went into it, a project counts as their own.
 const projectLook = (pr) =>
   JSON.stringify([pr.name, pr.client, pr.due, pr.pic, pr.parts.map((x) => [x.name, x.m, x.t, x.l, x.w, x.q])]);
@@ -3356,6 +3426,8 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
+//   sync     while signed in: what this device and the server agreed on, see sync.js; kept = photos of shared pieces while signed out
+//   news     what happened on another device and he should know, until he taps OK
 //   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14
 //   r2..r5   which one-time conversions of older data are done
 //
@@ -3461,6 +3533,7 @@ const savePhotos = () =>
     }
   });
 const save = () => {
+  syncSoon();
   savePhotos().then((ok) => ok || warnNoRoom());
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(photoDb ? { ...state, pics: undefined } : state));
@@ -3556,12 +3629,11 @@ function addDemoPhotos() {
       p.photos = DEMO_PHOTOS[p.id].map(addPic);
 }
 function addSamples() {
-  const last = Math.max(0, ...state.stock.map((p) => p.id)),
-    new_ = { locs: [], mats: [] };
+  const new_ = { locs: [], mats: [] };
   for (const p of samplePieces()) {
     p.photos = (DEMO_PHOTOS[p.id] || []).map(addPic);
     delete p.photo;
-    p.id += last;
+    p.id = newId();
     if (!state.locs.includes(p.loc)) {
       state.locs.push(p.loc);
       new_.locs.push(p.loc);
@@ -3639,7 +3711,6 @@ const suppliesNotBackedUp = () =>
 // a few pieces, supplies and receipts, or one that has waited for a week, are worth a dot on the menu icon
 const backupIsDue = (list = [...notBackedUp(), ...suppliesNotBackedUp(), ...receiptsNotBackedUp()]) =>
   list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
-const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,
   pieceName = (p) => `${p.m}, ${p.t} mm`;
 // Whatever is new on a saved piece becomes a preset; returns what was learned.
@@ -3739,6 +3810,39 @@ const similarPieces = (p) => {
     .map((a) => a.x);
 };
 
+/* ==== blocks.js ==== */
+// Numbers for labels while syncing (state.sync, see sync.js). Two devices without a connection must never give out the same one, so each takes a block of them in advance
+// and the server only remembers how far they are given out. That leaves gaps, which don't matter.
+
+const BLOCK = { '#': [30, 20], other: [40, 20] }; // how many it takes at once, and when it gets the next ones
+const blockSize = (k) => BLOCK[k] || BLOCK.other;
+const numbersLeft = (k) => sum(state.sync.blocks[k] || [], ([from, to]) => to - from + 1);
+// the next number of this device, or 0 if it has none left; then the label comes with the next connection
+function takeNumber(k) {
+  const b = state.sync.blocks[k] || [];
+  while (b.length && b[0][0] > b[0][1]) b.shift();
+  return b.length ? b[0][0]++ : 0;
+}
+// letters that only this device knows so far can't be used up elsewhere
+const countedOnline = (letters) => !!state.sync?.base['c:' + letters];
+const givenOnline = (k) => (countedOnline(k) ? JSON.parse(state.sync.base['c:' + k].v).n : 0),
+  usedUpOnline = (k) => givenOnline(k) + BLOCK.other[0] > MOST_NUMBER && !numbersLeft(k);
+// which numbers to ask for: [key, first, last]
+function blocksToTake() {
+  const out = [],
+    ask = (k, highest) => {
+      const [size, least] = blockSize(k);
+      if (numbersLeft(k) >= least && countedOnline(k)) return;
+      const n = Math.max(highest, givenOnline(k));
+      if (k !== '#' && n + size > MOST_NUMBER) return;
+      out.push([k, n + 1, n + size]);
+    };
+  ask('#', Math.max(countedOnline('#') ? 0 : state.lastNo || 0, ...state.stock.map((p) => digitsOf(p.no))));
+  for (const letters of unique(state.projects.filter((pr) => !pr.loose && !pr.done && pr.let).map((pr) => pr.let)))
+    ask(letters, state.given[letters] || 0);
+  return out;
+}
+
 /* ==== numbers.js ==== */
 // One system for everything that has a name, settled on 30 Dec 2026 and not to be changed once numbers stand on real wood: one or two
 // letters and up to three digits, no two the same, and none is ever given twice, also not when its piece or project is long gone.
@@ -3760,18 +3864,27 @@ const digitsOf = (no) => {
   const [, , round, n] = no.match(/^(.)(\D?)(\d+)$/);
   return ROUNDS.indexOf(round) * MOST_NUMBER + +n;
 };
+// While syncing, each device has numbers of its own to give out, see sync.js. '' = none left until the next connection.
 const newNumber = (m) => {
-  const n = (state.lastNo = Math.max(state.lastNo || 0, ...state.stock.map((p) => digitsOf(p.no))) + 1),
-    round = ROUNDS[Math.floor((n - 1) / MOST_NUMBER)];
+  const highest = Math.max(state.lastNo || 0, ...state.stock.map((p) => digitsOf(p.no))),
+    n = state.sync ? takeNumber('#') : highest + 1;
+  if (!n) return '';
+  state.lastNo = Math.max(highest, n);
+  const round = ROUNDS[Math.floor((n - 1) / MOST_NUMBER)];
   return (LETTERS[woodKind(m)] || 'X') + (round === undefined ? n : round + (((n - 1) % MOST_NUMBER) + 1));
 };
-// for samples, stock saved before there were numbers, and backups
+// for samples, stock saved before there were numbers, backups, and what was added while there were none left. Returns how many were given
 function numberStock() {
   const taken = new Set();
+  let given = 0;
   for (const p of state.stock) {
-    if (!isNumber(p.no) || taken.has(digitsOf(p.no))) p.no = newNumber(p.m);
-    taken.add(digitsOf(p.no));
+    if (!isNumber(p.no) || taken.has(digitsOf(p.no))) {
+      p.no = newNumber(p.m);
+      if (p.no) given++;
+    }
+    if (p.no) taken.add(digitsOf(p.no));
   }
+  return given;
 }
 const plateHtml = (p) => (p.no ? `<span class="plate"><span class="vh">Number </span>${p.no}</span>` : '');
 
@@ -4001,7 +4114,9 @@ const wantOf = (cuts) => {
 // The letters are taken from the project's name and can be changed in its details. No two projects at work have the same.
 const lettersTaken = (pr, letters) => state.projects.some((o) => o !== pr && !o.done && o.let === letters);
 const freeLetters = (pr, letters) =>
-  !sheetPair(letters) && !lettersTaken(pr, letters) && (state.given[letters] || 0) < MOST_NUMBER - MOST;
+  !sheetPair(letters) &&
+  !lettersTaken(pr, letters) &&
+  Math.max(state.given[letters] || 0, givenOnline(letters)) < MOST_NUMBER - MOST;
 function lettersFor(pr) {
   const words = pr.name.normalize('NFD').replace(/[^a-z\s-]/gi, '').toUpperCase().split(/[\s-]+/).filter(Boolean), // prettier-ignore
     all = words.join('') || 'A',
@@ -4022,21 +4137,32 @@ const cutsOf = (pr) => pr.plan.flatMap((s) => s.cuts);
 function setLetters(pr, letters) {
   if (pr.let === letters) return;
   pr.let = letters;
-  if (state.given[letters]) for (const c of cutsOf(pr)) c.splice(5);
+  if (state.given[letters] || countedOnline(letters)) for (const c of cutsOf(pr)) c.splice(5);
 }
+// Returns how many labels were given. While syncing, letters that other devices know, too, have numbers in blocks, see sync.js.
 function labelCuts() {
+  let labelled = 0;
   for (const pr of state.projects) {
     if (pr.loose || pr.done) continue;
     const at = (c) => pr.parts.findIndex((x) => x.id === c[4]),
       cuts = cutsOf(pr).sort((a, b) => at(a) - at(b)), // the same size gets numbers in a row
       seen = new Set();
     if (!pr.let || lettersTaken(pr, pr.let)) setLetters(pr, lettersFor(pr));
-    if ((state.given[pr.let] || 0) + cuts.filter((c) => !c[5]).length > MOST_NUMBER) setLetters(pr, lettersFor(pr));
+    if ((state.given[pr.let] || 0) + cuts.filter((c) => !c[5]).length > MOST_NUMBER || usedUpOnline(pr.let))
+      setLetters(pr, lettersFor(pr));
     for (const c of cuts) seen.has(c[5]) ? c.splice(5) : c[5] && seen.add(c[5]);
     let last = Math.max(state.given[pr.let] || 0, ...seen);
-    for (const c of cuts) if (!c[5]) c[5] = ++last;
+    for (const c of cuts) {
+      if (c[5]) continue;
+      const n = countedOnline(pr.let) ? takeNumber(pr.let) : last + 1;
+      if (!n) break;
+      c[5] = n;
+      last = Math.max(last, n);
+      labelled++;
+    }
     if (last) state.given[pr.let] = last;
   }
+  return labelled;
 }
 // the same cuts arranged anew keep their labels
 const keepLabels = (cuts, old) => {
@@ -4180,7 +4306,7 @@ function reserveCuts(pr, p, [l, w], c, q) {
   return tight;
 }
 const addPart = (pr, x) => {
-  const part = { cut: 0, got: 0, buy: 0, ...x, id: Math.max(0, ...pr.parts.map((y) => y.id)) + 1 };
+  const part = { cut: 0, got: 0, buy: 0, ...x, id: newId() };
   pr.parts.push(part);
   return part;
 };
@@ -4605,7 +4731,7 @@ const shoppingText = (groups, full) =>
     .join('\n\n');
 
 // from a backup file: only what the app knows. ids = the new id of each piece in that file, pics = its photos
-function readProjects(list, ids, pics) {
+function readProjects(list, ids, pics, own = []) {
   const count = (x, most = MOST) => Math.min(most, Math.floor(toNumber(x))),
     text = (x) => String(x ?? '').slice(0, 80);
   return (Array.isArray(list) ? list : []).map((pr, i) => {
@@ -4614,7 +4740,7 @@ function readProjects(list, ids, pics) {
         const l = Math.round(toNumber(x.l)),
           w = Math.round(toNumber(x.w));
         return {
-          id: count(x.id, 1e9),
+          id: count(x.id, Number.MAX_SAFE_INTEGER),
           name: text(x.name),
           m: text(x.m),
           t: toNumber(x.t),
@@ -4628,7 +4754,7 @@ function readProjects(list, ids, pics) {
       })
       .filter((x, k, all) => x.id && x.m && x.t && x.w && all.findIndex((y) => y.id === x.id) === k);
     return {
-      id: i + 1,
+      id: own[i]?.[1] || newId(),
       name: text(pr.name) || 'Project',
       client: text(pr.client),
       date: isDay(pr.date) ? pr.date : dayOf(),
@@ -5568,6 +5694,96 @@ const searchScore = (x) => {
     (r.odd ? 1 : 0)
   );
 };
+
+/* ==== merge.js ==== */
+// Bringing together what two devices changed: base = what both last had in common, mine = this device now, theirs = the server now.
+// Only one side changed something: that counts. Both changed the same detail: mine, because it arrives last. Numbers of pieces are not
+// replaced but counted on, so 5 minus 1 here and minus 2 there makes 2. What one side removed stays removed.
+// No screen and no network in here, so all of it can be tested.
+
+// always the same text for the same content, whatever the order of its fields
+const canon = (x) =>
+  JSON.stringify(x, (k, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((k) => [k, v[k]]),
+        )
+      : v,
+  );
+const alike = (a, b) => canon(a) === canon(b);
+const COUNTED = ['q', 'o', 'cut', 'got', 'buy'];
+// what makes an entry of a list the same one on both sides; every other list goes by the whole entry
+const ENTRY = { parts: (x) => x.id, used: (x) => [x.m, x.t, x.l, x.w].join('|') };
+
+function mergeValue(name, base, mine, theirs, counts = true) {
+  if (alike(mine, base)) return theirs;
+  if (alike(theirs, base)) return mine;
+  if (mine === undefined || theirs === undefined) return undefined;
+  if (counts && COUNTED.includes(name) && [base, mine, theirs].every((x) => typeof x === 'number'))
+    return Math.max(0, theirs + mine - base); // also when both are alike: one used here and one there are two
+  if (Array.isArray(mine) && Array.isArray(theirs)) return mergeList(name, base || [], mine, theirs, counts);
+  if ([mine, theirs].every((x) => x && typeof x === 'object')) return mergeFields(base || {}, mine, theirs, counts);
+  return mine;
+}
+function mergeFields(base, mine, theirs, counts) {
+  const out = {};
+  for (const k of unique([...Object.keys(theirs), ...Object.keys(mine)])) {
+    const v = mergeValue(k, base[k], mine[k], theirs[k], counts);
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+function mergeList(name, base, mine, theirs, counts) {
+  const key = Object.hasOwn(ENTRY, name) && ENTRY[name];
+  if (key) {
+    const [b, m, t] = [base, mine, theirs].map((list) => new Map(list.map((x) => [key(x), x])));
+    return unique([...t.keys(), ...m.keys()])
+      .map((k) => mergeValue('', b.get(k), m.get(k), t.get(k), counts))
+      .filter(Boolean);
+  }
+  const without = (list, gone) => {
+      const left = gone.map(canon);
+      return list.filter((x) => {
+        const at = left.indexOf(canon(x));
+        if (at >= 0) left.splice(at, 1);
+        return at < 0;
+      });
+    },
+    out = without(theirs, without(base, mine));
+  for (const x of without(mine, base)) if (name === 'plan' || !out.some((y) => alike(x, y))) out.push(x);
+  if (name === 't') out.sort((a, b) => a - b);
+  return name === 'plan' ? onePlaceEach(out) : out;
+}
+// Both sides put a cut on the same sheet: the cuts that were there before would now be in the plan twice. The label tells.
+const onePlaceEach = (plan) => {
+  const seen = new Set();
+  return plan
+    .map((s) => ({
+      ...s,
+      cuts: s.cuts.filter((c) => {
+        const k = c[5] && `${c[4]}|${c[5]}`;
+        if (k && seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      }),
+    }))
+    .filter((s, i) => s.cuts.length || s.whole || !plan[i].cuts.length);
+};
+// one item, or null where it doesn't exist (any more). kind = the letter its key starts with, see sync.js
+function mergeItem(kind, base, mine, theirs) {
+  if (alike(mine, base)) return theirs;
+  if (alike(theirs, base)) return mine;
+  if (!base && alike(mine, theirs)) return mine;
+  if (!mine || !theirs) {
+    // one side used the last of it, the other added some: those are still there
+    const x = mine || theirs;
+    return base && kind === 's' && x.q > base.q ? { ...x, q: x.q - base.q } : base ? null : x;
+  }
+  const out = mergeFields(base || {}, mine, theirs, kind !== 'm');
+  return kind === 's' && !out.q ? null : out;
+}
 
 /* ==== icons.js ==== */
 // Material icons (Google, Apache 2.0)
@@ -6841,6 +7057,13 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.36',
+    '30 Dec 2026, 11:31',
+    [
+      'Groundwork for “Sync between devices”. It isn’t switched on yet, and nothing leaves this phone. Everything should work as before.',
+    ],
+  ],
   [
     '0.35',
     '30 Dec 2026, 11:27',
@@ -8640,7 +8863,7 @@ ${
   },
   files() {
     return {
-      h: `<h1>Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label></section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
+      h: `<h1>Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}${state.sync ? '<p class="soft">Sign out of syncing to load a backup, as it would replace the list on every device.</p>' : '<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label>'}</section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
     };
   },
   // from the version number on the home screen
@@ -8783,9 +9006,18 @@ function headerHtml(stay) {
                     ? state.label.left
                       ? 'Add an offcut'
                       : 'Add a piece'
-                    : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news', 'settings', 'tasks'].includes(
-                          state.v,
-                        )
+                    : [
+                          'presets',
+                          'mat',
+                          'thickness',
+                          'moveto',
+                          'files',
+                          'load',
+                          'news',
+                          'settings',
+                          'tasks',
+                          'sync',
+                        ].includes(state.v)
                       ? 'Panel Pantry'
                       : state.flow === 'add'
                         ? 'Add a piece'
@@ -8819,6 +9051,8 @@ const screenIsStale = () =>
   (state.v === 'u_got' && !supplyById(state.bought?.id)) ||
   (state.v === 'receipt' && !receiptById(state.receipt)) ||
   (state.v === 'load' && !pendingBackup) ||
+  (state.v === 'sync' && !SYNC) ||
+  (state.v === 'join' && !joining) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
   (state.v === 'thickness' && !materialByName(state.mat)?.t.includes(state.matT)) ||
   (state.v === 'moveto' && !state.locs.includes(state.from)) ||
@@ -9471,7 +9705,7 @@ function render() {
   $('head').innerHTML = headerHtml(o.nobar);
   v.className = ['home', 'used'].includes(state.v) ? state.v : '';
   $('phone').className = state.v === 'home' ? 'athome' : '';
-  v.innerHTML = (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
+  v.innerHTML = newsHtml() + (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';
   const u = $('undo');
   u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));
@@ -9900,7 +10134,7 @@ const actions = {
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
     openSheet(
       'Menu',
-      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul>`,
+      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${SYNC ? it('sync', 'sync', 'Sync between devices', state.sync ? esc(state.sync.stop ? 'Signed out' : state.sync.name) : '') : soon('sync', 'Sync between devices')}</ul>`,
     );
   },
   shutsheet() {
@@ -10181,7 +10415,7 @@ const actions = {
     const l = toNumber(f.l),
       w = toNumber(f.w),
       p = {
-        id: f.id || nextId(),
+        id: f.id || newId(),
         m: f.m,
         t: toNumber(f.t),
         l: Math.max(l, w),
@@ -10224,6 +10458,7 @@ const actions = {
     }
     state.label = { id, n: p.q, left, old: left ? state.used.no : '' };
     state.form = f.list ? { id: 0, list: 1, at: id } : null; // all that finish() still needs to know
+    if (!(twin || p).no) return actions.written(); // no number left until the next connection
     go('label', 1);
   },
   // the number is on the wood, or not: on to where saving leads
@@ -10630,7 +10865,7 @@ const openProject = (id) => {
 let finished = null;
 const world = (pr) => JSON.stringify([state.stock, state.projects.filter((x) => x !== pr).map((x) => [x.id, x.plan])]);
 const blankProject = () => ({
-  id: Math.max(0, ...state.projects.map((pr) => pr.id)) + 1,
+  id: newId(),
   name: '',
   client: '',
   date: dayOf(),
@@ -11389,7 +11624,7 @@ const supplyLook = (s) =>
 const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
 function addSampleSupplies() {
   for (const x of sampleSupplies()) {
-    const s = { ...x, id: nextSupplyId(), on: Date.now() };
+    const s = { ...x, id: newId(), on: Date.now() };
     s.s = supplyLook(s);
     if (!state.supplies.some((y) => y.s === s.s && isSampleSupply(y))) state.supplies.push(s);
   }
@@ -11406,7 +11641,6 @@ function migrateSupplies() {
     if (size) s.s = supplyLook(s);
   }
 }
-const nextSupplyId = () => Math.max(0, ...state.supplies.map((s) => s.id)) + 1;
 // from a backup file: only what the app knows
 function readSupplies(list, photos, locs) {
   const count = (x) => Math.min(MOST_SUPPLY, Math.floor(toNumber(x))),
@@ -11431,7 +11665,7 @@ function readSupplies(list, photos, locs) {
       ...(typeof s?.s === 'string' && { s: s.s.slice(0, 1000) }),
     }))
     .filter((s) => s.k && s.name && (s.k !== 'bucket' || s.ml))
-    .map((s, i) => ({ id: i + 1, ...s }));
+    .map((s) => ({ id: newId(), ...s }));
 }
 
 // ---- the screens
@@ -11488,7 +11722,14 @@ Object.assign(screens, {
       packed = s.k !== 'piece',
       paint = inPaint(s);
     return {
-      h: `<h1>${s.id ? (paint ? 'Edit paint' : 'Edit hardware') : paint ? 'Add paint' : 'Add hardware'}</h1>${paint ? '' : twoWays('Count', 'countby', s.k, [['piece', 'Single pieces'], ['box', 'Boxes of screws']])}<div class="partin details">${supplyField('name', 'Name', s.name, paint ? 'toamount' : packed ? 'tolength' : 'typed')}${
+      h: `<h1>${s.id ? (paint ? 'Edit paint' : 'Edit hardware') : paint ? 'Add paint' : 'Add hardware'}</h1>${
+        paint
+          ? ''
+          : twoWays('Count', 'countby', s.k, [
+              ['piece', 'Single pieces'],
+              ['box', 'Boxes of screws'],
+            ])
+      }<div class="partin details">${supplyField('name', 'Name', s.name, paint ? 'toamount' : packed ? 'tolength' : 'typed')}${
         paint
           ? `<div class="volume">${supplyField('amt', 'Bucket size', s.amt, 'typed', ' inputmode="decimal"')}${twoWays('Unit', 'unit', s.unit, [['l', 'Litres'], ['ml', 'ml']])}</div>` // prettier-ignore
           : packed
@@ -11613,7 +11854,7 @@ Object.assign(actions, {
     let s = supplyById(x.id);
     const before = s ? supplyTotal(s) : 0;
     if (s) Object.assign(s, kept);
-    else state.supplies.push((s = { id: nextSupplyId(), ...kept, low: 0, on: Date.now() }));
+    else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
     supplyChanged(s, before);
     state.sup = null;
     state.tab = paint ? 'paint' : 'hardware';
@@ -11710,13 +11951,11 @@ const readExtras = (list) =>
         .slice(0, 100),
     ) // prettier-ignore
     .filter(Boolean)
-    .map((text, i) => ({ id: i + 1, text }));
+    .map((text) => ({ id: newId(), text }));
 
 Object.assign(actions, {
   addextra() {
-    addOneByOne('extra', state.extras, (text) =>
-      state.extras.push({ id: Math.max(0, ...state.extras.map((x) => x.id)) + 1, text }),
-    );
+    addOneByOne('extra', state.extras, (text) => state.extras.push({ id: newId(), text }));
   },
   gotextra(d) {
     const x = state.extras.find((x) => x.id === +d.v);
@@ -12145,12 +12384,16 @@ async function readBackup(file) {
         ([k, v]) => /^p\d+$/.test(k) && /^data:image\/(jpeg|png|webp|gif);base64,[\w+/=]+$/.test(v),
       ),
     );
+    // everything gets a new id, and what refers to it follows
+    const freshIds = (list) => (Array.isArray(list) ? list : []).map((x) => [x?.id, newId()]),
+      pieceIds = freshIds(o.stock),
+      projectIds = freshIds(o.projects);
     d = {
       at: str(o.at || ''),
       pics,
       stock: o.stock
         .map((p, i) => ({
-          id: i + 1,
+          id: pieceIds[i][1],
           m: str(p.m),
           t: toNumber(p.t),
           l: toNumber(p.l),
@@ -12178,8 +12421,8 @@ async function readBackup(file) {
       locs: unique(o.locs.map(str)),
       lastLoc: str(o.lastLoc || ''),
       work: 0, // the projects get new ids
-      projects: readProjects(o.projects, new Map(o.stock.map((p, i) => [p.id, i + 1])), pics),
-      uses: readUses(o.uses, new Map((Array.isArray(o.projects) ? o.projects : []).map((pr, i) => [pr.id, i + 1]))),
+      projects: readProjects(o.projects, new Map(pieceIds), pics, projectIds),
+      uses: readUses(o.uses, new Map(projectIds)),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     d.given = Object.fromEntries(
@@ -12601,7 +12844,7 @@ const leaveOverlays = () => {
 // the offcut of a sheet that was cut, straight into the stock
 function addOffcut(u, [l, w, turned]) {
   const p = {
-      id: nextId(),
+      id: newId(),
       m: u.m,
       t: u.t,
       l,
@@ -13190,6 +13433,665 @@ document.addEventListener('visibilitychange', () => {
   );
 });
 
+/* ==== sync.js ==== */
+// The same stock on several devices. Each keeps all of it, so everything works without a connection; in between they compare notes
+// through a small database on the internet (Firebase, set up in platform.js). Who may read it is decided there, by firestore.rules.
+//
+//   What is shared: stock, projects, hardware and paint, materials, locations, other items on the shopping list, the record of what was used.
+//   What never leaves the device: photos, pictures and receipts.
+//
+//   state.sync   there only while signed in: uid, email, ws and name = the workspace, refresh = the key that keeps him signed in,
+//                base    what this device and the server last agreed on, per item: v = the item as text or null, t = its version there,
+//                        o = the last few uploads that are in it
+//                sent    the last uploads, each with its name (op) and what was in it. An upload can arrive although the answer got
+//                        lost; its name in o then tells that these changes are not to be counted a second time
+//                at      how far the changes were read; sure 1 = nothing can turn up late before that
+//                blocks  numbers for labels that only this device gives out, see takeNumber()
+//                last    when it last compared notes; stop = why it doesn't any more: 'signin' or 'list'
+//   state.kept   photos of shared pieces while signed out, so they are back after signing in again
+//
+// An item is one entry with a name of its own: s:<id> piece, p:<id> project, u:<id> supply, x:<id> other item, e:<time> used wood,
+// m:<name> material, l:<name> location, and c:<letters> how far the numbers of labels are given out (c:# for pieces).
+
+const SHARED = { s: 'stock', p: 'projects', u: 'supplies', x: 'extras', e: 'uses' };
+const OWN_FIELDS = { s: { photos: [] }, p: { pic: '' }, u: { pics: [] } }; // stay on the device, with what they are at first
+const nameKey = (kind, x) => `${kind}:${kind === 'e' ? x.on : x.id}`;
+const withoutOwn = (kind, x) => {
+  const out = { ...x };
+  for (const k of ['photos', 'pics', 'pic']) delete out[k]; // whatever kind it is, so a new one with pictures is safe as well
+  return out;
+};
+// everything that is shared, by key. from = the state, or what Undo would bring back
+function sharedItems(from) {
+  const out = new Map();
+  for (const kind in SHARED)
+    for (const x of from[SHARED[kind]]) out.set(nameKey(kind, x), JSON.parse(canon(withoutOwn(kind, x))));
+  for (const m of from.mats) out.set('m:' + m.n, JSON.parse(canon(m)));
+  for (const n of from.locs) out.set('l:' + n, { n });
+  return out;
+}
+const sharedItem = (from, key) => {
+  const kind = key[0],
+    name = key.slice(2);
+  if (kind === 'm') return from.mats.find((m) => m.n === name) || null;
+  if (kind === 'l') return from.locs.includes(name) ? { n: name } : null;
+  const x = from[SHARED[kind]].find((x) => nameKey(kind, x) === key);
+  return x ? withoutOwn(kind, x) : null;
+};
+function putItem(into, key, item) {
+  const kind = key[0],
+    name = key.slice(2);
+  if (kind === 'l') {
+    if (!item) into.locs = into.locs.filter((l) => l !== name);
+    else if (!into.locs.includes(name)) into.locs.push(name);
+    return;
+  }
+  const list = kind === 'm' ? into.mats : into[SHARED[kind]],
+    at = list.findIndex((x) => (kind === 'm' ? x.n === name : nameKey(kind, x) === key));
+  if (!item) {
+    if (at >= 0) list.splice(at, 1);
+    return;
+  }
+  const own = OWN_FIELDS[kind],
+    old = list[at] || state.kept?.[key],
+    x = { ...item };
+  for (const k in own) x[k] = old?.[k] ?? structuredClone(own[k]);
+  if (at >= 0) list[at] = x;
+  else list.push(x);
+}
+// the same order everywhere, or two devices would arrange the cuts of a project differently and correct each other forever
+const inOrder = (from) => {
+  for (const kind of ['s', 'p', 'u', 'x']) from[SHARED[kind]].sort((a, b) => a.id - b.id);
+  from.uses.sort((a, b) => a.on - b.on);
+};
+const UNDO_LISTS = [
+  'stock',
+  'mats',
+  'locs',
+  'lastLoc',
+  'got',
+  'projects',
+  'receipts',
+  'uses',
+  'supplies',
+  'extras',
+  'tasks',
+]; // in the order of rememberUndo()
+// Undo puts back whole lists. What came in from elsewhere since then has to be in them, or Undo would take that back, too.
+function changeUndo(changes) {
+  for (let u = state.undo; u; u = u.prev) {
+    if (!u.data) continue;
+    const lists = JSON.parse(u.data),
+      old = Object.fromEntries(UNDO_LISTS.map((k, i) => [k, lists[i]]));
+    if (!SHARED_LISTS.every((k) => old[k])) continue;
+    for (const [key, base, theirs] of changes) putItem(old, key, mergeItem(key[0], base, sharedItem(old, key), theirs));
+    inOrder(old);
+    u.data = JSON.stringify(UNDO_LISTS.map((k) => old[k]));
+  }
+}
+const SHARED_LISTS = [...Object.values(SHARED), 'mats', 'locs'];
+// a form that is open takes over what was changed elsewhere, except where he has typed something else
+function changeForms(key, base, theirs) {
+  const kind = key[0],
+    id = +key.slice(2),
+    follow = (o, b, t) => {
+      const text = (x) => String(x || ''); // a form has '' where the list has 0
+      for (const k in t)
+        if (k in o && text(o[k]) === text(b?.[k]) && text(o[k]) !== text(t[k])) o[k] = structuredClone(t[k]);
+    };
+  if (kind === 's' && state.form?.id === id) {
+    if (theirs) return follow(state.form, base, theirs);
+    state.form = null;
+    state.news = 'That piece was just used or removed on another device.';
+  }
+  if (kind === 'p' && theirs) {
+    if (state.np?.id === id) follow(state.np, base, theirs);
+    const part = (pr) => pr?.parts.find((x) => x.id === state.part?.id);
+    if (state.pr === id && state.part?.id && part(theirs)) follow(state.part, part(base), part(theirs));
+  }
+  if (kind === 'u' && theirs && state.sup?.id === id) follow(state.sup, base, theirs);
+}
+// changes = [[key, base, theirs]]: puts them together with what was changed here
+function takeIn(changes) {
+  const planned = () =>
+      state.projects.flatMap((pr) => pr.plan.map((s) => ({ pr, s, p: pieceById(s.p), n: Math.max(1, s.cuts.length) }))),
+    gone = state.projects.flatMap((pr) => pr.plan.map((s) => [s.p, pieceById(s.p)]));
+  changeUndo(changes);
+  for (const [key, base, theirs] of changes) {
+    changeForms(key, base, theirs);
+    putItem(state, key, mergeItem(key[0], base, sharedItem(state, key), theirs));
+  }
+  inOrder(state);
+  // one side removed a material or location that the other side has just used
+  for (const p of state.stock) {
+    if (!materialByName(p.m)) state.mats.push({ n: p.m, t: [p.t], full: [] });
+    if (!state.locs.includes(p.loc)) state.locs.push(p.loc);
+  }
+  if (!state.locs.length) state.locs.push('Workshop');
+  if (!state.locs.includes(state.lastLoc)) state.lastLoc = state.locs[0];
+  // reservations that can't both be: the same sheet twice, or on one that was used meanwhile
+  const before = planned(),
+    known = new Map(gone);
+  tidyProjects();
+  const after = planned(),
+    count = (list, x) => list.filter((y) => y.pr.id === x.pr.id && y.s.p === x.s.p).reduce((n, y) => n + y.n, 0),
+    lost = unique(
+      before
+        .filter((x) => count(after, x) < count(before, x))
+        .map((x) => {
+          const p = x.p || known.get(x.s.p);
+          return `${p ? `${pieceName(p)}${p.no ? ` (${p.no})` : ''}` : 'A piece'} for ${x.pr.name}`;
+        }),
+    );
+  if (lost.length) state.news = `No longer reserved: ${lost.join('; ')}. It was used or reserved on another device.`;
+}
+
+// ---- talking to the server
+
+class SyncError extends Error {
+  constructor(why, more = '') {
+    super(more || why);
+    this.why = why; // offline, signin (signed out by the server), list (not a member), again (somebody was faster), busy, other
+  }
+}
+const PATIENCE_MS = 20000;
+let idToken = '',
+  idTokenEnds = 0;
+async function ask(url, options) {
+  let r;
+  try {
+    r = await fetch(url, { ...options, signal: AbortSignal.timeout(PATIENCE_MS), referrerPolicy: 'origin' });
+  } catch {
+    throw new SyncError('offline');
+  }
+  let d;
+  try {
+    d = await r.json();
+  } catch {
+    throw new SyncError(r.ok ? 'offline' : 'other', `Status ${r.status}`);
+  }
+  if (r.ok) return d;
+  const e = (Array.isArray(d) ? d[0] : d)?.error || {};
+  throw Object.assign(new SyncError('other', String(e.message || r.status)), {
+    status: e.status || '',
+    code: r.status,
+  });
+}
+const postJson = (url, body, token) =>
+  ask(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
+    body: JSON.stringify(body),
+  });
+async function signInWith(email, password) {
+  const d = await postJson(`${SYNC.signIn}/accounts:signInWithPassword?key=${SYNC.key}`, {
+    email,
+    password,
+    returnSecureToken: true,
+  });
+  idToken = d.idToken;
+  idTokenEnds = Date.now() + d.expiresIn * 1000;
+  return { uid: d.localId, email: d.email || email, refresh: d.refreshToken };
+}
+async function tokenNow() {
+  if (idToken && Date.now() < idTokenEnds - 3e5) return idToken;
+  let d;
+  try {
+    d = await ask(`${SYNC.token}/token?key=${SYNC.key}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: state.sync.refresh }).toString(),
+    });
+  } catch (e) {
+    // the password was changed, or the sign-in switched off
+    if (e.code === 400 || e.code === 403) e.why = 'signin';
+    throw e;
+  }
+  idToken = d.id_token;
+  idTokenEnds = Date.now() + d.expires_in * 1000;
+  state.sync.refresh = d.refresh_token;
+  return idToken;
+}
+const DOCS = () => `projects/${SYNC.project}/databases/(default)/documents`;
+async function database(path, body, token) {
+  try {
+    return await postJson(`${SYNC.data}/${DOCS()}${path}`, body, token || (await tokenNow()));
+  } catch (e) {
+    if (e.code === 401) {
+      idToken = '';
+      e.why = 'offline'; // the next try gets a new one
+    }
+    if (e.status === 'PERMISSION_DENIED') e.why = 'list';
+    if (['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'ABORTED', 'NOT_FOUND'].includes(e.status)) e.why = 'again';
+    if (e.status === 'RESOURCE_EXHAUSTED') e.why = 'busy';
+    throw e;
+  }
+}
+// the workspaces this person is a member of. One for now; with accounts later, everybody has at least their own
+async function workspacesOf(uid, token) {
+  const d = await database(
+    ':runQuery',
+    {
+      structuredQuery: {
+        from: [{ collectionId: 'workspaces' }],
+        where: { fieldFilter: { field: { fieldPath: 'members' }, op: 'ARRAY_CONTAINS', value: { stringValue: uid } } },
+        limit: 10,
+      },
+    },
+    token,
+  );
+  return d
+    .filter((x) => x.document)
+    .map(({ document: x }) => ({ ws: x.name.split('/').pop(), name: x.fields.name?.stringValue || 'Workshop' }));
+}
+const docName = (ws, key) => `${DOCS()}/workspaces/${ws}/items/${encodeURIComponent(key)}`;
+const PAGE = 300;
+// what changed on the server since at, as [{ key, v, t, o, at }], and the server's own time
+async function readChanges({ ws, at }, token) {
+  const out = [];
+  let from = null,
+    now = '';
+  for (;;) {
+    const d = await database(
+      `/workspaces/${ws}:runQuery`,
+      {
+        structuredQuery: {
+          from: [{ collectionId: 'items' }],
+          ...(at && {
+            where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { timestampValue: at } } },
+          }),
+          orderBy: [{ field: { fieldPath: 'at' } }, { field: { fieldPath: '__name__' } }],
+          ...(from && { startAt: { before: false, values: from } }),
+          limit: PAGE,
+        },
+      },
+      token,
+    );
+    const docs = d.filter((x) => x.document).map((x) => x.document);
+    now = d.at(-1)?.readTime || now;
+    for (const x of docs)
+      out.push({
+        key: decodeURIComponent(x.name.split('/').pop()),
+        v: x.fields.gone.booleanValue ? null : x.fields.v.stringValue,
+        t: x.updateTime,
+        o: (x.fields.ops.arrayValue.values || []).map((y) => y.stringValue),
+        at: x.fields.at.timestampValue,
+      });
+    if (docs.length < PAGE) return { docs: out, now };
+    from = [{ timestampValue: docs.at(-1).fields.at.timestampValue }, { referenceValue: docs.at(-1).name }];
+  }
+}
+// all of it or nothing. Refused if anybody changed one of them since this device last read it
+async function writeItems(items, op) {
+  const { ws, uid, base } = state.sync,
+    d = await database(':commit', {
+      writes: items.map(([key, v]) => ({
+        update: {
+          name: docName(ws, key),
+          fields: {
+            v: { stringValue: v ?? '' },
+            gone: { booleanValue: v === null },
+            ops: { arrayValue: { values: [...(base[key]?.o || []).slice(-4), op].map((x) => ({ stringValue: x })) } },
+            by: { stringValue: uid },
+          },
+        },
+        updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+        currentDocument: base[key] ? { updateTime: base[key].t } : { exists: false },
+      })),
+    });
+  return d.writeResults.map((x) => x.updateTime);
+}
+
+// ---- comparing notes
+
+const parsed = (v) => (v ? JSON.parse(v) : null);
+// what the server sent, as changes for takeIn(); keeps the books at the same time
+function noteChanges(docs) {
+  const { base, sent } = state.sync,
+    changes = [];
+  for (const { key, v, t, o } of docs) {
+    const old = base[key];
+    if (old?.t === t) continue;
+    const mine = sent.findLast((x) => o.includes(x.op) && !old?.o.includes(x.op) && key in x.v),
+      from = parsed(mine ? mine.v[key] : (old?.v ?? null));
+    base[key] = { v, t, o };
+    if (key[0] === 'c') continue; // how far the numbers are given out; nothing of it shows
+    changes.push([key, from, parsed(v)]);
+  }
+  return changes;
+}
+async function pull() {
+  const { at, sure } = state.sync,
+    from = at && !sure ? new Date(Date.parse(at) - 5000).toISOString() : at,
+    who = state.sync,
+    { docs, now } = await readChanges({ ws: who.ws, at: from });
+  if (state.sync !== who) return;
+  await quietMoment();
+  if (state.sync !== who) return;
+  const changes = noteChanges(docs),
+    last = docs.at(-1)?.at || at;
+  // An upload can become visible a moment after a later one. So the last seconds are read again, until they are over.
+  who.sure = last === at && Date.parse(now) - Date.parse(last) > 5000 ? 1 : 0;
+  who.at = last;
+  if (changes.length) {
+    takeIn(changes);
+    shownNews();
+  }
+}
+const changedItems = () => {
+  const { base } = state.sync,
+    now = sharedItems(state),
+    out = [];
+  for (const [key, x] of now) {
+    const v = canon(x);
+    if (base[key]?.v !== v) out.push([key, v]);
+  }
+  for (const key in base) if (key[0] !== 'c' && base[key].v !== null && !now.has(key)) out.push([key, null]);
+  return out;
+};
+const MOST_WRITES = 200;
+async function push() {
+  const who = state.sync;
+  for (;;) {
+    const blocks = blocksToTake(),
+      items = [...blocks.map(([k, , to]) => ['c:' + k, canon({ n: to })]), ...changedItems()].slice(0, MOST_WRITES);
+    if (!items.length) return;
+    const op = newId().toString(36);
+    who.sent = [...who.sent, { op, v: Object.fromEntries(items) }].slice(-3);
+    if (!save()) throw new SyncError('other', 'No room'); // without this note, a lost answer would make it count things twice
+    const times = await writeItems(items, op);
+    if (state.sync !== who) return;
+    items.forEach(
+      ([key, v], i) => (who.base[key] = { v, t: times[i], o: [...(who.base[key]?.o || []).slice(-4), op] }),
+    );
+    who.sent = who.sent.filter((x) => x.op !== op);
+    for (const [k, from, to] of blocks) (who.blocks[k] ??= []).push([from, to]);
+    if (blocks.length && numberStock() + labelCuts()) redraw();
+    save();
+  }
+}
+let syncing = null,
+  syncTimer = 0,
+  lastTouch = Date.now(),
+  pushDue = 0;
+const NEWS_MS = 10000, // how often it looks for changes while somebody is using the app
+  IDLE_MS = 60000; // and when it only lies there
+// one round: read what others did, then send what was done here. Never two at once
+const syncNow = () => (syncing ??= round().finally(() => (syncing = null)));
+async function round() {
+  if (!state.sync || state.sync.stop) return;
+  const who = state.sync;
+  pushDue = 0;
+  try {
+    for (let tries = 0; ; tries++) {
+      await pull();
+      if (state.sync !== who) return;
+      try {
+        await push();
+        break;
+      } catch (e) {
+        if (e.why !== 'again' || tries > 5) throw e;
+      }
+    }
+    who.last = Date.now();
+    who.trouble = '';
+  } catch (e) {
+    if (state.sync !== who) return;
+    who.trouble = e.why || 'other';
+    if (!e.why) console.error(e);
+    if (['signin', 'list'].includes(e.why)) who.stop = e.why;
+  }
+  save();
+  showSyncStatus();
+  planSync(!who.trouble && changedItems().length ? 1500 : undefined);
+}
+function planSync(ms) {
+  clearTimeout(syncTimer);
+  if (!state?.sync || state.sync.stop || document.hidden) return;
+  const idle = Date.now() - lastTouch > 3e5 || state.sync.trouble === 'busy';
+  syncTimer = setTimeout(syncNow, ms ?? (idle ? IDLE_MS : NEWS_MS));
+}
+// after each change that was saved
+function syncSoon() {
+  if (!state.sync || state.sync.stop || syncing || pushDue) return;
+  if (!changedItems().length) return;
+  pushDue = 1;
+  planSync(1500);
+}
+document.addEventListener('visibilitychange', () => (document.hidden ? clearTimeout(syncTimer) : planSync(300)));
+addEventListener('online', () => planSync(300));
+let fingerDown = 0;
+document.addEventListener('pointerdown', () => ((fingerDown = 1), (lastTouch = Date.now())), true);
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => (fingerDown = 0), true);
+
+// ---- on the screen
+
+// Changes from elsewhere never come in under his fingers: not while he types, drags, talks or has a menu open
+const isBusy = () =>
+  fingerDown ||
+  recogniser ||
+  sheet.open ||
+  $('full').open ||
+  ['rests', 'marks', 'join'].includes(state.v) ||
+  !!document.activeElement?.matches('input,textarea');
+const quietMoment = async () => {
+  while (isBusy()) await new Promise((ok) => setTimeout(ok, 300));
+};
+function redraw() {
+  if (!isBusy()) render();
+}
+const shownNews = () => {
+  shownScreen === state.v && render();
+};
+const newsHtml = () =>
+  state.news
+    ? `<div class="news" role="status"><p>${esc(state.news)}</p>${actionButton('newsread', '', 'OK', 'quiet')}</div>`
+    : '';
+const agoText = (ms) => {
+  const min = Math.floor((Date.now() - ms) / 6e4);
+  return min < 1 ? 'just now' : min < 60 ? `${min} min ago` : `on ${dayText(dayOf(new Date(ms)))}`;
+};
+const syncStatus = () => {
+  const { last, trouble, stop } = state.sync,
+    n = changedItems().length,
+    waiting = n ? ` ${n === 1 ? 'One change is' : n + ' changes are'} waiting to be sent.` : '';
+  if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting;
+  if (stop === 'list') return 'You are no longer on the list for this workspace.' + waiting;
+  if (trouble === 'offline') return `No connection right now. Everything works, and it catches up by itself.${waiting}`;
+  if (trouble === 'busy') return `The free amount for today is used up. It goes on tomorrow.${waiting}`;
+  if (trouble) return `That didn’t work. It tries again by itself.${waiting}`;
+  return last ? `Up to date, checked ${agoText(last)}.` : 'Getting everything…';
+};
+function showSyncStatus() {
+  if ($('syncstate')) $('syncstate').textContent = syncStatus();
+}
+const signInForm = () =>
+  `<form id="signin"><label class="lab">Email<input type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}></label><label class="lab">Password<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">Sign in</button></form>`;
+Object.assign(screens, {
+  sync() {
+    const s = state.sync;
+    return {
+      h: !s
+        ? `<h1>Sync between devices</h1><p>Sign in with the same email on your phone and computer to see the same stock and projects on both. Photos and receipts stay on each device.</p>${signInForm()}`
+        : `<h1>${esc(s.name)}</h1><p>Signed in as ${esc(s.email)}</p><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects and the shopping list are shared. Photos and receipts stay on this device.</p><div class="links">${s.stop === 'signin' ? '' : actionButton('synctry', '', 'Check now', 'link')}${actionButton('signout', '', 'Sign out', 'link')}</div>`,
+    };
+  },
+  // what is on this device and not in the shared list yet
+  join() {
+    const { pieces, projects } = joining.own,
+      what = [pieces && piecesText(pieces), projects && projectsText(projects)].filter(Boolean).join(' and ');
+    return {
+      h: `<div><h1>What about the ${what} on this device?</h1><p class="soft">A number that is already taken in the shared list will change.</p></div><div class="big">${actionButton('joinwith', 'add', '<span>Add them to the shared list</span>')}${actionButton('joinwith', '', '<span>Leave them out<small>They come back when you sign out</small></span>')}</div>`,
+      nobar: 1,
+    };
+  },
+});
+
+// ---- signing in and out
+
+const BEFORE = STORAGE_KEY + '-before-sync'; // what this device had of its own, for when he signs out
+const OWN_LISTS = [...SHARED_LISTS, 'lastLoc', 'lastNo', 'given', 'ownNo', 'smp', 'work'];
+let joining = null;
+// Old ids like 1, 2, 3 are on every device. Here everything gets one of its own, and what refers to it follows.
+function freshIds() {
+  const pieces = new Map(),
+    projects = new Map(),
+    renew = (list, seen) => {
+      for (const x of list) {
+        const id = newId();
+        seen?.set(x.id, id);
+        x.id = id;
+      }
+    };
+  renew(state.stock, pieces);
+  renew(state.projects, projects);
+  renew(state.supplies);
+  renew(state.extras);
+  for (const pr of state.projects) {
+    pr.plan = pr.plan.filter((s) => pieces.has(s.p)).map((s) => ({ ...s, p: pieces.get(s.p) }));
+    pr.skip = pr.skip.map((id) => pieces.get(id)).filter(Boolean);
+  }
+  for (const u of state.uses) if (u.pr) u.pr = projects.get(u.pr);
+  state.work = projects.get(state.work) || 0;
+}
+const forgetScreens = () => {
+  Object.assign(state, freshNavigation(), { np: null, part: null, sup: null, bought: null, rests: null, marks: null });
+  Object.assign(state, { pr: 0, shop: 0, flow: '' });
+};
+async function signIn(email, password) {
+  const who = await signInWith(email, password);
+  if (state.sync) {
+    // signed in again after the server had signed him out
+    Object.assign(state.sync, { refresh: who.refresh, stop: '', trouble: '' });
+    render();
+    return syncNow();
+  }
+  const [place] = await workspacesOf(who.uid, idToken);
+  if (!place) throw new SyncError('list');
+  const { docs } = await readChanges({ ws: place.ws, at: '' }, idToken);
+  joining = {
+    who: { ...who, ...place },
+    empty: !docs.some((x) => x.v !== null && x.key[0] !== 'c'),
+    own: {
+      pieces: countPieces(state.stock.filter((p) => !isSample(p))),
+      projects: state.projects.filter((pr) => !pr.loose && !isSampleProject(pr)).length,
+    },
+  };
+  // an empty workspace gets all there is, samples included; otherwise samples stay out and he decides about the rest
+  if (!joining.empty && (joining.own.pieces || joining.own.projects)) go('join', 1);
+  else await joinNow(joining.empty);
+}
+async function joinNow(add) {
+  const { who, empty } = joining;
+  joining = null;
+  try {
+    localStorage.setItem(BEFORE, JSON.stringify(Object.fromEntries(OWN_LISTS.map((k) => [k, state[k]]))));
+  } catch {
+    return showError('This device has no room left for syncing.');
+  }
+  if (add) {
+    if (!empty) {
+      state.projects = state.projects.filter((pr) => !isSampleProject(pr));
+      state.supplies = state.supplies.filter((s) => !isSampleSupply(s));
+      state.stock = state.stock.filter((p) => !isSample(p));
+    }
+    freshIds();
+  } else {
+    for (const k of SHARED_LISTS) state[k] = [];
+    state.work = 0;
+    state.given = {};
+  }
+  forgetScreens();
+  state.sync = { ...who, base: {}, sent: [], at: '', sure: 0, blocks: {}, last: 0, trouble: '', stop: '' };
+  state.v = 'sync';
+  state.hist = ['home'];
+  render();
+  await syncNow();
+  if (state.v === 'sync') render();
+}
+function signOut() {
+  const kept = { ...state.kept };
+  for (const kind in OWN_FIELDS)
+    for (const x of state[SHARED[kind]])
+      if (Object.keys(OWN_FIELDS[kind]).some((k) => x[k]?.length))
+        kept[nameKey(kind, x)] = Object.fromEntries(Object.keys(OWN_FIELDS[kind]).map((k) => [k, x[k]]));
+  let old = null;
+  try {
+    old = JSON.parse(localStorage.getItem(BEFORE));
+  } catch {}
+  const fresh = freshState();
+  for (const k of OWN_LISTS) state[k] = old ? old[k] : fresh[k];
+  state.kept = kept;
+  delete state.sync;
+  idToken = '';
+  forgetScreens();
+  state.v = 'home';
+  render();
+  localStorage.removeItem(BEFORE);
+}
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'signin') return;
+  e.preventDefault();
+  const button = $('signinnow'),
+    say = (t) => {
+      const p = $('signinerr');
+      if (!p) return;
+      p.textContent = t;
+      p.hidden = !t;
+      button.disabled = false;
+      button.textContent = 'Sign in';
+    };
+  say('');
+  button.disabled = true;
+  button.textContent = 'Signing in…';
+  try {
+    const mail = $('mail').value.trim(),
+      pass = $('pass').value;
+    document.activeElement?.blur();
+    await signIn(mail, pass);
+  } catch (e) {
+    if (!e.why) console.error(e);
+    say(
+      e.why === 'offline'
+        ? 'No connection. Signing in needs one.'
+        : e.why === 'list'
+          ? 'This sign-in is right, but it is not on the list of any workspace yet.'
+          : /INVALID|EMAIL_NOT_FOUND|MISSING/.test(e.message)
+            ? 'That email and password don’t match.'
+            : /TOO_MANY/.test(e.message)
+              ? 'Too many tries. Wait a few minutes.'
+              : /DISABLED/.test(e.message)
+                ? 'This sign-in was switched off.'
+                : 'That didn’t work. Try again in a moment.',
+    );
+  }
+});
+Object.assign(actions, {
+  newsread() {
+    state.news = '';
+    render();
+  },
+  synctry() {
+    state.sync.stop = '';
+    $('syncstate').textContent = 'Checking…';
+    syncNow();
+  },
+  joinwith(d) {
+    joinNow(!!d.v);
+  },
+  signout() {
+    const n = changedItems().length;
+    openSheet(
+      'Sign out',
+      `<div class="ask"><p>${n ? `${n === 1 ? 'One change has' : n + ' changes have'} not been sent yet and would be lost. ` : ''}The shared list leaves this device, and what it had before is back.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+    );
+  },
+  signoutnow() {
+    leaveSheet();
+    signOut();
+  },
+});
+
 /* ==== start.js ==== */
 // Loads what was saved, converts older data, and keeps the phone's back button in step.
 
@@ -13255,7 +14157,9 @@ const start = async (d) => {
   if (!d && !opened && !SUPPLY_SCREENS.includes(state.v)) state.tab = 'wood';
   if (!d && !opened) arrive();
   opened = true;
+  if (!SYNC) delete state.sync;
   render();
+  planSync(300);
 };
 // the same app open twice: the older window catches up when it is looked at again
 let changedElsewhere = 0;
@@ -13315,7 +14219,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-e1f26f7d') {
+    if (all.length && all.at(-1) !== 'sheet-stock-3b0aed68') {
       due = true;
       swap();
     }

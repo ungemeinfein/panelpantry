@@ -14,6 +14,10 @@ const readPrice = (x) => {
     return /^\d{1,6}([.,]\d{1,2})?$/.test(t) ? parseFloat(t.replace(',', '.')) : NaN;
   },
   priceText = (n) => (n === undefined ? '' : n.toFixed(2));
+// For everything that gets an id: no two alike, also not on two devices that are both offline, and later ones are higher. Never use
+// "the highest one + 1". Data from before 0.36 still has ids like 1, 2, 3; joining a shared list gives them new ones, see sync.js.
+let lastId = 0;
+const newId = () => (lastId = Math.max(lastId + 1, Date.now() * 1000 + Math.floor(Math.random() * 1000)));
 const unique = (a) => [...new Set(a)],
   sortedUnique = (a) => unique(a).sort((x, y) => x - y);
 const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"

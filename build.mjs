@@ -15,11 +15,11 @@ const root = dirname(fileURLToPath(import.meta.url));
 // prettier-ignore
 export const SCRIPTS = [
   // no screen involved
-  'platform', 'helpers', 'presets', 'state', 'stock', 'numbers', 'cutting', 'usage', 'projects', 'sentence',
+  'platform', 'helpers', 'presets', 'state', 'stock', 'blocks', 'numbers', 'cutting', 'usage', 'projects', 'sentence', 'merge',
   // pieces of screen
   'icons', 'textures', 'drawing', 'corner', 'changelog', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
-  'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'extras', 'tasks', 'wheel', 'events', 'backup', 'photos', 'gallery', 'menu', 'card-menu', 'settings', 'reserved', 'swipe', 'stretch', 'resume',
+  'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'extras', 'tasks', 'wheel', 'events', 'backup', 'photos', 'gallery', 'menu', 'card-menu', 'settings', 'reserved', 'swipe', 'stretch', 'resume', 'sync',
   // last, as start.js sets everything going
   'start', 'update',
 ];
@@ -60,13 +60,14 @@ export function build({ overlay, out = root } = {}) {
   ).slice(0, 8);
   script = script.replaceAll('__VERSION__', version);
 
-  // only this very script may run, and the page may talk to nothing but its own address
+  // only this very script may run, and the page may talk to nothing but its own address and the servers named in platform.js
+  const servers = new Set([...read('js/platform.js').matchAll(/'(https?:\/\/[\w.:-]+)/g)].map((x) => x[1]));
   const csp = [
     "default-src 'none'",
     `script-src 'sha256-${hash(script, 'sha256', 'base64')}'`,
     "style-src 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    "connect-src 'self'",
+    ["connect-src 'self'", ...servers].join(' '),
     "manifest-src 'self'",
     "worker-src 'self'",
     "base-uri 'none'",

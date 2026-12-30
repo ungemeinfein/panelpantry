@@ -305,7 +305,7 @@ ${
   },
   files() {
     return {
-      h: `<h1>Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label></section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
+      h: `<h1>Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}${state.sync ? '<p class="soft">Sign out of syncing to load a backup, as it would replace the list on every device.</p>' : '<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label>'}</section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
     };
   },
   // from the version number on the home screen
@@ -448,9 +448,18 @@ function headerHtml(stay) {
                     ? state.label.left
                       ? 'Add an offcut'
                       : 'Add a piece'
-                    : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news', 'settings', 'tasks'].includes(
-                          state.v,
-                        )
+                    : [
+                          'presets',
+                          'mat',
+                          'thickness',
+                          'moveto',
+                          'files',
+                          'load',
+                          'news',
+                          'settings',
+                          'tasks',
+                          'sync',
+                        ].includes(state.v)
                       ? 'Panel Pantry'
                       : state.flow === 'add'
                         ? 'Add a piece'
@@ -484,6 +493,8 @@ const screenIsStale = () =>
   (state.v === 'u_got' && !supplyById(state.bought?.id)) ||
   (state.v === 'receipt' && !receiptById(state.receipt)) ||
   (state.v === 'load' && !pendingBackup) ||
+  (state.v === 'sync' && !SYNC) ||
+  (state.v === 'join' && !joining) ||
   (state.v === 'mat' && !materialByName(state.mat)) ||
   (state.v === 'thickness' && !materialByName(state.mat)?.t.includes(state.matT)) ||
   (state.v === 'moveto' && !state.locs.includes(state.from)) ||

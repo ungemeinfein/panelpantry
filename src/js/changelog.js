@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.36',
+    '30 Dec 2026, 11:31',
+    [
+      'Groundwork for “Sync between devices”. It isn’t switched on yet, and nothing leaves this phone. Everything should work as before.',
+    ],
+  ],
+  [
     '0.35',
     '30 Dec 2026, 11:27',
     [

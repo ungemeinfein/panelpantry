@@ -107,12 +107,16 @@ async function readBackup(file) {
         ([k, v]) => /^p\d+$/.test(k) && /^data:image\/(jpeg|png|webp|gif);base64,[\w+/=]+$/.test(v),
       ),
     );
+    // everything gets a new id, and what refers to it follows
+    const freshIds = (list) => (Array.isArray(list) ? list : []).map((x) => [x?.id, newId()]),
+      pieceIds = freshIds(o.stock),
+      projectIds = freshIds(o.projects);
     d = {
       at: str(o.at || ''),
       pics,
       stock: o.stock
         .map((p, i) => ({
-          id: i + 1,
+          id: pieceIds[i][1],
           m: str(p.m),
           t: toNumber(p.t),
           l: toNumber(p.l),
@@ -140,8 +144,8 @@ async function readBackup(file) {
       locs: unique(o.locs.map(str)),
       lastLoc: str(o.lastLoc || ''),
       work: 0, // the projects get new ids
-      projects: readProjects(o.projects, new Map(o.stock.map((p, i) => [p.id, i + 1])), pics),
-      uses: readUses(o.uses, new Map((Array.isArray(o.projects) ? o.projects : []).map((pr, i) => [pr.id, i + 1]))),
+      projects: readProjects(o.projects, new Map(pieceIds), pics, projectIds),
+      uses: readUses(o.uses, new Map(projectIds)),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     d.given = Object.fromEntries(

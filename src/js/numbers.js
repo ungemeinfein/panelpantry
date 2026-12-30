@@ -18,17 +18,26 @@ const digitsOf = (no) => {
   const [, , round, n] = no.match(/^(.)(\D?)(\d+)$/);
   return ROUNDS.indexOf(round) * MOST_NUMBER + +n;
 };
+// While syncing, each device has numbers of its own to give out, see sync.js. '' = none left until the next connection.
 const newNumber = (m) => {
-  const n = (state.lastNo = Math.max(state.lastNo || 0, ...state.stock.map((p) => digitsOf(p.no))) + 1),
-    round = ROUNDS[Math.floor((n - 1) / MOST_NUMBER)];
+  const highest = Math.max(state.lastNo || 0, ...state.stock.map((p) => digitsOf(p.no))),
+    n = state.sync ? takeNumber('#') : highest + 1;
+  if (!n) return '';
+  state.lastNo = Math.max(highest, n);
+  const round = ROUNDS[Math.floor((n - 1) / MOST_NUMBER)];
   return (LETTERS[woodKind(m)] || 'X') + (round === undefined ? n : round + (((n - 1) % MOST_NUMBER) + 1));
 };
-// for samples, stock saved before there were numbers, and backups
+// for samples, stock saved before there were numbers, backups, and what was added while there were none left. Returns how many were given
 function numberStock() {
   const taken = new Set();
+  let given = 0;
   for (const p of state.stock) {
-    if (!isNumber(p.no) || taken.has(digitsOf(p.no))) p.no = newNumber(p.m);
-    taken.add(digitsOf(p.no));
+    if (!isNumber(p.no) || taken.has(digitsOf(p.no))) {
+      p.no = newNumber(p.m);
+      if (p.no) given++;
+    }
+    if (p.no) taken.add(digitsOf(p.no));
   }
+  return given;
 }
 const plateHtml = (p) => (p.no ? `<span class="plate"><span class="vh">Number </span>${p.no}</span>` : '');

@@ -57,6 +57,12 @@ async function phone(run, { samples, ...options } = {}) {
   await context.close();
 }
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sheet-stock')));
+// ids are made up on the spot, so '#project-1' stands for the first project, '#p-2' for the second piece and so on
+const nth = async (page, selector) => {
+  const [all, kind, n] = selector.match(/([a-z]+)-(\d+)/),
+    list = { p: 'stock', project: 'projects', forproject: 'projects', gotextra: 'extras' }[kind] || 'supplies';
+  return selector.replace(all, `${kind}-${(await stored(page))[list][n - 1].id}`);
+};
 const title = (page) => page.locator('#view h1').first().innerText();
 // one size question after another; the next one has to be on the screen before it is answered
 const answer = async (page, numbers) => {
@@ -562,7 +568,7 @@ test('a loaded backup shows every piece and keeps its photos', () =>
     await page.reload();
     await page.tap('#b-start-stock');
     assert.equal(await page.locator('.rows .piece').count(), 2);
-    await page.tap('#p-1');
+    await page.tap(await nth(page, '#p-1'));
     await page.waitForSelector('.gal img');
   }));
 
@@ -616,7 +622,7 @@ test('a hostile backup file runs nothing', () =>
     );
     await page.tap('#b-doload-');
     await page.tap('#b-start-stock');
-    await page.tap('#p-1');
+    await page.tap(await nth(page, '#p-1'));
     await page.tap('#back');
     await page.tap('#opts');
     await page.tap('#o-presets');
@@ -1033,7 +1039,7 @@ test('reserving a cut from Find: greyed out for others, and it moves to the offc
       // the project picked last is on the button, another one has to be picked first
       const change = page.locator('#b-reserve-ask');
       await ((await change.count()) ? change : page.locator('#reserve')).tap();
-      await page.tap(`#b-forproject-${id}`);
+      await page.tap(await nth(page, `#b-forproject-${id}`));
     };
     await reserve('800', '300', 1);
     assert.match(await page.locator('#view').innerText(), /Partly reserved\s+Bed/);
@@ -1129,7 +1135,7 @@ test('phones without projects start with none, and a backup brings them back', (
     await page.tap('#b-doload-');
     await page.waitForSelector('#b-start-stock');
     await page.tap('#b-start-stock');
-    assert.match(await page.locator('#p-1').innerText(), /Partly reserved\s+Box/);
+    assert.match(await page.locator(await nth(page, '#p-1')).innerText(), /Partly reserved\s+Box/);
   }));
 
 test('a project has a client, a date and a picture, and goes to the archive when finished', () =>
@@ -1180,8 +1186,8 @@ test('a project has a client, a date and a picture, and goes to the archive when
     await page.reload();
     await openProjects(page);
     assert.match(await page.locator('#view').innerText(), /2025/);
-    assert.ok(await page.locator('#project-1 img').evaluate((i) => i.naturalWidth > 0));
-    await page.tap('#project-1');
+    assert.ok(await page.locator(await nth(page, '#project-1 img')).evaluate((i) => i.naturalWidth > 0));
+    await page.tap(await nth(page, '#project-1'));
     await page.tap('#is-1');
     const [again] = (await stored(page)).projects;
     assert.deepEqual([again.done, again.on], [0, 1]);
@@ -1363,7 +1369,7 @@ test('reserve a piece, use it for a project, and no question without projects', 
     await page.tap('#back');
     await page.tap('#back');
     await openProjects(page);
-    await page.tap('#project-1');
+    await page.tap(await nth(page, '#project-1'));
     await page.tap('#b-fromstock-');
     await page.tap(`#hold-${single.id}`);
     assert.equal(await page.getAttribute(`#hold-${single.id}`, 'aria-pressed'), 'true');
@@ -1399,7 +1405,7 @@ test('reserve a piece, use it for a project, and no question without projects', 
     await openPiece(many);
     await page.tap('#use');
     await page.tap('#next');
-    await page.tap('#b-forproject-1');
+    await page.tap(await nth(page, '#b-forproject-1'));
     s = await stored(page);
     assert.deepEqual([s.projects[0].plan.length, s.projects[0].used.length], [many.q - 1, 2]);
   }));
@@ -1592,7 +1598,7 @@ test('the shopping list opens from the home screen, with everything or by projec
     // a project's own list leads to the whole one
     await page.tap('#back');
     await openProjects(page);
-    await page.tap('#project-1');
+    await page.tap(await nth(page, '#project-1'));
     await page.locator('[data-a=shop]').tap();
     assert.equal(await page.locator('#show-').count(), 0);
     await page.tap('#b-shop-0');
@@ -1635,10 +1641,10 @@ test('anything can go on the shopping list, and stays out of the text for the su
     await page.waitForSelector('#next:has-text("Copied")');
     assert.doesNotMatch(await page.evaluate(() => window.copied), /coffee|sand/i);
     const before = (await stored(page)).stock;
-    await page.tap('#b-gotextra-2');
+    await page.tap(await nth(page, '#b-gotextra-2'));
     await page.tap('#undoit');
     assert.equal((await names()).length, 2);
-    await page.tap('#b-gotextra-2');
+    await page.tap(await nth(page, '#b-gotextra-2'));
     assert.deepEqual((await stored(page)).stock, before);
     await page.tap('#back');
     assert.equal(await page.locator('#cart i').innerText(), '4');
@@ -1866,8 +1872,8 @@ test('a project that is done can still be picked, and is in progress again', () 
     await page.tap('#b-start-stock');
     await page.locator(`#p-${p.id}`).click();
     await page.tap('#reserve');
-    assert.match(await page.locator('#b-forproject-1').innerText(), /Bed\s+Goes back to in progress/);
-    await page.tap('#b-forproject-1');
+    assert.match(await page.locator(await nth(page, '#b-forproject-1')).innerText(), /Bed\s+Goes back to in progress/);
+    await page.tap(await nth(page, '#b-forproject-1'));
     const [pr] = (await stored(page)).projects;
     assert.deepEqual([pr.done, pr.on, pr.plan.length], [0, 1, 1]);
     assert.match(await page.locator('#undo').innerText(), /in progress again/);
@@ -1934,8 +1940,8 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     // for another project, and another size
     await page.locator('.line').first().tap();
     await page.tap('#x-moveline');
-    assert.equal(await page.locator('#b-forproject-2').count(), 0);
-    await page.tap('#b-forproject-1');
+    assert.equal(await page.locator(await nth(page, '#b-forproject-2')).count(), 0);
+    await page.tap(await nth(page, '#b-forproject-1'));
     assert.equal((await cuts())[0], 'BA1');
     await page.locator('.line', { hasText: 'Bar' }).tap();
     await page.tap('#x-recut');
@@ -1988,7 +1994,7 @@ test('reserved cuts: labelled, marked as cut, changed, moved and released one by
     // the letters
     await page.tap('#back');
     await openProjects(page);
-    await page.tap('#project-2');
+    await page.tap(await nth(page, '#project-2'));
     await page.tap('#b-editproject-');
     const letters = page.locator('[id="n-np.let"]');
     for (const x of ['ba', 'm']) {
@@ -2067,7 +2073,7 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.waitForSelector('.pics img');
     await page.tap('#next');
     assert.equal(await page.locator('.supply img').count(), 1);
-    await page.tap('#more-1');
+    await page.tap(await nth(page, '#more-1'));
     assert.equal((await supply(page, 'Hinge <b>')).q, 2);
     assert.equal(await page.locator('.opened').count(), 0, 'single pieces are never opened');
     await page.tap('#back');
@@ -2081,20 +2087,20 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#next');
     assert.equal(await page.locator('.supply').count(), 1, 'the hinge is not among the paint');
     assert.match(await page.locator('.supply').innerText(), /2\.5 litres/);
-    await page.tap('#b-openone-2');
+    await page.tap(await nth(page, '#b-openone-2'));
     const now = async () => {
       const { q, o, low } = await supply(page, 'White');
       return [q, o, low];
     };
     assert.deepEqual(await now(), [0, 1, 0]);
-    await page.tap('#b-emptied-2');
+    await page.tap(await nth(page, '#b-emptied-2'));
     assert.deepEqual(await now(), [0, 0, 2], 'none left puts it on the list');
     await page.tap('#undoit');
     assert.deepEqual(await now(), [0, 1, 0]);
-    await page.tap('#b-low-2');
+    await page.tap(await nth(page, '#b-low-2'));
     await page.tap('#b-shop-0');
     assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+1 opened/);
-    await page.tap('#b-gotsupply-2');
+    await page.tap(await nth(page, '#b-gotsupply-2'));
     await page.tap('#plus');
     await page.tap('#next');
     assert.deepEqual(await now(), [2, 1, 0]);
@@ -2133,7 +2139,7 @@ test('a supply has several pictures, which show full screen from the list and ca
     assert.equal(await page.locator('.pics img').count(), 2);
     await page.tap('#next');
     assert.equal((await supply(page, 'White')).pics.length, 2);
-    await page.tap('#b-pics-1');
+    await page.tap(await nth(page, '#b-pics-1'));
     assert.equal(await page.locator('#full[open] .reel img').count(), 2);
     await page.tap('#shut');
     assert.equal(await page.locator('.supply .thumb i').innerText(), '2');
@@ -2209,7 +2215,7 @@ test('holding −1 on the last ones stops at none and marks it as running low', 
     await page.fill('[id="n-sup.q"]', '3');
     await page.locator('[id="n-sup.q"]').blur();
     await page.tap('#next');
-    const { x, y } = await page.locator('#less-1').boundingBox();
+    const { x, y } = await page.locator(await nth(page, '#less-1')).boundingBox();
     await page.mouse.move(x + 20, y + 20);
     await page.mouse.down();
     await page.waitForTimeout(1200);
@@ -2217,7 +2223,7 @@ test('holding −1 on the last ones stops at none and marks it as running low', 
     await page.waitForSelector('.lowmark.on');
     const { q, low } = await supply(page, 'Hinge');
     assert.deepEqual([q, low], [0, 2]);
-    await page.tap('#more-1');
+    await page.tap(await nth(page, '#more-1'));
     assert.equal((await supply(page, 'Hinge')).low, 0);
   }));
 

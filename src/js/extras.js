@@ -38,13 +38,11 @@ const readExtras = (list) =>
         .slice(0, 100),
     ) // prettier-ignore
     .filter(Boolean)
-    .map((text, i) => ({ id: i + 1, text }));
+    .map((text) => ({ id: newId(), text }));
 
 Object.assign(actions, {
   addextra() {
-    addOneByOne('extra', state.extras, (text) =>
-      state.extras.push({ id: Math.max(0, ...state.extras.map((x) => x.id)) + 1, text }),
-    );
+    addOneByOne('extra', state.extras, (text) => state.extras.push({ id: newId(), text }));
   },
   gotextra(d) {
     const x = state.extras.find((x) => x.id === +d.v);

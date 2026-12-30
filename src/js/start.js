@@ -62,7 +62,9 @@ const start = async (d) => {
   if (!d && !opened && !SUPPLY_SCREENS.includes(state.v)) state.tab = 'wood';
   if (!d && !opened) arrive();
   opened = true;
+  if (!SYNC) delete state.sync;
   render();
+  planSync(300);
 };
 // the same app open twice: the older window catches up when it is looked at again
 let changedElsewhere = 0;

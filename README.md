@@ -1,6 +1,6 @@
 # Panel Pantry
 
-A small web app for woodworking shops: which sheets and offcuts are in stock, where they are, and which of them a job fits on. It runs on the phone alone. There is no server, no account and no tracking; stock and photos stay in the browser, and it works offline.
+A small web app for woodworking shops: which sheets and offcuts are in stock, where they are, and which of them a job fits on. It runs on the phone alone, without an account and without tracking, and works offline. Whoever signs in shares stock and projects between devices through a small database (Firebase); photos and receipts never leave the device.
 
 Live: https://ungemeinfein.github.io/panelpantry/
 
@@ -9,7 +9,8 @@ Live: https://ungemeinfein.github.io/panelpantry/
 1. Edit the files in `src/`. **Never edit `index.html` or `sw.js` at the top level**: they are built.
 2. `node build.mjs` puts everything together (Node 20 or newer, nothing to install).
 3. `npm test` checks the rules and the sentence search. `npm run test:app` clicks through the app in a real browser (once before: `npm install && npx playwright install chromium`).
-4. Commit the source and the built files together. GitHub runs all tests on every push (Actions tab) and also checks that the built files match, but does not hold a failing version back. GitHub Pages serves the top level of `main`, so a push is live after a minute or two, and installed copies update themselves.
+4. `npm run test:sync` checks syncing and who may read what, against Firebase's own test server on this computer (needs Java 21).
+5. Commit the source and the built files together. GitHub runs all tests on every push (Actions tab) and also checks that the built files match, but does not hold a failing version back. GitHub Pages serves the top level of `main`, so a push is live after a minute or two, and installed copies update themselves.
 
 `npx prettier --write src tests build.mjs` keeps the formatting the same.
 
@@ -32,6 +33,16 @@ The photo behind the logo is `src/home-workshop.jpg`. To swap it, save another u
 `build.mjs` lists the files in the order they run. They share one scope, so a name may exist only once.
 
 A tap goes this way: `events.js` finds the button's `data-a`, the action changes `state`, `render()` draws the screen anew and saves.
+
+## Syncing
+
+Each device keeps everything itself and compares notes with the server every few seconds: `sync.js` (what is sent and when, signing in), `merge.js` (what happens when two devices changed the same thing), `blocks.js` (numbers for labels, given to each device in advance so that no two devices use the same one).
+
+- **`firestore.rules` is what protects the data**, not the key in `platform.js`, which is public by design. Only the people on a workspace's member list can read or write it, and that list can only be changed in the Firebase console. Changed rules have to be published there by hand; run `npm run test:sync` first.
+- A workspace is a document `workspaces/<name>` with `name` (text) and `members` (a list of user ids). Everything in it is under `items`, one entry per piece, project and so on. With user accounts later, everybody gets a workspace of their own.
+- Whatever is added to `state` and should be shared has to be named in `sync.js`; anything else stays on the device. **Photos, pictures and receipts are never sent.**
+- New things get their id from `newId()`, never "the highest one + 1".
+- `tidyProjects()` runs on every device and has to come to the same result everywhere, or two devices would correct each other forever.
 
 ## Rules worth keeping
 

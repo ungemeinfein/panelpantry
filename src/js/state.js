@@ -27,6 +27,8 @@
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
+//   sync     while signed in: what this device and the server agreed on, see sync.js; kept = photos of shared pieces while signed out
+//   news     what happened on another device and he should know, until he taps OK
 //   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14
 //   r2..r5   which one-time conversions of older data are done
 //
@@ -132,6 +134,7 @@ const savePhotos = () =>
     }
   });
 const save = () => {
+  syncSoon();
   savePhotos().then((ok) => ok || warnNoRoom());
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(photoDb ? { ...state, pics: undefined } : state));
@@ -227,12 +230,11 @@ function addDemoPhotos() {
       p.photos = DEMO_PHOTOS[p.id].map(addPic);
 }
 function addSamples() {
-  const last = Math.max(0, ...state.stock.map((p) => p.id)),
-    new_ = { locs: [], mats: [] };
+  const new_ = { locs: [], mats: [] };
   for (const p of samplePieces()) {
     p.photos = (DEMO_PHOTOS[p.id] || []).map(addPic);
     delete p.photo;
-    p.id += last;
+    p.id = newId();
     if (!state.locs.includes(p.loc)) {
       state.locs.push(p.loc);
       new_.locs.push(p.loc);

@@ -30,7 +30,7 @@ const openProject = (id) => {
 let finished = null;
 const world = (pr) => JSON.stringify([state.stock, state.projects.filter((x) => x !== pr).map((x) => [x.id, x.plan])]);
 const blankProject = () => ({
-  id: Math.max(0, ...state.projects.map((pr) => pr.id)) + 1,
+  id: newId(),
   name: '',
   client: '',
   date: dayOf(),

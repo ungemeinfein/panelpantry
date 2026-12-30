@@ -66,7 +66,7 @@ const supplyLook = (s) =>
 const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
 function addSampleSupplies() {
   for (const x of sampleSupplies()) {
-    const s = { ...x, id: nextSupplyId(), on: Date.now() };
+    const s = { ...x, id: newId(), on: Date.now() };
     s.s = supplyLook(s);
     if (!state.supplies.some((y) => y.s === s.s && isSampleSupply(y))) state.supplies.push(s);
   }
@@ -83,7 +83,6 @@ function migrateSupplies() {
     if (size) s.s = supplyLook(s);
   }
 }
-const nextSupplyId = () => Math.max(0, ...state.supplies.map((s) => s.id)) + 1;
 // from a backup file: only what the app knows
 function readSupplies(list, photos, locs) {
   const count = (x) => Math.min(MOST_SUPPLY, Math.floor(toNumber(x))),
@@ -108,7 +107,7 @@ function readSupplies(list, photos, locs) {
       ...(typeof s?.s === 'string' && { s: s.s.slice(0, 1000) }),
     }))
     .filter((s) => s.k && s.name && (s.k !== 'bucket' || s.ml))
-    .map((s, i) => ({ id: i + 1, ...s }));
+    .map((s) => ({ id: newId(), ...s }));
 }
 
 // ---- the screens
@@ -165,7 +164,14 @@ Object.assign(screens, {
       packed = s.k !== 'piece',
       paint = inPaint(s);
     return {
-      h: `<h1>${s.id ? (paint ? 'Edit paint' : 'Edit hardware') : paint ? 'Add paint' : 'Add hardware'}</h1>${paint ? '' : twoWays('Count', 'countby', s.k, [['piece', 'Single pieces'], ['box', 'Boxes of screws']])}<div class="partin details">${supplyField('name', 'Name', s.name, paint ? 'toamount' : packed ? 'tolength' : 'typed')}${
+      h: `<h1>${s.id ? (paint ? 'Edit paint' : 'Edit hardware') : paint ? 'Add paint' : 'Add hardware'}</h1>${
+        paint
+          ? ''
+          : twoWays('Count', 'countby', s.k, [
+              ['piece', 'Single pieces'],
+              ['box', 'Boxes of screws'],
+            ])
+      }<div class="partin details">${supplyField('name', 'Name', s.name, paint ? 'toamount' : packed ? 'tolength' : 'typed')}${
         paint
           ? `<div class="volume">${supplyField('amt', 'Bucket size', s.amt, 'typed', ' inputmode="decimal"')}${twoWays('Unit', 'unit', s.unit, [['l', 'Litres'], ['ml', 'ml']])}</div>` // prettier-ignore
           : packed
@@ -290,7 +296,7 @@ Object.assign(actions, {
     let s = supplyById(x.id);
     const before = s ? supplyTotal(s) : 0;
     if (s) Object.assign(s, kept);
-    else state.supplies.push((s = { id: nextSupplyId(), ...kept, low: 0, on: Date.now() }));
+    else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
     supplyChanged(s, before);
     state.sup = null;
     state.tab = paint ? 'paint' : 'hardware';

@@ -26,7 +26,6 @@ const suppliesNotBackedUp = () =>
 // a few pieces, supplies and receipts, or one that has waited for a week, are worth a dot on the menu icon
 const backupIsDue = (list = [...notBackedUp(), ...suppliesNotBackedUp(), ...receiptsNotBackedUp()]) =>
   list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
-const nextId = () => Math.max(0, ...state.stock.map((p) => p.id)) + 1;
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,
   pieceName = (p) => `${p.m}, ${p.t} mm`;
 // Whatever is new on a saved piece becomes a preset; returns what was learned.

@@ -54,7 +54,7 @@ function render() {
   $('head').innerHTML = headerHtml(o.nobar);
   v.className = ['home', 'used'].includes(state.v) ? state.v : '';
   $('phone').className = state.v === 'home' ? 'athome' : '';
-  v.innerHTML = (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
+  v.innerHTML = newsHtml() + (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';
   const u = $('undo');
   u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));

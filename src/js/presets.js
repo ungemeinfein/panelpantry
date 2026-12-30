@@ -87,7 +87,19 @@ const sampleSupplies = () =>
     ['bucket', 'White paint', 2, 0, 10000],
     ['bucket', 'Clear varnish', 1, 1, 2500],
     ['bucket', 'Oak stain', 1, 0, 750],
-  ].map(([k, name, q, o, ml, d = 0, len = 0]) => ({ k, name, q, o, ml, len, d, loc: '', no: '', pics: [], low: k === 'box' && !q ? 1 : 0 }));
+  ].map(([k, name, q, o, ml, d = 0, len = 0]) => ({
+    k,
+    name,
+    q,
+    o,
+    ml,
+    len,
+    d,
+    loc: '',
+    no: '',
+    pics: [],
+    low: k === 'box' && !q ? 1 : 0,
+  }));
 // They carry s, what they looked like. With other details or parts, or once own pieces went into it, a project counts as their own.
 const projectLook = (pr) =>
   JSON.stringify([pr.name, pr.client, pr.due, pr.pic, pr.parts.map((x) => [x.name, x.m, x.t, x.l, x.w, x.q])]);

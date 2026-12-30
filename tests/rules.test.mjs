@@ -10,17 +10,19 @@ const files = [
   'presets',
   'state',
   'stock',
+  'blocks',
   'numbers',
   'cutting',
   'usage',
   'projects',
   'sentence',
+  'merge',
   'textures',
   'parts',
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem newId canon';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -541,7 +543,7 @@ test('projects in a backup keep their plan, and nothing malformed gets through',
     used: [{ m: 'MDF', t: 19, l: 900, w: 450, q: 2 }],
   });
   good.plan.push({ p: 12, cuts: [], whole: 1 });
-  const [pr] = app.readProjects([good], new Map([[12, 1]]), { p1: 'x' });
+  const [pr] = app.readProjects([good], new Map([[12, 1]]), { p1: 'x' }, [[7, 1]]);
   assert.deepEqual(pr, { ...good, id: 1, plan: good.plan.map((s) => ({ ...s, p: 1 })), skip: [1] });
   const bad = app.readProjects([{ date: '2026-99-01', pic: 'constructor', parts: [{ id: 1 }, part(2, 500, 'x', 1)], plan: [{ p: 12, cuts: [['a', 0, 1, 1, 1]] }] }], new Map([[12, 1]]), {}); // prettier-ignore
   assert.deepEqual([bad[0].parts, bad[0].plan[0].cuts, bad[0].pic], [[], [], '']);
@@ -567,4 +569,48 @@ test('the rough price: per m² where cut to size has a price, otherwise whole sh
   assert.deepEqual([sum, unpriced], [80, 4]);
   assert.deepEqual([41, 45, 100, 101].map(app.aboutPrice), ['about €45', 'about €45', 'about €100', 'about €110']);
   assert.deepEqual(app.readBuying({ buy: { '19|cut': { m2: 15, no: '7' } } }).buy, { '19|cut': { m2: 15, no: '7' } });
+});
+
+test('two devices changed the same thing: nothing is lost, and pieces are counted, not overwritten', () => {
+  const base = { id: 1, m: 'MDF', t: 6, l: 1000, w: 500, q: 5, loc: 'Workshop', note: '' },
+    merge = (mine, theirs, kind = 's', from = base) => app.mergeItem(kind, from, mine, theirs);
+  // different details both stay; of the same one, the last to arrive stays
+  const both = merge({ ...base, loc: 'Shed' }, { ...base, note: 'Scratched' });
+  assert.deepEqual([both.loc, both.note], ['Shed', 'Scratched']);
+  assert.equal(merge({ ...base, loc: 'Shed' }, { ...base, loc: 'Attic' }).loc, 'Shed');
+  // one used 1, the other 2
+  assert.equal(merge({ ...base, q: 4 }, { ...base, q: 3 }).q, 2);
+  assert.equal(merge({ ...base, q: 4 }, { ...base, q: 4 }).q, 3);
+  // together more than there were: none is left
+  assert.equal(merge({ ...base, q: 1 }, { ...base, q: 2 }), null);
+  // used up here, changed there: it is gone. Two more were added there: those are left
+  assert.equal(merge(null, { ...base, loc: 'Shed' }), null);
+  assert.equal(merge(null, { ...base, q: 7 }).q, 2);
+  assert.equal(merge({ ...base, q: 7 }, null).q, 2);
+  // new on one side, or brought back by Undo
+  assert.deepEqual(merge(base, null, 's', null), base);
+  // a price per metre is no count
+  assert.equal(merge({ n: 'MDF', t: [6], full: [], cut: 3 }, { n: 'MDF', t: [6, 8], full: [], cut: 4 }, 'm', { n: 'MDF', t: [6], full: [], cut: 1 }).cut, 3); // prettier-ignore
+  assert.deepEqual(merge({ n: 'MDF', t: [4, 6] }, { n: 'MDF', t: [6, 8] }, 'm', { n: 'MDF', t: [6] }).t, [4, 6, 8]);
+});
+
+test('two devices changed the same project: parts, cuts and reservations of both stay', () => {
+  const side = { id: 1, name: 'Side', m: 'MDF', t: 6, l: 400, w: 300, q: 2, cut: 0, got: 0, buy: 0 },
+    old = [0, 0, 400, 300, 1, 1],
+    base = { id: 9, name: 'Bed', parts: [side], plan: [{ p: 5, cuts: [old] }], used: [], skip: [] },
+    mine = { ...base, name: 'Big bed', parts: [{ ...side, q: 3 }, { ...side, id: 2 }], plan: [{ p: 5, cuts: [old, [405, 0, 400, 300, 1, 41]] }, { p: 6, cuts: [], whole: 1 }] }, // prettier-ignore
+    theirs = { ...base, parts: [{ ...side, q: 3, name: 'Side panel' }], plan: [{ p: 5, cuts: [old, [0, 305, 400, 300, 1, 81]] }] }, // prettier-ignore
+    out = app.mergeItem('p', base, mine, theirs);
+  assert.equal(out.name, 'Big bed');
+  assert.deepEqual(out.parts.map((x) => [x.id, x.name, x.q]), [[1, 'Side panel', 4], [2, 'Side', 2]]); // prettier-ignore
+  assert.deepEqual(out.plan.flatMap((s) => s.cuts.map((c) => c[5])).sort(), [1, 41, 81]);
+  assert.equal(out.plan.filter((s) => s.whole).length, 1);
+  // the same outcome when it is done once more, so two devices don't correct each other forever
+  assert.equal(app.canon(app.mergeItem('p', out, out, out)), app.canon(out));
+});
+
+test('ids are never given twice and grow', () => {
+  const ids = Array.from({ length: 5000 }, app.newId);
+  assert.equal(new Set(ids).size, 5000);
+  assert.ok(ids.every((x, i) => Number.isSafeInteger(x) && (!i || x > ids[i - 1])));
 });
