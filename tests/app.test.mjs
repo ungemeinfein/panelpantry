@@ -2689,16 +2689,23 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     assert.match(await page.locator('.supply').innerText(), /1 bucket, opened/);
     await page.tap(await nth(page, '#more-2'));
     await page.tap('#u-emptied');
-    assert.deepEqual(await now(), [0, 0, 2], 'none left puts it on the list');
+    assert.deepEqual(await now(), [0, 0, 0], 'none left, but only he puts it on the list');
+    await page.tap('#tobuy');
+    assert.equal(await question(page), 'Buy more');
+    await page.keyboard.press('Escape');
     await page.tap('#undoit');
     assert.deepEqual(await now(), [0, 1, 0]);
-    await page.tap(await nth(page, '#more-2'));
-    assert.equal(await page.locator('#u-low').count(), 0, 'one way to the list is enough here');
-    await page.keyboard.press('Escape');
     await page.tap(await nth(page, '#supply-2'));
-    await page.tap('#u-low');
+    assert.match(await page.locator('.check').innerText(), /Put on the shopping list/);
+    await page.tap('#u-buysupply');
+    await page.tap('#askgo');
+    assert.match(await page.locator('.check').innerText(), /On the shopping list: 1\s+Take it off/);
+    await page.tap('#u-offlist');
+    assert.deepEqual(await now(), [0, 1, 0]);
+    await page.tap('#undoit');
+    assert.deepEqual(await now(), [0, 1, 1]);
     await page.tap('#back');
-    assert.match(await page.locator('.supply .tobuy').innerText(), /Running low/);
+    assert.match(await page.locator('.supply .tobuy').innerText(), /1 to buy/);
     await page.tap('#back');
     await page.tap('#b-shop-0, #cart, [data-a=shop]');
     assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+In stock: 1 bucket, opened/);
@@ -2834,7 +2841,7 @@ test('a material without a full sheet size asks for the size right away', () =>
     assert.equal((await stored(page)).v, 'piece');
   }));
 
-test('buy more of a paint: how many, on the same entry that running low makes', () =>
+test('buy more of a paint: how many, and off the list again', () =>
   phone(async (page) => {
     await lookAt(page, 'paint');
     await newSupply(page, { name: 'White', size: '2,5' });
@@ -2853,7 +2860,7 @@ test('buy more of a paint: how many, on the same entry that running low makes', 
     assert.deepEqual(await now(), [q, 1, 3]);
     assert.match(await page.locator(`#supply-${id} .tobuy`).innerText(), /3 to buy/);
     await page.tap(`#supply-${id}`);
-    assert.match(await page.locator('#u-low').innerText(), /On the shopping list/);
+    assert.match(await page.locator('#u-buysupply').innerText(), /On the shopping list: 3/);
     await page.tap('#back');
     await page.tap('#back');
     await page.tap('#cart');
@@ -2871,7 +2878,7 @@ test('buy more of a paint: how many, on the same entry that running low makes', 
     await lookAt(page, 'paint');
     await page.tap('#b-start-supplies');
     await page.tap(`#more-${id}`);
-    await page.tap('#u-low');
+    await page.tap('#u-offlist');
     assert.deepEqual(await now(), [q, 0, undefined]);
   }));
 
@@ -3120,7 +3127,8 @@ test('paint has a RAL colour, found by number or name, with a sample in the list
     await page.tap('#ral-1016');
     await page.tap('#next');
     assert.equal((await supply(page, 'Front door')).ral, '1016');
-    await page.tap('#u-low');
+    await page.tap('#u-buysupply');
+    await page.tap('#askgo');
     await page.tap('#back');
     // the search knows number and both names
     await page.tap('#search');
@@ -3209,7 +3217,7 @@ test('samples from before the RAL codes get theirs once, with the new one, and o
     { samples: 1 },
   ));
 
-test('holding −1 on the last ones stops at none and marks it as running low', () =>
+test('holding −1 on the last ones stops at none and leaves the shopping list alone', () =>
   phone(async (page) => {
     await lookAt(page, 'hardware');
     await newSupply(page, { kind: 'piece', name: 'Hinge' });
@@ -3223,11 +3231,10 @@ test('holding −1 on the last ones stops at none and marks it as running low', 
     await page.mouse.down();
     await page.waitForTimeout(1200);
     await page.mouse.up();
-    await page.waitForSelector('.supply .tobuy');
     const { q, low } = await supply(page, 'Hinge');
-    assert.deepEqual([q, low], [0, 2]);
+    assert.deepEqual([q, low], [0, 0]);
     await page.tap('#plus');
-    assert.equal((await supply(page, 'Hinge')).low, 0);
+    assert.equal((await supply(page, 'Hinge')).q, 1);
   }));
 
 test('supplies come back from a backup, nothing malformed gets through, and samples go together', () =>

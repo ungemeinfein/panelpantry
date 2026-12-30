@@ -22,7 +22,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 
 ## Cards or lines
 
-- **What opens is a card of its own**, with a gap to the next: pieces, reserved cuts, hardware, paint, projects, parts, and the big cards of Find. Each card is built like the top of a piece's page: name and size, a line, then one fact to a cell. The state (reserved for, running low, to buy) is always the strip at the bottom.
+- **What opens is a card of its own**, with a gap to the next: pieces, reserved cuts, hardware, paint, projects, parts, and the big cards of Find. Each card is built like the top of a piece's page: name and size, a line, then one fact to a cell. The state (reserved for, to buy) is always the strip at the bottom.
 - **What is only ticked or read is a line** on a card it shares: shopping list, checklist, "Which did you cut?", used pieces, and the cuts on the page of a piece. They are short and read from top to bottom.
 
 ## Why some differ
@@ -50,7 +50,7 @@ My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and 
 | Find        | asked before the list             | Least waste, then as My stock                 |
 
 - **Search** is an icon in the bar at the top of the three lists, see `src/js/search.js`. It is for when browsing and filtering don't lead there, such as a number read off the wood, so it takes no room until it is tapped. It works within the filters that are on. Find has none: there he says what he needs.
-- **Status** means something else per list, as other things can happen: wood is free, reserved or used, a bucket is unopened, opened or running low.
+- **Status** means something else per list, as other things can happen: wood is free, reserved or used, a bucket is unopened, opened or to buy.
 - **Colour** is only there for paint, and offers only the groups he has, as there are thirteen. A colour in between is in several groups, so “Red” reaches from pink to purple. Varnish, wax and oil are “Transparent”.
 - **Projects, the shopping list and the checklist** have neither: they are short, and in the order things are done.
 

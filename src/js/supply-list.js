@@ -36,7 +36,7 @@ const SUPPLY_FILTERS = {
     name: 'Status',
     title: 'Filter by status',
     all: 'All of them',
-    values: { full: 'Unopened', open: 'Opened', low: 'Running low' },
+    values: { full: 'Unopened', open: 'Opened', low: 'To buy' },
     of: (s) => [s.q && s.k !== 'piece' && 'full', s.o && 'open', s.low && 'low'],
   },
 };

@@ -4,8 +4,8 @@
 //                   name, q = how many are there, of boxes and buckets the unopened ones, o = how many are opened,
 //                   ml = size of a bucket in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
-//                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = running low, so it is on the shopping list; 2 = the same, but set by
-//                   itself because none was left, on and ed as for pieces, s = still a sample, see presets.js
+//                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
+//                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces, s = still a sample, see presets.js
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
 //   state.sid       the one whose page is open
 //   state.sup       the one being added or edited; amt and unit = its bucket size as typed, len and d as typed too
@@ -68,15 +68,10 @@ const lowSupplies = () => state.supplies.filter((s) => s.low).sort(bySupplyName)
 const bySupplyName = (a, b) => a.name.localeCompare(b.name) || a.ml - b.ml || a.len - b.len || a.d - b.d || a.id - b.id;
 // so many are to be bought, 0 = nobody said how many. The number stays while it is ticked off, in case the tick is taken back
 const wanted = (s) => (s.low && s.want) || 0;
-const setLow = (s, low) => {
-  s.low = low;
-  delete s.want;
-};
-// The last one gone puts it on the shopping list, and a new one takes it off again, unless he marked it himself
+// None left does not mean that he wants more of it: the job may be done. So nothing goes on the shopping list by itself
 const supplyChanged = (s, before) => {
   s.ed = Date.now();
-  if (!supplyTotal(s) && !s.low) setLow(s, 2);
-  else if (!before && supplyTotal(s) && s.low === 2) s.low = 0;
+  if (!before && supplyTotal(s) && s.low === 2) s.low = 0;
 };
 // for the end of the copied shopping list
 const suppliesToBuy = (list) =>
@@ -202,9 +197,7 @@ const supplyRow = (s, { place = true } = {}) =>
       esc(ralText(s.ral)),
       sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
     ],
-    extra: s.low
-      ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : supplyTotal(s) ? 'Running low' : 'To buy'], 'tobuy')
-      : '',
+    extra: s.low ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : 'To buy'], 'tobuy') : '',
     pic: supplyPicture(s),
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
@@ -218,7 +211,7 @@ const emptyText = (s) => `${s.o > 1 ? 'An' : 'The'} opened ${s.k} is empty`;
 const picturesIn = (s) => s.pics.map((k) => state.pics[k]).filter(Boolean);
 const optionHtml = (s, go, i, t, small) =>
   `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
-// "Running low" is on its page only: here it would be a second way to the same list
+// the same in both menus. On its page the shopping list has a button of its own as well
 const buyOptions = (s) =>
   optionHtml(
     s,
@@ -226,7 +219,7 @@ const buyOptions = (s) =>
     'cart',
     'Buy more',
     wanted(s) ? `${wanted(s)} on the shopping list` : s.low ? 'On the shopping list' : '',
-  ) + (s.low ? optionHtml(s, 'low', 'clear', 'Take it off the shopping list') : '');
+  ) + (s.low ? optionHtml(s, 'offlist', 'clear', 'Take it off the shopping list') : '');
 // The options in a list: counting on top, as that is what he comes for, and it stays open for it. Anything else closes it.
 const supplyOptions = (s) =>
   `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
@@ -256,7 +249,7 @@ Object.assign(screens, {
         ],
       )}
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}
-<div class="check still">${s.k !== 'piece' && s.q ? row('openone', openText(s), s.k === 'bucket' ? 'bucket' : 'stock') : ''}${s.o ? row('emptied', emptyText(s), 'clear') : ''}<button id="u-low" data-a="low" data-v="${s.id}" role="switch" aria-checked="${!!s.low}"><span>${wanted(s) ? 'On the shopping list' : 'Running low'}</span><i class="switch"></i></button></div>
+<div class="check still">${s.k !== 'piece' && s.q ? row('openone', openText(s), s.k === 'bucket' ? 'bucket' : 'stock') : ''}${s.o ? row('emptied', emptyText(s), 'clear') : ''}${row('buysupply', s.low ? `On the shopping list${wanted(s) ? `: ${wanted(s)}` : ''}` : 'Put on the shopping list', 'cart')}${s.low ? row('offlist', 'Take it off the list', 'clear') : ''}</div>
 ${detailsCard([['Item no.', esc(s.no)], ...datesOf(s)], editLink('editsupply', s.id))}`,
       b: supplyCounter(s),
     };
@@ -279,19 +272,19 @@ Object.assign(actions, {
   // the three dots on its page: what isn't on the page itself
   supplymore(d) {
     const s = supplyById(+d.v);
-    openSheet(`Options for ${nameHtml(s)}`, `<ul>${optionHtml(s, 'buysupply', 'cart', 'Buy more', wanted(s) ? `${wanted(s)} on the shopping list` : '')}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
+    openSheet(`Options for ${nameHtml(s)}`, `<ul>${buyOptions(s)}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
     prepareShare('supply', s.id);
   },
   supplypics(d) {
     leaveOverlays();
     actions.look({ v: 0, s: d.v });
   },
-  low(d) {
+  offlist(d) {
     leaveOverlays();
     const s = supplyById(+d.v);
-    if (s.low) dropUndo();
-    else rememberUndo(`${supplyName(s)} is on the shopping list.`, 1);
-    setLow(s, s.low ? 0 : 1);
+    rememberUndo(`Off the shopping list: ${supplyName(s)}.`);
+    s.low = 0;
+    delete s.want;
     s.ed = Date.now();
     render();
   },
@@ -308,7 +301,8 @@ Object.assign(actions, {
     leaveOverlays();
     const s = supplyById(+d.v),
       before = supplyTotal(s);
-    rememberUndo(`Empty: ${supplyName(s)}.${before === 1 ? ' It is on the shopping list.' : ''}`, before === 1);
+    rememberUndo(`Empty: ${supplyName(s)}.${before === 1 ? ' None left.' : ''}`);
+    if (before === 1 && !s.low) state.undo.buy = s.id; // the message offers it
     s.o--;
     supplyChanged(s, before);
     render();

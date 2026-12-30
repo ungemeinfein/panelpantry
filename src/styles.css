@@ -3000,15 +3000,15 @@ input[type='date'] {
   display: flex;
 }
 /* with two buttons they stand below the text, in line with it */
-#undo[data-listed] {
+#undo[data-two] {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
   padding-top: 6px;
 }
-#undo[data-listed] > div {
+#undo[data-two] > div {
   margin-left: -16px;
 }
-#undo[data-listed] p {
+#undo[data-two] p {
   padding-bottom: 0;
 }
 #undo button:active {

@@ -3,7 +3,7 @@
 //   Sheets            Material and thickness are clear. One full sheet is what is asked first, another size is typed on a page of its own,
 //                     which also opens right away for a material without a full sheet size. They go on the list without a project,
 //                     see `loose` in projects.js. A part as big as a full sheet counts as one everywhere, see wholeSheets() there.
-//   Hardware, paint   Only how many: s.want. It is the same entry of the list that "Running low" makes, with a number.
+//   Hardware, paint   Only how many: s.want. On an item's page the same is called "Put on the shopping list".
 //
 // What is on the list already is changed, not added a second time.
 

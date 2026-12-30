@@ -76,6 +76,7 @@ document.addEventListener('focusout', (e) => {
 let undoPulledAt = 0; // a swipe that ends on the Undo button is not a tap on it
 // call before any change that a mis-tap could cause
 // While offcuts are being added, each step remembers the one before, so Undo takes them back one at a time and the used piece last.
+// undo.buy: an item that has just run out, so the message offers to buy more of it
 // listed: it put something on the shopping list, so the message leads there too
 const rememberUndo = (t, listed) => {
   state.undo = {

@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.63',
+    '30 Dec 2026, 15:57',
+    [
+      'Hardware and paint: the switch “Running low” is gone. On the page of an item there is now “Put on the shopping list”, which asks how many, the same as for sheets. Once it is there, the page says how many and has “Take it off the list”.',
+      'Nothing goes on the shopping list by itself any more, also not when the last one is gone. The message about the empty bucket or box offers “Buy more” beside “Undo”.',
+      'What was on the shopping list stays there. In the lists it says “To buy”, and so does the filter “Status”.',
+    ],
+  ],
+  [
     '0.62',
     '30 Dec 2026, 15:40',
     [
