@@ -311,6 +311,25 @@ Object.assign(actions, {
     leaveOverlays();
     releaseLines([d.v]);
   },
+  // "Free" in the switch on the page of a piece: one reservation goes right away, several only after a look at how many
+  free() {
+    const all = onPiece(state.id);
+    if (!all.length) return;
+    if (all.length < 2) return releaseLines(all.map((x) => x.key));
+    const names = unique(all.map((x) => esc(x.pr.name)));
+    openSheet(
+      'Make it free?',
+      `<div class="about"><b>Remove all ${all.length} reservations?</b><p>For ${names.join(', ')}.${all.some((x) => x.c) ? ` The parts go off the ${names.length > 1 ? 'projects’ lists' : 'project’s list'} too.` : ''}</p></div><ul><li><button data-a="freeall" id="x-freeall">${icon('clear')}<span>Remove all ${all.length}</span></button></li></ul>`,
+    );
+  },
+  freeall() {
+    leaveOverlays();
+    releaseLines(onPiece(state.id).map((x) => x.key));
+  },
+  // nothing left to reserve: show for whom it is
+  toreserved() {
+    $('view').querySelector('.whose')?.closest('section').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  },
   recut(d) {
     leaveOverlays();
     const { l, w } = sizeOfLine(linesOf([d.v])[0]);

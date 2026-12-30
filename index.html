@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kn3gP69q3fbCXIz/joSGvNGi8sDU7/nwVBdowiJs2a4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Dmqt+gtU2FBuiEol4hfHjSXUDCO7QeRF+afg9pLUK24='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1284,13 +1284,32 @@ textarea {
 #done {
   display: none;
 }
-#bar:has(#reserve) {
+#bar:has(> #reserve) {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-#reserve {
+#bar > #reserve {
   grid-column: 1;
   padding-inline: 10px;
+}
+.seg.state {
+  grid-template-columns: 1fr 1.6fr 1fr;
+}
+.seg.state button {
+  min-width: 0;
+  padding: 4px 6px;
+}
+.seg.state span {
+  min-width: 0;
+}
+.seg.state small {
+  display: block;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .typing #bar .link,
 .hearing #bar .link {
@@ -4334,6 +4353,12 @@ const sheetsOf = (p, except) =>
 const SCRAP = 0.05;
 const isUsable = (p, sheet) => !isWhole(sheet) && Math.max(...roomBeside(p, takenOn(sheet)).flat().map((r) => r[2] * r[3])) >= SCRAP * area(p); // prettier-ignore
 // how many of a piece still have something free
+// how many of them are reserved completely, and how many in part
+const reservedCount = (p, except) => {
+  const sheets = sheetsOf(p, except),
+    full = sheets.filter((k) => !isUsable(p, k)).length;
+  return { full, partly: sheets.filter((k) => k.on.length).length - full };
+};
 const freeCount = (p, except) => sheetsOf(p, except).filter((k) => isUsable(p, k)).length;
 // Where c cuts of one size could go, on a sheet that is started already if possible. Returns the sheet, the cuts, and tight when
 // they don't seem to fit beside what is reserved. pr = whose own reserved sheets are fine, too.
@@ -7162,6 +7187,17 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.38',
+    '30 Dec 2026, 11:58',
+    [
+      'The page of a piece has a switch at the bottom, “Free”, “Reserved” and “Used”, in place of the two buttons. It shows how things are, and a tap changes it.',
+      '“Reserved” asks for the project, unless one is picked already; its name is then on the switch. When only some of it is reserved, the switch says how much, and another tap reserves more.',
+      '“Free” removes the reservation. With several on one piece it asks first.',
+      '“Used” asks how many and about offcuts, as “I used it” did. Undo works for all three.',
+      'A piece opened from Find with a size keeps “Reserve” and “I used it”, because there it is about one cut and not the whole piece.',
+    ],
+  ],
+  [
     '0.37.1',
     '30 Dec 2026, 11:55',
     [
@@ -7790,10 +7826,30 @@ const timeAgo = (t) => {
                 : Math.floor(m / 12) + ' years ago';
 };
 // The top of a piece's page: what it takes to find the wood, always in the same places. The number and the size share the first line,
-// then two columns, and a last line only when something is reserved.
-const summaryHtml = (p) => {
+// then two columns. planned = a last line when something is reserved, for where the switch at the bottom doesn't say it.
+const summaryHtml = (p, planned) => {
   const cell = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
-  return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', p.q)}</dl>${plannedHtml(p, 1)}</section>`;
+  return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', p.q)}</dl>${planned ? plannedHtml(p, 1) : ''}</section>`;
+};
+// Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" asks for
+// the project, unless one is picked already; with only some of it reserved it is lit too, and a tap reserves more. "Used" asks what it
+// needs to know and takes the piece out of the stock. Undo brings everything back.
+const stateSwitch = (p) => {
+  const { full, partly } = reservedCount(p),
+    any = full + partly > 0,
+    more = reservable(p, 0).can,
+    small = !any
+      ? workProject() && `for ${esc(workProject().name)}`
+      : full === p.q
+        ? ''
+        : p.q === 1
+          ? 'partly'
+          : full && partly
+            ? `${full} of ${p.q}, ${partly} partly`
+            : `${full || partly} of ${p.q}${full ? '' : ' partly'}`,
+    part = (id, a, t, on, note) =>
+      `<button id="${id}" data-a="${a}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
+  return `<div class="seg state" role="group" aria-label="Status">${part('free', 'free', 'Free', !any)}${part(more ? 'reserve' : 'held', more ? 'reserve' : 'toreserved', 'Reserved', any, small)}${part('use', 'use', 'Used', false)}</div>`;
 };
 // Everything about a piece that he rarely needs, in one card on its page: a row for each thing that is known. The number, how many
 // and where it is are not repeated here, they are at the top. Only to read: "Edit" changes all of it, the note too.
@@ -8766,12 +8822,14 @@ const screens = {
     const p = pieceById(state.id),
       n = neededSize(),
       c = state.cut,
-      cut = c && n[1]; // from Find with a size: reserving that cut is what he came for, so only then is there a main button
+      cut = c && n[1]; // from Find with a size: reserving that cut is what he came for, so there it is a bright button
     return {
-      h: `${summaryHtml(p)}
+      h: `${summaryHtml(p, cut)}
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}
 ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(p)}`,
-      b: `${reservable(p, c).can ? `<button id="reserve" data-a="reserve"${cut ? ' class="main"' : ''}>${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`,
+      b: cut
+        ? `${reservable(p, c).can ? `<button id="reserve" data-a="reserve" class="main">${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`
+        : stateSwitch(p),
     };
   },
   howmany() {
@@ -9217,9 +9275,7 @@ const plannedHtml = (p, short) => {
   const except = PROJECT_SCREENS.includes(state.v) ? state.pr : 0,
     by = plannedFor(p.id, except);
   if (!by.length) return '';
-  const sheets = sheetsOf(p, except),
-    full = sheets.filter((k) => !isUsable(p, k)).length,
-    partly = sheets.filter((k) => k.on.length).length - full,
+  const { full, partly } = reservedCount(p, except),
     text =
       full === p.q
         ? 'Reserved'
@@ -12771,7 +12827,7 @@ const moreButton = (p, n) =>
     : `<button class="more" id="more-${p.id}-${n || 0}" data-a="cardmenu" data-v="${p.id}" data-n="${n || 0}" aria-label="Options for ${esc(pieceName(p))}, ${sizeText(p)}">${icon('menu')}</button>`;
 
 // the same menu on the piece's own page, however the cards are set. It stands beside the size and never in the bar at the very top:
-// there the same three dots mean the main menu
+// there they would look like the main menu
 const pieceMenuButton = () =>
   `<button id="pieceopts" data-a="cardmenu" data-v="${state.id}" data-n="${state.cut || 0}"><span class="vh">Options for this piece</span>${icon('menu')}</button>`;
 
@@ -13203,6 +13259,25 @@ Object.assign(actions, {
   dropline(d) {
     leaveOverlays();
     releaseLines([d.v]);
+  },
+  // "Free" in the switch on the page of a piece: one reservation goes right away, several only after a look at how many
+  free() {
+    const all = onPiece(state.id);
+    if (!all.length) return;
+    if (all.length < 2) return releaseLines(all.map((x) => x.key));
+    const names = unique(all.map((x) => esc(x.pr.name)));
+    openSheet(
+      'Make it free?',
+      `<div class="about"><b>Remove all ${all.length} reservations?</b><p>For ${names.join(', ')}.${all.some((x) => x.c) ? ` The parts go off the ${names.length > 1 ? 'projects’ lists' : 'project’s list'} too.` : ''}</p></div><ul><li><button data-a="freeall" id="x-freeall">${icon('clear')}<span>Remove all ${all.length}</span></button></li></ul>`,
+    );
+  },
+  freeall() {
+    leaveOverlays();
+    releaseLines(onPiece(state.id).map((x) => x.key));
+  },
+  // nothing left to reserve: show for whom it is
+  toreserved() {
+    $('view').querySelector('.whose')?.closest('section').scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
   recut(d) {
     leaveOverlays();
@@ -14361,7 +14436,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-c323e0f4') {
+    if (all.length && all.at(-1) !== 'sheet-stock-91d8e32a') {
       due = true;
       swap();
     }

@@ -1267,13 +1267,32 @@ textarea {
 #done {
   display: none;
 }
-#bar:has(#reserve) {
+#bar:has(> #reserve) {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-#reserve {
+#bar > #reserve {
   grid-column: 1;
   padding-inline: 10px;
+}
+.seg.state {
+  grid-template-columns: 1fr 1.6fr 1fr;
+}
+.seg.state button {
+  min-width: 0;
+  padding: 4px 6px;
+}
+.seg.state span {
+  min-width: 0;
+}
+.seg.state small {
+  display: block;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .typing #bar .link,
 .hearing #bar .link {

@@ -204,6 +204,12 @@ const sheetsOf = (p, except) =>
 const SCRAP = 0.05;
 const isUsable = (p, sheet) => !isWhole(sheet) && Math.max(...roomBeside(p, takenOn(sheet)).flat().map((r) => r[2] * r[3])) >= SCRAP * area(p); // prettier-ignore
 // how many of a piece still have something free
+// how many of them are reserved completely, and how many in part
+const reservedCount = (p, except) => {
+  const sheets = sheetsOf(p, except),
+    full = sheets.filter((k) => !isUsable(p, k)).length;
+  return { full, partly: sheets.filter((k) => k.on.length).length - full };
+};
 const freeCount = (p, except) => sheetsOf(p, except).filter((k) => isUsable(p, k)).length;
 // Where c cuts of one size could go, on a sheet that is started already if possible. Returns the sheet, the cuts, and tight when
 // they don't seem to fit beside what is reserved. pr = whose own reserved sheets are fine, too.

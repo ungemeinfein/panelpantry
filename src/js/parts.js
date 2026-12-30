@@ -95,10 +95,30 @@ const timeAgo = (t) => {
                 : Math.floor(m / 12) + ' years ago';
 };
 // The top of a piece's page: what it takes to find the wood, always in the same places. The number and the size share the first line,
-// then two columns, and a last line only when something is reserved.
-const summaryHtml = (p) => {
+// then two columns. planned = a last line when something is reserved, for where the switch at the bottom doesn't say it.
+const summaryHtml = (p, planned) => {
   const cell = (k, t) => `<div><dt>${k}</dt><dd>${t}</dd></div>`;
-  return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', p.q)}</dl>${plannedHtml(p, 1)}</section>`;
+  return `<section class="summary"><div class="first">${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${pieceMenuButton()}</div><dl>${cell('Material', esc(p.m))}${cell('Thickness', mmText(p.t))}${cell('Location', esc(p.loc))}${cell('Quantity', p.q)}</dl>${planned ? plannedHtml(p, 1) : ''}</section>`;
+};
+// Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" asks for
+// the project, unless one is picked already; with only some of it reserved it is lit too, and a tap reserves more. "Used" asks what it
+// needs to know and takes the piece out of the stock. Undo brings everything back.
+const stateSwitch = (p) => {
+  const { full, partly } = reservedCount(p),
+    any = full + partly > 0,
+    more = reservable(p, 0).can,
+    small = !any
+      ? workProject() && `for ${esc(workProject().name)}`
+      : full === p.q
+        ? ''
+        : p.q === 1
+          ? 'partly'
+          : full && partly
+            ? `${full} of ${p.q}, ${partly} partly`
+            : `${full || partly} of ${p.q}${full ? '' : ' partly'}`,
+    part = (id, a, t, on, note) =>
+      `<button id="${id}" data-a="${a}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
+  return `<div class="seg state" role="group" aria-label="Status">${part('free', 'free', 'Free', !any)}${part(more ? 'reserve' : 'held', more ? 'reserve' : 'toreserved', 'Reserved', any, small)}${part('use', 'use', 'Used', false)}</div>`;
 };
 // Everything about a piece that he rarely needs, in one card on its page: a row for each thing that is known. The number, how many
 // and where it is are not repeated here, they are at the top. Only to read: "Edit" changes all of it, the note too.

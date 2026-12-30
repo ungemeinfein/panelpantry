@@ -72,12 +72,14 @@ const screens = {
     const p = pieceById(state.id),
       n = neededSize(),
       c = state.cut,
-      cut = c && n[1]; // from Find with a size: reserving that cut is what he came for, so only then is there a main button
+      cut = c && n[1]; // from Find with a size: reserving that cut is what he came for, so there it is a bright button
     return {
-      h: `${summaryHtml(p)}
+      h: `${summaryHtml(p, cut)}
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}
 ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(p)}`,
-      b: `${reservable(p, c).can ? `<button id="reserve" data-a="reserve"${cut ? ' class="main"' : ''}>${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`,
+      b: cut
+        ? `${reservable(p, c).can ? `<button id="reserve" data-a="reserve" class="main">${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`
+        : stateSwitch(p),
     };
   },
   howmany() {

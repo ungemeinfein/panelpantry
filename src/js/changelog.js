@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.38',
+    '30 Dec 2026, 11:58',
+    [
+      'The page of a piece has a switch at the bottom, “Free”, “Reserved” and “Used”, in place of the two buttons. It shows how things are, and a tap changes it.',
+      '“Reserved” asks for the project, unless one is picked already; its name is then on the switch. When only some of it is reserved, the switch says how much, and another tap reserves more.',
+      '“Free” removes the reservation. With several on one piece it asks first.',
+      '“Used” asks how many and about offcuts, as “I used it” did. Undo works for all three.',
+      'A piece opened from Find with a size keeps “Reserve” and “I used it”, because there it is about one cut and not the whole piece.',
+    ],
+  ],
+  [
     '0.37.1',
     '30 Dec 2026, 11:55',
     [

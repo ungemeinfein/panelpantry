@@ -1043,7 +1043,8 @@ test('reserving a cut from Find: greyed out for others, and it moves to the offc
       await page.tap(await nth(page, `#b-forproject-${id}`));
     };
     await reserve('800', '300', 1);
-    assert.match(await page.locator('#view').innerText(), /Partly reserved[\s\S]+Reserved[\s\S]+Bed/);
+    assert.match(await page.locator('#view').innerText(), /Reserved[\s\S]+Bed/);
+    assert.match(await page.locator('#bar .on').innerText(), /Reserved\s+partly/);
     assert.equal(await page.locator('canvas[data-big][data-held]').count(), 1);
     await page.tap('#back');
     await page.tap('#home');
@@ -1360,7 +1361,8 @@ test('reserve a piece, use it for a project, and no question without projects', 
     await page.tap('#next');
     await page.fill('[id="n-np.name"]', 'Bed');
     await page.tap('#next');
-    assert.match(await page.locator('#view').innerText(), /2 of 3 reserved[\s\S]+Reserved[\s\S]+Bed/);
+    assert.match(await page.locator('#view').innerText(), /Reserved[\s\S]+Bed/);
+    assert.match(await page.locator('#bar .on').innerText(), /Reserved\s+2 of 3/);
     let s = await stored(page);
     assert.deepEqual(s.projects[0].plan, Array(2).fill({ p: many.id, cuts: [], whole: 1 }));
     assert.deepEqual(s.stock, start);
@@ -1431,7 +1433,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     await page.tap('#b-start-find');
     assert.doesNotMatch(await page.locator('#phone').innerText(), /project/i, 'nothing about projects at the start');
     await search();
-    assert.match(await reserve(), /Reserve for\s+a project/);
+    assert.equal(await reserve(), 'Reserved', 'no project is picked yet');
     await page.tap('#pieceopts');
     assert.equal(await page.locator('#c-quickreserve-ask').count(), 0);
     await page.keyboard.press('Escape');
@@ -1446,7 +1448,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     await page.tap('#home');
     await page.tap('#b-start-stock');
     await page.locator('.rows [data-a=open]').first().tap();
-    assert.match(await reserve(), /Reserve for\s+Desk/);
+    assert.match(await reserve(), /for\s+Desk/);
     // another one, picked right there, is on the button from then on
     const left = () => page.locator('#reserve').count();
     await page.tap('#pieceopts');
@@ -1457,7 +1459,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     assert.deepEqual(await plans(), { Bed: 1, Desk: 1 });
     await page.tap('#undoit');
     assert.ok(await left());
-    assert.match(await reserve(), /Reserve for\s+Bed/);
+    assert.match(await reserve(), /for\s+Bed/);
     // a search from a project's page is for that project, and Back leads there again
     await page.tap('#back');
     await page.tap('#back');
@@ -1469,7 +1471,10 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     assert.equal(await title(page), 'Bed');
     await page.tap('#b-findfor-');
     await search();
-    assert.match(await reserve(), /Reserve for\s+Bed/);
+    await page.tap('#pieceopts'); // some of this one is reserved already, so the switch says how much instead of for whom
+    assert.match(await page.locator('#c-quickreserve').innerText(), /Bed/);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
     // a project that is done is not reserved for by mistake
     await page.tap('#back');
     await page.tap('#home');
@@ -1480,7 +1485,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     await page.tap('#back');
     await page.tap('#b-start-stock');
     await page.locator('.rows [data-a=open]').first().tap();
-    assert.match(await reserve(), /Reserve for\s+a project/);
+    assert.equal(await reserve(), 'Reserved', 'no project is picked yet');
   }));
 
 test('the options on a piece: a menu on every card, or swiping, in My stock and in Find', () =>
@@ -2042,6 +2047,40 @@ test('the page of a piece: no main button from My stock, and the menu at the top
     await page.tap('#undoit');
     await page.tap('#pieceopts');
     await page.tap('#c-quicktake');
+    assert.match(await title(page), /How many did you use/);
+    await page.tap('#back');
+    assert.deepEqual((await stored(page)).stock, stock);
+  }));
+
+test('the switch on the page of a piece: free, reserved, used', () =>
+  phone(async (page) => {
+    await newProject(page, 'Bed', []);
+    await page.tap('#back');
+    await page.tap('#back');
+    const { stock } = await stored(page),
+      lit = () => page.locator('#bar .on').innerText(),
+      plan = async () => (await stored(page)).projects[0].plan.length;
+    await page.tap('#b-start-stock');
+    await page.locator(`#p-${stock.find((p) => p.q > 2).id}`).click();
+    assert.equal(await lit(), 'Free');
+    await page.tap('#free'); // it is already
+    assert.equal(await page.locator('#sheet[open], #undoit').count(), 0);
+    // no project is picked yet, so it asks; the second time it doesn't
+    await page.tap('#reserve');
+    await page.tap('#next');
+    await page.locator('[data-a=forproject]', { hasText: 'Bed' }).tap();
+    assert.match(await lit(), /Reserved\s+1 of/);
+    await page.tap('#reserve');
+    if (await page.locator('#b-takeall-').count()) await page.tap('#next');
+    assert.equal(await plan(), 2);
+    // several: it asks before all of them are gone, and Undo brings them back
+    await page.tap('#free');
+    await page.tap('#x-freeall');
+    assert.equal(await plan(), 0);
+    assert.equal(await lit(), 'Free');
+    await page.tap('#undoit');
+    assert.equal(await plan(), 2);
+    await page.tap('#use');
     assert.match(await title(page), /How many did you use/);
     await page.tap('#back');
     assert.deepEqual((await stored(page)).stock, stock);

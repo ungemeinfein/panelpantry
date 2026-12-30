@@ -21,9 +21,7 @@ const plannedHtml = (p, short) => {
   const except = PROJECT_SCREENS.includes(state.v) ? state.pr : 0,
     by = plannedFor(p.id, except);
   if (!by.length) return '';
-  const sheets = sheetsOf(p, except),
-    full = sheets.filter((k) => !isUsable(p, k)).length,
-    partly = sheets.filter((k) => k.on.length).length - full,
+  const { full, partly } = reservedCount(p, except),
     text =
       full === p.q
         ? 'Reserved'
