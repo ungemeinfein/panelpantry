@@ -2944,86 +2944,25 @@ input[type='date'] {
   max-height: none;
 }
 
-/* supplies: the name opens it, the rest is one tap each */
-.supply {
-  display: grid;
-  gap: 12px;
-  padding: 14px;
+/* supplies: a picture instead of a drawing, clear of the dots; counting is in the options */
+.rows .supply:has(> .pic) {
+  --pic: 72px;
 }
-.supply .top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px;
-  gap: 10px;
-  align-items: start;
+.supply > .pic {
+  margin: 10px 6px 0 0;
 }
-#phone .supply .open {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  min-height: 56px;
-  padding: 0 0 0 6px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  text-align: left;
-}
-/* its first picture shows them all full screen */
-.supply .top.pic {
-  grid-template-columns: 64px minmax(0, 1fr) 84px;
-}
-#phone .supply .thumb {
-  position: relative;
-  width: 64px;
-  min-height: 64px;
-  height: 64px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-.supply .thumb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 8px;
+.supply > .pic img {
+  width: 72px;
+  height: 72px;
+  max-width: none;
   object-fit: cover;
 }
-.supply .thumb i {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  min-width: 24px;
-  padding: 1px 6px;
-  border-radius: 12px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: 700 15px/1.4 inherit;
-  font-style: normal;
+.counting .num {
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--rim);
 }
-.supply .pic .open {
-  padding-left: 0;
-}
-.supply .open span {
-  min-width: 0;
-}
-#phone .lowmark {
-  min-height: 56px;
-  padding: 4px;
-  border-color: var(--rim);
-  background: none;
-  box-shadow: none;
-  color: var(--soft);
-  font-size: 16px;
-  line-height: 1.15;
-}
-#phone .lowmark.on {
-  border-color: transparent;
-  background: var(--warn);
-  color: var(--on-warn);
-}
-.supply .num button {
-  min-height: 68px;
+.counting .num button {
+  min-height: 72px;
 }
 .tally {
   display: grid;
@@ -3032,31 +2971,12 @@ input[type='date'] {
   line-height: 1.1;
 }
 .tally output {
-  font-size: 34px;
+  font-size: 38px;
   font-weight: 700;
 }
 .tally span {
   color: var(--soft);
   font-size: 17px;
-}
-.opened {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.opened span {
-  flex: 1;
-  padding-left: 6px;
-  font-size: 18px;
-  font-weight: 600;
-}
-.opened button {
-  width: auto;
-  min-height: 56px;
-  padding-inline: 14px;
-  font-size: 17px;
-  white-space: nowrap;
 }
 .volume input[type='text'] {
   height: 68px;
@@ -3148,12 +3068,6 @@ input[type='date'] {
   }
   .home .big small {
     font-size: 17px;
-  }
-  .opened {
-    flex-wrap: wrap;
-  }
-  .opened span {
-    flex-basis: 100%;
   }
 }
 /* a project's letters, behind its name and never alone on the next line */

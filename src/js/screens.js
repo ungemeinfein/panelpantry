@@ -416,7 +416,9 @@ const cartButton = () => {
   const n = toBuyCount();
   return `<button id="cart" data-a="shop" data-v="0"><span class="vh">Shopping list${n ? `, ${n} to buy` : ''}</span>${icon('cart')}${n ? `<i aria-hidden="true">${n > 99 ? '99+' : n}</i>` : ''}</button>`;
 };
-const addButton = `<button id="addhere" data-a="addhere"><span class="vh">Add a piece</span>${icon('add')}</button>`;
+// in every list of what is there: wood, hardware and paint
+const addButton = () =>
+  `<button id="addhere" data-a="${state.v === 'supplies' ? 'newsupply' : 'addhere'}"><span class="vh">${state.v !== 'supplies' ? 'Add a piece' : state.tab === 'paint' ? 'Add paint' : 'Add hardware'}</span>${icon('add')}</button>`;
 function headerHtml(stay) {
   if (state.v === 'home') return cartButton() + menuButton();
   const a = state.v.startsWith('a_'),
@@ -433,7 +435,7 @@ function headerHtml(stay) {
               state.v,
             ))
         ? 'My projects'
-        : state.flow === 'supplies' && state.v === 'supplies'
+        : state.v === 'supplies'
           ? state.tab === 'paint'
             ? 'My paint'
             : 'My hardware'
@@ -478,7 +480,7 @@ function headerHtml(stay) {
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' || (state.v === 'reserved' && !state.only) ? addButton + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) || (state.v === 'reserved' && !state.only) ? addButton() + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||

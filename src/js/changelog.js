@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.43',
+    '30 Dec 2026, 12:28',
+    [
+      'My hardware and My paint are lists to read now, built like My stock: the name, how many there are, then size and place. A picture stands at the right.',
+      'Everything that changes something is behind the three dots, or a tap on the item: −1 and +1, opening a new box or bucket, an empty one, running low, pictures and Edit. It stays open while counting.',
+      '“Running low” is a yellow label in the list, only there when it is so. “To buy” means that none is left.',
+      'How many there are includes the opened ones: “2 buckets, 1 opened”.',
+      'Adding is the plus at the top right in all three lists, with the main menu beside it. The big button at the bottom is gone.',
+      'The shopping list is no longer on top of these two lists. It is on the home screen, for everything.',
+    ],
+  ],
+  [
     '0.42',
     '30 Dec 2026, 12:24',
     [

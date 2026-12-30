@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-T+RjGZMe6as4j0l0DWet/herHLgtu8MJNBaWnRGu9ww='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-f/T1OgmgoZh5+cMtS3vfruBZVFZqXrRhwvrhzM6iZgo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2961,86 +2961,25 @@ input[type='date'] {
   max-height: none;
 }
 
-/* supplies: the name opens it, the rest is one tap each */
-.supply {
-  display: grid;
-  gap: 12px;
-  padding: 14px;
+/* supplies: a picture instead of a drawing, clear of the dots; counting is in the options */
+.rows .supply:has(> .pic) {
+  --pic: 72px;
 }
-.supply .top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px;
-  gap: 10px;
-  align-items: start;
+.supply > .pic {
+  margin: 10px 6px 0 0;
 }
-#phone .supply .open {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  min-height: 56px;
-  padding: 0 0 0 6px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  text-align: left;
-}
-/* its first picture shows them all full screen */
-.supply .top.pic {
-  grid-template-columns: 64px minmax(0, 1fr) 84px;
-}
-#phone .supply .thumb {
-  position: relative;
-  width: 64px;
-  min-height: 64px;
-  height: 64px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-.supply .thumb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 8px;
+.supply > .pic img {
+  width: 72px;
+  height: 72px;
+  max-width: none;
   object-fit: cover;
 }
-.supply .thumb i {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  min-width: 24px;
-  padding: 1px 6px;
-  border-radius: 12px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: 700 15px/1.4 inherit;
-  font-style: normal;
+.counting .num {
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--rim);
 }
-.supply .pic .open {
-  padding-left: 0;
-}
-.supply .open span {
-  min-width: 0;
-}
-#phone .lowmark {
-  min-height: 56px;
-  padding: 4px;
-  border-color: var(--rim);
-  background: none;
-  box-shadow: none;
-  color: var(--soft);
-  font-size: 16px;
-  line-height: 1.15;
-}
-#phone .lowmark.on {
-  border-color: transparent;
-  background: var(--warn);
-  color: var(--on-warn);
-}
-.supply .num button {
-  min-height: 68px;
+.counting .num button {
+  min-height: 72px;
 }
 .tally {
   display: grid;
@@ -3049,31 +2988,12 @@ input[type='date'] {
   line-height: 1.1;
 }
 .tally output {
-  font-size: 34px;
+  font-size: 38px;
   font-weight: 700;
 }
 .tally span {
   color: var(--soft);
   font-size: 17px;
-}
-.opened {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.opened span {
-  flex: 1;
-  padding-left: 6px;
-  font-size: 18px;
-  font-weight: 600;
-}
-.opened button {
-  width: auto;
-  min-height: 56px;
-  padding-inline: 14px;
-  font-size: 17px;
-  white-space: nowrap;
 }
 .volume input[type='text'] {
   height: 68px;
@@ -3165,12 +3085,6 @@ input[type='date'] {
   }
   .home .big small {
     font-size: 17px;
-  }
-  .opened {
-    flex-wrap: wrap;
-  }
-  .opened span {
-    flex-basis: 100%;
   }
 }
 /* a project's letters, behind its name and never alone on the next line */
@@ -7425,6 +7339,18 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.43',
+    '30 Dec 2026, 12:28',
+    [
+      'My hardware and My paint are lists to read now, built like My stock: the name, how many there are, then size and place. A picture stands at the right.',
+      'Everything that changes something is behind the three dots, or a tap on the item: −1 and +1, opening a new box or bucket, an empty one, running low, pictures and Edit. It stays open while counting.',
+      '“Running low” is a yellow label in the list, only there when it is so. “To buy” means that none is left.',
+      'How many there are includes the opened ones: “2 buckets, 1 opened”.',
+      'Adding is the plus at the top right in all three lists, with the main menu beside it. The big button at the bottom is gone.',
+      'The shopping list is no longer on top of these two lists. It is on the home screen, for everything.',
+    ],
+  ],
+  [
     '0.42',
     '30 Dec 2026, 12:24',
     [
@@ -8047,11 +7973,11 @@ const openChangelog = () => {
 //
 // What a tap does is the same everywhere too:
 //   - It opens the item. Only the box ticks it.
-//   - Three dots, top right, are on everything that can be used, reserved or changed without opening it: pieces of the stock and
-//     reserved cuts, in every list that shows them.
+//   - Three dots, top right, are on everything that can be used, reserved or changed without opening it: pieces of the stock,
+//     reserved cuts, hardware and paint, in every list that shows them. What has no page of its own opens these options on a tap too.
 //   - On a screen that asks something ("Which did you cut?", "Reserve from my stock") the box is the answer, so there are no dots.
 //     Where nothing can be opened, the whole row ticks.
-//   - Projects, parts and supplies have no dots: one tap opens the very screen where all of that is done.
+//   - Projects and parts have no dots: one tap opens the very screen where all of that is done.
 //   - On the shopping list the one thing to do is a button at the right, "Got it".
 //
 // The amount is always the same badge, only for more than one: on the drawing, else at the right, and in the second line where the
@@ -8411,7 +8337,7 @@ const countInput = (path, q, go) => {
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {
   const v = toNumber(input.value),
-    box = input.closest('.count, .supply .num');
+    box = input.closest('.count, .counting .num');
   if (!box && input.dataset.in?.startsWith('sup.')) return; // litres and screws keep their decimals
   const p = box ? box.parentElement.querySelector('.limit') : $('limit');
   if (box) {
@@ -9553,7 +9479,9 @@ const cartButton = () => {
   const n = toBuyCount();
   return `<button id="cart" data-a="shop" data-v="0"><span class="vh">Shopping list${n ? `, ${n} to buy` : ''}</span>${icon('cart')}${n ? `<i aria-hidden="true">${n > 99 ? '99+' : n}</i>` : ''}</button>`;
 };
-const addButton = `<button id="addhere" data-a="addhere"><span class="vh">Add a piece</span>${icon('add')}</button>`;
+// in every list of what is there: wood, hardware and paint
+const addButton = () =>
+  `<button id="addhere" data-a="${state.v === 'supplies' ? 'newsupply' : 'addhere'}"><span class="vh">${state.v !== 'supplies' ? 'Add a piece' : state.tab === 'paint' ? 'Add paint' : 'Add hardware'}</span>${icon('add')}</button>`;
 function headerHtml(stay) {
   if (state.v === 'home') return cartButton() + menuButton();
   const a = state.v.startsWith('a_'),
@@ -9570,7 +9498,7 @@ function headerHtml(stay) {
               state.v,
             ))
         ? 'My projects'
-        : state.flow === 'supplies' && state.v === 'supplies'
+        : state.v === 'supplies'
           ? state.tab === 'paint'
             ? 'My paint'
             : 'My hardware'
@@ -9615,7 +9543,7 @@ function headerHtml(stay) {
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' || (state.v === 'reserved' && !state.only) ? addButton + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) || (state.v === 'reserved' && !state.only) ? addButton() + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
@@ -10116,12 +10044,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                 listItem({
                   name: 1,
                   title: nameHtml(s),
-                  facts: [
-                    inPaint(s) && volumeText(s.ml),
-                    s.k === 'box' && 'Boxes',
-                    leftText(s),
-                    s.no && `Product number ${esc(s.no)}`,
-                  ],
+                  facts: [inPaint(s) && volumeText(s.ml), amountText(s), s.no && `Product number ${esc(s.no)}`],
                   side: actionButton('gotsupply', s.id, 'Got it', 'quiet'),
                 }),
               ),
@@ -10347,6 +10270,7 @@ function render() {
   syncTape();
   if (fresh) glideTape();
   paintDrawings(fresh);
+  refreshSupplyOptions();
   paintWheel();
   paintReceipts();
   if (!save()) warnNoRoom();
@@ -12219,12 +12143,12 @@ function sizeOutOfName(name) {
   if (!len || toNumber(d) > MOST_D || toNumber(len) > MOST_LEN || toNumber(len) <= toNumber(d)) return null;
   return { name: rest.trim() || 'Screws', d: oneDecimal(d), len: toNumber(len) };
 }
-const leftText = (s) =>
-  !supplyTotal(s)
-    ? 'None left'
-    : s.k === 'piece'
-      ? `${plural(s.q, 'piece')} left`
-      : [s.q && `${s.q} new`, s.o && `${s.o} opened`].filter(Boolean).join(', ');
+// what is there, in words: “5 buckets, 1 opened”. The opened ones are among them
+const amountText = (s) => {
+  const n = supplyTotal(s);
+  if (!n) return 'None left';
+  return plural(n, s.k) + (!s.o ? '' : s.o < n ? `, ${s.o} opened` : n > 1 ? ', all opened' : ', opened');
+};
 const lowSupplies = () => state.supplies.filter((s) => s.low).sort(bySupplyName);
 const bySupplyName = (a, b) => a.name.localeCompare(b.name) || a.ml - b.ml || a.len - b.len || a.d - b.d || a.id - b.id;
 // The last one gone puts it on the shopping list, and a new one takes it off again, unless he marked it himself
@@ -12291,33 +12215,46 @@ function readSupplies(list, photos, locs) {
 
 // ---- the screens
 
-// The number itself is no field here: typing is for the form, and the list stays free of the keyboard
 const nameHtml = (s) =>
   esc(screwName(s))
     .replace(/ (?=(mm|cm|ml|l)\b)/g, '\u00a0')
     .replace(/ × /g, '\u00a0×\u00a0'); // no line break inside a size
-// Not a listItem(), as counting is the whole point of this list: the steppers need the full width below the name. The text is the same.
+// Only to read, like every list: name, how many, and what helps to find it. Everything that changes something is in its options, which a
+// tap on the item opens as well as the three dots, as there is no page of a single supply.
 const supplyRow = (s) => {
-  const packed = s.k !== 'piece',
-    facts = [
-      isSampleSupply(s) && 'Sample',
-      inPaint(s) && volumeText(s.ml),
-      s.k === 'box' && 'Boxes',
-      esc(s.loc),
-    ].filter(Boolean),
-    path = `supply-${s.id}.q`,
-    name = nameHtml(s),
-    pic = state.pics[s.pics[0]];
-  return `<li class="supply" id="supply-${s.id}"><div class="top${pic ? ' pic' : ''}">${
-    pic
-      ? `<button class="thumb" id="b-pics-${s.id}" data-a="look" data-s="${s.id}" data-v="0" aria-label="Show ${s.pics.length === 1 ? 'the picture' : `${s.pics.length} pictures`} of ${name}"><img src="${esc(pic)}" alt="">${s.pics.length > 1 ? `<i>${s.pics.length}</i>` : ''}</button>`
-      : ''
-  }<button class="open" id="b-editsupply-${s.id}" data-a="editsupply" data-v="${s.id}" aria-label="Edit ${name}"><span>${itemText({ name: 1, title: name, facts })}</span></button><button class="lowmark${s.low ? ' on' : ''}" id="b-low-${s.id}" data-a="low" data-v="${s.id}" aria-pressed="${!!s.low}">Running low</button></div>
-<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less-${s.id}" aria-label="One fewer, ${name}"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><output id="n-${path}" data-in="${path}">${s.q}</output><span>${packed ? 'new' : s.q === 1 ? 'piece' : 'pieces'}</span></div><button data-a="step" data-k="${path}" data-v="1" id="more-${s.id}" aria-label="One more, ${name}"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>${
-    packed && supplyTotal(s)
-      ? `<div class="opened"><span>${s.o ? `${s.o} opened` : ''}</span>${s.o ? `<button class="quiet" id="b-emptied-${s.id}" data-a="emptied" data-v="${s.id}">Empty</button>` : ''}${s.q ? `<button class="quiet" id="b-openone-${s.id}" data-a="openone" data-v="${s.id}">Open one</button>` : ''}</div>`
-      : ''
-  }</li>`;
+  const pic = state.pics[s.pics[0]];
+  return listItem({
+    id: `supply-${s.id}`,
+    kind: 'supply',
+    open: ['supplymenu', s.id],
+    name: 1,
+    title: nameHtml(s),
+    what: amountText(s),
+    facts: [inPaint(s) && volumeText(s.ml), s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'],
+    extra: s.low ? `<span class="tags"><span class="tag tobuy">${supplyTotal(s) ? 'Running low' : 'To buy'}</span></span>` : '', // prettier-ignore
+    pic: pic && `<img src="${esc(pic)}" alt="">`,
+    dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
+  });
+};
+// The options: counting on top, as that is what he comes for, and it stays open for it. Anything else closes it.
+const supplyOptions = (s) => {
+  const path = `supply-${s.id}.q`,
+    word = s.k,
+    it = (go, i, t, small, more = '') =>
+      `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}"${more}>${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
+  return `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
+<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${s.q ? '' : ' disabled'}>−1</button><div class="tally"><output id="n-${path}" data-in="${path}">${s.q}</output><span>${word === 'piece' ? (s.q === 1 ? 'piece' : 'pieces') : 'new'}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${s.q < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>
+<ul>${word !== 'piece' && s.q ? it('openone', word === 'bucket' ? 'bucket' : 'stock', `Open a new ${word}`) : ''}${s.o ? it('emptied', 'clear', `${s.o > 1 ? 'An' : 'The'} opened ${word} is empty`) : ''}${
+    s.low
+      ? it('low', 'list', 'Not running low', 'Takes it off the shopping list')
+      : it('low', 'list', 'Running low', 'Puts it on the shopping list')
+  }${s.pics.some((k) => state.pics[k]) ? it('supplypics', 'camera', s.pics.length > 1 ? `Show ${s.pics.length} pictures` : 'Show the picture') : ''}${it('editsupply', 'edit', 'Edit')}</ul>`;
+};
+// after a count, by render(): the numbers in it are out of date
+const refreshSupplyOptions = () => {
+  const box = sheet.open && sheet.querySelector('[data-supply]'),
+    s = box && supplyById(+box.dataset.supply);
+  if (s) box.innerHTML = supplyOptions(s);
 };
 const supplyField = (k, label, value, go, more = '') =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${k === 'no' ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
@@ -12327,15 +12264,11 @@ const twoWays = (label, action, now, choices) =>
 Object.assign(screens, {
   supplies() {
     const paint = state.tab === 'paint',
-      list = suppliesIn(state.tab).sort(bySupplyName),
-      buy = toBuyCount();
+      list = suppliesIn(state.tab).sort(bySupplyName);
     return {
-      h: `<h1 class="vh">${paint ? 'My paint' : 'My hardware'}</h1>${buy ? shopButton(0, buy) : ''}${
-        list.length
-          ? `<ul class="rows supplies">${list.map(supplyRow).join('')}</ul>`
-          : `<h2>${paint ? 'No paint yet.' : 'No hardware yet.'}</h2>`
+      h: `<h1 class="vh">${paint ? 'My paint' : 'My hardware'}</h1>${
+        list.length ? listHtml(list.map(supplyRow)) : `<h2>${paint ? 'No paint yet.' : 'No hardware yet.'}</h2>`
       }`,
-      b: `<button class="main" id="next" data-a="newsupply">${paint ? 'Add paint' : 'Add hardware'}</button>`,
     };
   },
   u_form() {
@@ -12387,6 +12320,14 @@ Object.assign(screens, {
 // ---- what a tap does
 
 Object.assign(actions, {
+  supplymenu(d) {
+    const s = supplyById(+d.v);
+    openSheet(`Options for ${nameHtml(s)}`, `<div class="counting" data-supply="${s.id}">${supplyOptions(s)}</div>`);
+  },
+  supplypics(d) {
+    leaveOverlays();
+    actions.look({ v: 0, s: d.v });
+  },
   startsupply() {
     state.undo = null;
     state.hist = [];
@@ -12400,6 +12341,7 @@ Object.assign(actions, {
     if (paint) $('n-sup.name').focus(); // hardware first asks what it is, and the keyboard would hide that
   },
   editsupply(d) {
+    leaveOverlays();
     const s = supplyById(+d.v),
       { id, k, name, q, o, ml, len, d: thick, loc, no, pics } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
@@ -12493,6 +12435,7 @@ Object.assign(actions, {
     go('supplies', 1);
   },
   low(d) {
+    leaveOverlays();
     const s = supplyById(+d.v);
     dropUndo();
     s.low = s.low ? 0 : 1;
@@ -12500,6 +12443,7 @@ Object.assign(actions, {
     render();
   },
   openone(d) {
+    leaveOverlays();
     const s = supplyById(+d.v);
     rememberUndo(`Opened: ${supplyName(s)}.`);
     s.q--;
@@ -12508,6 +12452,7 @@ Object.assign(actions, {
     render();
   },
   emptied(d) {
+    leaveOverlays();
     const s = supplyById(+d.v),
       before = supplyTotal(s);
     rememberUndo(`Empty: ${supplyName(s)}.${before === 1 ? ' It is on the shopping list.' : ''}`);
@@ -14958,7 +14903,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-0e837136') {
+    if (all.length && all.at(-1) !== 'sheet-stock-4eb77e2e') {
       due = true;
       swap();
     }

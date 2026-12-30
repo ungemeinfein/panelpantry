@@ -316,7 +316,7 @@ const countInput = (path, q, go) => {
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {
   const v = toNumber(input.value),
-    box = input.closest('.count, .supply .num');
+    box = input.closest('.count, .counting .num');
   if (!box && input.dataset.in?.startsWith('sup.')) return; // litres and screws keep their decimals
   const p = box ? box.parentElement.querySelector('.limit') : $('limit');
   if (box) {

@@ -71,6 +71,7 @@ function render() {
   syncTape();
   if (fresh) glideTape();
   paintDrawings(fresh);
+  refreshSupplyOptions();
   paintWheel();
   paintReceipts();
   if (!save()) warnNoRoom();

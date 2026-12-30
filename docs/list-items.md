@@ -13,6 +13,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 | Which did you cut?                                                                   | `lineRow 'ask'`   | cut label | ticks             |                          | no   |
 | What is left?                                                                        | `listItem`        |           | ticks             |                          | no   |
 | Write these on the offcuts, "You already have one of these", used from stock, to buy | `listItem`        |           | only to read      | number, drawing, amount  | no   |
+| Hardware, paint (`supplyRow`)                                                        | `listItem`        |           | shows the options | picture                  | yes  |
 | Projects                                                                             | `projectRow`      |           | opens the project | its picture              | no   |
 | Parts of a project                                                                   | `partRow`         |           | opens the part    | amount                   | no   |
 | Shopping list, with supplies and other items                                         | `listItem`        |           |                   | "Got it"                 | no   |
@@ -21,9 +22,9 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 ## Why some differ
 
 - **No dots where a box asks something.** The box is the answer; a second menu beside it would offer the same thing twice.
-- **No dots on projects, parts, supplies.** One tap opens the screen where everything about them is changed. Pieces and cuts have dots because using and reserving them happens many times a day.
+- **No dots on projects and parts.** One tap opens the screen where everything about them is changed. Pieces and cuts have dots because using and reserving them happens many times a day.
 - **No drawing for cuts and parts.** Several cuts share one sheet; the sheet's page shows where they are.
 - **The number is big at the right in "Write these on the offcuts".** It is what the screen is about.
-- **Hardware and paint** (`supplyRow`) is laid out by itself, because counting with the big −1 and +1 is the point of that list. It uses the same text, `itemText()`. Its picture is at the left, as "Running low" is at the right.
+- **Hardware and paint** have no page, as there is little more to say than the row does. So a tap opens the same options as the dots, like a reserved cut on the page of its piece. How many there are is said in words ("2 buckets, 1 opened"), as it is what the list is about.
 - **Big cards** in Find (`resultCard`) and in a project (`sheetCard`) show where to cut, so the drawing is big. The text above it is `itemText()` too. A project's cards have buttons of their own instead of dots.
 - **Receipts** are tiles: he recognises them by the picture.

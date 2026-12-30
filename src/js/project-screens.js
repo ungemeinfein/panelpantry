@@ -469,12 +469,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                 listItem({
                   name: 1,
                   title: nameHtml(s),
-                  facts: [
-                    inPaint(s) && volumeText(s.ml),
-                    s.k === 'box' && 'Boxes',
-                    leftText(s),
-                    s.no && `Product number ${esc(s.no)}`,
-                  ],
+                  facts: [inPaint(s) && volumeText(s.ml), amountText(s), s.no && `Product number ${esc(s.no)}`],
                   side: actionButton('gotsupply', s.id, 'Got it', 'quiet'),
                 }),
               ),

@@ -2240,6 +2240,8 @@ test('the pills on the home screen switch to hardware and paint, and the row sta
     assert.match(await page.locator('#wheel .on').innerText(), /Sheet wood/, 'opened again it starts on wood');
   }));
 
+const closeOptions = (page) => page.evaluate(() => document.querySelector('#sheet [data-a=shutsheet]').click());
+
 test('hinges by the piece, paint by the bucket: open one, empty it, buy more from the shopping list', () =>
   phone(async (page) => {
     await lookAt(page, 'hardware');
@@ -2250,9 +2252,22 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.waitForSelector('.pics img');
     await page.tap('#next');
     assert.equal(await page.locator('.supply img').count(), 1);
+    // the row is only to read: how many there are is changed in its options, which stay open for it
+    assert.equal(
+      await page
+        .locator('.supply')
+        .innerText()
+        .then((t) => /1 piece/.test(t)),
+      true,
+    );
+    assert.equal(await page.locator('#view .num, #view .quiet, #b-shop-0').count(), 0);
     await page.tap(await nth(page, '#more-1'));
+    await page.tap('#plus');
     assert.equal((await supply(page, 'Hinge <b>')).q, 2);
-    assert.equal(await page.locator('.opened').count(), 0, 'single pieces are never opened');
+    assert.equal(await page.locator('#sheet output').innerText(), '2');
+    assert.equal(await page.locator('#u-openone').count(), 0, 'single pieces are never opened');
+    await closeOptions(page);
+    assert.match(await page.locator('.supply').innerText(), /2 pieces/);
     await page.tap('#back');
     await lookAt(page, 'paint');
     await page.tap('#b-startsupply-');
@@ -2264,19 +2279,25 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#next');
     assert.equal(await page.locator('.supply').count(), 1, 'the hinge is not among the paint');
     assert.match(await page.locator('.supply').innerText(), /2\.5 litres/);
-    await page.tap(await nth(page, '#b-openone-2'));
+    await page.tap(await nth(page, '#supply-2')); // the row does the same as its dots
+    await page.tap('#u-openone');
     const now = async () => {
       const { q, o, low } = await supply(page, 'White');
       return [q, o, low];
     };
     assert.deepEqual(await now(), [0, 1, 0]);
-    await page.tap(await nth(page, '#b-emptied-2'));
+    assert.match(await page.locator('.supply').innerText(), /1 bucket, opened/);
+    await page.tap(await nth(page, '#more-2'));
+    await page.tap('#u-emptied');
     assert.deepEqual(await now(), [0, 0, 2], 'none left puts it on the list');
     await page.tap('#undoit');
     assert.deepEqual(await now(), [0, 1, 0]);
-    await page.tap(await nth(page, '#b-low-2'));
-    await page.tap('#b-shop-0');
-    assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+1 opened/);
+    await page.tap(await nth(page, '#more-2'));
+    await page.tap('#u-low');
+    assert.match(await page.locator('.supply .tobuy').innerText(), /Running low/);
+    await page.tap('#back');
+    await page.tap('#b-shop-0, #cart, [data-a=shop]');
+    assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+1 bucket, opened/);
     await page.tap(await nth(page, '#b-gotsupply-2'));
     await page.tap('#plus');
     await page.tap('#next');
@@ -2316,16 +2337,18 @@ test('a supply has several pictures, which show full screen from the list and ca
     assert.equal(await page.locator('.pics img').count(), 2);
     await page.tap('#next');
     assert.equal((await supply(page, 'White')).pics.length, 2);
-    await page.tap(await nth(page, '#b-pics-1'));
+    await page.tap(await nth(page, '#more-1'));
+    assert.match(await page.locator('#u-supplypics').innerText(), /2 pictures/);
+    await page.tap('#u-supplypics');
     assert.equal(await page.locator('#full[open] .reel img').count(), 2);
     await page.tap('#shut');
-    assert.equal(await page.locator('.supply .thumb i').innerText(), '2');
+    assert.equal(await page.locator('.supply img').count(), 1);
   }));
 
 test('screws have a length and a thickness, typed on their own or as part of the name', () =>
   phone(async (page) => {
     const screws = async (name, len, d) => {
-      await page.tap((await page.locator('#next').count()) ? '#next' : '#b-startsupply-');
+      await page.tap((await page.locator('#addhere').count()) ? '#addhere' : '#b-startsupply-');
       await page.tap('#is-box');
       assert.equal(await page.locator('[id="n-sup.name"]').inputValue(), 'Screws');
       if (name) await page.fill('[id="n-sup.name"]', name);
@@ -2339,7 +2362,7 @@ test('screws have a length and a thickness, typed on their own or as part of the
     await screws('', '50', '4');
     await screws('Screws 3,5x30', '', '');
     await screws('', '120', '');
-    const names = (await page.locator('.supply .open b').allInnerTexts()).map((x) => x.replace(/\u00a0/g, ' '));
+    const names = (await page.locator('.supply b').allInnerTexts()).map((x) => x.replace(/\u00a0/g, ' '));
     assert.deepEqual(names, ['Screws 3.5 × 30 mm', 'Screws 4 × 50 mm', 'Screws 120 mm long']);
     await screws('', '4', '50');
     assert.match(await page.locator('#phone').innerText(), /mixed up/);
@@ -2392,15 +2415,17 @@ test('holding −1 on the last ones stops at none and marks it as running low', 
     await page.fill('[id="n-sup.q"]', '3');
     await page.locator('[id="n-sup.q"]').blur();
     await page.tap('#next');
-    const { x, y } = await page.locator(await nth(page, '#less-1')).boundingBox();
+    await page.tap(await nth(page, '#more-1'));
+    await page.waitForTimeout(300); // until it has slid in
+    const { x, y } = await page.locator('#less').boundingBox();
     await page.mouse.move(x + 20, y + 20);
     await page.mouse.down();
     await page.waitForTimeout(1200);
     await page.mouse.up();
-    await page.waitForSelector('.lowmark.on');
+    await page.waitForSelector('.supply .tobuy');
     const { q, low } = await supply(page, 'Hinge');
     assert.deepEqual([q, low], [0, 2]);
-    await page.tap(await nth(page, '#more-1'));
+    await page.tap('#plus');
     assert.equal((await supply(page, 'Hinge')).low, 0);
   }));
 
