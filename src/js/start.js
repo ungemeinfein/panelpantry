@@ -27,6 +27,7 @@ const start = async (d) => {
   }
   state.projects ??= [];
   completeProjects();
+  state.uses ??= [];
   state.receipts ??= [];
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.noNumbers; // and piece numbers could be switched off

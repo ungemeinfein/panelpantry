@@ -23,6 +23,7 @@ function stockCsv() {
         'Quantity',
         'Location',
         'Grain along (mm)',
+        'Reclaimed',
         'Note',
       ],
       ...state.stock.map((p) => [
@@ -34,6 +35,7 @@ function stockCsv() {
         p.q,
         q(p.loc),
         showsGrain(p.m) ? n(grainLength(p)) : '',
+        ['no', 'yes'][p.re] || '',
         q(p.note),
       ]),
     ]
@@ -118,6 +120,7 @@ async function readBackup(file) {
           g: p.g ? 1 : 0,
           q: pieceCount(p.q),
           loc: str(p.loc),
+          ...readOrigin(p),
           note: String(p.note || '').slice(0, 300),
           ...(isNumber(p.no) && { no: p.no }),
           ...(toNumber(p.on) > 0 && { on: toNumber(p.on) }),
@@ -138,6 +141,7 @@ async function readBackup(file) {
       lastLoc: str(o.lastLoc || ''),
       work: 0, // the projects get new ids
       projects: readProjects(o.projects, new Map(o.stock.map((p, i) => [p.id, i + 1])), pics),
+      uses: readUses(o.uses, new Map((Array.isArray(o.projects) ? o.projects : []).map((pr, i) => [pr.id, i + 1]))),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     Object.assign(d, readReceipts(o.receipts, o.files));

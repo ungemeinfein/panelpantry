@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.24',
+    '30 Dec 2026, 01:03',
+    [
+      'Adding a piece, “Check and save”: new switch “Reclaimed” below the location, off at first. It is for wood that comes from an earlier project. Leave it alone and nothing else changes. Edit has it too, to put it right later.',
+      'A reclaimed piece says so beside its location: in My stock, in Find and on its page.',
+      'An offcut of a reclaimed piece is reclaimed as well, without asking. The switch is not shown for offcuts, only later under Edit.',
+      'A new piece that is reclaimed is not counted together with one just like it that isn’t: “You already have one of these” does not come up then.',
+      'From now on the app remembers what was used: when, how much, reclaimed or not, and for which project. Offcuts that come back are taken off, and Undo takes the entry back. It is not shown anywhere yet; it is there so that a year can be summed up later.',
+      'Pieces from before this version count as “not known”, not as new, until the switch is set under Edit.',
+      'Backups include all of this. The CSV table has a new column “Reclaimed”: yes, no, or empty where it is not known.',
+    ],
+  ],
+  [
     '0.23',
     '30 Dec 2026, 00:54',
     [

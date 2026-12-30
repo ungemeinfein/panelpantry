@@ -2,7 +2,8 @@
 //
 //   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in mm, q how many,
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
-//            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js
+//            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js,
+//            re 1 = reclaimed, off 1 = an offcut, see usage.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
 //            cut = price per cut metre in €; buy = per thickness and sheet size (see buyKey): m2 price per m² in €, no = the supplier's product number; the key 12|cut is for parts cut to size
 //   locs     places, lastLoc the one used last
@@ -13,6 +14,7 @@
 //   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
 //            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets,
 //            work = the project he is working on (0 = none): Reserve in Find goes straight to it
+//   uses     what was taken from the stock and when, see usage.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
 //   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
 //   undo     what the undo bar brings back
@@ -38,6 +40,7 @@ const freshState = () => ({
   mats: startMaterials(),
   projects: [],
   work: 0,
+  uses: [],
   receipts: [],
   ...(HOSTED
     ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
@@ -47,7 +50,7 @@ const freshState = () => ({
 // m and t hold every material and thickness that will do; empty means it doesn't matter
 const blankSearch = () => ({ m: [], t: [], l: '', w: '', q: 1, got: 0 });
 // what the add and edit screens fill in; id 0 = not saved yet. Later also: g, note, left (an offcut), list (came from My stock), fix and old (one answer is being changed)
-const blankForm = () => ({ id: 0, m: '', t: 0, l: '', w: '', q: 1, loc: '', photos: [] });
+const blankForm = () => ({ id: 0, m: '', t: 0, l: '', w: '', q: 1, loc: '', photos: [], re: 0 });
 const freshNavigation = () => ({
   r3: 1,
   v: 'home',

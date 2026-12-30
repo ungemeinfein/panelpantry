@@ -59,6 +59,7 @@ const twinOf = (p) =>
         (x) =>
           ['m', 't', 'l', 'w', 'loc'].every((k) => x[k] === p[k]) &&
           !x.g === !p.g &&
+          (x.re === 1) === (p.re === 1) &&
           x.q + p.q <= MOST &&
           x.id !== p.id,
       );
@@ -68,6 +69,7 @@ function addToTwin(x, p) {
     delete x.s;
     if (n) x.sq = n;
   }
+  mergeOrigin(x, p);
   x.q += p.q;
   x.ed = Date.now();
 }

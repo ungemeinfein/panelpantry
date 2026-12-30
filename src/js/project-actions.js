@@ -128,6 +128,7 @@ Object.assign(actions, {
     const pr = currentProject();
     rememberUndo(`Deleted ${pr.name}.`);
     state.projects = state.projects.filter((x) => x !== pr);
+    forgetProject(pr.id);
     const inArchive = pr.done && archivedProjects().length;
     state.hist = ['home', ...(inArchive ? ['projects'] : [])];
     go(inArchive ? 'archive' : 'projects', 1);
@@ -244,7 +245,7 @@ Object.assign(actions, {
     for (const c of s.cuts) pr.parts.find((x) => x.id === c[4]).cut++;
     pr.plan.splice(+d.v, 1);
     noteUsed(pr, p, 1);
-    state.used = { ...p, n: 1, pr: pr.id };
+    state.used = { ...p, n: 1, pr: pr.id, log: logUse(p, 1, pr) };
     state.job = 0;
     if (p.q > 1) p.q--;
     else state.stock.splice(state.stock.indexOf(p), 1);

@@ -1105,6 +1105,60 @@ test('a project has a client, a date and a picture, and goes to the archive when
     assert.deepEqual([again.done, again.on], [0, 1]);
   }));
 
+test('reclaimed: a switch while adding, passed on to offcuts, kept apart, remembered when used, and undone', () =>
+  phone(async (page) => {
+    const before = (await stored(page)).stock;
+    const add = async (reclaimed) => {
+      await page.tap('#b-start-add');
+      await page.tap('#b-am-MDF');
+      await page.tap('#b-at-6');
+      await page.locator('[data-a=full]').first().tap();
+      await page.locator('[data-a=al]').first().tap();
+      assert.equal(await page.getAttribute('#reclaimed', 'aria-checked'), 'false');
+      if (reclaimed) await page.tap('#reclaimed');
+      await page.tap('#next');
+    };
+    await add(true);
+    // the same sheet is among the samples, but nothing says that one is reclaimed
+    assert.equal(await page.locator('.number').count(), 1);
+    await page.tap('#next');
+    const p = (await stored(page)).stock.at(-1);
+    assert.equal(p.re, 1);
+    await page.tap('#b-start-stock');
+    assert.match(await page.locator(`#p-${p.id}`).innerText(), /Reclaimed/);
+    assert.equal(await page.getByText('Reclaimed', { exact: true }).count(), 1, 'nothing about the others');
+    await page.locator(`#p-${p.id}`).click();
+    await page.tap('#use');
+    let { uses } = await stored(page);
+    assert.deepEqual(uses, [{ on: uses[0].on, m: 'MDF', t: 6, l: 2800, w: 2070, q: 1, re: 1 }]);
+    // its offcut
+    await page.tap('#b-left-');
+    for (const n of ['l', 'w']) {
+      await page.locator(`[id="n-form.${n}"]`).fill('500');
+      await page.evaluate(() => document.activeElement.blur());
+      await page.waitForSelector('#phone:not(.typing) #next');
+      await page.tap('#next');
+    }
+    assert.equal(await page.locator('#reclaimed').count(), 0);
+    await page.tap('#next');
+    await page.tap('#next');
+    let s = await stored(page);
+    assert.deepEqual([s.stock.at(-1).re, s.stock.at(-1).off, s.uses[0].back], [1, 1, 250000]);
+    await page.tap('#undoit');
+    s = await stored(page);
+    assert.deepEqual([s.uses.length, s.uses[0].back], [1, undefined]);
+    await page.tap('#undoit');
+    s = await stored(page);
+    assert.deepEqual([s.uses, s.stock.length], [[], before.length + 1]);
+    // an old piece was never asked; editing something else leaves it so
+    await page.tap('#b-start-stock');
+    await page.locator(`#p-${before[0].id}`).click();
+    await page.tap('#b-edit-');
+    await page.tap('#plus');
+    await page.tap('#next');
+    assert.equal('re' in (await stored(page)).stock[0], false);
+  }));
+
 test('reserve a piece, use it for a project, and no question without projects', () =>
   phone(async (page) => {
     const start = (await stored(page)).stock,

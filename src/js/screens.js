@@ -72,7 +72,7 @@ const screens = {
       c = state.cut,
       free = freeCount(p);
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>${
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${reclaimedHtml(p)}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>${
         free < p.q
           ? `<div class="links">${plannedFor(p.id)
               .map(({ pr }) => actionButton('releasefrom', pr.id, `Release from ${esc(pr.name)}`, 'link'))
@@ -184,7 +184,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
       r = (v, k, t) =>
         `<button id="r-${v}" data-a="fix" data-v="${v}" aria-label="Change ${k}: ${esc(t)}"><small>${k}</small><span>${esc(t)}</span>${icon('more')}</button>`;
     return {
-      h: `<h1>${f.id ? 'Edit piece' : 'Check and save'}</h1><div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain ${grainSide(grain)}. Switch"><small>Grain</small><span>${grainHtml(grain).replace('a', 'A')}</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}</div>
+      h: `<h1>${f.id ? 'Edit piece' : 'Check and save'}</h1><div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain ${grainSide(grain)}. Switch"><small>Grain</small><span>${grainHtml(grain).replace('a', 'A')}</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}${f.left ? '' : `<button id="reclaimed" data-a="reclaimed" role="switch" aria-checked="${!!f.re}"><span>Reclaimed</span><i class="switch"></i></button>`}</div>
 <h2>Quantity</h2>${countInput('form.q', f.q, 'typed')}
 ${
   photosOf(f).length

@@ -348,6 +348,10 @@ const actions = {
     state.form.g = state.form.g ? 0 : 1;
     render();
   },
+  reclaimed() {
+    state.form.re = state.form.re ? 0 : 1;
+    render();
+  },
   step(d) {
     countOne(d);
     render();
@@ -554,6 +558,7 @@ const actions = {
         loc: f.loc,
         photos: f.photos,
         note: (f.note || '').trim(),
+        ...originOf({ re: f.re, off: f.left || f.off }),
         ...(f.id ? { ...(f.on && { on: f.on }), ed: Date.now() } : { on: Date.now() }),
       };
     if (f.left && state.used?.s) p.s = [p.note]; // what is left of a sample is a sample too
@@ -577,6 +582,7 @@ const actions = {
     const left = !!(f.left && state.used),
       id = (twin || p).id;
     if (left) {
+      logOffcut(state.used.log, p);
       state.used.kept = [...(state.used.kept || []), [id, p.q]];
       state.hist = state.job ? ['home'] : [];
     }
@@ -627,6 +633,7 @@ const actions = {
     state.used = {
       ...p,
       n,
+      log: logUse(p, n, pr),
       ...(top !== undefined && { list: 1, top }),
       ...(pr && state.flow === 'projects' && pr.id === state.pr && { pr: pr.id }), // it started on the project's page
     };
@@ -642,7 +649,7 @@ const actions = {
   },
   left() {
     const p = state.used;
-    state.form = { ...blankForm(), m: p.m, t: p.t, loc: p.loc, left: 1, max: p.l };
+    state.form = { ...blankForm(), m: p.m, t: p.t, loc: p.loc, re: p.re, left: 1, max: p.l };
     go('a_len');
   },
   // the two shortcuts behind a row of My stock; both come back to the list
@@ -666,11 +673,12 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g, projects, receipts;
+    let g, projects, receipts, uses;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts] = JSON.parse(u.data);
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses] = JSON.parse(u.data);
     if (projects) state.projects = projects;
     if (receipts) state.receipts = receipts;
+    if (uses) state.uses = uses;
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
@@ -740,6 +748,7 @@ const actions = {
           lastLoc: state.lastLoc,
           lastNo: state.lastNo,
           projects: state.projects,
+          uses: state.uses,
           pics: state.pics,
           receipts,
         }).slice(0, -1),
@@ -923,7 +932,8 @@ const actions = {
           if (state.form?.m === old) state.form.m = v;
           for (const o of [state.sf, state.find]) o.m = o.m.map((x) => (x === old ? v : x));
           if (state.mat === old) state.mat = v;
-          for (const x of [state.part, ...state.projects.flatMap((pr) => pr.parts)]) if (x?.m === old) x.m = v;
+          for (const x of [state.part, ...state.projects.flatMap((pr) => pr.parts), ...state.uses])
+            if (x?.m === old) x.m = v;
           state.stock.forEach((p) => {
             if (p.m === old) p.m = v;
           });

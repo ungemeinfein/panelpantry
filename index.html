@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aO0CmqW86USs1blyzmP9fteF+qybo4FlO8iOTr71r+U='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eaCnTpR9uro4YNIF4UMOYR0TukfbgBMAGEvIWiKMQcY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2215,6 +2215,35 @@ button.stage {
   height: 30px;
   color: var(--line);
 }
+/* on or off, at the end of a row; the row itself is the button */
+.switch {
+  position: relative;
+  width: 52px;
+  height: 30px;
+  border: 2px solid var(--line);
+  border-radius: 99px;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--line);
+}
+[aria-checked='true'] > .switch {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+[aria-checked='true'] > .switch::after {
+  background: var(--on-accent);
+  transform: translateX(22px);
+}
+#phone #reclaimed {
+  min-height: 64px;
+}
 .hint {
   font-size: 18px;
   background: var(--fill);
@@ -2893,7 +2922,8 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //
 //   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in mm, q how many,
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
-//            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js
+//            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js,
+//            re 1 = reclaimed, off 1 = an offcut, see usage.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
 //            cut = price per cut metre in €; buy = per thickness and sheet size (see buyKey): m2 price per m² in €, no = the supplier's product number; the key 12|cut is for parts cut to size
 //   locs     places, lastLoc the one used last
@@ -2904,6 +2934,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
 //            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets,
 //            work = the project he is working on (0 = none): Reserve in Find goes straight to it
+//   uses     what was taken from the stock and when, see usage.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
 //   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
 //   undo     what the undo bar brings back
@@ -2929,6 +2960,7 @@ const freshState = () => ({
   mats: startMaterials(),
   projects: [],
   work: 0,
+  uses: [],
   receipts: [],
   ...(HOSTED
     ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
@@ -2938,7 +2970,7 @@ const freshState = () => ({
 // m and t hold every material and thickness that will do; empty means it doesn't matter
 const blankSearch = () => ({ m: [], t: [], l: '', w: '', q: 1, got: 0 });
 // what the add and edit screens fill in; id 0 = not saved yet. Later also: g, note, left (an offcut), list (came from My stock), fix and old (one answer is being changed)
-const blankForm = () => ({ id: 0, m: '', t: 0, l: '', w: '', q: 1, loc: '', photos: [] });
+const blankForm = () => ({ id: 0, m: '', t: 0, l: '', w: '', q: 1, loc: '', photos: [], re: 0 });
 const freshNavigation = () => ({
   r3: 1,
   v: 'home',
@@ -3218,6 +3250,7 @@ const twinOf = (p) =>
         (x) =>
           ['m', 't', 'l', 'w', 'loc'].every((k) => x[k] === p[k]) &&
           !x.g === !p.g &&
+          (x.re === 1) === (p.re === 1) &&
           x.q + p.q <= MOST &&
           x.id !== p.id,
       );
@@ -3227,6 +3260,7 @@ function addToTwin(x, p) {
     delete x.s;
     if (n) x.sq = n;
   }
+  mergeOrigin(x, p);
   x.q += p.q;
   x.ed = Date.now();
 }
@@ -3379,6 +3413,60 @@ function planCuts(pool, n, want) {
     want -= take;
   }
   return { cuts: out, missing: want, sheets: out.reduce((s, o) => s + o.times, 0) };
+}
+
+/* ==== usage.js ==== */
+// What was taken from the stock and when, so that a year can later be summed up: how much of the wood was reclaimed.
+//
+//   state.uses  one entry per "I used it" or cut sheet: on = when, in ms, m, t, l, w, q as for pieces, pr = id of the project, if any,
+//               re and off as they were on the piece, back = mm² that came back into the stock as offcuts.
+//
+// What was really used is l * w * q - back; an offcut has an entry of its own once it is used too. Samples are left out.
+// A piece's re: 1 = reclaimed, 0 = not, missing = never asked, as on everything from before 0.24. Missing never counts as new.
+// off 1 = an offcut that this app saw being cut. It keeps the re of its sheet, so an offcut of new material is not reclaimed.
+
+const originOf = (p) => ({ ...(p.re !== undefined && { re: p.re }), ...(p.off && { off: 1 }) });
+// call it before the stock changes; returns what logOffcut() needs to find the entry again
+function logUse(p, n, pr) {
+  const own = Math.min(n, p.q - samplesIn(p));
+  if (own < 1) return 0;
+  const { m, t, l, w } = p,
+    on = Math.max(Date.now(), (state.uses.at(-1)?.on || 0) + 1);
+  state.uses.push({ on, m, t, l, w, q: own, ...originOf(p), ...(pr && { pr: pr.id }) });
+  return on;
+}
+function logOffcut(on, p) {
+  const u = on && state.uses.find((u) => u.on === on);
+  if (u) u.back = Math.min(area(u) * u.q, (u.back || 0) + area(p) * p.q);
+}
+// a project's number can be given again, so its entries must not point to it once it is deleted
+const forgetProject = (id) => {
+  for (const u of state.uses) if (u.pr === id) delete u.pr;
+};
+// two alike counted as one entry: it only says what is true of both
+function mergeOrigin(x, p) {
+  if (x.re !== p.re) delete x.re;
+  if (!p.off) delete x.off;
+}
+// from a backup file: only what the app knows
+const readOrigin = (p) => ({ ...([0, 1].includes(p.re) && { re: p.re }), ...(p.off && { off: 1 }) });
+function readUses(list, projectIds) {
+  return (Array.isArray(list) ? list : [])
+    .filter(Boolean)
+    .map((u) => {
+      const size = { l: toNumber(u.l), w: toNumber(u.w), q: Math.min(MOST, Math.floor(toNumber(u.q))) },
+        back = Math.min(area(size) * size.q, toNumber(u.back));
+      return {
+        on: Math.min(toNumber(u.on), 8e15),
+        m: String(u.m ?? '').slice(0, 80),
+        t: toNumber(u.t),
+        ...size,
+        ...readOrigin(u),
+        ...(projectIds.has(u.pr) && { pr: projectIds.get(u.pr) }),
+        ...(back && { back }),
+      };
+    })
+    .filter((u) => u.on && u.m && u.t && u.l && u.w && u.q);
 }
 
 /* ==== projects.js ==== */
@@ -4701,6 +4789,8 @@ const ICONS = {
     stop: 'M6 6h12v12H6z',
     receipt:
       'M18 17H6v-2h12v2zm0-4H6v-2h12v2zm0-4H6V7h12v2zM3 22l1.5-1.5L6 22l1.5-1.5L9 22l1.5-1.5L12 22l1.5-1.5L15 22l1.5-1.5L18 22l1.5-1.5L21 22V2l-1.5 1.5L18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2 4.5 3.5 3 2v20z',
+    reclaimed:
+      'M5.77 7.15 7.2 4.78l1.03-1.71c.39-.65 1.33-.65 1.72 0l1.48 2.46-1.23 2.06-1 1.62-3.43-2.06zm15.95 5.82-1.6-2.66-3.46 2L18.87 16H20a2 2 0 0 0 2-2c0-.36-.1-.71-.28-1.03zM16 21h1.5a2 2 0 0 0 1.79-1.11L20.74 17H16v-2l-4 4 4 4v-2zm-6-4H5.7l-.84 1.41c-.3.5-.32 1.12-.06 1.65.28.57.87.94 1.52.94H10v-4zm-3.88-2.65 1.73 1.04L6.48 9.9 1 11.27l1.7 1.02-.41.69c-.35.59-.38 1.31-.07 1.92l1.63 3.26 2.27-3.81zm10.9-9.21-1.3-2.17C15.35 2.37 14.7 2 14 2h-3.53l3.12 5.2-1.72 1.03 5.49 1.37 1.37-5.49-1.71 1.03z',
     note: 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z',
     place:
       'M12 2c-4.2 0-8 3.22-8 8.2 0 3.18 2.45 6.92 7.34 11.23.38.33.95.33 1.33 0C17.55 17.12 20 13.38 20 10.2 20 5.22 16.2 2 12 2zm0 10c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
@@ -5831,6 +5921,19 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.24',
+    '30 Dec 2026, 01:03',
+    [
+      'Adding a piece, “Check and save”: new switch “Reclaimed” below the location, off at first. It is for wood that comes from an earlier project. Leave it alone and nothing else changes. Edit has it too, to put it right later.',
+      'A reclaimed piece says so beside its location: in My stock, in Find and on its page.',
+      'An offcut of a reclaimed piece is reclaimed as well, without asking. The switch is not shown for offcuts, only later under Edit.',
+      'A new piece that is reclaimed is not counted together with one just like it that isn’t: “You already have one of these” does not come up then.',
+      'From now on the app remembers what was used: when, how much, reclaimed or not, and for which project. Offcuts that come back are taken off, and Undo takes the entry back. It is not shown anywhere yet; it is there so that a year can be summed up later.',
+      'Pieces from before this version count as “not known”, not as new, until the switch is set under Edit.',
+      'Backups include all of this. The CSV table has a new column “Reclaimed”: yes, no, or empty where it is not known.',
+    ],
+  ],
+  [
     '0.23',
     '30 Dec 2026, 00:54',
     [
@@ -6184,6 +6287,7 @@ const minSizeText = (l, w) =>
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
 const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
 const amountHtml = (p) => (p.q > 1 ? `<span class="amount" aria-label="${p.q} of these">${p.q}×</span>` : '');
+const reclaimedHtml = (p) => (p.re ? factHtml('reclaimed', 'Reclaimed') : '');
 const remarkHtml = (p) =>
   p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
 const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> mm</span>`;
@@ -6223,7 +6327,7 @@ const sortButtons = (short) => {
 };
 // the size leads, material or thickness follows, everything else is quieter
 const factsHtml = (p, mat, loc, n) =>
-  `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${n ? amountHtml(p) : ''}</span>` : ''}${plannedHtml(p)}${remarkHtml(p)}`;
+  `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || p.re || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${reclaimedHtml(p)}${n ? amountHtml(p) : ''}</span>` : ''}${plannedHtml(p)}${remarkHtml(p)}`;
 // one piece in a list; what = its second line, count = how many cuts were asked for
 const stockRow = (p, what, { place = true, tags = [], count } = {}) =>
   `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic${freeCount(p) > 0 ? '' : ' taken'}">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
@@ -7201,7 +7305,7 @@ const screens = {
       c = state.cut,
       free = freeCount(p);
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>${
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${reclaimedHtml(p)}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>${
         free < p.q
           ? `<div class="links">${plannedFor(p.id)
               .map(({ pr }) => actionButton('releasefrom', pr.id, `Release from ${esc(pr.name)}`, 'link'))
@@ -7313,7 +7417,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
       r = (v, k, t) =>
         `<button id="r-${v}" data-a="fix" data-v="${v}" aria-label="Change ${k}: ${esc(t)}"><small>${k}</small><span>${esc(t)}</span>${icon('more')}</button>`;
     return {
-      h: `<h1>${f.id ? 'Edit piece' : 'Check and save'}</h1><div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain ${grainSide(grain)}. Switch"><small>Grain</small><span>${grainHtml(grain).replace('a', 'A')}</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}</div>
+      h: `<h1>${f.id ? 'Edit piece' : 'Check and save'}</h1><div class="check">${r('a_mat', 'Material', f.m)}${r('a_thick', 'Thickness', mmText(f.t))}${r('a_len', 'Size', sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="Grain ${grainSide(grain)}. Switch"><small>Grain</small><span>${grainHtml(grain).replace('a', 'A')}</span>${icon('swap')}</button>` : ''}${r('a_loc', 'Location', f.loc)}${f.left ? '' : `<button id="reclaimed" data-a="reclaimed" role="switch" aria-checked="${!!f.re}"><span>Reclaimed</span><i class="switch"></i></button>`}</div>
 <h2>Quantity</h2>${countInput('form.q', f.q, 'typed')}
 ${
   photosOf(f).length
@@ -8299,6 +8403,7 @@ const rememberUndo = (t) => {
       state.find.got || 0,
       state.projects,
       state.receipts,
+      state.uses,
     ]),
     ...(state.form?.left && state.used && { used: JSON.stringify(state.used), prev: state.undo }),
   };
@@ -8655,6 +8760,10 @@ const actions = {
     state.form.g = state.form.g ? 0 : 1;
     render();
   },
+  reclaimed() {
+    state.form.re = state.form.re ? 0 : 1;
+    render();
+  },
   step(d) {
     countOne(d);
     render();
@@ -8861,6 +8970,7 @@ const actions = {
         loc: f.loc,
         photos: f.photos,
         note: (f.note || '').trim(),
+        ...originOf({ re: f.re, off: f.left || f.off }),
         ...(f.id ? { ...(f.on && { on: f.on }), ed: Date.now() } : { on: Date.now() }),
       };
     if (f.left && state.used?.s) p.s = [p.note]; // what is left of a sample is a sample too
@@ -8884,6 +8994,7 @@ const actions = {
     const left = !!(f.left && state.used),
       id = (twin || p).id;
     if (left) {
+      logOffcut(state.used.log, p);
       state.used.kept = [...(state.used.kept || []), [id, p.q]];
       state.hist = state.job ? ['home'] : [];
     }
@@ -8934,6 +9045,7 @@ const actions = {
     state.used = {
       ...p,
       n,
+      log: logUse(p, n, pr),
       ...(top !== undefined && { list: 1, top }),
       ...(pr && state.flow === 'projects' && pr.id === state.pr && { pr: pr.id }), // it started on the project's page
     };
@@ -8949,7 +9061,7 @@ const actions = {
   },
   left() {
     const p = state.used;
-    state.form = { ...blankForm(), m: p.m, t: p.t, loc: p.loc, left: 1, max: p.l };
+    state.form = { ...blankForm(), m: p.m, t: p.t, loc: p.loc, re: p.re, left: 1, max: p.l };
     go('a_len');
   },
   // the two shortcuts behind a row of My stock; both come back to the list
@@ -8973,11 +9085,12 @@ const actions = {
       state.undo = null;
       return render();
     }
-    let g, projects, receipts;
+    let g, projects, receipts, uses;
     const u = state.undo;
-    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts] = JSON.parse(u.data);
+    [state.stock, state.mats, state.locs, state.lastLoc, g, projects, receipts, uses] = JSON.parse(u.data);
     if (projects) state.projects = projects;
     if (receipts) state.receipts = receipts;
+    if (uses) state.uses = uses;
     state.find.got = g || 0;
     numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
@@ -9047,6 +9160,7 @@ const actions = {
           lastLoc: state.lastLoc,
           lastNo: state.lastNo,
           projects: state.projects,
+          uses: state.uses,
           pics: state.pics,
           receipts,
         }).slice(0, -1),
@@ -9230,7 +9344,8 @@ const actions = {
           if (state.form?.m === old) state.form.m = v;
           for (const o of [state.sf, state.find]) o.m = o.m.map((x) => (x === old ? v : x));
           if (state.mat === old) state.mat = v;
-          for (const x of [state.part, ...state.projects.flatMap((pr) => pr.parts)]) if (x?.m === old) x.m = v;
+          for (const x of [state.part, ...state.projects.flatMap((pr) => pr.parts), ...state.uses])
+            if (x?.m === old) x.m = v;
           state.stock.forEach((p) => {
             if (p.m === old) p.m = v;
           });
@@ -9384,6 +9499,7 @@ Object.assign(actions, {
     const pr = currentProject();
     rememberUndo(`Deleted ${pr.name}.`);
     state.projects = state.projects.filter((x) => x !== pr);
+    forgetProject(pr.id);
     const inArchive = pr.done && archivedProjects().length;
     state.hist = ['home', ...(inArchive ? ['projects'] : [])];
     go(inArchive ? 'archive' : 'projects', 1);
@@ -9500,7 +9616,7 @@ Object.assign(actions, {
     for (const c of s.cuts) pr.parts.find((x) => x.id === c[4]).cut++;
     pr.plan.splice(+d.v, 1);
     noteUsed(pr, p, 1);
-    state.used = { ...p, n: 1, pr: pr.id };
+    state.used = { ...p, n: 1, pr: pr.id, log: logUse(p, 1, pr) };
     state.job = 0;
     if (p.q > 1) p.q--;
     else state.stock.splice(state.stock.indexOf(p), 1);
@@ -10057,6 +10173,7 @@ function stockCsv() {
         'Quantity',
         'Location',
         'Grain along (mm)',
+        'Reclaimed',
         'Note',
       ],
       ...state.stock.map((p) => [
@@ -10068,6 +10185,7 @@ function stockCsv() {
         p.q,
         q(p.loc),
         showsGrain(p.m) ? n(grainLength(p)) : '',
+        ['no', 'yes'][p.re] || '',
         q(p.note),
       ]),
     ]
@@ -10152,6 +10270,7 @@ async function readBackup(file) {
           g: p.g ? 1 : 0,
           q: pieceCount(p.q),
           loc: str(p.loc),
+          ...readOrigin(p),
           note: String(p.note || '').slice(0, 300),
           ...(isNumber(p.no) && { no: p.no }),
           ...(toNumber(p.on) > 0 && { on: toNumber(p.on) }),
@@ -10172,6 +10291,7 @@ async function readBackup(file) {
       lastLoc: str(o.lastLoc || ''),
       work: 0, // the projects get new ids
       projects: readProjects(o.projects, new Map(o.stock.map((p, i) => [p.id, i + 1])), pics),
+      uses: readUses(o.uses, new Map((Array.isArray(o.projects) ? o.projects : []).map((pr, i) => [pr.id, i + 1]))),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
     Object.assign(d, readReceipts(o.receipts, o.files));
@@ -10617,6 +10737,7 @@ const start = async (d) => {
   }
   state.projects ??= [];
   completeProjects();
+  state.uses ??= [];
   state.receipts ??= [];
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.noNumbers; // and piece numbers could be switched off
@@ -10703,7 +10824,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-d8bc62a0') {
+    if (all.length && all.at(-1) !== 'sheet-stock-2a4ba95f') {
       due = true;
       swap();
     }

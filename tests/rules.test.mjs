@@ -12,6 +12,7 @@ const files = [
   'stock',
   'numbers',
   'cutting',
+  'usage',
   'projects',
   'sentence',
   'textures',
@@ -19,7 +20,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece useForProject freeCount estimate estimateAll aboutPrice';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece useForProject freeCount estimate estimateAll aboutPrice logUse logOffcut readUses';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -145,6 +146,44 @@ test('only the very same piece counts as a twin, and samples can still be told a
   app.addToTwin(there, add());
   assert.deepEqual([there.q, there.s, app.samplesIn(there)], [3, undefined, 2]);
 }); // prettier-ignore
+
+test('reclaimed and new stay apart, and two alike only keep what is true of both', () => {
+  const add = (o) => ({ ...piece(9, 'MDF', 19, 900, 450), note: '', ...o });
+  const old = { ...add(), id: 1 };
+  fresh([old]);
+  assert.equal(app.twinOf(add({ re: 1 })), undefined);
+  assert.equal(app.twinOf(add({ re: 0 })), old, 'nobody was asked about the old one');
+  app.addToTwin(old, add({ re: 0 }));
+  assert.equal('re' in old, false, 'not known, never new');
+  const cut = { ...add({ re: 1, off: 1 }), id: 1 };
+  fresh([cut]);
+  assert.equal(app.twinOf(add({ re: 0 })), undefined);
+  app.addToTwin(cut, add({ re: 1 }));
+  assert.deepEqual([cut.q, cut.re, cut.off], [2, 1, undefined]);
+});
+
+test('what was used is remembered without samples, less its offcuts, and survives a backup', () => {
+  const own = { ...piece(1, 'MDF', 19, 1000, 500, 3), re: 1, off: 1 },
+    mixed = { ...piece(2, 'MDF', 6, 1000, 500, 3), sq: 2 };
+  fresh([own, mixed]);
+  const on = app.logUse(own, 2, { id: 7 });
+  app.logOffcut(on, piece(3, 'MDF', 19, 400, 500));
+  app.logOffcut(on, piece(4, 'MDF', 19, 100, 100, 2));
+  app.logUse(mixed, 3);
+  assert.equal(app.logUse({ ...mixed, sq: 3 }, 1), 0);
+  app.logOffcut(0, own);
+  const { uses } = app.now(),
+    size = { l: 1000, w: 500 };
+  assert.deepEqual(uses, [
+    { on, m: 'MDF', t: 19, ...size, q: 2, re: 1, off: 1, pr: 7, back: 220000 },
+    { on: uses[1].on, m: 'MDF', t: 6, ...size, q: 1 },
+  ]);
+  assert.ok(uses[1].on > on);
+  assert.deepEqual(app.readUses(uses, new Map([[7, 1]])), [{ ...uses[0], pr: 1 }, uses[1]]);
+  assert.equal('pr' in app.readUses(uses, new Map())[0], false);
+  assert.deepEqual(app.readUses([null, 5, { on: 1, m: '<b>', re: 'x' }], new Map()), []);
+  assert.deepEqual(app.readUses(undefined, new Map()), []);
+});
 
 test('prices: comma or point, and nothing unclear is guessed', () => {
   for (const [typed, price] of [['42,50', 42.5], ['42.5', 42.5], ['1.234,50', 1234.5], ['1,234.50', 1234.5], ['3 €', 3], ['0', 0]])
