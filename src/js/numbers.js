@@ -1,14 +1,27 @@
-// The number to write on the wood, like P43: a letter for the kind of wood and a number that runs across all of them.
+// One system for everything that has a name, settled on 30 Dec 2026 and not to be changed once numbers stand on real wood: one or two
+// letters and up to three digits, no two the same, and none is ever given twice, also not when its piece or project is long gone.
+//   P43   a piece in stock, whole sheet or offcut: a letter for the kind of wood and a number that runs across all of them.
+//         An offcut gets a new one. This is the number to write on the wood.
+//   MB2   a cut that is reserved, with the letters of its project, see "Labels" in projects.js.
 // So the number alone is enough to tell two pieces apart, and the letter keeps it from looking like a measurement.
 // Several alike in one entry share one.
 // A piece keeps its number for good, even when its material is corrected later, because that is what stands on the wood.
-// No number is given twice, also not after removing a piece, undo or loading a backup; state.lastNo remembers the last one.
+// state.lastNo remembers the last number given, through removing a piece, undo and loading a backup.
+// After 999 comes a second letter: the thousandth is MX1 or PX1, the next thousand MZ1. Projects never get such a pair, see sheetPair().
 const LETTERS = { mdf: 'M', ply: 'P', ply3: 'P', solid: 'S', chip: 'C', white: 'C', osb: 'O' };
-const isNumber = (no) => typeof no === 'string' && /^[MPSCOX]\d{1,6}$/.test(no);
-const digitsOf = (no) => (isNumber(no) ? +no.slice(1) : 0);
+const MOST_NUMBER = 999,
+  ROUNDS = ['', 'X', 'Z', 'Q', 'Y', 'J'];
+const sheetPair = (letters) => /^[MPSCOX][XZQYJ]?$/.test(letters);
+const isNumber = (no) => typeof no === 'string' && /^[MPSCOX][XZQYJ]?\d{1,6}$/.test(no);
+const digitsOf = (no) => {
+  if (!isNumber(no)) return 0;
+  const [, , round, n] = no.match(/^(.)(\D?)(\d+)$/);
+  return ROUNDS.indexOf(round) * MOST_NUMBER + +n;
+};
 const newNumber = (m) => {
-  state.lastNo = Math.max(state.lastNo || 0, ...state.stock.map((p) => digitsOf(p.no))) + 1;
-  return (LETTERS[woodKind(m)] || 'X') + state.lastNo;
+  const n = (state.lastNo = Math.max(state.lastNo || 0, ...state.stock.map((p) => digitsOf(p.no))) + 1),
+    round = ROUNDS[Math.floor((n - 1) / MOST_NUMBER)];
+  return (LETTERS[woodKind(m)] || 'X') + (round === undefined ? n : round + (((n - 1) % MOST_NUMBER) + 1));
 };
 // for samples, stock saved before there were numbers, and backups
 function numberStock() {

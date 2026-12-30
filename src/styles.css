@@ -3032,3 +3032,83 @@ input[type='date'] {
     flex-basis: 100%;
   }
 }
+/* the label of a reserved cut: a filled round tag, while a number on the wood has a frame */
+.mark {
+  flex: none;
+  display: inline-block;
+  margin-right: 6px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.piece.line.pick {
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 14px;
+}
+.rows li:has(> .more) .piece.line.pick {
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 14px;
+}
+.tickbox {
+  display: grid;
+  place-content: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--line);
+  border-radius: 7px;
+}
+[aria-checked='true'] > .tickbox {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.tickbox .ic {
+  width: 22px;
+  height: 22px;
+}
+.grouphead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.grouphead h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.seg small {
+  font-size: inherit;
+  font-weight: 700;
+}
+.sizes.two {
+  grid-template-columns: 1fr 1fr;
+}
+.newno strong {
+  font-size: 30px;
+}
+#sheet .about.cut p {
+  margin: 0 0 6px;
+}
+#sheet .about.cut b {
+  font-size: 24px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+#phone .line b {
+  font-size: 22px;
+}
+.cutlist .mark {
+  margin-right: 4px;
+}

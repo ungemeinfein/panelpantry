@@ -20,6 +20,7 @@
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
 //   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
 //   undo     what the undo bar brings back
+//   given    the last number of a cut for each pair of letters, see "Labels" in projects.js
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
@@ -46,6 +47,7 @@ const freshState = () => ({
   uses: [],
   supplies: [],
   extras: [],
+  given: {},
   extra: { text: '' },
   receipts: [],
   ...(HOSTED

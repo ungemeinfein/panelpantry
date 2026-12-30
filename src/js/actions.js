@@ -137,7 +137,7 @@ const actions = {
     state.err = '';
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
-    if (['howmany', 'whichproject'].includes(was) && state.v === 'stock' && state.take?.top)
+    if (['howmany', 'whichproject', 'whatused'].includes(was) && state.v === 'stock' && state.take?.top)
       $('view').scrollTop = state.take.top;
     if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
   },
@@ -219,6 +219,7 @@ const actions = {
     // no offcut was big enough for these
     if (state.used?.waiting?.length && state.undo)
       state.undo.text += ` No longer reserved: ${state.used.waiting.map(waitingText).join('; ')}.`;
+    if (state.used?.back) return returnTo(state.used.back);
     // a sheet cut for a project: back to it
     if (state.used?.pr) {
       const { pr } = state.used;
@@ -639,8 +640,14 @@ const actions = {
     go('a_done');
   },
   // several alike: first ask how many are gone
-  use() {
-    state.take = { q: 1, then: 'use' };
+  use(d) {
+    if (d?.v !== 'other') state.take = { q: 1, then: 'use' };
+    // some of it is reserved cut by cut: maybe it is one of those
+    const cuts = d?.v === 'other' ? [] : onPiece(state.id).filter((x) => x.c);
+    if (cuts.length) {
+      state.picked = cuts.length === 1 && !state.cut ? [cuts[0].key] : [];
+      return go('whatused');
+    }
     pieceById(state.id).q > 1 ? go('howmany') : askProject(1);
   },
   takeall() {
@@ -701,6 +708,11 @@ const actions = {
       state.used = JSON.parse(u.used);
       state.undo = u.prev;
       return render();
+    }
+    const back = state.v === 'used' ? state.used?.back : state.v === 'rests' && state.rests.back;
+    if (back) {
+      state.undo = null;
+      return returnTo({ ...back, gone: 0 });
     }
     if (state.job && state.v === 'used') state.v = 'results';
     if (state.v === 'used' && state.used?.pr) {
@@ -770,6 +782,7 @@ const actions = {
           projects: state.projects,
           supplies: state.supplies,
           extras: state.extras,
+          given: state.given,
           uses: state.uses,
           pics: state.pics,
           receipts,
@@ -798,6 +811,8 @@ const actions = {
     delete state.at;
     state.backedAt = Date.now(); // all of it is in that file
     state.lastNo = Math.max(before.lastNo || 0, d.lastNo);
+    state.given = { ...d.given };
+    for (const k in before.given) state.given[k] = Math.max(state.given[k] || 0, before.given[k]);
     state.ownNo = 1;
     numberStock();
     state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere

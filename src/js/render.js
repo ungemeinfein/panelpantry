@@ -12,6 +12,8 @@ const UNDO_SCREENS = [
   'archive',
   'project',
   'p_stock',
+  'reserved',
+  'rests',
   'shop',
   'receipts',
   'supplies',

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tIcGhg5TI6j0s0eueIibuRInAAFXsyMMq5HiePSmNLs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-m2OM8VM0JvQUzccDqQzutJ0a4yMHeVpFFORy8PHxKOE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3049,6 +3049,86 @@ input[type='date'] {
     flex-basis: 100%;
   }
 }
+/* the label of a reserved cut: a filled round tag, while a number on the wood has a frame */
+.mark {
+  flex: none;
+  display: inline-block;
+  margin-right: 6px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.piece.line.pick {
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 14px;
+}
+.rows li:has(> .more) .piece.line.pick {
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 14px;
+}
+.tickbox {
+  display: grid;
+  place-content: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--line);
+  border-radius: 7px;
+}
+[aria-checked='true'] > .tickbox {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.tickbox .ic {
+  width: 22px;
+  height: 22px;
+}
+.grouphead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.grouphead h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.seg small {
+  font-size: inherit;
+  font-weight: 700;
+}
+.sizes.two {
+  grid-template-columns: 1fr 1fr;
+}
+.newno strong {
+  font-size: 30px;
+}
+#sheet .about.cut p {
+  margin: 0 0 6px;
+}
+#sheet .about.cut b {
+  font-size: 24px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+#phone .line b {
+  font-size: 22px;
+}
+.cutlist .mark {
+  margin-right: 4px;
+}
 </style>
   </head>
   <body>
@@ -3240,6 +3320,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
 //   sf, by, rev  filters and sorting of My stock; sf.free 1 = without what is reserved
 //   undo     what the undo bar brings back
+//   given    the last number of a cut for each pair of letters, see "Labels" in projects.js
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
@@ -3266,6 +3347,7 @@ const freshState = () => ({
   uses: [],
   supplies: [],
   extras: [],
+  given: {},
   extra: { text: '' },
   receipts: [],
   ...(HOSTED
@@ -3627,17 +3709,30 @@ const similarPieces = (p) => {
 };
 
 /* ==== numbers.js ==== */
-// The number to write on the wood, like P43: a letter for the kind of wood and a number that runs across all of them.
+// One system for everything that has a name, settled on 30 Dec 2026 and not to be changed once numbers stand on real wood: one or two
+// letters and up to three digits, no two the same, and none is ever given twice, also not when its piece or project is long gone.
+//   P43   a piece in stock, whole sheet or offcut: a letter for the kind of wood and a number that runs across all of them.
+//         An offcut gets a new one. This is the number to write on the wood.
+//   MB2   a cut that is reserved, with the letters of its project, see "Labels" in projects.js.
 // So the number alone is enough to tell two pieces apart, and the letter keeps it from looking like a measurement.
 // Several alike in one entry share one.
 // A piece keeps its number for good, even when its material is corrected later, because that is what stands on the wood.
-// No number is given twice, also not after removing a piece, undo or loading a backup; state.lastNo remembers the last one.
+// state.lastNo remembers the last number given, through removing a piece, undo and loading a backup.
+// After 999 comes a second letter: the thousandth is MX1 or PX1, the next thousand MZ1. Projects never get such a pair, see sheetPair().
 const LETTERS = { mdf: 'M', ply: 'P', ply3: 'P', solid: 'S', chip: 'C', white: 'C', osb: 'O' };
-const isNumber = (no) => typeof no === 'string' && /^[MPSCOX]\d{1,6}$/.test(no);
-const digitsOf = (no) => (isNumber(no) ? +no.slice(1) : 0);
+const MOST_NUMBER = 999,
+  ROUNDS = ['', 'X', 'Z', 'Q', 'Y', 'J'];
+const sheetPair = (letters) => /^[MPSCOX][XZQYJ]?$/.test(letters);
+const isNumber = (no) => typeof no === 'string' && /^[MPSCOX][XZQYJ]?\d{1,6}$/.test(no);
+const digitsOf = (no) => {
+  if (!isNumber(no)) return 0;
+  const [, , round, n] = no.match(/^(.)(\D?)(\d+)$/);
+  return ROUNDS.indexOf(round) * MOST_NUMBER + +n;
+};
 const newNumber = (m) => {
-  state.lastNo = Math.max(state.lastNo || 0, ...state.stock.map((p) => digitsOf(p.no))) + 1;
-  return (LETTERS[woodKind(m)] || 'X') + state.lastNo;
+  const n = (state.lastNo = Math.max(state.lastNo || 0, ...state.stock.map((p) => digitsOf(p.no))) + 1),
+    round = ROUNDS[Math.floor((n - 1) / MOST_NUMBER)];
+  return (LETTERS[woodKind(m)] || 'X') + (round === undefined ? n : round + (((n - 1) % MOST_NUMBER) + 1));
 };
 // for samples, stock saved before there were numbers, and backups
 function numberStock() {
@@ -3792,10 +3887,12 @@ function readUses(list, projectIds) {
 //                   state.pics, due = promised delivery, a day or empty, on 1 = in progress, 0 = planning, done 1 = done and in the archive,
 //                   s = still a sample, see presets.js, parts, plan,
 //                   used = what was taken from the stock for it, skip = ids of pieces he doesn't want to use for it
+//                   let = the letters its cuts are labelled with, see "Labels" below
 //                   loose 1 = no project at all: it only holds what is on the shopping list for nothing in particular
 //   a part          id, name, m, t, l, w, q as for pieces, l the longer side; cut = how many are cut from stock, got = how many
 //                   are bought, buy = how many are on the shopping list. What is left over was not checked against the stock yet.
-//   plan            one entry per sheet: p = id of the piece, cuts = [x, y, length along it, width across it, id of the part].
+//   plan            one entry per sheet: p = id of the piece, cuts = [x, y, length along it, width across it, id of the part, its
+//                   number in the label]. The last one is missing until tidyProjects() has seen the cut.
 //                   Only the cuts are reserved, the rest of the sheet stays free for others.
 //                   whole 1 = reserved by hand, with or without cuts: all of the sheet that nobody else has reserved
 //                   tight 1 = didn't seem to fit beside what others have reserved, and he wanted it anyway
@@ -3867,8 +3964,61 @@ const wantOf = (cuts) => {
   }
   return out;
 };
-// what is reserved on one sheet: [x, y, length, width, name of the project]
-const takenOn = (sheet) => sheet.on.flatMap(({ pr, cuts }) => cuts.map((c) => [...c.slice(0, 4), pr.name]));
+// Labels. Every reserved cut has one, so it can be told apart on the drawing and found in a list: MB3 = the third cut of "Murphy bed".
+// It stays the same when other cuts are used or released, and is never given again: state.given remembers the last number for each pair
+// of letters, also of projects that are deleted. Which kinds of names there are: see numbers.js.
+// The letters are taken from the project's name and can be changed in its details. No two projects at work have the same.
+const lettersTaken = (pr, letters) => state.projects.some((o) => o !== pr && !o.done && o.let === letters);
+const freeLetters = (pr, letters) =>
+  !sheetPair(letters) && !lettersTaken(pr, letters) && (state.given[letters] || 0) < MOST_NUMBER - MOST;
+function lettersFor(pr) {
+  const words = pr.name.normalize('NFD').replace(/[^a-z\s-]/gi, '').toUpperCase().split(/[\s-]+/).filter(Boolean), // prettier-ignore
+    all = words.join('') || 'A',
+    abc = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],
+    tries = [
+      words.length > 1 ? words[0][0] + words[1][0] : all.slice(0, 2),
+      ...[...all.slice(1)].map((c) => all[0] + c),
+      ...abc.flatMap((a) => abc.map((b) => a + b)),
+    ];
+  return tries.find((x) => freeLetters(pr, x)) || 'AA';
+}
+const readLetters = (x) => String(x ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2); // prettier-ignore
+const cutLabel = (pr, c) => `${pr.let || ''}${c[5] || ''}`;
+// what one cut is called behind the scenes
+const cutKeyOf = (pr, c) => `${pr.id}-${c[4]}-${c[5]}`;
+const cutsOf = (pr) => pr.plan.flatMap((s) => s.cuts);
+// with other letters the numbers start again after the last one that was given with those
+function setLetters(pr, letters) {
+  if (pr.let === letters) return;
+  pr.let = letters;
+  if (state.given[letters]) for (const c of cutsOf(pr)) c.splice(5);
+}
+function labelCuts() {
+  for (const pr of state.projects) {
+    if (pr.loose || pr.done) continue;
+    const at = (c) => pr.parts.findIndex((x) => x.id === c[4]),
+      cuts = cutsOf(pr).sort((a, b) => at(a) - at(b)), // the same size gets numbers in a row
+      seen = new Set();
+    if (!pr.let || lettersTaken(pr, pr.let)) setLetters(pr, lettersFor(pr));
+    if ((state.given[pr.let] || 0) + cuts.filter((c) => !c[5]).length > MOST_NUMBER) setLetters(pr, lettersFor(pr));
+    for (const c of cuts) seen.has(c[5]) ? c.splice(5) : c[5] && seen.add(c[5]);
+    let last = Math.max(state.given[pr.let] || 0, ...seen);
+    for (const c of cuts) if (!c[5]) c[5] = ++last;
+    if (last) state.given[pr.let] = last;
+  }
+}
+// the same cuts arranged anew keep their labels
+const keepLabels = (cuts, old) => {
+  const left = [...old];
+  return cuts.map((c) => {
+    const at = left.findIndex((o) => o[4] === c[4]),
+      [o] = at < 0 ? [] : left.splice(at, 1);
+    return o?.[5] ? [...c.slice(0, 5), o[5]] : c;
+  });
+};
+// what is reserved on one sheet: [x, y, length, width, its label, its key]
+const takenOn = (sheet) =>
+  sheet.on.flatMap(({ pr, cuts }) => cuts.map((c) => [...c.slice(0, 4), cutLabel(pr, c), cutKeyOf(pr, c)]));
 const isWhole = (sheet) => sheet.on.some((o) => o.s.whole);
 // Spreads the plan entries of one piece over its sheets, several projects on one where they fit. entries = [{ pr, s }].
 // Returns the sheets, each with on = [{ pr, s, cuts, tight }]. An entry that finds no sheet is in none of them.
@@ -3886,7 +4036,7 @@ function layOut(p, entries) {
         put(as, s.cuts);
         continue;
       }
-      const cuts = empty && (ok ? s.cuts : fillSheet(p, wantOf(s.cuts)).cuts);
+      const cuts = empty && (ok ? s.cuts : keepLabels(fillSheet(p, wantOf(s.cuts)).cuts, s.cuts));
       if (cuts?.length) {
         put(empty, cuts);
         continue;
@@ -3895,7 +4045,7 @@ function layOut(p, entries) {
         .map((k) => ({ k, cuts: fillSheet(p, wantOf(s.cuts), takenOn(k)).cuts }))
         .find((x) => x.cuts.length === s.cuts.length);
       if (beside) {
-        put(beside.k, beside.cuts);
+        put(beside.k, keepLabels(beside.cuts, s.cuts));
         continue;
       }
       if (
@@ -3971,13 +4121,18 @@ function reservePiece(pr, p, n) {
   }
   pr.skip = pr.skip.filter((id) => id !== p.id);
 }
-// Only cuts of a known size, c on each of q sheets. They become a part of the project, unless it has that part and still needs it.
-// Returns whether it may be tight.
-function reserveCuts(pr, p, [l, w], c, q) {
+// the part of a project that n more cuts of this size on p belong to: one it has and still needs, or else a new one
+function partFor(pr, p, [l, w], n) {
   let part = pr.parts.find((x) => kindOf(x) === kindOf(p) && x.l === l && x.w === w);
   if (!part) part = addPart(pr, { name: '', m: p.m, t: p.t, l, w, q: 0 });
   const { open, buy } = partStatus(pr, part);
-  part.q += Math.max(0, c * q - open - buy);
+  part.q += Math.max(0, n - open - buy);
+  return part;
+}
+// Only cuts of a known size, c on each of q sheets. They become a part of the project, see partFor().
+// Returns whether it may be tight.
+function reserveCuts(pr, p, [l, w], c, q) {
+  const part = partFor(pr, p, [l, w], c * q);
   let tight = false;
   for (let i = 0; i < q; i++) {
     const place = placeWanted(p, [l, w], c, pr);
@@ -3985,7 +4140,10 @@ function reserveCuts(pr, p, [l, w], c, q) {
     let s = place.sheet.on.find((o) => o.pr === pr)?.s;
     if (!s) pr.plan.push((s = { p: p.id, cuts: [] }));
     s.cuts.push(...place.cuts.map((x) => [...x.slice(0, 4), part.id]));
-    if (place.tight) tight = !!(s.tight = 1);
+    if (place.tight) {
+      tight = !!(s.tight = 1);
+      for (const o of place.sheet.on) o.s.tight = 1; // or the others would find no place any more and be dropped
+    }
   }
   pr.skip = pr.skip.filter((id) => id !== p.id);
   return tight;
@@ -4013,26 +4171,82 @@ const sheetsToUse = (p, n, pr) => {
     .slice(0, n)
     .map((x) => x.k);
 };
-// These sheets were used, for project pr or none. What pr had planned on them is cut. What others had reserved needs a new place:
-// waiting = [{ pr, cuts }], for an offcut, see moveWaiting. lost = projects that had a whole one of them.
-function useSheets(p, sheets, pr) {
+// These sheets were used. took(o, c) = was this cut taken from them, or without c: did o have the sheet. Usually it is all that project
+// pr had planned on them. What else is reserved needs a new place: waiting = [{ pr, cuts }], for an offcut, see moveWaiting.
+// lost = projects that had a whole one of them. taken = the cuts that were made.
+function useSheets(p, sheets, pr, took = (o) => o.pr === pr) {
   const all = sheets.flatMap((k) => k.on),
-    own = all.filter((o) => o.pr === pr),
-    others = all.filter((o) => o.pr !== pr),
-    cuts = own.flatMap((o) => o.cuts);
-  for (const c of cuts) pr.parts.find((x) => x.id === c[4]).cut++;
-  for (const o of all) o.pr.plan = o.pr.plan.filter((s) => s !== o.s);
+    waiting = [],
+    taken = [];
+  for (const o of all) {
+    const made = o.cuts.filter((c) => took(o, c)),
+      rest = o.cuts.filter((c) => !made.includes(c));
+    for (const c of made) {
+      const x = o.pr.parts.find((x) => x.id === c[4]);
+      x.cut++;
+    }
+    taken.push(...made);
+    if (rest.length) waiting.push({ pr: o.pr.id, cuts: rest });
+    o.pr.plan = o.pr.plan.filter((s) => s !== o.s);
+  }
   if (pr) noteUsed(pr, p, sheets.length);
   return {
-    cut: cuts.length,
-    lost: unique(others.filter((o) => o.s.whole).map((o) => o.pr.name)),
-    waiting: others.filter((o) => o.cuts.length).map((o) => ({ pr: o.pr.id, cuts: o.cuts })),
+    cut: taken.length,
+    taken,
+    lost: unique(all.filter((o) => o.s.whole && !took(o)).map((o) => o.pr.name)),
+    waiting,
   };
+}
+// What is probably left of a sheet after these cuts, at most two blocks worth keeping, [length, width, turned], the bigger one first. Of the
+// ways to divide it, one that still holds what others have reserved comes first.
+const KEEP_FROM = 80; // mm, narrower than that nobody keeps it
+function restsOf(p, cuts, waiting = []) {
+  if (!cuts.length) return [];
+  const again = fillSheet(p, wantOf(cuts)).cuts,
+    want = wantOf(waiting.flatMap((x, i) => x.cuts.map((c) => [...c.slice(0, 4), `${i}-${c[4]}`]))),
+    ways = [toOrigin(cuts), ...(again.length === cuts.length ? [again] : [])]
+      .flatMap((c) => roomBeside(p, c))
+      .map((way) =>
+        way
+          // the last one says that its longer side runs across the sheet
+          .map((r) => [Math.floor(Math.max(r[2], r[3])), Math.floor(Math.min(r[2], r[3])), r[3] > r[2] ? 1 : 0])
+          .filter(([l, w]) => w >= KEEP_FROM && l * w >= SCRAP * area(p))
+          .sort((a, b) => b[0] * b[1] - a[0] * a[1]),
+      )
+      .filter((way) => way.length)
+      .map((way) => ({
+        way,
+        holds: sum(
+          want.filter((x) => x.l <= way[0][0] && x.w <= way[0][1]),
+          (x) => x.n,
+        ),
+        fits: fillSheet({ l: way[0][0], w: way[0][1] }, want).cuts.length,
+      }));
+  return (
+    ways.sort(
+      (a, b) => b.holds - a.holds || b.fits - a.fits || b.way[0][0] * b.way[0][1] - a.way[0][0] * a.way[0][1],
+    )[0]?.way || []
+  );
 }
 // The offcut p takes over what was reserved on the sheet it comes from, as much as fits. Returns what still waits, and for whom it did fit.
 function moveWaiting(p, waiting) {
   const moved = [],
     rest = [];
+  // all of them at once, which finds room where one project after the other may not
+  const every = waiting.filter((x) => projectById(x.pr)).flatMap((x) => x.cuts.map((c) => [...c.slice(0, 4), `${x.pr}|${c[4]}`, c[5]])), // prettier-ignore
+    joint = sheetsOf(p).some((k) => !k.on.length) ? keepLabels(fillSheet(p, wantOf(every)).cuts, every) : [];
+  if (every.length > 1 && joint.length === every.length) {
+    for (const { pr: id } of waiting) {
+      const pr = projectById(id),
+        cuts = joint
+          .filter((c) => c[4].startsWith(id + '|'))
+          .map(([x, y, l, w, k, ...no]) => [x, y, l, w, +k.split('|')[1], ...no]);
+      if (!cuts.length) continue;
+      pr.plan.push({ p: p.id, cuts });
+      moved.push(pr.name);
+    }
+    return { moved: unique(moved), rest };
+  }
   for (const { pr: id, cuts } of waiting) {
     const pr = projectById(id);
     if (!pr) continue;
@@ -4047,11 +4261,24 @@ function moveWaiting(p, waiting) {
         if (l <= longSide(p) && w <= shortSide(p)) fit = [[0, 0, l, w, id]];
       }
       if (!fit.length) continue;
+      fit = keepLabels(fit, left);
       const own = k.on.find((o) => o.pr === pr);
       own ? own.s.cuts.push(...fit) : pr.plan.push({ p: p.id, cuts: fit });
       moved.push(pr.name);
       left = [...left];
-      for (const c of fit) left.splice(left.findIndex((x) => x[4] === c[4]), 1); // prettier-ignore
+      for (const c of fit) left.splice(left.findIndex((x) => x[4] === c[4] && x[5] === c[5]), 1); // prettier-ignore
+    }
+    // By its area there is enough left, only this simple way to arrange things finds no place. Rather a warning than a lost reservation.
+    for (const c of left) {
+      const size = wantOf([c])[0],
+        k = sheetsOf(p).find((k) => !isWhole(k) && sum([...takenOn(k), c], (x) => x[2] * x[3]) < 0.9 * area(p));
+      if (!k || size.l > longSide(p) || size.w > shortSide(p)) continue;
+      const cut = toFarCorner(p, [[0, 0, size.l, size.w, ...c.slice(4)]]),
+        own = k.on.find((o) => o.pr === pr);
+      own ? own.s.cuts.push(...cut) : pr.plan.push({ p: p.id, cuts: cut, tight: 1 });
+      for (const o of k.on) o.s.tight = 1;
+      moved.push(pr.name);
+      left = left.filter((x) => x !== c);
     }
     if (left.length) rest.push({ pr: id, cuts: left });
   }
@@ -4102,6 +4329,7 @@ function tidyProjects() {
     for (const x of pr.parts) x.buy = Math.max(0, Math.min(x.buy, x.q - x.cut - x.got - plannedCount(pr, x.id)));
     pr.skip = pr.skip.filter(pieceById);
   }
+  labelCuts();
 }
 
 // What stays free beside the cuts on a sheet, if they are taken off as one block: two ways to divide it, each into two rectangles.
@@ -4248,7 +4476,10 @@ const planSheets = (pr) =>
     const k = sheetsOf(pieceById(s.p)).find((k) => k.on.some((o) => o.s === s));
     return { ...s, taken: k ? takenOn({ on: k.on.filter((o) => o.s !== s) }) : [] };
   });
-const sheetKey = (s) => [s.p.id ?? s.p, JSON.stringify(s.cuts), JSON.stringify(s.taken || []), s.whole || ''].join('|');
+const sheetKey = (s) =>
+  [s.p.id ?? s.p, JSON.stringify(s.cuts.map((c) => c.slice(0, 5))), JSON.stringify(s.taken || []), s.whole || ''].join(
+    '|',
+  );
 // sheets that are cut the very same way share a card; at = place of the first one in the list
 const groupSheets = (sheets) => {
   const out = [];
@@ -4374,6 +4605,7 @@ function readProjects(list, ids, pics) {
       on: pr.on ? 1 : 0,
       done: pr.done ? 1 : 0,
       ...(typeof pr.s === 'string' && { s: pr.s.slice(0, 4000) }),
+      ...(readLetters(pr.let) && { let: readLetters(pr.let) }),
       ...(pr.loose && { loose: 1 }),
       due: isDay(pr.due) ? pr.due : '',
       used: (Array.isArray(pr.used) ? pr.used : [])
@@ -4385,7 +4617,7 @@ function readProjects(list, ids, pics) {
         .map((s) => ({
           p: ids.get(s.p),
           cuts: s.cuts.filter(
-            (c) => Array.isArray(c) && c.length === 5 && c.every((v) => Number.isFinite(v) && v >= 0),
+            (c) => Array.isArray(c) && [5, 6].includes(c.length) && c.every((v) => Number.isFinite(v) && v >= 0),
           ),
           ...(s.whole && { whole: 1 }),
           ...(s.tight && { tight: 1 }),
@@ -5332,6 +5564,7 @@ const ICONS = {
     grain: 'M3 6.5h18v1.8H3zM3 11.1h12v1.8H3zM17 11.1h4v1.8h-4zM3 15.7h7v1.8H3zM12 15.7h9v1.8h-9z',
     back: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
     more: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+    clear: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
     tick: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
     nut: 'M12 2l8.7 5v10L12 22l-8.7-5V7zm0 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
     bucket:
@@ -6085,7 +6318,8 @@ function paintBox(cv) {
     P = mixed || (cv.dataset.at ? JSON.parse(cv.dataset.at) : cutPlaces(cutLayout(p, n), +cv.dataset.n || 0)),
     held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [];
   // what is reserved: greyed out and hatched, with a dashed edge, as it is only an example of where
-  for (const [x, y, l, b] of held) {
+  if (big) cv.areas = [];
+  for (const [x, y, l, b, , key] of held) {
     const top = [at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)];
     for (const q of [top, ...(y === 0 ? [side(x, 0, x + l, 0)] : []), ...(x === 0 ? [side(0, y + b, 0, y)] : [])]) {
       if (!seen(q)) continue;
@@ -6093,6 +6327,7 @@ function paintBox(cv) {
       g.fillStyle = 'rgba(66,62,62,.66)';
       g.fill();
     }
+    if (big) cv.areas.unshift({ q: top, key });
     g.save();
     path(top);
     g.clip();
@@ -6248,22 +6483,18 @@ function paintBox(cv) {
     g.fillStyle = look.getPropertyValue('--on-accent');
     g.fillText(more, x + 10, my + 1);
   }
-  // for whom, where there is room to read it
-  for (const [x, y, l, b, name] of held) {
-    g.font = font(100, 650);
-    const high = Math.min((big ? 22 : 18) / k, (Math.max(l, b) * 0.84) / (g.measureText(name).width / 100), Math.min(l, b) * 0.5); // prettier-ignore
-    if (high * k >= 10 && l * b < L * W && !P.some((c) => overlap(c, [x, y, l, b])))
-      writeOnTop(name, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], high, '#fff', 60 / (high * k));
-  }
   // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
   // where it would be too small to read, none: then the card says it next to the count.
   let sizeAt;
   if (mixed)
-    for (const [x, y, l, b] of P) {
+    for (const [x, y, l, b, label] of P) {
       const s = `${Math.max(l, b)} × ${Math.min(l, b)}`;
       g.font = font(100, 650);
       const high = Math.min(21 / k, (Math.max(l, b) * 0.84) / (g.measureText(s).width / 100), Math.min(l, b) * 0.62);
-      if (high * k >= 11) writeOnTop(s, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], high, red, 240 / (high * k));
+      // with a label above it, or only the label where both don't fit: the list below has the size too
+      if (high * k < 11 || (label && Math.min(l, b) * k < 58)) continue;
+      const down = label ? 13 / k : 0;
+      writeOnTop(s, l >= b ? [x + l / 2, y + b / 2 + down] : [x + l / 2 - down, y + b / 2], l >= b ? [1, 0] : [0, 1], high, red, 240 / (high * k)); // prettier-ignore
     }
   else if (P[0]) {
     const s = `${n[0]} × ${n[1]}`,
@@ -6305,6 +6536,52 @@ function paintBox(cv) {
       });
     if (high * k >= 10 && !crossed)
       writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], high, penFor(p));
+  }
+  // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
+  const tags = [];
+  for (const [x, y, l, b, label] of held)
+    if (label && !P.some((c) => overlap(c, [x, y, l, b]))) tag(label, [x, y, l, b], 0, '#fff', '#2a0606');
+  if (mixed)
+    for (const [x, y, l, b, label] of P)
+      if (label) tag(label, [x, y, l, b], Math.min(l, b) * k < 58 ? 0 : -15 / k, red, '#fff');
+  function tag(label, [x, y, l, b], up, colour, on) {
+    const mid = l >= b ? [x + l / 2, y + b / 2 + up] : [x + l / 2 - up, y + b / 2],
+      [mx, my] = at(mid[0], T, mid[1]),
+      far = (u, v) => {
+        const [c, d] = at(u, T, v);
+        return Math.hypot(c - mx, d - my) * 2;
+      },
+      long = Math.max(far(x, mid[1]), far(mid[0], y)),
+      thin = Math.min(far(x, mid[1]), far(mid[0], y));
+    if (thin < 9) return;
+    // where the cuts are narrow, the tags get smaller, step aside along the cut, and at last show only the number: a tap says it all
+    for (const [text, size, any] of [
+      [label, big ? 16 : 14],
+      [label, 12],
+      [label, 10],
+      [label.replace(/\D/g, '') || label, 11],
+      [label.replace(/\D/g, '') || label, 9, 1],
+    ]) {
+      g.font = font(size, 700);
+      const wide = g.measureText(text).width + size * 0.8,
+        high = size * 1.4;
+      if (!any && (wide > long * 1.3 || high > thin * 1.5)) continue;
+      for (const aside of any ? [0] : [0, 0.26, -0.26]) {
+        const [cx, cy] = l >= b ? at(mid[0] + aside * l, T, mid[1]) : at(mid[0], T, mid[1] + aside * b);
+        if (!any && tags.some(([a, c, w, h]) => Math.abs(a - cx) < (w + wide) / 2 && Math.abs(c - cy) < (h + high) / 2)) continue; // prettier-ignore
+        tags.push([cx, cy, wide, high]);
+        g.fillStyle = colour;
+        g.beginPath();
+        g.roundRect(cx - wide / 2, cy - high / 2, wide, high, high / 2);
+        g.fill();
+        g.fillStyle = on;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(text, cx, cy + size * 0.05);
+        g.textAlign = 'left';
+        return;
+      }
+    }
   }
   // cut sizes are red like the cuts, with a thin white outline as on a map, so they read on any wood
   function writeOnTop(s, [mx, my], [rx, ry], high, colour, outline) {
@@ -6424,7 +6701,12 @@ const drawnAreas = (p, n, count) => {
     all = place ? [] : sheetsOf(p),
     sheet = place?.sheet || all.find((k) => k.on.length && !isWhole(k)) || (all.every(isWhole) && all[0]) || { on: [] },
     whole = sheet.on.find((o) => o.s.whole),
-    held = [...(whole ? [[0, 0, longSide(p), shortSide(p), whole.pr.name]] : []), ...takenOn(sheet)];
+    held = [
+      ...(whole
+        ? [[0, 0, longSide(p), shortSide(p), whole.pr.let || '', `${whole.pr.id}-w${whole.pr.plan.indexOf(whole.s)}`]]
+        : []),
+      ...takenOn(sheet),
+    ];
   if (whole) held.whole = 1; // nothing to explain
   return { held, at: held.length && place ? place.cuts : null, tight: place?.tight };
 };
@@ -6524,6 +6806,21 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.32',
+    '30 Dec 2026, 11:01',
+    [
+      'Every reserved cut has a label: the letters of its project and a number, for example MB1 and MB2 for “Murphy bed”. It stands on the grey area in the drawing and in every list. Labels and piece numbers are never given twice.',
+      'A project’s letters come from its name. “Edit details” on its page changes them.',
+      'A tap on a grey area in the drawing says its size and project, also full screen, with “I cut this”, “Change size”, “Move to another project” and “Remove reservation”.',
+      'The page of a piece lists what is reserved on it, with the same options.',
+      '“Remove reservation” frees the area for other projects and takes the part off its project’s list, so it won’t end up on the shopping list. Undo brings it back.',
+      '“I used it” on a piece with reserved cuts asks which ones you cut. The whole piece is still possible.',
+      'My stock has a second view, “Reserved”: everything that is reserved, by project. Tick several and mark them as cut in one go. A project’s page leads there too.',
+      'After cutting, the size of the offcut is suggested. After several sheets at once, one screen asks for all of them.',
+      'Cuts that are still reserved move to the offcut together, so fewer reservations get lost.',
+    ],
+  ],
   [
     '0.31',
     '30 Dec 2026, 10:29',
@@ -8038,15 +8335,9 @@ const screens = {
       c = state.cut,
       free = freeCount(p);
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${reclaimedHtml(p)}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>${
-        plannedFor(p.id).length
-          ? `<div class="links">${plannedFor(p.id)
-              .map(({ pr }) => actionButton('releasefrom', pr.id, `Release from ${esc(pr.name)}`, 'link'))
-              .join('')}</div>`
-          : ''
-      }
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${reclaimedHtml(p)}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}
-${noteField('piece.note', p.note, 'Note')}${sinceHtml(p)}
+${linesHtml(p)}${noteField('piece.note', p.note, 'Note')}${sinceHtml(p)}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}`,
       b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 || (c && n[1] && !sheetsOf(p).every(isWhole)) ? `${workProject() ? actionButton('reserve', 'ask', 'Change project', 'link') : ''}<button id="reserve" data-a="reserve"><span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
     };
@@ -8080,7 +8371,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
     const p = state.used,
       k = (p.kept || []).map(([id, q]) => ({ ...pieceById(id), q })).filter((x) => x.l);
     return {
-      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}${(p.waiting || []).map((x) => `<p style="margin-top:8px">Still reserved: ${escNoBreak(waitingText(x))}</p>`).join('')}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
+      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}${(p.waiting || []).map((x) => `<p style="margin-top:8px">Still reserved: ${escNoBreak(waitingText(x))}</p>`).join('')}</div><div class="big">${(p.rest || []).map(([l, w], i) => (k.some((x) => x.l === l && x.w === w) ? '' : actionButton('suggested', i, `<span>Keep ${l} × ${w} mm<small>Calculated</small></span>`))).join('')}${actionButton('left', '', (p.rest || []).length && !k.length ? 'Another size' : k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
       nobar: 1,
     };
   },
@@ -8212,7 +8503,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       size = minSizeText(f.l, f.w),
       any = f.m.length || f.t.length || size || f.free;
     return {
-      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${held || f.free ? actionButton('sfree', '', 'Hide reserved', f.free ? 'on' : '') : ''}</div></div></div>
+      h: `<h1 class="vh">My stock</h1>${stockViews()}<div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${held || f.free ? actionButton('sfree', '', 'Hide reserved', f.free ? 'on' : '') : ''}</div></div></div>
 <div class="links sort">${state.stock.length ? `<p id="count">${any ? `${f.free ? sum(all, freeCount) : countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
 ${
   flat && all.length
@@ -8391,7 +8682,10 @@ function headerHtml(stay) {
         ? 'Edit part'
         : 'Add parts'
       : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies' && !(state.v === 'shop' && !state.shop)) ||
-          (state.flow === 'projects' && ['piece', 'used', 'howmany', 'whichproject'].includes(state.v))
+          (state.flow === 'projects' &&
+            ['piece', 'used', 'howmany', 'whichproject', 'whatused', 'recut', 'reserved', 'rests', 'marks'].includes(
+              state.v,
+            ))
         ? 'My projects'
         : state.flow === 'supplies' && state.v === 'supplies'
           ? state.tab === 'paint'
@@ -8427,12 +8721,16 @@ function headerHtml(stay) {
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' ? addButton + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' || (state.v === 'reserved' && !state.only) ? addButton + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
-  (['howmany', 'whichproject'].includes(state.v) && !(state.take && pieceById(state.id))) ||
+  (['howmany', 'whichproject', 'whatused'].includes(state.v) && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
+  (state.v === 'rests' && !state.rests) ||
+  (state.v === 'marks' && !state.marks?.list.every(([id]) => pieceById(id))) ||
+  (state.v === 'recut' && !linesOf([state.recut?.key]).length) ||
+  (state.v === 'reserved' && state.only && !projectById(state.only)) ||
   (state.v === 'label' && !pieceById(state.label?.id)) ||
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'a_twin' && !screens.a_twin().h) ||
@@ -8510,8 +8808,14 @@ const partsHtml = (pr) =>
 const sheetCard = (pr, s, links) => {
   const p = typeof s.p === 'object' ? s.p : pieceById(s.p),
     parts = unique(s.cuts.map((c) => c[4])).map((id) => pr.parts.find((x) => x.id === id)),
-    count = (x) => s.cuts.filter((c) => c[4] === x.id).length;
-  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(p, s.cuts, s.taken)}${s.tight ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li><b>${count(x)}×</b> ${escNoBreak(sizeText(x))}${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
+    count = (x) => s.cuts.filter((c) => c[4] === x.id).length,
+    label = (c) => (c[5] && s.times < 2 ? cutLabel(pr, c) : ''), // of several alike each has labels of its own
+    marks = (x) => s.cuts.filter((c) => c[4] === x.id).map(label).filter(Boolean).map(markHtml).join(''); // prettier-ignore
+  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(
+    p,
+    s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
+    s.taken,
+  )}${s.tight ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
@@ -8538,12 +8842,12 @@ const dueText = (pr) => (pr.due ? `Delivery ${dayText(pr.due)}` : '');
 const reservedText = (pr) => (pr.plan.length ? `${piecesText(pr.plan.length)} reserved` : '');
 // Every project to pick from: first = those that come before the others. The last few that are done are there too, further down, or
 // someone who has only those would think they are gone. Unless a used piece is just added to its record, picking one opens it again.
-const projectChoice = (action, first = []) => {
+const projectChoice = (action, first = [], except) => {
   const button = (small) => (pr) =>
       actionButton(action, pr.id, `<span>${esc(pr.name)}${small ? `<small>${small}</small>` : ''}</span>`, !record && pr.id === state.work ? 'on' : ''), // prettier-ignore
-    done = archivedProjects().slice(0, 5),
-    record = action === 'forproject' && state.take.then !== 'reserve';
-  return `<div class="col1">${unique([...first, ...activeProjects()].filter(Boolean))
+    done = archivedProjects().filter((pr) => pr !== except).slice(0, 5), // prettier-ignore
+    record = action === 'forproject' && state.take.then === 'use';
+  return `<div class="col1">${unique([...first, ...activeProjects()].filter((pr) => pr && pr !== except))
     .map(button())
     .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>${
     done.length
@@ -8620,7 +8924,7 @@ Object.assign(screens, {
     const np = state.np,
       pic = state.pics[np.pic];
     return {
-      h: `<h1>${np.id ? 'Edit project' : 'New project'}</h1><div class="partin details">${projectField('name', 'Project title', np.name, 'nextdetail')}${projectField('client', 'Client (optional)', np.client, 'saveproject')}</div>
+      h: `<h1>${np.id ? 'Edit project' : 'New project'}</h1><div class="partin details">${projectField('name', 'Project title', np.name, 'nextdetail')}${projectField('client', 'Client (optional)', np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', `Letters on its cuts, as in ${esc(np.let) || 'AB'}1`, np.let, 'saveproject') : ''}</div>
 <label class="lab">Date<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
 <label class="lab">Delivery date (optional)<input type="date" id="n-np.due" data-in="np.due" value="${esc(np.due)}"></label>
 ${
@@ -8660,11 +8964,11 @@ ${
           '',
         )}</div>${pic ? `<button class="projectpic" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
-          ? `<section class="field"><h2>Cut from stock</h2><ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : 'I cut this', 'quiet') + release(x))).join('')}</ul></section>`
+          ? `<section class="field"><h2>Reserved cuts</h2>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>Mark several as cut</span>`, 'withicon entry') : ''}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : x.cuts.length > 1 ? `I cut these ${x.cuts.length}` : 'I cut this', 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, 'Only some of them', 'link') : '') + release(x))).join('')}</ul></section>`
           : ''
       }${
         held.length
-          ? `<section class="field"><h2>Reserved</h2><ul class="list">${held.map((x) => sheetCard(pr, x, actionButton('useheld', x.at, x.times > 1 ? 'I used one of these' : 'I used it', 'quiet') + release(x))).join('')}</ul></section>`
+          ? `<section class="field"><h2>${plan.length ? 'Reserved whole' : 'Reserved'}</h2><ul class="list">${held.map((x) => sheetCard(pr, x, actionButton('useheld', x.at, x.times > 1 ? 'I used one of these' : 'I used it', 'main') + release(x))).join('')}</ul></section>`
           : ''
       }${partsHtml(pr)}${
         pr.used.length
@@ -8711,8 +9015,8 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       { q, then } = state.take,
       mine = plannedFor(p.id).map((x) => x.pr);
     return {
-      h: `${answerPills(pieceName(p), sizeText(p), ...(q > 1 ? [piecesText(q)] : []))}<h1>${then === 'reserve' ? 'Reserve for which project?' : 'Used for which project?'}</h1>${projectChoice('forproject', [...(then === 'reserve' ? [] : mine), workProject()])}`,
-      b: then === 'reserve' ? '' : '<button class="main" id="next" data-a="forproject" data-v="0">No project</button>',
+      h: `${answerPills(pieceName(p), sizeText(p), ...(q > 1 ? [piecesText(q)] : []))}<h1>${then === 'reserve' ? 'Reserve for which project?' : then === 'move' ? 'Move to which project?' : 'Used for which project?'}</h1>${projectChoice('forproject', [...(then === 'use' ? mine : []), ...(then === 'move' ? [] : [workProject()])], then === 'move' ? linesOf([state.take.key])[0]?.pr : null)}`,
+      b: then !== 'use' ? '' : '<button class="main" id="next" data-a="forproject" data-v="0">No project</button>',
     };
   },
   p_mat() {
@@ -9049,6 +9353,8 @@ const UNDO_SCREENS = [
   'archive',
   'project',
   'p_stock',
+  'reserved',
+  'rests',
   'shop',
   'receipts',
   'supplies',
@@ -9139,7 +9445,7 @@ let undoTimer = 0,
   undoPull = null;
 function startUndoTimer() {
   const u = $('undo');
-  if (u.hidden || state.undo.stays || state.v === 'used') {
+  if (u.hidden || state.undo.stays || ['used', 'rests'].includes(state.v)) {
     clearTimeout(undoTimer);
     undoTimerFor = null;
     return;
@@ -9367,7 +9673,7 @@ const actions = {
     state.err = '';
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
-    if (['howmany', 'whichproject'].includes(was) && state.v === 'stock' && state.take?.top)
+    if (['howmany', 'whichproject', 'whatused'].includes(was) && state.v === 'stock' && state.take?.top)
       $('view').scrollTop = state.take.top;
     if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
   },
@@ -9449,6 +9755,7 @@ const actions = {
     // no offcut was big enough for these
     if (state.used?.waiting?.length && state.undo)
       state.undo.text += ` No longer reserved: ${state.used.waiting.map(waitingText).join('; ')}.`;
+    if (state.used?.back) return returnTo(state.used.back);
     // a sheet cut for a project: back to it
     if (state.used?.pr) {
       const { pr } = state.used;
@@ -9869,8 +10176,14 @@ const actions = {
     go('a_done');
   },
   // several alike: first ask how many are gone
-  use() {
-    state.take = { q: 1, then: 'use' };
+  use(d) {
+    if (d?.v !== 'other') state.take = { q: 1, then: 'use' };
+    // some of it is reserved cut by cut: maybe it is one of those
+    const cuts = d?.v === 'other' ? [] : onPiece(state.id).filter((x) => x.c);
+    if (cuts.length) {
+      state.picked = cuts.length === 1 && !state.cut ? [cuts[0].key] : [];
+      return go('whatused');
+    }
     pieceById(state.id).q > 1 ? go('howmany') : askProject(1);
   },
   takeall() {
@@ -9931,6 +10244,11 @@ const actions = {
       state.used = JSON.parse(u.used);
       state.undo = u.prev;
       return render();
+    }
+    const back = state.v === 'used' ? state.used?.back : state.v === 'rests' && state.rests.back;
+    if (back) {
+      state.undo = null;
+      return returnTo({ ...back, gone: 0 });
     }
     if (state.job && state.v === 'used') state.v = 'results';
     if (state.v === 'used' && state.used?.pr) {
@@ -10000,6 +10318,7 @@ const actions = {
           projects: state.projects,
           supplies: state.supplies,
           extras: state.extras,
+          given: state.given,
           uses: state.uses,
           pics: state.pics,
           receipts,
@@ -10028,6 +10347,8 @@ const actions = {
     delete state.at;
     state.backedAt = Date.now(); // all of it is in that file
     state.lastNo = Math.max(before.lastNo || 0, d.lastNo);
+    state.given = { ...d.given };
+    for (const k in before.given) state.given[k] = Math.max(state.given[k] || 0, before.given[k]);
     state.ownNo = 1;
     numberStock();
     state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere
@@ -10290,12 +10611,15 @@ Object.assign(actions, {
     $('n-np.name').focus();
   },
   editproject() {
-    const { id, name, client, date, due, pic } = currentProject();
-    state.np = { id, name, client, date, due, pic };
+    const { id, name, client, date, due, pic, let: letters } = currentProject();
+    state.np = { id, name, client, date, due, pic, let: letters || '' };
     go('p_name');
   },
   nextdetail() {
     $('n-np.client').focus();
+  },
+  nextletters() {
+    $('n-np.let').focus();
   },
   nopicture() {
     state.np.pic = '';
@@ -10305,10 +10629,16 @@ Object.assign(actions, {
     const np = state.np,
       details = { name: np.name.trim(), client: np.client.trim(), due: isDay(np.due) ? np.due : '', pic: np.pic };
     if (!details.name) return $('n-np.name').focus();
+    const letters = readLetters(np.let),
+      other = letters && state.projects.find((pr) => pr.id !== np.id && !pr.done && pr.let === letters);
+    if (other) return showError(`${other.name} already has the letters ${letters}.`);
+    if (sheetPair(letters)) return showError(`${letters} stands for pieces in stock. Take other letters.`);
     if (isDay(np.date)) details.date = np.date; // an emptied field keeps the date there was
     dropUndo();
     if (np.id) {
-      Object.assign(projectById(np.id), details);
+      const pr = projectById(np.id);
+      Object.assign(pr, details);
+      setLetters(pr, letters); // emptied: they come from the name again
       return openProject(np.id);
     }
     const pr = { ...blankProject(), ...details },
@@ -10451,25 +10781,22 @@ Object.assign(actions, {
         .filter(Boolean)
         .join(' '),
     );
-    pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: s.cuts, ...(s.whole && { whole: 1 }) })).concat(kept); // prettier-ignore
+    // a part that was planned before keeps its label
+    let old = pr.plan.flatMap((s) => s.cuts);
+    const labelled = (cuts) => {
+      const out = keepLabels(cuts, old);
+      old = old.filter((o) => !out.some((c) => c[4] === o[4] && c[5] === o[5]));
+      return out;
+    };
+    pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: labelled(s.cuts), ...(s.whole && { whole: 1 }) })).concat(kept); // prettier-ignore
     for (const x of pr.parts) x.buy = missing[x.id] || 0;
     openProject(pr.id);
   },
   // a planned sheet is cut: its parts are done, the piece leaves the stock, and offcuts are asked for as after "I used it"
   sawn(d) {
     const pr = currentProject(),
-      s = pr.plan[+d.v],
-      p = pieceById(s.p),
-      sheet = sheetsOf(p).find((k) => k.on.some((o) => o.s === s));
-    state.used = state.form = null;
-    rememberUndo(`Cut: ${partsText(s.cuts.length)} from ${pieceName(p)}, ${sizeText(p)}.`);
-    const { waiting } = useSheets(p, [sheet], pr);
-    state.used = { ...p, n: 1, pr: pr.id, waiting, log: logUse(p, 1, pr) };
-    state.job = 0;
-    if (p.q > 1) p.q--;
-    else state.stock.splice(state.stock.indexOf(p), 1);
-    state.hist = [];
-    go('used', 1);
+      s = pr.plan[+d.v];
+    useLines(reservedLines((x) => x.s === s).map((x) => x.key));
   },
   // a search that starts on a project's page is for that project, and Back leads there again
   findfor() {
@@ -10510,6 +10837,7 @@ Object.assign(actions, {
   // the project was picked, 0 = none
   forproject(d) {
     const { q, then, cuts, pr: given, top } = state.take;
+    if (then === 'move') return actions.moveto2(projectById(+d.v));
     if (then !== 'reserve') return actions.take(q, projectById(+d.v));
     const pr = projectById(+d.v),
       p = pieceById(state.id),
@@ -11614,6 +11942,11 @@ async function readBackup(file) {
       uses: readUses(o.uses, new Map((Array.isArray(o.projects) ? o.projects : []).map((pr, i) => [pr.id, i + 1]))),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
+    d.given = Object.fromEntries(
+      Object.entries(o.given || {})
+        .filter(([k]) => /^[A-Z]{1,2}$/.test(k))
+        .map(([k, n]) => [k, Math.min(MOST_NUMBER, Math.floor(toNumber(n)))]),
+    );
     d.extras = readExtras(o.extras);
     d.supplies = readSupplies(o.supplies, pics, d.locs);
     Object.assign(d, readReceipts(o.receipts, o.files));
@@ -11904,6 +12237,440 @@ Object.assign(actions, {
   },
 });
 
+/* ==== reserved.js ==== */
+// Everything that is reserved, cut by cut: marked as cut, changed, given to another project or released. The same few options show up
+// wherever a cut does: on the page of its piece, after a tap on its grey area in the drawing, and in the list of all of them.
+
+// One line per cut, and one per piece that is reserved as a whole (c missing). key stays the same until the plan changes.
+const reservedLines = (fits = () => true) =>
+  [...activeProjects(), ...archivedProjects()].flatMap((pr) =>
+    pr.plan
+      .flatMap((s, i) => {
+        const p = pieceById(s.p);
+        return s.cuts.length
+          ? s.cuts.map((c) => ({ key: cutKeyOf(pr, c), pr, p, s, c, label: cutLabel(pr, c) }))
+          : [{ key: `${pr.id}-w${i}`, pr, p, s, label: pr.let || '' }];
+      })
+      .filter((x) => x.p && fits(x))
+      .sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true })),
+  );
+const linesOf = (keys) => reservedLines((x) => keys.includes(x.key));
+const onPiece = (id) => reservedLines((x) => x.p.id === id);
+const sizeOfLine = (x) => (x.c ? { l: Math.max(x.c[2], x.c[3]), w: Math.min(x.c[2], x.c[3]) } : x.p);
+// a small filled tag, never a frame: that is how the numbers on the wood look
+const markHtml = (label) => (label ? `<span class="mark"><span class="vh">Cut </span>${label}</span>` : '');
+const nameOfPart = (x) => x.c && x.pr.parts.find((y) => y.id === x.c[4])?.name;
+// tick = to pick several, otherwise a tap shows the options; where = say which piece it is on
+const lineRow = (x, tick, where) => {
+  const on = state.picked?.includes(x.key),
+    name = nameOfPart(x),
+    size = sizeOfLine(x);
+  return `<li><button class="piece plain line${tick ? ' pick' : ''}" id="line-${x.key}" data-a="${tick ? 'pickline' : 'cutmenu'}" data-v="${x.key}"${tick ? ` role="checkbox" aria-checked="${!!on}"` : ''}>${tick ? `<i class="tickbox">${on ? icon('tick') : ''}</i>` : ''}<span><span class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></span>${where ? '' : `<span class="what">${esc(x.pr.name)}${name ? `, ${esc(name)}` : ''}</span>`}${x.c ? '' : `<span class="what">Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}</span>`}${where ? `<span class="what">${name ? `${esc(name)}, ` : ''}${esc(pieceName(x.p))}</span><span class="facts">${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>` : ''}</span>${tick ? '' : icon('more')}</button>${tick && where ? `<button class="more" data-a="cutmenu" data-v="${x.key}" aria-label="Options for ${x.label}, ${sizeText(size)}">${icon('menu')}</button>` : ''}</li>`;
+};
+const linesHtml = (p) => {
+  const all = onPiece(p.id);
+  return all.length
+    ? `<section class="field"><h2>Reserved</h2><ul class="rows">${all.map((x) => lineRow(x)).join('')}</ul></section>`
+    : '';
+};
+// My stock has two views: every piece, or everything that is reserved
+const stockViews = () => {
+  const n = reservedLines().length;
+  return n || state.v === 'reserved'
+    ? `<div class="seg" role="group" aria-label="Show">${[
+        ['stock', 'All pieces'],
+        ['reserved', `Reserved <small>${n}</small>`],
+      ]
+        .map(
+          ([v, t]) =>
+            `<button id="view-${v}" data-a="stockview" data-v="${v}" class="${state.v === v ? 'on' : ''}" aria-pressed="${state.v === v}">${t}</button>`,
+        )
+        .join('')}</div>`
+    : '';
+};
+const cutWord = (lines) => (lines.every((x) => !x.c) ? 'used' : 'cut');
+const pickedText = (lines) =>
+  lines.length > 1 ? `I ${cutWord(lines)} these ${lines.length}` : lines.length ? `I ${cutWord(lines)} ${lines[0].c ? lines[0].label : 'it'}` : 'I cut these'; // prettier-ignore
+
+// Where to go on after using or releasing something. A piece that is gone has no page any more, so it is the screen before that.
+const whence = () => {
+  const { v, id, only, flow } = state,
+    hist = [...state.hist],
+    from = v === 'whatused' ? hist.pop() : v;
+  return {
+    v: from || 'home',
+    hist,
+    id,
+    only,
+    flow,
+    top: v === 'whatused' ? state.take?.top || 0 : $('view').scrollTop,
+  };
+};
+const returnTo = ({ v, hist, id, only, flow, top, gone }) => {
+  Object.assign(state, { hist: [...hist], id, only, flow, form: null, used: null, rests: null, picked: [] });
+  while (v === 'piece' && (gone || !pieceById(id))) v = state.hist.pop() || 'home';
+  if (v === 'reserved' && !reservedLines((x) => !only || x.pr.id === only).length)
+    v = only ? state.hist.pop() : 'stock';
+  go(v || 'home', 1);
+  $('view').scrollTop = top;
+};
+// The options may have been opened from the full screen drawing: that closes too, or the message with Undo would be behind it
+const leaveOverlays = () => {
+  if (sheet.open) leaveSheet();
+  if ($('full').open) $('full').close();
+};
+// the offcut of a sheet that was cut, straight into the stock
+function addOffcut(u, [l, w, turned]) {
+  const p = {
+      id: nextId(),
+      m: u.m,
+      t: u.t,
+      l,
+      w,
+      g: showsGrain(u.m) && !u.g !== !turned ? 1 : 0,
+      q: 1,
+      loc: u.loc,
+      photos: [],
+      note: '',
+      ...originOf({ re: u.re, off: 1 }),
+      on: Date.now(),
+      ...(u.s && { s: [''] }),
+    },
+    twin = twinOf(p);
+  if (twin) addToTwin(twin, p);
+  else {
+    p.no = newNumber(p.m);
+    state.stock.push(p);
+  }
+  logOffcut(u.log, p);
+  u.waiting = moveWaiting(twin || p, u.waiting).rest;
+  return (twin || p).id;
+}
+// These cuts are made and these pieces used, on as many sheets as it takes. Each sheet leaves the stock; what else was reserved on it
+// waits for its offcut. One sheet: asked for offcuts as always. Several: one question for all of them, with calculated sizes.
+function useLines(keys) {
+  const lines = linesOf(keys);
+  if (!lines.length) return render();
+  const back = whence(),
+    jobs = unique(lines.map((x) => x.p)).flatMap((p) =>
+      sheetsOf(p)
+        .map((k) => ({ p, k, mine: lines.filter((x) => k.on.some((o) => o.s === x.s)) }))
+        .filter((j) => j.mine.length),
+    ),
+    cuts = lines.filter((x) => x.c).length,
+    [{ p: first }] = jobs;
+  state.used = state.form = null;
+  rememberUndo(
+    `${cuts ? `Cut: ${partsText(cuts)}` : 'Used'}${jobs.length > 1 ? `${cuts ? ' from' : ':'} ${piecesText(jobs.length)}` : `${cuts ? ' from' : ':'} ${pieceName(first)}, ${sizeText(first)}`}.`,
+  );
+  const list = jobs.map(({ p, k, mine }) => {
+    const owners = unique(mine.map((x) => x.pr)),
+      took = (o, c) => mine.some((x) => x.s === o.s && (!c || !x.c || x.key === cutKeyOf(o.pr, c))),
+      was = { ...p, n: 1 },
+      { taken, waiting, lost } = useSheets(p, [k], owners[0], took);
+    for (const pr of owners.slice(1)) noteUsed(pr, p, 1);
+    if (lost.length) state.undo.text += ` It was reserved for ${lost.join(' and ')}.`;
+    const log = logUse(p, 1, owners[0]);
+    if (p.q > 1) p.q--;
+    else state.stock.splice(state.stock.indexOf(p), 1);
+    return { ...was, log, waiting, rest: restsOf(was, taken, waiting), made: mine.map((x) => x.label) };
+  });
+  // checked now: an offcut may get the id of the piece it comes from
+  back.gone = !pieceById(back.id);
+  state.hist = [];
+  state.picked = [];
+  state.take = null;
+  if (list.length === 1) {
+    state.used = { ...list[0], back };
+    return go('used', 1);
+  }
+  state.rests = { list: list.map((u) => ({ ...u, keep: u.rest.map(() => 1) })), back };
+  list.some((u) => u.rest.length) ? go('rests', 1) : actions.restsdone();
+}
+const splitPart = (pr, x) => {
+  if (--x.q < 1) pr.parts = pr.parts.filter((y) => y !== x);
+};
+// takes a line out of the plan, and the part with it: he doesn't need it any more, or gets it another way
+function dropLine({ pr, s, c }) {
+  if (c) {
+    s.cuts = s.cuts.filter((x) => x[4] !== c[4] || x[5] !== c[5]);
+    splitPart(pr, pr.parts.find((x) => x.id === c[4])); // prettier-ignore
+  }
+  if (!s.cuts.length && (!c || !s.whole)) pr.plan = pr.plan.filter((x) => x !== s);
+}
+const releaseLines = (keys) => {
+  const lines = linesOf(keys),
+    cuts = lines.filter((x) => x.c);
+  if (!lines.length) return render();
+  rememberUndo(
+    `${lines.length > 1 ? `${lines.length} reservations` : cuts.length ? `Reservation ${lines[0].label}` : 'Reservation'} removed.${cuts.length ? ` ${cuts.length > 1 ? 'The parts are' : 'The part is'} off the project’s list too.` : ''}`,
+  );
+  lines.forEach(dropLine);
+  state.picked = [];
+  render();
+};
+
+Object.assign(screens, {
+  // everything reserved, by project; state.only = the one project it was opened from
+  reserved() {
+    const { only } = state,
+      all = reservedLines((x) => !only || x.pr.id === only),
+      picked = (state.picked = (state.picked || []).filter((k) => all.some((x) => x.key === k))),
+      lines = all.filter((x) => picked.includes(x.key));
+    return {
+      h: `${only ? `<div><h1>Reserved</h1><p class="soft">${esc(projectById(only).name)}</p></div>` : `<h1 class="vh">Reserved</h1>${stockViews()}`}${
+        unique(all.map((x) => x.pr))
+          .map((pr) => {
+            const own = all.filter((x) => x.pr === pr),
+              full = own.every((x) => picked.includes(x.key));
+            return `<section class="field"><div class="grouphead"><h2>${only ? partsText(own.length).replace('part', 'cut') : esc(pr.name)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? 'None' : 'Select all', 'link') : ''}</div><ul class="rows">${own.map((x) => lineRow(x, 1, 1)).join('')}</ul></section>`;
+          })
+          .join('') || '<h2>Nothing is reserved.</h2>'
+      }`,
+      b: lines.length
+        ? `${actionButton('droppicked', '', lines.length > 1 ? 'Remove reservations' : 'Remove reservation', 'link')}<button class="main" id="next" data-a="usepicked">${pickedText(lines)}</button>`
+        : '',
+    };
+  },
+  // "I used it" on a piece with reserved cuts: those, or something else
+  whatused() {
+    const p = pieceById(state.id),
+      all = onPiece(p.id).filter((x) => x.c),
+      lines = all.filter((x) => state.picked.includes(x.key)),
+      size = neededSize();
+    return {
+      h: `${answerPills(`${pieceName(p)}, ${sizeText(p)}`)}<h1>Which did you cut?</h1><ul class="rows">${all.map((x) => lineRow(x, 1)).join('')}</ul>`,
+      b: `${actionButton('useother', '', state.cut && size[1] ? `Something else, ${size.join(' × ')} mm` : p.q > 1 ? 'I used a whole one' : 'I used the whole piece', 'link')}<button class="main" id="next" data-a="usepicked"${lines.length ? '' : ' disabled'}>${pickedText(lines)}</button>`,
+    };
+  },
+  // another size for one cut
+  recut() {
+    const x = linesOf([state.recut.key])[0],
+      field = (k, label, go) =>
+        `<label class="lab">${label}<input type="text" autocomplete="off" inputmode="numeric" maxlength="6" enterkeyhint="${go === 'saverecut' ? 'done' : 'next'}" id="n-recut.${k}" data-in="recut.${k}" data-go="${go}" value="${esc(state.recut[k])}"></label>`;
+    return {
+      h: `${answerPills(x.pr.name)}<h1>Change size</h1><div class="lead">${markHtml(x.label)}<span>on ${esc(pieceName(x.p))}, ${sizeText(x.p)}</span></div><div class="partin"><div class="sizes two">${field('l', 'Length, mm', 'recutwidth')}${field('w', 'Width, mm', 'saverecut')}</div></div>`,
+      b: '<button class="main" id="next" data-a="saverecut">Save</button>',
+    };
+  },
+  // several sheets were cut: what is left of each, in one go
+  rests() {
+    return {
+      h: `<div><h1>What is left?</h1><p class="soft">Calculated sizes</p></div>${state.rests.list
+        .map((u, i) =>
+          u.rest.length
+            ? `<section class="field"><h2>From ${u.no ? u.no + ', ' : ''}${esc(pieceName(u))}</h2><ul class="rows">${u.rest
+                .map(
+                  ([l, w], j) =>
+                    `<li><button class="piece plain line pick" id="rest-${i}-${j}" data-a="keeprest" data-v="${i}-${j}" role="checkbox" aria-checked="${!!u.keep[j]}"><i class="tickbox">${u.keep[j] ? icon('tick') : ''}</i><span><b>${bigSizeHtml({ l, w })}</b></span></button></li>`,
+                )
+                .join('')}</ul></section>`
+            : '',
+        )
+        .join('')}`,
+      b: '<button class="main" id="next" data-a="restsdone">Done</button>',
+      nobar: 1,
+    };
+  },
+  marks() {
+    return {
+      h: `<h1>Write these on the offcuts</h1><ul class="rows">${state.marks.list
+        .map(([id, n]) => [pieceById(id), n])
+        .map(
+          ([p, n]) =>
+            `<li><div class="piece plain newno"><span><b>${bigSizeHtml(p)}</b><span class="what">${esc(pieceName(p))}${n > 1 ? `, ${n} pieces` : ''}</span></span><strong>${p.no}</strong></div></li>`,
+        )
+        .join('')}</ul>`,
+      b: '<button class="main" id="next" data-a="marksdone">Done</button>',
+      nobar: 1,
+    };
+  },
+});
+
+Object.assign(actions, {
+  stockview(d) {
+    state.only = 0;
+    state.picked = [];
+    go(d.v, 1);
+  },
+  // from the project's page
+  reservedof(d) {
+    state.only = +d.v;
+    state.picked = [];
+    go('reserved');
+  },
+  pickline(d) {
+    const a = state.picked;
+    state.picked = a.includes(d.v) ? a.filter((k) => k !== d.v) : [...a, d.v];
+    render();
+  },
+  pickall(d) {
+    const own = reservedLines((x) => x.pr.id === +d.v).map((x) => x.key),
+      full = own.every((k) => state.picked.includes(k));
+    state.picked = [...state.picked.filter((k) => !own.includes(k)), ...(full ? [] : own)];
+    render();
+  },
+  usepicked() {
+    useLines(state.picked);
+  },
+  droppicked() {
+    releaseLines(state.picked);
+  },
+  useother() {
+    actions.use({ v: 'other' });
+  },
+  // what can be done with one cut
+  cutmenu(d) {
+    const [x] = linesOf([d.v]);
+    if (!x) return;
+    const name = nameOfPart(x),
+      size = sizeOfLine(x),
+      it = (go, i, t, small) =>
+        `<li><button data-a="${go}" data-v="${x.key}" id="x-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
+    openSheet(
+      `Options for ${x.label}, ${sizeText(size)}`,
+      `<div class="about cut"><p class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></p><p>For ${esc(x.pr.name)}${name ? `, ${esc(name)}` : ''}</p><p>${x.c ? 'On' : `Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'},`} ${esc(pieceName(x.p))} ${plateHtml(x.p)}</p></div><ul>${it('useline', 'tick', x.c ? 'I cut this' : 'I used it')}${x.c ? it('recut', 'edit', 'Change size') : ''}${it('moveline', 'list', 'Move to another project')}${it('dropline', 'clear', 'Remove reservation', x.c ? 'Free again, and off the project’s list' : 'Free again for other projects')}</ul>`,
+    );
+  },
+  useline(d) {
+    leaveOverlays();
+    useLines([d.v]);
+  },
+  dropline(d) {
+    leaveOverlays();
+    releaseLines([d.v]);
+  },
+  recut(d) {
+    leaveOverlays();
+    const { l, w } = sizeOfLine(linesOf([d.v])[0]);
+    state.recut = { key: d.v, l, w };
+    go('recut');
+  },
+  recutwidth() {
+    $('n-recut.w').focus();
+  },
+  saverecut() {
+    const [x] = linesOf([state.recut.key]),
+      a = Math.round(toNumber(state.recut.l)),
+      b = Math.round(toNumber(state.recut.w)),
+      l = Math.max(a, b),
+      w = Math.min(a, b);
+    if (!w) return $(a ? 'n-recut.w' : 'n-recut.l').focus();
+    if (l > longSide(x.p) || w > shortSide(x.p)) return showError(`The piece is only ${sizeText(x.p)}.`);
+    const was = sizeOfLine(x);
+    if (was.l !== l || was.w !== w) {
+      const name = nameOfPart(x);
+      rememberUndo(`${sizeText({ l, w })} instead of ${sizeText(was)}.`);
+      dropLine(x);
+      const known = new Set(x.pr.parts);
+      if (reserveCuts(x.pr, x.p, [l, w], 1, 1)) state.undo.text += ' It may be tight.';
+      const fresh = x.pr.parts.find((y) => !known.has(y));
+      if (fresh && name) fresh.name = name;
+      cutsOf(x.pr)
+        .find((c) => !c[5])
+        ?.push(x.c[5]); // still the same cut
+    }
+    actions.back();
+  },
+  moveline(d) {
+    leaveOverlays();
+    const [x] = linesOf([d.v]);
+    state.id = x.p.id;
+    state.take = { q: 1, then: 'move', key: d.v };
+    state.part = null;
+    state.projects.some((pr) => !pr.loose && pr !== x.pr) ? go('whichproject') : actions.newproject({ v: 'keep' });
+  },
+  // from forproject(): the project was picked
+  moveto2(pr) {
+    const [x] = linesOf([state.take.key]),
+      name = nameOfPart(x),
+      size = sizeOfLine(x);
+    rememberUndo(`Reserved for ${pr.name} now, not for ${x.pr.name}.`);
+    reopen(pr);
+    if (x.c) {
+      // the same place on the same sheet
+      const own = sheetsOf(x.p).find((k) => k.on.some((o) => o.s === x.s))?.on.find((o) => o.pr === pr)?.s; // prettier-ignore
+      dropLine(x);
+      delete x.s.whole; // nobody can share a sheet that is reserved as a whole
+      const known = new Set(pr.parts),
+        part = partFor(pr, x.p, [size.l, size.w], 1),
+        cut = [...x.c.slice(0, 4), part.id];
+      if (!known.has(part) && name) part.name = name;
+      own ? own.cuts.push(cut) : pr.plan.push({ p: x.p.id, cuts: [cut], ...(x.s.tight && { tight: 1 }) });
+      pr.skip = pr.skip.filter((id) => id !== x.p.id);
+    } else {
+      dropLine(x);
+      reservePiece(pr, x.p, 1);
+    }
+    state.take = null;
+    while (['whichproject', 'p_name'].includes(state.hist.at(-1))) state.hist.pop();
+    actions.back();
+  },
+  // the calculated offcut of one sheet: straight to the check screen, where every value can still be changed
+  suggested(d) {
+    const u = state.used,
+      [l, w, turned] = u.rest[+d.v];
+    actions.left();
+    Object.assign(state.form, { l: String(l), w: String(w), g: !u.g !== !turned ? 1 : 0 });
+    state.hist = ['used'];
+    go('a_done', 1);
+  },
+  keeprest(d) {
+    const [i, j] = d.v.split('-').map(Number),
+      { keep } = state.rests.list[i];
+    keep[j] = keep[j] ? 0 : 1;
+    render();
+  },
+  restsdone() {
+    const { list, back } = state.rests,
+      added = new Map();
+    for (const u of list) {
+      u.rest.forEach((r, j) => {
+        if (!u.keep[j]) return;
+        const id = addOffcut(u, r);
+        added.set(id, (added.get(id) || 0) + 1);
+      });
+    }
+    const open = list.flatMap((u) => u.waiting);
+    if (open.length) state.undo.text += ` No longer reserved: ${open.map(waitingText).join('; ')}.`;
+    if (!added.size) return returnTo(back);
+    state.rests = null;
+    state.marks = { list: [...added], back };
+    go('marks', 1);
+  },
+  marksdone() {
+    const { back } = state.marks;
+    state.marks = null;
+    returnTo(back);
+  },
+});
+
+// A tap on a grey area says what it is for. It comes before the tap that opens the drawing full screen, which is still there on
+// the free wood and all around it.
+const inPolygon = (q, x, y) => {
+  let inside = false;
+  q.forEach(([a, b], i) => {
+    const [c, d] = q[(i + 1) % q.length];
+    if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) inside = !inside;
+  });
+  return inside;
+};
+document.addEventListener(
+  'click',
+  (e) => {
+    const cv = document.querySelector($('full').open ? '#full canvas[data-big]' : '#view canvas[data-big]');
+    if (!cv?.areas?.length || !e.detail || sheet.open || !(e.target === cv || e.target.contains(cv))) return;
+    if (Date.now() - lastTurnAt < 400) return;
+    const f = cv.getBoundingClientRect(),
+      hit = cv.areas.find((a) => inPolygon(a.q, e.clientX - f.left, e.clientY - f.top));
+    if (!hit) return;
+    e.stopPropagation();
+    e.preventDefault();
+    actions.cutmenu({ v: hit.key });
+  },
+  true,
+);
+
 /* ==== swipe.js ==== */
 // My stock: pushing a row to the left shows Edit and Used behind it. In Find it is Reserve and Used, behind a result. It never does more than that by itself, however far it is pushed.
 {
@@ -12178,6 +12945,7 @@ const start = async (d) => {
   state.receipts ??= [];
   state.supplies ??= [];
   state.extras ??= [];
+  state.given ??= {};
   state.extra ??= { text: '' };
   if (!state.r3) Object.assign(state, freshNavigation());
   delete state.noNumbers; // and piece numbers could be switched off
@@ -12265,7 +13033,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-efee532c') {
+    if (all.length && all.at(-1) !== 'sheet-stock-f1f9063a') {
       due = true;
       swap();
     }

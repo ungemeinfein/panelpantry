@@ -20,7 +20,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -415,6 +415,58 @@ test('a cut of a known size reserves only that, and the rest is free for others'
   app.reservePiece(b, p, 1);
   app.tidyProjects();
   assert.deepEqual([b.plan.length, c.plan.length, app.freeCount(p)], [1, 1, 0]);
+});
+
+test('every reserved cut has a label of its own that stays, and none is given twice', () => {
+  const p = piece(1, 'MDF', 19, 2500, 1250),
+    a = { ...project(1, []), name: 'Murphy bed wall' },
+    b = { ...project(2, []), name: 'Mobile bar' },
+    c = { ...project(3, []), name: 'Übergröße' },
+    labels = (pr) => pr.plan.flatMap((s) => s.cuts.map((x) => app.cutLabel(pr, x))).sort();
+  app.use({ ...app.freshState(), stock: [p], projects: [a, b, c] });
+  app.reserveCuts(a, p, [600, 400], 3, 1);
+  app.reserveCuts(a, p, [500, 300], 1, 1);
+  app.reserveCuts(b, p, [300, 200], 2, 1);
+  app.tidyProjects();
+  assert.deepEqual([labels(a), labels(b), c.let], [['MB1', 'MB2', 'MB3', 'MB4'], ['MO1', 'MO2'], 'UB']);
+  // one is cut: the others keep theirs, also on the offcut, where all of them find room
+  const [k] = app.sheetsOf(p),
+    { waiting, taken } = app.useSheets(p, [k], a, (o, x) => o.pr === a && (!x || x[5] === 2)),
+    [rest] = app.restsOf(p, taken, waiting);
+  assert.equal(taken.length, 1);
+  assert.ok(rest[0] * rest[1] > 2500 * 1250 * 0.7);
+  const off = piece(2, 'MDF', 19, rest[0], rest[1]);
+  app.now().stock = [off];
+  assert.deepEqual(app.moveWaiting(off, waiting).rest, []);
+  app.tidyProjects();
+  assert.deepEqual(
+    [labels(a), labels(b)],
+    [
+      ['MB1', 'MB3', 'MB4'],
+      ['MO1', 'MO2'],
+    ],
+  );
+  assert.ok(apart(onSheets(off)[0]));
+  // released and reserved again, or a new project after the old one is deleted: new numbers
+  a.plan = [];
+  app.tidyProjects();
+  app.reserveCuts(a, off, [500, 300], 1, 1);
+  app.tidyProjects();
+  assert.deepEqual(labels(a), ['MB5']);
+  const d = { ...project(4, []), name: 'Murphy bed' };
+  app.now().projects = [b, d];
+  app.reserveCuts(d, off, [500, 300], 1, 1);
+  app.tidyProjects();
+  assert.deepEqual(labels(d), ['MB6']);
+});
+
+test('after 999 pieces the numbers go on with a second letter, never with one that was there', () => {
+  fresh([]);
+  const all = Array.from({ length: 2100 }, () => app.newNumber('MDF'));
+  assert.equal(new Set(all).size, 2100);
+  assert.deepEqual([all[998], all[999], all[1998]], ['M999', 'MX1', 'MZ1']);
+  assert.ok(all.every((x) => x.length <= 5));
+  assert.equal(app.digitsOf('MX1'), 1000);
 });
 
 test('of several alike, shared sheets stay shared and untouched ones are used first', () => {

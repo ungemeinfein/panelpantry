@@ -144,6 +144,11 @@ async function readBackup(file) {
       uses: readUses(o.uses, new Map((Array.isArray(o.projects) ? o.projects : []).map((pr, i) => [pr.id, i + 1]))),
       lastNo: Math.min(999999, Math.floor(toNumber(o.lastNo) || 0)),
     };
+    d.given = Object.fromEntries(
+      Object.entries(o.given || {})
+        .filter(([k]) => /^[A-Z]{1,2}$/.test(k))
+        .map(([k, n]) => [k, Math.min(MOST_NUMBER, Math.floor(toNumber(n)))]),
+    );
     d.extras = readExtras(o.extras);
     d.supplies = readSupplies(o.supplies, pics, d.locs);
     Object.assign(d, readReceipts(o.receipts, o.files));

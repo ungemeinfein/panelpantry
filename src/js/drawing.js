@@ -377,7 +377,8 @@ function paintBox(cv) {
     P = mixed || (cv.dataset.at ? JSON.parse(cv.dataset.at) : cutPlaces(cutLayout(p, n), +cv.dataset.n || 0)),
     held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [];
   // what is reserved: greyed out and hatched, with a dashed edge, as it is only an example of where
-  for (const [x, y, l, b] of held) {
+  if (big) cv.areas = [];
+  for (const [x, y, l, b, , key] of held) {
     const top = [at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)];
     for (const q of [top, ...(y === 0 ? [side(x, 0, x + l, 0)] : []), ...(x === 0 ? [side(0, y + b, 0, y)] : [])]) {
       if (!seen(q)) continue;
@@ -385,6 +386,7 @@ function paintBox(cv) {
       g.fillStyle = 'rgba(66,62,62,.66)';
       g.fill();
     }
+    if (big) cv.areas.unshift({ q: top, key });
     g.save();
     path(top);
     g.clip();
@@ -540,22 +542,18 @@ function paintBox(cv) {
     g.fillStyle = look.getPropertyValue('--on-accent');
     g.fillText(more, x + 10, my + 1);
   }
-  // for whom, where there is room to read it
-  for (const [x, y, l, b, name] of held) {
-    g.font = font(100, 650);
-    const high = Math.min((big ? 22 : 18) / k, (Math.max(l, b) * 0.84) / (g.measureText(name).width / 100), Math.min(l, b) * 0.5); // prettier-ignore
-    if (high * k >= 10 && l * b < L * W && !P.some((c) => overlap(c, [x, y, l, b])))
-      writeOnTop(name, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], high, '#fff', 60 / (high * k));
-  }
   // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
   // where it would be too small to read, none: then the card says it next to the count.
   let sizeAt;
   if (mixed)
-    for (const [x, y, l, b] of P) {
+    for (const [x, y, l, b, label] of P) {
       const s = `${Math.max(l, b)} × ${Math.min(l, b)}`;
       g.font = font(100, 650);
       const high = Math.min(21 / k, (Math.max(l, b) * 0.84) / (g.measureText(s).width / 100), Math.min(l, b) * 0.62);
-      if (high * k >= 11) writeOnTop(s, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], high, red, 240 / (high * k));
+      // with a label above it, or only the label where both don't fit: the list below has the size too
+      if (high * k < 11 || (label && Math.min(l, b) * k < 58)) continue;
+      const down = label ? 13 / k : 0;
+      writeOnTop(s, l >= b ? [x + l / 2, y + b / 2 + down] : [x + l / 2 - down, y + b / 2], l >= b ? [1, 0] : [0, 1], high, red, 240 / (high * k)); // prettier-ignore
     }
   else if (P[0]) {
     const s = `${n[0]} × ${n[1]}`,
@@ -597,6 +595,52 @@ function paintBox(cv) {
       });
     if (high * k >= 10 && !crossed)
       writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], high, penFor(p));
+  }
+  // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
+  const tags = [];
+  for (const [x, y, l, b, label] of held)
+    if (label && !P.some((c) => overlap(c, [x, y, l, b]))) tag(label, [x, y, l, b], 0, '#fff', '#2a0606');
+  if (mixed)
+    for (const [x, y, l, b, label] of P)
+      if (label) tag(label, [x, y, l, b], Math.min(l, b) * k < 58 ? 0 : -15 / k, red, '#fff');
+  function tag(label, [x, y, l, b], up, colour, on) {
+    const mid = l >= b ? [x + l / 2, y + b / 2 + up] : [x + l / 2 - up, y + b / 2],
+      [mx, my] = at(mid[0], T, mid[1]),
+      far = (u, v) => {
+        const [c, d] = at(u, T, v);
+        return Math.hypot(c - mx, d - my) * 2;
+      },
+      long = Math.max(far(x, mid[1]), far(mid[0], y)),
+      thin = Math.min(far(x, mid[1]), far(mid[0], y));
+    if (thin < 9) return;
+    // where the cuts are narrow, the tags get smaller, step aside along the cut, and at last show only the number: a tap says it all
+    for (const [text, size, any] of [
+      [label, big ? 16 : 14],
+      [label, 12],
+      [label, 10],
+      [label.replace(/\D/g, '') || label, 11],
+      [label.replace(/\D/g, '') || label, 9, 1],
+    ]) {
+      g.font = font(size, 700);
+      const wide = g.measureText(text).width + size * 0.8,
+        high = size * 1.4;
+      if (!any && (wide > long * 1.3 || high > thin * 1.5)) continue;
+      for (const aside of any ? [0] : [0, 0.26, -0.26]) {
+        const [cx, cy] = l >= b ? at(mid[0] + aside * l, T, mid[1]) : at(mid[0], T, mid[1] + aside * b);
+        if (!any && tags.some(([a, c, w, h]) => Math.abs(a - cx) < (w + wide) / 2 && Math.abs(c - cy) < (h + high) / 2)) continue; // prettier-ignore
+        tags.push([cx, cy, wide, high]);
+        g.fillStyle = colour;
+        g.beginPath();
+        g.roundRect(cx - wide / 2, cy - high / 2, wide, high, high / 2);
+        g.fill();
+        g.fillStyle = on;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(text, cx, cy + size * 0.05);
+        g.textAlign = 'left';
+        return;
+      }
+    }
   }
   // cut sizes are red like the cuts, with a thin white outline as on a map, so they read on any wood
   function writeOnTop(s, [mx, my], [rx, ry], high, colour, outline) {
@@ -716,7 +760,12 @@ const drawnAreas = (p, n, count) => {
     all = place ? [] : sheetsOf(p),
     sheet = place?.sheet || all.find((k) => k.on.length && !isWhole(k)) || (all.every(isWhole) && all[0]) || { on: [] },
     whole = sheet.on.find((o) => o.s.whole),
-    held = [...(whole ? [[0, 0, longSide(p), shortSide(p), whole.pr.name]] : []), ...takenOn(sheet)];
+    held = [
+      ...(whole
+        ? [[0, 0, longSide(p), shortSide(p), whole.pr.let || '', `${whole.pr.id}-w${whole.pr.plan.indexOf(whole.s)}`]]
+        : []),
+      ...takenOn(sheet),
+    ];
   if (whole) held.whole = 1; // nothing to explain
   return { held, at: held.length && place ? place.cuts : null, tight: place?.tight };
 };

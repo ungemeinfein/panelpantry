@@ -74,15 +74,9 @@ const screens = {
       c = state.cut,
       free = freeCount(p);
     return {
-      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${reclaimedHtml(p)}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>${
-        plannedFor(p.id).length
-          ? `<div class="links">${plannedFor(p.id)
-              .map(({ pr }) => actionButton('releasefrom', pr.id, `Release from ${esc(pr.name)}`, 'link'))
-              .join('')}</div>`
-          : ''
-      }
+      h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${reclaimedHtml(p)}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>
 ${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}
-${noteField('piece.note', p.note, 'Note')}${sinceHtml(p)}
+${linesHtml(p)}${noteField('piece.note', p.note, 'Note')}${sinceHtml(p)}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}`,
       b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 || (c && n[1] && !sheetsOf(p).every(isWhole)) ? `${workProject() ? actionButton('reserve', 'ask', 'Change project', 'link') : ''}<button id="reserve" data-a="reserve"><span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
     };
@@ -116,7 +110,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
     const p = state.used,
       k = (p.kept || []).map(([id, q]) => ({ ...pieceById(id), q })).filter((x) => x.l);
     return {
-      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}${(p.waiting || []).map((x) => `<p style="margin-top:8px">Still reserved: ${escNoBreak(waitingText(x))}</p>`).join('')}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
+      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}${(p.waiting || []).map((x) => `<p style="margin-top:8px">Still reserved: ${escNoBreak(waitingText(x))}</p>`).join('')}</div><div class="big">${(p.rest || []).map(([l, w], i) => (k.some((x) => x.l === l && x.w === w) ? '' : actionButton('suggested', i, `<span>Keep ${l} × ${w} mm<small>Calculated</small></span>`))).join('')}${actionButton('left', '', (p.rest || []).length && !k.length ? 'Another size' : k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
       nobar: 1,
     };
   },
@@ -248,7 +242,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       size = minSizeText(f.l, f.w),
       any = f.m.length || f.t.length || size || f.free;
     return {
-      h: `<h1 class="vh">My stock</h1><div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${held || f.free ? actionButton('sfree', '', 'Hide reserved', f.free ? 'on' : '') : ''}</div></div></div>
+      h: `<h1 class="vh">My stock</h1>${stockViews()}<div class="field"><div class="filters">${icon('filter')}<div role="group" aria-label="Filter">${actionButton('spick', 'm', f.m.length > 1 ? f.m.length + ' materials' : f.m.length ? escNoBreak(f.m[0]) : 'Material', f.m.length ? 'on' : '')}${actionButton('spick', 't', f.t.length > 4 ? f.t.length + ' picked' : f.t.length ? sortedUnique(f.t).join(', ') + ' mm' : 'Thickness', f.t.length ? 'on' : '')}${actionButton('ssize', '', size || 'Size', size ? 'on' : '')}${held || f.free ? actionButton('sfree', '', 'Hide reserved', f.free ? 'on' : '') : ''}</div></div></div>
 <div class="links sort">${state.stock.length ? `<p id="count">${any ? `${f.free ? sum(all, freeCount) : countPieces(all)} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock))}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${state.stock.length > 1 ? sortButtons(any) : ''}</div>
 ${
   flat && all.length
@@ -427,7 +421,10 @@ function headerHtml(stay) {
         ? 'Edit part'
         : 'Add parts'
       : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies' && !(state.v === 'shop' && !state.shop)) ||
-          (state.flow === 'projects' && ['piece', 'used', 'howmany', 'whichproject'].includes(state.v))
+          (state.flow === 'projects' &&
+            ['piece', 'used', 'howmany', 'whichproject', 'whatused', 'recut', 'reserved', 'rests', 'marks'].includes(
+              state.v,
+            ))
         ? 'My projects'
         : state.flow === 'supplies' && state.v === 'supplies'
           ? state.tab === 'paint'
@@ -463,12 +460,16 @@ function headerHtml(stay) {
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' ? addButton + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of 5</small>` : ''}</div>${stay || !out ? (state.v === 'stock' || (state.v === 'reserved' && !state.only) ? addButton + menuButton() : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (state.v === 'piece' && !pieceById(state.id)) ||
-  (['howmany', 'whichproject'].includes(state.v) && !(state.take && pieceById(state.id))) ||
+  (['howmany', 'whichproject', 'whatused'].includes(state.v) && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
+  (state.v === 'rests' && !state.rests) ||
+  (state.v === 'marks' && !state.marks?.list.every(([id]) => pieceById(id))) ||
+  (state.v === 'recut' && !linesOf([state.recut?.key]).length) ||
+  (state.v === 'reserved' && state.only && !projectById(state.only)) ||
   (state.v === 'label' && !pieceById(state.label?.id)) ||
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'a_twin' && !screens.a_twin().h) ||

@@ -79,12 +79,15 @@ Object.assign(actions, {
     $('n-np.name').focus();
   },
   editproject() {
-    const { id, name, client, date, due, pic } = currentProject();
-    state.np = { id, name, client, date, due, pic };
+    const { id, name, client, date, due, pic, let: letters } = currentProject();
+    state.np = { id, name, client, date, due, pic, let: letters || '' };
     go('p_name');
   },
   nextdetail() {
     $('n-np.client').focus();
+  },
+  nextletters() {
+    $('n-np.let').focus();
   },
   nopicture() {
     state.np.pic = '';
@@ -94,10 +97,16 @@ Object.assign(actions, {
     const np = state.np,
       details = { name: np.name.trim(), client: np.client.trim(), due: isDay(np.due) ? np.due : '', pic: np.pic };
     if (!details.name) return $('n-np.name').focus();
+    const letters = readLetters(np.let),
+      other = letters && state.projects.find((pr) => pr.id !== np.id && !pr.done && pr.let === letters);
+    if (other) return showError(`${other.name} already has the letters ${letters}.`);
+    if (sheetPair(letters)) return showError(`${letters} stands for pieces in stock. Take other letters.`);
     if (isDay(np.date)) details.date = np.date; // an emptied field keeps the date there was
     dropUndo();
     if (np.id) {
-      Object.assign(projectById(np.id), details);
+      const pr = projectById(np.id);
+      Object.assign(pr, details);
+      setLetters(pr, letters); // emptied: they come from the name again
       return openProject(np.id);
     }
     const pr = { ...blankProject(), ...details },
@@ -240,25 +249,22 @@ Object.assign(actions, {
         .filter(Boolean)
         .join(' '),
     );
-    pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: s.cuts, ...(s.whole && { whole: 1 }) })).concat(kept); // prettier-ignore
+    // a part that was planned before keeps its label
+    let old = pr.plan.flatMap((s) => s.cuts);
+    const labelled = (cuts) => {
+      const out = keepLabels(cuts, old);
+      old = old.filter((o) => !out.some((c) => c[4] === o[4] && c[5] === o[5]));
+      return out;
+    };
+    pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: labelled(s.cuts), ...(s.whole && { whole: 1 }) })).concat(kept); // prettier-ignore
     for (const x of pr.parts) x.buy = missing[x.id] || 0;
     openProject(pr.id);
   },
   // a planned sheet is cut: its parts are done, the piece leaves the stock, and offcuts are asked for as after "I used it"
   sawn(d) {
     const pr = currentProject(),
-      s = pr.plan[+d.v],
-      p = pieceById(s.p),
-      sheet = sheetsOf(p).find((k) => k.on.some((o) => o.s === s));
-    state.used = state.form = null;
-    rememberUndo(`Cut: ${partsText(s.cuts.length)} from ${pieceName(p)}, ${sizeText(p)}.`);
-    const { waiting } = useSheets(p, [sheet], pr);
-    state.used = { ...p, n: 1, pr: pr.id, waiting, log: logUse(p, 1, pr) };
-    state.job = 0;
-    if (p.q > 1) p.q--;
-    else state.stock.splice(state.stock.indexOf(p), 1);
-    state.hist = [];
-    go('used', 1);
+      s = pr.plan[+d.v];
+    useLines(reservedLines((x) => x.s === s).map((x) => x.key));
   },
   // a search that starts on a project's page is for that project, and Back leads there again
   findfor() {
@@ -299,6 +305,7 @@ Object.assign(actions, {
   // the project was picked, 0 = none
   forproject(d) {
     const { q, then, cuts, pr: given, top } = state.take;
+    if (then === 'move') return actions.moveto2(projectById(+d.v));
     if (then !== 'reserve') return actions.take(q, projectById(+d.v));
     const pr = projectById(+d.v),
       p = pieceById(state.id),

@@ -57,8 +57,14 @@ const partsHtml = (pr) =>
 const sheetCard = (pr, s, links) => {
   const p = typeof s.p === 'object' ? s.p : pieceById(s.p),
     parts = unique(s.cuts.map((c) => c[4])).map((id) => pr.parts.find((x) => x.id === id)),
-    count = (x) => s.cuts.filter((c) => c[4] === x.id).length;
-  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(p, s.cuts, s.taken)}${s.tight ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li><b>${count(x)}×</b> ${escNoBreak(sizeText(x))}${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
+    count = (x) => s.cuts.filter((c) => c[4] === x.id).length,
+    label = (c) => (c[5] && s.times < 2 ? cutLabel(pr, c) : ''), // of several alike each has labels of its own
+    marks = (x) => s.cuts.filter((c) => c[4] === x.id).map(label).filter(Boolean).map(markHtml).join(''); // prettier-ignore
+  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(
+    p,
+    s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
+    s.taken,
+  )}${s.tight ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
@@ -85,12 +91,12 @@ const dueText = (pr) => (pr.due ? `Delivery ${dayText(pr.due)}` : '');
 const reservedText = (pr) => (pr.plan.length ? `${piecesText(pr.plan.length)} reserved` : '');
 // Every project to pick from: first = those that come before the others. The last few that are done are there too, further down, or
 // someone who has only those would think they are gone. Unless a used piece is just added to its record, picking one opens it again.
-const projectChoice = (action, first = []) => {
+const projectChoice = (action, first = [], except) => {
   const button = (small) => (pr) =>
       actionButton(action, pr.id, `<span>${esc(pr.name)}${small ? `<small>${small}</small>` : ''}</span>`, !record && pr.id === state.work ? 'on' : ''), // prettier-ignore
-    done = archivedProjects().slice(0, 5),
-    record = action === 'forproject' && state.take.then !== 'reserve';
-  return `<div class="col1">${unique([...first, ...activeProjects()].filter(Boolean))
+    done = archivedProjects().filter((pr) => pr !== except).slice(0, 5), // prettier-ignore
+    record = action === 'forproject' && state.take.then === 'use';
+  return `<div class="col1">${unique([...first, ...activeProjects()].filter((pr) => pr && pr !== except))
     .map(button())
     .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>${
     done.length
@@ -167,7 +173,7 @@ Object.assign(screens, {
     const np = state.np,
       pic = state.pics[np.pic];
     return {
-      h: `<h1>${np.id ? 'Edit project' : 'New project'}</h1><div class="partin details">${projectField('name', 'Project title', np.name, 'nextdetail')}${projectField('client', 'Client (optional)', np.client, 'saveproject')}</div>
+      h: `<h1>${np.id ? 'Edit project' : 'New project'}</h1><div class="partin details">${projectField('name', 'Project title', np.name, 'nextdetail')}${projectField('client', 'Client (optional)', np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', `Letters on its cuts, as in ${esc(np.let) || 'AB'}1`, np.let, 'saveproject') : ''}</div>
 <label class="lab">Date<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
 <label class="lab">Delivery date (optional)<input type="date" id="n-np.due" data-in="np.due" value="${esc(np.due)}"></label>
 ${
@@ -207,11 +213,11 @@ ${
           '',
         )}</div>${pic ? `<button class="projectpic" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
-          ? `<section class="field"><h2>Cut from stock</h2><ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : 'I cut this', 'quiet') + release(x))).join('')}</ul></section>`
+          ? `<section class="field"><h2>Reserved cuts</h2>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>Mark several as cut</span>`, 'withicon entry') : ''}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : x.cuts.length > 1 ? `I cut these ${x.cuts.length}` : 'I cut this', 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, 'Only some of them', 'link') : '') + release(x))).join('')}</ul></section>`
           : ''
       }${
         held.length
-          ? `<section class="field"><h2>Reserved</h2><ul class="list">${held.map((x) => sheetCard(pr, x, actionButton('useheld', x.at, x.times > 1 ? 'I used one of these' : 'I used it', 'quiet') + release(x))).join('')}</ul></section>`
+          ? `<section class="field"><h2>${plan.length ? 'Reserved whole' : 'Reserved'}</h2><ul class="list">${held.map((x) => sheetCard(pr, x, actionButton('useheld', x.at, x.times > 1 ? 'I used one of these' : 'I used it', 'main') + release(x))).join('')}</ul></section>`
           : ''
       }${partsHtml(pr)}${
         pr.used.length
@@ -258,8 +264,8 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       { q, then } = state.take,
       mine = plannedFor(p.id).map((x) => x.pr);
     return {
-      h: `${answerPills(pieceName(p), sizeText(p), ...(q > 1 ? [piecesText(q)] : []))}<h1>${then === 'reserve' ? 'Reserve for which project?' : 'Used for which project?'}</h1>${projectChoice('forproject', [...(then === 'reserve' ? [] : mine), workProject()])}`,
-      b: then === 'reserve' ? '' : '<button class="main" id="next" data-a="forproject" data-v="0">No project</button>',
+      h: `${answerPills(pieceName(p), sizeText(p), ...(q > 1 ? [piecesText(q)] : []))}<h1>${then === 'reserve' ? 'Reserve for which project?' : then === 'move' ? 'Move to which project?' : 'Used for which project?'}</h1>${projectChoice('forproject', [...(then === 'use' ? mine : []), ...(then === 'move' ? [] : [workProject()])], then === 'move' ? linesOf([state.take.key])[0]?.pr : null)}`,
+      b: then !== 'use' ? '' : '<button class="main" id="next" data-a="forproject" data-v="0">No project</button>',
     };
   },
   p_mat() {

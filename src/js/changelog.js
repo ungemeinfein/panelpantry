@@ -5,6 +5,21 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.32',
+    '30 Dec 2026, 11:01',
+    [
+      'Every reserved cut has a label: the letters of its project and a number, for example MB1 and MB2 for “Murphy bed”. It stands on the grey area in the drawing and in every list. Labels and piece numbers are never given twice.',
+      'A project’s letters come from its name. “Edit details” on its page changes them.',
+      'A tap on a grey area in the drawing says its size and project, also full screen, with “I cut this”, “Change size”, “Move to another project” and “Remove reservation”.',
+      'The page of a piece lists what is reserved on it, with the same options.',
+      '“Remove reservation” frees the area for other projects and takes the part off its project’s list, so it won’t end up on the shopping list. Undo brings it back.',
+      '“I used it” on a piece with reserved cuts asks which ones you cut. The whole piece is still possible.',
+      'My stock has a second view, “Reserved”: everything that is reserved, by project. Tick several and mark them as cut in one go. A project’s page leads there too.',
+      'After cutting, the size of the offcut is suggested. After several sheets at once, one screen asks for all of them.',
+      'Cuts that are still reserved move to the offcut together, so fewer reservations get lost.',
+    ],
+  ],
+  [
     '0.31',
     '30 Dec 2026, 10:29',
     [

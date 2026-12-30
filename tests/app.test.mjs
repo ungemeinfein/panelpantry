@@ -1051,7 +1051,8 @@ test('reserving a cut from Find: greyed out for others, and it moves to the offc
     await page.tap('#undoit');
     // cut for one project, and the other one's part waits for an offcut
     await page.tap('#use');
-    await page.tap('#b-forproject-2');
+    await page.locator('.pick', { hasText: 'Desk' }).tap();
+    await page.tap('#next');
     assert.match(await page.locator('#view').innerText(), /Still reserved: 800 × 300 mm for Bed/);
     await page.tap('#b-left-');
     await answer(page, ['1000', '900']);
@@ -1061,9 +1062,11 @@ test('reserving a cut from Find: greyed out for others, and it moves to the offc
     assert.deepEqual([s.stock.length, s.projects[0].plan[0].p, s.projects[1].parts[0].cut], [1, s.stock[0].id, 1]);
     // nothing left of the next one
     await page.tap('#b-finish-');
+    await page.tap('#home');
     await page.tap('#b-start-stock');
     await page.locator('[data-a=open]').first().tap();
     await page.tap('#use');
+    await page.tap('#b-useother-');
     await page.tap('#next');
     await page.tap('#b-finish-');
     assert.match(await page.locator('#undo').innerText(), /No longer reserved: 800 × 300 mm for Bed/);
@@ -1869,6 +1872,134 @@ test('a project that is done can still be picked, and is in progress again', () 
     const [pr] = (await stored(page)).projects;
     assert.deepEqual([pr.done, pr.on, pr.plan.length], [0, 1, 1]);
     assert.match(await page.locator('#undo').innerText(), /in progress again/);
+  }));
+
+test('reserved cuts: labelled, marked as cut, changed, moved and released one by one or several at once', () =>
+  phone(async (page) => {
+    await openFiles(page);
+    await give(
+      page,
+      backup({
+        mats: [{ n: 'MDF', t: [19], full: [] }],
+        stock: [
+          { m: 'MDF', t: 19, l: 2000, w: 1000, q: 1, loc: 'Workshop', photos: [] },
+          { m: 'MDF', t: 19, l: 1500, w: 600, q: 1, loc: 'Workshop', photos: [] },
+        ],
+      }),
+    );
+    await page.tap('#b-doload-');
+    await page.waitForSelector('#b-start-stock');
+    await newProject(page, 'Bar', []);
+    await page.tap('#back');
+    await page.tap('#back');
+    await newProject(page, 'Murphy bed', [['600', '400', '3'], ['1400', '500', '1'], ['1900', '300', '1']]); // prettier-ignore
+    await page.tap('#next');
+    await page.tap('#next');
+    const view = () => page.locator('#view').innerText(),
+      cuts = async () => (await stored(page)).projects.map((pr) => pr.plan.flatMap((s) => s.cuts.map((c) => pr.let + c[5])).sort().join(' ')); // prettier-ignore
+    assert.deepEqual(await cuts(), ['', 'MB1 MB2 MB3 MB4 MB5']);
+    await page.tap('#back');
+    await page.tap('#back');
+    // the page of the piece lists them, and a tap on the grey area opens the same options
+    await page.tap('#b-start-stock');
+    await page.tap('#view-reserved');
+    assert.equal(await page.locator('.pick').count(), 5);
+    await page.tap('#view-stock');
+    const { stock } = await stored(page),
+      big = stock.find((p) => p.l === 2000);
+    await page.locator(`#p-${big.id}`).tap();
+    await page.waitForTimeout(1700);
+    const onBig = await page.locator('.line').count();
+    assert.ok(onBig >= 2);
+    const box = await page.locator('#view canvas[data-big]').boundingBox();
+    let hit = 0;
+    for (let i = 3; i < 8 && !hit; i++) {
+      await page.touchscreen.tap(box.x + (box.width * i) / 10, box.y + box.height / 2);
+      hit = await page.locator('#x-dropline').count();
+      if (!hit && (await page.locator('#full[open]').count())) await page.tap('#shut');
+    }
+    assert.ok(hit, 'a grey area was hit');
+    assert.match(await page.locator('#sheet').innerText(), /MB\d[\s\S]+For Murphy bed/);
+    const before = await stored(page);
+    await page.tap('#x-dropline');
+    assert.match(await page.locator('#undo').innerText(), /Reservation MB\d removed/);
+    let s = await stored(page);
+    assert.equal(
+      s.projects[1].parts.reduce((n, x) => n + x.q, 0),
+      4,
+      'nobody asks for that part again',
+    );
+    assert.equal((await cuts())[1].split(' ').length, 4);
+    await page.tap('#undoit');
+    assert.deepEqual((await stored(page)).projects, before.projects);
+    // for another project, and another size
+    await page.locator('.line').first().tap();
+    await page.tap('#x-moveline');
+    assert.equal(await page.locator('#b-forproject-2').count(), 0);
+    await page.tap('#b-forproject-1');
+    assert.equal((await cuts())[0], 'BA1');
+    await page.locator('.line', { hasText: 'Bar' }).tap();
+    await page.tap('#x-recut');
+    await page.fill('[id="n-recut.l"]', '3000');
+    await page.tap('#next');
+    assert.match(await page.locator('.err').innerText(), /only 2000/);
+    await page.fill('[id="n-recut.l"]', '350');
+    await page.fill('[id="n-recut.w"]', '200');
+    await page.tap('#next');
+    s = await stored(page);
+    assert.deepEqual(s.projects[0].parts.map((x) => [x.l, x.w, x.q]), [[350, 200, 1]]); // prettier-ignore
+    // "I used it" asks which, and the offcut is calculated
+    await page.tap('#use');
+    assert.match(await title(page), /Which did you cut/);
+    assert.equal(await page.locator('#next').isDisabled(), true);
+    await page.locator('.pick', { hasText: 'Bar' }).tap();
+    await page.tap('#next');
+    await page.tap('#b-suggested-0');
+    await page.tap('#next');
+    await page.tap('#next');
+    assert.doesNotMatch(await view(), /Still reserved/);
+    await page.tap('#b-finish-');
+    s = await stored(page);
+    assert.deepEqual([s.projects[0].parts[0].cut, s.projects[0].plan], [1, []]);
+    assert.equal((await cuts())[1].split(' ').length, 4);
+    // all the others at once
+    await page.tap('#view-reserved');
+    const start = await stored(page);
+    await page.locator('[data-a=pickall]').tap();
+    await page.tap('#next');
+    assert.match(await title(page), /What is left/);
+    await page.tap('#undoit');
+    assert.deepEqual((await stored(page)).projects, start.projects);
+    await page.locator('[data-a=pickall]').tap();
+    await page.tap('#next');
+    const kept = await page.locator('.pick').count();
+    await page.locator('.pick').first().tap();
+    await page.tap('#next');
+    if (kept > 1) {
+      assert.match(await title(page), /Write these/);
+      await page.tap('#next');
+    }
+    s = await stored(page);
+    assert.equal(s.stock.length, kept - 1);
+    assert.equal(
+      s.projects[1].parts.reduce((n, x) => n + x.cut, 0),
+      4,
+    );
+    assert.equal(await page.locator('#view-reserved').count(), 0, 'nothing is reserved any more');
+    // the letters
+    await page.tap('#back');
+    await openProjects(page);
+    await page.tap('#project-2');
+    await page.tap('#b-editproject-');
+    const letters = page.locator('[id="n-np.let"]');
+    for (const x of ['ba', 'm']) {
+      await letters.fill(x);
+      await page.tap('#next');
+      assert.equal(await page.locator('.err').count(), 1);
+    }
+    await letters.fill('bed');
+    await page.tap('#next');
+    assert.equal((await stored(page)).projects[1].let, 'BE');
   }));
 
 test('My stock marks what is reserved, and can hide it', () =>
