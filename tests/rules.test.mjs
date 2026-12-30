@@ -27,7 +27,7 @@ const files = [
   'barcode',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -594,14 +594,22 @@ test('the rough price: per m² where cut to size has a price, otherwise whole sh
     };
   assert.equal(cost({}), undefined);
   const both = { cut: 2, buy: { '19|2800x2070': { m2: 10 }, '19|cut': { m2: 15 } } };
-  assert.deepEqual(cost(both), { sum: 2 * 15 + 6 * 2, sheets: 0, metres: 6 });
+  assert.deepEqual(cost(both), { sum: 2 * 15 + 6 * 2, m2: 2, sheets: 0, metres: 6, sawing: 12 });
   assert.equal(cost(both, true).sum, 57.96);
   const sheet = cost({ buy: { '19|2800x2070': { m2: 10 } } });
   assert.deepEqual([sheet.sum, sheet.sheets, sheet.metres], [57.96 + 6, 1, 6]);
   assert.equal(cost({ buy: { '19|2800x2070': { m2: 10 }, '19|cut': { m2: 40 } } }).cheaper, 57.96);
   const { sum, unpriced } = app.estimateAll([group, { ...group, t: 12 }]);
   assert.deepEqual([sum, unpriced], [86, 4]);
-  assert.deepEqual([41, 45, 100, 101].map(app.aboutPrice), ['about €45', 'about €45', 'about €100', 'about €110']);
+  assert.deepEqual([41, 41.2, 999, 1250, 1234567].map(app.aboutPrice), [
+    'about €41',
+    'about €42',
+    'about €999',
+    'about €1.250',
+    'about €1.234.567',
+  ]);
+  assert.deepEqual([4.5, 1234.5, 100].map(app.priceText), ['4,50', '1.234,50', '100,00']);
+  assert.equal(app.readPrice(app.priceText(1234.5)), 1234.5);
   assert.deepEqual(app.readBuying({ buy: { '19|cut': { m2: 15, no: '7' } } }).buy, { '19|cut': { m2: 15, no: '7' } });
 });
 

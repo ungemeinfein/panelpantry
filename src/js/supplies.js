@@ -10,7 +10,7 @@
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
 //   state.sid       the one whose page is open
 //   state.sup       the one being added or edited; amt and unit = its bucket size as typed, len and d as typed too
-//                   at, n = when it was ticked off on the shopping list and how many were bought, see extras.js
+//                   at, n = when it was marked as bought and how many of them were added to the stock, see extras.js
 //                   want = how many to buy, from "Buy more", see buy-more.js; counts only while low is set
 //   state.bought    while the shopping list asks how many were bought: id, q
 //
@@ -67,8 +67,8 @@ const amountText = (s) => {
 };
 const lowSupplies = () => state.supplies.filter((s) => s.low).sort(bySupplyName);
 const bySupplyName = (a, b) => a.name.localeCompare(b.name) || a.ml - b.ml || a.len - b.len || a.d - b.d || a.id - b.id;
-// so many are to be bought, 0 = nobody said how many. The number stays while it is ticked off, in case the tick is taken back
-const wanted = (s) => (s.low && s.want) || 0;
+// so many are to be bought. The number stays while it is ticked off, in case the tick is taken back
+const wanted = (s) => (s.low && (s.want || 1)) || 0;
 // None left does not mean that he wants more of it: the job may be done. So nothing goes on the shopping list by itself
 const supplyChanged = (s, before) => {
   s.ed = Date.now();
@@ -170,7 +170,7 @@ function readSupplies(list, photos, locs) {
 function paintBought() {
   const { id, q } = state.bought,
     focused = sheet.contains(document.activeElement) && document.activeElement.id;
-  sheet.innerHTML = `<div><h2>How many did you buy?</h2><p>${nameHtml(supplyById(id))}</p><div class="howmany spread"><button id="asklessq" data-a="boughtq" data-v="-1" aria-label="One fewer"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="boughtq" data-v="1" aria-label="One more"${q >= mostOf('bought.q') ? ' disabled' : ''}>+</button></div><button class="main" id="askgo" data-a="addbought">Tick off</button><button class="vh" data-a="shutsheet">Close</button></div>`;
+  sheet.innerHTML = `<div><h2>How many did you buy?</h2><p>${nameHtml(supplyById(id))}</p><div class="howmany spread"><button id="asklessq" data-a="boughtq" data-v="-1" aria-label="One fewer"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="boughtq" data-v="1" aria-label="One more"${q >= mostOf('bought.q') ? ' disabled' : ''}>+</button></div><button class="main" id="askgo" data-a="addbought" data-v="1">Bought, add ${q} to my stock</button><button id="asknostock" data-a="addbought">Bought, don’t add to stock</button><button class="vh" data-a="shutsheet">Close</button></div>`;
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
 
@@ -313,7 +313,7 @@ Object.assign(actions, {
     render();
     if (before === 1) openRanOut(s, state.undo.data);
   },
-  // ticked off on the shopping list: how many there are now is worth a question, as the stock goes by it
+  // marked as bought on the shopping list. The stock has to be right, so nothing is added to it without being asked
   gotsupply(d) {
     state.bought = { id: +d.v, q: Math.min(wanted(supplyById(+d.v)) || 1, MOST_SUPPLY - supplyById(+d.v).q || 1) };
     openSheet('How many did you buy?', '', 'low');
@@ -323,15 +323,15 @@ Object.assign(actions, {
     state.bought.q = Math.max(1, Math.min(mostOf('bought.q'), state.bought.q + +d.v));
     paintBought();
   },
-  addbought() {
+  addbought(d) {
     const { id, q } = state.bought,
       s = supplyById(id);
     leaveOverlays();
-    dropUndo();
-    s.q += q;
+    rememberUndo(`Bought: ${q}× ${supplyName(s)}${d.v ? ', added to your stock' : ''}.`);
+    if (d.v) s.q += q;
     s.low = 0;
     s.ed = s.at = Date.now();
-    s.n = q;
+    s.n = d.v ? q : 0; // what goes out of the stock again if it was a mistake
     render();
   },
   ungotsupply(d) {

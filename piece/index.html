@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F49J8sOFidrCorEGI/xlngWvggKh8bcnqvrEbWXvlcY='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/4juwffbNR9YBNPq12tkt4Hrjz7LKSRiR+oqLO/ZKZ0='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -187,7 +187,15 @@ const readPrice = (x) => {
       t = t.slice(0, -3).replace(/[.,]/g, '') + t.slice(-3);
     return /^\d{1,6}([.,]\d{1,2})?$/.test(t) ? parseFloat(t.replace(',', '.')) : NaN;
   },
-  priceText = (n) => (n === undefined ? '' : n.toFixed(2));
+  // written the way his supplier does: 1.234,50
+  thousands = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.'),
+  priceText = (n) =>
+    n === undefined
+      ? ''
+      : n
+          .toFixed(2)
+          .replace(/^\d+/, thousands)
+          .replace(/\.(\d\d)$/, ',$1');
 // For everything that gets an id: no two alike, also not on two devices that are both offline, and later ones are higher. Never use
 // "the highest one + 1". Data from before 0.36 still has ids like 1, 2, 3; joining a shared list gives them new ones, see sync.js.
 let lastId = 0;

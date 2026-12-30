@@ -476,6 +476,7 @@ const SECTIONS = {
   reserved: 'Reserved',
   shop: 'Shopping list',
   buysize: 'Buy more',
+  shopfilter: 'Shopping list',
   shopsize: 'Shopping list',
   shopitem: 'Shopping list',
 };
@@ -540,7 +541,6 @@ const screenIsStale = () =>
   (['p_mat', 'p_thick', 'p_part', 'p_pick', 'buysize', 'shopsize', 'shopitem'].includes(state.v) && !state.part) ||
   (state.v === 'p_name' && !state.np) ||
   (state.v === 'archive' && !archivedProjects().length) ||
-  (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
   (SUPPLY_STEPS.includes(state.v) && !state.sup) ||
   (['u_which', 'u_new', 'u_mine'].includes(state.v) && !state.scan) ||
   (['u_twin', 'u_more'].includes(state.v) && !supplyById(state.sup.pick)) ||

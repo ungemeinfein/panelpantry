@@ -1,22 +1,22 @@
-// Ticking off on the shopping list. What is ticked stays where it is, struck through, and is gone a day later; until then the box takes
-// the tick back. at = when it was ticked, on whatever it is: a part of a project, a supply or one of the other items.
+// Marked as bought on the shopping list, called ticked in here. It stays where it is, struck through, and is gone a day later; until
+// then its three dots put it back. at = when it was ticked, on whatever it is: a part of a project, a supply or one of the other items.
 const TICKED_FOR = 24 * 60 * 60 * 1000;
 const justTicked = (x) => !!x.at && Date.now() - x.at < TICKED_FOR;
-// how many of a part show as ticked. The list of one project shows all that was ever bought for it, tk = those of the last day
-const tickedCount = (x) => (state.shop ? x.got : justTicked(x) ? Math.min(x.tk || 0, x.got) : 0);
+// how many of a part show as ticked. Filtered by project, the list shows all that was ever bought for it, tk = those of the last day
+const tickedCount = (x) => (shopOf().some(Boolean) ? x.got : justTicked(x) ? Math.min(x.tk || 0, x.got) : 0);
 // nothing else keeps these once they are bought
 function forgetTicked() {
   state.extras = state.extras.filter((x) => !x.at || justTicked(x));
   for (const pr of state.projects) if (pr.loose) pr.parts = pr.parts.filter((x) => x.buy || justTicked(x));
 }
 
-// Anything else on the shopping list, just words: sandpaper, coffee. The app keeps no stock of it.
+// Anything else on the shopping list, just words: sandpaper, coffee, and how many (n, missing for one). The app keeps no stock of it.
 // It belongs to no project.
 const extrasToBuy = () =>
   state.extras
     .filter((x) => !x.at)
     .reverse()
-    .map((x) => x.text)
+    .map((x) => (x.n > 1 ? `${x.n}x  ` : '') + x.text)
     .join('\n');
 
 // A field for one short item after another, here and on the maintenance checklist: p is its path in state, add the action of its button
@@ -39,25 +39,22 @@ function addOneByOne(what, list, add) {
   render();
   if (typing) $(field).focus(); // the next one can follow right away
 }
-const extrasHtml = () =>
-  state.extras.some((x) => !x.at || justTicked(x))
-    ? `<section class="field others"><h2>Other items</h2>${listHtml(
-        state.extras
-          .filter((x) => !x.at || justTicked(x))
-          .reverse() // the newest on top, right under the field
-          .map((x) =>
-            listItem({
-              id: `extra-${x.id}`,
-              name: 1,
-              title: esc(x.text),
-              kind: x.at ? 'ticked' : '',
-              open: ['edititem', x.id],
-              apart: 0,
-              tick: { a: 'tickextra', v: x.id, on: x.at, id: `tickextra-${x.id}`, label: esc(x.text) },
-            }),
-          ),
-      )}</section>`
-    : '';
+const extraItems = () =>
+  state.extras
+    .filter((x) => !x.at || justTicked(x))
+    .reverse() // the newest on top, right under the field
+    .map((x) =>
+      listItem({
+        id: `extra-${x.id}`,
+        name: 1,
+        title: esc(x.text),
+        kind: x.at ? 'ticked' : '',
+        open: ['edititem', x.id],
+        apart: 0,
+        count: extraCount(x),
+        dots: lineDots('extra', x.id, esc(x.text), x.at ? 'got' : 'buy'),
+      }),
+    );
 // from a backup file
 const readExtras = (list) =>
   (Array.isArray(list) ? list : [])
@@ -66,6 +63,7 @@ const readExtras = (list) =>
       text: String(x?.text || '')
         .trim()
         .slice(0, 100),
+      ...(toNumber(x?.n) > 1 && { n: Math.min(MOST, Math.floor(toNumber(x.n))) }),
       ...(toNumber(x?.at) > 0 && { at: toNumber(x.at) }),
     }))
     .filter((x) => x.text);
@@ -73,12 +71,5 @@ const readExtras = (list) =>
 Object.assign(actions, {
   addextra() {
     addOneByOne('extra', state.extras, (text) => state.extras.push({ id: newId(), text }));
-  },
-  tickextra(d) {
-    const x = state.extras.find((x) => x.id === +d.v);
-    dropUndo();
-    if (x.at) delete x.at;
-    else x.at = Date.now();
-    render();
   },
 });

@@ -2925,7 +2925,7 @@ input[type='date'] {
   font-size: 22px;
   letter-spacing: -0.02em;
 }
-.total p,
+.total .small,
 .cost {
   color: var(--soft);
   font-size: 16px;
@@ -2952,12 +2952,63 @@ input[type='date'] {
   font-size: 18px;
   font-weight: 600;
 }
+/* how many to buy, in front of the line */
+.boxed > .count {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 62px;
+  transform: translateY(-50%);
+  text-align: center;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 600;
+}
+.linecounts {
+  display: grid;
+  gap: 14px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--rim);
+}
+/* no room for the name beside the buttons */
+@media (max-width: 350px) {
+  .linecounts .howmany {
+    flex-wrap: wrap;
+  }
+  .linecounts .howmany > span {
+    flex-basis: 100%;
+  }
+  .linecounts output {
+    flex: 1;
+  }
+}
+#listhead .link {
+  min-height: 0;
+  padding-block: 0;
+}
+#line-price {
+  display: block;
+}
 /* a line with nothing but a name needs no more room */
 .rows .piece.boxed {
   min-height: 62px;
 }
-.total p {
+.total .small {
   grid-column: 1 / -1;
+}
+.total h2,
+.total b {
+  margin-top: 6px;
+}
+.total span {
+  text-align: right;
+}
+.total > p:not(.small),
+.total span {
+  font-size: 17px;
+}
+.total span {
+  white-space: nowrap;
 }
 .cost {
   display: flex;

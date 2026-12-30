@@ -73,16 +73,22 @@ const sheetCard = (pr, s, links) => {
   )}${s.tight ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
-const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
+// The filter of the shopping list. What belongs to no project, 0, is also hardware and paint and what was typed in
+const shopOf = () => (state.shopOf || []).filter((id) => !id || projectById(id)),
+  withOthers = () => !shopOf().length || shopOf().includes(0),
+  shoppingScope = () =>
+    shopOf().length
+      ? [...shopOf().filter(Boolean).map(projectById), ...(withOthers() ? state.projects.filter((pr) => pr.loose) : [])]
+      : everyList();
+const othersToBuy = () => lowSupplies().length + state.extras.filter((x) => !x.at).length;
 // what is on the list of all projects: wood and supplies
-const toBuyCount = () =>
-  sum(everyList(), (pr) => projectStatus(pr).buy) + lowSupplies().length + state.extras.filter((x) => !x.at).length;
+const toBuyCount = () => sum(everyList(), (pr) => projectStatus(pr).buy) + othersToBuy();
 // the list as it is on show, to share. Supplies and other items belong to no project; those come last, so they are easy to take out
 // before it goes to the supplier
 const listText = () =>
   [
     shoppingText(shoppingList(shoppingScope()), asSheets),
-    ...(state.shop ? [] : [suppliesToBuy(lowSupplies()), extrasToBuy()]),
+    ...(withOthers() ? [suppliesToBuy(lowSupplies()), extrasToBuy()] : []),
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -375,19 +381,14 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
   // a plain list. What can be done with a line besides ticking it: shop.js
   shop() {
     const scope = shoppingScope(),
+      picked = shopOf(),
+      others = withOthers(),
       open = shoppingList(scope),
-      supplies = state.shop ? [] : state.supplies.filter((s) => s.low || justTicked(s)).sort(bySupplyName),
-      onShow = (projects) => shoppingList(projects, (x) => x.buy + tickedCount(x)),
-      several = !state.shop && scope.filter((pr) => onShow([pr]).length).length > 1,
-      byProject = several && !!state.shopBy,
-      // in one, or one after another for each project that has something on it. What is ticked stays in its place between the rest
-      lists = (byProject ? scope : [null])
-        .map((pr) => ({ pr, on: pr ? [pr] : scope }))
-        .map((x) => ({ ...x, groups: onShow(x.on), open: shoppingList(x.on), got: shoppingList(x.on, tickedCount) }))
-        .filter((x) => x.groups.length)
-        .map((x) => ({ ...x, costs: estimateAll(x.open, asSheets) })),
-      // the whole of it is bought in one go, so its price is the same either way
+      // what was bought a short while ago stays in its place between the rest
+      groups = shoppingList(scope, (x) => x.buy + tickedCount(x)),
+      got = shoppingList(scope, tickedCount),
       costs = estimateAll(open, asSheets),
+      supplies = others ? state.supplies.filter((s) => s.low || justTicked(s)).sort(bySupplyName) : [],
       price = (n) => capital(aboutPrice(n)),
       // above the lines of one material: its price, and what the supplier needs to know. g is missing once all of it is ticked
       groupHead = (kind, g, e) => {
@@ -399,17 +400,16 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                 !full && cutNumber(g) && `No. ${esc(cutNumber(g))}`,
               ].filter(Boolean)
             : [];
-        return `<div class="group"><div class="grouphead"><h2>${esc(pieceName(kind))}</h2>${e ? `<b>${price(e.sum)}</b>` : ''}</div>${more.length ? `<p class="cost">${more.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${g && materialByName(g.m) ? dotsButton('groupmenu', esc(groupKey(g)), esc(pieceName(g)), { id: `how-${esc(groupKey(g))}` }) : ''}</div>`;
+        return `<div class="group"><div class="grouphead"><h2>${esc(pieceName(kind))}</h2>${e ? `<b>${price(e.sum)}</b>` : ''}</div>${more.length ? `<p class="cost">${more.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${g ? dotsButton('groupmenu', esc(groupKey(g)), esc(pieceName(g)), { id: `how-${esc(groupKey(g))}` }) : ''}</div>`;
       },
-      leftOut = [costs.unpriced && `${partsText(costs.unpriced)} without a price`, 'delivery'].filter(Boolean),
-      count = state.shop ? projectStatus(scope[0]).buy : toBuyCount(),
+      count = sum(scope, (pr) => projectStatus(pr).buy) + (others ? othersToBuy() : 0),
       total =
         open.length && costs.sum !== undefined
-          ? `<div class="total"><h2>Total</h2><b>${price(costs.sum)}</b>${costs.metres ? `<p>With about ${Math.ceil(costs.metres)} m of saw cuts</p>` : ''}<p>Not included: ${leftOut.join(', ')}</p><p>Prices from ${PRICES_FROM}, unless you typed your own</p></div>`
+          ? `<div class="total"><p>Wood, ${oneDecimal(costs.m2)} m²</p><span>${euroText(euros(costs.sum) - euros(costs.sawing))}</span>${costs.sawing ? `<p>Saw cuts, about ${Math.ceil(costs.metres)} m</p><span>${euroText(euros(costs.sawing))}</span>` : ''}<h2>Total</h2><b>${price(costs.sum)}</b><p class="small">Including ${VAT * 100}% VAT, ${euroText(euros(costs.sum / (1 + VAT)))} without</p><p class="small">Not included: delivery</p><p class="small">Prices from ${PRICES_FROM}, unless you typed your own</p></div>`
           : '',
       // r = one size, f = the full sheets it takes, rows = the parts these are for
-      row = (g, { r, f, rows = [r], n, no }, on, pr) => {
-        const keys = esc(rows.map((x) => [g.m, g.t, x.l, x.w, pr?.id || ''].join('|')).join('\n')),
+      row = (g, { r, f, rows = [r], n, no }, on, e, other) => {
+        const keys = esc(rows.map((x) => [g.m, g.t, x.l, x.w].join('|')).join('\n')),
           from = rows.flatMap((x) => x.from),
           size = f ? { l: f[0], w: f[1] } : r,
           whole = isWholeSheet(g.m, size);
@@ -420,21 +420,22 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           apart: 0,
           title: bigSizeHtml(size),
           facts: [
+            other && esc(pieceName(g)),
+            e && price(e.sum),
             esc(unique(from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
             whole && 'Full sheet',
             whole && (no || sheetNumber(g.m, g.t, size)) && `No. ${esc(no || sheetNumber(g.m, g.t, size))}`,
-            ...(state.shop || pr ? [] : unique(from.map(([y]) => y)).filter((y) => !y.loose).map((y) => projectHtml(y))), // prettier-ignore
+            ...(picked.length === 1 ? [] : unique(from.map(([y]) => y)).filter((y) => !y.loose).map((y) => projectHtml(y))), // prettier-ignore
           ],
-          amount: n,
-          tick: {
-            a: on ? 'unbought' : 'bought',
-            v: keys,
-            on,
-            id: `tick-${on ? 'got' : 'buy'}-${keys}`,
-            label: sizeText(size),
-          },
+          count: n,
+          dots: lineDots('part', keys, sizeText(size), `${on ? 'got' : 'buy'} ${size.l}x${size.w}`),
         });
       },
+      // only where several share the price beside the material, and not where that is for full sheets of all of them together
+      linePrice = (g, { r, rows = [r] }, all) =>
+        all && g.rows.length > rows.length && (asSheets(g) || !all.sheets)
+          ? estimate({ ...g, rows }, asSheets(g))
+          : undefined,
       linesOfGroup = (g, on) =>
         !g
           ? []
@@ -443,63 +444,60 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
               on,
               x.f || [x.r.l, x.r.w],
             ]),
-      list = ({ groups, open, got, costs, pr }) =>
-        groups
-          .map((kind) => {
-            const same = (g) => groupKey(g) === groupKey(kind),
-              at = open.findIndex(same),
-              lines = [...linesOfGroup(open[at], 0), ...linesOfGroup(got.find(same), 1)];
-            lines.sort(([, , a], [, , b]) => b[0] * b[1] - a[0] * a[1] || b[0] - a[0]);
-            return `<section class="field">${groupHead(kind, open[at], costs.all[at])}${listHtml(lines.map(([x, on]) => row(kind, x, on, pr)))}</section>`;
-          })
-          .join(''),
-      name = ({ pr, costs }) =>
-        pr
-          ? `<div class="forproject grouphead"><h2 class="part">${pr.loose ? 'No project' : projectHtml(pr)}</h2>${costs.sum !== undefined ? `<b>${price(costs.sum)}</b>` : ''}</div>`
-          : '',
-      text = listText();
+      // each material with all of its lines and what it costs, which is missing where nobody entered a price
+      materials = groups.map((kind) => {
+        const same = (g) => groupKey(g) === groupKey(kind),
+          at = open.findIndex(same),
+          lines = [...linesOfGroup(open[at], 0), ...linesOfGroup(got.find(same), 1)];
+        lines.sort(([, , a], [, , b]) => b[0] * b[1] - a[0] * a[1] || b[0] - a[0]);
+        return { kind, g: open[at], e: costs.all[at], lines, priced: !!(at < 0 ? estimate(kind, asSheets(kind)) : costs.all[at]) }; // prettier-ignore
+      }),
+      withPrice = materials
+        .filter((x) => x.priced)
+        .map(
+          ({ kind, g, e, lines }) =>
+            `<section class="field">${groupHead(kind, g, e)}${listHtml(lines.map(([y, on]) => row(kind, y, on, !on && linePrice(g, y, e))))}</section>`,
+        ),
+      // what is in no total: sizes without a price, hardware and paint, and what was typed in
+      rest = [
+        ...(others ? extraItems() : []),
+        ...materials
+          .filter((x) => !x.priced)
+          .flatMap(({ kind, lines }) => lines.map(([y, on]) => row(kind, y, on, 0, 1))),
+        ...supplies.map((s) =>
+          listItem({
+            name: 1,
+            title: nameHtml(s),
+            id: `low-${s.id}`,
+            kind: s.low ? '' : 'ticked',
+            open: ['opensupply', s.id],
+            apart: 0,
+            facts: [
+              inPaint(s) && volumeText(s.ml),
+              ralHtml(s.ral),
+              supplyTotal(s) ? `In stock: ${amountText(s)}` : amountText(s),
+              s.no && `No. ${esc(s.no)}`,
+            ],
+            count: wanted(s) || s.n || s.want || 1,
+            dots: lineDots('supply', s.id, nameHtml(s), s.low ? 'buy' : 'got'),
+          }),
+        ),
+      ],
+      name = (id) => (id ? projectById(id).name : 'No project');
     return {
-      h: `${
-        state.shop
-          ? `<h1>${projectHtml(scope[0])}</h1>`
-          : `<h1 class="vh">Shopping list</h1>${oneByOneField('extra.text', 'addextra')}`
-      }${count || several ? `<div class="links sort"><p id="count">${count} to buy</p>${several ? `<button class="link" id="byproject" data-a="shopby" data-v="${byProject ? '' : 1}">${byProject ? 'Show as one list' : 'Group by project'}</button>` : ''}</div>` : ''}${
-        state.shop ? '' : extrasHtml()
-      }${lists.map((x) => name(x) + list(x)).join('')}${
-        lists.length || supplies.length || (!state.shop && state.extras.length) ? '' : '<p>Nothing left to buy.</p>'
-      }${
-        supplies.length
-          ? `<section class="field"><h2${byProject ? ' class="part"' : ''}>Supplies</h2>${listHtml(
-              supplies.map((s) =>
-                listItem({
-                  name: 1,
-                  title: nameHtml(s),
-                  id: `low-${s.id}`,
-                  kind: s.low ? '' : 'ticked',
-                  open: ['opensupply', s.id],
-                  apart: 0,
-                  facts: [
-                    inPaint(s) && volumeText(s.ml),
-                    ralHtml(s.ral),
-                    supplyTotal(s) ? `In stock: ${amountText(s)}` : amountText(s),
-                    s.no && `No. ${esc(s.no)}`,
-                  ],
-                  amount: s.low ? wanted(s) : s.n,
-                  tick: {
-                    a: s.low ? 'gotsupply' : 'ungotsupply',
-                    v: s.id,
-                    on: !s.low,
-                    id: `tick-${s.id}`,
-                    label: nameHtml(s),
-                  },
-                }),
-              ),
-            )}</section>`
+      h: `<h1 class="vh">Shopping list</h1>${
+        picked.length || shopSources().length > 1
+          ? filterChips([['shopfilter', '', 'Project', picked.length > 1 ? `${picked.length} projects` : picked.length ? escNoBreak(name(picked[0])) : '']]) // prettier-ignore
           : ''
-      }${total}${state.shop ? `<div class="links">${actionButton('shop', 0, 'See the whole list', 'link')}</div>` : ''}`,
-      b:
-        text &&
-        `<button class="main" id="next" data-a="sharelist">${text === copiedText ? 'Copied' : 'Share shopping list'}</button>`,
+      }${
+        withPrice.length || rest.length || picked.length
+          ? `<div class="group" id="listhead"><div class="grouphead"><p id="count">${count} to buy</p>${picked.length ? actionButton('shopall', '', 'Show all', 'link') : ''}</div>${withPrice.length || rest.length ? dotsButton('listmenu', '', 'the shopping list', { id: 'listopts' }) : ''}</div>`
+          : ''
+      }${withPrice.length || rest.length ? '' : '<p>Nothing left to buy.</p>'}${withPrice.join('')}${total}${
+        rest.length || others
+          ? `<section class="field others"><h2>Other items</h2>${others ? oneByOneField('extra.text', 'addextra') : ''}${rest.length ? listHtml(rest) : ''}</section>`
+          : ''
+      }`,
     };
   },
   // from Find, when something is missing: which project is it for?

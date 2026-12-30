@@ -1,21 +1,21 @@
-// What can be done with something on the shopping list, besides ticking it off. The list itself is screens.shop in project-screens.js.
+// Where the lines of the shopping list lead, how a material is bought, and what can be done with all of it. The list itself is screens.shop in project-screens.js.
 //
 //   A tap leads back to where it came from: hardware and paint to their page, a part to its project, more of a piece to that piece
 //   (src = its id). Without a way back, as the piece is gone or it was only ever a size, it can be changed or removed right here. The
-//   same goes for the other items, which are only words. Only the box ticks.
-//   The three dots beside a material ask how it is bought, cut to size or as full sheets, and lead to its price.
+//   same goes for the other items, which are only words. The dots of a line are in shop-line.js: how many, bought, off the list.
+//   The three dots beside a material ask how it is bought, cut to size or as full sheets, lead to its price, and mark all of it as bought.
+//   Those on top are for the whole list: sharing it is one of them, as it isn't done every time.
 
 const groupKey = (g) => `${g.m}|${g.t}`;
 // bought as full sheets, which he cuts himself. Only where they are big enough
 const asSheets = (g) => !!state.asSheets?.includes(groupKey(g)) && !!fullSheetsFor(g);
 const capital = (t) => t[0].toUpperCase() + t.slice(1);
 
-// every part behind one line or several of them, with its project: material|thickness|length|width|project, one below the other
+// every part behind one line or several of them, with its project: material|thickness|length|width, one below the other
 const partsBehind = (keys) =>
   keys.split('\n').flatMap((key) => {
-    const [m, t, l, w, id] = key.split('|');
+    const [m, t, l, w] = key.split('|');
     return shoppingScope()
-      .filter((pr) => !id || pr.id === +id)
       .flatMap((pr) => pr.parts.filter((x) => x.m === m && x.t === +t && x.l === +l && x.w === +w).map((x) => [pr, x]))
       .filter(([, x]) => x.buy || tickedCount(x));
   });
@@ -44,7 +44,23 @@ const keepOnly = (x) => {
   pr.parts = pr.parts.filter((y) => !others.includes(y));
 };
 
+// the projects that have something on the list, and 0 for what belongs to none
+const shopSources = () => [
+  ...activeProjects()
+    .filter((pr) => shopOf().includes(pr.id) || pr.parts.some((x) => x.buy || justTicked(x)))
+    .map((pr) => pr.id),
+  ...(othersToBuy() || looseParts().length ? [0] : []),
+];
+
 Object.assign(screens, {
+  shopfilter() {
+    const { pick } = state.sf,
+      all = unique([...shopSources(), ...pick.map(Number)]).map(String);
+    return {
+      h: `<h1>Filter by project</h1>${tickButtons('sf.pick', all, pick, (id) => (+id ? projectHtml(projectById(+id)) : 'No project'))}`,
+      b: `<button class="main" id="next" data-a="shopfiltered">${pick.length ? 'Show these' : 'All projects'}</button>`,
+    };
+  },
   // a size on the list that belongs to no project
   shopsize() {
     const x = state.part;
@@ -77,7 +93,7 @@ Object.assign(actions, {
     leaveList();
     state.pr = +id;
     state.flow = 'projects';
-    if (state.shop) return actions.editpart({ v: part }); // it came from that project's page
+    if (state.hist.at(-1) === 'project') return actions.editpart({ v: part }); // that page is what the list was opened from
     go('project');
     $('part-' + part)?.scrollIntoView({ block: 'center' });
   },
@@ -149,6 +165,7 @@ Object.assign(actions, {
   // how one material is bought, and its price
   groupmenu(d) {
     const g = shoppingList(shoppingScope()).find((g) => groupKey(g) === d.v),
+      keys = g.rows.map((r) => [g.m, g.t, r.l, r.w].join('|')).join('\n'),
       cut = g.rows.some((r) => !isWholeSheet(g.m, r)),
       sheets = fullSheetsFor(g),
       full = asSheets(g),
@@ -172,8 +189,60 @@ Object.assign(actions, {
               !sheets,
             )
           : ''
-      }${materialByName(g.m) ? `<li><button data-a="setprice" data-v="${esc(d.v)}" id="s-price">${icon('edit')}<span>Price and product number</span></button></li>` : ''}</ul>`,
+      }${materialByName(g.m) ? `<li><button data-a="setprice" data-v="${esc(d.v)}" id="s-price">${icon('edit')}<span>Price and product number</span></button></li>` : ''}<li><button data-a="groupbought" data-v="${esc(keys)}" id="l-groupbought">${icon('tick')}<span>Mark all as bought</span></button></li></ul>`,
     );
+  },
+  // the filter by project, built like those of My stock
+  shopfilter() {
+    state.sf.pick = shopOf().map(String);
+    go('shopfilter');
+  },
+  shopfiltered() {
+    state.shopOf = state.sf.pick.map(Number);
+    actions.back();
+  },
+  shopall() {
+    state.shopOf = [];
+    render();
+  },
+  // the whole list
+  listmenu() {
+    const text = listText(),
+      some = shopOf().length, // filtered, so it is only about what is on show
+      others = withOthers(),
+      option = (go, i, t, v = '') => `<li><button data-a="${go}" data-v="${v}" id="a-${go}">${icon(i)}<span>${t}</span></button></li>`; // prettier-ignore
+    openSheet(
+      'Options for the shopping list',
+      `<ul>${text ? option('sharelist', 'share', text === copiedText ? 'Copied' : 'Share') : ''}${shoppingList(shoppingScope()).length || (others && state.extras.some((x) => !x.at)) ? option('allbought', 'tick', `Mark ${some ? 'all of these' : 'everything'} as bought${others && lowSupplies().length ? ', except hardware and paint' : ''}`) : ''}${option('emptylist', 'clear', some ? 'Take all of these off the list' : 'Empty the list')}</ul>`,
+    );
+  },
+  // not hardware and paint: each of them asks what goes into the stock
+  allbought() {
+    leaveOverlays();
+    rememberUndo('Everything marked as bought.');
+    markBought(shoppingScope().flatMap((pr) => pr.parts));
+    if (withOthers()) for (const x of state.extras) x.at ||= Date.now();
+    render();
+  },
+  emptylist() {
+    leaveOverlays();
+    rememberUndo(shopOf().length ? 'Off the shopping list.' : 'The shopping list is empty.');
+    for (const pr of shoppingScope())
+      for (const x of pr.parts) {
+        x.buy = 0;
+        if (pr.loose) x.q = x.got + x.cut;
+        if (pr.loose || !shopOf().length) delete x.at; // what is struck through goes too
+      }
+    if (withOthers()) {
+      state.extras = [];
+      for (const s of state.supplies) {
+        if (!s.low && !s.at) continue;
+        s.low = 0;
+        s.ed = Date.now();
+        for (const k of ['want', 'at', 'n']) delete s[k];
+      }
+    }
+    render();
   },
   buyas(d) {
     const [how, ...key] = d.v.split('|');

@@ -6,6 +6,8 @@
 const PRICES_FROM = '29 December 2026';
 // € per metre of saw cut, the same for every material
 const CUT_PRICE = 1;
+// in every price of the list; typed prices are taken to include it too
+const VAT = 0.19;
 // material: { thickness: { sheet size, or "cut" for parts cut to size: [€ per m², product number] } }
 // No "cut" = the supplier has no such article for that thickness, so the whole sheet is probably paid.
 // Where there are several qualities: birch ply is BB/BB, at 2500 x 1250 BB/C, but 9 mm I/II. White is 1630 matt, oak is the rustic one.

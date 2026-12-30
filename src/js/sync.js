@@ -566,7 +566,7 @@ function freshIds() {
 }
 const forgetScreens = () => {
   Object.assign(state, freshNavigation(), { np: null, part: null, sup: null, bought: null, rests: null, marks: null });
-  Object.assign(state, { pr: 0, shop: 0, flow: '' });
+  Object.assign(state, { pr: 0, shopOf: [], flow: '' });
 };
 async function signIn(email, password) {
   const who = await signInWith(email, password);

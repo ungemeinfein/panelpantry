@@ -4,23 +4,23 @@ Every list in the app uses one component, `listItem()` in `src/js/list-item.js`.
 
 A new list starts with `listItem()`. If something doesn't fit, extend the component or add a line with a reason below; don't write a row by hand.
 
-| List                                                                                 | Built by          | In front  | A tap                           | Right                    | Dots |
-| ------------------------------------------------------------------------------------ | ----------------- | --------- | ------------------------------- | ------------------------ | ---- |
-| My stock, similar pieces, "Close, but not a match"                                   | `stockRow`        | number    | opens the piece                 | drawing                  | yes  |
-| Reserve from my stock                                                                | `listItem`        | number    | opens, box ticks                | drawing                  | no   |
-| Everything reserved                                                                  | `lineRow 'all'`   | cut label | opens, box ticks                |                          | yes  |
-| Reserved, on the page of a piece                                                     | `lineRow 'piece'` | cut label | shows the options               |                          | yes  |
-| Used, in My stock (`usedRow`)                                                        | `listItem`        | number    | only to read                    | amount                   | no   |
-| Which did you cut?                                                                   | `lineRow 'ask'`   | cut label | ticks                           |                          | no   |
-| What is left?                                                                        | `listItem`        |           | ticks                           |                          | no   |
-| Write these on the offcuts, "You already have one of these", used from stock, to buy | `listItem`        |           | only to read                    | number, drawing, amount  | no   |
-| Hardware, paint (`supplyRow`)                                                        | `listItem`        |           | opens its page                  | picture, colour sample   | yes  |
-| Which one is it?, after scanning a barcode (`eanRow`)                                | `listItem`        |           | picks it                        | picture, colour sample   | no   |
-| Is it this one?, while adding hardware or paint                                      | `twinCard`        |           | only to read; several tick one  | picture, colour sample   | no   |
-| Projects                                                                             | `projectRow`      |           | opens the project               | its picture              | no   |
-| Parts of a project                                                                   | `partRow`         |           | opens the part                  |                          | no   |
-| Shopping list, with supplies and other items                                         | `listItem`        |           | opens what it is for, box ticks | amount                   | no   |
-| Maintenance checklist                                                                | `taskRow`         |           | ticks                           | "Remove", while removing | no   |
+| List                                                                                 | Built by          | In front  | A tap                          | Right                    | Dots |
+| ------------------------------------------------------------------------------------ | ----------------- | --------- | ------------------------------ | ------------------------ | ---- |
+| My stock, similar pieces, "Close, but not a match"                                   | `stockRow`        | number    | opens the piece                | drawing                  | yes  |
+| Reserve from my stock                                                                | `listItem`        | number    | opens, box ticks               | drawing                  | no   |
+| Everything reserved                                                                  | `lineRow 'all'`   | cut label | opens, box ticks               |                          | yes  |
+| Reserved, on the page of a piece                                                     | `lineRow 'piece'` | cut label | shows the options              |                          | yes  |
+| Used, in My stock (`usedRow`)                                                        | `listItem`        | number    | only to read                   | amount                   | no   |
+| Which did you cut?                                                                   | `lineRow 'ask'`   | cut label | ticks                          |                          | no   |
+| What is left?                                                                        | `listItem`        |           | ticks                          |                          | no   |
+| Write these on the offcuts, "You already have one of these", used from stock, to buy | `listItem`        |           | only to read                   | number, drawing, amount  | no   |
+| Hardware, paint (`supplyRow`)                                                        | `listItem`        |           | opens its page                 | picture, colour sample   | yes  |
+| Which one is it?, after scanning a barcode (`eanRow`)                                | `listItem`        |           | picks it                       | picture, colour sample   | no   |
+| Is it this one?, while adding hardware or paint                                      | `twinCard`        |           | only to read; several tick one | picture, colour sample   | no   |
+| Projects                                                                             | `projectRow`      |           | opens the project              | its picture              | no   |
+| Parts of a project                                                                   | `partRow`         |           | opens the part                 |                          | no   |
+| Shopping list, with supplies and other items                                         | `listItem`        |           | opens what it is for           | how many, in front       | yes  |
+| Maintenance checklist                                                                | `taskRow`         |           | ticks                          | "Remove", while removing | no   |
 
 ## Cards or lines
 
@@ -29,7 +29,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 
 ## Why some differ
 
-- **The shopping list opens and still has lines.** It is a plain list to read from top to bottom and to share. A tap on a line leads back to where it came from: the project, the piece, the hardware or paint (`shop.js`). What came from nowhere, a typed item or a size without a project, opens to be changed. The three dots are on the material and not on the line, as they ask how all of it is bought.
+- **The shopping list opens and still has lines.** It is a plain list to read from top to bottom and to share. A tap on a line leads back to where it came from: the project, the piece, the hardware or paint (`shop.js`). What came from nowhere, a typed item or a size without a project, opens to be changed. It is an order that is put together, not a to-do list: how many to buy stands in front of each line, and that number, “Mark as bought” and “Take it off the list” are behind its three dots (`shop-line.js`). The dots of a material ask how all of it is bought, those on top are for the whole list, with sharing. What has a price comes first, with the total right below; everything else is under “Other items”.
 - **No dots where a box asks something.** The box is the answer; a second menu beside it would offer the same thing twice.
 - **No dots on projects and parts.** One tap opens the screen where everything about them is changed. Pieces and cuts have dots because using and reserving them happens many times a day.
 - **No drawing for cuts and parts.** Several cuts share one sheet; the sheet's page shows where they are.
@@ -55,6 +55,6 @@ My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and 
 - **Search** is an icon in the bar at the top of the three lists, see `src/js/search.js`. It is for when browsing and filtering don't lead there, such as a number read off the wood, so it takes no room until it is tapped. It works within the filters that are on. Find has none: there he says what he needs.
 - **Status** means something else per list, as other things can happen: wood is free, reserved or used, a bucket is unopened, opened or to buy.
 - **Colour** is only there for paint, and offers only the groups he has, as there are thirteen. A colour in between is in several groups, so “Red” reaches from pink to purple. Varnish, wax and oil are “Transparent”.
-- **Projects, the shopping list and the checklist** have neither: they are short, and in the order things are done. The shopping list can be grouped by project, which is only offered when there are several on it.
+- **Projects, the shopping list and the checklist** have neither: they are short, and in the order things are done. The shopping list has one filter, by project, once there is more than one on it.
 
 Adding works the same in all three lists: the plus at the top right, one question per screen with "Step n of m" and Cancel in the bar, "Check and save" at the end, and editing opens that same summary. “Add another” is only there for wood: a pile of offcuts shares material, thickness and location, and its number to write down comes in between. Hardware and paint have nothing to carry over, and saving leads to the list, with the plus in view. Wood asks in `screens.js` (`a_…`), hardware and paint in `supply-form.js` (`u_…`).

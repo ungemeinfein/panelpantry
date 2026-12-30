@@ -83,13 +83,22 @@ async function phone(run, { samples, ...options } = {}) {
   assert.deepEqual(errors, []);
   await context.close();
 }
+// the shopping list: what the three dots of a line offer. One that is bought already offers to put it back
+const LINE = '[data-a=linemenu]:not([data-n^=got])',
+  GOT = '[data-a=linemenu][data-n^=got]';
+async function buyLine(page, line = LINE) {
+  await page.locator(line).first().tap();
+  await page.tap('#l-linebought');
+}
+async function putBack(page) {
+  await page.locator(GOT).first().tap();
+  await page.tap('#l-lineback');
+}
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sheet-stock')));
 // ids are made up on the spot, so '#project-1' stands for the first project, '#p-2' for the second piece and so on
 const nth = async (page, selector) => {
   const [all, kind, n] = selector.match(/([a-z]+)-(\d+)/),
-    list =
-      { p: 'stock', project: 'projects', forproject: 'projects', extra: 'extras', tickextra: 'extras' }[kind] ||
-      'supplies';
+    list = { p: 'stock', project: 'projects', forproject: 'projects', extra: 'extras' }[kind] || 'supplies';
   return selector.replace(all, `${kind}-${(await stored(page))[list][n - 1].id}`);
 };
 // the dialog for reserving and using, see ask.js
@@ -1092,7 +1101,7 @@ test('works without a connection', () =>
 
 test('prices and product numbers of a material, for each thickness and sheet size', () =>
   phone(async (page) => {
-    const listed = LIST_PRICES['Birch ply'][9]['2500x1250'][0].toFixed(2),
+    const listed = LIST_PRICES['Birch ply'][9]['2500x1250'][0].toFixed(2).replace('.', ','),
       field = (name, i = 0) => page.getByLabel(name).nth(i),
       ply = async () => (await stored(page)).mats.find((m) => m.n === 'Birch ply'),
       m2 = 'Price per m², €',
@@ -1128,7 +1137,7 @@ test('prices and product numbers of a material, for each thickness and sheet siz
     await field(m2).fill('1.234');
     await field(m2).press('Enter');
     await page.waitForSelector('.err');
-    assert.equal(await field(m2).inputValue(), '41.50');
+    assert.equal(await field(m2).inputValue(), '41,50');
     // empty: back to the list
     await field(m2).fill('');
     await field(m2).press('Enter');
@@ -1137,7 +1146,7 @@ test('prices and product numbers of a material, for each thickness and sheet siz
     assert.deepEqual((await ply()).buy['9|2500x1250'], { no: 'A72' });
     assert.equal(await field(m2).inputValue(), listed);
     await page.tap('#back');
-    assert.equal(await page.locator('#b-thickness-9 small').innerText(), 'from 25.50 €/m²');
+    assert.equal(await page.locator('#b-thickness-9 small').innerText(), 'from 25,50 €/m²');
     // removing the thickness takes its prices along, Undo brings both back
     await page.tap('#b-thickness-9');
     await page.getByText('Remove this thickness').tap();
@@ -1296,36 +1305,38 @@ test('the shopping list: got it, put back, copied as text', () =>
         throw new DOMException('closed', 'AbortError');
       };
     });
-    assert.equal(await page.locator('#bar button').count(), 1);
-    await page.tap('#next');
+    assert.equal(await page.locator('#bar button').count(), 0, 'sharing is in the menu of the list');
+    await page.tap('#listopts');
+    await page.tap('#a-sharelist');
     assert.deepEqual(await page.evaluate(() => window.shared), { text: 'MDF, 19 mm  (404333)\n3x  2790 × 2065 mm' });
-    assert.equal(await page.locator('#next').innerText(), 'Share shopping list');
+    assert.equal(await page.locator('#a-sharelist').innerText(), 'Share');
     await page.evaluate(() => (navigator.share = undefined));
     await page.evaluate(() => (navigator.clipboard.writeText = async (t) => (window.copied = t)));
-    await page.tap('#next');
-    await page.waitForSelector('#next:has-text("Copied")');
+    await page.tap('#a-sharelist');
+    await page.waitForSelector('#a-sharelist:has-text("Copied")');
+    await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => window.copied), 'MDF, 19 mm  (404333)\n3x  2790 × 2065 mm', 'copied where nothing can be shared'); // prettier-ignore
     // cut to size or as full sheets is asked per material, and only what is possible can be picked
-    await page.tap('.group .more');
+    await page.tap('.group .more[id^=how]');
     assert.equal(await page.locator('#as-full').isDisabled(), true);
     assert.match(await page.locator('#as-full').innerText(), /Too big for a full sheet/);
     await page.keyboard.press('Escape');
-    await page.tap('[data-a=bought]');
+    await buyLine(page);
     assert.equal((await stored(page)).projects[0].parts[0].got, 3);
     assert.match(await page.locator('.ticked').innerText(), /2790 × 2065/, 'struck through, not gone');
-    // its own list keeps it, the whole one only for a day
-    await page.tap('#b-shop-0');
+    // filtered by its project the list keeps it, else only for a day
+    await page.tap('#b-shopall-');
     assert.equal(await page.locator('.ticked').count(), 1);
     await page.clock.install({ time: Date.now() + 25 * 60 * 60 * 1000 });
     await page.tap('#back');
     await page.locator('[data-a=shop]').tap();
     assert.equal(await page.locator('.ticked').count(), 1);
-    await page.tap('#b-shop-0');
+    await page.tap('#b-shopall-');
     assert.equal(await page.locator('.ticked').count(), 0);
     assert.match(await page.locator('#view').innerText(), /Nothing left to buy/);
     await page.tap('#back');
     await page.locator('[data-a=shop]').tap();
-    await page.tap('[data-a=unbought]');
+    await putBack(page);
     assert.equal((await stored(page)).projects[0].parts[0].buy, 3);
   }));
 
@@ -1802,24 +1813,24 @@ test('what is not in stock can be searched for, and goes on the shopping list wi
     assert.equal(await title(page), 'Shopping list');
     let [pr] = (await stored(page)).projects;
     assert.deepEqual([pr.loose, pr.parts.map((x) => [x.m, x.t, x.l, x.w, x.buy])], [1, [['MDF', t, 800, 400, 3]]]);
-    await page.tap('[data-a=bought]');
+    await buyLine(page);
     assert.equal(await page.locator('.ticked').count(), 1);
-    await page.tap('[data-a=unbought]');
+    await putBack(page);
     assert.equal((await stored(page)).projects[0].parts[0].buy, 3);
     // no project of its own, only the list
     await page.tap('#back');
     assert.equal(await page.locator('[data-a=openproject]').count(), 0);
     await page.tap('[data-a=shop]');
-    assert.equal(await page.locator('[data-a=bought]').count(), 1);
+    assert.equal(await page.locator(LINE).count(), 1);
     // nothing else keeps it once it was ticked a day ago
-    await page.tap('[data-a=bought]');
+    await buyLine(page);
     await page.clock.install({ time: Date.now() + 25 * 60 * 60 * 1000 });
     await page.tap('#back');
     await page.tap('[data-a=shop]');
     assert.deepEqual((await stored(page)).projects, []);
   }));
 
-test('the shopping list opens from the home screen, with everything or by project', () =>
+test('the shopping list opens from the home screen, with everything or filtered by project', () =>
   phone(async (page) => {
     await page.tap('#cart');
     assert.match(await page.locator('#view').innerText(), /Nothing left to buy/, 'there even with nothing on it');
@@ -1834,24 +1845,32 @@ test('the shopping list opens from the home screen, with everything or by projec
     }
     assert.equal(await page.locator('#cart i').innerText(), '6');
     await page.tap('#cart');
-    assert.equal(await page.locator('[data-a=bought]').count(), 1, 'the same size as one line');
+    assert.equal(await page.locator(LINE).count(), 1, 'the same size as one line');
     assert.match(await page.locator('#view').innerText(), /6×/);
-    await page.tap('#byproject');
-    assert.equal(await page.locator('[data-a=bought]').count(), 2);
-    assert.deepEqual(await page.locator('.forproject h2').allInnerTexts(), ['Gates GA', 'Doors DO']);
-    await page.locator('[data-a=bought]').first().tap();
+    // everything by default, or only some projects
+    assert.deepEqual(await page.locator('.filters button').allInnerTexts(), ['Project']);
+    await page.tap('.filters button');
+    assert.deepEqual(await page.locator('.ticks button').allInnerTexts(), ['Gates GA', 'Doors DO']);
+    await page.tap('.ticks button:has-text("Gates")');
+    await page.tap('#next');
+    assert.deepEqual(await page.locator('.filters button').allInnerTexts(), ['Gates']);
+    assert.match(await page.locator('#view').innerText(), /3 to buy/);
+    assert.doesNotMatch(await page.locator('#view').innerText(), /Other items/);
+    await buyLine(page);
     const got = async () => (await stored(page)).projects.map((pr) => pr.parts[0].got);
     assert.deepEqual(await got(), [0, 3], 'only for that project');
-    await page.tap('[data-a=unbought]');
+    await putBack(page);
     assert.deepEqual(await got(), [0, 0]);
-    // a project's own list leads to the whole one
+    await page.tap('#b-shopall-');
+    assert.match(await page.locator('#view').innerText(), /6×/);
+    // a project's own page opens the same list, filtered by it
     await page.tap('#back');
     await openProjects(page);
     await page.tap(await nth(page, '#project-1'));
     await page.locator('[data-a=shop]').tap();
-    assert.equal(await page.locator('#byproject').count(), 0);
-    await page.tap('#b-shop-0');
-    assert.equal(await page.locator('[data-a=bought]').count(), 2);
+    assert.deepEqual(await page.locator('.filters button').allInnerTexts(), ['Doors']);
+    await page.tap('#b-shopall-');
+    assert.deepEqual(await page.locator('.filters button').allInnerTexts(), ['Project']);
   }));
 
 test('anything can go on the shopping list, and comes last in the text to share', () =>
@@ -1883,19 +1902,19 @@ test('anything can go on the shopping list, and comes last in the text to share'
       navigator.share = undefined;
       navigator.clipboard.writeText = async (t) => (window.copied = t);
     });
-    assert.equal(await page.locator('#byproject').count(), 0, 'only one project, nothing to group');
-    assert.equal(await page.locator('#next').innerText(), 'Share shopping list');
-    await page.tap('#next');
-    await page.waitForSelector('#next:has-text("Copied")');
+    await page.tap('#listopts');
+    await page.tap('#a-sharelist');
+    await page.waitForSelector('#a-sharelist:has-text("Copied")');
+    await page.keyboard.press('Escape');
     assert.match(await page.evaluate(() => window.copied), /^MDF[^]*mm\n\nCoffee\nSandpaper, 120 <b>$/);
     const before = (await stored(page)).stock;
-    const coffee = await nth(page, '#tickextra-2'),
-      ticked = () => page.locator('.ticked').allInnerTexts();
-    await page.tap(coffee);
+    const coffee = `li:has(> ${await nth(page, '#extra-2')}) > [data-a=linemenu]`,
+      ticked = () => page.locator('.ticked b').allInnerTexts();
+    await buyLine(page, coffee);
     assert.deepEqual(await ticked(), ['Coffee']);
-    await page.tap(coffee);
+    await putBack(page);
     assert.deepEqual(await ticked(), []);
-    await page.tap(coffee);
+    await buyLine(page, coffee);
     assert.equal((await names()).length, 2, 'struck through, but still there');
     assert.deepEqual((await stored(page)).stock, before);
     await page.tap('#back');
@@ -1908,12 +1927,67 @@ test('anything can go on the shopping list, and comes last in the text to share'
     await field.fill('coffee');
     await field.press('Enter');
     assert.deepEqual(await ticked(), []);
-    await page.tap(await nth(page, '#tickextra-2'));
+    await buyLine(page, `li:has(> ${await nth(page, '#extra-2')}) > [data-a=linemenu]`);
     await page.clock.install({ time: Date.now() + 25 * 60 * 60 * 1000 });
     await page.tap('#back');
     await page.tap('#cart');
     assert.deepEqual(await names(), ['Sandpaper, 120 <b>']);
     assert.equal((await stored(page)).extras.length, 1);
+  }));
+
+test('how many to buy can be changed for each line, for each project behind it, and all of it can be emptied', () =>
+  phone(async (page) => {
+    for (const name of ['Doors', 'Gates']) {
+      await newProject(page, name, [['1200', '400', '3']]);
+      await page.tap('#next');
+      await page.tap('#next');
+      await page.tap('#back');
+      await page.tap('#back');
+    }
+    // all of it to buy, whatever the samples have in stock
+    await setState(page, `(s) => s.projects.forEach((pr) => { pr.plan = []; pr.parts[0].buy = 3; })`);
+    const parts = async () => (await stored(page)).projects.map((pr) => pr.parts.map((x) => [x.l, x.q, x.buy]));
+    assert.deepEqual(await parts(), [[[1200, 3, 3]], [[1200, 3, 3]]]);
+    await page.tap('#cart');
+    await page.tap(LINE);
+    assert.equal(await page.locator('.linecounts .howmany').count(), 2);
+    const price = () => page.locator('#line-price').innerText(),
+      was = await price();
+    await page.tap('#line-more-0');
+    await page.tap('#line-more-0');
+    assert.deepEqual((await parts()).flat().sort(), [[1200, 3, 3], [1200, 5, 5]]); // prettier-ignore
+    assert.notEqual(await price(), was);
+    await page.tap('#line-less-0');
+    await page.tap('#line-less-0');
+    await page.tap('#line-less-0');
+    assert.deepEqual((await parts()).flat().sort(), [[1200, 3, 2], [1200, 3, 3]], 'it still needs as many as before'); // prettier-ignore
+    await page.keyboard.press('Escape');
+    await page.tap('#undoit');
+    assert.deepEqual(await parts(), [[[1200, 3, 3]], [[1200, 3, 3]]], 'all of it at once');
+    // more full sheets than the parts need
+    await page.tap('.group .more[id^=how]');
+    await page.tap('#as-full');
+    await page.tap(LINE);
+    await page.locator('.linecounts .howmany:last-child button').last().tap();
+    await page.locator('.linecounts .howmany:last-child button').last().tap();
+    assert.equal((await parts()).length, 3);
+    assert.deepEqual((await parts())[2].map((x) => x.slice(1)), [[2, 2]]); // prettier-ignore
+    await page.keyboard.press('Escape');
+    assert.match(await page.locator('.rows .count').innerText(), /3×/);
+    // off the list is not the same as bought
+    await page.tap(LINE);
+    await page.tap('#l-lineoff');
+    assert.match(await page.locator('#view').innerText(), /Nothing left to buy/);
+    assert.deepEqual((await stored(page)).projects.slice(0, 2).map((pr) => pr.parts[0].got), [0, 0]); // prettier-ignore
+    await page.tap('#undoit');
+    await page.tap('#listopts');
+    await page.tap('#a-emptylist');
+    assert.match(await page.locator('#view').innerText(), /Nothing left to buy/);
+    await page.tap('#undoit');
+    await page.tap('#listopts');
+    await page.tap('#a-allbought');
+    assert.deepEqual((await stored(page)).projects.slice(0, 2).map((pr) => pr.parts[0].got), [3, 3]); // prettier-ignore
+    assert.equal(await page.locator('.ticked').count(), 1);
   }));
 
 test('a tap on the shopping list leads back to where it came from, or changes it', () =>
@@ -1978,12 +2052,17 @@ test('the shopping list has a rough total from the price list, and an own price 
     await page.tap('#next');
     await page.locator('.entry[data-a=shop]').tap();
     const n = (await stored(page)).projects[0].parts[0].buy,
-      about = (euro) => new RegExp(`About €${Math.ceil(euro / 10) * 10}\\b`),
+      euros = (n) => String(Math.ceil(n - 1e-9)).replace(/\B(?=(\d{3})+$)/g, '.'),
+      about = (euro) => new RegExp(`About €${euros(euro)}\\s`),
       total = () => page.locator('.total').innerText();
     assert.match(await total(), about(n * (5.4 * LIST_PRICES.MDF[19].cut[0] + 4.7)));
-    assert.match(await total(), new RegExp(`about ${Math.ceil(n * 4.7)} m of saw cuts\\s+Not included: delivery`));
+    // broken down: wood, cutting, and what of it is VAT
+    const cuts = Math.ceil(n * 4.7 - 1e-9),
+      all = n * (5.4 * LIST_PRICES.MDF[19].cut[0] + 4.7);
+    assert.match(await total(), new RegExp(`Wood, ${+(n * 5.4).toFixed(1)} m²\\s+€${euros(Math.ceil(all - 1e-9) - cuts)}\\s+Saw cuts, about ${cuts} m\\s+€${cuts}\\s+Total`)); // prettier-ignore
+    assert.match(await total(), new RegExp(`Including 19% VAT, €${euros(all / 1.19)} without\\s+Not included: delivery`)); // prettier-ignore
     await page.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png' });
-    await page.tap('.group .more');
+    await page.tap('.group .more[id^=how]');
     await page.tap('#s-price');
     await page.locator('[id="m2-19|cut"]').fill('10');
     await page.locator('[id="m2-19|cut"]').press('Enter');
@@ -2817,18 +2896,24 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#back');
     await page.tap('#b-shop-0, #cart, [data-a=shop]');
     assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+In stock: 1 bucket, opened/);
-    const row = await nth(page, '#tick-2'),
-      line = await nth(page, '#low-2');
-    await page.tap(row);
+    const line = await nth(page, '#low-2'),
+      row = `li:has(> ${line}) > [data-a=linemenu]`;
+    await buyLine(page, row);
     await page.keyboard.press('Escape');
     assert.deepEqual(await now(), [0, 1, 1], 'closed without an answer');
-    await page.tap(row);
+    await buyLine(page, row);
     assert.equal(await question(page), 'How many did you buy?');
     await page.tap('#askmoreq');
     await page.tap('#askgo');
     assert.deepEqual(await now(), [2, 1, 0]);
     assert.equal(await page.locator(`${line}.ticked`).count(), 1);
-    await page.tap(row);
+    await putBack(page);
+    assert.deepEqual(await now(), [0, 1, 1]);
+    // bought, but not for the stock
+    await buyLine(page, row);
+    await page.tap('#asknostock');
+    assert.deepEqual(await now(), [0, 1, 0]);
+    await putBack(page);
     assert.deepEqual(await now(), [0, 1, 1]);
   }));
 
@@ -2882,16 +2967,16 @@ test('buy more of a sheet: a full one in two taps, or another size, once on the 
     await page.tap('#back');
     assert.equal(await title(page), 'Shopping list');
     // as full sheets, the odd size becomes one more of them, ticked together
-    await page.tap('.group .more');
+    await page.tap('.group .more[id^=how]');
     await page.tap('#as-full');
     assert.equal(await line.count(), 1);
     assert.match(await line.innerText(), /4×/);
-    await page.tap('[data-a=bought]');
+    await buyLine(page);
     assert.deepEqual(
       (await loose()).map((x) => x[4]),
       [0, 0],
     );
-    await page.tap('[data-a=unbought]');
+    await putBack(page);
     assert.deepEqual(
       (await loose()).map((x) => x[4]),
       [3, 2],
@@ -2992,15 +3077,20 @@ test('buy more of a paint: how many, and off the list again', () =>
     await page.tap('#back');
     await page.tap('#back');
     await page.tap('#cart');
-    const row = page.locator(`#tick-${id}`);
-    assert.equal(await row.count(), 1);
+    const row = `li:has(> #low-${id}) > [data-a=linemenu]`;
+    assert.equal(await page.locator(row).count(), 1);
     assert.match(await page.locator(`#low-${id}`).innerText(), /3×/);
-    // ticking suggests that number, and taking the tick back restores it
-    await row.tap();
+    // the number can be changed there, and is what is suggested once it is bought
+    await page.tap(row);
+    await page.tap('#line-more-0');
+    assert.deepEqual(await now(), [q, 1, 4]);
+    await page.tap('#line-less-0');
+    await page.keyboard.press('Escape');
+    await buyLine(page, row);
     assert.equal(await page.locator('#askcount').innerText(), '3');
     await page.tap('#askgo');
     assert.deepEqual((await now()).slice(0, 2), [q + 3, 0]);
-    await row.tap();
+    await putBack(page);
     assert.deepEqual(await now(), [q, 1, 3]);
     await page.tap('#back');
     await lookAt(page, 'paint');

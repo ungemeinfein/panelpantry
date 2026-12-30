@@ -13,7 +13,15 @@ const readPrice = (x) => {
       t = t.slice(0, -3).replace(/[.,]/g, '') + t.slice(-3);
     return /^\d{1,6}([.,]\d{1,2})?$/.test(t) ? parseFloat(t.replace(',', '.')) : NaN;
   },
-  priceText = (n) => (n === undefined ? '' : n.toFixed(2));
+  // written the way his supplier does: 1.234,50
+  thousands = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.'),
+  priceText = (n) =>
+    n === undefined
+      ? ''
+      : n
+          .toFixed(2)
+          .replace(/^\d+/, thousands)
+          .replace(/\.(\d\d)$/, ',$1');
 // For everything that gets an id: no two alike, also not on two devices that are both offline, and later ones are higher. Never use
 // "the highest one + 1". Data from before 0.36 still has ids like 1, 2, 3; joining a shared list gives them new ones, see sync.js.
 let lastId = 0;

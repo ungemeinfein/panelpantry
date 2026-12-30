@@ -686,34 +686,37 @@ function sheetsToCut({ m, t, rows }) {
 }
 // Roughly what one material of the list costs. full = as whole sheets, which he cuts himself.
 // Cut to size without a price of its own counts as whole sheets: where the supplier has no such article, the whole sheet is probably paid.
-// Undefined without a price. metres = how much there is to saw, which is in the sum.
+// Undefined without a price. m2 = how much wood is paid, metres = how much there is to saw, sawing = what that costs. All of it is in the sum.
 function estimate(g, full) {
   const m = materialByName(g.m),
     s = fullSheetsFor(g),
     n = s && sum(s, (x) => x.n),
     perSheet = (l, w) => priceOf(m, buyKey(g.t, [l, w])).m2,
     sheets = s?.every((x) => perSheet(...x.f) !== undefined) ? sum(s, (x) => (x.n * x.f[0] * x.f[1] * perSheet(...x.f)) / 1e6) : undefined; // prettier-ignore
-  if (full) return sheets === undefined ? undefined : { sum: sheets, sheets: n, metres: 0 };
+  const asWhole = () => ({ sum: sheets, m2: sum(s, (x) => x.n * x.f[0] * x.f[1]) / 1e6, metres: 0, sawing: 0 });
+  if (full) return sheets === undefined ? undefined : { ...asWhole(), sheets: n };
   const cut = g.rows.filter((r) => !isWholeSheet(g.m, r));
-  if (!cut.length) return sheets === undefined ? undefined : { sum: sheets, sheets: 0, metres: 0 };
+  if (!cut.length) return sheets === undefined ? undefined : { ...asWhole(), sheets: 0 };
   const m2 = m && priceOf(m, cutKey(g.t)).m2,
     wood = m2 === undefined ? sheets : sum(g.rows, (r) => (r.n * r.l * r.w * ((!cut.includes(r) && perSheet(r.l, r.w)) || m2)) / 1e6); // prettier-ignore
   if (wood === undefined) return undefined;
   // laid out side by side, each part takes one cut along and one across
   const metres = sum(cut, (r) => r.n * (r.l + r.w)) / 1000,
-    total = wood + metres * cutPrice(m);
+    sawing = metres * cutPrice(m),
+    total = wood + sawing;
   return {
     sum: total,
+    m2: m2 === undefined ? asWhole().m2 : sum(g.rows, (r) => r.n * r.l * r.w) / 1e6,
     sheets: m2 === undefined ? n : 0,
     metres,
+    sawing,
     ...(m2 !== undefined && sheets < total && { cheaper: sheets }),
   };
 }
-// rounded up, never to the cent: it is a rough figure
-const aboutPrice = (n) => {
-  const step = n < 100 ? 5 : 10;
-  return `about €${Math.ceil(n / step - 1e-9) * step}`;
-};
+// rounded up to whole euros, never to the cent: it is a rough figure, but what stands below each other has to add up
+const euros = (n) => Math.ceil(n - 1e-9);
+const euroText = (n) => `€${thousands(n)}`;
+const aboutPrice = (n) => `about ${euroText(euros(n))}`;
 // full can differ from one material to the next, then it is a function
 const isFull = (full, g) => (typeof full === 'function' ? full(g) : !!full);
 function estimateAll(groups, full) {
@@ -723,7 +726,9 @@ function estimateAll(groups, full) {
     all,
     sum: known.length ? sum(known, (e) => e.sum) : undefined,
     unpriced: sum(groups.filter((g, i) => !all[i]), (g) => countPieces(g.rows.map((r) => ({ q: r.n })))), // prettier-ignore
+    m2: sum(known, (e) => e.m2),
     metres: sum(known, (e) => e.metres),
+    sawing: sum(known, (e) => e.sawing),
   };
 }
 // To paste into an email. Almost no words, so it reads the same in any language. full: whole sheets instead of cut parts

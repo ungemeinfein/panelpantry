@@ -91,7 +91,7 @@ function syncHistory() {
     want = state.v === 'home' ? 0 : Math.max(1, state.hist.length);
   for (let i = cur + 1; i <= want; i++) history.pushState({ d: i }, '');
   if (want < cur) {
-    ignorePops = 1;
+    ignorePops++;
     history.go(want - cur);
   }
 }
@@ -101,13 +101,13 @@ function historyForOverlay() {
 }
 function historyAfterOverlay() {
   if (!HOSTED || !history.state?.full) return;
-  ignorePops = 1;
+  ignorePops++;
   history.back();
 }
 if (HOSTED)
   addEventListener('popstate', () => {
     if (ignorePops) {
-      ignorePops = 0;
+      ignorePops--; // one for each step the app itself went back
       return;
     }
     if (sheet.open) return sheet.close();

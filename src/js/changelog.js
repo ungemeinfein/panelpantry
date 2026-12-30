@@ -5,6 +5,21 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.70',
+    '30 Dec 2026, 16:57',
+    [
+      'The shopping list is now an order you put together, not a list to tick off. The tick boxes are gone: how many to buy stands in front of each line.',
+      'Three dots on every line: change how many to buy with −1 and +1, see the price of that line, “Mark as bought”, or “Take it off the list” if you changed your mind. Undo takes each of them back. If one line is for several projects, each has its own number.',
+      'Bought hardware or paint never goes into your stock by itself. It asks: “Bought, add to my stock” or “Bought, don’t add to stock”.',
+      'Three dots on top, for the whole list: Share, mark everything as bought, empty the list. The big Share button is gone.',
+      'Two groups only: what has a price comes first, with the total right below it. Everything else is under “Other items”: what you typed in, hardware and paint, and sizes without a price. New items are typed in there.',
+      'Projects are no longer sections. “Project” on top filters the list: everything by default, or only the projects you pick. A project’s own shopping list is the same list, filtered.',
+      'The total is broken down: wood with its m², saw cuts with their metres, and what it is without the 19% VAT. All in whole euros, no longer rounded to fives and tens, with a dot for thousands: €1.250.',
+      'Prices in “Edit materials” are written as 42,50.',
+      'Repaired: closing a question that came out of a menu, with the phone’s back button, could also leave the screen.',
+    ],
+  ],
+  [
     '0.69',
     '30 Dec 2026, 16:37',
     [

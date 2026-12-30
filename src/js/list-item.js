@@ -23,6 +23,7 @@
 //   - Projects and parts have no dots: one tap opens the very screen where all of that is done.
 //   - On the maintenance checklist the whole row ticks. What is ticked is struck through (kind: 'ticked'), as on the shopping list.
 //   - The shopping list is the one place where what opens is still a line (apart: 0): it is a plain list to read from top to bottom.
+//     How many to buy stands in front, and can be changed behind the three dots.
 //
 // How many alike there are is a fact like the others, only for more than one: "2 pieces" beside the material or thickness on a card, a
 // plain 2× at the right of a line.
@@ -72,10 +73,11 @@ const dotsButton = (a, v, label, { n, id } = {}) =>
 //   side  what stands at the right of a line: a button or a number; without it the amount
 //   amount how many alike
 //   dots  from dotsButton()
+//   count how many to buy, in front of a line instead of a box: there the number is what matters most
 //   apart a card of its own: by itself for whatever opens
-const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', apart = !!open, amount, ...text }) => {
+const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', apart = !!open, amount, count, ...text }) => {
   const picks = tick && `data-a="${tick.a}" data-v="${esc(tick.v)}" role="checkbox" aria-checked="${!!tick.on}"${tick.off ? ' disabled' : ''}`, // prettier-ignore
-    box = tick ? tickBox(tick.on) : '',
+    box = tick ? tickBox(tick.on) : count ? `<i class="count">${count}×</i>` : '',
     right = side || (amount > 1 ? `<span class="amount" aria-label="${amount} of these">${amount}×</span>` : ''),
     tag = open || tick ? 'button' : 'div',
     does = open
@@ -83,6 +85,6 @@ const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', apart = !!o
       : tick
         ? ` ${picks}`
         : '';
-  return `<li${apart ? ' class="apart"' : ''}>${open && tick ? `<button class="tick" id="${tick.id}" ${picks} aria-label="${tick.label}">${box}</button>` : ''}<${tag} class="piece${tick ? ' boxed' : ''}${kind ? ` ${kind}` : ''}"${id ? ` id="${id}"` : ''}${does}>${open ? '' : box}${apart ? cardText({ ...text, amount }, { pic }) : `${itemText(text)}${right ? `<span class="side">${right}</span>` : ''}`}</${tag}>${dots}</li>`;
+  return `<li${apart ? ' class="apart"' : ''}>${open && tick ? `<button class="tick" id="${tick.id}" ${picks} aria-label="${tick.label}">${box}</button>` : ''}<${tag} class="piece${tick || count ? ' boxed' : ''}${kind ? ` ${kind}` : ''}"${id ? ` id="${id}"` : ''}${does}>${open && tick ? '' : box}${apart ? cardText({ ...text, amount }, { pic }) : `${itemText(text)}${right ? `<span class="side">${right}</span>` : ''}`}</${tag}>${dots}</li>`;
 };
 const listHtml = (items) => `<ul class="rows">${items.join('')}</ul>`;

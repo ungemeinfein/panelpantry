@@ -47,6 +47,15 @@ const blankProject = () => ({
 });
 // the parts behind one line of the shopping list
 const partsOnLine = (keys) => partsBehind(keys).map(([, x]) => x);
+function markBought(parts) {
+  for (const x of parts) {
+    if (!x.buy) continue;
+    x.tk = (justTicked(x) ? x.tk || 0 : 0) + x.buy;
+    x.at = Date.now();
+    x.got += x.buy;
+    x.buy = 0;
+  }
+}
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -361,7 +370,7 @@ Object.assign(actions, {
   },
   shop(d) {
     forgetTicked();
-    state.shop = +d.v;
+    state.shopOf = +d.v ? [+d.v] : [];
     go('shop');
   },
   // straight to where the price of this material and thickness is entered
@@ -373,22 +382,7 @@ Object.assign(actions, {
     state.add = {};
     go(materialByName(m).t.includes(+t) ? 'thickness' : 'mat');
   },
-  shopby(d) {
-    state.shopBy = d.v ? 1 : 0;
-    render();
-  },
   // one line of the shopping list, on or off
-  bought(d) {
-    dropUndo();
-    for (const x of partsOnLine(d.v)) {
-      if (!x.buy) continue;
-      x.tk = (justTicked(x) ? x.tk || 0 : 0) + x.buy;
-      x.at = Date.now();
-      x.got += x.buy;
-      x.buy = 0;
-    }
-    render();
-  },
   unbought(d) {
     dropUndo();
     for (const x of partsOnLine(d.v)) {
@@ -405,13 +399,19 @@ Object.assign(actions, {
   async sharelist() {
     const text = listText();
     try {
-      if (navigator.share) return await navigator.share({ text });
+      if (navigator.share) {
+        await navigator.share({ text });
+        return leaveOverlays();
+      }
     } catch (e) {
       if (e.name === 'AbortError') return;
     }
-    if (!(await copyText(text))) return showError('Copying did not work here.');
+    if (!(await copyText(text))) {
+      leaveOverlays();
+      return showError('Copying did not work here.');
+    }
     copiedText = text;
-    render();
+    if (sheet.open) $('a-sharelist').lastChild.textContent = 'Copied';
   },
   // from Find: what the stock doesn't cover
   tolist(d) {
@@ -453,7 +453,7 @@ Object.assign(actions, {
     state.part = null;
     state.flow = 'projects';
     state.hist = ['home'];
-    state.shop = 0;
+    state.shopOf = [];
     go('shop', 1);
   },
   pickproject(d) {
