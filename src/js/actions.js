@@ -14,6 +14,17 @@ const answerGiven = (o, v) => {
     go(v);
   } else go(x.v, 1);
 };
+// after editing it from its own page: there again, one step before the change
+const backToPiece = (p) => {
+  const at = state.hist.lastIndexOf('piece');
+  state.hist = at < 0 ? ['home'] : state.hist.slice(0, at);
+  // the cuts from Find, as far as they still come out of it
+  if (state.id !== p.id || !suitsFilter(state.find)(p)) state.cut = 0;
+  if (state.cut) state.cut = Math.min(state.cut, cutLayout(p, neededSize()).cap);
+  state.id = p.id;
+  state.form = null;
+  go('piece', 1);
+};
 const formAnswered = (v) => answerGiven(state.form, v),
   searchAnswered = () => {
     const f = state.find,
@@ -589,7 +600,7 @@ const actions = {
     else state.stock.push(p);
     state.lastLoc = p.loc;
     if (!p.s) state.ownNo = 1;
-    if (at >= 0) return actions.finish();
+    if (at >= 0) return f.list ? actions.finish() : backToPiece(p);
     const left = !!(f.left && state.used),
       id = (twin || p).id;
     if (left) {

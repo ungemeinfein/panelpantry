@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.26.2',
+    '30 Dec 2026, 01:24',
+    [
+      'Saving an edited piece leads back to where Edit was tapped: to the piece’s own page, or to My stock after swiping a row. From the piece’s page it used to end on the home screen.',
+    ],
+  ],
+  [
     '0.26.1',
     '30 Dec 2026, 01:20',
     [

@@ -1235,6 +1235,92 @@ test('reclaimed: a switch while adding, passed on to offcuts, kept apart, rememb
     assert.equal('re' in (await stored(page)).stock[0], false);
   }));
 
+test('saving an edit leads back to where it started: the page of the piece, or the list after a swipe', () =>
+  phone(async (page, context) => {
+    const start = (await stored(page)).stock,
+      { id } = start[0],
+      at = async () => {
+        const { v, hist, id } = await stored(page);
+        return [v, hist, id];
+      };
+    await page.tap('#b-start-stock');
+    await page.locator(`#p-${id}`).click();
+    // changing one answer on the way, too
+    await page.tap('#b-edit-');
+    await page.locator('#view [data-a="fix"][data-v="a_loc"]').first().tap();
+    await page.locator('#view [data-a="al"]').last().tap();
+    await page.tap('#plus');
+    await page.tap('#next');
+    assert.deepEqual(await at(), ['piece', ['home', 'stock'], id]);
+    assert.equal((await stored(page)).stock[0].q, start[0].q + 1);
+    assert.match(await page.locator('#undo').innerText(), /Changes saved/);
+    await page.tap('#undoit');
+    assert.deepEqual(await at(), ['piece', ['home', 'stock'], id]);
+    assert.equal((await stored(page)).stock[0].q, start[0].q);
+    // leaving without saving
+    await page.tap('#b-edit-');
+    await page.tap('#plus');
+    await page.tap('#back');
+    assert.deepEqual(await at(), ['piece', ['home', 'stock'], id]);
+    assert.equal((await stored(page)).stock[0].q, start[0].q);
+    // from a similar piece, back leads through the first one
+    await page.locator('.alike .piece').first().tap();
+    const other = (await stored(page)).id;
+    assert.notEqual(other, id);
+    await page.tap('#b-edit-');
+    await page.tap('#next');
+    assert.deepEqual(await at(), ['piece', ['home', 'stock', 'piece'], other]);
+    await page.tap('#back');
+    assert.deepEqual(await at(), ['piece', ['home', 'stock'], id]);
+    await page.tap('#back');
+    // swiped in My stock
+    const row = page.locator(`#p-${id}`);
+    await row.evaluate((r) => r.scrollIntoView({ block: 'center' })); // clear of the message with Undo
+    const box = await row.boundingBox(),
+      cdp = await context.newCDPSession(page),
+      touch = (type, x) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: x ? [{ x, y: Math.round(box.y + box.height / 2) }] : [],
+        });
+    await touch('touchStart', 300);
+    for (let x = 290; x >= 110; x -= 15) await touch('touchMove', x);
+    await touch('touchEnd');
+    await page.waitForTimeout(500); // the browser drops a tap in the very moment a swipe ends
+    await page.tap('#q-edit');
+    await page.tap('#plus');
+    await page.tap('#next');
+    const [v] = await at();
+    assert.equal(v, 'stock');
+    assert.equal((await stored(page)).stock[0].q, start[0].q + 1);
+  }));
+
+test('an edited piece from Find shows only the cuts that still come out of it', () =>
+  phone(async (page) => {
+    const p = (await stored(page)).stock[0];
+    await page.tap('#b-start-find');
+    await page.evaluate((p) => {
+      const s = JSON.parse(localStorage.getItem('sheet-stock'));
+      Object.assign(s.find, { m: [p.m], t: [p.t], l: '500', w: '300', q: 1 });
+      Object.assign(s, { v: 'piece', hist: ['home', 'results'], id: p.id, cut: 1 });
+      addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+    }, p);
+    await page.reload();
+    await page.waitForSelector('.cutkey');
+    await page.tap('#b-edit-');
+    await page.tap('#next');
+    await page.waitForSelector('.cutkey');
+    await page.tap('#b-edit-');
+    await page.locator('#view [data-a="fix"][data-v="a_len"], #view [data-a="fix"][data-v="a_size"]').first().tap();
+    await answer(page, ['200']);
+    if ((await stored(page)).v === 'a_wid') await answer(page, ['100']);
+    if ((await stored(page)).v === 'a_done') await page.tap('#next');
+    await page.waitForSelector('#use');
+    const s = await stored(page);
+    assert.deepEqual([s.v, s.hist, s.cut], ['piece', ['home', 'results'], 0]);
+    assert.equal(await page.locator('.cutkey').count(), 0);
+  }));
+
 test('reserve a piece, use it for a project, and no question without projects', () =>
   phone(async (page) => {
     const start = (await stored(page)).stock,

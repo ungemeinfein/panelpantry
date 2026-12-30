@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kaJCUGD389KJUnKSa4hTB1yaejirco6CqRGPQ0ewKsc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KXaZwnYiuTEddd66t1aLGtSz2Vj+uWeSsFIBnn08rSI='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -6388,6 +6388,13 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.26.2',
+    '30 Dec 2026, 01:24',
+    [
+      'Saving an edited piece leads back to where Edit was tapped: to the piece’s own page, or to My stock after swiping a row. From the piece’s page it used to end on the home screen.',
+    ],
+  ],
+  [
     '0.26.1',
     '30 Dec 2026, 01:20',
     [
@@ -9020,6 +9027,17 @@ const answerGiven = (o, v) => {
     go(v);
   } else go(x.v, 1);
 };
+// after editing it from its own page: there again, one step before the change
+const backToPiece = (p) => {
+  const at = state.hist.lastIndexOf('piece');
+  state.hist = at < 0 ? ['home'] : state.hist.slice(0, at);
+  // the cuts from Find, as far as they still come out of it
+  if (state.id !== p.id || !suitsFilter(state.find)(p)) state.cut = 0;
+  if (state.cut) state.cut = Math.min(state.cut, cutLayout(p, neededSize()).cap);
+  state.id = p.id;
+  state.form = null;
+  go('piece', 1);
+};
 const formAnswered = (v) => answerGiven(state.form, v),
   searchAnswered = () => {
     const f = state.find,
@@ -9595,7 +9613,7 @@ const actions = {
     else state.stock.push(p);
     state.lastLoc = p.loc;
     if (!p.s) state.ownNo = 1;
-    if (at >= 0) return actions.finish();
+    if (at >= 0) return f.list ? actions.finish() : backToPiece(p);
     const left = !!(f.left && state.used),
       id = (twin || p).id;
     if (left) {
@@ -11764,7 +11782,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-32714928') {
+    if (all.length && all.at(-1) !== 'sheet-stock-d6e0396d') {
       due = true;
       swap();
     }
