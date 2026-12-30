@@ -64,7 +64,9 @@ const FLOAT = 0.3;
 // with two lines under the piece, the same for any count, so nobody counts sheets there.
 const STACK = 10;
 // Real edges would be about a pixel high on a big sheet. Every edge gets a height from its thickness alone, so pieces can be compared.
-const edgeHeight = (p) => 1.5 + p.t * 0.42,
+// With "Realistic" in App settings it is only kept from getting thinner than a fine line.
+const FINE_LINE = 1.5,
+  edgeHeight = (p) => (state.real ? FINE_LINE : FINE_LINE + p.t * 0.42),
   gapIn = (n) => (n > 5 ? 5 : 7),
   LINES = 2,
   LINE_GAP = 6;
@@ -251,9 +253,8 @@ function paintBox(cv) {
     lineGap = LINE_GAP * (mini ? 0.7 : 1);
   let below = 0; // pixels taken by the sheets under the top one
   const size = (a) => Math.min((w - pad[0] - pad[2]) / (a[2] - a[0]), (h - below - pad[1] - pad[3]) / (a[3] - a[1]));
-  // Full screen starts with the real thickness, never thinner than a fine line.
-  const edge = cv.dataset.real ? 1.5 : edgeHeight(p) * (mini ? 0.6 : live ? 0.8 : 1);
-  const key = [L, W, p.t, w, h, cv.dataset.real, sheets, lines].join();
+  const edge = edgeHeight(p) * (state.real ? 1 : mini ? 0.6 : live ? 0.8 : 1);
+  const key = [L, W, p.t, w, h, state.real, sheets, lines].join();
   let T = 0,
     k,
     a;

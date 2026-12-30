@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-m2OM8VM0JvQUzccDqQzutJ0a4yMHeVpFFORy8PHxKOE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0vQd8x5YNWvWv4UVdq9ebFB6wgs9T5N+bHs9HGRp9qg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2220,17 +2220,6 @@ li:has(> .more) {
 #sheet .about b {
   color: var(--ink);
 }
-#sheet .try {
-  display: grid;
-  gap: 10px;
-  padding: 8px 24px 16px;
-  border-bottom: 1px solid var(--rim);
-}
-#sheet .try h3 {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 550;
-}
 #full {
   width: 100%;
   height: 100%;
@@ -2279,10 +2268,6 @@ li:has(> .more) {
   object-fit: contain;
   scroll-snap-align: start;
   scroll-snap-stop: always;
-}
-#full .seg {
-  flex: none;
-  margin: 0 var(--side) 6px;
 }
 #full .dots {
   padding: 12px;
@@ -3324,6 +3309,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
+//   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14
 //   r2..r5   which one-time conversions of older data are done
@@ -5549,6 +5535,7 @@ const ICONS = {
     sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
     lshape: 'M3 4l9-1v8l9 1v9H3zM5 5.8V19h14v-5.2l-9-1V5.25z',
     menu: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
+    tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
     up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
     filter: 'M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z',
     down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
@@ -6005,7 +5992,9 @@ const FLOAT = 0.3;
 // with two lines under the piece, the same for any count, so nobody counts sheets there.
 const STACK = 10;
 // Real edges would be about a pixel high on a big sheet. Every edge gets a height from its thickness alone, so pieces can be compared.
-const edgeHeight = (p) => 1.5 + p.t * 0.42,
+// With "Realistic" in App settings it is only kept from getting thinner than a fine line.
+const FINE_LINE = 1.5,
+  edgeHeight = (p) => (state.real ? FINE_LINE : FINE_LINE + p.t * 0.42),
   gapIn = (n) => (n > 5 ? 5 : 7),
   LINES = 2,
   LINE_GAP = 6;
@@ -6192,9 +6181,8 @@ function paintBox(cv) {
     lineGap = LINE_GAP * (mini ? 0.7 : 1);
   let below = 0; // pixels taken by the sheets under the top one
   const size = (a) => Math.min((w - pad[0] - pad[2]) / (a[2] - a[0]), (h - below - pad[1] - pad[3]) / (a[3] - a[1]));
-  // Full screen starts with the real thickness, never thinner than a fine line.
-  const edge = cv.dataset.real ? 1.5 : edgeHeight(p) * (mini ? 0.6 : live ? 0.8 : 1);
-  const key = [L, W, p.t, w, h, cv.dataset.real, sheets, lines].join();
+  const edge = edgeHeight(p) * (state.real ? 1 : mini ? 0.6 : live ? 0.8 : 1);
+  const key = [L, W, p.t, w, h, state.real, sheets, lines].join();
   let T = 0,
     k,
     a;
@@ -6806,6 +6794,16 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.33',
+    '30 Dec 2026, 11:25',
+    [
+      'New in the main menu: “App settings”, for how the app looks and behaves on this phone.',
+      '“Thickness in drawings” is set there once, for every drawing in the app: “Exaggerated” (as before) or “Realistic”. The example above it changes at once.',
+      'The switch under the full screen drawing is gone. Full screen used to start with the real thickness, now it follows the setting.',
+      '“Options on a piece” (menu or swipe) moved from the top of the main menu to App settings.',
+    ],
+  ],
   [
     '0.32',
     '30 Dec 2026, 11:01',
@@ -8709,7 +8707,7 @@ function headerHtml(stay) {
                     ? state.label.left
                       ? 'Add an offcut'
                       : 'Add a piece'
-                    : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
+                    : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news', 'settings'].includes(state.v)
                       ? 'Panel Pantry'
                       : state.flow === 'add'
                         ? 'Add a piece'
@@ -9822,7 +9820,7 @@ const actions = {
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
     openSheet(
       'Menu',
-      `${cardSwitch()}<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul>`,
+      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul>`,
     );
   },
   shutsheet() {
@@ -9942,9 +9940,7 @@ const actions = {
     f.className = draw ? 'draw' : '';
     f.setAttribute('aria-label', draw ? 'Drawing' : 'Photos');
     f.innerHTML = draw
-      ? drawingHtml(p, state.cut ? neededSize() : 0, state.cut, 1) +
-        `<div class="seg"><button data-a="real" data-v="1">Real thickness</button><button data-a="real" data-v="">Exaggerated</button></div>` +
-        shut
+      ? drawingHtml(p, state.cut ? neededSize() : 0, state.cut, 1) + shut
       : `<div class="reel" tabindex="0">${a.map((x, i) => `<img src="${esc(x)}" data-a="nextpic" alt="Photo ${i + 1} of ${a.length}">`).join('')}</div>${a.length > 1 ? dotsHtml(a.length) : '<div class="dots"></div>'}${shut}`;
     f.showModal();
     $('shut').focus();
@@ -9952,24 +9948,12 @@ const actions = {
     if (draw) {
       yaw = YAW;
       lean = 0;
-      actions.real({ v: '1' });
+      paintBox(f.querySelector('canvas'));
     } else {
       const t = f.firstChild;
       t.scrollLeft = +d.v * t.clientWidth;
       updateDots(t);
     }
-  },
-  real(d) {
-    const c = $('full').querySelector('canvas');
-    c.dataset.real = d.v;
-    $('full')
-      .querySelectorAll('.seg button')
-      .forEach((b) => {
-        const on = b.dataset.v === d.v;
-        b.className = on ? 'on' : '';
-        b.setAttribute('aria-pressed', on);
-      });
-    paintBox(c);
   },
   shut() {
     $('full').close();
@@ -12148,26 +12132,15 @@ sheet.addEventListener('click', (e) => {
 /* ==== card-menu.js ==== */
 // What can be done with a piece without opening it, in My stock and in the results of Find.
 //
-// Two ways to get there while they are being tried out, switched in the main menu: a button with three dots on every card, which opens
+// Two ways to get there while they are being tried out, switched in App settings (settings.js): a button with three dots on every card, which opens
 // a small menu (the default), or pushing the card to the left (state.swipes = 1, see swipe.js).
-// To settle for the menu: remove swipe.js with its styles, state.swipes, cardSwitch() and actions.cards.
-// To settle for swiping: remove moreButton(), cardSwitch(), actions.cards and actions.cardmenu.
+// To settle for the menu: remove swipe.js with its styles, state.swipes, its entry in settings.js and actions.cards.
+// To settle for swiping: remove moreButton(), actions.cardmenu, its entry in settings.js and actions.cards.
 
 const moreButton = (p, n) =>
   state.swipes || !['stock', 'results'].includes(state.v)
     ? ''
     : `<button class="more" id="more-${p.id}-${n || 0}" data-a="cardmenu" data-v="${p.id}" data-n="${n || 0}" aria-label="Options for ${esc(pieceName(p))}, ${sizeText(p)}">${icon('menu')}</button>`;
-
-const cardSwitch = () =>
-  `<div class="try"><h3>Options on a piece</h3><div class="seg" role="group" aria-label="Options on a piece">${[
-    [0, 'Menu'],
-    [1, 'Swipe'],
-  ]
-    .map(
-      ([v, t]) =>
-        `<button id="cards-${v}" data-a="cards" data-v="${v}" class="${!!v === !!state.swipes ? 'on' : ''}" aria-pressed="${!!v === !!state.swipes}">${t}</button>`,
-    )
-    .join('')}</div></div>`;
 
 // Can it still be reserved, and what exactly: with a size from Find it is the cut and not the sheet, n = how many of them
 const reservable = (p, n) => {
@@ -12180,15 +12153,6 @@ const reservable = (p, n) => {
 };
 
 Object.assign(actions, {
-  cards(d) {
-    state.swipes = +d.v;
-    render();
-    for (const b of document.querySelectorAll('.try button')) {
-      const on = +b.dataset.v === state.swipes;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on);
-    }
-  },
   cardmenu(d) {
     const p = pieceById(+d.v),
       { can, what } = reservable(p, +d.n),
@@ -12234,6 +12198,61 @@ Object.assign(actions, {
     state.id = +d.v;
     state.cut = state.v === 'results' ? +d.n || 0 : 0;
     actions.reserve({ v: d.ask });
+  },
+});
+
+/* ==== settings.js ==== */
+// App settings, from the main menu: how the app looks and behaves on this phone. Nothing about the stock or a project belongs here.
+// They are not in the backup, so loading one leaves them as they are.
+
+// One setting with two answers: options are [value, label], the first one is what a new phone starts with
+const settingSwitch = (action, name, now, options) =>
+  `<div class="seg" role="group" aria-label="${name}">${options
+    .map(([v, t]) => {
+      const on = v === (now || 0);
+      return `<button id="${action}-${v}" data-a="${action}" data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${on}">${t}</button>`;
+    })
+    .join('')}</div>`;
+
+// The thickest piece in stock shows best what the thickness setting does
+const thicknessSample = () => {
+  const p = state.stock.reduce((a, b) => (a && a.t >= b.t ? a : b), null);
+  return p
+    ? `<canvas class="box" data-p="${p.id}" role="img" aria-label="Example: ${sizeText(p)}, ${p.t} mm thick"></canvas>`
+    : '';
+};
+
+Object.assign(screens, {
+  settings() {
+    return {
+      h: `<h1>App settings</h1><section class="field"><h2>Thickness in drawings</h2>${thicknessSample()}${settingSwitch(
+        'real',
+        'Thickness in drawings',
+        state.real,
+        [
+          [0, 'Exaggerated'],
+          [1, 'Realistic'],
+        ],
+      )}</section><section class="field"><h2>Options on a piece</h2>${settingSwitch(
+        'cards',
+        'Options on a piece',
+        state.swipes,
+        [
+          [0, 'Menu'],
+          [1, 'Swipe'],
+        ],
+      )}</section>`,
+    };
+  },
+});
+Object.assign(actions, {
+  real(d) {
+    state.real = +d.v;
+    render();
+  },
+  cards(d) {
+    state.swipes = +d.v;
+    render();
   },
 });
 
@@ -13033,7 +13052,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-f1f9063a') {
+    if (all.length && all.at(-1) !== 'sheet-stock-756a419c') {
       due = true;
       swap();
     }

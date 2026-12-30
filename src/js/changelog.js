@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.33',
+    '30 Dec 2026, 11:25',
+    [
+      'New in the main menu: “App settings”, for how the app looks and behaves on this phone.',
+      '“Thickness in drawings” is set there once, for every drawing in the app: “Exaggerated” (as before) or “Realistic”. The example above it changes at once.',
+      'The switch under the full screen drawing is gone. Full screen used to start with the real thickness, now it follows the setting.',
+      '“Options on a piece” (menu or swipe) moved from the top of the main menu to App settings.',
+    ],
+  ],
+  [
     '0.32',
     '30 Dec 2026, 11:01',
     [

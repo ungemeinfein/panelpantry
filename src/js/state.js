@@ -24,6 +24,7 @@
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
+//   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14
 //   r2..r5   which one-time conversions of older data are done

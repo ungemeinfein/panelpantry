@@ -286,7 +286,7 @@ const actions = {
       soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
     openSheet(
       'Menu',
-      `${cardSwitch()}<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul>`,
+      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${soon('check', 'Stocktake')}${soon('sync', 'Sync between devices')}</ul>`,
     );
   },
   shutsheet() {
@@ -406,9 +406,7 @@ const actions = {
     f.className = draw ? 'draw' : '';
     f.setAttribute('aria-label', draw ? 'Drawing' : 'Photos');
     f.innerHTML = draw
-      ? drawingHtml(p, state.cut ? neededSize() : 0, state.cut, 1) +
-        `<div class="seg"><button data-a="real" data-v="1">Real thickness</button><button data-a="real" data-v="">Exaggerated</button></div>` +
-        shut
+      ? drawingHtml(p, state.cut ? neededSize() : 0, state.cut, 1) + shut
       : `<div class="reel" tabindex="0">${a.map((x, i) => `<img src="${esc(x)}" data-a="nextpic" alt="Photo ${i + 1} of ${a.length}">`).join('')}</div>${a.length > 1 ? dotsHtml(a.length) : '<div class="dots"></div>'}${shut}`;
     f.showModal();
     $('shut').focus();
@@ -416,24 +414,12 @@ const actions = {
     if (draw) {
       yaw = YAW;
       lean = 0;
-      actions.real({ v: '1' });
+      paintBox(f.querySelector('canvas'));
     } else {
       const t = f.firstChild;
       t.scrollLeft = +d.v * t.clientWidth;
       updateDots(t);
     }
-  },
-  real(d) {
-    const c = $('full').querySelector('canvas');
-    c.dataset.real = d.v;
-    $('full')
-      .querySelectorAll('.seg button')
-      .forEach((b) => {
-        const on = b.dataset.v === d.v;
-        b.className = on ? 'on' : '';
-        b.setAttribute('aria-pressed', on);
-      });
-    paintBox(c);
   },
   shut() {
     $('full').close();

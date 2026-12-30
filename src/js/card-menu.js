@@ -1,25 +1,14 @@
 // What can be done with a piece without opening it, in My stock and in the results of Find.
 //
-// Two ways to get there while they are being tried out, switched in the main menu: a button with three dots on every card, which opens
+// Two ways to get there while they are being tried out, switched in App settings (settings.js): a button with three dots on every card, which opens
 // a small menu (the default), or pushing the card to the left (state.swipes = 1, see swipe.js).
-// To settle for the menu: remove swipe.js with its styles, state.swipes, cardSwitch() and actions.cards.
-// To settle for swiping: remove moreButton(), cardSwitch(), actions.cards and actions.cardmenu.
+// To settle for the menu: remove swipe.js with its styles, state.swipes, its entry in settings.js and actions.cards.
+// To settle for swiping: remove moreButton(), actions.cardmenu, its entry in settings.js and actions.cards.
 
 const moreButton = (p, n) =>
   state.swipes || !['stock', 'results'].includes(state.v)
     ? ''
     : `<button class="more" id="more-${p.id}-${n || 0}" data-a="cardmenu" data-v="${p.id}" data-n="${n || 0}" aria-label="Options for ${esc(pieceName(p))}, ${sizeText(p)}">${icon('menu')}</button>`;
-
-const cardSwitch = () =>
-  `<div class="try"><h3>Options on a piece</h3><div class="seg" role="group" aria-label="Options on a piece">${[
-    [0, 'Menu'],
-    [1, 'Swipe'],
-  ]
-    .map(
-      ([v, t]) =>
-        `<button id="cards-${v}" data-a="cards" data-v="${v}" class="${!!v === !!state.swipes ? 'on' : ''}" aria-pressed="${!!v === !!state.swipes}">${t}</button>`,
-    )
-    .join('')}</div></div>`;
 
 // Can it still be reserved, and what exactly: with a size from Find it is the cut and not the sheet, n = how many of them
 const reservable = (p, n) => {
@@ -32,15 +21,6 @@ const reservable = (p, n) => {
 };
 
 Object.assign(actions, {
-  cards(d) {
-    state.swipes = +d.v;
-    render();
-    for (const b of document.querySelectorAll('.try button')) {
-      const on = +b.dataset.v === state.swipes;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on);
-    }
-  },
   cardmenu(d) {
     const p = pieceById(+d.v),
       { can, what } = reservable(p, +d.n),

@@ -448,7 +448,7 @@ function headerHtml(stay) {
                     ? state.label.left
                       ? 'Add an offcut'
                       : 'Add a piece'
-                    : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news'].includes(state.v)
+                    : ['presets', 'mat', 'thickness', 'moveto', 'files', 'load', 'news', 'settings'].includes(state.v)
                       ? 'Panel Pantry'
                       : state.flow === 'add'
                         ? 'Add a piece'

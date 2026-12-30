@@ -1279,11 +1279,11 @@ test('saving an edit leads back to where it started: the page of the piece, or t
     await page.tap('#back');
     assert.deepEqual(await at(), ['piece', ['home', 'stock'], id]);
     await page.tap('#back');
-    // swiped in My stock, once that is switched on in the menu
+    // swiped in My stock, once that is switched on in App settings
     await page.tap('#opts');
+    await page.tap('#o-settings');
     await page.tap('#cards-1');
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
+    await page.tap('#back');
     const row = page.locator(`#p-${id}`);
     await row.evaluate((r) => r.scrollIntoView({ block: 'center' })); // clear of the message with Undo
     const box = await row.boundingBox(),
@@ -1486,7 +1486,6 @@ test('the options on a piece: a menu on every card, or swiping, in My stock and 
       await answer(page, ['600', '400', '1']);
       await page.waitForSelector('.list .piece');
     };
-    const shut = () => page.waitForSelector('#sheet:not([open])', { state: 'attached' });
     // My stock: the menu doesn't open the piece, and reserving comes back to the list
     await page.tap('#b-start-stock');
     await page.locator('.rows .more').first().tap();
@@ -1518,9 +1517,9 @@ test('the options on a piece: a menu on every card, or swiping, in My stock and 
     // the same by swiping
     await page.tap('#home');
     await page.tap('#opts');
+    await page.tap('#o-settings');
     await page.tap('#cards-1');
-    await page.keyboard.press('Escape');
-    await shut();
+    await page.tap('#back');
     await search();
     assert.equal(await page.locator('.more').count(), 0);
     const box = await page.locator('.list .piece').first().boundingBox(),
@@ -2173,4 +2172,44 @@ test('swiping the pills goes round in both directions, and a tiny move or a scro
     assert.equal(await swipe(5), 'Paint');
     const visible = await page.locator('#wheel button:visible').allInnerTexts();
     assert.deepEqual(visible.sort(), ['Hardware', 'Paint', 'Sheet wood']);
+  }));
+
+test('the thickness in drawings is one setting for all of them, and stays after a restart', () =>
+  phone(async (page) => {
+    const picture = () =>
+        page
+          .locator('#view canvas.box')
+          .first()
+          .evaluate((c) => c.toDataURL()),
+      fullScreen = async () => {
+        await page.tap('#b-start-stock');
+        await page.locator('.rows .piece').first().tap();
+        await page.waitForSelector('#view canvas[data-big]');
+        await page.waitForTimeout(1700); // it has turned into place
+        const small = await picture();
+        await page.evaluate(() => document.querySelector('[data-a=look]').click());
+        await page.waitForSelector('#full canvas');
+        assert.equal(await page.locator('#full .seg').count(), 0, 'no switch on the piece');
+        const big = await page.locator('#full canvas').evaluate((c) => c.toDataURL());
+        await page.tap('#shut');
+        await page.tap('#back');
+        await page.tap('#back');
+        return [small, big];
+      };
+    const before = await fullScreen();
+    await page.tap('#opts');
+    await page.tap('#o-settings');
+    assert.equal(await page.locator('#real-0').getAttribute('aria-pressed'), 'true');
+    await page.waitForTimeout(300);
+    const sample = await picture();
+    await page.tap('#real-1');
+    await page.waitForTimeout(300);
+    assert.notEqual(await picture(), sample, 'the example shows the difference');
+    await page.reload();
+    await page.waitForSelector('#head');
+    assert.equal((await stored(page)).real, 1);
+    if ((await stored(page)).v !== 'home') await page.tap('#back');
+    const after = await fullScreen();
+    assert.notEqual(after[0], before[0]);
+    assert.notEqual(after[1], before[1]);
   }));
