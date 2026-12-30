@@ -9,11 +9,12 @@
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
 //   state.sid       the one whose page is open
 //   state.sup       the one being added or edited; amt and unit = its bucket size as typed, len and d as typed too
-//   state.bought    after "Got it" on the shopping list, while it asks how many: id, q
+//                   at, n = when it was ticked off on the shopping list and how many were bought, see extras.js
+//   state.bought    while the shopping list asks how many were bought: id, q
 //
 // Whether a box is nearly empty is not kept: new or opened is all that anyone keeps up to date.
 
-const SUPPLY_SCREENS = ['supplies', 'supply', 'u_filter', 'u_form', 'u_got'];
+const SUPPLY_SCREENS = ['supplies', 'supply', 'u_filter', 'u_form'];
 const MOST_ML = 1e6;
 const MOST_LEN = 2000;
 const MOST_D = 30;
@@ -109,10 +110,18 @@ function readSupplies(list, photos, locs) {
       low: [1, 2].includes(s?.low) ? s.low : 0,
       ...(toNumber(s?.on) > 0 && { on: toNumber(s.on) }),
       ...(toNumber(s?.ed) > 0 && { ed: toNumber(s.ed) }),
+      ...(toNumber(s?.at) > 0 && { at: toNumber(s.at), n: count(s.n) }),
       ...(typeof s?.s === 'string' && { s: s.s.slice(0, 1000) }),
     }))
     .filter((s) => s.k && s.name && (s.k !== 'bucket' || s.ml))
     .map((s) => ({ id: newId(), ...s }));
+}
+
+function paintBought() {
+  const { id, q } = state.bought,
+    focused = sheet.contains(document.activeElement) && document.activeElement.id;
+  sheet.innerHTML = `<div><h2>How many did you buy?</h2><p>${nameHtml(supplyById(id))}</p><div class="howmany spread"><button id="asklessq" data-a="boughtq" data-v="-1" aria-label="One fewer"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="boughtq" data-v="1" aria-label="One more"${q >= mostOf('bought.q') ? ' disabled' : ''}>+</button></div><button class="main" id="askgo" data-a="addbought">Tick off</button><button class="vh" data-a="shutsheet">Close</button></div>`;
+  if (focused) $(focused)?.focus({ preventScroll: true });
 }
 
 // ---- the screens
@@ -228,13 +237,6 @@ ${detailsCard([['Item no.', esc(s.no)], ...datesOf(s)], editLink('editsupply', s
           '',
         )}</div></section><div class="partin details">${supplyField('no', 'Product number (optional)', s.no, 'typed')}</div>${s.id ? `<div class="links">${actionButton('dropsupply', s.id, 'Remove from the list', 'link')}</div>` : ''}`,
       b: '<button class="main" id="next" data-a="savesupply">Save</button>',
-    };
-  },
-  u_got() {
-    const s = supplyById(state.bought.id);
-    return {
-      h: `${answerPills(supplyName(s))}<h1>How many did you buy?</h1>${countInput('bought.q', state.bought.q, 'typed')}`,
-      b: '<button class="main" id="next" data-a="addbought">Save</button>',
     };
   },
 });
@@ -403,19 +405,37 @@ Object.assign(actions, {
     supplyChanged(s, before);
     render();
   },
+  // ticked off on the shopping list: how many there are now is worth a question, as the stock goes by it
   gotsupply(d) {
     state.bought = { id: +d.v, q: 1 };
-    go('u_got');
+    sheet.dataset.kind = 'ask';
+    openSheet('How many did you buy?', '');
+    placeAsk();
+    paintBought();
+  },
+  boughtq(d) {
+    state.bought.q = Math.max(1, Math.min(mostOf('bought.q'), state.bought.q + +d.v));
+    paintBought();
   },
   addbought() {
-    const s = supplyById(state.bought.id),
-      n = pieceCount(state.bought.q, mostOf('bought.q'));
-    rememberUndo(`Bought: ${n}× ${supplyName(s)}.`);
-    s.q += n;
+    const { id, q } = state.bought,
+      s = supplyById(id);
+    leaveOverlays();
+    dropUndo();
+    s.q += q;
     s.low = 0;
+    s.ed = s.at = Date.now();
+    s.n = q;
+    render();
+  },
+  ungotsupply(d) {
+    const s = supplyById(+d.v);
+    dropUndo();
+    s.q = Math.max(0, s.q - s.n);
+    s.low = 1;
     s.ed = Date.now();
-    state.bought = null;
-    state.hist.pop();
-    go('shop', 1);
+    delete s.at;
+    delete s.n;
+    render();
   },
 });

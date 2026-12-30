@@ -358,6 +358,7 @@ Object.assign(actions, {
     actions.take(1, pr);
   },
   shop(d) {
+    forgetTicked();
     state.shop = +d.v;
     go('shop');
   },
@@ -377,15 +378,13 @@ Object.assign(actions, {
     state.shopFull = d.v ? 1 : 0;
     render();
   },
+  // one line of the shopping list, on or off
   bought(d) {
-    const parts = partsOnLine(d.v),
-      loose = shoppingScope().find((pr) => pr.loose);
-    // nothing keeps a part without a project once it is bought
-    if (loose?.parts.some((x) => parts.includes(x))) {
-      rememberUndo('Bought, and off the list.');
-      loose.parts = loose.parts.filter((x) => !parts.includes(x));
-    } else dropUndo();
-    for (const x of parts) {
+    dropUndo();
+    for (const x of partsOnLine(d.v)) {
+      if (!x.buy) continue;
+      x.tk = (justTicked(x) ? x.tk || 0 : 0) + x.buy;
+      x.at = Date.now();
       x.got += x.buy;
       x.buy = 0;
     }
@@ -394,8 +393,12 @@ Object.assign(actions, {
   unbought(d) {
     dropUndo();
     for (const x of partsOnLine(d.v)) {
-      x.buy += x.got;
-      x.got = 0;
+      const n = tickedCount(x);
+      if (!n) continue;
+      x.buy += n;
+      x.got -= n;
+      delete x.at;
+      delete x.tk;
     }
     render();
   },

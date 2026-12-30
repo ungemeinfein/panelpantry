@@ -14,7 +14,7 @@
 //   - On a screen that asks something ("Which did you cut?", "Reserve from my stock") the box is the answer, so there are no dots.
 //     Where nothing can be opened, the whole row ticks.
 //   - Projects and parts have no dots: one tap opens the very screen where all of that is done.
-//   - On the shopping list the one thing to do is a button at the right, "Got it".
+//   - On the shopping list, as on the maintenance checklist, the whole row ticks. What is ticked is struck through (kind: 'ticked').
 //
 // The amount is always the same badge, only for more than one: on the drawing, else at the right, and in the second line where the
 // right is taken by a button or the item is a big card.

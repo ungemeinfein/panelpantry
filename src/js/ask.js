@@ -26,6 +26,11 @@ function openAsk(take) {
   t.ask = 1;
   sheet.dataset.kind = 'ask';
   openSheet(askTitle(), '');
+  placeAsk();
+  render(); // the switch; it paints the dialog too
+}
+// above the bar at the bottom, not over it
+function placeAsk() {
   const box = $('phone').getBoundingClientRect(),
     bar = $('bar').offsetHeight;
   sheet.style.setProperty('--clear', `${bar}px`);
@@ -34,7 +39,6 @@ function openAsk(take) {
     width: `${box.width - 24}px`,
     bottom: `${Math.max(0, innerHeight - box.bottom) + bar + 10}px`,
   });
-  render(); // the switch; it paints the dialog too
 }
 const askTitle = () => {
   const { then, step } = state.take;

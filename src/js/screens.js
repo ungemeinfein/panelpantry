@@ -461,7 +461,6 @@ const SECTIONS = {
   join: 'Sync between devices',
   reserved: 'Reserved',
   shop: 'Shopping list',
-  u_got: 'Shopping list',
 };
 function headerHtml(stay) {
   if (state.v === 'home') return cartButton() + menuButton();
@@ -526,7 +525,6 @@ const screenIsStale = () =>
   (state.v === 'u_form' && !state.sup) ||
   (state.v === 'supply' && !supplyById(state.sid)) ||
   (state.v === 'u_filter' && !Object.hasOwn(SUPPLY_FILTERS, state.uq || '')) ||
-  (state.v === 'u_got' && !supplyById(state.bought?.id)) ||
   (state.v === 'receipt' && !receiptById(state.receipt)) ||
   (state.v === 'load' && !pendingBackup) ||
   (state.v === 'sync' && !SYNC) ||

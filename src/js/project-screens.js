@@ -75,7 +75,8 @@ const sheetCard = (pr, s, links) => {
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
 // what is on the list of all projects: wood and supplies
-const toBuyCount = () => sum(everyList(), (pr) => projectStatus(pr).buy) + lowSupplies().length + state.extras.length;
+const toBuyCount = () =>
+  sum(everyList(), (pr) => projectStatus(pr).buy) + lowSupplies().length + state.extras.filter((x) => !x.at).length;
 // the list as it is on show, to copy or send; supplies belong to no project
 const listText = () =>
   [shoppingText(shoppingList(shoppingScope()), !!state.shopFull), state.shop ? '' : suppliesToBuy(lowSupplies())]
@@ -344,17 +345,19 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
   shop() {
     const scope = shoppingScope(),
       groups = shoppingList(scope),
-      bought = shoppingList(scope, 'got'),
-      supplies = state.shop ? [] : lowSupplies(),
+      ticked = shoppingList(scope, tickedCount),
+      supplies = state.shop ? [] : state.supplies.filter((s) => s.low || justTicked(s)).sort(bySupplyName),
       full = !!state.shopFull,
       byProject = !state.shop && !!state.shopBy,
-      // the list as it is on show: in one, or one after another for each project that has something on it
-      split = (field) =>
+      // the list as it is on show: in one, or one after another for each project that has something on it. What is ticked stays
+      // in its place between the rest, except with full sheets, where the parts are not on show
+      split = (many) =>
         (byProject ? scope : [null])
-          .map((pr) => ({ pr, groups: shoppingList(pr ? [pr] : scope, field) }))
+          .map((pr) => ({ pr, groups: shoppingList(pr ? [pr] : scope, many) }))
           .filter((x) => x.groups.length)
-          .map((x) => ({ ...x, costs: estimateAll(x.groups, full) })),
-      lists = split('buy'),
+          .map((x) => ({ ...x, open: shoppingList(x.pr ? [x.pr] : scope) }))
+          .map((x) => ({ ...x, costs: estimateAll(x.open, full) })),
+      lists = split(full ? undefined : (x) => x.buy + tickedCount(x)),
       // the whole of it is bought in one go, so its price is the same either way
       costs = estimateAll(groups, full),
       // the price of one material, or the way to enter it
@@ -385,22 +388,30 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
         costs.sum === undefined
           ? ''
           : `<div class="total"><b>${aboutPrice(costs.sum).replace('a', 'A')}</b><p>Not included: ${leftOut.join(', ')}</p></div>`,
-      row = (g, r, a, label, pr) =>
-        listItem({
+      row = (g, r, on, pr) => {
+        const key = [g.m, g.t, r.l, r.w, pr?.id || ''].join('|');
+        return listItem({
+          id: `${on ? 'got' : 'buy'}-${esc(key)}`,
+          kind: on ? 'ticked' : '',
           title: bigSizeHtml(r),
-          what: [amountHtml({ q: r.n }), esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', '))]
-            .filter(Boolean)
-            .join(' '),
+          what: esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
           facts: [!state.shop && !pr && unique(r.from.map(([pr]) => pr)).map(projectHtml).join(', ')], // prettier-ignore
-          side: `<button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w, pr?.id || ''].join('|'))}">${label}</button>`,
-        }),
-      list = ({ groups, costs, pr }, a, label, priced) =>
-        groups
-          .map(
-            (g, i) =>
-              `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${priced ? costLine(g, costs.all[i]) : ''}</div>${listHtml(g.rows.map((r) => row(g, r, a, label, pr)))}</section>`,
-          )
-          .join(''),
+          side: amountHtml({ q: r.n }),
+          tick: { a: on ? 'unbought' : 'bought', v: key, on },
+        });
+      },
+      list = ({ groups, open, costs, pr }) => {
+        const got = shoppingList(pr ? [pr] : scope, tickedCount),
+          same = (g) => (x) => x.m === g.m && x.t === g.t;
+        return groups
+          .map((g) => {
+            const at = open.findIndex(same(g)),
+              rows = [[open[at], 0], [got.find(same(g)), 1]].flatMap(([x, on]) => (x ? x.rows.map((r) => [r, on]) : [])); // prettier-ignore
+            rows.sort(([a], [b]) => area(b) - area(a) || b.l - a.l);
+            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${at < 0 ? '' : costLine(open[at], costs.all[at])}</div>${listHtml(rows.map(([r, on]) => row(g, r, on, pr)))}</section>`;
+          })
+          .join('');
+      },
       sheets = ({ groups, costs }) =>
         groups
           .map((g, i) => {
@@ -430,7 +441,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       seg = (label, id, a, now, choices) =>
         `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`;
     const share = touchScreen.matches && navigator.share,
-      apart = !state.shop && state.extras.length, // those are not in the text
+      apart = !state.shop && state.extras.some((x) => !x.at), // those are not in the text
       copy = copiedText && copiedText === listText() ? 'Copied' : apart ? 'Copy for supplier' : 'Copy list';
     return {
       h: `${
@@ -438,7 +449,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           ? `<h1>${projectHtml(scope[0])}</h1>`
           : `<h1 class="vh">Shopping list</h1>${oneByOneField('extra.text', 'addextra')}${extrasHtml()}`
       }${
-        !state.shop && (groups.length || bought.length)
+        !state.shop && (groups.length || ticked.length)
           ? seg('Show', 'show', 'shopby', byProject, [
               ['', 'Everything'],
               ['1', 'By project'],
@@ -449,10 +460,10 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
           ? `${seg('Order as', 'as', 'shopas', full, [
               ['', 'Cut to size'],
               ['1', 'Full sheets'],
-            ])}${total}${lists.map((x) => name(x, 1) + (full ? sheets(x) : list(x, 'bought', 'Got it', 1))).join('')}`
-          : supplies.length || (!state.shop && state.extras.length)
-            ? ''
-            : '<p>Nothing left to buy.</p>'
+            ])}${total}`
+          : ''
+      }${lists.map((x) => name(x, 1) + (full ? sheets(x) : list(x))).join('')}${
+        lists.length || supplies.length || (!state.shop && state.extras.length) ? '' : '<p>Nothing left to buy.</p>'
       }${
         supplies.length
           ? `<section class="field"><h2${byProject ? ' class="part"' : ''}>Supplies</h2>${listHtml(
@@ -460,21 +471,18 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                 listItem({
                   name: 1,
                   title: nameHtml(s),
+                  id: `low-${s.id}`,
+                  kind: s.low ? '' : 'ticked',
                   facts: [inPaint(s) && volumeText(s.ml), amountText(s), s.no && `Product number ${esc(s.no)}`],
-                  side: actionButton('gotsupply', s.id, 'Got it', 'quiet'),
+                  side: s.low ? '' : amountHtml({ q: s.n }),
+                  tick: { a: s.low ? 'gotsupply' : 'ungotsupply', v: s.id, on: !s.low },
                 }),
               ),
             )}</section>`
           : ''
-      }${
-        bought.length
-          ? `<h2 class="part">Bought</h2>${split('got')
-              .map((x) => list(x, 'unbought', 'Put back'))
-              .join('')}`
-          : ''
       }${state.shop ? `<div class="links">${actionButton('shop', 0, 'See the whole list', 'link')}</div>` : ''}`,
       b:
-        !groups.length && !supplies.length
+        !groups.length && !lowSupplies().length
           ? ''
           : share
             ? actionButton('copylist', '', copy, 'link') +

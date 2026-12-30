@@ -60,7 +60,7 @@ const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sh
 // ids are made up on the spot, so '#project-1' stands for the first project, '#p-2' for the second piece and so on
 const nth = async (page, selector) => {
   const [all, kind, n] = selector.match(/([a-z]+)-(\d+)/),
-    list = { p: 'stock', project: 'projects', forproject: 'projects', gotextra: 'extras' }[kind] || 'supplies';
+    list = { p: 'stock', project: 'projects', forproject: 'projects', extra: 'extras' }[kind] || 'supplies';
   return selector.replace(all, `${kind}-${(await stored(page))[list][n - 1].id}`);
 };
 // the dialog for reserving and using, see ask.js
@@ -1105,6 +1105,19 @@ test('the shopping list: got it, put back, copied as text', () =>
     await page.tap('#as-');
     await page.tap('[data-a=bought]');
     assert.equal((await stored(page)).projects[0].parts[0].got, 3);
+    assert.match(await page.locator('.ticked').innerText(), /2790 × 2065/, 'struck through, not gone');
+    // its own list keeps it, the whole one only for a day
+    await page.tap('#b-shop-0');
+    assert.equal(await page.locator('.ticked').count(), 1);
+    await page.clock.install({ time: Date.now() + 25 * 60 * 60 * 1000 });
+    await page.tap('#back');
+    await page.locator('[data-a=shop]').tap();
+    assert.equal(await page.locator('.ticked').count(), 1);
+    await page.tap('#b-shop-0');
+    assert.equal(await page.locator('.ticked').count(), 0);
+    assert.match(await page.locator('#view').innerText(), /Nothing left to buy/);
+    await page.tap('#back');
+    await page.locator('[data-a=shop]').tap();
     await page.tap('[data-a=unbought]');
     assert.equal((await stored(page)).projects[0].parts[0].buy, 3);
   }));
@@ -1583,14 +1596,20 @@ test('what is not in stock can be searched for, and goes on the shopping list wi
     let [pr] = (await stored(page)).projects;
     assert.deepEqual([pr.loose, pr.parts.map((x) => [x.m, x.t, x.l, x.w, x.buy])], [1, [['MDF', t, 800, 400, 3]]]);
     await page.tap('[data-a=bought]');
-    assert.deepEqual((await stored(page)).projects, []);
-    await page.tap('#undoit');
-    assert.equal((await stored(page)).projects[0].parts.length, 1);
+    assert.equal(await page.locator('.ticked').count(), 1);
+    await page.tap('[data-a=unbought]');
+    assert.equal((await stored(page)).projects[0].parts[0].buy, 3);
     // no project of its own, only the list
     await page.tap('#back');
     assert.equal(await page.locator('[data-a=openproject]').count(), 0);
     await page.tap('[data-a=shop]');
     assert.equal(await page.locator('[data-a=bought]').count(), 1);
+    // nothing else keeps it once it was ticked a day ago
+    await page.tap('[data-a=bought]');
+    await page.clock.install({ time: Date.now() + 25 * 60 * 60 * 1000 });
+    await page.tap('#back');
+    await page.tap('[data-a=shop]');
+    assert.deepEqual((await stored(page)).projects, []);
   }));
 
 test('the shopping list opens from the home screen, with everything or by project', () =>
@@ -1664,15 +1683,30 @@ test('anything can go on the shopping list, and stays out of the text for the su
     await page.waitForSelector('#next:has-text("Copied")');
     assert.doesNotMatch(await page.evaluate(() => window.copied), /coffee|sand/i);
     const before = (await stored(page)).stock;
-    await page.tap(await nth(page, '#b-gotextra-2'));
-    await page.tap('#undoit');
-    assert.equal((await names()).length, 2);
-    await page.tap(await nth(page, '#b-gotextra-2'));
+    const coffee = await nth(page, '#extra-2'),
+      ticked = () => page.locator('.ticked').allInnerTexts();
+    await page.tap(coffee);
+    assert.deepEqual(await ticked(), ['Coffee']);
+    await page.tap(coffee);
+    assert.deepEqual(await ticked(), []);
+    await page.tap(coffee);
+    assert.equal((await names()).length, 2, 'struck through, but still there');
     assert.deepEqual((await stored(page)).stock, before);
     await page.tap('#back');
     assert.equal(await page.locator('#cart i').innerText(), '4');
     await page.reload();
     await page.waitForSelector('#cart');
+    await page.tap('#cart');
+    assert.deepEqual(await ticked(), ['Coffee']);
+    // needed once more
+    await field.fill('coffee');
+    await field.press('Enter');
+    assert.deepEqual(await ticked(), []);
+    await page.tap(await nth(page, '#extra-2'));
+    await page.clock.install({ time: Date.now() + 25 * 60 * 60 * 1000 });
+    await page.tap('#back');
+    await page.tap('#cart');
+    assert.deepEqual(await names(), ['Sandpaper, 120 <b>']);
     assert.equal((await stored(page)).extras.length, 1);
   }));
 
@@ -2382,12 +2416,17 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#back');
     await page.tap('#b-shop-0, #cart, [data-a=shop]');
     assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+1 bucket, opened/);
-    await page.tap(await nth(page, '#b-gotsupply-2'));
-    await page.tap('#plus');
-    await page.tap('#next');
+    const row = await nth(page, '#low-2');
+    await page.tap(row);
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await now(), [0, 1, 1], 'closed without an answer');
+    await page.tap(row);
+    assert.equal(await question(page), 'How many did you buy?');
+    await page.tap('#askmoreq');
+    await page.tap('#askgo');
     assert.deepEqual(await now(), [2, 1, 0]);
-    assert.match(await page.locator('#view').innerText(), /Nothing left to buy/);
-    await page.tap('#undoit');
+    assert.equal(await page.locator(`${row}.ticked`).count(), 1);
+    await page.tap(row);
     assert.deepEqual(await now(), [0, 1, 1]);
   }));
 

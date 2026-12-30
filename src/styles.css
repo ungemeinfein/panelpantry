@@ -1503,6 +1503,19 @@ textarea::placeholder {
   font-size: 20px;
   font-weight: 400;
 }
+/* ticked off on the shopping list */
+.piece.ticked .head b {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+/* the small unit sits lower, a line through it would not meet the other one */
+.piece.ticked .head .unit {
+  display: inline-block;
+  white-space: pre;
+}
+.piece.ticked > :not(.tickbox) {
+  opacity: 0.6;
+}
 /* every item has the same text, in rows and on the big cards: number and size lead, material or name follows, the rest is quieter */
 .head {
   display: flex;
@@ -2094,6 +2107,12 @@ button.stage {
   flex: 1;
   font-size: 19px;
   font-weight: 600;
+}
+.howmany.spread {
+  justify-content: space-between;
+}
+.howmany.spread button {
+  flex: 1;
 }
 .howmany button {
   width: 60px;

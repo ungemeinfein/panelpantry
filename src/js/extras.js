@@ -1,4 +1,16 @@
-// Anything else on the shopping list, just words: sandpaper, coffee. The app keeps no stock of it, so once bought it is only taken off.
+// Ticking off on the shopping list. What is ticked stays where it is, struck through, and is gone a day later; until then the box takes
+// the tick back. at = when it was ticked, on whatever it is: a part of a project, a supply or one of the other items.
+const TICKED_FOR = 24 * 60 * 60 * 1000;
+const justTicked = (x) => !!x.at && Date.now() - x.at < TICKED_FOR;
+// how many of a part show as ticked. The list of one project shows all that was ever bought for it, tk = those of the last day
+const tickedCount = (x) => (state.shop ? x.got : justTicked(x) ? Math.min(x.tk || 0, x.got) : 0);
+// nothing else keeps these once they are bought
+function forgetTicked() {
+  state.extras = state.extras.filter((x) => !x.at || justTicked(x));
+  for (const pr of state.projects) if (pr.loose) pr.parts = pr.parts.filter((x) => x.buy || justTicked(x));
+}
+
+// Anything else on the shopping list, just words: sandpaper, coffee. The app keeps no stock of it.
 // It belongs to no project, and stays out of the text for the wood supplier.
 
 // A field for one short item after another, here and on the maintenance checklist: p is its path in state, add the action of its button
@@ -12,7 +24,9 @@ function addOneByOne(what, list, add) {
   stopListening();
   updateMic();
   if (!text) return $(field).focus();
-  if (list.some((x) => x.text.toLowerCase() === text.toLowerCase())) return showError('That is already on the list.');
+  const same = list.find((x) => x.text.toLowerCase() === text.toLowerCase());
+  if (same && !same.at) return showError('That is already on the list.');
+  if (same) list.splice(list.indexOf(same), 1); // bought, and needed once more
   dropUndo();
   add(text);
   state[what].text = micMessage = state.err = '';
@@ -20,34 +34,43 @@ function addOneByOne(what, list, add) {
   if (typing) $(field).focus(); // the next one can follow right away
 }
 const extrasHtml = () =>
-  state.extras.length
+  state.extras.some((x) => !x.at || justTicked(x))
     ? `<section class="field others"><h2>Other items</h2>${listHtml(
-        [...state.extras]
+        state.extras
+          .filter((x) => !x.at || justTicked(x))
           .reverse() // the newest on top, right under the field
           .map((x) =>
-            listItem({ name: 1, title: esc(x.text), side: actionButton('gotextra', x.id, 'Got it', 'quiet') }),
+            listItem({
+              id: `extra-${x.id}`,
+              name: 1,
+              title: esc(x.text),
+              kind: x.at ? 'ticked' : '',
+              tick: { a: 'tickextra', v: x.id, on: x.at },
+            }),
           ),
       )}</section>`
     : '';
 // from a backup file
 const readExtras = (list) =>
   (Array.isArray(list) ? list : [])
-    .map((x) =>
-      String(x?.text || '')
+    .map((x) => ({
+      id: newId(),
+      text: String(x?.text || '')
         .trim()
         .slice(0, 100),
-    ) // prettier-ignore
-    .filter(Boolean)
-    .map((text) => ({ id: newId(), text }));
+      ...(toNumber(x?.at) > 0 && { at: toNumber(x.at) }),
+    }))
+    .filter((x) => x.text);
 
 Object.assign(actions, {
   addextra() {
     addOneByOne('extra', state.extras, (text) => state.extras.push({ id: newId(), text }));
   },
-  gotextra(d) {
+  tickextra(d) {
     const x = state.extras.find((x) => x.id === +d.v);
-    rememberUndo(`Off the list: ${x.text}.`);
-    state.extras = state.extras.filter((y) => y !== x);
+    dropUndo();
+    if (x.at) delete x.at;
+    else x.at = Date.now();
     render();
   },
 });

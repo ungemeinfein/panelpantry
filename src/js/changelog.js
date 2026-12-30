@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.47',
+    '30 Dec 2026, 12:52',
+    [
+      'Shopping list: a box to tick instead of the “Got it” button. Tapping anywhere on the item ticks it.',
+      'What is ticked stays in its place, struck through, and is gone after a day. Until then another tap takes the tick back.',
+      'The list of a single project keeps everything that was bought for it, also struck through.',
+      'Hardware and paint: ticking asks how many you bought, in a small window over the list, and adds them to your stock.',
+      'The number on the cart counts only what is still to buy.',
+    ],
+  ],
+  [
     '0.46',
     '30 Dec 2026, 12:42',
     [

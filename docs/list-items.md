@@ -4,21 +4,21 @@ Every list in the app uses one component, `listItem()` in `src/js/list-item.js`.
 
 A new list starts with `listItem()`. If something doesn't fit, extend the component or add a line with a reason below; don't write a row by hand.
 
-| List                                                                                 | Built by          | In front  | A tap             | Right                    | Dots |
-| ------------------------------------------------------------------------------------ | ----------------- | --------- | ----------------- | ------------------------ | ---- |
-| My stock, similar pieces, "Close, but not a match"                                   | `stockRow`        | number    | opens the piece   | drawing                  | yes  |
-| Reserve from my stock                                                                | `listItem`        | number    | opens, box ticks  | drawing                  | no   |
-| Everything reserved                                                                  | `lineRow 'all'`   | cut label | opens, box ticks  |                          | yes  |
-| Reserved, on the page of a piece                                                     | `lineRow 'piece'` | cut label | shows the options |                          | yes  |
-| Used, in My stock (`usedRow`)                                                        | `listItem`        | number    | only to read      | amount                   | no   |
-| Which did you cut?                                                                   | `lineRow 'ask'`   | cut label | ticks             |                          | no   |
-| What is left?                                                                        | `listItem`        |           | ticks             |                          | no   |
-| Write these on the offcuts, "You already have one of these", used from stock, to buy | `listItem`        |           | only to read      | number, drawing, amount  | no   |
-| Hardware, paint (`supplyRow`)                                                        | `listItem`        |           | opens its page    | picture                  | yes  |
-| Projects                                                                             | `projectRow`      |           | opens the project | its picture              | no   |
-| Parts of a project                                                                   | `partRow`         |           | opens the part    | amount                   | no   |
-| Shopping list, with supplies and other items                                         | `listItem`        |           |                   | "Got it"                 | no   |
-| Maintenance checklist                                                                | `taskRow`         |           | ticks             | "Remove", while removing | no   |
+| List                                                                                 | Built by          | In front  | A tap                         | Right                    | Dots |
+| ------------------------------------------------------------------------------------ | ----------------- | --------- | ----------------------------- | ------------------------ | ---- |
+| My stock, similar pieces, "Close, but not a match"                                   | `stockRow`        | number    | opens the piece               | drawing                  | yes  |
+| Reserve from my stock                                                                | `listItem`        | number    | opens, box ticks              | drawing                  | no   |
+| Everything reserved                                                                  | `lineRow 'all'`   | cut label | opens, box ticks              |                          | yes  |
+| Reserved, on the page of a piece                                                     | `lineRow 'piece'` | cut label | shows the options             |                          | yes  |
+| Used, in My stock (`usedRow`)                                                        | `listItem`        | number    | only to read                  | amount                   | no   |
+| Which did you cut?                                                                   | `lineRow 'ask'`   | cut label | ticks                         |                          | no   |
+| What is left?                                                                        | `listItem`        |           | ticks                         |                          | no   |
+| Write these on the offcuts, "You already have one of these", used from stock, to buy | `listItem`        |           | only to read                  | number, drawing, amount  | no   |
+| Hardware, paint (`supplyRow`)                                                        | `listItem`        |           | opens its page                | picture                  | yes  |
+| Projects                                                                             | `projectRow`      |           | opens the project             | its picture              | no   |
+| Parts of a project                                                                   | `partRow`         |           | opens the part                | amount                   | no   |
+| Shopping list, with supplies and other items                                         | `listItem`        |           | ticks, and strikes it through | amount                   | no   |
+| Maintenance checklist                                                                | `taskRow`         |           | ticks                         | "Remove", while removing | no   |
 
 ## Why some differ
 

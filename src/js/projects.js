@@ -7,7 +7,7 @@
 //                   let = the letters its cuts are labelled with, see "Labels" below
 //                   loose 1 = no project at all: it only holds what is on the shopping list for nothing in particular
 //   a part          id, name, m, t, l, w, q as for pieces, l the longer side; cut = how many are cut from stock, got = how many
-//                   are bought, buy = how many are on the shopping list. What is left over was not checked against the stock yet.
+//                   are bought (at, tk = when and how many were ticked last, see extras.js), buy = how many are on the shopping list. What is left over was not checked against the stock yet.
 //   plan            one entry per sheet: p = id of the piece, cuts = [x, y, length along it, width across it, id of the part, its
 //                   number in the label]. The last one is missing until tidyProjects() has seen the cut.
 //                   Only the cuts are reserved, the rest of the sheet stays free for others.
@@ -629,16 +629,17 @@ const groupSheets = (sheets) => {
 };
 
 // The shopping list of some projects: per material and thickness, the same size from several projects as one line. field: buy or got
-function shoppingList(projects, field = 'buy') {
+// many = how many of a part count: those to buy, or those that are ticked off
+function shoppingList(projects, many = (x) => x.buy) {
   const groups = [];
   for (const pr of projects)
     for (const x of pr.parts) {
-      if (!x[field]) continue;
+      if (!many(x)) continue;
       let g = groups.find((g) => g.m === x.m && g.t === x.t);
       if (!g) groups.push((g = { m: x.m, t: x.t, rows: [] }));
       let r = g.rows.find((r) => r.l === x.l && r.w === x.w);
       if (!r) g.rows.push((r = { l: x.l, w: x.w, n: 0, from: [] }));
-      r.n += x[field];
+      r.n += many(x);
       r.from.push([pr, x]);
     }
   groups.sort((a, b) => a.m.localeCompare(b.m) || a.t - b.t);
@@ -729,6 +730,7 @@ function readProjects(list, ids, pics, own = []) {
           cut: count(x.cut),
           got: count(x.got),
           buy: count(x.buy),
+          ...(toNumber(x.at) > 0 && { at: toNumber(x.at), tk: count(x.tk) }),
         };
       })
       .filter((x, k, all) => x.id && x.m && x.t && x.w && all.findIndex((y) => y.id === x.id) === k);

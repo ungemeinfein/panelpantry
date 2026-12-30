@@ -32,6 +32,7 @@ const start = async (d) => {
   state.supplies ??= [];
   migrateSupplies();
   state.extras ??= [];
+  forgetTicked();
   state.given ??= {};
   state.extra ??= { text: '' };
   state.tasks ??= starterTasks();
