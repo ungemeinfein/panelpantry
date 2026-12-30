@@ -660,17 +660,17 @@ function shoppingList(projects, many = (x) => x.buy) {
 // as big as a full sheet: it is bought as one, with nothing to cut
 const isWholeSheet = (m, r) => !!materialByName(m) && hasFullSheet(materialByName(m), r.l, r.w);
 const sheetNumber = (m, t, r) => materialByName(m).buy?.[buyKey(t, [r.l, r.w])]?.no;
-// The full sheets that hold all of it, one entry { f, n, no } per size: those that are wanted as they are, and for everything else the
+// The full sheets that hold all of it, one entry { f, n, no, rows } per size, rows = what it is for: those that are wanted as they are, and for everything else the
 // size that takes the least wood. Undefined when no size is known or one part is too big
 function fullSheetsFor({ m, t, rows }) {
   const whole = rows.filter((r) => isWholeSheet(m, r)),
     rest = rows.filter((r) => !isWholeSheet(m, r)),
     cut = rest.length ? sheetsToCut({ m, t, rows: rest }) : null;
   if (rest.length && !cut) return undefined;
-  const all = whole.map((r) => ({ f: [r.l, r.w], n: r.n, no: sheetNumber(m, t, r) })),
+  const all = whole.map((r) => ({ f: [r.l, r.w], n: r.n, no: sheetNumber(m, t, r), rows: [r] })),
     same = cut && all.find((s) => s.f[0] === cut.f[0] && s.f[1] === cut.f[1]);
-  if (same) same.n += cut.n;
-  else if (cut) all.push(cut);
+  if (same) Object.assign(same, { n: same.n + cut.n, rows: [...same.rows, ...rest] });
+  else if (cut) all.push({ ...cut, rows: rest });
   return all;
 }
 function sheetsToCut({ m, t, rows }) {
@@ -714,8 +714,10 @@ const aboutPrice = (n) => {
   const step = n < 100 ? 5 : 10;
   return `about €${Math.ceil(n / step - 1e-9) * step}`;
 };
+// full can differ from one material to the next, then it is a function
+const isFull = (full, g) => (typeof full === 'function' ? full(g) : !!full);
 function estimateAll(groups, full) {
-  const all = groups.map((g) => estimate(g, full)),
+  const all = groups.map((g) => estimate(g, isFull(full, g))),
     known = all.filter(Boolean);
   return {
     all,
@@ -730,10 +732,11 @@ const cutNumber = (g) =>
 const shoppingText = (groups, full) =>
   groups
     .map((g) => {
-      const s = full && fullSheetsFor(g),
+      const whole = isFull(full, g),
+        s = whole && fullSheetsFor(g),
         line = (n, l, w, no) => `${n}x  ${l} × ${w} mm${no ? `  (${no})` : ''}`;
       return [
-        pieceName(g) + (!full && cutNumber(g) ? `  (${cutNumber(g)})` : ''),
+        pieceName(g) + (!whole && cutNumber(g) ? `  (${cutNumber(g)})` : ''),
         ...(s
           ? s.map((x) => line(x.n, ...x.f, x.no))
           : g.rows.map((r) => line(r.n, r.l, r.w, isWholeSheet(g.m, r) && sheetNumber(g.m, g.t, r)))),
@@ -762,6 +765,7 @@ function readProjects(list, ids, pics, own = []) {
           got: count(x.got),
           buy: count(x.buy),
           ...(toNumber(x.at) > 0 && { at: toNumber(x.at), tk: count(x.tk) }),
+          ...(ids.has(x.src) && { src: ids.get(x.src) }),
         };
       })
       .filter((x, k, all) => x.id && x.m && x.t && x.w && all.findIndex((y) => y.id === x.id) === k);

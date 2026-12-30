@@ -473,6 +473,8 @@ const SECTIONS = {
   reserved: 'Reserved',
   shop: 'Shopping list',
   buysize: 'Buy more',
+  shopsize: 'Shopping list',
+  shopitem: 'Shopping list',
 };
 function headerHtml(stay) {
   if (state.v === 'home') return cartButton() + menuButton();
@@ -532,7 +534,7 @@ const screenIsStale = () =>
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'a_twin' && !screens.a_twin().h) ||
   (['project', 'p_stock', 'p_mat', 'p_thick', 'p_part', 'check'].includes(state.v) && !currentProject()) ||
-  (['p_mat', 'p_thick', 'p_part', 'p_pick', 'buysize'].includes(state.v) && !state.part) ||
+  (['p_mat', 'p_thick', 'p_part', 'p_pick', 'buysize', 'shopsize', 'shopitem'].includes(state.v) && !state.part) ||
   (state.v === 'p_name' && !state.np) ||
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||

@@ -5,10 +5,21 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.68',
+    '30 Dec 2026, 16:26',
+    [
+      'The shopping list is calmer: a slim field on top, lighter lines, smaller tick boxes, the price beside each material and the total at the end.',
+      'Tap anything on the shopping list to get to where it came from: the project, the piece, the hardware or paint. Back leads to the same place in the list. If one line is for several projects, it asks which. Only the box ticks it off.',
+      'Something you typed yourself opens to be changed or taken off the list. So does a size whose piece is gone.',
+      'Cut to size or full sheets is no longer a switch for the whole list. The three dots beside a material ask it for that material, with both prices.',
+      'It is one list. “Group by project” is a small link on top, and only there when several projects are on the list.',
+    ],
+  ],
+  [
     '0.67',
     '30 Dec 2026, 16:19',
     [
-      'Adding hardware or paint that looks a lot like something you have, only with a slightly different name: the app shows it and asks whether it is the same. “Yes, add to it” counts it there, “No, it\'s different” makes it an item of its own.',
+      "Adding hardware or paint that looks a lot like something you have, only with a slightly different name: the app shows it and asks whether it is the same. “Yes, add to it” counts it there, “No, it's different” makes it an item of its own.",
       'After scanning a barcode you have, you can now say how many are new and how many are opened.',
       'It asks right after name and size, so nothing else has to be filled in. Another size, colour or type is never taken for the same.',
       'Two that are on the list already: change the name of one to that of the other, and the app offers to make them one. Undo takes it back.',

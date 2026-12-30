@@ -46,12 +46,7 @@ const blankProject = () => ({
   skip: [],
 });
 // the parts behind one line of the shopping list
-const partsOnLine = (key) => {
-  const [m, t, l, w, id] = key.split('|');
-  return shoppingScope()
-    .filter((pr) => !id || pr.id === +id)
-    .flatMap((pr) => pr.parts.filter((x) => x.m === m && x.t === +t && x.l === +l && x.w === +w));
-};
+const partsOnLine = (keys) => partsBehind(keys).map(([, x]) => x);
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -182,7 +177,7 @@ Object.assign(actions, {
   onward() {
     const all = [...document.querySelectorAll('.sizes input')],
       next = all[all.indexOf(document.activeElement) + 1];
-    next ? next.focus() : state.v === 'buysize' ? actions.buysize() : actions.savepart();
+    next ? next.focus() : ({ buysize: actions.buysize, shopsize: actions.saveline }[state.v] || actions.savepart)();
   },
   savepart() {
     const x = state.part,
@@ -371,6 +366,7 @@ Object.assign(actions, {
   },
   // straight to where the price of this material and thickness is entered
   setprice(d) {
+    leaveOverlays();
     const [m, t] = d.v.split('|');
     state.mat = m;
     state.matT = +t;
@@ -379,10 +375,6 @@ Object.assign(actions, {
   },
   shopby(d) {
     state.shopBy = d.v ? 1 : 0;
-    render();
-  },
-  shopas(d) {
-    state.shopFull = d.v ? 1 : 0;
     render();
   },
   // one line of the shopping list, on or off

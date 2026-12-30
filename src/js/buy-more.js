@@ -45,10 +45,11 @@ const supplyLine = (s) =>
 const mostToBuy = () => (buying.s ? MOST_SUPPLY : MOST);
 
 // without a project, as one line per size
-function buyLoose({ m, t, l, w, q }) {
+function buyLoose({ m, t, l, w, q, src }) {
   const pr = looseProject(),
     same = pr.parts.find((x) => x.buy && x.m === m && x.t === t && x.l === l && x.w === w);
-  if (!same) return addPart(pr, { name: '', m, t, l, w, q, buy: q });
+  if (!same) return addPart(pr, { name: '', m, t, l, w, q, buy: q, src });
+  same.src = src;
   same.buy = Math.min(MOST, same.buy + q);
   same.q = same.buy + same.got + same.cut;
 }
@@ -100,27 +101,27 @@ Object.assign(actions, {
     } else {
       const there = sheetsWanted(p, f);
       rememberUndo(`${plural(q, 'full sheet')} on the shopping list.`, 1);
-      if (there) Object.assign(there, { buy: q, q: q + there.got + there.cut });
-      else buyLoose({ m: p.m, t: p.t, l: Math.max(...f), w: Math.min(...f), q });
+      if (there) Object.assign(there, { src: p.id, buy: q, q: q + there.got + there.cut });
+      else buyLoose({ m: p.m, t: p.t, l: Math.max(...f), w: Math.min(...f), q, src: p.id });
     }
     render();
   },
   buyother() {
     const { p } = buying;
     leaveOverlays();
-    state.part = blankPart(p);
+    state.part = { ...blankPart(p), src: p.id };
     go('buysize');
     $('n-part.l').focus();
   },
   buysize() {
-    const { m, t, ...x } = state.part,
+    const { m, t, src, ...x } = state.part,
       a = Math.round(toNumber(x.l)),
       b = Math.round(toNumber(x.w)),
       q = pieceCount(x.n);
     if (!a || !b) return $(a ? 'n-part.w' : 'n-part.l').focus();
     if (toNumber(x.n) > MOST) return showError(`${MOST_TEXT}.`);
     rememberUndo(`${partsText(q)} on the shopping list.`, 1);
-    buyLoose({ m, t, l: Math.max(a, b), w: Math.min(a, b), q });
+    buyLoose({ m, t, l: Math.max(a, b), w: Math.min(a, b), q, src });
     state.part = null;
     actions.back();
   },

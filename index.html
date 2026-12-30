@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZRD2tJUKr3nr3jcawtPDx53W8JXgezyQIFzq0yc3QJU=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-l6kS1VFLA29eSAqpBXTWE6nn0qHdVM4FOwSZreoaEl0=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openproductsfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1341,6 +1341,40 @@ textarea {
 .notef p {
   margin-top: 8px;
 }
+/* one line high, with its button inside at the right end */
+.extra .notein {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 0;
+}
+#phone .extra textarea {
+  min-height: 58px;
+  padding: 15px 64px 15px 18px;
+}
+#phone .extra textarea:not(:placeholder-shown) {
+  padding-right: 92px;
+}
+#phone .extra .notein button {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 52px;
+  height: 46px;
+  border-radius: 9px;
+}
+#phone .extra #mic:not(.on) {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+#phone .extra .addone {
+  width: 76px;
+  font-size: 18px;
+}
+.extra .notein .ic {
+  width: 28px;
+  height: 28px;
+}
 /* with something in the field, Add takes the place of the microphone */
 #phone .addone,
 #phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ #mic,
@@ -2491,8 +2525,8 @@ li:has(> .more) {
 }
 .boxed > .tickbox {
   position: absolute;
-  left: 16px;
-  top: calc(50% - 15px);
+  left: 18px;
+  top: calc(50% - 13px);
 }
 .rows li:has(> .boxed) {
   position: relative;
@@ -2896,27 +2930,64 @@ input[type='date'] {
   max-height: 220px;
 }
 .total {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rim);
   display: grid;
-  gap: 4px;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 14px;
 }
 .total b {
-  font-size: 29px;
+  font-size: 22px;
   letter-spacing: -0.02em;
 }
 .total p,
 .cost {
   color: var(--soft);
-  font-size: 17px;
+  font-size: 16px;
+}
+/* the sections of the shopping list belong together more closely than two lists would */
+#view > .field + .field:has(> .group) {
+  margin-top: 10px;
+}
+/* the dots of a material stand at the very right, its price beside them */
+.group {
+  position: relative;
+}
+#phone .group > .more {
+  top: -14px;
+  right: -12px;
+  width: 52px;
+  height: 52px;
+}
+.group:has(> .more) .grouphead {
+  padding-right: 34px;
+}
+.grouphead b {
+  flex: none;
+  font-size: 18px;
+  font-weight: 600;
+}
+/* a line with nothing but a name needs no more room */
+.rows .piece.boxed {
+  min-height: 62px;
+}
+.total p {
+  grid-column: 1 / -1;
 }
 .cost {
-  margin-top: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 2px;
 }
 #view > h2.part,
 #view > .forproject {
   margin-top: 24px;
 }
 .forproject h2 {
-  font-size: 28px;
+  font-size: 24px;
 }
 .forproject + .field {
   margin-top: 0;
@@ -3311,9 +3382,9 @@ input[type='date'] {
 .tickbox {
   display: grid;
   place-content: center;
-  width: 30px;
-  height: 30px;
-  border: 2px solid var(--line);
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--line);
   border-radius: 7px;
 }
 [aria-checked='true'] > .tickbox {
@@ -4303,7 +4374,8 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   find     the search: m, t, l, w, q as above, got = pieces already cut, was = thicknesses the new material doesn't come in, by and rev = sorting of the results
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
-//            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets, shopBy 1 = by project,
+//            np = its details being typed in, shop = whose shopping list is open (0 = all), shopBy 1 = by project,
+//            asSheets = the materials to buy as full sheets, see shop.js,
 //            work = the project picked last (0 = none): Reserve goes straight to it, its name is on the button
 //   uses     what was taken from the stock and when, see usage.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
@@ -5622,17 +5694,17 @@ function shoppingList(projects, many = (x) => x.buy) {
 // as big as a full sheet: it is bought as one, with nothing to cut
 const isWholeSheet = (m, r) => !!materialByName(m) && hasFullSheet(materialByName(m), r.l, r.w);
 const sheetNumber = (m, t, r) => materialByName(m).buy?.[buyKey(t, [r.l, r.w])]?.no;
-// The full sheets that hold all of it, one entry { f, n, no } per size: those that are wanted as they are, and for everything else the
+// The full sheets that hold all of it, one entry { f, n, no, rows } per size, rows = what it is for: those that are wanted as they are, and for everything else the
 // size that takes the least wood. Undefined when no size is known or one part is too big
 function fullSheetsFor({ m, t, rows }) {
   const whole = rows.filter((r) => isWholeSheet(m, r)),
     rest = rows.filter((r) => !isWholeSheet(m, r)),
     cut = rest.length ? sheetsToCut({ m, t, rows: rest }) : null;
   if (rest.length && !cut) return undefined;
-  const all = whole.map((r) => ({ f: [r.l, r.w], n: r.n, no: sheetNumber(m, t, r) })),
+  const all = whole.map((r) => ({ f: [r.l, r.w], n: r.n, no: sheetNumber(m, t, r), rows: [r] })),
     same = cut && all.find((s) => s.f[0] === cut.f[0] && s.f[1] === cut.f[1]);
-  if (same) same.n += cut.n;
-  else if (cut) all.push(cut);
+  if (same) Object.assign(same, { n: same.n + cut.n, rows: [...same.rows, ...rest] });
+  else if (cut) all.push({ ...cut, rows: rest });
   return all;
 }
 function sheetsToCut({ m, t, rows }) {
@@ -5676,8 +5748,10 @@ const aboutPrice = (n) => {
   const step = n < 100 ? 5 : 10;
   return `about €${Math.ceil(n / step - 1e-9) * step}`;
 };
+// full can differ from one material to the next, then it is a function
+const isFull = (full, g) => (typeof full === 'function' ? full(g) : !!full);
 function estimateAll(groups, full) {
-  const all = groups.map((g) => estimate(g, full)),
+  const all = groups.map((g) => estimate(g, isFull(full, g))),
     known = all.filter(Boolean);
   return {
     all,
@@ -5692,10 +5766,11 @@ const cutNumber = (g) =>
 const shoppingText = (groups, full) =>
   groups
     .map((g) => {
-      const s = full && fullSheetsFor(g),
+      const whole = isFull(full, g),
+        s = whole && fullSheetsFor(g),
         line = (n, l, w, no) => `${n}x  ${l} × ${w} mm${no ? `  (${no})` : ''}`;
       return [
-        pieceName(g) + (!full && cutNumber(g) ? `  (${cutNumber(g)})` : ''),
+        pieceName(g) + (!whole && cutNumber(g) ? `  (${cutNumber(g)})` : ''),
         ...(s
           ? s.map((x) => line(x.n, ...x.f, x.no))
           : g.rows.map((r) => line(r.n, r.l, r.w, isWholeSheet(g.m, r) && sheetNumber(g.m, g.t, r)))),
@@ -5724,6 +5799,7 @@ function readProjects(list, ids, pics, own = []) {
           got: count(x.got),
           buy: count(x.buy),
           ...(toNumber(x.at) > 0 && { at: toNumber(x.at), tk: count(x.tk) }),
+          ...(ids.has(x.src) && { src: ids.get(x.src) }),
         };
       })
       .filter((x, k, all) => x.id && x.m && x.t && x.w && all.findIndex((y) => y.id === x.id) === k);
@@ -8885,10 +8961,21 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.68',
+    '30 Dec 2026, 16:26',
+    [
+      'The shopping list is calmer: a slim field on top, lighter lines, smaller tick boxes, the price beside each material and the total at the end.',
+      'Tap anything on the shopping list to get to where it came from: the project, the piece, the hardware or paint. Back leads to the same place in the list. If one line is for several projects, it asks which. Only the box ticks it off.',
+      'Something you typed yourself opens to be changed or taken off the list. So does a size whose piece is gone.',
+      'Cut to size or full sheets is no longer a switch for the whole list. The three dots beside a material ask it for that material, with both prices.',
+      'It is one list. “Group by project” is a small link on top, and only there when several projects are on the list.',
+    ],
+  ],
+  [
     '0.67',
     '30 Dec 2026, 16:19',
     [
-      'Adding hardware or paint that looks a lot like something you have, only with a slightly different name: the app shows it and asks whether it is the same. “Yes, add to it” counts it there, “No, it\'s different” makes it an item of its own.',
+      "Adding hardware or paint that looks a lot like something you have, only with a slightly different name: the app shows it and asks whether it is the same. “Yes, add to it” counts it there, “No, it's different” makes it an item of its own.",
       'After scanning a barcode you have, you can now say how many are new and how many are opened.',
       'It asks right after name and size, so nothing else has to be filled in. Another size, colour or type is never taken for the same.',
       'Two that are on the list already: change the name of one to that of the other, and the app offers to make them one. Undo takes it back.',
@@ -9849,7 +9936,8 @@ const openChangelog = () => {
 //   - On a screen that asks something ("Which did you cut?", "Reserve from my stock") the box is the answer, so there are no dots.
 //     Where nothing can be opened, the whole row ticks.
 //   - Projects and parts have no dots: one tap opens the very screen where all of that is done.
-//   - On the shopping list, as on the maintenance checklist, the whole row ticks. What is ticked is struck through (kind: 'ticked').
+//   - On the maintenance checklist the whole row ticks. What is ticked is struck through (kind: 'ticked'), as on the shopping list.
+//   - The shopping list is the one place where what opens is still a line (apart: 0): it is a plain list to read from top to bottom.
 //
 // How many alike there are is a fact like the others, only for more than one: "2 pieces" beside the material or thickness on a card, a
 // plain 2× at the right of a line.
@@ -10516,8 +10604,8 @@ document.addEventListener('touchstart', () => {}, { passive: true }); // without
 // a note that is there reads as plain text; the field only shows while it is being written
 const HINTS = {
   'form.note': 'e.g. one edge chipped',
-  'extra.text': 'e.g. sandpaper',
-  'task.text': 'e.g. oil the bandsaw',
+  'extra.text': 'Add an item',
+  'task.text': 'Add an item',
   'find.say': 'e.g. 12 mil ply, 1200 by 600',
 };
 // where one short item follows another, see oneByOneField()
@@ -11492,6 +11580,8 @@ const SECTIONS = {
   reserved: 'Reserved',
   shop: 'Shopping list',
   buysize: 'Buy more',
+  shopsize: 'Shopping list',
+  shopitem: 'Shopping list',
 };
 function headerHtml(stay) {
   if (state.v === 'home') return cartButton() + menuButton();
@@ -11551,7 +11641,7 @@ const screenIsStale = () =>
   (state.v.startsWith('a_') && !state.form) ||
   (state.v === 'a_twin' && !screens.a_twin().h) ||
   (['project', 'p_stock', 'p_mat', 'p_thick', 'p_part', 'check'].includes(state.v) && !currentProject()) ||
-  (['p_mat', 'p_thick', 'p_part', 'p_pick', 'buysize'].includes(state.v) && !state.part) ||
+  (['p_mat', 'p_thick', 'p_part', 'p_pick', 'buysize', 'shopsize', 'shopitem'].includes(state.v) && !state.part) ||
   (state.v === 'p_name' && !state.np) ||
   (state.v === 'archive' && !archivedProjects().length) ||
   (state.v === 'shop' && state.shop && !projectById(state.shop)) ||
@@ -11655,13 +11745,13 @@ const toBuyCount = () =>
 // before it goes to the supplier
 const listText = () =>
   [
-    shoppingText(shoppingList(shoppingScope()), !!state.shopFull),
+    shoppingText(shoppingList(shoppingScope()), asSheets),
     ...(state.shop ? [] : [suppliesToBuy(lowSupplies()), extrasToBuy()]),
   ]
     .filter(Boolean)
     .join('\n\n');
 const shopButton = (id, n) => {
-  const { sum: price } = estimateAll(shoppingList(id ? [projectById(id)] : everyList()), !!state.shopFull);
+  const { sum: price } = estimateAll(shoppingList(id ? [projectById(id)] : everyList()), asSheets);
   return actionButton(
     'shop',
     id,
@@ -11946,132 +12036,104 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       b: `<button class="main" id="next" data-a="plan">${have ? 'Reserve these pieces' : 'Put it on the shopping list'}</button>`,
     };
   },
+  // a plain list. What can be done with a line besides ticking it: shop.js
   shop() {
     const scope = shoppingScope(),
-      groups = shoppingList(scope),
-      ticked = shoppingList(scope, tickedCount),
+      open = shoppingList(scope),
       supplies = state.shop ? [] : state.supplies.filter((s) => s.low || justTicked(s)).sort(bySupplyName),
-      full = !!state.shopFull,
-      byProject = !state.shop && !!state.shopBy,
-      // the list as it is on show: in one, or one after another for each project that has something on it. What is ticked stays
-      // in its place between the rest, except with full sheets, where the parts are not on show
-      split = (many) =>
-        (byProject ? scope : [null])
-          .map((pr) => ({ pr, groups: shoppingList(pr ? [pr] : scope, many) }))
-          .filter((x) => x.groups.length)
-          .map((x) => ({ ...x, open: shoppingList(x.pr ? [x.pr] : scope) }))
-          .map((x) => ({ ...x, costs: estimateAll(x.open, full) })),
-      lists = split(full ? undefined : (x) => x.buy + tickedCount(x)),
+      onShow = (projects) => shoppingList(projects, (x) => x.buy + tickedCount(x)),
+      several = !state.shop && scope.filter((pr) => onShow([pr]).length).length > 1,
+      byProject = several && !!state.shopBy,
+      // in one, or one after another for each project that has something on it. What is ticked stays in its place between the rest
+      lists = (byProject ? scope : [null])
+        .map((pr) => ({ pr, on: pr ? [pr] : scope }))
+        .map((x) => ({ ...x, groups: onShow(x.on), open: shoppingList(x.on), got: shoppingList(x.on, tickedCount) }))
+        .filter((x) => x.groups.length)
+        .map((x) => ({ ...x, costs: estimateAll(x.open, asSheets) })),
       // the whole of it is bought in one go, so its price is the same either way
-      costs = estimateAll(groups, full),
-      // the price of one material, or the way to enter it
-      costLine = (g, e) => {
-        const no = full ? '' : cutNumber(g);
-        return `<p class="cost">${
-          e
+      costs = estimateAll(open, asSheets),
+      price = (n) => capital(aboutPrice(n)),
+      // above the lines of one material: its price, and what the supplier needs to know. g is missing once all of it is ticked
+      groupHead = (kind, g, e) => {
+        const full = g && asSheets(g),
+          more = g
             ? [
-                aboutPrice(e.sum).replace('a', 'A') +
-                  (!full && e.sheets
-                    ? `, priced as ${e.sheets === 1 ? '1 full sheet' : e.sheets + ' full sheets'}`
-                    : ''),
-                e.cheaper !== undefined && `Full sheets: ${aboutPrice(e.cheaper)}`,
-              ]
-                .filter(Boolean)
-                .join('<br>')
-            : materialByName(g.m)
-              ? actionButton('setprice', `${g.m}|${g.t}`, 'Add a price', 'link')
-              : 'No price'
-        }${no ? `<br>Product number ${esc(no)}` : ''}</p>`;
+                e && !full && e.sheets && `Priced as ${plural(e.sheets, 'full sheet')}`,
+                e && !full && e.cheaper !== undefined && `Full sheets: ${aboutPrice(e.cheaper)}`,
+                !full && cutNumber(g) && `No. ${esc(cutNumber(g))}`,
+              ].filter(Boolean)
+            : [];
+        return `<div class="group"><div class="grouphead"><h2>${esc(pieceName(kind))}</h2>${e ? `<b>${price(e.sum)}</b>` : ''}</div>${more.length ? `<p class="cost">${more.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${g && materialByName(g.m) ? dotsButton('groupmenu', esc(groupKey(g)), esc(pieceName(g)), { id: `how-${esc(groupKey(g))}` }) : ''}</div>`;
       },
       leftOut = [
         costs.unpriced && `${partsText(costs.unpriced)} without a price`,
         !costs.cutting && 'cutting costs',
         'delivery',
       ].filter(Boolean),
+      count = state.shop ? projectStatus(scope[0]).buy : toBuyCount(),
       total =
-        costs.sum === undefined
-          ? ''
-          : `<div class="total"><b>${aboutPrice(costs.sum).replace('a', 'A')}</b><p>Not included: ${leftOut.join(', ')}</p></div>`,
-      row = (g, r, on, pr) => {
-        const key = [g.m, g.t, r.l, r.w, pr?.id || ''].join('|');
+        open.length && costs.sum !== undefined
+          ? `<div class="total"><h2>Total</h2><b>${price(costs.sum)}</b><p>Not included: ${leftOut.join(', ')}</p></div>`
+          : '',
+      // r = one size, f = the full sheets it takes, rows = the parts these are for
+      row = (g, { r, f, rows = [r], n, no }, on, pr) => {
+        const keys = esc(rows.map((x) => [g.m, g.t, x.l, x.w, pr?.id || ''].join('|')).join('\n')),
+          from = rows.flatMap((x) => x.from),
+          size = f ? { l: f[0], w: f[1] } : r,
+          whole = isWholeSheet(g.m, size);
         return listItem({
-          id: `${on ? 'got' : 'buy'}-${esc(key)}`,
+          id: `${on ? 'got' : 'buy'}-${keys}`,
           kind: on ? 'ticked' : '',
-          title: bigSizeHtml(r),
-          what: esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
+          open: ['openline', keys],
+          apart: 0,
+          title: bigSizeHtml(size),
           facts: [
-            isWholeSheet(g.m, r) && 'Full sheet',
-            isWholeSheet(g.m, r) && sheetNumber(g.m, g.t, r) && `Product number ${esc(sheetNumber(g.m, g.t, r))}`,
-            !state.shop && !pr && unique(r.from.map(([pr]) => pr)).map((pr) => projectHtml(pr)).join(', '), // prettier-ignore
+            esc(unique(from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
+            whole && 'Full sheet',
+            whole && (no || sheetNumber(g.m, g.t, size)) && `No. ${esc(no || sheetNumber(g.m, g.t, size))}`,
+            ...(state.shop || pr ? [] : unique(from.map(([y]) => y)).filter((y) => !y.loose).map((y) => projectHtml(y))), // prettier-ignore
           ],
-          amount: r.n,
-          tick: { a: on ? 'unbought' : 'bought', v: key, on },
+          amount: n,
+          tick: {
+            a: on ? 'unbought' : 'bought',
+            v: keys,
+            on,
+            id: `tick-${on ? 'got' : 'buy'}-${keys}`,
+            label: sizeText(size),
+          },
         });
       },
-      list = ({ groups, open, costs, pr }) => {
-        const got = shoppingList(pr ? [pr] : scope, tickedCount),
-          same = (g) => (x) => x.m === g.m && x.t === g.t;
-        return groups
-          .map((g) => {
-            const at = open.findIndex(same(g)),
-              rows = [[open[at], 0], [got.find(same(g)), 1]].flatMap(([x, on]) => (x ? x.rows.map((r) => [r, on]) : [])); // prettier-ignore
-            rows.sort(([a], [b]) => area(b) - area(a) || b.l - a.l);
-            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${at < 0 ? '' : costLine(open[at], costs.all[at])}</div>${listHtml(rows.map(([r, on]) => row(g, r, on, pr)))}</section>`;
-          })
-          .join('');
-      },
-      sheets = ({ groups, costs }) =>
+      linesOfGroup = (g, on) =>
+        !g
+          ? []
+          : (asSheets(g) ? fullSheetsFor(g) : g.rows.map((r) => ({ r, n: r.n }))).map((x) => [
+              x,
+              on,
+              x.f || [x.r.l, x.r.w],
+            ]),
+      list = ({ groups, open, got, costs, pr }) =>
         groups
-          .map((g, i) => {
-            const s = fullSheetsFor(g),
-              cut = g.rows.filter((r) => !isWholeSheet(g.m, r));
-            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g, costs.all[i])}</div>${listHtml(
-              s
-                ? s.map((x) =>
-                    listItem({
-                      title: bigSizeHtml({ l: x.f[0], w: x.f[1] }),
-                      facts: [s.length === 1 && cut.length && `For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}`, x.no && `Product number ${esc(x.no)}`], // prettier-ignore
-                      amount: x.n,
-                    }),
-                  )
-                : [
-                    listItem({
-                      name: 1,
-                      title: materialByName(g.m)?.full.length
-                        ? 'Too big for a full sheet'
-                        : 'No full sheet size entered',
-                    }),
-                  ],
-            )}</section>`;
+          .map((kind) => {
+            const same = (g) => groupKey(g) === groupKey(kind),
+              at = open.findIndex(same),
+              lines = [...linesOfGroup(open[at], 0), ...linesOfGroup(got.find(same), 1)];
+            lines.sort(([, , a], [, , b]) => b[0] * b[1] - a[0] * a[1] || b[0] - a[0]);
+            return `<section class="field">${groupHead(kind, open[at], costs.all[at])}${listHtml(lines.map(([x, on]) => row(kind, x, on, pr)))}</section>`;
           })
-          .join('');
-    const name = ({ pr, costs }, priced) =>
+          .join(''),
+      name = ({ pr, costs }) =>
         pr
-          ? `<div class="forproject"><h2 class="part">${projectHtml(pr)}</h2>${priced && costs.sum !== undefined ? `<p class="soft">${aboutPrice(costs.sum).replace('a', 'A')}</p>` : ''}</div>`
+          ? `<div class="forproject grouphead"><h2 class="part">${pr.loose ? 'No project' : projectHtml(pr)}</h2>${costs.sum !== undefined ? `<b>${price(costs.sum)}</b>` : ''}</div>`
           : '',
-      seg = (label, id, a, now, choices) =>
-        `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`,
       text = listText();
     return {
       h: `${
         state.shop
           ? `<h1>${projectHtml(scope[0])}</h1>`
-          : `<h1 class="vh">Shopping list</h1>${oneByOneField('extra.text', 'addextra')}${extrasHtml()}`
-      }${
-        !state.shop && (groups.length || ticked.length)
-          ? seg('Show', 'show', 'shopby', byProject, [
-              ['', 'Everything'],
-              ['1', 'By project'],
-            ])
-          : ''
-      }${
-        groups.length
-          ? `${seg('Order as', 'as', 'shopas', full, [
-              ['', 'Cut to size'],
-              ['1', 'Full sheets'],
-            ])}${total}`
-          : ''
-      }${lists.map((x) => name(x, 1) + (full ? sheets(x) : list(x))).join('')}${
+          : `<h1 class="vh">Shopping list</h1>${oneByOneField('extra.text', 'addextra')}`
+      }${count || several ? `<div class="links sort"><p id="count">${count} to buy</p>${several ? `<button class="link" id="byproject" data-a="shopby" data-v="${byProject ? '' : 1}">${byProject ? 'Show as one list' : 'Group by project'}</button>` : ''}</div>` : ''}${
+        state.shop ? '' : extrasHtml()
+      }${lists.map((x) => name(x) + list(x)).join('')}${
         lists.length || supplies.length || (!state.shop && state.extras.length) ? '' : '<p>Nothing left to buy.</p>'
       }${
         supplies.length
@@ -12082,19 +12144,27 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                   title: nameHtml(s),
                   id: `low-${s.id}`,
                   kind: s.low ? '' : 'ticked',
+                  open: ['opensupply', s.id],
+                  apart: 0,
                   facts: [
                     inPaint(s) && volumeText(s.ml),
                     ralHtml(s.ral),
                     supplyTotal(s) ? `In stock: ${amountText(s)}` : amountText(s),
-                    s.no && `Product number ${esc(s.no)}`,
+                    s.no && `No. ${esc(s.no)}`,
                   ],
                   amount: s.low ? wanted(s) : s.n,
-                  tick: { a: s.low ? 'gotsupply' : 'ungotsupply', v: s.id, on: !s.low },
+                  tick: {
+                    a: s.low ? 'gotsupply' : 'ungotsupply',
+                    v: s.id,
+                    on: !s.low,
+                    id: `tick-${s.id}`,
+                    label: nameHtml(s),
+                  },
                 }),
               ),
             )}</section>`
           : ''
-      }${state.shop ? `<div class="links">${actionButton('shop', 0, 'See the whole list', 'link')}</div>` : ''}`,
+      }${total}${state.shop ? `<div class="links">${actionButton('shop', 0, 'See the whole list', 'link')}</div>` : ''}`,
       b:
         text &&
         `<button class="main" id="next" data-a="sharelist">${text === copiedText ? 'Copied' : 'Share shopping list'}</button>`,
@@ -12612,7 +12682,8 @@ const actions = {
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
     // back from the page of a piece: the list is where he left it
-    if (['piece', 'supply'].includes(was) && state.v === openedFrom?.v) $('view').scrollTop = openedFrom.top;
+    if (['piece', 'supply', 'project', 'p_part', 'shopsize', 'shopitem'].includes(was) && state.v === openedFrom?.v)
+      $('view').scrollTop = openedFrom.top;
     if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
   },
   go(d) {
@@ -13542,12 +13613,7 @@ const blankProject = () => ({
   skip: [],
 });
 // the parts behind one line of the shopping list
-const partsOnLine = (key) => {
-  const [m, t, l, w, id] = key.split('|');
-  return shoppingScope()
-    .filter((pr) => !id || pr.id === +id)
-    .flatMap((pr) => pr.parts.filter((x) => x.m === m && x.t === +t && x.l === +l && x.w === +w));
-};
+const partsOnLine = (keys) => partsBehind(keys).map(([, x]) => x);
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -13678,7 +13744,7 @@ Object.assign(actions, {
   onward() {
     const all = [...document.querySelectorAll('.sizes input')],
       next = all[all.indexOf(document.activeElement) + 1];
-    next ? next.focus() : state.v === 'buysize' ? actions.buysize() : actions.savepart();
+    next ? next.focus() : ({ buysize: actions.buysize, shopsize: actions.saveline }[state.v] || actions.savepart)();
   },
   savepart() {
     const x = state.part,
@@ -13867,6 +13933,7 @@ Object.assign(actions, {
   },
   // straight to where the price of this material and thickness is entered
   setprice(d) {
+    leaveOverlays();
     const [m, t] = d.v.split('|');
     state.mat = m;
     state.matT = +t;
@@ -13875,10 +13942,6 @@ Object.assign(actions, {
   },
   shopby(d) {
     state.shopBy = d.v ? 1 : 0;
-    render();
-  },
-  shopas(d) {
-    state.shopFull = d.v ? 1 : 0;
     render();
   },
   // one line of the shopping list, on or off
@@ -15832,7 +15895,7 @@ const extrasToBuy = () =>
 
 // A field for one short item after another, here and on the maintenance checklist: p is its path in state, add the action of its button
 const oneByOneField = (p, add) =>
-  `<div class="notef extra"><label class="lab" for="n-${p}">Add an item</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="100" id="n-${p}" data-in="${p}" data-go="${add}" placeholder="${recogniser ? ' ' : HINTS[p]}">${esc(fieldAt(p)[0].text)}</textarea><button data-a="mic" data-k="${p}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? 'Stop listening' : 'Speak'}">${icon(recogniser ? 'stop' : 'mic')}</button><button data-a="${add}" id="${add}" class="main addone">Add</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
+  `<div class="notef extra"><label class="vh" for="n-${p}">Add an item</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="100" id="n-${p}" data-in="${p}" data-go="${add}" placeholder="${recogniser ? ' ' : HINTS[p]}">${esc(fieldAt(p)[0].text)}</textarea><button data-a="mic" data-k="${p}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? 'Stop listening' : 'Speak'}">${icon(recogniser ? 'stop' : 'mic')}</button><button data-a="${add}" id="${add}" class="main addone">Add</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
 // what: extra or task; add puts the text on the list it belongs to
 function addOneByOne(what, list, add) {
   const field = `n-${what}.text`,
@@ -15862,7 +15925,9 @@ const extrasHtml = () =>
               name: 1,
               title: esc(x.text),
               kind: x.at ? 'ticked' : '',
-              tick: { a: 'tickextra', v: x.id, on: x.at },
+              open: ['edititem', x.id],
+              apart: 0,
+              tick: { a: 'tickextra', v: x.id, on: x.at, id: `tickextra-${x.id}`, label: esc(x.text) },
             }),
           ),
       )}</section>`
@@ -16798,10 +16863,11 @@ const supplyLine = (s) =>
 const mostToBuy = () => (buying.s ? MOST_SUPPLY : MOST);
 
 // without a project, as one line per size
-function buyLoose({ m, t, l, w, q }) {
+function buyLoose({ m, t, l, w, q, src }) {
   const pr = looseProject(),
     same = pr.parts.find((x) => x.buy && x.m === m && x.t === t && x.l === l && x.w === w);
-  if (!same) return addPart(pr, { name: '', m, t, l, w, q, buy: q });
+  if (!same) return addPart(pr, { name: '', m, t, l, w, q, buy: q, src });
+  same.src = src;
   same.buy = Math.min(MOST, same.buy + q);
   same.q = same.buy + same.got + same.cut;
 }
@@ -16853,29 +16919,216 @@ Object.assign(actions, {
     } else {
       const there = sheetsWanted(p, f);
       rememberUndo(`${plural(q, 'full sheet')} on the shopping list.`, 1);
-      if (there) Object.assign(there, { buy: q, q: q + there.got + there.cut });
-      else buyLoose({ m: p.m, t: p.t, l: Math.max(...f), w: Math.min(...f), q });
+      if (there) Object.assign(there, { src: p.id, buy: q, q: q + there.got + there.cut });
+      else buyLoose({ m: p.m, t: p.t, l: Math.max(...f), w: Math.min(...f), q, src: p.id });
     }
     render();
   },
   buyother() {
     const { p } = buying;
     leaveOverlays();
-    state.part = blankPart(p);
+    state.part = { ...blankPart(p), src: p.id };
     go('buysize');
     $('n-part.l').focus();
   },
   buysize() {
-    const { m, t, ...x } = state.part,
+    const { m, t, src, ...x } = state.part,
       a = Math.round(toNumber(x.l)),
       b = Math.round(toNumber(x.w)),
       q = pieceCount(x.n);
     if (!a || !b) return $(a ? 'n-part.w' : 'n-part.l').focus();
     if (toNumber(x.n) > MOST) return showError(`${MOST_TEXT}.`);
     rememberUndo(`${partsText(q)} on the shopping list.`, 1);
-    buyLoose({ m, t, l: Math.max(a, b), w: Math.min(a, b), q });
+    buyLoose({ m, t, l: Math.max(a, b), w: Math.min(a, b), q, src });
     state.part = null;
     actions.back();
+  },
+});
+
+/* ==== shop.js ==== */
+// What can be done with something on the shopping list, besides ticking it off. The list itself is screens.shop in project-screens.js.
+//
+//   A tap leads back to where it came from: hardware and paint to their page, a part to its project, more of a piece to that piece
+//   (src = its id). Without a way back, as the piece is gone or it was only ever a size, it can be changed or removed right here. The
+//   same goes for the other items, which are only words. Only the box ticks.
+//   The three dots beside a material ask how it is bought, cut to size or as full sheets, and lead to its price.
+
+const groupKey = (g) => `${g.m}|${g.t}`;
+// bought as full sheets, which he cuts himself. Only where they are big enough
+const asSheets = (g) => !!state.asSheets?.includes(groupKey(g)) && !!fullSheetsFor(g);
+const capital = (t) => t[0].toUpperCase() + t.slice(1);
+
+// every part behind one line or several of them, with its project: material|thickness|length|width|project, one below the other
+const partsBehind = (keys) =>
+  keys.split('\n').flatMap((key) => {
+    const [m, t, l, w, id] = key.split('|');
+    return shoppingScope()
+      .filter((pr) => !id || pr.id === +id)
+      .flatMap((pr) => pr.parts.filter((x) => x.m === m && x.t === +t && x.l === +l && x.w === +w).map((x) => [pr, x]))
+      .filter(([, x]) => x.buy || tickedCount(x));
+  });
+// where they came from, each only once: a project, a piece that is still there, or only the size
+function originsOf(keys) {
+  const all = partsBehind(keys).map(([pr, x]) =>
+    !pr.loose
+      ? { a: 'toproject', v: `${pr.id}|${x.id}`, same: pr.id, name: projectHtml(pr), i: 'list' }
+      : pieceById(x.src)
+        ? { a: 'topiece', v: x.src, same: x.src, name: `${sizeText(pieceById(x.src))} ${plateHtml(pieceById(x.src))}`, i: 'stock' } // prettier-ignore
+        : { a: 'editline', v: x.id, same: `${x.l}|${x.w}`, name: `${sizeText(x)}, no project`, i: 'edit' },
+  );
+  return all.filter((o, k) => all.findIndex((x) => x.a === o.a && x.same === o.same) === k);
+}
+// from the list to somewhere else, and Back leads to the same place in it
+const leaveList = () => {
+  leaveOverlays();
+  openedFrom = { v: 'shop', top: $('view').scrollTop };
+};
+const looseById = (id) => looseParts().find((x) => x.id === id);
+// the same size for no project is one line of the list, even if it was put there twice
+const sameSize = (x) => looseParts().filter((y) => ['m', 't', 'l', 'w'].every((k) => y[k] === x[k]) && (y.buy || tickedCount(y))); // prettier-ignore
+const keepOnly = (x) => {
+  const others = sameSize(x).filter((y) => y !== x),
+    pr = looseProject();
+  pr.parts = pr.parts.filter((y) => !others.includes(y));
+};
+
+Object.assign(screens, {
+  // a size on the list that belongs to no project
+  shopsize() {
+    const x = state.part;
+    return {
+      h: `<h1>${esc(pieceName(x))}</h1><div class="partin"><div class="sizes">${partField('l', 'Length, mm', x.l, 'onward', 1)}${partField('w', 'Width, mm', x.w, 'onward', 1)}${partField('n', 'Pieces', x.n, 'onward', 1)}</div></div><div class="links">${actionButton('droploose', '', 'Take it off the list', 'link')}</div>`,
+      b: '<button class="main" id="next" data-a="saveline">Save</button>',
+    };
+  },
+  // one of the other items
+  shopitem() {
+    return {
+      h: `<div class="partin">${partField('text', 'Item', state.part.text, 'saveitem')}</div><div class="links">${actionButton('dropitem', '', 'Take it off the list', 'link')}</div>`,
+      b: '<button class="main" id="next" data-a="saveitem">Save</button>',
+    };
+  },
+});
+
+Object.assign(actions, {
+  openline(d) {
+    const all = originsOf(d.v);
+    if (!all.length) return;
+    if (all.length === 1) return actions[all[0].a]({ v: all[0].v });
+    openSheet(
+      'Where it is from',
+      `<ul>${all.map((o, i) => `<li><button data-a="${o.a}" data-v="${o.v}" id="from-${i}">${icon(o.i)}<span>${o.name}</span></button></li>`).join('')}</ul>`,
+    );
+  },
+  toproject(d) {
+    const [id, part] = String(d.v).split('|');
+    leaveList();
+    state.pr = +id;
+    state.flow = 'projects';
+    if (state.shop) return actions.editpart({ v: part }); // it came from that project's page
+    go('project');
+    $('part-' + part)?.scrollIntoView({ block: 'center' });
+  },
+  topiece(d) {
+    leaveOverlays();
+    actions.open({ v: d.v });
+  },
+  editline(d) {
+    const x = looseById(+d.v);
+    leaveList();
+    state.part = { ...x, n: sum(sameSize(x), (y) => y.buy || tickedCount(y)) };
+    go('shopsize');
+  },
+  saveline() {
+    const x = looseById(state.part.id),
+      { l, w, n } = state.part,
+      a = Math.round(toNumber(l)),
+      b = Math.round(toNumber(w));
+    if (!a || !b) return $(a ? 'n-part.w' : 'n-part.l').focus();
+    if (toNumber(n) > MOST) return showError(`${MOST_TEXT}.`);
+    if (x) {
+      dropUndo();
+      keepOnly(x);
+      const buy = pieceCount(n);
+      Object.assign(x, { l: Math.max(a, b), w: Math.min(a, b), buy, got: 0, q: buy + x.cut });
+      delete x.at; // changed, so it is needed again
+      delete x.tk;
+    }
+    actions.back();
+    state.part = null;
+  },
+  droploose() {
+    const pr = looseProject(),
+      x = looseById(state.part.id);
+    if (x) {
+      rememberUndo(`Off the shopping list: ${pieceName(x)}, ${sizeText(x)}.`);
+      keepOnly(x);
+      pr.parts = pr.parts.filter((y) => y !== x);
+    }
+    actions.back();
+    state.part = null;
+  },
+  edititem(d) {
+    const x = state.extras.find((x) => x.id === +d.v);
+    leaveList();
+    state.part = { id: x.id, text: x.text };
+    go('shopitem');
+  },
+  saveitem() {
+    const text = state.part.text.trim().replace(/\s+/g, ' '),
+      x = state.extras.find((x) => x.id === state.part.id);
+    if (!text) return $('n-part.text').focus();
+    if (state.extras.some((y) => y !== x && !y.at && y.text.toLowerCase() === text.toLowerCase()))
+      return showError('That is already on the list.');
+    dropUndo();
+    if (x) x.text = text;
+    actions.back();
+    state.part = null;
+  },
+  dropitem() {
+    const x = state.extras.find((x) => x.id === state.part.id);
+    if (x) {
+      rememberUndo(`Off the shopping list: ${x.text}.`);
+      state.extras = state.extras.filter((y) => y !== x);
+    }
+    actions.back();
+    state.part = null;
+  },
+  // how one material is bought, and its price
+  groupmenu(d) {
+    const g = shoppingList(shoppingScope()).find((g) => groupKey(g) === d.v),
+      cut = g.rows.some((r) => !isWholeSheet(g.m, r)),
+      sheets = fullSheetsFor(g),
+      full = asSheets(g),
+      about = (e) => (e ? capital(aboutPrice(e.sum)) : ''),
+      choice = (v, on, name, small, off) =>
+        `<li><button role="radio" aria-checked="${on}" id="as-${v}" data-a="buyas" data-v="${v}|${esc(d.v)}"${off ? ' disabled' : ''}><i class="radio"></i><span>${name}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
+    openSheet(
+      `Options for ${esc(pieceName(g))}`,
+      `<p class="about"><b>${esc(pieceName(g))}</b></p><ul>${
+        cut
+          ? choice('cut', !full, 'Cut to size', about(estimate(g))) +
+            choice(
+              'full',
+              full,
+              'Full sheets',
+              sheets
+                ? [plural(sum(sheets, (x) => x.n), 'sheet'), about(estimate(g, true)).replace('A', 'a')].filter(Boolean).join(', ') // prettier-ignore
+                : materialByName(g.m)?.full.length
+                  ? 'Too big for a full sheet'
+                  : 'No full sheet size entered',
+              !sheets,
+            )
+          : ''
+      }${materialByName(g.m) ? `<li><button data-a="setprice" data-v="${esc(d.v)}" id="s-price">${icon('edit')}<span>Price and product number</span></button></li>` : ''}</ul>`,
+    );
+  },
+  buyas(d) {
+    const [how, ...key] = d.v.split('|');
+    leaveOverlays();
+    state.asSheets = (state.asSheets || []).filter((k) => k !== key.join('|'));
+    if (how === 'full') state.asSheets.push(key.join('|'));
+    render();
   },
 });
 
@@ -19106,7 +19359,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-93ad5d81') {
+    if (all.length && all.at(-1) !== 'sheet-stock-41fa6d8f') {
       due = true;
       swap();
     }

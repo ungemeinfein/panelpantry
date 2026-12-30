@@ -81,13 +81,13 @@ const toBuyCount = () =>
 // before it goes to the supplier
 const listText = () =>
   [
-    shoppingText(shoppingList(shoppingScope()), !!state.shopFull),
+    shoppingText(shoppingList(shoppingScope()), asSheets),
     ...(state.shop ? [] : [suppliesToBuy(lowSupplies()), extrasToBuy()]),
   ]
     .filter(Boolean)
     .join('\n\n');
 const shopButton = (id, n) => {
-  const { sum: price } = estimateAll(shoppingList(id ? [projectById(id)] : everyList()), !!state.shopFull);
+  const { sum: price } = estimateAll(shoppingList(id ? [projectById(id)] : everyList()), asSheets);
   return actionButton(
     'shop',
     id,
@@ -372,132 +372,104 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       b: `<button class="main" id="next" data-a="plan">${have ? 'Reserve these pieces' : 'Put it on the shopping list'}</button>`,
     };
   },
+  // a plain list. What can be done with a line besides ticking it: shop.js
   shop() {
     const scope = shoppingScope(),
-      groups = shoppingList(scope),
-      ticked = shoppingList(scope, tickedCount),
+      open = shoppingList(scope),
       supplies = state.shop ? [] : state.supplies.filter((s) => s.low || justTicked(s)).sort(bySupplyName),
-      full = !!state.shopFull,
-      byProject = !state.shop && !!state.shopBy,
-      // the list as it is on show: in one, or one after another for each project that has something on it. What is ticked stays
-      // in its place between the rest, except with full sheets, where the parts are not on show
-      split = (many) =>
-        (byProject ? scope : [null])
-          .map((pr) => ({ pr, groups: shoppingList(pr ? [pr] : scope, many) }))
-          .filter((x) => x.groups.length)
-          .map((x) => ({ ...x, open: shoppingList(x.pr ? [x.pr] : scope) }))
-          .map((x) => ({ ...x, costs: estimateAll(x.open, full) })),
-      lists = split(full ? undefined : (x) => x.buy + tickedCount(x)),
+      onShow = (projects) => shoppingList(projects, (x) => x.buy + tickedCount(x)),
+      several = !state.shop && scope.filter((pr) => onShow([pr]).length).length > 1,
+      byProject = several && !!state.shopBy,
+      // in one, or one after another for each project that has something on it. What is ticked stays in its place between the rest
+      lists = (byProject ? scope : [null])
+        .map((pr) => ({ pr, on: pr ? [pr] : scope }))
+        .map((x) => ({ ...x, groups: onShow(x.on), open: shoppingList(x.on), got: shoppingList(x.on, tickedCount) }))
+        .filter((x) => x.groups.length)
+        .map((x) => ({ ...x, costs: estimateAll(x.open, asSheets) })),
       // the whole of it is bought in one go, so its price is the same either way
-      costs = estimateAll(groups, full),
-      // the price of one material, or the way to enter it
-      costLine = (g, e) => {
-        const no = full ? '' : cutNumber(g);
-        return `<p class="cost">${
-          e
+      costs = estimateAll(open, asSheets),
+      price = (n) => capital(aboutPrice(n)),
+      // above the lines of one material: its price, and what the supplier needs to know. g is missing once all of it is ticked
+      groupHead = (kind, g, e) => {
+        const full = g && asSheets(g),
+          more = g
             ? [
-                aboutPrice(e.sum).replace('a', 'A') +
-                  (!full && e.sheets
-                    ? `, priced as ${e.sheets === 1 ? '1 full sheet' : e.sheets + ' full sheets'}`
-                    : ''),
-                e.cheaper !== undefined && `Full sheets: ${aboutPrice(e.cheaper)}`,
-              ]
-                .filter(Boolean)
-                .join('<br>')
-            : materialByName(g.m)
-              ? actionButton('setprice', `${g.m}|${g.t}`, 'Add a price', 'link')
-              : 'No price'
-        }${no ? `<br>Product number ${esc(no)}` : ''}</p>`;
+                e && !full && e.sheets && `Priced as ${plural(e.sheets, 'full sheet')}`,
+                e && !full && e.cheaper !== undefined && `Full sheets: ${aboutPrice(e.cheaper)}`,
+                !full && cutNumber(g) && `No. ${esc(cutNumber(g))}`,
+              ].filter(Boolean)
+            : [];
+        return `<div class="group"><div class="grouphead"><h2>${esc(pieceName(kind))}</h2>${e ? `<b>${price(e.sum)}</b>` : ''}</div>${more.length ? `<p class="cost">${more.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${g && materialByName(g.m) ? dotsButton('groupmenu', esc(groupKey(g)), esc(pieceName(g)), { id: `how-${esc(groupKey(g))}` }) : ''}</div>`;
       },
       leftOut = [
         costs.unpriced && `${partsText(costs.unpriced)} without a price`,
         !costs.cutting && 'cutting costs',
         'delivery',
       ].filter(Boolean),
+      count = state.shop ? projectStatus(scope[0]).buy : toBuyCount(),
       total =
-        costs.sum === undefined
-          ? ''
-          : `<div class="total"><b>${aboutPrice(costs.sum).replace('a', 'A')}</b><p>Not included: ${leftOut.join(', ')}</p></div>`,
-      row = (g, r, on, pr) => {
-        const key = [g.m, g.t, r.l, r.w, pr?.id || ''].join('|');
+        open.length && costs.sum !== undefined
+          ? `<div class="total"><h2>Total</h2><b>${price(costs.sum)}</b><p>Not included: ${leftOut.join(', ')}</p></div>`
+          : '',
+      // r = one size, f = the full sheets it takes, rows = the parts these are for
+      row = (g, { r, f, rows = [r], n, no }, on, pr) => {
+        const keys = esc(rows.map((x) => [g.m, g.t, x.l, x.w, pr?.id || ''].join('|')).join('\n')),
+          from = rows.flatMap((x) => x.from),
+          size = f ? { l: f[0], w: f[1] } : r,
+          whole = isWholeSheet(g.m, size);
         return listItem({
-          id: `${on ? 'got' : 'buy'}-${esc(key)}`,
+          id: `${on ? 'got' : 'buy'}-${keys}`,
           kind: on ? 'ticked' : '',
-          title: bigSizeHtml(r),
-          what: esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
+          open: ['openline', keys],
+          apart: 0,
+          title: bigSizeHtml(size),
           facts: [
-            isWholeSheet(g.m, r) && 'Full sheet',
-            isWholeSheet(g.m, r) && sheetNumber(g.m, g.t, r) && `Product number ${esc(sheetNumber(g.m, g.t, r))}`,
-            !state.shop && !pr && unique(r.from.map(([pr]) => pr)).map((pr) => projectHtml(pr)).join(', '), // prettier-ignore
+            esc(unique(from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
+            whole && 'Full sheet',
+            whole && (no || sheetNumber(g.m, g.t, size)) && `No. ${esc(no || sheetNumber(g.m, g.t, size))}`,
+            ...(state.shop || pr ? [] : unique(from.map(([y]) => y)).filter((y) => !y.loose).map((y) => projectHtml(y))), // prettier-ignore
           ],
-          amount: r.n,
-          tick: { a: on ? 'unbought' : 'bought', v: key, on },
+          amount: n,
+          tick: {
+            a: on ? 'unbought' : 'bought',
+            v: keys,
+            on,
+            id: `tick-${on ? 'got' : 'buy'}-${keys}`,
+            label: sizeText(size),
+          },
         });
       },
-      list = ({ groups, open, costs, pr }) => {
-        const got = shoppingList(pr ? [pr] : scope, tickedCount),
-          same = (g) => (x) => x.m === g.m && x.t === g.t;
-        return groups
-          .map((g) => {
-            const at = open.findIndex(same(g)),
-              rows = [[open[at], 0], [got.find(same(g)), 1]].flatMap(([x, on]) => (x ? x.rows.map((r) => [r, on]) : [])); // prettier-ignore
-            rows.sort(([a], [b]) => area(b) - area(a) || b.l - a.l);
-            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${at < 0 ? '' : costLine(open[at], costs.all[at])}</div>${listHtml(rows.map(([r, on]) => row(g, r, on, pr)))}</section>`;
-          })
-          .join('');
-      },
-      sheets = ({ groups, costs }) =>
+      linesOfGroup = (g, on) =>
+        !g
+          ? []
+          : (asSheets(g) ? fullSheetsFor(g) : g.rows.map((r) => ({ r, n: r.n }))).map((x) => [
+              x,
+              on,
+              x.f || [x.r.l, x.r.w],
+            ]),
+      list = ({ groups, open, got, costs, pr }) =>
         groups
-          .map((g, i) => {
-            const s = fullSheetsFor(g),
-              cut = g.rows.filter((r) => !isWholeSheet(g.m, r));
-            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g, costs.all[i])}</div>${listHtml(
-              s
-                ? s.map((x) =>
-                    listItem({
-                      title: bigSizeHtml({ l: x.f[0], w: x.f[1] }),
-                      facts: [s.length === 1 && cut.length && `For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}`, x.no && `Product number ${esc(x.no)}`], // prettier-ignore
-                      amount: x.n,
-                    }),
-                  )
-                : [
-                    listItem({
-                      name: 1,
-                      title: materialByName(g.m)?.full.length
-                        ? 'Too big for a full sheet'
-                        : 'No full sheet size entered',
-                    }),
-                  ],
-            )}</section>`;
+          .map((kind) => {
+            const same = (g) => groupKey(g) === groupKey(kind),
+              at = open.findIndex(same),
+              lines = [...linesOfGroup(open[at], 0), ...linesOfGroup(got.find(same), 1)];
+            lines.sort(([, , a], [, , b]) => b[0] * b[1] - a[0] * a[1] || b[0] - a[0]);
+            return `<section class="field">${groupHead(kind, open[at], costs.all[at])}${listHtml(lines.map(([x, on]) => row(kind, x, on, pr)))}</section>`;
           })
-          .join('');
-    const name = ({ pr, costs }, priced) =>
+          .join(''),
+      name = ({ pr, costs }) =>
         pr
-          ? `<div class="forproject"><h2 class="part">${projectHtml(pr)}</h2>${priced && costs.sum !== undefined ? `<p class="soft">${aboutPrice(costs.sum).replace('a', 'A')}</p>` : ''}</div>`
+          ? `<div class="forproject grouphead"><h2 class="part">${pr.loose ? 'No project' : projectHtml(pr)}</h2>${costs.sum !== undefined ? `<b>${price(costs.sum)}</b>` : ''}</div>`
           : '',
-      seg = (label, id, a, now, choices) =>
-        `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`,
       text = listText();
     return {
       h: `${
         state.shop
           ? `<h1>${projectHtml(scope[0])}</h1>`
-          : `<h1 class="vh">Shopping list</h1>${oneByOneField('extra.text', 'addextra')}${extrasHtml()}`
-      }${
-        !state.shop && (groups.length || ticked.length)
-          ? seg('Show', 'show', 'shopby', byProject, [
-              ['', 'Everything'],
-              ['1', 'By project'],
-            ])
-          : ''
-      }${
-        groups.length
-          ? `${seg('Order as', 'as', 'shopas', full, [
-              ['', 'Cut to size'],
-              ['1', 'Full sheets'],
-            ])}${total}`
-          : ''
-      }${lists.map((x) => name(x, 1) + (full ? sheets(x) : list(x))).join('')}${
+          : `<h1 class="vh">Shopping list</h1>${oneByOneField('extra.text', 'addextra')}`
+      }${count || several ? `<div class="links sort"><p id="count">${count} to buy</p>${several ? `<button class="link" id="byproject" data-a="shopby" data-v="${byProject ? '' : 1}">${byProject ? 'Show as one list' : 'Group by project'}</button>` : ''}</div>` : ''}${
+        state.shop ? '' : extrasHtml()
+      }${lists.map((x) => name(x) + list(x)).join('')}${
         lists.length || supplies.length || (!state.shop && state.extras.length) ? '' : '<p>Nothing left to buy.</p>'
       }${
         supplies.length
@@ -508,19 +480,27 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                   title: nameHtml(s),
                   id: `low-${s.id}`,
                   kind: s.low ? '' : 'ticked',
+                  open: ['opensupply', s.id],
+                  apart: 0,
                   facts: [
                     inPaint(s) && volumeText(s.ml),
                     ralHtml(s.ral),
                     supplyTotal(s) ? `In stock: ${amountText(s)}` : amountText(s),
-                    s.no && `Product number ${esc(s.no)}`,
+                    s.no && `No. ${esc(s.no)}`,
                   ],
                   amount: s.low ? wanted(s) : s.n,
-                  tick: { a: s.low ? 'gotsupply' : 'ungotsupply', v: s.id, on: !s.low },
+                  tick: {
+                    a: s.low ? 'gotsupply' : 'ungotsupply',
+                    v: s.id,
+                    on: !s.low,
+                    id: `tick-${s.id}`,
+                    label: nameHtml(s),
+                  },
                 }),
               ),
             )}</section>`
           : ''
-      }${state.shop ? `<div class="links">${actionButton('shop', 0, 'See the whole list', 'link')}</div>` : ''}`,
+      }${total}${state.shop ? `<div class="links">${actionButton('shop', 0, 'See the whole list', 'link')}</div>` : ''}`,
       b:
         text &&
         `<button class="main" id="next" data-a="sharelist">${text === copiedText ? 'Copied' : 'Share shopping list'}</button>`,

@@ -87,7 +87,9 @@ const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sh
 // ids are made up on the spot, so '#project-1' stands for the first project, '#p-2' for the second piece and so on
 const nth = async (page, selector) => {
   const [all, kind, n] = selector.match(/([a-z]+)-(\d+)/),
-    list = { p: 'stock', project: 'projects', forproject: 'projects', extra: 'extras' }[kind] || 'supplies';
+    list =
+      { p: 'stock', project: 'projects', forproject: 'projects', extra: 'extras', tickextra: 'extras' }[kind] ||
+      'supplies';
   return selector.replace(all, `${kind}-${(await stored(page))[list][n - 1].id}`);
 };
 // the dialog for reserving and using, see ask.js
@@ -1289,12 +1291,15 @@ test('the shopping list: got it, put back, copied as text', () =>
     assert.deepEqual(await page.evaluate(() => window.shared), { text: 'MDF, 19 mm\n3x  2790 × 2065 mm' });
     assert.equal(await page.locator('#next').innerText(), 'Share shopping list');
     await page.evaluate(() => (navigator.share = undefined));
-    await page.tap('#as-1');
     await page.evaluate(() => (navigator.clipboard.writeText = async (t) => (window.copied = t)));
     await page.tap('#next');
     await page.waitForSelector('#next:has-text("Copied")');
-    assert.equal(await page.evaluate(() => window.copied), 'MDF, 19 mm\n3x  2790 × 2065 mm', 'too big for a sheet with room to spare'); // prettier-ignore
-    await page.tap('#as-');
+    assert.equal(await page.evaluate(() => window.copied), 'MDF, 19 mm\n3x  2790 × 2065 mm', 'copied where nothing can be shared'); // prettier-ignore
+    // cut to size or as full sheets is asked per material, and only what is possible can be picked
+    await page.tap('.group .more');
+    assert.equal(await page.locator('#as-full').isDisabled(), true);
+    assert.match(await page.locator('#as-full').innerText(), /Too big for a full sheet/);
+    await page.keyboard.press('Escape');
     await page.tap('[data-a=bought]');
     assert.equal((await stored(page)).projects[0].parts[0].got, 3);
     assert.match(await page.locator('.ticked').innerText(), /2790 × 2065/, 'struck through, not gone');
@@ -1821,7 +1826,7 @@ test('the shopping list opens from the home screen, with everything or by projec
     await page.tap('#cart');
     assert.equal(await page.locator('[data-a=bought]').count(), 1, 'the same size as one line');
     assert.match(await page.locator('#view').innerText(), /6×/);
-    await page.tap('#show-1');
+    await page.tap('#byproject');
     assert.equal(await page.locator('[data-a=bought]').count(), 2);
     assert.deepEqual(await page.locator('.forproject h2').allInnerTexts(), ['Gates GA', 'Doors DO']);
     await page.locator('[data-a=bought]').first().tap();
@@ -1834,7 +1839,7 @@ test('the shopping list opens from the home screen, with everything or by projec
     await openProjects(page);
     await page.tap(await nth(page, '#project-1'));
     await page.locator('[data-a=shop]').tap();
-    assert.equal(await page.locator('#show-').count(), 0);
+    assert.equal(await page.locator('#byproject').count(), 0);
     await page.tap('#b-shop-0');
     assert.equal(await page.locator('[data-a=bought]').count(), 2);
   }));
@@ -1868,14 +1873,13 @@ test('anything can go on the shopping list, and comes last in the text to share'
       navigator.share = undefined;
       navigator.clipboard.writeText = async (t) => (window.copied = t);
     });
-    await page.tap('#show-1');
-    assert.equal((await names()).length, 2);
+    assert.equal(await page.locator('#byproject').count(), 0, 'only one project, nothing to group');
     assert.equal(await page.locator('#next').innerText(), 'Share shopping list');
     await page.tap('#next');
     await page.waitForSelector('#next:has-text("Copied")');
     assert.match(await page.evaluate(() => window.copied), /^MDF[^]*mm\n\nCoffee\nSandpaper, 120 <b>$/);
     const before = (await stored(page)).stock;
-    const coffee = await nth(page, '#extra-2'),
+    const coffee = await nth(page, '#tickextra-2'),
       ticked = () => page.locator('.ticked').allInnerTexts();
     await page.tap(coffee);
     assert.deepEqual(await ticked(), ['Coffee']);
@@ -1894,12 +1898,67 @@ test('anything can go on the shopping list, and comes last in the text to share'
     await field.fill('coffee');
     await field.press('Enter');
     assert.deepEqual(await ticked(), []);
-    await page.tap(await nth(page, '#extra-2'));
+    await page.tap(await nth(page, '#tickextra-2'));
     await page.clock.install({ time: Date.now() + 25 * 60 * 60 * 1000 });
     await page.tap('#back');
     await page.tap('#cart');
     assert.deepEqual(await names(), ['Sandpaper, 120 <b>']);
     assert.equal((await stored(page)).extras.length, 1);
+  }));
+
+test('a tap on the shopping list leads back to where it came from, or changes it', () =>
+  phone(async (page) => {
+    await newProject(page, 'Doors', [['2790', '2065', '3']]);
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#cart');
+    await page.tap('[data-a=openline]');
+    assert.equal((await stored(page)).v, 'project');
+    assert.match(await page.locator('#view').innerText(), /Doors/);
+    await page.tap('#back');
+    assert.equal(await title(page), 'Shopping list');
+    // only words: they can be changed or removed
+    const field = page.locator('[id="n-extra.text"]'),
+      names = () => page.locator('.rows b.name').allInnerTexts();
+    await field.fill('Cofee');
+    await field.press('Enter');
+    await field.evaluate((e) => e.blur());
+    await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('[data-a=edititem]');
+    await page.fill('[id="n-part.text"]', 'Coffee');
+    await page.locator('[id="n-part.text"]').press('Enter');
+    assert.deepEqual(await names(), ['Coffee']);
+    await page.tap('[data-a=edititem]');
+    await page.tap('[data-a=dropitem]');
+    assert.deepEqual(await names(), []);
+    await page.tap('#undoit');
+    assert.deepEqual(await names(), ['Coffee']);
+    // a size whose piece is gone
+    await setState(
+      page,
+      `(s) => {
+      s.projects.push({ ...s.projects[0], id: 77, name: 'No project', loose: 1, plan: [], parts: [{ id: 78, name: '', m: 'MDF', t: 19, l: 900, w: 400, q: 2, buy: 2, cut: 0, got: 0, src: 999999 }] });
+    }`,
+    );
+    await page.locator('[data-a=openline]:has-text("900")').tap();
+    assert.equal((await stored(page)).v, 'shopsize');
+    await page.fill('[id="n-part.n"]', '5');
+    await page.locator('[id="n-part.n"]').blur();
+    await page.tap('#next');
+    assert.equal(await title(page), 'Shopping list');
+    const loose = async () =>
+      (await stored(page)).projects
+        .filter((pr) => pr.loose)
+        .flatMap((pr) => pr.parts)
+        .map((x) => [x.l, x.w, x.buy]);
+    assert.deepEqual(await loose(), [[900, 400, 5]]);
+    await page.locator('[data-a=openline]:has-text("900")').tap();
+    await page.tap('[data-a=droploose]');
+    assert.deepEqual(await loose(), []);
+    await page.tap('#undoit');
+    assert.deepEqual(await loose(), [[900, 400, 5]]);
   }));
 
 test('a price entered from the shopping list shows up there as a rough total', () =>
@@ -1909,7 +1968,8 @@ test('a price entered from the shopping list shows up there as a rough total', (
     await page.tap('#next');
     await page.locator('.entry[data-a=shop]').tap();
     assert.equal(await page.locator('.total').count(), 0);
-    await page.tap('[data-a=setprice]');
+    await page.tap('.group .more');
+    await page.tap('#s-price');
     await page.getByLabel('Price per m², €').first().fill('10');
     await page.getByLabel('Price per m², €').first().press('Enter');
     await page.tap('#back');
@@ -1918,7 +1978,7 @@ test('a price entered from the shopping list shows up there as a rough total', (
     const total = await page.locator('.total').innerText();
     assert.match(total, new RegExp(`About €${Math.ceil((parts * 57.96) / 10) * 10}\\b`));
     assert.match(total, /Not included: cutting costs, delivery/);
-    assert.match(await page.locator('.cost').innerText(), /priced as \d full sheets/);
+    assert.match(await page.locator('.cost').innerText(), /Priced as \d full sheets/);
     await page.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png' });
   }));
 
@@ -2748,7 +2808,8 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#back');
     await page.tap('#b-shop-0, #cart, [data-a=shop]');
     assert.match(await page.locator('#view').innerText(), /White\s+2\.5 litres\s+In stock: 1 bucket, opened/);
-    const row = await nth(page, '#low-2');
+    const row = await nth(page, '#tick-2'),
+      line = await nth(page, '#low-2');
     await page.tap(row);
     await page.keyboard.press('Escape');
     assert.deepEqual(await now(), [0, 1, 1], 'closed without an answer');
@@ -2757,7 +2818,7 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#askmoreq');
     await page.tap('#askgo');
     assert.deepEqual(await now(), [2, 1, 0]);
-    assert.equal(await page.locator(`${row}.ticked`).count(), 1);
+    assert.equal(await page.locator(`${line}.ticked`).count(), 1);
     await page.tap(row);
     assert.deepEqual(await now(), [0, 1, 1]);
   }));
@@ -2805,8 +2866,27 @@ test('buy more of a sheet: a full one in two taps, or another size, once on the 
     await page.tap('#back');
     await page.tap('#cart');
     assert.match(await page.locator('#view').innerText(), new RegExp(`${l} × ${w} mm\\s+Full sheet`));
-    await page.tap('#as-1');
-    assert.doesNotMatch(await page.locator('#view').innerText(), /Too big/);
+    // a tap leads back to the piece, and only without one to the size itself
+    const line = page.locator('[data-a=openline]');
+    await line.first().tap();
+    assert.deepEqual([(await stored(page)).v, (await stored(page)).id], ['piece', mdf.id]);
+    await page.tap('#back');
+    assert.equal(await title(page), 'Shopping list');
+    // as full sheets, the odd size becomes one more of them, ticked together
+    await page.tap('.group .more');
+    await page.tap('#as-full');
+    assert.equal(await line.count(), 1);
+    assert.match(await line.innerText(), /4×/);
+    await page.tap('[data-a=bought]');
+    assert.deepEqual(
+      (await loose()).map((x) => x[4]),
+      [0, 0],
+    );
+    await page.tap('[data-a=unbought]');
+    assert.deepEqual(
+      (await loose()).map((x) => x[4]),
+      [3, 2],
+    );
   }));
 
 test('what the three dots ask covers the bar, what the switch asks leaves it in view', () =>
@@ -2903,9 +2983,9 @@ test('buy more of a paint: how many, and off the list again', () =>
     await page.tap('#back');
     await page.tap('#back');
     await page.tap('#cart');
-    const row = page.locator(`#low-${id}`);
+    const row = page.locator(`#tick-${id}`);
     assert.equal(await row.count(), 1);
-    assert.match(await row.innerText(), /3×/);
+    assert.match(await page.locator(`#low-${id}`).innerText(), /3×/);
     // ticking suggests that number, and taking the tick back restores it
     await row.tap();
     assert.equal(await page.locator('#askcount').innerText(), '3');

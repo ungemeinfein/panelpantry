@@ -2,8 +2,8 @@
 // a note that is there reads as plain text; the field only shows while it is being written
 const HINTS = {
   'form.note': 'e.g. one edge chipped',
-  'extra.text': 'e.g. sandpaper',
-  'task.text': 'e.g. oil the bandsaw',
+  'extra.text': 'Add an item',
+  'task.text': 'Add an item',
   'find.say': 'e.g. 12 mil ply, 1200 by 600',
 };
 // where one short item follows another, see oneByOneField()

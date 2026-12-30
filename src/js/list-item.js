@@ -21,7 +21,8 @@
 //   - On a screen that asks something ("Which did you cut?", "Reserve from my stock") the box is the answer, so there are no dots.
 //     Where nothing can be opened, the whole row ticks.
 //   - Projects and parts have no dots: one tap opens the very screen where all of that is done.
-//   - On the shopping list, as on the maintenance checklist, the whole row ticks. What is ticked is struck through (kind: 'ticked').
+//   - On the maintenance checklist the whole row ticks. What is ticked is struck through (kind: 'ticked'), as on the shopping list.
+//   - The shopping list is the one place where what opens is still a line (apart: 0): it is a plain list to read from top to bottom.
 //
 // How many alike there are is a fact like the others, only for more than one: "2 pieces" beside the material or thickness on a card, a
 // plain 2× at the right of a line.

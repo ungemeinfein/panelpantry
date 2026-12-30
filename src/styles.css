@@ -1324,6 +1324,40 @@ textarea {
 .notef p {
   margin-top: 8px;
 }
+/* one line high, with its button inside at the right end */
+.extra .notein {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 0;
+}
+#phone .extra textarea {
+  min-height: 58px;
+  padding: 15px 64px 15px 18px;
+}
+#phone .extra textarea:not(:placeholder-shown) {
+  padding-right: 92px;
+}
+#phone .extra .notein button {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 52px;
+  height: 46px;
+  border-radius: 9px;
+}
+#phone .extra #mic:not(.on) {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+#phone .extra .addone {
+  width: 76px;
+  font-size: 18px;
+}
+.extra .notein .ic {
+  width: 28px;
+  height: 28px;
+}
 /* with something in the field, Add takes the place of the microphone */
 #phone .addone,
 #phone:not(.hearing) .extra textarea:not(:placeholder-shown) ~ #mic,
@@ -2474,8 +2508,8 @@ li:has(> .more) {
 }
 .boxed > .tickbox {
   position: absolute;
-  left: 16px;
-  top: calc(50% - 15px);
+  left: 18px;
+  top: calc(50% - 13px);
 }
 .rows li:has(> .boxed) {
   position: relative;
@@ -2879,27 +2913,64 @@ input[type='date'] {
   max-height: 220px;
 }
 .total {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rim);
   display: grid;
-  gap: 4px;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 14px;
 }
 .total b {
-  font-size: 29px;
+  font-size: 22px;
   letter-spacing: -0.02em;
 }
 .total p,
 .cost {
   color: var(--soft);
-  font-size: 17px;
+  font-size: 16px;
+}
+/* the sections of the shopping list belong together more closely than two lists would */
+#view > .field + .field:has(> .group) {
+  margin-top: 10px;
+}
+/* the dots of a material stand at the very right, its price beside them */
+.group {
+  position: relative;
+}
+#phone .group > .more {
+  top: -14px;
+  right: -12px;
+  width: 52px;
+  height: 52px;
+}
+.group:has(> .more) .grouphead {
+  padding-right: 34px;
+}
+.grouphead b {
+  flex: none;
+  font-size: 18px;
+  font-weight: 600;
+}
+/* a line with nothing but a name needs no more room */
+.rows .piece.boxed {
+  min-height: 62px;
+}
+.total p {
+  grid-column: 1 / -1;
 }
 .cost {
-  margin-top: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 2px;
 }
 #view > h2.part,
 #view > .forproject {
   margin-top: 24px;
 }
 .forproject h2 {
-  font-size: 28px;
+  font-size: 24px;
 }
 .forproject + .field {
   margin-top: 0;
@@ -3294,9 +3365,9 @@ input[type='date'] {
 .tickbox {
   display: grid;
   place-content: center;
-  width: 30px;
-  height: 30px;
-  border: 2px solid var(--line);
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--line);
   border-radius: 7px;
 }
 [aria-checked='true'] > .tickbox {

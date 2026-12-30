@@ -157,7 +157,8 @@ const actions = {
     if (![state.v, ...state.hist].some((v) => v.startsWith('a_'))) state.form = null;
     render();
     // back from the page of a piece: the list is where he left it
-    if (['piece', 'supply'].includes(was) && state.v === openedFrom?.v) $('view').scrollTop = openedFrom.top;
+    if (['piece', 'supply', 'project', 'p_part', 'shopsize', 'shopitem'].includes(was) && state.v === openedFrom?.v)
+      $('view').scrollTop = openedFrom.top;
     if (was === 'howmany' && state.v === 'p_stock') $('hold-' + state.id)?.scrollIntoView({ block: 'center' });
   },
   go(d) {
