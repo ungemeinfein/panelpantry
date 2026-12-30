@@ -7,6 +7,10 @@
 //   |        tags, reserved for, note            |
 //   +--------------------------------------------+
 //
+// That is a line on a card it shares with the others. Whatever opens is a card of its own, with the same things in cells: cardText().
+// The old look, all of a group on one card, can still be chosen in App settings (state.lines), until one of the two is settled for. To
+// settle for the cards: remove state.lines here and in settings.js. For the lines: remove cardText, bigCard, apart and their styles.
+//
 // What a tap does is the same everywhere too:
 //   - It opens the item. Only the box ticks it.
 //   - Three dots, top right, are on everything that can be used, reserved or changed without opening it: pieces of the stock,
@@ -30,8 +34,38 @@ const itemText = ({ labels = '', title, name, what = '', facts = [], extra = '' 
     rest = `${what ? `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>` : ''}${lines.length ? `<span class="facts">${lines.map((x) => `<span>${x}</span>`).join('')}</span>` : ''}${extra}`;
   return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${rest ? `<span class="text">${rest}</span>` : ''}`;
 };
-const tagsHtml = (tags) =>
-  tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : '';
+// The same text on a card of its own. Thin lines instead of many text styles tell the facts apart, as on top of a piece's page:
+//
+//   +--------------------------------------------+
+//   | LABEL Title                            ... |
+//   |--------------------------------------------|
+//   | what it is                |                |
+//   |---------------------------|     picture    |
+//   | a fact     | a fact       |                |
+//   |--------------------------------------------|
+//   | reserved for, note, tags: one strip each   |
+//   +--------------------------------------------+
+const cardText = ({ labels = '', title, name, what = '', facts = [], extra = '' }, pic, side) => {
+  const all = facts.filter(Boolean),
+    cells = `${what ? `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>` : ''}${all
+      .map((x) => `<span class="cell">${x}</span>`)
+      .join('')}`;
+  return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${cells || pic || side ? `<span class="body"><span class="cells${pic || side || all.length < 2 ? '' : ' two'}">${cells}</span>${pic ? `<span class="pic">${pic}</span>` : side ? `<span class="side">${side}</span>` : ''}</span>` : ''}${extra ? `<span class="foot">${extra}</span>` : ''}`;
+};
+// the text above the big drawing in Find and in a project
+const bigCard = (text, id, rest) =>
+  state.lines
+    ? `<li><div class="piece card" ${id}><button>${itemText(text)}${rest}`
+    : `<li class="apart"><div class="piece card" ${id}><button>${cardText(text)}${rest}`;
+const tagsHtml = (tags, c = '') =>
+  tags.length
+    ? `<span class="tags">${tags.map((t) => `<span class="tag${c && ` ${c}`}">${t}</span>`).join('')}</span>`
+    : '';
+// facts that belong together share a cell
+const sideBySide = (...facts) => {
+  const all = facts.filter(Boolean);
+  return all.length > 1 ? `<span class="from">${all.map((x) => `<span>${x}</span>`).join('')}</span>` : all[0] || '';
+};
 const tickBox = (on) => `<i class="tickbox">${on ? icon('tick') : ''}</i>`;
 const dotsButton = (a, v, label, { n, id } = {}) =>
   `<button class="more"${id ? ` id="${id}"` : ''} data-a="${a}" data-v="${v}"${n === undefined ? '' : ` data-n="${n}"`} aria-label="Options for ${label}">${icon('menu')}</button>`;
@@ -41,7 +75,10 @@ const dotsButton = (a, v, label, { n, id } = {}) =>
 //   tick  { a, v, on, label, id, off }: a box at the left. off = can't be ticked now
 //   pic   the small drawing; side = anything else at the right: a badge, a button, a picture
 //   dots  from dotsButton()
-const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', ...text }) => {
+//   apart  a card of its own (cardText), with lines between the facts: whatever opens. What is only ticked or read, and the cuts on
+//          the page of a piece, are lines on one card: there is little on them, and they are read from top to bottom
+const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', apart = !!open, ...text }) => {
+  if (state.lines) apart = false;
   const picks = tick && `data-a="${tick.a}" data-v="${esc(tick.v)}" role="checkbox" aria-checked="${!!tick.on}"${tick.off ? ' disabled' : ''}`, // prettier-ignore
     box = tick ? tickBox(tick.on) : '',
     tag = open || tick ? 'button' : 'div',
@@ -50,6 +87,6 @@ const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', ...text }) 
       : tick
         ? ` ${picks}`
         : '';
-  return `<li>${open && tick ? `<button class="tick" id="${tick.id}" ${picks} aria-label="${tick.label}">${box}</button>` : ''}<${tag} class="piece${tick ? ' boxed' : ''}${kind ? ` ${kind}` : ''}"${id ? ` id="${id}"` : ''}${does}>${open ? '' : box}${itemText(text)}${pic ? `<span class="pic">${pic}</span>` : side ? `<span class="side">${side}</span>` : ''}</${tag}>${dots}</li>`;
+  return `<li${apart ? ' class="apart"' : ''}>${open && tick ? `<button class="tick" id="${tick.id}" ${picks} aria-label="${tick.label}">${box}</button>` : ''}<${tag} class="piece${tick ? ' boxed' : ''}${kind ? ` ${kind}` : ''}"${id ? ` id="${id}"` : ''}${does}>${open ? '' : box}${apart ? cardText(text, pic, side) : `${itemText(text)}${pic ? `<span class="pic">${pic}</span>` : side ? `<span class="side">${side}</span>` : ''}`}</${tag}>${dots}</li>`;
 };
 const listHtml = (items) => `<ul class="rows">${items.join('')}</ul>`;

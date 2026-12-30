@@ -24,6 +24,7 @@
 //   given    the last number of a cut for each pair of letters, see "Labels" in projects.js
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
+//   lines 1  the items of a list share a card, as before the separate cards, see list-item.js
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
 //   ref      the thing that shows the scale on small drawings, a key of REFERENCES in reference.js; also set there

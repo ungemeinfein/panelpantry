@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aXHqvJgeqe+J8je/IE19h3/PCjUws1+gHCdg9RnC+PA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Wxwg4wPrNNAUi9uR5DKIojEoh2W5MxjsHxB6tmllXZQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2723,10 +2723,10 @@ li:has(> .more) .pic canvas {
   display: block;
 }
 /* in a list only the numbers have a frame */
-.rows .reserved {
+:is(.rows, .apart) .reserved {
   font-size: 16px;
 }
-.rows .reserved .tag {
+:is(.rows, .apart) .reserved .tag {
   padding: 0;
   box-shadow: none;
 }
@@ -3574,6 +3574,160 @@ dl.details dd {
 #bar .num button {
   min-height: 68px;
 }
+
+/* Every item a card of its own, with lines between its facts (cardText in list-item.js) */
+.rows:has(> .apart) {
+  display: grid;
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+.rows > .apart {
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+#phone .rows > .apart > .piece {
+  display: block;
+  min-height: 0;
+  padding: 0;
+}
+.apart .head {
+  min-height: 50px;
+  padding: 8px 14px 8px 16px !important;
+}
+.apart:has(> .more) .head {
+  padding-right: 48px !important;
+}
+.apart .body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-top: 1px solid var(--hair);
+}
+/* every cell draws the line above and before it; those at the edge fall outside and are cut off */
+.apart .cells {
+  display: grid;
+  overflow: hidden;
+}
+.apart .cells.two {
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+}
+/* above a big drawing material and place share a line */
+.list .apart .cells:has(.what) {
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+}
+.list .apart .cells > .what:not(:only-child) {
+  grid-column: auto;
+}
+.list .apart .card > button {
+  width: calc(100% + 2 * var(--inset));
+  margin: -16px calc(-1 * var(--inset)) 0;
+}
+.list .apart .card .cuts {
+  margin: 0;
+  padding: 12px 16px 0;
+  border-top: 1px solid var(--hair);
+}
+.apart .cells > span {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  margin: -1px 0 0 -1px;
+  padding: 6px 10px 6px 17px;
+  border: solid var(--hair);
+  border-width: 1px 0 0 1px;
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--soft);
+  overflow-wrap: break-word;
+}
+.apart .cells span {
+  overflow-wrap: inherit;
+}
+.apart .cells .amount {
+  flex: none;
+  margin-left: 8px;
+  white-space: nowrap;
+}
+.apart .cells > .what {
+  grid-column: 1 / -1;
+  font-size: 18px;
+  color: var(--ink);
+}
+.apart .cells.two > .cell:last-child:nth-child(odd):not(.what ~ *),
+.apart .cells.two > .what ~ .cell:last-child:nth-child(even) {
+  grid-column: 1 / -1;
+}
+#phone .apart .pic {
+  --pic: clamp(96px, 100vw - 250px, 128px);
+  grid-area: auto;
+  align-self: stretch;
+  display: grid;
+  place-content: center;
+  width: calc(var(--pic) + 12px);
+  margin: 0;
+  border-left: 1px solid var(--hair);
+}
+.apart .pic canvas {
+  width: var(--pic) !important;
+  mask-image: none !important;
+}
+.apart .pic .amount {
+  right: 6px;
+  bottom: 6px;
+}
+#phone .apart > .supply .pic {
+  --pic: 76px;
+}
+#phone .apart .supply .pic img {
+  width: 60px;
+  height: 60px;
+}
+.apart .side {
+  grid-area: auto;
+  padding: 8px 12px;
+  border-left: 1px solid var(--hair);
+}
+.apart .foot > * {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--hair);
+}
+#phone .apart .foot .reserved {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  background: var(--fill);
+}
+#phone .rows > .apart > .boxed {
+  padding-left: 52px;
+}
+#phone .apart > .tick {
+  width: 52px;
+}
+.apart .boxed > .tickbox {
+  left: 11px;
+}
+.apart > .boxed .head {
+  padding-left: 12px !important;
+}
+.apart > .boxed .cells > span {
+  padding-left: 13px;
+}
+.apart > .boxed > * {
+  border-left: 1px solid var(--hair);
+}
+.apart .from > span {
+  display: flex;
+}
 </style>
   </head>
   <body>
@@ -3835,6 +3989,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   given    the last number of a cut for each pair of letters, see "Labels" in projects.js
 //   lastNo   the last number given to a piece; ownNo 1 = not only to samples
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
+//   lines 1  the items of a list share a card, as before the separate cards, see list-item.js
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
 //   ref      the thing that shows the scale on small drawings, a key of REFERENCES in reference.js; also set there
@@ -7882,6 +8037,15 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.54',
+    '30 Dec 2026, 13:58',
+    [
+      'Lists are easier to scan: every piece, reserved cut, bucket, box and project is a card of its own, with thin lines between its facts, like on top of a piece’s page.',
+      'What something is reserved for, and what is running low, always stands in a strip at the bottom of its card.',
+      'To compare: “Items in lists” in App settings brings back the old look with one card per group.',
+    ],
+  ],
+  [
     '0.53.1',
     '30 Dec 2026, 14:03',
     [
@@ -8672,6 +8836,10 @@ const openChangelog = () => {
 //   |        tags, reserved for, note            |
 //   +--------------------------------------------+
 //
+// That is a line on a card it shares with the others. Whatever opens is a card of its own, with the same things in cells: cardText().
+// The old look, all of a group on one card, can still be chosen in App settings (state.lines), until one of the two is settled for. To
+// settle for the cards: remove state.lines here and in settings.js. For the lines: remove cardText, bigCard, apart and their styles.
+//
 // What a tap does is the same everywhere too:
 //   - It opens the item. Only the box ticks it.
 //   - Three dots, top right, are on everything that can be used, reserved or changed without opening it: pieces of the stock,
@@ -8695,8 +8863,38 @@ const itemText = ({ labels = '', title, name, what = '', facts = [], extra = '' 
     rest = `${what ? `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>` : ''}${lines.length ? `<span class="facts">${lines.map((x) => `<span>${x}</span>`).join('')}</span>` : ''}${extra}`;
   return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${rest ? `<span class="text">${rest}</span>` : ''}`;
 };
-const tagsHtml = (tags) =>
-  tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : '';
+// The same text on a card of its own. Thin lines instead of many text styles tell the facts apart, as on top of a piece's page:
+//
+//   +--------------------------------------------+
+//   | LABEL Title                            ... |
+//   |--------------------------------------------|
+//   | what it is                |                |
+//   |---------------------------|     picture    |
+//   | a fact     | a fact       |                |
+//   |--------------------------------------------|
+//   | reserved for, note, tags: one strip each   |
+//   +--------------------------------------------+
+const cardText = ({ labels = '', title, name, what = '', facts = [], extra = '' }, pic, side) => {
+  const all = facts.filter(Boolean),
+    cells = `${what ? `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>` : ''}${all
+      .map((x) => `<span class="cell">${x}</span>`)
+      .join('')}`;
+  return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${cells || pic || side ? `<span class="body"><span class="cells${pic || side || all.length < 2 ? '' : ' two'}">${cells}</span>${pic ? `<span class="pic">${pic}</span>` : side ? `<span class="side">${side}</span>` : ''}</span>` : ''}${extra ? `<span class="foot">${extra}</span>` : ''}`;
+};
+// the text above the big drawing in Find and in a project
+const bigCard = (text, id, rest) =>
+  state.lines
+    ? `<li><div class="piece card" ${id}><button>${itemText(text)}${rest}`
+    : `<li class="apart"><div class="piece card" ${id}><button>${cardText(text)}${rest}`;
+const tagsHtml = (tags, c = '') =>
+  tags.length
+    ? `<span class="tags">${tags.map((t) => `<span class="tag${c && ` ${c}`}">${t}</span>`).join('')}</span>`
+    : '';
+// facts that belong together share a cell
+const sideBySide = (...facts) => {
+  const all = facts.filter(Boolean);
+  return all.length > 1 ? `<span class="from">${all.map((x) => `<span>${x}</span>`).join('')}</span>` : all[0] || '';
+};
 const tickBox = (on) => `<i class="tickbox">${on ? icon('tick') : ''}</i>`;
 const dotsButton = (a, v, label, { n, id } = {}) =>
   `<button class="more"${id ? ` id="${id}"` : ''} data-a="${a}" data-v="${v}"${n === undefined ? '' : ` data-n="${n}"`} aria-label="Options for ${label}">${icon('menu')}</button>`;
@@ -8706,7 +8904,10 @@ const dotsButton = (a, v, label, { n, id } = {}) =>
 //   tick  { a, v, on, label, id, off }: a box at the left. off = can't be ticked now
 //   pic   the small drawing; side = anything else at the right: a badge, a button, a picture
 //   dots  from dotsButton()
-const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', ...text }) => {
+//   apart  a card of its own (cardText), with lines between the facts: whatever opens. What is only ticked or read, and the cuts on
+//          the page of a piece, are lines on one card: there is little on them, and they are read from top to bottom
+const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', apart = !!open, ...text }) => {
+  if (state.lines) apart = false;
   const picks = tick && `data-a="${tick.a}" data-v="${esc(tick.v)}" role="checkbox" aria-checked="${!!tick.on}"${tick.off ? ' disabled' : ''}`, // prettier-ignore
     box = tick ? tickBox(tick.on) : '',
     tag = open || tick ? 'button' : 'div',
@@ -8715,7 +8916,7 @@ const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', ...text }) 
       : tick
         ? ` ${picks}`
         : '';
-  return `<li>${open && tick ? `<button class="tick" id="${tick.id}" ${picks} aria-label="${tick.label}">${box}</button>` : ''}<${tag} class="piece${tick ? ' boxed' : ''}${kind ? ` ${kind}` : ''}"${id ? ` id="${id}"` : ''}${does}>${open ? '' : box}${itemText(text)}${pic ? `<span class="pic">${pic}</span>` : side ? `<span class="side">${side}</span>` : ''}</${tag}>${dots}</li>`;
+  return `<li${apart ? ' class="apart"' : ''}>${open && tick ? `<button class="tick" id="${tick.id}" ${picks} aria-label="${tick.label}">${box}</button>` : ''}<${tag} class="piece${tick ? ' boxed' : ''}${kind ? ` ${kind}` : ''}"${id ? ` id="${id}"` : ''}${does}>${open ? '' : box}${apart ? cardText(text, pic, side) : `${itemText(text)}${pic ? `<span class="pic">${pic}</span>` : side ? `<span class="side">${side}</span>` : ''}`}</${tag}>${dots}</li>`;
 };
 const listHtml = (items) => `<ul class="rows">${items.join('')}</ul>`;
 
@@ -8815,6 +9016,7 @@ const emptyCard = () => {
       facts: [`<span class="fact">${bar(6.2)}</span>`],
       extra: tagsHtml([bar(6.6)]),
       pic: '<svg viewBox="0 0 92 76"><path d="M3 34 65 15l25 25v5L27 64 3 40z"/></svg>',
+      apart: true,
     });
   return `<ul class="rows skeleton" aria-hidden="true">${item}</ul>`;
 };
@@ -8937,7 +9139,7 @@ const sawNote = (p, n, count) => {
 const resultCard = (p, n, count, tag, extra) => {
   const a = photosOf(p),
     k = a.length + 1;
-  return `<li><div class="piece card" id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"><button>${itemText(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), { amount: 1 }))}${tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : ''}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
+  return `${bigCard(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p), { amount: 1 }), `id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"`, tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : '')}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
@@ -10015,7 +10217,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       });
     return {
       h: x
-        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div>${listHtml([listItem({ ...pieceText(x, pieceName(x)), pic: pieceSide(x) })])}<p class="soft">Together that makes ${x.q + n}.</p>`
+        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div>${listHtml([listItem({ ...pieceText(x, pieceName(x)), pic: pieceSide(x), apart: true })])}<p class="soft">Together that makes ${x.q + n}.</p>`
         : '',
       b:
         actionButton('twin', 'apart', 'Keep separate', 'link') +
@@ -10400,7 +10602,7 @@ const sheetCard = (pr, s, links) => {
     count = (x) => s.cuts.filter((c) => c[4] === x.id).length,
     label = (c) => (c[5] && s.times < 2 ? cutLabel(pr, c) : ''), // of several alike each has labels of its own
     marks = (x) => s.cuts.filter((c) => c[4] === x.id).map(label).filter(Boolean).map(markHtml).join(''); // prettier-ignore
-  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${itemText(pieceText(p, pieceName(p)))}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(
+  return `${bigCard(pieceText(p, pieceName(p)), `id="sheet-${s.at}" data-a="open" data-v="${p.id}"`, s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : '')}</button>${cutsDrawing(
     p,
     s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
     s.taken,
@@ -10459,10 +10661,7 @@ const projectRow = (pr) => {
     name: 1,
     title: projectHtml(pr),
     facts: [
-      isSampleProject(pr) && 'Sample',
-      esc(pr.client),
-      dayText(pr.date),
-      dueText(pr),
+      sideBySide(isSampleProject(pr) && 'Sample', esc(pr.client), dayText(pr.date), dueText(pr)),
       s.q && partsText(s.q),
       reservedText(pr),
     ],
@@ -13071,13 +13270,12 @@ const supplyRow = (s, { place = true } = {}) => {
     open: ['opensupply', s.id],
     name: 1,
     title: nameHtml(s),
-    what: amountText(s) + (s.low ? ` <span class="tag tobuy">${supplyTotal(s) ? 'Running low' : 'To buy'}</span>` : ''),
+    what: amountText(s),
     facts: [
-      inPaint(s) && volumeText(s.ml),
-      BASES[s.base],
-      place && s.loc && factHtml('place', esc(s.loc)),
-      isSampleSupply(s) && 'Sample',
+      sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
+      sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
     ],
+    extra: s.low ? tagsHtml([supplyTotal(s) ? 'Running low' : 'To buy'], 'tobuy') : '',
     pic: pic && `<img src="${esc(pic)}" alt="">`,
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });
@@ -14810,6 +15008,14 @@ Object.assign(screens, {
         'Size reference in lists',
         state.ref,
         Object.entries(REFERENCES).map(([key, { name }]) => [key, name]),
+      )}</section><section class="field"><h2>Items in lists</h2>${settingSwitch(
+        'lines',
+        'Items in lists',
+        state.lines,
+        [
+          [0, 'Separate cards'],
+          [1, 'One card'],
+        ],
       )}</section><section class="field"><h2>Options on a piece</h2>${settingSwitch(
         'cards',
         'Options on a piece',
@@ -14829,6 +15035,10 @@ Object.assign(actions, {
   },
   ref(d) {
     state.ref = d.v;
+    render();
+  },
+  lines(d) {
+    state.lines = +d.v;
     render();
   },
   cards(d) {
@@ -14890,7 +15100,7 @@ const lineRow = (x, where) => {
       dots,
     });
   if (where === 'ask') return listItem({ ...head, tick, what: part, facts: [projectHtml(x.pr, [x])] });
-  return listItem({ ...head, open: ['cutmenu', x.key], what: part, dots });
+  return listItem({ ...head, open: ['cutmenu', x.key], what: part, dots, apart: false });
 };
 // one card on the page of a piece, by project; held = what is grey in the drawing above it
 const linesHtml = (p, held) => {
@@ -16550,7 +16760,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-e1840492') {
+    if (all.length && all.at(-1) !== 'sheet-stock-f1e2b537') {
       due = true;
       swap();
     }

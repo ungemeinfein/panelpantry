@@ -220,7 +220,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       });
     return {
       h: x
-        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div>${listHtml([listItem({ ...pieceText(x, pieceName(x)), pic: pieceSide(x) })])}<p class="soft">Together that makes ${x.q + n}.</p>`
+        ? `<div><h1>You already have ${x.q === 1 ? 'one' : x.q} of these</h1></div>${listHtml([listItem({ ...pieceText(x, pieceName(x)), pic: pieceSide(x), apart: true })])}<p class="soft">Together that makes ${x.q + n}.</p>`
         : '',
       b:
         actionButton('twin', 'apart', 'Keep separate', 'link') +

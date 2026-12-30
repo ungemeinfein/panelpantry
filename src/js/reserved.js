@@ -50,7 +50,7 @@ const lineRow = (x, where) => {
       dots,
     });
   if (where === 'ask') return listItem({ ...head, tick, what: part, facts: [projectHtml(x.pr, [x])] });
-  return listItem({ ...head, open: ['cutmenu', x.key], what: part, dots });
+  return listItem({ ...head, open: ['cutmenu', x.key], what: part, dots, apart: false });
 };
 // one card on the page of a piece, by project; held = what is grey in the drawing above it
 const linesHtml = (p, held) => {

@@ -160,13 +160,12 @@ const supplyRow = (s, { place = true } = {}) => {
     open: ['opensupply', s.id],
     name: 1,
     title: nameHtml(s),
-    what: amountText(s) + (s.low ? ` <span class="tag tobuy">${supplyTotal(s) ? 'Running low' : 'To buy'}</span>` : ''),
+    what: amountText(s),
     facts: [
-      inPaint(s) && volumeText(s.ml),
-      BASES[s.base],
-      place && s.loc && factHtml('place', esc(s.loc)),
-      isSampleSupply(s) && 'Sample',
+      sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
+      sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
     ],
+    extra: s.low ? tagsHtml([supplyTotal(s) ? 'Running low' : 'To buy'], 'tobuy') : '',
     pic: pic && `<img src="${esc(pic)}" alt="">`,
     dots: dotsButton('supplymenu', s.id, nameHtml(s), { id: `more-${s.id}` }),
   });

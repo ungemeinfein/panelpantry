@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.54',
+    '30 Dec 2026, 13:58',
+    [
+      'Lists are easier to scan: every piece, reserved cut, bucket, box and project is a card of its own, with thin lines between its facts, like on top of a piece’s page.',
+      'What something is reserved for, and what is running low, always stands in a strip at the bottom of its card.',
+      'To compare: “Items in lists” in App settings brings back the old look with one card per group.',
+    ],
+  ],
+  [
     '0.53.1',
     '30 Dec 2026, 14:03',
     [

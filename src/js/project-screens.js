@@ -66,7 +66,7 @@ const sheetCard = (pr, s, links) => {
     count = (x) => s.cuts.filter((c) => c[4] === x.id).length,
     label = (c) => (c[5] && s.times < 2 ? cutLabel(pr, c) : ''), // of several alike each has labels of its own
     marks = (x) => s.cuts.filter((c) => c[4] === x.id).map(label).filter(Boolean).map(markHtml).join(''); // prettier-ignore
-  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${itemText(pieceText(p, pieceName(p)))}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(
+  return `${bigCard(pieceText(p, pieceName(p)), `id="sheet-${s.at}" data-a="open" data-v="${p.id}"`, s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : '')}</button>${cutsDrawing(
     p,
     s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
     s.taken,
@@ -125,10 +125,7 @@ const projectRow = (pr) => {
     name: 1,
     title: projectHtml(pr),
     facts: [
-      isSampleProject(pr) && 'Sample',
-      esc(pr.client),
-      dayText(pr.date),
-      dueText(pr),
+      sideBySide(isSampleProject(pr) && 'Sample', esc(pr.client), dayText(pr.date), dueText(pr)),
       s.q && partsText(s.q),
       reservedText(pr),
     ],

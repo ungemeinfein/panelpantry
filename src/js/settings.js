@@ -43,6 +43,14 @@ Object.assign(screens, {
         'Size reference in lists',
         state.ref,
         Object.entries(REFERENCES).map(([key, { name }]) => [key, name]),
+      )}</section><section class="field"><h2>Items in lists</h2>${settingSwitch(
+        'lines',
+        'Items in lists',
+        state.lines,
+        [
+          [0, 'Separate cards'],
+          [1, 'One card'],
+        ],
       )}</section><section class="field"><h2>Options on a piece</h2>${settingSwitch(
         'cards',
         'Options on a piece',
@@ -62,6 +70,10 @@ Object.assign(actions, {
   },
   ref(d) {
     state.ref = d.v;
+    render();
+  },
+  lines(d) {
+    state.lines = +d.v;
     render();
   },
   cards(d) {

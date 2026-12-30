@@ -2706,10 +2706,10 @@ li:has(> .more) .pic canvas {
   display: block;
 }
 /* in a list only the numbers have a frame */
-.rows .reserved {
+:is(.rows, .apart) .reserved {
   font-size: 16px;
 }
-.rows .reserved .tag {
+:is(.rows, .apart) .reserved .tag {
   padding: 0;
   box-shadow: none;
 }
@@ -3556,4 +3556,158 @@ dl.details dd {
 }
 #bar .num button {
   min-height: 68px;
+}
+
+/* Every item a card of its own, with lines between its facts (cardText in list-item.js) */
+.rows:has(> .apart) {
+  display: grid;
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+.rows > .apart {
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+#phone .rows > .apart > .piece {
+  display: block;
+  min-height: 0;
+  padding: 0;
+}
+.apart .head {
+  min-height: 50px;
+  padding: 8px 14px 8px 16px !important;
+}
+.apart:has(> .more) .head {
+  padding-right: 48px !important;
+}
+.apart .body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-top: 1px solid var(--hair);
+}
+/* every cell draws the line above and before it; those at the edge fall outside and are cut off */
+.apart .cells {
+  display: grid;
+  overflow: hidden;
+}
+.apart .cells.two {
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+}
+/* above a big drawing material and place share a line */
+.list .apart .cells:has(.what) {
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+}
+.list .apart .cells > .what:not(:only-child) {
+  grid-column: auto;
+}
+.list .apart .card > button {
+  width: calc(100% + 2 * var(--inset));
+  margin: -16px calc(-1 * var(--inset)) 0;
+}
+.list .apart .card .cuts {
+  margin: 0;
+  padding: 12px 16px 0;
+  border-top: 1px solid var(--hair);
+}
+.apart .cells > span {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  margin: -1px 0 0 -1px;
+  padding: 6px 10px 6px 17px;
+  border: solid var(--hair);
+  border-width: 1px 0 0 1px;
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--soft);
+  overflow-wrap: break-word;
+}
+.apart .cells span {
+  overflow-wrap: inherit;
+}
+.apart .cells .amount {
+  flex: none;
+  margin-left: 8px;
+  white-space: nowrap;
+}
+.apart .cells > .what {
+  grid-column: 1 / -1;
+  font-size: 18px;
+  color: var(--ink);
+}
+.apart .cells.two > .cell:last-child:nth-child(odd):not(.what ~ *),
+.apart .cells.two > .what ~ .cell:last-child:nth-child(even) {
+  grid-column: 1 / -1;
+}
+#phone .apart .pic {
+  --pic: clamp(96px, 100vw - 250px, 128px);
+  grid-area: auto;
+  align-self: stretch;
+  display: grid;
+  place-content: center;
+  width: calc(var(--pic) + 12px);
+  margin: 0;
+  border-left: 1px solid var(--hair);
+}
+.apart .pic canvas {
+  width: var(--pic) !important;
+  mask-image: none !important;
+}
+.apart .pic .amount {
+  right: 6px;
+  bottom: 6px;
+}
+#phone .apart > .supply .pic {
+  --pic: 76px;
+}
+#phone .apart .supply .pic img {
+  width: 60px;
+  height: 60px;
+}
+.apart .side {
+  grid-area: auto;
+  padding: 8px 12px;
+  border-left: 1px solid var(--hair);
+}
+.apart .foot > * {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--hair);
+}
+#phone .apart .foot .reserved {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  background: var(--fill);
+}
+#phone .rows > .apart > .boxed {
+  padding-left: 52px;
+}
+#phone .apart > .tick {
+  width: 52px;
+}
+.apart .boxed > .tickbox {
+  left: 11px;
+}
+.apart > .boxed .head {
+  padding-left: 12px !important;
+}
+.apart > .boxed .cells > span {
+  padding-left: 13px;
+}
+.apart > .boxed > * {
+  border-left: 1px solid var(--hair);
+}
+.apart .from > span {
+  display: flex;
 }
