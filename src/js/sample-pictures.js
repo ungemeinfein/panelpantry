@@ -25,7 +25,11 @@ const DRAWINGS = {
   },
   // a square canister with a screw cap
   canister(c, paint) {
-    shade(c, 'M170 205 Q170 180 195 180 L405 180 Q430 180 430 205 L430 490 Q430 510 410 510 L190 510 Q170 510 170 490 Z', STEEL);
+    shade(
+      c,
+      'M170 205 Q170 180 195 180 L405 180 Q430 180 430 205 L430 490 Q430 510 410 510 L190 510 Q170 510 170 490 Z',
+      STEEL,
+    );
     shade(c, 'M170 270 L430 270 L430 440 L170 440 Z', [paint, paint]);
     shade(c, 'M215 110 L285 110 L285 180 L215 180 Z', [INK, INK]);
     line(c, 'M320 178 Q320 135 360 135 Q400 135 400 178', 14, '#7d8785');
@@ -44,7 +48,11 @@ const DRAWINGS = {
   // for kitchen doors: the cup on the left, the arm on the right
   concealed(c) {
     shade(c, 'M250 255 L470 255 Q490 255 490 275 L490 325 Q490 345 470 345 L250 345 Z', STEEL);
-    shade(c, 'M120 200 Q120 180 140 180 L260 180 Q280 180 280 200 L280 400 Q280 420 260 420 L140 420 Q120 420 120 400 Z', STEEL);
+    shade(
+      c,
+      'M120 200 Q120 180 140 180 L260 180 Q280 180 280 200 L280 400 Q280 420 260 420 L140 420 Q120 420 120 400 Z',
+      STEEL,
+    );
     shade(c, oval(200, 300, 62, 62), ['#8f9998', '#d8dddc']);
     for (const [x, y] of [[200, 208], [200, 392], [350, 300], [440, 300]]) hole(c, x, y); // prettier-ignore
   },
@@ -72,7 +80,11 @@ const DRAWINGS = {
   },
   // for shelves: three of them
   pins(c, metal) {
-    for (const [x, y] of [[190, 235], [340, 300], [215, 400]]) {
+    for (const [x, y] of [
+      [190, 235],
+      [340, 300],
+      [215, 400],
+    ]) {
       shade(c, `M${x} ${y - 17} L${x + 135} ${y - 17} L${x + 135} ${y + 17} L${x} ${y + 17} Z`, metal);
       shade(c, `M${x - 22} ${y - 42} L${x + 8} ${y - 42} L${x + 8} ${y + 42} L${x - 22} ${y + 42} Z`, metal);
     }
@@ -80,7 +92,11 @@ const DRAWINGS = {
   handle(c, colour) {
     shade(c, 'M130 300 L175 300 L175 390 L130 390 Z', colour);
     shade(c, 'M425 300 L470 300 L470 390 L425 390 Z', colour);
-    shade(c, 'M110 250 Q110 235 125 235 L475 235 Q490 235 490 250 L490 285 Q490 300 475 300 L125 300 Q110 300 110 285 Z', colour);
+    shade(
+      c,
+      'M110 250 Q110 235 125 235 L475 235 Q490 235 490 250 L490 285 Q490 300 475 300 L125 300 Q110 300 110 285 Z',
+      colour,
+    );
   },
 };
 const oval = (x, y, a, b) => `M${x - a} ${y} A${a} ${b} 0 1 0 ${x + a} ${y} A${a} ${b} 0 1 0 ${x - a} ${y} Z`;
@@ -109,7 +125,8 @@ const hole = (c, x, y, r = 14) => dot(c, x, y, r, INK);
 function leaves(c, metal, left, right, top, bottom) {
   shade(c, `M${left} ${top} L${right} ${top} L${right} ${bottom} L${left} ${bottom} Z`, metal);
   shade(c, `M282 ${top - 12} L318 ${top - 12} L318 ${bottom + 12} L282 ${bottom + 12} Z`, metal);
-  for (let k = 1; k < 5; k++) line(c, `M282 ${top + ((bottom - top) * k) / 5} L318 ${top + ((bottom - top) * k) / 5}`, 5, INK);
+  for (let k = 1; k < 5; k++)
+    line(c, `M282 ${top + ((bottom - top) * k) / 5} L318 ${top + ((bottom - top) * k) / 5}`, 5, INK);
 }
 function screw(c, metal) {
   shade(c, 'M-110 -13 L120 -13 L165 0 L120 13 L-110 13 Z', metal);

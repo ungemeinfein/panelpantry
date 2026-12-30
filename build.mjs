@@ -17,7 +17,7 @@ export const SCRIPTS = [
   // no screen involved
   'platform', 'helpers', 'presets', 'state', 'stock', 'blocks', 'numbers', 'cutting', 'usage', 'projects', 'sentence', 'merge',
   // pieces of screen
-  'icons', 'textures', 'banana', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
+  'icons', 'textures', 'reference', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
   'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'sample-pictures', 'supply-form', 'supply-list', 'extras', 'tasks', 'wheel', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'card-menu', 'settings', 'reserved', 'swipe', 'stretch', 'resume', 'sync',
   // last, as start.js sets everything going

@@ -230,10 +230,10 @@ function paintBox(cv) {
   g.scale(d, d);
   const L = live ? p.l : longSide(p),
     W = live ? p.w : shortSide(p),
-    D = Math.max(L, W) * 3.2,
+    held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [],
+    thing = mini && referenceSpot(L, W, held), // see reference.js
+    D = Math.max(L, W, thing ? thing.halfL * 2 : 0) * 3.2,
     pad = mini ? [3, 3, 3, 3] : [34, 8, 66, cv.dataset.big || live ? 40 : 24]; // left, top, right, bottom: room for the sizes
-  const held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [],
-    fruit = mini && bananaSpot(L, W, held); // see banana.js
   const turn = showsGrain(p.m) && !!p.g === L >= W; // grain runs across L
   let cy, sy, cp, sp;
   const pose = (a, b) => {
@@ -256,10 +256,12 @@ function paintBox(cv) {
     };
     for (const X of [-L / 2, L / 2])
       for (const Z of [-W / 2, W / 2]) for (const Y of big ? [-FLOAT * Math.max(L, W), 0, T] : [0, T]) include(X, Y, Z);
-    // it hangs over the edge of a very small piece
-    if (fruit)
-      for (const u of [-BANANA / 2, BANANA / 2])
-        for (const v of [-30, 30]) include(fruit[0] - L / 2 + u, T, W / 2 - fruit[1] - v);
+    if (thing)
+      for (const u of [-thing.halfL, thing.halfL])
+        for (const v of [-thing.halfW, thing.halfW]) {
+          const base = thing.beside ? 0 : T;
+          include(thing.x - L / 2 + u, v < 0 ? base : base + reference().high, W / 2 - thing.y - v);
+        }
     return a;
   };
   // The big drawing can be turned, so it gets one size and one centre that suit every angle. Fitting each angle anew made it grow and jump.
@@ -449,7 +451,13 @@ function paintBox(cv) {
       g.lineWidth = 2;
       g.stroke();
     }
-  if (fruit) paintBanana(g, fruit, (x, y) => at(x, T, y));
+  if (thing)
+    paintReference(
+      g,
+      thing,
+      (x, y, up) => at(x, thing.beside ? up : T + up, y),
+      !thing.beside && [at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)],
+    );
   if (mini) return;
   const F = 16,
     font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`,

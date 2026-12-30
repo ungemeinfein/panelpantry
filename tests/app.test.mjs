@@ -2917,7 +2917,7 @@ test('a banana for scale lies on the drawings in lists, bigger on a small piece,
         const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
         let n = 0;
         for (let i = 0; i < data.length; i += 4)
-          if (data[i] > 235 && data[i + 1] > 180 && data[i + 2] < 70 && data[i + 3] > 200) n++;
+          if (data[i] > 200 && data[i + 1] > 160 && data[i + 2] < 100 && data[i + 3] > 200) n++;
         return n;
       });
     await page.tap('#b-start-stock');
@@ -2999,3 +2999,33 @@ test('a ticked item at the bottom stays in view when the button appears', () =>
     },
     { viewport: { width: 360, height: 600 } },
   ));
+
+test('the size reference can be changed in App settings, on every small drawing, and stays after a restart', () =>
+  phone(async (page) => {
+    const picture = async (selector) => {
+      await page.locator(selector).first().scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      return page
+        .locator(selector)
+        .first()
+        .evaluate((c) => c.toDataURL());
+    };
+    await page.tap('#b-start-stock');
+    const banana = await picture('.rows canvas.mini');
+    await page.tap('#back');
+    await page.tap('#opts');
+    await page.tap('#o-settings');
+    assert.equal(await page.locator('#ref-banana').getAttribute('aria-pressed'), 'true');
+    const samples = [];
+    for (const thing of ['banana', 'bat', 'bottle', 'hammer']) {
+      await page.locator(`#ref-${thing}`).tap();
+      samples.push(await picture('canvas[data-mini]'));
+    }
+    assert.equal(new Set(samples).size, 4, 'the example shows each of them');
+    await page.reload();
+    await page.waitForSelector('#head');
+    assert.equal((await stored(page)).ref, 'hammer');
+    if ((await stored(page)).v !== 'home') await page.tap('#back');
+    await page.tap('#b-start-stock');
+    assert.notEqual(await picture('.rows canvas.mini'), banana);
+  }));

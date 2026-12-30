@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Vjs9KBNnS/08BGLBxduuHWzt0rWob8W5YGzKX1ZIsBk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-W/JosGVyUWc2B+Pvro0gswkxjw4L1dbDFHCGM3WRKDc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3746,13 +3746,51 @@ const sampleSupplies = () =>
     { k: 'box', name: 'Screws', q: 0, o: 1, d: 3.5, len: 30, low: 1, place: 0, pic: ['box', STEEL] },
     { k: 'box', name: 'Screws', q: 2, o: 1, d: 5, len: 80, place: 1, pic: ['box', STEEL] },
     { k: 'box', name: 'Brass screws', q: 0, o: 1, d: 3, len: 20, pic: ['box', BRASS] },
-    { k: 'bucket', name: 'White paint', q: 2, ml: 10000, base: 'water', place: 1, no: '50-010', pic: ['bucket', '#f6f5ef'] },
+    {
+      k: 'bucket',
+      name: 'White paint',
+      q: 2,
+      ml: 10000,
+      base: 'water',
+      place: 1,
+      no: '50-010',
+      pic: ['bucket', '#f6f5ef'],
+    },
     { k: 'bucket', name: 'Grey primer', q: 1, ml: 5000, base: 'water', place: 1, pic: ['bucket', '#8d9496'] },
-    { k: 'bucket', name: 'Clear varnish', q: 1, o: 1, ml: 2500, base: 'water', place: 0, no: '51-025', pic: ['tin', '#e9c98f'] },
+    {
+      k: 'bucket',
+      name: 'Clear varnish',
+      q: 1,
+      o: 1,
+      ml: 2500,
+      base: 'water',
+      place: 0,
+      no: '51-025',
+      pic: ['tin', '#e9c98f'],
+    },
     { k: 'bucket', name: 'Oak stain', q: 1, ml: 750, base: 'water', place: 0, pic: ['tin', '#a86b32'] },
     { k: 'bucket', name: 'Hard wax oil', q: 1, o: 1, ml: 2500, base: 'solvent', place: 0, pic: ['tin', '#d3a03f'] },
-    { k: 'bucket', name: 'Black lacquer', q: 0, o: 1, ml: 750, base: 'solvent', low: 1, place: 0, pic: ['tin', '#262325'] },
-    { k: 'bucket', name: 'White spirit', q: 0, o: 1, ml: 1000, base: 'solvent', place: 1, pic: ['canister', '#4d7fa8'] },
+    {
+      k: 'bucket',
+      name: 'Black lacquer',
+      q: 0,
+      o: 1,
+      ml: 750,
+      base: 'solvent',
+      low: 1,
+      place: 0,
+      pic: ['tin', '#262325'],
+    },
+    {
+      k: 'bucket',
+      name: 'White spirit',
+      q: 0,
+      o: 1,
+      ml: 1000,
+      base: 'solvent',
+      place: 1,
+      pic: ['canister', '#4d7fa8'],
+    },
     { k: 'bucket', name: 'Blue paint', q: 0, o: 1, ml: 375, base: 'water' },
     { k: 'bucket', name: 'Linseed oil', q: 2, ml: 1000 },
   ].map((s) => ({ o: 0, ml: 0, len: 0, d: 0, no: '', low: 0, ...s }));
@@ -3793,6 +3831,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
+//   ref      the thing that shows the scale on small drawings, a key of REFERENCES in reference.js; also set there
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   sync     while signed in: what this device and the server agreed on, see sync.js; kept = photos of shared pieces while signed out
 //   news     what happened on another device and he should know, until he taps OK
@@ -6601,45 +6640,210 @@ function paintTexture(m, t, face, w, h) {
   return (tiles[key] = { c, avg: rgb(top || K !== 'white' ? b : BASE_COLOURS.chip), w, h, top });
 }
 
-/* ==== banana.js ==== */
-// A banana for scale. Every small drawing fills its space, so a strip and a full sheet look equally big; the banana lying on top is
-// always drawn in its real size and says which is which. Only on the small drawings in lists, as the bigger ones have sizes on them.
-// To take it out again: remove this file, its name in build.mjs, and the lines with "fruit" in drawing.js.
-const BANANA = 180; // mm from tip to stem
-// The outline as seen from above, in mm around its middle: along a bent line, thick in the middle and thin at both ends
-const bananaRim = (() => {
-  const bend = 100,
-    reach = 0.99, // how far it bends to each side, in radians
-    // half as thick as it is, s from -1 (the tip) to 1 (the stem)
-    half = (s) => (s > 0 ? 4.5 + 14.5 * Math.max(0, 1 - (s / 0.88) ** 2.8) : 4 + 15 * (1 - (-s) ** 3.2)),
-    spot = (s, out) => {
-      const a = s * reach,
-        r = bend + out;
-      return [r * Math.sin(a), bend * 0.77 - r * Math.cos(a)];
-    };
-  // the part from s1 to s2, between two lines along it: -1 is the inner rim, 1 the outer one
-  return (s1, s2, from = -1, to = 1) => {
-    const inner = [],
-      outer = [];
-    for (let i = 0; i <= 16; i++) {
-      const s = s1 + ((s2 - s1) * i) / 16;
-      inner.push(spot(s, from * half(s)));
-      outer.unshift(spot(s, to * half(s)));
-    }
-    return [...inner, ...outer];
-  };
-})();
-// Where it lies: in the middle, where neither the three dots nor the count are in its way, or towards an end where the middle is
-// reserved. Along the piece, a little askew where that fits. On a piece smaller than itself it lies across the middle and hangs over.
-function bananaSpot(L, W, held) {
-  const askew = W > 200 && L > 260 ? 0.3 : 0,
-    long = BANANA / 2 + 8,
-    wide = askew ? 62 : 36,
-    gap = Math.min(L, W) * 0.2,
+/* ==== reference.js ==== */
+// The size reference: something everybody knows the size of, lying on the small drawings in lists. Every one of those drawings fills
+// its space, so a strip and a full sheet look equally big; a banana on top, always in its real size, says which is which.
+// Bigger drawings have sizes written on them and do without. Which thing it is can be chosen in App settings (state.ref).
+// To add one: an entry in REFERENCES. To take it all out again: remove this file, its name in build.mjs, its section in settings.js,
+// and the lines with "thing" in drawing.js.
+
+// A colour at t, from stops [t, red, green, blue]
+const shadeAt = (stops, t) => {
+  const i = Math.max(
+      1,
+      stops.findIndex(([u]) => u >= t),
+    ),
+    [a, b] = [stops[i - 1], stops[i]],
+    f = (t - a[0]) / (b[0] - a[0] || 1);
+  return [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * f);
+};
+// A radius at t, from stops [t, radius]
+const widthAt = (stops, t) => {
+  const i = Math.max(
+    1,
+    stops.findIndex(([u]) => u >= t),
+  );
+  return stops[i - 1][1] + ((stops[i][1] - stops[i - 1][1]) * (t - stops[i - 1][0])) / (stops[i][0] - stops[i - 1][0]);
+};
+
+// Everything in mm. u runs along the thing and v across it, both from its middle; up is the height above what it lies on.
+// Two kinds of parts, painted in this order:
+// - round: line(t) gives u, v, the direction across it (du, dv), its height and its radius, with t from 0 to 1; colour(t)
+// - flat: a rim of points with a lower and an upper height, and one colour
+const REFERENCES = {
+  banana: {
+    name: 'Banana',
+    long: 180,
+    wide: 62,
+    high: 36,
+    parts: [
+      {
+        line: (t) => {
+          const bend = 98,
+            a = (t * 2 - 1) * 0.99,
+            body = t < 0.86 ? Math.sqrt(Math.max(0, 1 - Math.abs(t / 0.43 - 1) ** 2.6)) : 0;
+          return [
+            bend * Math.sin(a),
+            bend * 0.77 - bend * Math.cos(a),
+            Math.sin(a),
+            -Math.cos(a),
+            18,
+            Math.max(t < 0.43 ? 3.5 : 4.2, 18 * body),
+          ];
+        },
+        edges: 5, // softly
+        // dark at the tip, greenish towards the stem, brown where it was cut
+        colour: (t) =>
+          shadeAt(
+            [
+              [0, 62, 44, 26],
+              [0.035, 92, 66, 30],
+              [0.08, 226, 184, 54],
+              [0.2, 255, 216, 58],
+              [0.72, 255, 216, 58],
+              [0.86, 206, 188, 74],
+              [0.96, 156, 138, 66],
+              [1, 88, 66, 38],
+            ],
+            t,
+          ),
+      },
+    ],
+  },
+  bat: {
+    name: 'Ping-pong bat',
+    long: 260,
+    wide: 150,
+    high: 24,
+    parts: (() => {
+      const blade = (cut, r) => {
+        const rim = [];
+        for (let i = 0; i <= 40; i++) {
+          const a = cut + ((2 * Math.PI - 2 * cut) * i) / 40;
+          rim.push([-52 + (r + 3) * Math.cos(a), r * Math.sin(a)]);
+        }
+        return rim;
+      };
+      return [
+        { rim: [...blade(0.62, 75), [34, -15], [34, 15]], from: 8, to: 14, colour: [222, 184, 128] },
+        { rim: blade(0.52, 74), from: 14, to: 18, colour: [206, 34, 32] },
+        {
+          line: (t) => [28 + 102 * t, 0, 0, -1, 12, 11.5 + 3 * t * t],
+          colour: (t) => (t > 0.04 && Math.abs(t - 0.5) > 0.06 ? [120, 74, 42] : [232, 206, 160]),
+        },
+      ];
+    })(),
+  },
+  bottle: {
+    name: 'Beer bottle',
+    long: 260,
+    wide: 68,
+    high: 68,
+    parts: [
+      {
+        line: (t) => [
+          260 * (t - 0.5),
+          0,
+          0,
+          -1,
+          34,
+          widthAt(
+            [
+              [0, 31],
+              [0.02, 34],
+              [0.56, 34],
+              [0.62, 31],
+              [0.72, 18],
+              [0.8, 14.5],
+              [0.93, 13],
+              [0.94, 15],
+              [1, 14.5],
+            ],
+            t,
+          ),
+        ],
+        shiny: 1,
+        colour: (t) =>
+          t > 0.94
+            ? [226, 190, 92]
+            : (t > 0.14 && t < 0.48) || (t > 0.78 && t < 0.88)
+              ? [240, 232, 208]
+              : [112, 58, 22],
+      },
+    ],
+  },
+  hammer: {
+    name: 'Hammer',
+    long: 300,
+    wide: 112,
+    high: 30,
+    parts: [
+      {
+        line: (t) => [
+          -136 + 286 * t,
+          0,
+          0,
+          -1,
+          15,
+          widthAt(
+            [
+              [0, 9],
+              [0.3, 9],
+              [0.75, 13.5],
+              [1, 12],
+            ],
+            t,
+          ),
+        ],
+        colour: (t) => (t > 0.93 ? [150, 30, 26] : [150, 92, 48]),
+      },
+      {
+        line: (t) => [
+          -124,
+          56 - 112 * t,
+          -1,
+          0,
+          15,
+          widthAt(
+            [
+              [0, 5],
+              [0.34, 17],
+              [0.62, 17],
+              [0.68, 14],
+              [0.8, 14],
+              [0.82, 17],
+              [1, 17],
+            ],
+            t,
+          ),
+        ],
+        around: 8,
+        shiny: 1,
+        colour: (t) => (t > 0.98 ? [196, 200, 206] : [92, 97, 106]),
+      },
+    ],
+  },
+};
+const reference = () => REFERENCES[state.ref] || REFERENCES.banana;
+
+// Where it lies on a piece: in the middle, where neither the three dots nor the count are in its way, or on a free spot where the middle
+// is reserved. Along the piece, a little askew where that fits. Where it would hide most of the wood it lies in front of the piece.
+function referenceSpot(L, W, held) {
+  const { long, wide } = reference(),
+    askew = W > wide * 3.2 && L > long * 1.45 ? 0.3 : 0,
+    c = Math.cos(askew),
+    s = Math.sin(askew),
+    halfL = (long * c + wide * s) / 2,
+    halfW = (long * s + wide * c) / 2;
+  if (Math.min(long, L) * Math.min(wide, W) > L * W * 0.4)
+    return { x: L / 2, y: -halfW - 14 - reference().high * 0.6, askew: 0, halfL, halfW, beside: 1 };
+  const gap = Math.min(L, W) * 0.2,
     near = (size, half) => Math.min(size / 2, half + gap),
-    [x, y] = [near(L, long), near(W, wide)],
+    [x, y] = [near(L, halfL), near(W, halfW)],
     spots = [
       [L / 2, W / 2],
+      [L * 0.7, W / 2],
+      [L * 0.3, W / 2],
       [L - x, y],
       [L - x, W - y],
       [L / 2, y],
@@ -6648,40 +6852,113 @@ function bananaSpot(L, W, held) {
       [x, y],
     ],
     free = ([u, v]) =>
-      !held.some(([a, b, l, w]) => a < u + long && a + l > u - long && b < v + wide && b + w > v - wide);
-  return [...(spots.find(free) || spots[0]), askew];
+      !held.some(([a, b, l, w]) => a < u + halfL && a + l > u - halfL && b < v + halfW && b + w > v - halfW),
+    [u, v] = spots.find(free) || spots[0];
+  return { x: u, y: v, askew, halfL, halfW };
 }
-// put: where a point on the piece, in mm, lands on the screen
-function paintBanana(g, [x, y, askew], put) {
-  const c = Math.cos(askew),
+// put: where a point lands on the screen, x and y in mm on the piece and up above what the thing lies on.
+// wood: the corners of the piece's upper side on the screen, or nothing when the thing lies in front of it
+function paintReference(g, { x, y, askew }, put, wood) {
+  const { long, parts } = reference(),
+    c = Math.cos(askew),
     s = Math.sin(askew),
-    on = ([u, v]) => put(x + u * c - v * s, y + u * s + v * c),
-    fill = (points, colour, down = 0) => {
+    on = (u, v, up) => put(x + u * c - v * s, y + u * s + v * c, up),
+    path = (points) => {
       g.beginPath();
-      for (const q of points) {
-        const [a, b] = on(q);
-        g.lineTo(a, b + down);
-      }
+      for (const [a, b] of points) g.lineTo(a, b);
       g.closePath();
-      g.fillStyle = colour;
-      g.fill();
     },
-    [a, b] = [on([-BANANA / 2, 0]), on([BANANA / 2, 0])],
-    long = Math.hypot(a[0] - b[0], a[1] - b[1]), // in pixels
-    rim = bananaRim(-1, 1);
+    towardsUs = (q) =>
+      q.reduce((n, v, i) => n + v[0] * q[(i + 1) % q.length][1] - q[(i + 1) % q.length][0] * v[1], 0) > 0,
+    // how much light a side gets that faces du, dv, up: from above, a little from the front left
+    lightOn = (du, dv, up) => Math.max(0, up * 0.86 - (du * s + dv * c) * 0.42 - (du * c - dv * s) * 0.28),
+    [a, b] = [on(-long / 2, 0, 0), on(long / 2, 0, 0)],
+    size = Math.hypot(a[0] - b[0], a[1] - b[1]), // in pixels
+    faces = [],
+    feet = []; // what touches the ground, for the shadow
+  const face = (q, light, colour, shiny) => {
+    if (!towardsUs(q)) return;
+    const shine = Math.max(0, light - 0.86) * (shiny ? 3.4 : 1.6);
+    // in the shade colours turn a little warmer, not grey
+    faces.push([
+      q,
+      `rgb(${colour.map((n, i) => Math.round(Math.min(255, n * (0.5 + [0.52, 0.56, 0.5][i] * light - [0, 0.05, 0][i]) + (255 - n) * shine)))})`,
+    ]);
+  };
+  for (const part of parts) {
+    if (part.rim) {
+      const { rim, from, to, colour } = part;
+      rim.forEach(([u, v], i) => {
+        const [u2, v2] = rim[(i + 1) % rim.length],
+          far = Math.hypot(u2 - u, v2 - v) || 1;
+        face(
+          [on(u, v, to), on(u, v, from), on(u2, v2, from), on(u2, v2, to)].reverse(),
+          lightOn((v2 - v) / far, (u - u2) / far, 0),
+          colour,
+        );
+      });
+      face(rim.map(([u, v]) => on(u, v, to)).reverse(), 0.86, colour);
+      feet.push(rim.map(([u, v]) => on(u, v, 0)));
+      continue;
+    }
+    const along = size < 14 ? 12 : size < 40 ? 28 : 56,
+      around = part.around || (size < 14 ? 8 : size < 40 ? 18 : 32),
+      rows = [];
+    for (let i = 0; i <= along; i++) {
+      const [u, v, du, dv, up, r] = part.line(i / along),
+        ring = [];
+      for (let k = 0; k <= around; k++) {
+        const w = ((k + (part.around ? 0.5 : 0)) / around) * 2 * Math.PI,
+          out = Math.cos(w),
+          high = Math.sin(w),
+          edge = r * (part.edges ? 1 + 0.035 * Math.cos(part.edges * w) : 1);
+        ring.push([on(u + du * edge * out, v + dv * edge * out, up + edge * high), lightOn(du * out, dv * out, high)]);
+      }
+      rows.push({ ring, sides: [1, -1].map((m) => on(u + m * du * r, v + m * dv * r, 0)) });
+    }
+    for (let i = 0; i < along; i++)
+      for (let k = 0; k < around; k++) {
+        const q = [rows[i].ring[k], rows[i].ring[k + 1], rows[i + 1].ring[k + 1], rows[i + 1].ring[k]];
+        face(q.map((e) => e[0]), q.reduce((n, e) => n + e[1], 0) / 4, part.colour((i + 0.5) / along), part.shiny); // prettier-ignore
+      }
+    // both ends
+    const end = (row) => row.ring.slice(0, -1).map((e) => e[0]),
+      [first, last] = [end(rows[0]), end(rows[along])];
+    face(first.reverse(), 0.5, part.colour(0));
+    face(last, 0.5, part.colour(1));
+    feet.push([...rows.map((r) => r.sides[0]), ...rows.map((r) => r.sides[1]).reverse()]);
+  }
   g.save();
-  fill(rim, 'rgba(30,12,4,.45)', Math.min(3, long * 0.05));
-  fill(rim, '#4a2c08');
-  // the outline goes around it and not over it, or nothing yellow would be left on a big sheet
+  // the shadow falls on the wood only: a dark, narrow one where it touches, and a wide, soft one around that
+  g.save();
+  if (wood) {
+    path(wood);
+    g.clip();
+  }
+  const FAR = 4000,
+    px = g.getTransform().a; // shadows are measured in real pixels
+  g.fillStyle = '#000';
+  for (const [dark, blur, dx, dy] of [
+    [0.62, 0.1, 0.05, 0.075],
+    [0.55, 0.03, 0.01, 0.02],
+  ]) {
+    g.shadowColor = `rgba(38,18,6,${dark})`;
+    g.shadowBlur = Math.max(1, size * blur) * px;
+    g.shadowOffsetX = (FAR + size * dx) * px;
+    g.shadowOffsetY = Math.max(0.5, size * dy) * px;
+    for (const foot of feet) {
+      path(foot.map(([a, b]) => [a - FAR, b]));
+      g.fill();
+    }
+  }
+  g.restore();
   g.lineJoin = 'round';
-  g.strokeStyle = '#4a2c08';
-  g.lineWidth = Math.max(1, Math.min(2, long * 0.06));
-  g.stroke();
-  fill(rim, '#ffdf2b');
-  if (long > 12) {
-    fill(bananaRim(-1, 1, 0.25), '#eebc12'); // the side towards us is in the shade
-    fill(bananaRim(0.88, 1), '#6b4a1c');
-    fill(bananaRim(-1, -0.93), '#4a3015');
+  g.lineWidth = 0.35; // closes the hairlines between the faces
+  for (const [q, colour] of faces) {
+    path(q);
+    g.fillStyle = g.strokeStyle = colour;
+    g.fill();
+    g.stroke();
   }
   g.restore();
 }
@@ -6919,10 +7196,10 @@ function paintBox(cv) {
   g.scale(d, d);
   const L = live ? p.l : longSide(p),
     W = live ? p.w : shortSide(p),
-    D = Math.max(L, W) * 3.2,
+    held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [],
+    thing = mini && referenceSpot(L, W, held), // see reference.js
+    D = Math.max(L, W, thing ? thing.halfL * 2 : 0) * 3.2,
     pad = mini ? [3, 3, 3, 3] : [34, 8, 66, cv.dataset.big || live ? 40 : 24]; // left, top, right, bottom: room for the sizes
-  const held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [],
-    fruit = mini && bananaSpot(L, W, held); // see banana.js
   const turn = showsGrain(p.m) && !!p.g === L >= W; // grain runs across L
   let cy, sy, cp, sp;
   const pose = (a, b) => {
@@ -6945,10 +7222,12 @@ function paintBox(cv) {
     };
     for (const X of [-L / 2, L / 2])
       for (const Z of [-W / 2, W / 2]) for (const Y of big ? [-FLOAT * Math.max(L, W), 0, T] : [0, T]) include(X, Y, Z);
-    // it hangs over the edge of a very small piece
-    if (fruit)
-      for (const u of [-BANANA / 2, BANANA / 2])
-        for (const v of [-30, 30]) include(fruit[0] - L / 2 + u, T, W / 2 - fruit[1] - v);
+    if (thing)
+      for (const u of [-thing.halfL, thing.halfL])
+        for (const v of [-thing.halfW, thing.halfW]) {
+          const base = thing.beside ? 0 : T;
+          include(thing.x - L / 2 + u, v < 0 ? base : base + reference().high, W / 2 - thing.y - v);
+        }
     return a;
   };
   // The big drawing can be turned, so it gets one size and one centre that suit every angle. Fitting each angle anew made it grow and jump.
@@ -7138,7 +7417,13 @@ function paintBox(cv) {
       g.lineWidth = 2;
       g.stroke();
     }
-  if (fruit) paintBanana(g, fruit, (x, y) => at(x, T, y));
+  if (thing)
+    paintReference(
+      g,
+      thing,
+      (x, y, up) => at(x, thing.beside ? up : T + up, y),
+      !thing.beside && [at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)],
+    );
   if (mini) return;
   const F = 16,
     font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`,
@@ -7583,6 +7868,16 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.51',
+    '30 Dec 2026, 13:01',
+    [
+      'App settings: “Size reference in lists” picks what lies on the small drawings: banana, ping-pong bat, beer bottle or hammer, each in its real size.',
+      'The banana looks less like a cartoon: round, with light and shade, and a soft shadow on the wood instead of a dark outline.',
+      'On a piece so small that the banana would hide it, the banana lies in front of it.',
+      'Where the middle of a piece is reserved, it moves to a free spot closer by, away from the three dots.',
+    ],
+  ],
   [
     '0.50',
     '30 Dec 2026, 12:53',
@@ -12891,7 +13186,11 @@ const DRAWINGS = {
   },
   // a square canister with a screw cap
   canister(c, paint) {
-    shade(c, 'M170 205 Q170 180 195 180 L405 180 Q430 180 430 205 L430 490 Q430 510 410 510 L190 510 Q170 510 170 490 Z', STEEL);
+    shade(
+      c,
+      'M170 205 Q170 180 195 180 L405 180 Q430 180 430 205 L430 490 Q430 510 410 510 L190 510 Q170 510 170 490 Z',
+      STEEL,
+    );
     shade(c, 'M170 270 L430 270 L430 440 L170 440 Z', [paint, paint]);
     shade(c, 'M215 110 L285 110 L285 180 L215 180 Z', [INK, INK]);
     line(c, 'M320 178 Q320 135 360 135 Q400 135 400 178', 14, '#7d8785');
@@ -12910,7 +13209,11 @@ const DRAWINGS = {
   // for kitchen doors: the cup on the left, the arm on the right
   concealed(c) {
     shade(c, 'M250 255 L470 255 Q490 255 490 275 L490 325 Q490 345 470 345 L250 345 Z', STEEL);
-    shade(c, 'M120 200 Q120 180 140 180 L260 180 Q280 180 280 200 L280 400 Q280 420 260 420 L140 420 Q120 420 120 400 Z', STEEL);
+    shade(
+      c,
+      'M120 200 Q120 180 140 180 L260 180 Q280 180 280 200 L280 400 Q280 420 260 420 L140 420 Q120 420 120 400 Z',
+      STEEL,
+    );
     shade(c, oval(200, 300, 62, 62), ['#8f9998', '#d8dddc']);
     for (const [x, y] of [[200, 208], [200, 392], [350, 300], [440, 300]]) hole(c, x, y); // prettier-ignore
   },
@@ -12938,7 +13241,11 @@ const DRAWINGS = {
   },
   // for shelves: three of them
   pins(c, metal) {
-    for (const [x, y] of [[190, 235], [340, 300], [215, 400]]) {
+    for (const [x, y] of [
+      [190, 235],
+      [340, 300],
+      [215, 400],
+    ]) {
       shade(c, `M${x} ${y - 17} L${x + 135} ${y - 17} L${x + 135} ${y + 17} L${x} ${y + 17} Z`, metal);
       shade(c, `M${x - 22} ${y - 42} L${x + 8} ${y - 42} L${x + 8} ${y + 42} L${x - 22} ${y + 42} Z`, metal);
     }
@@ -12946,7 +13253,11 @@ const DRAWINGS = {
   handle(c, colour) {
     shade(c, 'M130 300 L175 300 L175 390 L130 390 Z', colour);
     shade(c, 'M425 300 L470 300 L470 390 L425 390 Z', colour);
-    shade(c, 'M110 250 Q110 235 125 235 L475 235 Q490 235 490 250 L490 285 Q490 300 475 300 L125 300 Q110 300 110 285 Z', colour);
+    shade(
+      c,
+      'M110 250 Q110 235 125 235 L475 235 Q490 235 490 250 L490 285 Q490 300 475 300 L125 300 Q110 300 110 285 Z',
+      colour,
+    );
   },
 };
 const oval = (x, y, a, b) => `M${x - a} ${y} A${a} ${b} 0 1 0 ${x + a} ${y} A${a} ${b} 0 1 0 ${x - a} ${y} Z`;
@@ -12975,7 +13286,8 @@ const hole = (c, x, y, r = 14) => dot(c, x, y, r, INK);
 function leaves(c, metal, left, right, top, bottom) {
   shade(c, `M${left} ${top} L${right} ${top} L${right} ${bottom} L${left} ${bottom} Z`, metal);
   shade(c, `M282 ${top - 12} L318 ${top - 12} L318 ${bottom + 12} L282 ${bottom + 12} Z`, metal);
-  for (let k = 1; k < 5; k++) line(c, `M282 ${top + ((bottom - top) * k) / 5} L318 ${top + ((bottom - top) * k) / 5}`, 5, INK);
+  for (let k = 1; k < 5; k++)
+    line(c, `M282 ${top + ((bottom - top) * k) / 5} L318 ${top + ((bottom - top) * k) / 5}`, 5, INK);
 }
 function screw(c, metal) {
   shade(c, 'M-110 -13 L120 -13 L165 0 L120 13 L-110 13 Z', metal);
@@ -14380,11 +14692,11 @@ Object.assign(actions, {
 // App settings, from the main menu: how the app looks and behaves on this phone. Nothing about the stock or a project belongs here.
 // They are not in the backup, so loading one leaves them as they are.
 
-// One setting with two answers: options are [value, label], the first one is what a new phone starts with
+// One setting with a few answers: options are [value, label], the first one is what a new phone starts with
 const settingSwitch = (action, name, now, options) =>
   `<div class="seg" role="group" aria-label="${name}">${options
     .map(([v, t]) => {
-      const on = v === (now || 0);
+      const on = v === (now || options[0][0]);
       return `<button id="${action}-${v}" data-a="${action}" data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${on}">${t}</button>`;
     })
     .join('')}</div>`;
@@ -14394,6 +14706,15 @@ const thicknessSample = () => {
   const p = state.stock.reduce((a, b) => (a && a.t >= b.t ? a : b), null);
   return p
     ? `<canvas class="box" data-p="${p.id}" role="img" aria-label="Example: ${sizeText(p)}, ${p.t} mm thick"></canvas>`
+    : '';
+};
+
+// The size reference on a piece that is neither tiny nor huge
+const referenceSample = () => {
+  const far = (p) => Math.abs(Math.log(longSide(p) / 700)) + Math.abs(Math.log(shortSide(p) / 450)),
+    p = state.stock.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
+  return p
+    ? `<canvas class="box" data-mini="1" data-p="${p.id}" role="img" aria-label="Example: ${reference().name} on a piece of ${sizeText(p)}"></canvas>`
     : '';
 };
 
@@ -14408,6 +14729,11 @@ Object.assign(screens, {
           [0, 'Exaggerated'],
           [1, 'Realistic'],
         ],
+      )}</section><section class="field"><h2>Size reference in lists</h2>${referenceSample()}${settingSwitch(
+        'ref',
+        'Size reference in lists',
+        state.ref,
+        Object.entries(REFERENCES).map(([key, { name }]) => [key, name]),
       )}</section><section class="field"><h2>Options on a piece</h2>${settingSwitch(
         'cards',
         'Options on a piece',
@@ -14423,6 +14749,10 @@ Object.assign(screens, {
 Object.assign(actions, {
   real(d) {
     state.real = +d.v;
+    render();
+  },
+  ref(d) {
+    state.ref = d.v;
     render();
   },
   cards(d) {
@@ -15948,7 +16278,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-b31df0dc') {
+    if (all.length && all.at(-1) !== 'sheet-stock-6744bcf1') {
       due = true;
       swap();
     }

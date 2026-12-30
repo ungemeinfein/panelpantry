@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.51',
+    '30 Dec 2026, 13:01',
+    [
+      'App settings: “Size reference in lists” picks what lies on the small drawings: banana, ping-pong bat, beer bottle or hammer, each in its real size.',
+      'The banana looks less like a cartoon: round, with light and shade, and a soft shadow on the wood instead of a dark outline.',
+      'On a piece so small that the banana would hide it, the banana lies in front of it.',
+      'Where the middle of a piece is reserved, it moves to a free spot closer by, away from the three dots.',
+    ],
+  ],
+  [
     '0.50',
     '30 Dec 2026, 12:53',
     [
