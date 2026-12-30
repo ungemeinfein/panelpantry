@@ -2063,7 +2063,7 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#b-startsupply-');
     await page.fill('[id="n-sup.name"]', 'Hinge <b>');
     await page.locator('[id="n-sup.name"]').press('Enter');
-    await page.setInputFiles('#picture', { name: 'x.jpg', mimeType: 'image/jpeg', buffer: await madeUpReceipt(page) });
+    await page.setInputFiles('#camera', { name: 'x.jpg', mimeType: 'image/jpeg', buffer: await madeUpReceipt(page) });
     await page.waitForSelector('.pics img');
     await page.tap('#next');
     assert.equal(await page.locator('.supply img').count(), 1);
@@ -2076,6 +2076,7 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.fill('[id="n-sup.name"]', 'White');
     await page.locator('[id="n-sup.name"]').press('Enter');
     await page.fill('[id="n-sup.amt"]', '2,5');
+    assert.equal(await page.locator('.limit:not([hidden])').count(), 0, 'litres are not rounded');
     await page.locator('[id="n-sup.amt"]').blur();
     await page.tap('#next');
     assert.equal(await page.locator('.supply').count(), 1, 'the hinge is not among the paint');
@@ -2101,6 +2102,103 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#undoit');
     assert.deepEqual(await now(), [0, 1, 1]);
   }));
+
+test('a supply has several pictures, which show full screen from the list and can be removed one by one', () =>
+  phone(async (page) => {
+    const picture = async (colour) => ({
+      name: colour + '.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        await page.evaluate((c) => {
+          const el = document.createElement('canvas');
+          el.width = el.height = 40;
+          const x = el.getContext('2d');
+          x.fillStyle = c;
+          x.fillRect(0, 0, 40, 40);
+          return el.toDataURL('image/png').split(',')[1];
+        }, colour),
+        'base64',
+      ),
+    });
+    await lookAt(page, 'paint');
+    await page.tap('#b-startsupply-');
+    await page.fill('[id="n-sup.name"]', 'White');
+    await page.fill('[id="n-sup.amt"]', '5');
+    await page.locator('[id="n-sup.amt"]').blur();
+    await page.setInputFiles('#gallery', [await picture('red'), await picture('blue')]);
+    await page.waitForFunction(() => document.querySelectorAll('.pics img').length === 2);
+    await page.setInputFiles('#camera', await picture('green'));
+    await page.waitForFunction(() => document.querySelectorAll('.pics img').length === 3);
+    await page.locator('[data-a=nosupplypicture]').nth(1).tap();
+    assert.equal(await page.locator('.pics img').count(), 2);
+    await page.tap('#next');
+    assert.equal((await supply(page, 'White')).pics.length, 2);
+    await page.tap('#b-pics-1');
+    assert.equal(await page.locator('#full[open] .reel img').count(), 2);
+    await page.tap('#shut');
+    assert.equal(await page.locator('.supply .thumb i').innerText(), '2');
+  }));
+
+test('screws have a length and a thickness, typed on their own or as part of the name', () =>
+  phone(async (page) => {
+    const screws = async (name, len, d) => {
+      await page.tap((await page.locator('#next').count()) ? '#next' : '#b-startsupply-');
+      await page.tap('#is-box');
+      assert.equal(await page.locator('[id="n-sup.name"]').inputValue(), 'Screws');
+      if (name) await page.fill('[id="n-sup.name"]', name);
+      await page.fill('[id="n-sup.len"]', len);
+      await page.fill('[id="n-sup.d"]', d);
+      await page.locator('[id="n-sup.d"]').blur();
+      await page.waitForSelector('#phone:not(.typing)');
+      await page.tap('#next');
+    };
+    await lookAt(page, 'hardware');
+    await screws('', '50', '4');
+    await screws('Screws 3,5x30', '', '');
+    await screws('', '120', '');
+    const names = (await page.locator('.supply .open b').allInnerTexts()).map((x) => x.replace(/\u00a0/g, ' '));
+    assert.deepEqual(names, ['Screws 3.5 × 30 mm', 'Screws 4 × 50 mm', 'Screws 120 mm long']);
+    await screws('', '4', '50');
+    assert.match(await page.locator('#phone').innerText(), /mixed up/);
+    assert.equal((await stored(page)).supplies.length, 3);
+    await page.fill('[id="n-sup.len"]', '50');
+    await page.fill('[id="n-sup.d"]', '4');
+    await page.locator('[id="n-sup.d"]').blur();
+    await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('#next');
+    assert.match(await page.locator('#phone').innerText(), /already on the list/);
+  }));
+
+test('supplies saved by earlier versions keep their picture, and the screws among the samples get their sizes', () =>
+  phone(
+    async (page) => {
+      await page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem('sheet-stock')),
+          old = (x) => {
+            delete x.pics;
+            delete x.len;
+            delete x.d;
+            return { ...x, pic: '' };
+          },
+          look = (x) => JSON.stringify([x.k, x.name, x.ml, x.loc, x.no, x.pic]);
+        const sample = old({ ...s.supplies.find((x) => x.len === 50), name: 'Screws 4 × 50 mm' });
+        const own = { ...old({ ...sample, id: 99, name: 'Mine 4 × 50 mm' }), pic: 'p1' };
+        sample.s = look(sample);
+        delete own.s;
+        s.supplies = [sample, own];
+        localStorage.setItem('sheet-stock', JSON.stringify(s));
+      });
+      await page.reload();
+      await page.waitForSelector('#wheel .on');
+      await lookAt(page, 'hardware');
+      await page.tap('#b-start-supplies');
+      const [mine, sample] = [await supply(page, 'Mine 4 × 50 mm'), await supply(page, 'Screws')];
+      assert.deepEqual([mine.pics, mine.len], [['p1'], 0], 'own ones are left as they are');
+      assert.deepEqual([sample.len, sample.d], [50, 4]);
+      assert.equal(await page.locator('.supply', { hasText: 'Sample' }).count(), 1);
+    },
+    { samples: 1 },
+  ));
 
 test('holding −1 on the last ones stops at none and marks it as running low', () =>
   phone(async (page) => {
@@ -2136,14 +2234,14 @@ test('supplies come back from a backup, nothing malformed gets through, and samp
       assert.equal((await stored(page)).supplies.length, 0, 'removed ones stay away');
       await openFiles(page);
       const good = { k: 'bucket', name: '<img src=x onerror=alert(1)>', ml: 750, q: 2, o: 1, loc: 'Workshop', low: 1 };
-      await give(page, backup({ supplies: [good, null, { k: 'x', name: 'a' }, { k: 'bucket', name: 'no size', q: 1 }, { k: 'box', name: 'Screws', q: 1e9, o: 'x', loc: 'nowhere', pic: 'p9', low: 7 }] })); // prettier-ignore
+      await give(page, backup({ supplies: [good, null, { k: 'x', name: 'a' }, { k: 'bucket', name: 'no size', q: 1 }, { k: 'box', name: 'Screws', q: 1e9, o: 'x', loc: 'nowhere', pic: 'p9', pics: ['p8', 3], len: 'x', d: 1e9, low: 7 }] })); // prettier-ignore
       await page.waitForSelector('#b-doload-');
       assert.match(await page.locator('#view').innerText(), /Supplies now: 0, in the backup: 2/);
       await page.tap('#b-doload-');
       await page.waitForSelector('#wheel .on');
       const [a, b] = (await stored(page)).supplies;
       assert.deepEqual([a.q, a.o, a.ml, a.loc, a.low], [2, 1, 750, 'Workshop', 1]);
-      assert.deepEqual([b.q, b.o, b.loc, b.pic, b.low], [999, 0, '', '', 0]);
+      assert.deepEqual([b.q, b.o, b.loc, b.pics, b.len, b.d, b.low], [999, 0, '', [], 0, 30, 0]);
       await lookAt(page, 'paint');
       await page.tap('#b-start-supplies');
       assert.match(await page.locator('.supply').innerText(), /<img src=x/);

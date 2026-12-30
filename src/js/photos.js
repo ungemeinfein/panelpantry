@@ -26,11 +26,10 @@ const shrinkImage = (file, side) =>
   });
 const shrinkPhoto = async (file) =>
   (await shrinkImage(file, photoDb ? 1280 : 640)).toDataURL('image/jpeg', photoDb ? 0.7 : 0.6);
-// the one picture of a project or of a supply; from the photo library too, as it may well be a drawing
+// the one picture of a project; from the photo library too, as it may well be a drawing
 async function addProjectPicture(file) {
   const at = state.v,
-    form = () => (at === 'u_form' ? state.sup : state.np),
-    np = form();
+    np = state.np;
   if (!file || !np) return;
   let id,
     err = '';
@@ -46,17 +45,21 @@ async function addProjectPicture(file) {
   } catch {
     err = 'That photo could not be read.';
   }
-  if (form() !== np || state.v !== at) return; // left the screen meanwhile
+  if (state.np !== np || state.v !== at) return; // left the screen meanwhile
   if (id) np.pic = id;
   state.err = err;
   render();
 }
+// of a piece or a supply, whichever is being typed in
 async function addPhotos(files) {
-  const f = state.form;
+  const form = () => (state.v === 'u_form' ? state.sup : state.form),
+    f = form();
+  if (!f) return;
+  const list = f.pics || f.photos;
   let err = '';
   for (const file of files) {
-    if (f.photos.length >= MAXPICS) {
-      err = `${MAXPICS} photos per piece is the limit.`;
+    if (list.length >= MAXPICS) {
+      err = `${MAXPICS} is the limit.`;
       break;
     }
     let d;
@@ -66,19 +69,19 @@ async function addPhotos(files) {
       err = 'That photo could not be read.';
       continue;
     }
-    if (state.form !== f) return; // left the screen meanwhile
+    if (form() !== f) return; // left the screen meanwhile
     const had = Object.values(state.pics).includes(d),
       id = addPic(d);
-    if (f.photos.includes(id)) continue;
-    f.photos.push(id);
+    if (list.includes(id)) continue;
+    list.push(id);
     if (!save() || !(await savePhotos())) {
-      f.photos.pop();
+      list.pop();
       if (!had) delete state.pics[id];
       err = 'No room for more photos in this browser.';
       break;
     }
   }
-  if (state.form === f) {
+  if (form() === f) {
     state.err = err;
     render();
   }

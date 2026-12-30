@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.34',
+    '30 Dec 2026, 11:26',
+    [
+      'Hardware and paint: each one can have up to six pictures, taken on the spot (“Photo”) or picked from the phone (“Gallery”), right below the name instead of at the end of the form.',
+      'In the list, a tap on the picture shows it full screen, with a swipe to the next one. A small number says how many there are.',
+      'Boxes of screws have their own fields for length and thickness, both optional. The list and the shopping list show them as on the box: “Screws 4 × 50 mm”, short ones before long ones.',
+      'Adding hardware first asks “Single pieces” or “Boxes of screws”. For screws the name is already filled in, so the length is the first thing to type.',
+      'Repair: a bucket of 2.5 litres no longer claims it “Will be rounded to 3 mm”.',
+      'Typing the size into the name works too: “Screws 4x50” fills in both fields.',
+    ],
+  ],
+  [
     '0.33',
     '30 Dec 2026, 11:25',
     [

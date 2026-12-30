@@ -76,18 +76,18 @@ const sampleProjects = () =>
     on,
     parts: parts.map(([name, m, t, l, w, q], i) => ({ id: i + 1, name, m, t, l, w, q, cut: 0, got: 0, buy: 0 })),
   }));
-// made up as well, until there are real names; [how it is counted, name, unopened, opened, ml]
+// made up as well, until there are real names; [how it is counted, name, unopened, opened, ml, thickness, length]
 const sampleSupplies = () =>
   [
     ['piece', 'Concealed hinge 35 mm', 14, 0, 0],
     ['piece', 'Piano hinge, brass', 2, 0, 0],
     ['piece', 'Butt hinge 60 mm', 6, 0, 0],
-    ['box', 'Screws 4 × 50 mm', 4, 0, 0],
-    ['box', 'Screws 3.5 × 30 mm', 0, 1, 0],
+    ['box', 'Screws', 4, 0, 0, 4, 50],
+    ['box', 'Screws', 0, 1, 0, 3.5, 30],
     ['bucket', 'White paint', 2, 0, 10000],
     ['bucket', 'Clear varnish', 1, 1, 2500],
     ['bucket', 'Oak stain', 1, 0, 750],
-  ].map(([k, name, q, o, ml]) => ({ k, name, q, o, ml, loc: '', no: '', pic: '', low: k === 'box' && !q ? 1 : 0 }));
+  ].map(([k, name, q, o, ml, d = 0, len = 0]) => ({ k, name, q, o, ml, len, d, loc: '', no: '', pics: [], low: k === 'box' && !q ? 1 : 0 }));
 // They carry s, what they looked like. With other details or parts, or once own pieces went into it, a project counts as their own.
 const projectLook = (pr) =>
   JSON.stringify([pr.name, pr.client, pr.due, pr.pic, pr.parts.map((x) => [x.name, x.m, x.t, x.l, x.w, x.q])]);

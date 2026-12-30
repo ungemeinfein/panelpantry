@@ -30,6 +30,7 @@ const start = async (d) => {
   state.uses ??= [];
   state.receipts ??= [];
   state.supplies ??= [];
+  migrateSupplies();
   state.extras ??= [];
   state.given ??= {};
   state.extra ??= { text: '' };

@@ -77,7 +77,7 @@ const actions = {
     if (!state.undo?.stays || d.v === 'add') state.undo = null;
     const used = new Set([...state.stock, ...(state.undo ? [state.undo.draft.form] : [])].flatMap((p) => p.photos));
     for (const pr of state.projects) used.add(pr.pic);
-    for (const s of state.supplies) used.add(s.pic);
+    for (const s of state.supplies) s.pics.forEach((k) => used.add(k));
     for (const k in state.pics) if (!used.has(k)) delete state.pics[k];
     emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
@@ -400,7 +400,9 @@ const actions = {
           ? state.form
           : state.v === 'project'
             ? { photos: [currentProject().pic] }
-            : pieceById(state.id),
+            : SUPPLY_SCREENS.includes(state.v)
+              ? { photos: (d.s ? supplyById(+d.s) : state.sup).pics }
+              : pieceById(state.id),
       a = photosOf(p),
       shut = '<button id="shut" data-a="shut">Close</button>';
     f.className = draw ? 'draw' : '';
@@ -686,6 +688,7 @@ const actions = {
     if (projects) state.projects = projects;
     if (receipts) state.receipts = receipts;
     if (supplies) state.supplies = supplies;
+    migrateSupplies();
     if (extras) state.extras = extras;
     if (uses) state.uses = uses;
     state.find.got = g || 0;
