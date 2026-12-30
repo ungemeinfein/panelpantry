@@ -54,12 +54,17 @@ const spareBeside = (p, n, count) => {
     usedW = Math.max(...cuts.map(([, y, , w]) => y + w));
   return Math.min(Math.max(p.l, p.w) - usedL, Math.min(p.l, p.w) - usedW);
 };
-// as few sheets as possible: the smallest one that covers the rest, otherwise the one that gives most
+// Offcuts are used up before a full sheet is cut, and a full sheet that is reserved in part before a new one
+const isFullSheet = (p) => !p.off && !!materialByName(p.m) && hasFullSheet(materialByName(p.m), p.l, p.w);
+const sheetTier = (p, taken) => (!isFullSheet(p) ? 0 : taken?.length ? 1 : 2);
+// Then as few sheets as possible: the smallest one that covers the rest, otherwise the one that gives most
 function planCuts(pool, n, want) {
-  const left = pool.map((p) => ({ p, q: p.q, cap: cutLayout(p, n).cap })).filter((x) => x.cap),
+  const left = pool.flatMap((p) => roomsOf(p, n)).filter((x) => x.cap),
     out = [];
   while (want > 0) {
-    const a = left.filter((x) => x.q > 0);
+    const some = left.filter((x) => x.q > 0),
+      tier = Math.min(...some.map((x) => x.tier)),
+      a = some.filter((x) => x.tier === tier);
     if (!a.length) break;
     const x =
       a.filter((x) => x.cap >= want).sort((x, y) => area(x.p) - area(y.p))[0] ||

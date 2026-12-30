@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.25',
+    '30 Dec 2026, 01:06',
+    [
+      'Reserving from Find with a length and width now reserves only that cut. The rest of the sheet stays free for other projects. The size is added to the project’s parts, unless it is there already. Reserving from My stock still takes the whole piece.',
+      'Reserved areas are greyed out on every drawing, with the project’s name where there is room. Where they lie is only an example. New cuts are drawn beside them.',
+      'When a cut doesn’t seem to fit beside what is reserved, the app says “May be tight” and still lets you reserve it. It tries one simple arrangement and ignores the grain, so another way of cutting may work.',
+      'My stock says “Partly reserved” when something is left. “Hide reserved” hides only what is fully reserved.',
+      'After “I used it” or “I cut this”, what other projects had reserved on that sheet moves to the offcut you add, if it fits. If it doesn’t, the app says so, and “Check my stock” looks for those parts again.',
+      'Offcuts first, always: Find and “Check my stock” use up offcuts before they cut a full sheet, even if that takes more pieces. In Find, what is already reserved comes last.',
+    ],
+  ],
+  [
     '0.24',
     '30 Dec 2026, 01:03',
     [

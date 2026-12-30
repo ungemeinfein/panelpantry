@@ -7,7 +7,10 @@ function resultsHtml() {
   const f = state.find,
     n = neededSize(),
     good = (p) => !f.m.length && woodKind(p.m) === 'solid',
-    asc = (a, b) => good(a) - good(b) || area(a) - area(b),
+    // offcuts first, then full sheets, and last what is reserved already
+    rank = new Map(state.stock.map((p) => [p, freeCount(p) ? +isFullSheet(p) : 2])),
+    first = (a, b) => good(a) - good(b) || rank.get(a) - rank.get(b),
+    asc = (a, b) => first(a, b) || area(a) - area(b),
     want = (f.q || 1) - (f.got || 0),
     ul = (a) => `<ul class="list">${a.join('')}</ul>`;
   // once part of a job is cut, the rest has to come from the same material and thickness
@@ -57,13 +60,14 @@ function resultsHtml() {
   }
   let h = '';
   const one = (p) => {
-    const c = n[1] ? cutLayout(p, n).cap : 0;
+    const [room] = n[1] ? roomsOf(p, n) : [],
+      c = room && room.tier < 3 ? room.cap : 0;
     return resultCard(p, n, n[1] ? 1 : 0, c > 1 ? `Room for ${c}` : '');
   };
   if (ok.length === 1) h = '<h1>This one fits</h1>' + ul(ok.map(one));
   if (ok.length > 1) {
     const { by, compare } = sorting();
-    ok.sort((a, b) => (by === 'waste' && good(a) - good(b)) || compare(a, b) || asc(a, b));
+    ok.sort((a, b) => (by === 'waste' && first(a, b)) || compare(a, b) || asc(a, b));
     h = `<div class="links sort"><h1>${ok.length} fit</h1>${sortButtons()}</div>` + ul(ok.map(one));
   }
   // an exact fit may still do; anything smaller is a miss and has to look like one

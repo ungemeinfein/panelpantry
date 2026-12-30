@@ -60,7 +60,7 @@ const factsHtml = (p, mat, loc, n) =>
   `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || p.re || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${reclaimedHtml(p)}${n ? amountHtml(p) : ''}</span>` : ''}${plannedHtml(p)}${remarkHtml(p)}`;
 // one piece in a list; what = its second line, count = how many cuts were asked for
 const stockRow = (p, what, { place = true, tags = [], count } = {}) =>
-  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic${freeCount(p) > 0 ? '' : ' taken'}">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
+  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
 // The same card with nothing in it, for when nothing fits: the markup of stockRow, with a bar where each line of text would be.
 // It never moves, or it would look like loading.
 const emptyCard = () => {
@@ -108,11 +108,18 @@ const similarHtml = (p) => {
 };
 // under a drawing with cuts: what the saw takes is counted in, and a warning when hardly anything stays beside the cuts
 const TIGHT_FIT = 30; // mm
+const heldNote = (held) =>
+  held?.length && !held.whole ? '<span class="saw key"><i></i>Reserved, cut it where you like</span>' : '';
+const tightNote = () => `<span class="saw"><b>${icon('warn')}May be tight</b></span>`;
 const sawNote = (p, n, count) => {
-  if (!count) return '';
-  const left = Math.floor(spareBeside(p, n, count) + 1e-6);
+  const { held, at, tight } = drawnAreas(p, n, count);
+  if (!count) return heldNote(held);
+  if (tight) return tightNote() + heldNote(held);
+  const left = at
+    ? Math.min(longSide(p) - reach([...at, ...held], 0), shortSide(p) - reach([...at, ...held], 1))
+    : Math.floor(spareBeside(p, n, count) + 1e-6);
   const warning = left < TIGHT_FIT ? `<b>${icon('warn')}Tight fit, ${left} mm to spare</b>` : '';
-  return `<span class="saw">${warning}Includes ${KERF} mm per saw cut</span>`;
+  return `<span class="saw">${warning}Includes ${KERF} mm per saw cut</span>${heldNote(held)}`;
 };
 // one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
 const resultCard = (p, n, count, tag, extra) => {

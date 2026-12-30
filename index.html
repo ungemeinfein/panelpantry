@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eaCnTpR9uro4YNIF4UMOYR0TukfbgBMAGEvIWiKMQcY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EkSCXO+UHpFPTvGD6Ke7rGOhltBydAy/Tq2fAi0+x8Q='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1756,6 +1756,18 @@ button.stage,
   font-size: 17px;
   font-weight: 600;
 }
+.saw.key + .cutlist {
+  margin-top: 12px;
+}
+.saw.key i {
+  display: inline-block;
+  width: 18px;
+  height: 13px;
+  margin-right: 8px;
+  border: 1.5px dashed var(--ink);
+  background: rgba(66, 62, 62, 0.66);
+  vertical-align: -1px;
+}
 .saw .ic {
   width: 21px;
   height: 21px;
@@ -2349,9 +2361,9 @@ button.stage {
   background: none;
   box-shadow: inset 0 0 0 1.5px currentColor;
   font-size: 16px;
-  white-space: nowrap;
 }
 .reserved .ic {
+  flex: none;
   width: 18px;
   height: 18px;
 }
@@ -2361,11 +2373,6 @@ button.stage {
     padding-inline: 5px 8px;
     font-size: 14px;
   }
-}
-.pic.taken svg,
-.pic.taken img,
-.pic.taken canvas {
-  opacity: 0.4;
 }
 #phone .entry {
   justify-content: flex-start;
@@ -3395,12 +3402,17 @@ const spareBeside = (p, n, count) => {
     usedW = Math.max(...cuts.map(([, y, , w]) => y + w));
   return Math.min(Math.max(p.l, p.w) - usedL, Math.min(p.l, p.w) - usedW);
 };
-// as few sheets as possible: the smallest one that covers the rest, otherwise the one that gives most
+// Offcuts are used up before a full sheet is cut, and a full sheet that is reserved in part before a new one
+const isFullSheet = (p) => !p.off && !!materialByName(p.m) && hasFullSheet(materialByName(p.m), p.l, p.w);
+const sheetTier = (p, taken) => (!isFullSheet(p) ? 0 : taken?.length ? 1 : 2);
+// Then as few sheets as possible: the smallest one that covers the rest, otherwise the one that gives most
 function planCuts(pool, n, want) {
-  const left = pool.map((p) => ({ p, q: p.q, cap: cutLayout(p, n).cap })).filter((x) => x.cap),
+  const left = pool.flatMap((p) => roomsOf(p, n)).filter((x) => x.cap),
     out = [];
   while (want > 0) {
-    const a = left.filter((x) => x.q > 0);
+    const some = left.filter((x) => x.q > 0),
+      tier = Math.min(...some.map((x) => x.tier)),
+      a = some.filter((x) => x.tier === tier);
     if (!a.length) break;
     const x =
       a.filter((x) => x.cap >= want).sort((x, y) => area(x.p) - area(y.p))[0] ||
@@ -3480,9 +3492,13 @@ function readUses(list, projectIds) {
 //   a part          id, name, m, t, l, w, q as for pieces, l the longer side; cut = how many are cut from stock, got = how many
 //                   are bought, buy = how many are on the shopping list. What is left over was not checked against the stock yet.
 //   plan            one entry per sheet: p = id of the piece, cuts = [x, y, length along it, width across it, id of the part].
-//                   whole 1 = reserved by hand: stays in the plan with or without cuts
+//                   Only the cuts are reserved, the rest of the sheet stays free for others.
+//                   whole 1 = reserved by hand, with or without cuts: all of the sheet that nobody else has reserved
+//                   tight 1 = didn't seem to fit beside what others have reserved, and he wanted it anyway
 //
 // "Reserved" is never a state of a piece, only this link to it. So 2 of 5 alike can be reserved, and nothing has to be kept in step.
+// A reservation holds a size, not a place: where it is drawn is an example, found by layOut(). That tries one simple arrangement, not
+// every way to turn and shift things, and knows nothing of the grain. He may well cut elsewhere, so it warns and never refuses.
 
 const projectById = (id) => state.projects.find((pr) => pr.id === id);
 // today, or another moment, as the phone's own calendar has it
@@ -3533,34 +3549,218 @@ const plannedFor = (id, except) =>
     .map((pr) => ({ pr, n: pr.plan.filter((s) => s.p === id).length }))
     .filter((x) => x.n);
 
-// how many of a piece no project has reserved
-const freeCount = (p) => p.q - sum(plannedFor(p.id), (x) => x.n);
+const overlap = ([a, b, l, w], [x, y, k, h]) =>
+  a < x + k + KERF && x < a + l + KERF && b < y + h + KERF && y < b + w + KERF;
+const inside = (p, cuts) => cuts.every(([x, y, l, w]) => x + l <= longSide(p) && y + w <= shortSide(p));
+const moveCuts = (cuts, dx, dy) => cuts.map(([x, y, ...more]) => [x + dx, y + dy, ...more]);
+const reach = (cuts, k) => Math.max(0, ...cuts.map((c) => c[k] + c[k + 2])); // k 0 = along the sheet, 1 = across
+const toOrigin = (cuts) => moveCuts(cuts, -Math.min(...cuts.map((c) => c[0])), -Math.min(...cuts.map((c) => c[1])));
+const toFarCorner = (p, cuts) => moveCuts(cuts, longSide(p) - reach(cuts, 0), shortSide(p) - reach(cuts, 1));
+const wantOf = (cuts) => {
+  const out = [];
+  for (const [, , a, b, id] of cuts) {
+    const same = out.find((x) => x.id === id);
+    same ? same.n++ : out.push({ id, l: Math.max(a, b), w: Math.min(a, b), n: 1 });
+  }
+  return out;
+};
+// what is reserved on one sheet: [x, y, length, width, name of the project]
+const takenOn = (sheet) => sheet.on.flatMap(({ pr, cuts }) => cuts.map((c) => [...c.slice(0, 4), pr.name]));
+const isWhole = (sheet) => sheet.on.some((o) => o.s.whole);
+// Spreads the plan entries of one piece over its sheets, several projects on one where they fit. entries = [{ pr, s }].
+// Returns the sheets, each with on = [{ pr, s, cuts, tight }]. An entry that finds no sheet is in none of them.
+function layOut(p, entries) {
+  const sheets = Array.from({ length: p.q }, () => ({ on: [] }));
+  for (const { pr, s } of [...entries].sort((a, b) => (a.s.whole || 0) - (b.s.whole || 0))) {
+    const open = sheets.filter((k) => !k.on.some((o) => o.pr === pr || o.s.whole)),
+      empty = open.find((k) => !k.on.length),
+      started = open.filter((k) => k.on.length),
+      put = (k, cuts, tight) => k.on.push({ pr, s, cuts, tight });
+    if (s.cuts.length) {
+      const ok = inside(p, s.cuts),
+        as = ok && started.find((k) => !s.cuts.some((c) => takenOn(k).some((t) => overlap(c, t))));
+      if (as) {
+        put(as, s.cuts);
+        continue;
+      }
+      const cuts = empty && (ok ? s.cuts : fillSheet(p, wantOf(s.cuts)).cuts);
+      if (cuts?.length) {
+        put(empty, cuts);
+        continue;
+      }
+      const beside = started
+        .map((k) => ({ k, cuts: fillSheet(p, wantOf(s.cuts), takenOn(k)).cuts }))
+        .find((x) => x.cuts.length === s.cuts.length);
+      if (beside) {
+        put(beside.k, beside.cuts);
+        continue;
+      }
+      if (
+        s.tight &&
+        started.length &&
+        reach(toOrigin(s.cuts), 0) <= longSide(p) &&
+        reach(toOrigin(s.cuts), 1) <= shortSide(p)
+      ) {
+        put(started[0], toFarCorner(p, toOrigin(s.cuts)), 1);
+        continue;
+      }
+    }
+    if (s.whole && open.length) put(empty || open[0], []);
+  }
+  for (const { on } of sheets) if (on.length === 1 && on[0].cuts.length) on[0].cuts = toOrigin(on[0].cuts);
+  return sheets;
+}
+const sheetsOf = (p, except) =>
+  layOut(
+    p,
+    state.projects
+      .filter((pr) => pr.id !== except)
+      .flatMap((pr) => pr.plan.filter((s) => s.p === p.id).map((s) => ({ pr, s }))),
+  );
+// too little left to count as free: less than this share of the sheet, in one block
+const SCRAP = 0.05;
+const isUsable = (p, sheet) => !isWhole(sheet) && Math.max(...roomBeside(p, takenOn(sheet)).flat().map((r) => r[2] * r[3])) >= SCRAP * area(p); // prettier-ignore
+// how many of a piece still have something free
+const freeCount = (p, except) => sheetsOf(p, except).filter((k) => isUsable(p, k)).length;
+// Where c cuts of one size could go, on a sheet that is started already if possible. Returns the sheet, the cuts, and tight when
+// they don't seem to fit beside what is reserved. pr = whose own reserved sheets are fine, too.
+function placeWanted(p, n, c, pr) {
+  const all = sheetsOf(p),
+    mine = (k) => k.on.some((o) => o.pr === pr),
+    open = all.filter((k) => !k.on.some((o) => o.s.whole && o.pr !== pr)),
+    order = [...open.filter(mine), ...open.filter((k) => k.on.length && !mine(k)), ...open.filter((k) => !k.on.length)],
+    alone = cutPlaces(cutLayout(p, n), c);
+  for (const k of order) {
+    const taken = takenOn(k),
+      cuts = taken.length ? fillSheet(p, [{ id: 0, l: n[0], w: n[1], n: c }], taken).cuts : alone;
+    if (cuts.length === c) return { sheet: k, cuts };
+  }
+  if (order.length) return { sheet: order[0], cuts: toFarCorner(p, alone), tight: 1 };
+  return { sheet: all[0], cuts: alone, gone: 1 };
+}
+// The sheets of a piece for a search, those that are alike together: q of them hold cap cuts each. Reserved ones come last.
+function roomsOf(p, n) {
+  const most = cutLayout(p, n).cap,
+    rooms = sheetsOf(p).map((k) => {
+      const taken = takenOn(k),
+        cap = isWhole(k)
+          ? 0
+          : taken.length
+            ? fillSheet(p, [{ id: 0, l: n[0], w: n[1], n: most }], taken).cuts.length
+            : most;
+      return { p, q: 1, cap: cap || most, tier: cap ? sheetTier(p, taken) : 3 };
+    }),
+    out = [];
+  for (const r of rooms) {
+    const same = out.find((o) => o.cap === r.cap && o.tier === r.tier);
+    same ? same.q++ : out.push(r);
+  }
+  return out.sort((a, b) => a.tier - b.tier);
+}
 const heldCount = (pr, id) => pr.plan.filter((s) => s.p === id).length;
 function reservePiece(pr, p, n) {
-  for (let i = 0; i < n; i++) pr.plan.push({ p: p.id, cuts: [], whole: 1 });
+  for (let i = 0; i < n; i++) {
+    // untouched ones first; if there are cuts for this very project on the last one, it now has the rest as well
+    const free = sheetsOf(p).filter((k) => isUsable(p, k)),
+      own = free.every((k) => k.on.some((o) => o.pr === pr)) && free[0]?.on.find((o) => o.pr === pr).s;
+    if (own) own.whole = 1;
+    else pr.plan.push({ p: p.id, cuts: [], whole: 1 });
+  }
   pr.skip = pr.skip.filter((id) => id !== p.id);
 }
+// Only cuts of a known size, c on each of q sheets. They become a part of the project, unless it has that part and still needs it.
+// Returns whether it may be tight.
+function reserveCuts(pr, p, [l, w], c, q) {
+  let part = pr.parts.find((x) => kindOf(x) === kindOf(p) && x.l === l && x.w === w);
+  if (!part) part = addPart(pr, { name: '', m: p.m, t: p.t, l, w, q: 0 });
+  const { open, buy } = partStatus(pr, part);
+  part.q += Math.max(0, c * q - open - buy);
+  let tight = false;
+  for (let i = 0; i < q; i++) {
+    const place = placeWanted(p, [l, w], c, pr);
+    if (place.gone) break;
+    let s = place.sheet.on.find((o) => o.pr === pr)?.s;
+    if (!s) pr.plan.push((s = { p: p.id, cuts: [] }));
+    s.cuts.push(...place.cuts.map((x) => [...x.slice(0, 4), part.id]));
+    if (place.tight) tight = !!(s.tight = 1);
+  }
+  pr.skip = pr.skip.filter((id) => id !== p.id);
+  return tight;
+}
+const addPart = (pr, x) => {
+  const part = { cut: 0, got: 0, buy: 0, ...x, id: Math.max(0, ...pr.parts.map((y) => y.id)) + 1 };
+  pr.parts.push(part);
+  return part;
+};
 // for the record: the same size again counts up
 function noteUsed(pr, { m, t, l, w }, n) {
   const same = pr.used.find((x) => x.m === m && x.t === t && x.l === l && x.w === w);
   if (same) same.q += n;
   else pr.used.push({ m, t, l, w, q: n });
 }
-// n of a piece were used for the project: those it had reserved go first, and parts planned on them are cut. Returns how many parts.
-function useForProject(pr, p, n) {
-  const own = pr.plan.filter((s) => s.p === p.id).sort((a, b) => a.cuts.length - b.cuts.length).slice(0, n), // prettier-ignore
-    cuts = own.flatMap((s) => s.cuts);
+// Which n sheets of a piece are gone when he used some: those the project had reserved, then untouched ones, then those of others
+const sheetsToUse = (p, n, pr) => {
+  const rank = ({ on }) => {
+    const own = on.find((o) => o.pr === pr);
+    return own ? [0, own.cuts.length] : [!on.length ? 1 : on.some((o) => o.s.whole) ? 3 : 2, 0];
+  };
+  return sheetsOf(p)
+    .map((k) => ({ k, r: rank(k) }))
+    .sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1])
+    .slice(0, n)
+    .map((x) => x.k);
+};
+// These sheets were used, for project pr or none. What pr had planned on them is cut. What others had reserved needs a new place:
+// waiting = [{ pr, cuts }], for an offcut, see moveWaiting. lost = projects that had a whole one of them.
+function useSheets(p, sheets, pr) {
+  const all = sheets.flatMap((k) => k.on),
+    own = all.filter((o) => o.pr === pr),
+    others = all.filter((o) => o.pr !== pr),
+    cuts = own.flatMap((o) => o.cuts);
   for (const c of cuts) pr.parts.find((x) => x.id === c[4]).cut++;
-  pr.plan = pr.plan.filter((s) => !own.includes(s));
-  noteUsed(pr, p, n);
-  return cuts.length;
+  for (const o of all) o.pr.plan = o.pr.plan.filter((s) => s !== o.s);
+  if (pr) noteUsed(pr, p, sheets.length);
+  return {
+    cut: cuts.length,
+    lost: unique(others.filter((o) => o.s.whole).map((o) => o.pr.name)),
+    waiting: others.filter((o) => o.cuts.length).map((o) => ({ pr: o.pr.id, cuts: o.cuts })),
+  };
 }
+// The offcut p takes over what was reserved on the sheet it comes from, as much as fits. Returns what still waits, and for whom it did fit.
+function moveWaiting(p, waiting) {
+  const moved = [],
+    rest = [];
+  for (const { pr: id, cuts } of waiting) {
+    const pr = projectById(id);
+    if (!pr) continue;
+    let left = cuts;
+    for (const k of sheetsOf(p)) {
+      if (!left.length || isWhole(k)) continue;
+      const taken = takenOn(k);
+      let fit = fillSheet(p, wantOf(left), taken).cuts;
+      // cut to just this size, it is the part itself
+      if (!fit.length && !taken.length && left.length === 1) {
+        const [{ l, w, id }] = wantOf(left);
+        if (l <= longSide(p) && w <= shortSide(p)) fit = [[0, 0, l, w, id]];
+      }
+      if (!fit.length) continue;
+      const own = k.on.find((o) => o.pr === pr);
+      own ? own.s.cuts.push(...fit) : pr.plan.push({ p: p.id, cuts: fit });
+      moved.push(pr.name);
+      left = [...left];
+      for (const c of fit) left.splice(left.findIndex((x) => x[4] === c[4]), 1); // prettier-ignore
+    }
+    if (left.length) rest.push({ pr: id, cuts: left });
+  }
+  return { moved: unique(moved), rest };
+}
+const waitingText = ({ pr, cuts }) =>
+  `${wantOf(cuts).map((x) => (x.n > 1 ? `${x.n} × ` : '') + sizeText(x)).join(', ')} for ${projectById(pr)?.name}`; // prettier-ignore
 
 // Pieces get used, edited and removed, and parts change. Whatever no longer holds leaves the plan, and its parts have to be checked again.
 function tidyProjects() {
   if (workProject()?.done ?? 1) state.work = 0;
   state.projects = state.projects.filter((pr) => !pr.loose || pr.parts.length);
-  const taken = {};
   for (const pr of state.projects) {
     for (const x of pr.parts) {
       x.cut = Math.min(x.cut, x.q);
@@ -3569,8 +3769,8 @@ function tidyProjects() {
     const room = Object.fromEntries(pr.parts.map((x) => [x.id, x.q - x.cut - x.got]));
     pr.plan = pr.plan.filter((s) => {
       const p = pieceById(s.p);
-      if (!p || (taken[p.id] || 0) >= p.q) return false;
-      s.cuts = s.cuts.filter(([x, y, l, w, id]) => {
+      if (!p) return false;
+      s.cuts = s.cuts.filter(([, , l, w, id]) => {
         const part = pr.parts.find((a) => a.id === id);
         return (
           part &&
@@ -3578,31 +3778,56 @@ function tidyProjects() {
           part.t === p.t &&
           part.l === Math.max(l, w) &&
           part.w === Math.min(l, w) &&
-          x + l <= longSide(p) &&
-          y + w <= shortSide(p) &&
+          part.l <= longSide(p) &&
+          part.w <= shortSide(p) &&
           room[id]-- > 0
         );
       });
-      if (!s.cuts.length && !s.whole) return false;
-      taken[p.id] = (taken[p.id] || 0) + 1;
-      return true;
+      return s.cuts.length || s.whole;
     });
+  }
+  const placed = new Set();
+  for (const p of state.stock)
+    for (const { s, cuts, tight } of sheetsOf(p).flatMap((k) => k.on)) {
+      placed.add(s);
+      s.cuts = cuts;
+      delete s.tight;
+      if (tight) s.tight = 1;
+    }
+  for (const pr of state.projects) {
+    pr.plan = pr.plan.filter((s) => placed.has(s));
     for (const x of pr.parts) x.buy = Math.max(0, Math.min(x.buy, x.q - x.cut - x.got - plannedCount(pr, x.id)));
     pr.skip = pr.skip.filter(pieceById);
   }
 }
 
+// What stays free beside the cuts on a sheet, if they are taken off as one block: two ways to divide it, each into two rectangles.
+const roomBeside = (p, taken, m = 0) => {
+  const L = longSide(p) - m,
+    W = shortSide(p) - m;
+  if (!taken.length) return [[[0, 0, L, W]]];
+  const x = reach(taken, 0),
+    y = reach(taken, 1),
+    right = L - x - KERF,
+    below = W - y - KERF;
+  return [
+    [[x + KERF, 0, right, W], [0, y + KERF, x, below]], // prettier-ignore
+    [[x + KERF, 0, right, y], [0, y + KERF, L, below]], // prettier-ignore
+  ].map((way) => way.map(([a, b, l, w]) => [a, b, Math.max(0, l), Math.max(0, w)]));
+};
 // Different parts on one sheet, with straight cuts from edge to edge as on a table saw. want = [{ id, l, w, n }].
 // It tries a few orders and keeps the fullest sheet, or of equals the one that leaves the biggest offcut. Good, not a proven best.
-function fillSheet(p, want) {
+// taken = cuts that others have reserved on it.
+function fillSheet(p, want, taken = []) {
   let best = { cuts: [], area: 0, offcut: 0 };
   const keep = (cuts, offcut) => {
     const a = sum(cuts, (c) => c[2] * c[3]);
     if (a > best.area || (a === best.area && offcut > best.offcut)) best = { cuts, area: a, offcut };
   };
+  const tries = roomBeside(p, taken, MARGIN).flatMap((room) => [false, true].map((flip) => [room, flip]));
   for (const order of [(x) => x.l * x.w, (x) => x.l, (x) => x.w])
-    for (const flip of [false, true]) {
-      let free = [[0, 0, longSide(p) - MARGIN, shortSide(p) - MARGIN]];
+    for (const [room, flip] of tries) {
+      let free = room;
       const cuts = [];
       for (const x of [...want].sort((a, b) => order(b) - order(a) || b.l * b.w - a.l * a.w))
         for (let i = 0; i < x.n; i++) {
@@ -3633,7 +3858,7 @@ function fillSheet(p, want) {
       keep(cuts, Math.max(0, ...free.map((a) => a[2] * a[3])));
     }
   // all alike: the layouts that Find uses may hold more
-  if (want.length === 1) {
+  if (want.length === 1 && !taken.length) {
     const [x] = want;
     keep(
       cutPlaces(cutLayout(p, [x.l, x.w]), x.n).map((c) => [...c, x.id]),
@@ -3642,24 +3867,29 @@ function fillSheet(p, want) {
   }
   return best;
 }
-// As in Find: the smallest sheet that covers all that is left, otherwise the one that takes most of it. pool = [{ p, q }].
+// As in Find: offcuts first, and of those the smallest one that covers all that is left, otherwise the one that takes most of it.
+// pool = [{ p, q, taken }], taken as in fillSheet.
 function planParts(pool, want) {
   want = want.filter((x) => x.n > 0).map((x) => ({ ...x }));
-  pool = pool.map((x) => ({ ...x }));
-  const sheets = [];
-  while (want.length) {
+  pool = pool.map((x) => ({ ...x, tier: sheetTier(x.p, x.taken) }));
+  const sheets = [],
+    tiers = sortedUnique(pool.map((x) => x.tier));
+  while (want.length && tiers.length) {
     const left = sum(want, (x) => x.n),
       filled = pool
-        .filter((x) => x.q > 0)
-        .map((x) => ({ x, ...fillSheet(x.p, want) }))
+        .filter((x) => x.q > 0 && x.tier === tiers[0])
+        .map((x) => ({ x, ...fillSheet(x.p, want, x.taken) }))
         .filter((x) => x.cuts.length)
         .sort((a, b) => area(a.x.p) - area(b.x.p)),
       best = filled.find((f) => f.cuts.length === left) || filled.sort((a, b) => b.area - a.area)[0];
-    if (!best) break;
+    if (!best) {
+      tiers.shift();
+      continue;
+    }
     // the same layout again, as long as there are sheets and parts for it
     const uses = want.map((x) => best.cuts.filter((c) => c[4] === x.id).length);
     do {
-      sheets.push({ p: best.x.p, cuts: best.cuts });
+      sheets.push({ p: best.x.p, cuts: best.cuts, ...(best.x.taken && { taken: best.x.taken }) });
       best.x.q--;
       want.forEach((x, i) => (x.n -= uses[i]));
     } while (best.x.q > 0 && want.every((x, i) => x.n >= uses[i]));
@@ -3678,15 +3908,23 @@ function checkProject(pr) {
   let elsewhere = 0;
   for (const kind of unique(pr.parts.map(kindOf))) {
     const parts = pr.parts.filter((x) => kindOf(x) === kind),
-      pool = state.stock
-        .filter((p) => kindOf(p) === kind && !pr.skip.includes(p.id))
-        .map((p) => {
-          const other = sum(plannedFor(p.id, pr.id), (x) => x.n);
-          elsewhere += other;
-          return { p, q: p.q - other - (held[p.id] || 0) };
-        }),
-      want = parts.map((x) => ({ id: x.id, l: x.l, w: x.w, n: x.q - x.cut - x.got })),
-      own = planParts(pool.filter(({ p }) => held[p.id]).map(({ p }) => ({ p, q: held[p.id] })), want), // prettier-ignore
+      pool = [],
+      ownPool = [];
+    for (const p of state.stock.filter((p) => kindOf(p) === kind && !pr.skip.includes(p.id))) {
+      const all = sheetsOf(p, pr.id),
+        empty = all.filter((k) => !k.on.length),
+        own = [...empty, ...all.filter((k) => k.on.length && !isWhole(k))].slice(0, held[p.id] || 0),
+        add = (to, list) => {
+          const fresh = list.filter((k) => !k.on.length).length;
+          to.push(...list.filter((k) => k.on.length).map((k) => ({ p, q: 1, taken: takenOn(k) })));
+          if (fresh) to.push({ p, q: fresh });
+        };
+      elsewhere += all.filter((k) => !isUsable(p, k)).length;
+      add(ownPool, own);
+      add(pool, all.filter((k) => !own.includes(k) && isUsable(p, k))); // prettier-ignore
+    }
+    const want = parts.map((x) => ({ id: x.id, l: x.l, w: x.w, n: x.q - x.cut - x.got })),
+      own = planParts(ownPool, want),
       plan = planParts(pool, want.map((x) => ({ ...x, n: own.missing[x.id] || 0 }))); // prettier-ignore
     for (const s of own.sheets) held[s.p.id]--;
     sheets.push(...own.sheets.map((s) => ({ ...s, whole: 1 })), ...plan.sheets);
@@ -3701,11 +3939,18 @@ const nearFit = (pr, x) =>
     const s = slack(p, [x.l, x.w]);
     return kindOf(p) === kindOf(x) && s >= 0 && s < MARGIN && !plannedFor(p.id).length && !pr.skip.includes(p.id);
   });
+// the plan of a project, each sheet with what others have reserved on it
+const planSheets = (pr) =>
+  pr.plan.map((s) => {
+    const k = sheetsOf(pieceById(s.p)).find((k) => k.on.some((o) => o.s === s));
+    return { ...s, taken: k ? takenOn({ on: k.on.filter((o) => o.s !== s) }) : [] };
+  });
+const sheetKey = (s) => [s.p.id ?? s.p, JSON.stringify(s.cuts), JSON.stringify(s.taken || []), s.whole || ''].join('|');
 // sheets that are cut the very same way share a card; at = place of the first one in the list
 const groupSheets = (sheets) => {
   const out = [];
   sheets.forEach((s, at) => {
-    const key = (s.p.id ?? s.p) + JSON.stringify(s.cuts) + (s.whole || ''),
+    const key = sheetKey(s),
       same = out.find((o) => o.key === key);
     if (same) same.times++;
     else out.push({ ...s, at, key, times: 1 });
@@ -3840,6 +4085,7 @@ function readProjects(list, ids, pics) {
             (c) => Array.isArray(c) && c.length === 5 && c.every((v) => Number.isFinite(v) && v >= 0),
           ),
           ...(s.whole && { whole: 1 }),
+          ...(s.tight && { tight: 1 }),
         })),
       skip: (pr.skip || []).map((id) => ids.get(id)).filter(Boolean),
     };
@@ -5529,7 +5775,36 @@ function paintBox(cv) {
     bg = css.getPropertyValue('--card');
   const n = cv.dataset.need ? cv.dataset.need.split(',').map(Number) : [0, 0],
     mixed = cv.dataset.cuts && JSON.parse(cv.dataset.cuts), // different parts of a project, see projects.js
-    P = mixed || cutPlaces(cutLayout(p, n), +cv.dataset.n || 0);
+    P = mixed || (cv.dataset.at ? JSON.parse(cv.dataset.at) : cutPlaces(cutLayout(p, n), +cv.dataset.n || 0)),
+    held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [];
+  // what is reserved: greyed out and hatched, with a dashed edge, as it is only an example of where
+  for (const [x, y, l, b] of held) {
+    const top = [at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)];
+    for (const q of [top, ...(y === 0 ? [side(x, 0, x + l, 0)] : []), ...(x === 0 ? [side(0, y + b, 0, y)] : [])]) {
+      if (!seen(q)) continue;
+      path(q);
+      g.fillStyle = 'rgba(66,62,62,.66)';
+      g.fill();
+    }
+    g.save();
+    path(top);
+    g.clip();
+    g.strokeStyle = 'rgba(255,255,255,.3)';
+    g.lineWidth = mini ? 1 : 1.5;
+    g.beginPath();
+    for (let d = 0, step = Math.max(L, W) / (mini ? 11 : 26); d < l + b; d += step) {
+      g.moveTo(...at(x + d, T, y).slice(0, 2));
+      g.lineTo(...at(x + d - b, T, y + b).slice(0, 2));
+    }
+    g.stroke();
+    g.restore();
+    path(top);
+    g.strokeStyle = '#fff';
+    g.lineWidth = mini ? 1 : 1.5;
+    g.setLineDash(mini ? [3, 2] : [6, 4]);
+    g.stroke();
+    g.setLineDash([]);
+  }
   for (const [x, y, l, b] of P)
     for (const [q, o] of [
       [[at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)], 0.24],
@@ -5665,6 +5940,13 @@ function paintBox(cv) {
     g.fill();
     g.fillStyle = look.getPropertyValue('--on-accent');
     g.fillText(more, x + 10, my + 1);
+  }
+  // for whom, where there is room to read it
+  for (const [x, y, l, b, name] of held) {
+    g.font = font(100, 650);
+    const high = Math.min((big ? 22 : 18) / k, (Math.max(l, b) * 0.84) / (g.measureText(name).width / 100), Math.min(l, b) * 0.5); // prettier-ignore
+    if (high * k >= 10 && l * b < L * W && !P.some((c) => overlap(c, [x, y, l, b])))
+      writeOnTop(name, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], high, '#fff', 60 / (high * k));
   }
   // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
   // where it would be too small to read, none: then the card says it next to the count.
@@ -5828,17 +6110,32 @@ document.addEventListener('pointerdown', (e) => {
   addEventListener('pointercancel', up);
 });
 addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
+// What to grey out, and where the cuts go beside it. Of several alike it is the sheet that the cuts would come from,
+// or else the first that is reserved in part; a whole one only when nothing else is left.
+const drawnAreas = (p, n, count) => {
+  const place = count && n?.[1] ? placeWanted(p, n, count, findProject()) : null,
+    all = place ? [] : sheetsOf(p),
+    sheet = place?.sheet || all.find((k) => k.on.length && !isWhole(k)) || (all.every(isWhole) && all[0]) || { on: [] },
+    whole = sheet.on.find((o) => o.s.whole),
+    held = [...(whole ? [[0, 0, longSide(p), shortSide(p), whole.pr.name]] : []), ...takenOn(sheet)];
+  if (whole) held.whole = 1; // nothing to explain
+  return { held, at: held.length && place ? place.cuts : null, tight: place?.tight };
+};
+const areaData = ({ held, at }) =>
+  (held?.length ? ` data-held="${esc(JSON.stringify(held))}"` : '') +
+  (at ? ` data-at="${esc(JSON.stringify(at))}"` : '');
 const drawingHtml = (p, n, count, big) =>
-  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
-const cutsDrawing = (p, cuts) =>
-  `<canvas class="box" data-p="${p.id}" data-cuts="${esc(JSON.stringify(cuts))}"${stackStyle(p)} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
+  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}"${areaData(drawnAreas(p, n, count))} data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
+const cutsDrawing = (p, cuts, held) =>
+  `<canvas class="box" data-p="${p.id}"${areaData({ held })} data-cuts="${esc(JSON.stringify(cuts))}"${stackStyle(p)} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');
   if (c && !c.closest('.hid')) paintBox(c);
   if ($('grainside')) $('grainside').innerHTML = grainHtml(state.form);
 };
-const miniDrawing = (p) => `<canvas class="box mini" data-mini="1" data-p="${p.id}" aria-hidden="true"></canvas>`;
+const miniDrawing = (p) =>
+  `<canvas class="box mini" data-mini="1" data-p="${p.id}"${areaData(drawnAreas(p))} aria-hidden="true"></canvas>`;
 // Paints the surfaces of everything in stock ahead of time, one per pause, so no list has to wait for them
 function paintAhead() {
   const p = state.stock.find((p) => !paintAhead.done.has(p.m));
@@ -5920,6 +6217,18 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.25',
+    '30 Dec 2026, 01:06',
+    [
+      'Reserving from Find with a length and width now reserves only that cut. The rest of the sheet stays free for other projects. The size is added to the project’s parts, unless it is there already. Reserving from My stock still takes the whole piece.',
+      'Reserved areas are greyed out on every drawing, with the project’s name where there is room. Where they lie is only an example. New cuts are drawn beside them.',
+      'When a cut doesn’t seem to fit beside what is reserved, the app says “May be tight” and still lets you reserve it. It tries one simple arrangement and ignores the grain, so another way of cutting may work.',
+      'My stock says “Partly reserved” when something is left. “Hide reserved” hides only what is fully reserved.',
+      'After “I used it” or “I cut this”, what other projects had reserved on that sheet moves to the offcut you add, if it fits. If it doesn’t, the app says so, and “Check my stock” looks for those parts again.',
+      'Offcuts first, always: Find and “Check my stock” use up offcuts before they cut a full sheet, even if that takes more pieces. In Find, what is already reserved comes last.',
+    ],
+  ],
   [
     '0.24',
     '30 Dec 2026, 01:03',
@@ -6330,7 +6639,7 @@ const factsHtml = (p, mat, loc, n) =>
   `<b>${bigSizeHtml(p)}</b>${mat ? `<span class="what">${esc(mat)}</span>` : ''}${loc || plateHtml(p) || p.re || (n && p.q > 1) ? `<span class="facts">${plateHtml(p)}${loc ? factHtml('place', esc(p.loc)) : ''}${reclaimedHtml(p)}${n ? amountHtml(p) : ''}</span>` : ''}${plannedHtml(p)}${remarkHtml(p)}`;
 // one piece in a list; what = its second line, count = how many cuts were asked for
 const stockRow = (p, what, { place = true, tags = [], count } = {}) =>
-  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic${freeCount(p) > 0 ? '' : ' taken'}">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
+  `<li><button class="piece" id="p-${p.id}" data-a="open" data-v="${p.id}"${count === undefined ? '' : ` data-n="${count}"`}><span>${factsHtml(p, what.replace(/ mm$/, '\u00a0mm'), place)}${tags.length ? `<span class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join('')}</span>` : ''}</span><span class="pic">${miniDrawing(p)}${amountHtml(p)}</span></button></li>`;
 // The same card with nothing in it, for when nothing fits: the markup of stockRow, with a bar where each line of text would be.
 // It never moves, or it would look like loading.
 const emptyCard = () => {
@@ -6378,11 +6687,18 @@ const similarHtml = (p) => {
 };
 // under a drawing with cuts: what the saw takes is counted in, and a warning when hardly anything stays beside the cuts
 const TIGHT_FIT = 30; // mm
+const heldNote = (held) =>
+  held?.length && !held.whole ? '<span class="saw key"><i></i>Reserved, cut it where you like</span>' : '';
+const tightNote = () => `<span class="saw"><b>${icon('warn')}May be tight</b></span>`;
 const sawNote = (p, n, count) => {
-  if (!count) return '';
-  const left = Math.floor(spareBeside(p, n, count) + 1e-6);
+  const { held, at, tight } = drawnAreas(p, n, count);
+  if (!count) return heldNote(held);
+  if (tight) return tightNote() + heldNote(held);
+  const left = at
+    ? Math.min(longSide(p) - reach([...at, ...held], 0), shortSide(p) - reach([...at, ...held], 1))
+    : Math.floor(spareBeside(p, n, count) + 1e-6);
   const warning = left < TIGHT_FIT ? `<b>${icon('warn')}Tight fit, ${left} mm to spare</b>` : '';
-  return `<span class="saw">${warning}Includes ${KERF} mm per saw cut</span>`;
+  return `<span class="saw">${warning}Includes ${KERF} mm per saw cut</span>${heldNote(held)}`;
 };
 // one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
 const resultCard = (p, n, count, tag, extra) => {
@@ -7131,7 +7447,10 @@ function resultsHtml() {
   const f = state.find,
     n = neededSize(),
     good = (p) => !f.m.length && woodKind(p.m) === 'solid',
-    asc = (a, b) => good(a) - good(b) || area(a) - area(b),
+    // offcuts first, then full sheets, and last what is reserved already
+    rank = new Map(state.stock.map((p) => [p, freeCount(p) ? +isFullSheet(p) : 2])),
+    first = (a, b) => good(a) - good(b) || rank.get(a) - rank.get(b),
+    asc = (a, b) => first(a, b) || area(a) - area(b),
     want = (f.q || 1) - (f.got || 0),
     ul = (a) => `<ul class="list">${a.join('')}</ul>`;
   // once part of a job is cut, the rest has to come from the same material and thickness
@@ -7181,13 +7500,14 @@ function resultsHtml() {
   }
   let h = '';
   const one = (p) => {
-    const c = n[1] ? cutLayout(p, n).cap : 0;
+    const [room] = n[1] ? roomsOf(p, n) : [],
+      c = room && room.tier < 3 ? room.cap : 0;
     return resultCard(p, n, n[1] ? 1 : 0, c > 1 ? `Room for ${c}` : '');
   };
   if (ok.length === 1) h = '<h1>This one fits</h1>' + ul(ok.map(one));
   if (ok.length > 1) {
     const { by, compare } = sorting();
-    ok.sort((a, b) => (by === 'waste' && good(a) - good(b)) || compare(a, b) || asc(a, b));
+    ok.sort((a, b) => (by === 'waste' && first(a, b)) || compare(a, b) || asc(a, b));
     h = `<div class="links sort"><h1>${ok.length} fit</h1>${sortButtons()}</div>` + ul(ok.map(one));
   }
   // an exact fit may still do; anything smaller is a miss and has to look like one
@@ -7306,16 +7626,16 @@ const screens = {
       free = freeCount(p);
     return {
       h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${reclaimedHtml(p)}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>${
-        free < p.q
+        plannedFor(p.id).length
           ? `<div class="links">${plannedFor(p.id)
               .map(({ pr }) => actionButton('releasefrom', pr.id, `Release from ${esc(pr.name)}`, 'link'))
               .join('')}</div>`
           : ''
       }
-${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>${sawNote(p, n, c)}` : ''))}
+${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
-      b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 ? `<button id="reserve" data-a="reserve"><span>Reserve for ${findProject() ? `<small>${esc(findProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
+      b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 || (c && n[1] && !sheetsOf(p).every(isWhole)) ? `<button id="reserve" data-a="reserve"><span>Reserve for ${findProject() ? `<small>${esc(findProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
     };
   },
   howmany() {
@@ -7347,7 +7667,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
     const p = state.used,
       k = (p.kept || []).map(([id, q]) => ({ ...pieceById(id), q })).filter((x) => x.l);
     return {
-      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
+      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}${(p.waiting || []).map((x) => `<p style="margin-top:8px">Still reserved: ${escNoBreak(waitingText(x))}</p>`).join('')}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
       nobar: 1,
     };
   },
@@ -7475,7 +7795,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
         .filter(suitsFilter(f))
         .filter(atLeast(toNumber(f.l), toNumber(f.w)))
         .filter((p) => !f.free || freeCount(p) > 0),
-      held = state.stock.some((p) => freeCount(p) < p.q), // nothing reserved, nothing to hide
+      held = state.stock.some((p) => plannedFor(p.id).length), // nothing reserved, nothing to hide
       size = minSizeText(f.l, f.w),
       any = f.m.length || f.t.length || size || f.free;
     return {
@@ -7714,11 +8034,21 @@ const projectsText = (n) => (n === 1 ? '1 project' : n + ' projects');
 const partsText = (n) => (n === 1 ? '1 part' : n + ' parts');
 // the mark of a reserved piece, and for whom; on a project's own pages only what others have reserved
 const plannedHtml = (p) => {
-  const by = plannedFor(p.id, PROJECT_SCREENS.includes(state.v) ? state.pr : 0),
-    n = sum(by, (x) => x.n);
-  return n
-    ? `<span class="reserved"><span class="tag">${icon('mark')}${n < p.q ? `${n} of ${p.q} reserved` : 'Reserved'}</span><span>${esc(by.map(({ pr }) => pr.name).join(', '))}</span></span>`
-    : '';
+  const except = PROJECT_SCREENS.includes(state.v) ? state.pr : 0,
+    by = plannedFor(p.id, except);
+  if (!by.length) return '';
+  const sheets = sheetsOf(p, except),
+    full = sheets.filter((k) => !isUsable(p, k)).length,
+    partly = sheets.filter((k) => k.on.length).length - full,
+    text =
+      full === p.q
+        ? 'Reserved'
+        : p.q === 1
+          ? 'Partly reserved'
+          : full && partly
+            ? `${full} reserved, ${partly} partly`
+            : `${full || partly} of ${p.q} ${full ? '' : 'partly '}reserved`;
+  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span><span>${esc(by.map(({ pr }) => pr.name).join(', '))}</span></span>`;
 };
 // what has become of parts, one label each; nothing for what is still open
 const statusTags = (s, q) => {
@@ -7745,7 +8075,7 @@ const sheetCard = (pr, s, links) => {
   const p = typeof s.p === 'object' ? s.p : pieceById(s.p),
     parts = unique(s.cuts.map((c) => c[4])).map((id) => pr.parts.find((x) => x.id === id)),
     count = (x) => s.cuts.filter((c) => c[4] === x.id).length;
-  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(p, s.cuts)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li><b>${count(x)}×</b> ${escNoBreak(sizeText(x))}${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
+  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(p, s.cuts, s.taken)}${s.tight ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li><b>${count(x)}×</b> ${escNoBreak(sizeText(x))}${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
@@ -7866,7 +8196,7 @@ ${
   project() {
     const pr = currentProject(),
       s = projectStatus(pr),
-      all = groupSheets(pr.plan),
+      all = groupSheets(planSheets(pr)),
       plan = all.filter((x) => x.cuts.length),
       held = all.filter((x) => !x.cuts.length),
       release = (x) =>
@@ -8611,6 +8941,9 @@ const actions = {
   },
   // several pieces are one job: after each sheet, go back to what is still needed
   finish() {
+    // no offcut was big enough for these
+    if (state.used?.waiting?.length && state.undo)
+      state.undo.text += ` No longer reserved: ${state.used.waiting.map(waitingText).join('; ')}.`;
     // a sheet cut for a project: back to it
     if (state.used?.pr) {
       const { pr } = state.used;
@@ -8996,6 +9329,9 @@ const actions = {
     if (left) {
       logOffcut(state.used.log, p);
       state.used.kept = [...(state.used.kept || []), [id, p.q]];
+      const { moved, rest } = moveWaiting(twin || p, state.used.waiting || []);
+      state.used.waiting = rest;
+      if (moved.length) state.undo.text += ` Reserved for ${moved.join(' and ')}.`;
       state.hist = state.job ? ['home'] : [];
     }
     state.label = { id, n: p.q, left, old: left ? state.used.no : '' };
@@ -9031,21 +9367,15 @@ const actions = {
       top = state.take?.top;
     state.take = null;
     state.used = state.form = null;
-    const planned = plannedFor(p.id),
-      own = pr ? Math.min(n, heldCount(pr, p.id)) : 0,
-      lost = p.q - n < sum(planned, (x) => x.n) - own,
-      others = planned.filter((x) => x.pr !== pr || x.n > own);
-    rememberUndo(
-      `Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.${lost ? ` It was reserved for ${others.map((x) => x.pr.name).join(' and ')}.` : ''}`,
-    );
-    if (pr) {
-      const cut = useForProject(pr, p, n);
-      if (cut) state.undo.text += ` ${partsText(cut)} marked as cut.`;
-    }
+    rememberUndo(`Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.`);
+    const { cut, lost, waiting } = useSheets(p, sheetsToUse(p, n, pr), pr);
+    if (lost.length) state.undo.text += ` It was reserved for ${lost.join(' and ')}.`;
+    if (cut) state.undo.text += ` ${partsText(cut)} marked as cut.`;
     state.used = {
       ...p,
       n,
       log: logUse(p, n, pr),
+      waiting,
       ...(top !== undefined && { list: 1, top }),
       ...(pr && state.flow === 'projects' && pr.id === state.pr && { pr: pr.id }), // it started on the project's page
     };
@@ -9409,9 +9739,6 @@ const blankProject = () => ({
   used: [],
   skip: [],
 });
-const addPart = (pr, x) => {
-  pr.parts.push({ cut: 0, got: 0, buy: 0, ...x, id: Math.max(0, ...pr.parts.map((y) => y.id)) + 1 });
-};
 // the parts behind one line of the shopping list
 const partsOnLine = (key) => {
   const [m, t, l, w] = key.split('|');
@@ -9609,14 +9936,13 @@ Object.assign(actions, {
   // a planned sheet is cut: its parts are done, the piece leaves the stock, and offcuts are asked for as after "I used it"
   sawn(d) {
     const pr = currentProject(),
-      [s] = pr.plan.slice(+d.v, +d.v + 1),
-      p = pieceById(s.p);
+      s = pr.plan[+d.v],
+      p = pieceById(s.p),
+      sheet = sheetsOf(p).find((k) => k.on.some((o) => o.s === s));
     state.used = state.form = null;
     rememberUndo(`Cut: ${partsText(s.cuts.length)} from ${pieceName(p)}, ${sizeText(p)}.`);
-    for (const c of s.cuts) pr.parts.find((x) => x.id === c[4]).cut++;
-    pr.plan.splice(+d.v, 1);
-    noteUsed(pr, p, 1);
-    state.used = { ...p, n: 1, pr: pr.id, log: logUse(p, 1, pr) };
+    const { waiting } = useSheets(p, [sheet], pr);
+    state.used = { ...p, n: 1, pr: pr.id, waiting, log: logUse(p, 1, pr) };
     state.job = 0;
     if (p.q > 1) p.q--;
     else state.stock.splice(state.stock.indexOf(p), 1);
@@ -9662,23 +9988,32 @@ Object.assign(actions, {
     freeCount(p) > 1 ? go('howmany') : askProject(1);
   },
   reserve() {
-    const n = freeCount(pieceById(state.id));
-    state.take = { q: 1, then: 'reserve', pr: findProject()?.id };
-    n > 1 ? go('howmany') : askProject(1);
+    // from Find with a size: only the cuts, and how many sheets is a question only if one isn't enough
+    const n = freeCount(pieceById(state.id)),
+      size = neededSize(),
+      cuts = state.cut && size[1] ? { size, n: state.cut } : null,
+      enough = cuts && (state.find.q || 1) - (state.find.got || 0) <= cuts.n;
+    state.take = { q: 1, then: 'reserve', pr: findProject()?.id, cuts };
+    n > 1 && !enough ? go('howmany') : askProject(1);
   },
   // the project was picked, 0 = none
   forproject(d) {
-    const { q, then } = state.take;
+    const { q, then, cuts } = state.take;
     if (then === 'work') return actions.setwork(d);
     if (then !== 'reserve') return actions.take(q, projectById(+d.v));
     const pr = projectById(+d.v),
       p = pieceById(state.id),
       from = Math.max(state.hist.lastIndexOf('piece'), state.hist.lastIndexOf('p_stock'));
-    rememberUndo(
-      `${q > 1 ? piecesText(q) : 'Piece'} reserved for ${pr.name}.${pr.done ? ' It is in progress again.' : ''}`,
-    );
+    const what = cuts
+      ? `${cuts.n * q > 1 ? `${cuts.n * q} × ` : ''}${cuts.size.join(' × ')} mm`
+      : q > 1
+        ? piecesText(q)
+        : 'Piece';
+    rememberUndo(`${what} reserved for ${pr.name}.${pr.done ? ' It is in progress again.' : ''}`);
     reopen(pr);
-    reservePiece(pr, p, q);
+    if (!cuts) reservePiece(pr, p, q);
+    else if (reserveCuts(pr, p, cuts.size, cuts.n, q)) state.undo.text += ' It may be tight.';
+    state.cut = 0; // the drawing shows it as reserved now
     state.take = null;
     if (from >= 0) {
       const v = state.hist[from];
@@ -9693,9 +10028,10 @@ Object.assign(actions, {
   },
   release(d) {
     const pr = currentProject(),
-      { key, times } = groupSheets(pr.plan).find((s) => s.at === +d.v);
+      all = planSheets(pr),
+      { key, times } = groupSheets(all).find((s) => s.at === +d.v);
     rememberUndo(`${times > 1 ? piecesText(times) : 'Piece'} no longer reserved.`);
-    pr.plan = pr.plan.filter((s) => groupSheets([s])[0].key !== key);
+    pr.plan = pr.plan.filter((s, i) => sheetKey(all[i]) !== key);
     render();
   },
   releasefrom(d) {
@@ -10824,7 +11160,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-2a4ba95f') {
+    if (all.length && all.at(-1) !== 'sheet-stock-044480a7') {
       due = true;
       swap();
     }

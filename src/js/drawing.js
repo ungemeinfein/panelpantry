@@ -374,7 +374,36 @@ function paintBox(cv) {
     bg = css.getPropertyValue('--card');
   const n = cv.dataset.need ? cv.dataset.need.split(',').map(Number) : [0, 0],
     mixed = cv.dataset.cuts && JSON.parse(cv.dataset.cuts), // different parts of a project, see projects.js
-    P = mixed || cutPlaces(cutLayout(p, n), +cv.dataset.n || 0);
+    P = mixed || (cv.dataset.at ? JSON.parse(cv.dataset.at) : cutPlaces(cutLayout(p, n), +cv.dataset.n || 0)),
+    held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [];
+  // what is reserved: greyed out and hatched, with a dashed edge, as it is only an example of where
+  for (const [x, y, l, b] of held) {
+    const top = [at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)];
+    for (const q of [top, ...(y === 0 ? [side(x, 0, x + l, 0)] : []), ...(x === 0 ? [side(0, y + b, 0, y)] : [])]) {
+      if (!seen(q)) continue;
+      path(q);
+      g.fillStyle = 'rgba(66,62,62,.66)';
+      g.fill();
+    }
+    g.save();
+    path(top);
+    g.clip();
+    g.strokeStyle = 'rgba(255,255,255,.3)';
+    g.lineWidth = mini ? 1 : 1.5;
+    g.beginPath();
+    for (let d = 0, step = Math.max(L, W) / (mini ? 11 : 26); d < l + b; d += step) {
+      g.moveTo(...at(x + d, T, y).slice(0, 2));
+      g.lineTo(...at(x + d - b, T, y + b).slice(0, 2));
+    }
+    g.stroke();
+    g.restore();
+    path(top);
+    g.strokeStyle = '#fff';
+    g.lineWidth = mini ? 1 : 1.5;
+    g.setLineDash(mini ? [3, 2] : [6, 4]);
+    g.stroke();
+    g.setLineDash([]);
+  }
   for (const [x, y, l, b] of P)
     for (const [q, o] of [
       [[at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)], 0.24],
@@ -510,6 +539,13 @@ function paintBox(cv) {
     g.fill();
     g.fillStyle = look.getPropertyValue('--on-accent');
     g.fillText(more, x + 10, my + 1);
+  }
+  // for whom, where there is room to read it
+  for (const [x, y, l, b, name] of held) {
+    g.font = font(100, 650);
+    const high = Math.min((big ? 22 : 18) / k, (Math.max(l, b) * 0.84) / (g.measureText(name).width / 100), Math.min(l, b) * 0.5); // prettier-ignore
+    if (high * k >= 10 && l * b < L * W && !P.some((c) => overlap(c, [x, y, l, b])))
+      writeOnTop(name, [x + l / 2, y + b / 2], l >= b ? [1, 0] : [0, 1], high, '#fff', 60 / (high * k));
   }
   // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
   // where it would be too small to read, none: then the card says it next to the count.
@@ -673,17 +709,32 @@ document.addEventListener('pointerdown', (e) => {
   addEventListener('pointercancel', up);
 });
 addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
+// What to grey out, and where the cuts go beside it. Of several alike it is the sheet that the cuts would come from,
+// or else the first that is reserved in part; a whole one only when nothing else is left.
+const drawnAreas = (p, n, count) => {
+  const place = count && n?.[1] ? placeWanted(p, n, count, findProject()) : null,
+    all = place ? [] : sheetsOf(p),
+    sheet = place?.sheet || all.find((k) => k.on.length && !isWhole(k)) || (all.every(isWhole) && all[0]) || { on: [] },
+    whole = sheet.on.find((o) => o.s.whole),
+    held = [...(whole ? [[0, 0, longSide(p), shortSide(p), whole.pr.name]] : []), ...takenOn(sheet)];
+  if (whole) held.whole = 1; // nothing to explain
+  return { held, at: held.length && place ? place.cuts : null, tight: place?.tight };
+};
+const areaData = ({ held, at }) =>
+  (held?.length ? ` data-held="${esc(JSON.stringify(held))}"` : '') +
+  (at ? ` data-at="${esc(JSON.stringify(at))}"` : '');
 const drawingHtml = (p, n, count, big) =>
-  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}" data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
-const cutsDrawing = (p, cuts) =>
-  `<canvas class="box" data-p="${p.id}" data-cuts="${esc(JSON.stringify(cuts))}"${stackStyle(p)} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
+  `<canvas class="box${big ? ' big' : ''}" data-p="${p.id}"${areaData(drawnAreas(p, n, count))} data-n="${count || 0}" data-need="${n || ''}"${stackStyle(p, big)}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
+const cutsDrawing = (p, cuts, held) =>
+  `<canvas class="box" data-p="${p.id}"${areaData({ held })} data-cuts="${esc(JSON.stringify(cuts))}"${stackStyle(p)} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');
   if (c && !c.closest('.hid')) paintBox(c);
   if ($('grainside')) $('grainside').innerHTML = grainHtml(state.form);
 };
-const miniDrawing = (p) => `<canvas class="box mini" data-mini="1" data-p="${p.id}" aria-hidden="true"></canvas>`;
+const miniDrawing = (p) =>
+  `<canvas class="box mini" data-mini="1" data-p="${p.id}"${areaData(drawnAreas(p))} aria-hidden="true"></canvas>`;
 // Paints the surfaces of everything in stock ahead of time, one per pause, so no list has to wait for them
 function paintAhead() {
   const p = state.stock.find((p) => !paintAhead.done.has(p.m));

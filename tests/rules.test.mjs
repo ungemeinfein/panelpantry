@@ -20,7 +20,7 @@ const files = [
   'backup',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece useForProject freeCount estimate estimateAll aboutPrice logUse logOffcut readUses';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -65,8 +65,9 @@ test('cuts never overlap, never leave the sheet and keep room for the saw', () =
     }
 }); // prettier-ignore
 
-test('several pieces come from as few sheets as possible, and what is missing is said', () => {
+test('several pieces come from few sheets, and what is missing is said', () => {
   const pool = [piece(1, 'MDF', 6, 2800, 2070), piece(2, 'MDF', 6, 1200, 600, 3)];
+  fresh(pool);
   const few = app.planCuts(pool, [1000, 500], 1);
   assert.equal(few.cuts[0].p.id, 2, 'one piece comes from the smallest sheet');
   const many = app.planCuts(pool, [1000, 500], 500);
@@ -363,15 +364,109 @@ test('a reserved piece stays reserved, is cut first, and using it is recorded', 
   const { sheets, kept, missing } = app.checkProject(a);
   assert.deepEqual([sheets.map((s) => [s.p.id, s.whole]), kept.map((s) => s.p), missing], [[[1, 1]], [1], {}]);
   a.plan = [...sheets.map((s) => ({ p: s.p.id, cuts: s.cuts, whole: 1 })), ...kept];
-  assert.equal(app.useForProject(a, p, 1), 0, 'the one without cuts goes first');
+  const use = () => app.useSheets(p, app.sheetsToUse(p, 1, a), a).cut;
+  assert.equal(use(), 0, 'the one without cuts goes first');
   p.q--;
-  assert.equal(app.useForProject(a, p, 1), 1);
+  assert.equal(use(), 1);
   p.q--;
   assert.deepEqual([a.parts[0].cut, a.plan, a.used], [1, [], [{ m: 'MDF', t: 19, l: 900, w: 450, q: 2 }]]);
   app.reservePiece(b, p, 1);
   p.q = 0;
   app.tidyProjects();
   assert.deepEqual(b.plan, []);
+});
+
+const apart = (cuts) =>
+  cuts.every(([x, y, l, w], i) =>
+    cuts.slice(i + 1).every(([X, Y, L, W]) => Math.max(X - x - l, x - X - L, Y - y - w, y - Y - W) >= app.KERF),
+  );
+const onSheets = (p) => app.sheetsOf(p).map((k) => k.on.flatMap((o) => o.cuts));
+
+test('a cut of a known size reserves only that, and the rest is free for others', () => {
+  const p = piece(1, 'MDF', 19, 2500, 1250),
+    a = project(1, []),
+    b = project(2, []),
+    c = project(3, [part(1, 800, 400, 2)]);
+  app.use({ ...app.freshState(), stock: [p], projects: [a, b, c] });
+  // the later project first, so the order of the list doesn't matter
+  assert.equal(app.reserveCuts(b, p, [800, 300], 1, 1), false);
+  assert.equal(app.reserveCuts(a, p, [1000, 600], 1, 1), false);
+  app.tidyProjects();
+  assert.deepEqual([a.parts[0].q, a.plan.length, b.plan.length, app.freeCount(p)], [1, 1, 1, 1]);
+  const [cuts] = onSheets(p);
+  assert.ok(cuts.length === 2 && apart(cuts));
+  // a plan goes around them
+  const { sheets, missing } = app.checkProject(c);
+  assert.deepEqual([sheets.length, missing], [1, {}]);
+  assert.ok(apart([...cuts, ...sheets[0].cuts]));
+  // the same size again for the same project: one more of that part, on the same sheet
+  app.reserveCuts(a, p, [1000, 600], 1, 1);
+  app.tidyProjects();
+  assert.deepEqual([a.parts.length, a.parts[0].q, a.plan.length, a.plan[0].cuts.length], [1, 2, 1, 2]);
+  // too much is never refused, only marked
+  assert.equal(app.reserveCuts(c, p, [2400, 1100], 1, 1), true);
+  app.tidyProjects();
+  assert.equal(c.plan[0].tight, 1);
+  a.plan = b.plan = [];
+  app.tidyProjects();
+  assert.equal(c.plan[0].tight, undefined, 'fits after all');
+  assert.equal(app.freeCount(p), 1);
+  // the rest by hand
+  app.reservePiece(b, p, 1);
+  app.tidyProjects();
+  assert.deepEqual([b.plan.length, c.plan.length, app.freeCount(p)], [1, 1, 0]);
+});
+
+test('of several alike, shared sheets stay shared and untouched ones are used first', () => {
+  const p = piece(1, 'MDF', 19, 2500, 1250, 3),
+    list = [1, 2, 3].map((id) => project(id, []));
+  app.use({ ...app.freshState(), stock: [p], projects: list });
+  for (const pr of list) app.reserveCuts(pr, p, [800, 300], 1, 1);
+  app.tidyProjects();
+  assert.deepEqual(onSheets(p).map((c) => c.length), [3, 0, 0]); // prettier-ignore
+  app.tidyProjects();
+  assert.deepEqual(onSheets(p).map((c) => c.length), [3, 0, 0]); // prettier-ignore
+  const used = app.useSheets(p, app.sheetsToUse(p, 1), undefined);
+  assert.deepEqual([used.waiting, used.lost], [[], []]);
+});
+
+test('after a cut, what others reserved moves to the offcut, as far as it fits', () => {
+  const p = piece(1, 'MDF', 19, 2500, 1250),
+    a = project(1, []),
+    b = project(2, []);
+  const s = app.use({ ...app.freshState(), stock: [p], projects: [a, b] });
+  app.reserveCuts(a, p, [1000, 600], 1, 1);
+  app.reserveCuts(b, p, [800, 300], 1, 1);
+  app.reserveCuts(b, p, [1100, 500], 1, 1);
+  app.tidyProjects();
+  const { cut, waiting } = app.useSheets(p, app.sheetsToUse(p, 1, a), a);
+  assert.deepEqual([cut, a.parts[0].cut, a.plan, b.plan], [1, 1, [], []]);
+  const small = piece(2, 'MDF', 19, 900, 400),
+    exact = piece(3, 'MDF', 19, 1100, 500);
+  s.stock = [small, exact];
+  const first = app.moveWaiting(small, waiting);
+  assert.deepEqual([first.moved, first.rest.length, first.rest[0].cuts.length], [['Job 2'], 1, 1]);
+  const second = app.moveWaiting(exact, first.rest);
+  assert.deepEqual([second.moved, second.rest], [['Job 2'], []]);
+  app.tidyProjects();
+  assert.deepEqual([b.plan.map((x) => x.p), app.projectStatus(b).planned], [[2, 3], 2]);
+});
+
+test('offcuts first, then sheets that are started, then new ones, and last what is reserved', () => {
+  const full = piece(1, 'MDF', 19, 2800, 2070, 2),
+    off = piece(2, 'MDF', 19, 900, 450),
+    off2 = piece(3, 'MDF', 19, 950, 450),
+    a = project(1, [part(1, 850, 400, 4)]),
+    b = project(2, []);
+  app.use({ ...app.freshState(), stock: [full, off, off2], projects: [a, b] });
+  const from = (cuts) => cuts.map((c) => c.p.id);
+  assert.deepEqual(from(app.planCuts([full, off, off2], [850, 400], 4).cuts), [2, 3, 1]);
+  assert.deepEqual(app.checkProject(a).sheets.map((x) => [x.p.id, x.cuts.length]), [[2, 1], [3, 1], [1, 2]]); // prettier-ignore
+  app.reserveCuts(b, full, [500, 500], 1, 1);
+  app.reservePiece(b, off, 1);
+  app.tidyProjects();
+  assert.equal(app.checkProject(a).sheets.at(-1).taken.length, 1, 'the one that is started');
+  assert.deepEqual(from(app.planCuts([full, off, off2], [850, 400], 2).cuts), [3, 1]);
 });
 
 test('the shopping list adds up projects, as parts or as full sheets', () => {

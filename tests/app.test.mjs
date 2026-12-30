@@ -58,6 +58,16 @@ async function phone(run, { samples, ...options } = {}) {
 }
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sheet-stock')));
 const title = (page) => page.locator('#view h1').first().innerText();
+// one size question after another; the next one has to be on the screen before it is answered
+const answer = async (page, numbers) => {
+  for (const number of numbers) {
+    const before = await title(page);
+    await page.fill('.num input', number);
+    await page.locator('.num input').blur();
+    await page.tap('#next');
+    await page.waitForFunction((t) => document.querySelector('#view h1')?.innerText !== t, before);
+  }
+};
 const openFiles = async (page) => {
   await page.tap('#opts');
   await page.tap('#o-files');
@@ -202,7 +212,7 @@ test('a finger on the drawing turns it, beside it the page scrolls', () =>
     { viewport: { width: 360, height: 560 } },
   ));
 
-test('results: least waste first, sorted on their own, and no such choice without a size', () =>
+test('results: offcuts first, then least waste, sorted on their own, and no such choice without a size', () =>
   phone(async (page) => {
     const areas = async () =>
         (await page.locator('#view .list .piece').allInnerTexts()).map((t) => {
@@ -220,9 +230,11 @@ test('results: least waste first, sorted on their own, and no such choice withou
     await page.tap('#b-skip-');
     assert.match(await page.locator('#sort').innerText(), /Least waste/);
     const least = await areas();
-    assert.ok(least.length > 2 && sorted(least));
+    const full = least.indexOf(2800 * 2070);
+    assert.ok(least.length > 2 && full > 0 && sorted(least.slice(0, full)) && sorted(least.slice(full)));
     await page.tap('#flip');
-    assert.ok(sorted((await areas()).reverse()));
+    const most = await areas();
+    assert.ok(sorted(most.slice(0, most.indexOf(2800 * 2070)).reverse()));
     await page.tap('#sort');
     await page.tap('#by-loc');
     assert.equal((await stored(page)).by, 'm', 'My stock keeps its own');
@@ -238,11 +250,7 @@ test('a job that is only partly covered says so at the top of the results', asyn
     await page.tap('#b-start-find');
     await page.tap('#b-skip-');
     await page.tap('#b-skip-');
-    for (const number of ['1200', '600', count]) {
-      await page.fill('.num input', number);
-      await page.locator('.num input').blur();
-      await page.tap('#next');
-    }
+    await answer(page, ['1200', '600', count]);
     await page.waitForSelector('.piece');
     return page.locator('.short');
   };
@@ -991,7 +999,70 @@ test('a project: type parts, plan them from stock, cut a sheet, undo it', () =>
     await page.tap('#next');
     await page.tap('#b-finish-');
     assert.equal(await title(page), 'Shelves <b>');
-    assert.equal((await stored(page)).stock.length, before.length);
+    const pieces = (list) => list.reduce((n, p) => n + p.q, 0);
+    assert.equal(pieces((await stored(page)).stock), pieces(before));
+  }));
+
+test('reserving a cut from Find: greyed out for others, and it moves to the offcut', () =>
+  phone(async (page) => {
+    await openFiles(page);
+    await give(
+      page,
+      backup({
+        mats: [{ n: 'MDF', t: [6, 19], full: [] }],
+        stock: [{ m: 'MDF', t: 6, l: 2000, w: 1000, q: 1, loc: 'Workshop', photos: [] }],
+      }),
+    );
+    await page.tap('#b-doload-');
+    await page.waitForSelector('#b-start-stock');
+    await newProject(page, 'Bed', []);
+    await page.tap('#back');
+    await page.tap('#back');
+    await newProject(page, 'Desk', []);
+    await page.tap('#back');
+    await page.tap('#back');
+    const reserve = async (l, w, id) => {
+      await page.tap('#b-start-find');
+      await page.tap('#b-skip-');
+      await page.tap('#b-skip-');
+      await answer(page, [l, w, '1']);
+      await page.locator('[data-a=open]').first().tap();
+      await page.tap('#reserve');
+      await page.tap(`#b-forproject-${id}`);
+    };
+    await reserve('800', '300', 1);
+    assert.match(await page.locator('#view').innerText(), /Partly reserved\s+Bed/);
+    assert.equal(await page.locator('canvas[data-big][data-held]').count(), 1);
+    await page.tap('#back');
+    await page.tap('#home');
+    await reserve('600', '400', 2);
+    let s = await stored(page);
+    assert.deepEqual(s.projects.map((pr) => [pr.plan.length, pr.parts[0].l, pr.parts[0].w]), [[1, 800, 300], [1, 600, 400]]); // prettier-ignore
+    // more than is left: a warning, and still his choice
+    await page.tap('#back');
+    await page.tap('#home');
+    await reserve('1900', '900', 2);
+    assert.match(await page.locator('#undo').innerText(), /may be tight/);
+    await page.tap('#undoit');
+    // cut for one project, and the other one's part waits for an offcut
+    await page.tap('#use');
+    await page.tap('#b-forproject-2');
+    assert.match(await page.locator('#view').innerText(), /Still reserved: 800 × 300 mm for Bed/);
+    await page.tap('#b-left-');
+    await answer(page, ['1000', '900']);
+    while (!(await page.locator('#b-finish-').count())) await page.tap('#next');
+    assert.doesNotMatch(await page.locator('#view').innerText(), /Still reserved/);
+    s = await stored(page);
+    assert.deepEqual([s.stock.length, s.projects[0].plan[0].p, s.projects[1].parts[0].cut], [1, s.stock[0].id, 1]);
+    // nothing left of the next one
+    await page.tap('#b-finish-');
+    await page.tap('#b-start-stock');
+    await page.locator('[data-a=open]').first().tap();
+    await page.tap('#use');
+    await page.tap('#next');
+    await page.tap('#b-finish-');
+    assert.match(await page.locator('#undo').innerText(), /No longer reserved: 800 × 300 mm for Bed/);
+    assert.deepEqual((await stored(page)).projects[0].plan, []);
   }));
 
 test('the shopping list: got it, put back, copied as text', () =>
@@ -1021,11 +1092,7 @@ test('what Find can not cover goes on the shopping list of a project', () =>
     await page.tap('#next');
     await page.tap('[id="k-19"]');
     await page.tap('#next');
-    for (const number of ['2700', '2000', '4']) {
-      await page.fill('.num input', number);
-      await page.locator('.num input').blur();
-      await page.tap('#next');
-    }
+    await answer(page, ['2700', '2000', '4']);
     await page.tap('[data-a=tolist]');
     await page.tap('#b-newproject-keep');
     await page.fill('[id="n-np.name"]', 'Stage');
@@ -1054,7 +1121,7 @@ test('phones without projects start with none, and a backup brings them back', (
     await page.tap('#b-doload-');
     await page.waitForSelector('#b-start-stock');
     await page.tap('#b-start-stock');
-    assert.match(await page.locator('#p-1').innerText(), /Reserved\s+Box/);
+    assert.match(await page.locator('#p-1').innerText(), /Partly reserved\s+Box/);
   }));
 
 test('a project has a client, a date and a picture, and goes to the archive when finished', () =>
@@ -1286,11 +1353,7 @@ test('what is not in stock can be searched for, and goes on the shopping list wi
     assert.match(await none.innerText(), /none in stock/);
     await none.tap();
     await page.tap('#next');
-    for (const number of ['800', '400', '3']) {
-      await page.fill('.num input', number);
-      await page.locator('.num input').blur();
-      await page.tap('#next');
-    }
+    await answer(page, ['800', '400', '3']);
     await page.tap('[data-a=tolist]');
     await page.tap('#next');
     assert.equal(await title(page), 'Shopping list');

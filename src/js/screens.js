@@ -73,16 +73,16 @@ const screens = {
       free = freeCount(p);
     return {
       h: `<div><h1 class="dim">${bigSizeHtml(p)}</h1><p class="mat">${esc(pieceName(p))}</p><p class="facts">${plateHtml(p)}${factHtml('place', esc(p.loc))}${reclaimedHtml(p)}${amountHtml(p)}${showsGrain(p.m) ? factHtml('grain', `Grain ${grainHtml(p)}`) : ''}</p>${plannedHtml(p)}</div>${
-        free < p.q
+        plannedFor(p.id).length
           ? `<div class="links">${plannedFor(p.id)
               .map(({ pr }) => actionButton('releasefrom', pr.id, `Release from ${esc(pr.name)}`, 'link'))
               .join('')}</div>`
           : ''
       }
-${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>${sawNote(p, n, c)}` : ''))}
+${galleryHtml(photosOf(p), drawingHtml(p, c ? n : 0, c, 1) + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}
 ${noteField('piece.note', p.note, 'Note')}
 ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtml(p)}${sinceHtml(p)}`,
-      b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 ? `<button id="reserve" data-a="reserve"><span>Reserve for ${findProject() ? `<small>${esc(findProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
+      b: `<button class="main" id="done" data-a="typed">Done</button>${free > 0 || (c && n[1] && !sheetsOf(p).every(isWhole)) ? `<button id="reserve" data-a="reserve"><span>Reserve for ${findProject() ? `<small>${esc(findProject().name)}</small>` : 'a project'}</span></button>` : ''}<button class="main" id="use" data-a="use">I used it</button>`,
     };
   },
   howmany() {
@@ -114,7 +114,7 @@ ${actionButton('edit', '', icon('edit') + 'Edit', 'quiet withicon')}${similarHtm
     const p = state.used,
       k = (p.kept || []).map(([id, q]) => ({ ...pieceById(id), q })).filter((x) => x.l);
     return {
-      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
+      h: `<div><h1>${k.length ? 'Any more offcuts?' : 'Any offcuts?'}</h1>${k.length ? `<p style="margin-top:8px">Added: ${k.map((x) => escNoBreak(sizeText(x)) + (x.q > 1 ? ` (${x.q} pieces)` : '')).join(', ')}</p>` : p.q > p.n ? `<p style="margin-top:8px">${p.q - p.n} still there</p>` : ''}${(p.waiting || []).map((x) => `<p style="margin-top:8px">Still reserved: ${escNoBreak(waitingText(x))}</p>`).join('')}</div><div class="big">${actionButton('left', '', k.length ? 'Add another offcut' : 'Yes, add an offcut')}${actionButton('finish', '', k.length ? 'Done' : 'No, all used')}</div>`,
       nobar: 1,
     };
   },
@@ -242,7 +242,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
         .filter(suitsFilter(f))
         .filter(atLeast(toNumber(f.l), toNumber(f.w)))
         .filter((p) => !f.free || freeCount(p) > 0),
-      held = state.stock.some((p) => freeCount(p) < p.q), // nothing reserved, nothing to hide
+      held = state.stock.some((p) => plannedFor(p.id).length), // nothing reserved, nothing to hide
       size = minSizeText(f.l, f.w),
       any = f.m.length || f.t.length || size || f.free;
     return {

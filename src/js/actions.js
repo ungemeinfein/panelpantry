@@ -199,6 +199,9 @@ const actions = {
   },
   // several pieces are one job: after each sheet, go back to what is still needed
   finish() {
+    // no offcut was big enough for these
+    if (state.used?.waiting?.length && state.undo)
+      state.undo.text += ` No longer reserved: ${state.used.waiting.map(waitingText).join('; ')}.`;
     // a sheet cut for a project: back to it
     if (state.used?.pr) {
       const { pr } = state.used;
@@ -584,6 +587,9 @@ const actions = {
     if (left) {
       logOffcut(state.used.log, p);
       state.used.kept = [...(state.used.kept || []), [id, p.q]];
+      const { moved, rest } = moveWaiting(twin || p, state.used.waiting || []);
+      state.used.waiting = rest;
+      if (moved.length) state.undo.text += ` Reserved for ${moved.join(' and ')}.`;
       state.hist = state.job ? ['home'] : [];
     }
     state.label = { id, n: p.q, left, old: left ? state.used.no : '' };
@@ -619,21 +625,15 @@ const actions = {
       top = state.take?.top;
     state.take = null;
     state.used = state.form = null;
-    const planned = plannedFor(p.id),
-      own = pr ? Math.min(n, heldCount(pr, p.id)) : 0,
-      lost = p.q - n < sum(planned, (x) => x.n) - own,
-      others = planned.filter((x) => x.pr !== pr || x.n > own);
-    rememberUndo(
-      `Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.${lost ? ` It was reserved for ${others.map((x) => x.pr.name).join(' and ')}.` : ''}`,
-    );
-    if (pr) {
-      const cut = useForProject(pr, p, n);
-      if (cut) state.undo.text += ` ${partsText(cut)} marked as cut.`;
-    }
+    rememberUndo(`Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.`);
+    const { cut, lost, waiting } = useSheets(p, sheetsToUse(p, n, pr), pr);
+    if (lost.length) state.undo.text += ` It was reserved for ${lost.join(' and ')}.`;
+    if (cut) state.undo.text += ` ${partsText(cut)} marked as cut.`;
     state.used = {
       ...p,
       n,
       log: logUse(p, n, pr),
+      waiting,
       ...(top !== undefined && { list: 1, top }),
       ...(pr && state.flow === 'projects' && pr.id === state.pr && { pr: pr.id }), // it started on the project's page
     };

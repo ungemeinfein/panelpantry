@@ -38,9 +38,6 @@ const blankProject = () => ({
   used: [],
   skip: [],
 });
-const addPart = (pr, x) => {
-  pr.parts.push({ cut: 0, got: 0, buy: 0, ...x, id: Math.max(0, ...pr.parts.map((y) => y.id)) + 1 });
-};
 // the parts behind one line of the shopping list
 const partsOnLine = (key) => {
   const [m, t, l, w] = key.split('|');
@@ -238,14 +235,13 @@ Object.assign(actions, {
   // a planned sheet is cut: its parts are done, the piece leaves the stock, and offcuts are asked for as after "I used it"
   sawn(d) {
     const pr = currentProject(),
-      [s] = pr.plan.slice(+d.v, +d.v + 1),
-      p = pieceById(s.p);
+      s = pr.plan[+d.v],
+      p = pieceById(s.p),
+      sheet = sheetsOf(p).find((k) => k.on.some((o) => o.s === s));
     state.used = state.form = null;
     rememberUndo(`Cut: ${partsText(s.cuts.length)} from ${pieceName(p)}, ${sizeText(p)}.`);
-    for (const c of s.cuts) pr.parts.find((x) => x.id === c[4]).cut++;
-    pr.plan.splice(+d.v, 1);
-    noteUsed(pr, p, 1);
-    state.used = { ...p, n: 1, pr: pr.id, log: logUse(p, 1, pr) };
+    const { waiting } = useSheets(p, [sheet], pr);
+    state.used = { ...p, n: 1, pr: pr.id, waiting, log: logUse(p, 1, pr) };
     state.job = 0;
     if (p.q > 1) p.q--;
     else state.stock.splice(state.stock.indexOf(p), 1);
@@ -291,23 +287,32 @@ Object.assign(actions, {
     freeCount(p) > 1 ? go('howmany') : askProject(1);
   },
   reserve() {
-    const n = freeCount(pieceById(state.id));
-    state.take = { q: 1, then: 'reserve', pr: findProject()?.id };
-    n > 1 ? go('howmany') : askProject(1);
+    // from Find with a size: only the cuts, and how many sheets is a question only if one isn't enough
+    const n = freeCount(pieceById(state.id)),
+      size = neededSize(),
+      cuts = state.cut && size[1] ? { size, n: state.cut } : null,
+      enough = cuts && (state.find.q || 1) - (state.find.got || 0) <= cuts.n;
+    state.take = { q: 1, then: 'reserve', pr: findProject()?.id, cuts };
+    n > 1 && !enough ? go('howmany') : askProject(1);
   },
   // the project was picked, 0 = none
   forproject(d) {
-    const { q, then } = state.take;
+    const { q, then, cuts } = state.take;
     if (then === 'work') return actions.setwork(d);
     if (then !== 'reserve') return actions.take(q, projectById(+d.v));
     const pr = projectById(+d.v),
       p = pieceById(state.id),
       from = Math.max(state.hist.lastIndexOf('piece'), state.hist.lastIndexOf('p_stock'));
-    rememberUndo(
-      `${q > 1 ? piecesText(q) : 'Piece'} reserved for ${pr.name}.${pr.done ? ' It is in progress again.' : ''}`,
-    );
+    const what = cuts
+      ? `${cuts.n * q > 1 ? `${cuts.n * q} × ` : ''}${cuts.size.join(' × ')} mm`
+      : q > 1
+        ? piecesText(q)
+        : 'Piece';
+    rememberUndo(`${what} reserved for ${pr.name}.${pr.done ? ' It is in progress again.' : ''}`);
     reopen(pr);
-    reservePiece(pr, p, q);
+    if (!cuts) reservePiece(pr, p, q);
+    else if (reserveCuts(pr, p, cuts.size, cuts.n, q)) state.undo.text += ' It may be tight.';
+    state.cut = 0; // the drawing shows it as reserved now
     state.take = null;
     if (from >= 0) {
       const v = state.hist[from];
@@ -322,9 +327,10 @@ Object.assign(actions, {
   },
   release(d) {
     const pr = currentProject(),
-      { key, times } = groupSheets(pr.plan).find((s) => s.at === +d.v);
+      all = planSheets(pr),
+      { key, times } = groupSheets(all).find((s) => s.at === +d.v);
     rememberUndo(`${times > 1 ? piecesText(times) : 'Piece'} no longer reserved.`);
-    pr.plan = pr.plan.filter((s) => groupSheets([s])[0].key !== key);
+    pr.plan = pr.plan.filter((s, i) => sheetKey(all[i]) !== key);
     render();
   },
   releasefrom(d) {

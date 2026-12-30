@@ -18,11 +18,21 @@ const projectsText = (n) => (n === 1 ? '1 project' : n + ' projects');
 const partsText = (n) => (n === 1 ? '1 part' : n + ' parts');
 // the mark of a reserved piece, and for whom; on a project's own pages only what others have reserved
 const plannedHtml = (p) => {
-  const by = plannedFor(p.id, PROJECT_SCREENS.includes(state.v) ? state.pr : 0),
-    n = sum(by, (x) => x.n);
-  return n
-    ? `<span class="reserved"><span class="tag">${icon('mark')}${n < p.q ? `${n} of ${p.q} reserved` : 'Reserved'}</span><span>${esc(by.map(({ pr }) => pr.name).join(', '))}</span></span>`
-    : '';
+  const except = PROJECT_SCREENS.includes(state.v) ? state.pr : 0,
+    by = plannedFor(p.id, except);
+  if (!by.length) return '';
+  const sheets = sheetsOf(p, except),
+    full = sheets.filter((k) => !isUsable(p, k)).length,
+    partly = sheets.filter((k) => k.on.length).length - full,
+    text =
+      full === p.q
+        ? 'Reserved'
+        : p.q === 1
+          ? 'Partly reserved'
+          : full && partly
+            ? `${full} reserved, ${partly} partly`
+            : `${full || partly} of ${p.q} ${full ? '' : 'partly '}reserved`;
+  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span><span>${esc(by.map(({ pr }) => pr.name).join(', '))}</span></span>`;
 };
 // what has become of parts, one label each; nothing for what is still open
 const statusTags = (s, q) => {
@@ -49,7 +59,7 @@ const sheetCard = (pr, s, links) => {
   const p = typeof s.p === 'object' ? s.p : pieceById(s.p),
     parts = unique(s.cuts.map((c) => c[4])).map((id) => pr.parts.find((x) => x.id === id)),
     count = (x) => s.cuts.filter((c) => c[4] === x.id).length;
-  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(p, s.cuts)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li><b>${count(x)}×</b> ${escNoBreak(sizeText(x))}${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
+  return `<li><div class="piece card" id="sheet-${s.at}" data-a="open" data-v="${p.id}"><button>${factsHtml(p, pieceName(p), 1)}${s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : ''}</button>${cutsDrawing(p, s.cuts, s.taken)}${s.tight ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li><b>${count(x)}×</b> ${escNoBreak(sizeText(x))}${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">Includes ${KERF} mm per saw cut</span>` : ''}<div class="cardlinks">${links}</div></div></li>`;
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 const shoppingScope = () => (state.shop ? [projectById(state.shop)].filter(Boolean) : everyList());
@@ -170,7 +180,7 @@ ${
   project() {
     const pr = currentProject(),
       s = projectStatus(pr),
-      all = groupSheets(pr.plan),
+      all = groupSheets(planSheets(pr)),
       plan = all.filter((x) => x.cuts.length),
       held = all.filter((x) => !x.cuts.length),
       release = (x) =>

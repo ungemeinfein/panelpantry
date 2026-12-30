@@ -8,9 +8,13 @@
 //   a part          id, name, m, t, l, w, q as for pieces, l the longer side; cut = how many are cut from stock, got = how many
 //                   are bought, buy = how many are on the shopping list. What is left over was not checked against the stock yet.
 //   plan            one entry per sheet: p = id of the piece, cuts = [x, y, length along it, width across it, id of the part].
-//                   whole 1 = reserved by hand: stays in the plan with or without cuts
+//                   Only the cuts are reserved, the rest of the sheet stays free for others.
+//                   whole 1 = reserved by hand, with or without cuts: all of the sheet that nobody else has reserved
+//                   tight 1 = didn't seem to fit beside what others have reserved, and he wanted it anyway
 //
 // "Reserved" is never a state of a piece, only this link to it. So 2 of 5 alike can be reserved, and nothing has to be kept in step.
+// A reservation holds a size, not a place: where it is drawn is an example, found by layOut(). That tries one simple arrangement, not
+// every way to turn and shift things, and knows nothing of the grain. He may well cut elsewhere, so it warns and never refuses.
 
 const projectById = (id) => state.projects.find((pr) => pr.id === id);
 // today, or another moment, as the phone's own calendar has it
@@ -61,34 +65,218 @@ const plannedFor = (id, except) =>
     .map((pr) => ({ pr, n: pr.plan.filter((s) => s.p === id).length }))
     .filter((x) => x.n);
 
-// how many of a piece no project has reserved
-const freeCount = (p) => p.q - sum(plannedFor(p.id), (x) => x.n);
+const overlap = ([a, b, l, w], [x, y, k, h]) =>
+  a < x + k + KERF && x < a + l + KERF && b < y + h + KERF && y < b + w + KERF;
+const inside = (p, cuts) => cuts.every(([x, y, l, w]) => x + l <= longSide(p) && y + w <= shortSide(p));
+const moveCuts = (cuts, dx, dy) => cuts.map(([x, y, ...more]) => [x + dx, y + dy, ...more]);
+const reach = (cuts, k) => Math.max(0, ...cuts.map((c) => c[k] + c[k + 2])); // k 0 = along the sheet, 1 = across
+const toOrigin = (cuts) => moveCuts(cuts, -Math.min(...cuts.map((c) => c[0])), -Math.min(...cuts.map((c) => c[1])));
+const toFarCorner = (p, cuts) => moveCuts(cuts, longSide(p) - reach(cuts, 0), shortSide(p) - reach(cuts, 1));
+const wantOf = (cuts) => {
+  const out = [];
+  for (const [, , a, b, id] of cuts) {
+    const same = out.find((x) => x.id === id);
+    same ? same.n++ : out.push({ id, l: Math.max(a, b), w: Math.min(a, b), n: 1 });
+  }
+  return out;
+};
+// what is reserved on one sheet: [x, y, length, width, name of the project]
+const takenOn = (sheet) => sheet.on.flatMap(({ pr, cuts }) => cuts.map((c) => [...c.slice(0, 4), pr.name]));
+const isWhole = (sheet) => sheet.on.some((o) => o.s.whole);
+// Spreads the plan entries of one piece over its sheets, several projects on one where they fit. entries = [{ pr, s }].
+// Returns the sheets, each with on = [{ pr, s, cuts, tight }]. An entry that finds no sheet is in none of them.
+function layOut(p, entries) {
+  const sheets = Array.from({ length: p.q }, () => ({ on: [] }));
+  for (const { pr, s } of [...entries].sort((a, b) => (a.s.whole || 0) - (b.s.whole || 0))) {
+    const open = sheets.filter((k) => !k.on.some((o) => o.pr === pr || o.s.whole)),
+      empty = open.find((k) => !k.on.length),
+      started = open.filter((k) => k.on.length),
+      put = (k, cuts, tight) => k.on.push({ pr, s, cuts, tight });
+    if (s.cuts.length) {
+      const ok = inside(p, s.cuts),
+        as = ok && started.find((k) => !s.cuts.some((c) => takenOn(k).some((t) => overlap(c, t))));
+      if (as) {
+        put(as, s.cuts);
+        continue;
+      }
+      const cuts = empty && (ok ? s.cuts : fillSheet(p, wantOf(s.cuts)).cuts);
+      if (cuts?.length) {
+        put(empty, cuts);
+        continue;
+      }
+      const beside = started
+        .map((k) => ({ k, cuts: fillSheet(p, wantOf(s.cuts), takenOn(k)).cuts }))
+        .find((x) => x.cuts.length === s.cuts.length);
+      if (beside) {
+        put(beside.k, beside.cuts);
+        continue;
+      }
+      if (
+        s.tight &&
+        started.length &&
+        reach(toOrigin(s.cuts), 0) <= longSide(p) &&
+        reach(toOrigin(s.cuts), 1) <= shortSide(p)
+      ) {
+        put(started[0], toFarCorner(p, toOrigin(s.cuts)), 1);
+        continue;
+      }
+    }
+    if (s.whole && open.length) put(empty || open[0], []);
+  }
+  for (const { on } of sheets) if (on.length === 1 && on[0].cuts.length) on[0].cuts = toOrigin(on[0].cuts);
+  return sheets;
+}
+const sheetsOf = (p, except) =>
+  layOut(
+    p,
+    state.projects
+      .filter((pr) => pr.id !== except)
+      .flatMap((pr) => pr.plan.filter((s) => s.p === p.id).map((s) => ({ pr, s }))),
+  );
+// too little left to count as free: less than this share of the sheet, in one block
+const SCRAP = 0.05;
+const isUsable = (p, sheet) => !isWhole(sheet) && Math.max(...roomBeside(p, takenOn(sheet)).flat().map((r) => r[2] * r[3])) >= SCRAP * area(p); // prettier-ignore
+// how many of a piece still have something free
+const freeCount = (p, except) => sheetsOf(p, except).filter((k) => isUsable(p, k)).length;
+// Where c cuts of one size could go, on a sheet that is started already if possible. Returns the sheet, the cuts, and tight when
+// they don't seem to fit beside what is reserved. pr = whose own reserved sheets are fine, too.
+function placeWanted(p, n, c, pr) {
+  const all = sheetsOf(p),
+    mine = (k) => k.on.some((o) => o.pr === pr),
+    open = all.filter((k) => !k.on.some((o) => o.s.whole && o.pr !== pr)),
+    order = [...open.filter(mine), ...open.filter((k) => k.on.length && !mine(k)), ...open.filter((k) => !k.on.length)],
+    alone = cutPlaces(cutLayout(p, n), c);
+  for (const k of order) {
+    const taken = takenOn(k),
+      cuts = taken.length ? fillSheet(p, [{ id: 0, l: n[0], w: n[1], n: c }], taken).cuts : alone;
+    if (cuts.length === c) return { sheet: k, cuts };
+  }
+  if (order.length) return { sheet: order[0], cuts: toFarCorner(p, alone), tight: 1 };
+  return { sheet: all[0], cuts: alone, gone: 1 };
+}
+// The sheets of a piece for a search, those that are alike together: q of them hold cap cuts each. Reserved ones come last.
+function roomsOf(p, n) {
+  const most = cutLayout(p, n).cap,
+    rooms = sheetsOf(p).map((k) => {
+      const taken = takenOn(k),
+        cap = isWhole(k)
+          ? 0
+          : taken.length
+            ? fillSheet(p, [{ id: 0, l: n[0], w: n[1], n: most }], taken).cuts.length
+            : most;
+      return { p, q: 1, cap: cap || most, tier: cap ? sheetTier(p, taken) : 3 };
+    }),
+    out = [];
+  for (const r of rooms) {
+    const same = out.find((o) => o.cap === r.cap && o.tier === r.tier);
+    same ? same.q++ : out.push(r);
+  }
+  return out.sort((a, b) => a.tier - b.tier);
+}
 const heldCount = (pr, id) => pr.plan.filter((s) => s.p === id).length;
 function reservePiece(pr, p, n) {
-  for (let i = 0; i < n; i++) pr.plan.push({ p: p.id, cuts: [], whole: 1 });
+  for (let i = 0; i < n; i++) {
+    // untouched ones first; if there are cuts for this very project on the last one, it now has the rest as well
+    const free = sheetsOf(p).filter((k) => isUsable(p, k)),
+      own = free.every((k) => k.on.some((o) => o.pr === pr)) && free[0]?.on.find((o) => o.pr === pr).s;
+    if (own) own.whole = 1;
+    else pr.plan.push({ p: p.id, cuts: [], whole: 1 });
+  }
   pr.skip = pr.skip.filter((id) => id !== p.id);
 }
+// Only cuts of a known size, c on each of q sheets. They become a part of the project, unless it has that part and still needs it.
+// Returns whether it may be tight.
+function reserveCuts(pr, p, [l, w], c, q) {
+  let part = pr.parts.find((x) => kindOf(x) === kindOf(p) && x.l === l && x.w === w);
+  if (!part) part = addPart(pr, { name: '', m: p.m, t: p.t, l, w, q: 0 });
+  const { open, buy } = partStatus(pr, part);
+  part.q += Math.max(0, c * q - open - buy);
+  let tight = false;
+  for (let i = 0; i < q; i++) {
+    const place = placeWanted(p, [l, w], c, pr);
+    if (place.gone) break;
+    let s = place.sheet.on.find((o) => o.pr === pr)?.s;
+    if (!s) pr.plan.push((s = { p: p.id, cuts: [] }));
+    s.cuts.push(...place.cuts.map((x) => [...x.slice(0, 4), part.id]));
+    if (place.tight) tight = !!(s.tight = 1);
+  }
+  pr.skip = pr.skip.filter((id) => id !== p.id);
+  return tight;
+}
+const addPart = (pr, x) => {
+  const part = { cut: 0, got: 0, buy: 0, ...x, id: Math.max(0, ...pr.parts.map((y) => y.id)) + 1 };
+  pr.parts.push(part);
+  return part;
+};
 // for the record: the same size again counts up
 function noteUsed(pr, { m, t, l, w }, n) {
   const same = pr.used.find((x) => x.m === m && x.t === t && x.l === l && x.w === w);
   if (same) same.q += n;
   else pr.used.push({ m, t, l, w, q: n });
 }
-// n of a piece were used for the project: those it had reserved go first, and parts planned on them are cut. Returns how many parts.
-function useForProject(pr, p, n) {
-  const own = pr.plan.filter((s) => s.p === p.id).sort((a, b) => a.cuts.length - b.cuts.length).slice(0, n), // prettier-ignore
-    cuts = own.flatMap((s) => s.cuts);
+// Which n sheets of a piece are gone when he used some: those the project had reserved, then untouched ones, then those of others
+const sheetsToUse = (p, n, pr) => {
+  const rank = ({ on }) => {
+    const own = on.find((o) => o.pr === pr);
+    return own ? [0, own.cuts.length] : [!on.length ? 1 : on.some((o) => o.s.whole) ? 3 : 2, 0];
+  };
+  return sheetsOf(p)
+    .map((k) => ({ k, r: rank(k) }))
+    .sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1])
+    .slice(0, n)
+    .map((x) => x.k);
+};
+// These sheets were used, for project pr or none. What pr had planned on them is cut. What others had reserved needs a new place:
+// waiting = [{ pr, cuts }], for an offcut, see moveWaiting. lost = projects that had a whole one of them.
+function useSheets(p, sheets, pr) {
+  const all = sheets.flatMap((k) => k.on),
+    own = all.filter((o) => o.pr === pr),
+    others = all.filter((o) => o.pr !== pr),
+    cuts = own.flatMap((o) => o.cuts);
   for (const c of cuts) pr.parts.find((x) => x.id === c[4]).cut++;
-  pr.plan = pr.plan.filter((s) => !own.includes(s));
-  noteUsed(pr, p, n);
-  return cuts.length;
+  for (const o of all) o.pr.plan = o.pr.plan.filter((s) => s !== o.s);
+  if (pr) noteUsed(pr, p, sheets.length);
+  return {
+    cut: cuts.length,
+    lost: unique(others.filter((o) => o.s.whole).map((o) => o.pr.name)),
+    waiting: others.filter((o) => o.cuts.length).map((o) => ({ pr: o.pr.id, cuts: o.cuts })),
+  };
 }
+// The offcut p takes over what was reserved on the sheet it comes from, as much as fits. Returns what still waits, and for whom it did fit.
+function moveWaiting(p, waiting) {
+  const moved = [],
+    rest = [];
+  for (const { pr: id, cuts } of waiting) {
+    const pr = projectById(id);
+    if (!pr) continue;
+    let left = cuts;
+    for (const k of sheetsOf(p)) {
+      if (!left.length || isWhole(k)) continue;
+      const taken = takenOn(k);
+      let fit = fillSheet(p, wantOf(left), taken).cuts;
+      // cut to just this size, it is the part itself
+      if (!fit.length && !taken.length && left.length === 1) {
+        const [{ l, w, id }] = wantOf(left);
+        if (l <= longSide(p) && w <= shortSide(p)) fit = [[0, 0, l, w, id]];
+      }
+      if (!fit.length) continue;
+      const own = k.on.find((o) => o.pr === pr);
+      own ? own.s.cuts.push(...fit) : pr.plan.push({ p: p.id, cuts: fit });
+      moved.push(pr.name);
+      left = [...left];
+      for (const c of fit) left.splice(left.findIndex((x) => x[4] === c[4]), 1); // prettier-ignore
+    }
+    if (left.length) rest.push({ pr: id, cuts: left });
+  }
+  return { moved: unique(moved), rest };
+}
+const waitingText = ({ pr, cuts }) =>
+  `${wantOf(cuts).map((x) => (x.n > 1 ? `${x.n} × ` : '') + sizeText(x)).join(', ')} for ${projectById(pr)?.name}`; // prettier-ignore
 
 // Pieces get used, edited and removed, and parts change. Whatever no longer holds leaves the plan, and its parts have to be checked again.
 function tidyProjects() {
   if (workProject()?.done ?? 1) state.work = 0;
   state.projects = state.projects.filter((pr) => !pr.loose || pr.parts.length);
-  const taken = {};
   for (const pr of state.projects) {
     for (const x of pr.parts) {
       x.cut = Math.min(x.cut, x.q);
@@ -97,8 +285,8 @@ function tidyProjects() {
     const room = Object.fromEntries(pr.parts.map((x) => [x.id, x.q - x.cut - x.got]));
     pr.plan = pr.plan.filter((s) => {
       const p = pieceById(s.p);
-      if (!p || (taken[p.id] || 0) >= p.q) return false;
-      s.cuts = s.cuts.filter(([x, y, l, w, id]) => {
+      if (!p) return false;
+      s.cuts = s.cuts.filter(([, , l, w, id]) => {
         const part = pr.parts.find((a) => a.id === id);
         return (
           part &&
@@ -106,31 +294,56 @@ function tidyProjects() {
           part.t === p.t &&
           part.l === Math.max(l, w) &&
           part.w === Math.min(l, w) &&
-          x + l <= longSide(p) &&
-          y + w <= shortSide(p) &&
+          part.l <= longSide(p) &&
+          part.w <= shortSide(p) &&
           room[id]-- > 0
         );
       });
-      if (!s.cuts.length && !s.whole) return false;
-      taken[p.id] = (taken[p.id] || 0) + 1;
-      return true;
+      return s.cuts.length || s.whole;
     });
+  }
+  const placed = new Set();
+  for (const p of state.stock)
+    for (const { s, cuts, tight } of sheetsOf(p).flatMap((k) => k.on)) {
+      placed.add(s);
+      s.cuts = cuts;
+      delete s.tight;
+      if (tight) s.tight = 1;
+    }
+  for (const pr of state.projects) {
+    pr.plan = pr.plan.filter((s) => placed.has(s));
     for (const x of pr.parts) x.buy = Math.max(0, Math.min(x.buy, x.q - x.cut - x.got - plannedCount(pr, x.id)));
     pr.skip = pr.skip.filter(pieceById);
   }
 }
 
+// What stays free beside the cuts on a sheet, if they are taken off as one block: two ways to divide it, each into two rectangles.
+const roomBeside = (p, taken, m = 0) => {
+  const L = longSide(p) - m,
+    W = shortSide(p) - m;
+  if (!taken.length) return [[[0, 0, L, W]]];
+  const x = reach(taken, 0),
+    y = reach(taken, 1),
+    right = L - x - KERF,
+    below = W - y - KERF;
+  return [
+    [[x + KERF, 0, right, W], [0, y + KERF, x, below]], // prettier-ignore
+    [[x + KERF, 0, right, y], [0, y + KERF, L, below]], // prettier-ignore
+  ].map((way) => way.map(([a, b, l, w]) => [a, b, Math.max(0, l), Math.max(0, w)]));
+};
 // Different parts on one sheet, with straight cuts from edge to edge as on a table saw. want = [{ id, l, w, n }].
 // It tries a few orders and keeps the fullest sheet, or of equals the one that leaves the biggest offcut. Good, not a proven best.
-function fillSheet(p, want) {
+// taken = cuts that others have reserved on it.
+function fillSheet(p, want, taken = []) {
   let best = { cuts: [], area: 0, offcut: 0 };
   const keep = (cuts, offcut) => {
     const a = sum(cuts, (c) => c[2] * c[3]);
     if (a > best.area || (a === best.area && offcut > best.offcut)) best = { cuts, area: a, offcut };
   };
+  const tries = roomBeside(p, taken, MARGIN).flatMap((room) => [false, true].map((flip) => [room, flip]));
   for (const order of [(x) => x.l * x.w, (x) => x.l, (x) => x.w])
-    for (const flip of [false, true]) {
-      let free = [[0, 0, longSide(p) - MARGIN, shortSide(p) - MARGIN]];
+    for (const [room, flip] of tries) {
+      let free = room;
       const cuts = [];
       for (const x of [...want].sort((a, b) => order(b) - order(a) || b.l * b.w - a.l * a.w))
         for (let i = 0; i < x.n; i++) {
@@ -161,7 +374,7 @@ function fillSheet(p, want) {
       keep(cuts, Math.max(0, ...free.map((a) => a[2] * a[3])));
     }
   // all alike: the layouts that Find uses may hold more
-  if (want.length === 1) {
+  if (want.length === 1 && !taken.length) {
     const [x] = want;
     keep(
       cutPlaces(cutLayout(p, [x.l, x.w]), x.n).map((c) => [...c, x.id]),
@@ -170,24 +383,29 @@ function fillSheet(p, want) {
   }
   return best;
 }
-// As in Find: the smallest sheet that covers all that is left, otherwise the one that takes most of it. pool = [{ p, q }].
+// As in Find: offcuts first, and of those the smallest one that covers all that is left, otherwise the one that takes most of it.
+// pool = [{ p, q, taken }], taken as in fillSheet.
 function planParts(pool, want) {
   want = want.filter((x) => x.n > 0).map((x) => ({ ...x }));
-  pool = pool.map((x) => ({ ...x }));
-  const sheets = [];
-  while (want.length) {
+  pool = pool.map((x) => ({ ...x, tier: sheetTier(x.p, x.taken) }));
+  const sheets = [],
+    tiers = sortedUnique(pool.map((x) => x.tier));
+  while (want.length && tiers.length) {
     const left = sum(want, (x) => x.n),
       filled = pool
-        .filter((x) => x.q > 0)
-        .map((x) => ({ x, ...fillSheet(x.p, want) }))
+        .filter((x) => x.q > 0 && x.tier === tiers[0])
+        .map((x) => ({ x, ...fillSheet(x.p, want, x.taken) }))
         .filter((x) => x.cuts.length)
         .sort((a, b) => area(a.x.p) - area(b.x.p)),
       best = filled.find((f) => f.cuts.length === left) || filled.sort((a, b) => b.area - a.area)[0];
-    if (!best) break;
+    if (!best) {
+      tiers.shift();
+      continue;
+    }
     // the same layout again, as long as there are sheets and parts for it
     const uses = want.map((x) => best.cuts.filter((c) => c[4] === x.id).length);
     do {
-      sheets.push({ p: best.x.p, cuts: best.cuts });
+      sheets.push({ p: best.x.p, cuts: best.cuts, ...(best.x.taken && { taken: best.x.taken }) });
       best.x.q--;
       want.forEach((x, i) => (x.n -= uses[i]));
     } while (best.x.q > 0 && want.every((x, i) => x.n >= uses[i]));
@@ -206,15 +424,23 @@ function checkProject(pr) {
   let elsewhere = 0;
   for (const kind of unique(pr.parts.map(kindOf))) {
     const parts = pr.parts.filter((x) => kindOf(x) === kind),
-      pool = state.stock
-        .filter((p) => kindOf(p) === kind && !pr.skip.includes(p.id))
-        .map((p) => {
-          const other = sum(plannedFor(p.id, pr.id), (x) => x.n);
-          elsewhere += other;
-          return { p, q: p.q - other - (held[p.id] || 0) };
-        }),
-      want = parts.map((x) => ({ id: x.id, l: x.l, w: x.w, n: x.q - x.cut - x.got })),
-      own = planParts(pool.filter(({ p }) => held[p.id]).map(({ p }) => ({ p, q: held[p.id] })), want), // prettier-ignore
+      pool = [],
+      ownPool = [];
+    for (const p of state.stock.filter((p) => kindOf(p) === kind && !pr.skip.includes(p.id))) {
+      const all = sheetsOf(p, pr.id),
+        empty = all.filter((k) => !k.on.length),
+        own = [...empty, ...all.filter((k) => k.on.length && !isWhole(k))].slice(0, held[p.id] || 0),
+        add = (to, list) => {
+          const fresh = list.filter((k) => !k.on.length).length;
+          to.push(...list.filter((k) => k.on.length).map((k) => ({ p, q: 1, taken: takenOn(k) })));
+          if (fresh) to.push({ p, q: fresh });
+        };
+      elsewhere += all.filter((k) => !isUsable(p, k)).length;
+      add(ownPool, own);
+      add(pool, all.filter((k) => !own.includes(k) && isUsable(p, k))); // prettier-ignore
+    }
+    const want = parts.map((x) => ({ id: x.id, l: x.l, w: x.w, n: x.q - x.cut - x.got })),
+      own = planParts(ownPool, want),
       plan = planParts(pool, want.map((x) => ({ ...x, n: own.missing[x.id] || 0 }))); // prettier-ignore
     for (const s of own.sheets) held[s.p.id]--;
     sheets.push(...own.sheets.map((s) => ({ ...s, whole: 1 })), ...plan.sheets);
@@ -229,11 +455,18 @@ const nearFit = (pr, x) =>
     const s = slack(p, [x.l, x.w]);
     return kindOf(p) === kindOf(x) && s >= 0 && s < MARGIN && !plannedFor(p.id).length && !pr.skip.includes(p.id);
   });
+// the plan of a project, each sheet with what others have reserved on it
+const planSheets = (pr) =>
+  pr.plan.map((s) => {
+    const k = sheetsOf(pieceById(s.p)).find((k) => k.on.some((o) => o.s === s));
+    return { ...s, taken: k ? takenOn({ on: k.on.filter((o) => o.s !== s) }) : [] };
+  });
+const sheetKey = (s) => [s.p.id ?? s.p, JSON.stringify(s.cuts), JSON.stringify(s.taken || []), s.whole || ''].join('|');
 // sheets that are cut the very same way share a card; at = place of the first one in the list
 const groupSheets = (sheets) => {
   const out = [];
   sheets.forEach((s, at) => {
-    const key = (s.p.id ?? s.p) + JSON.stringify(s.cuts) + (s.whole || ''),
+    const key = sheetKey(s),
       same = out.find((o) => o.key === key);
     if (same) same.times++;
     else out.push({ ...s, at, key, times: 1 });
@@ -368,6 +601,7 @@ function readProjects(list, ids, pics) {
             (c) => Array.isArray(c) && c.length === 5 && c.every((v) => Number.isFinite(v) && v >= 0),
           ),
           ...(s.whole && { whole: 1 }),
+          ...(s.tight && { tight: 1 }),
         })),
       skip: (pr.skip || []).map((id) => ids.get(id)).filter(Boolean),
     };
