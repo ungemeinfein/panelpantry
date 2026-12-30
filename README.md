@@ -50,6 +50,12 @@ Each device keeps everything itself and compares notes with the server every few
 - New things get their id from `newId()`, never "the highest one + 1".
 - `tidyProjects()` runs on every device and has to come to the same result everywhere, or two devices would correct each other forever.
 
+## Barcodes
+
+`scan.js` has the camera and the screens, `barcode.js` the rules. The reader is [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT, with ZXing-C++, Apache 2.0): `src/vendor/zxing-reader.js` goes into the page, `scanner-3.1.9.wasm` beside it is loaded once and kept through updates (`sw.js`). For a newer version replace both, and the number in `platform.js`, `sw.js` and the file's name.
+
+A known barcode is found in the app's own list (`eans`). Only an unknown one is looked up, at Open Products Facts (free, no key, data under the Open Database License), and nothing but the number is sent.
+
 ## Rules worth keeping
 
 - **Saved data must stay readable.** Phones already hold it. Don't rename fields of `state`, the storage key `sheet-stock` or the backup's app id. If the shape has to change, convert old data in `start.js`.

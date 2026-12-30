@@ -6,7 +6,7 @@ import { extname } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.wasm': 'application/wasm' };
 let server, browser, url;
 
 before(async () => {
@@ -28,6 +28,31 @@ after(async () => {
   server.close();
 });
 
+// the bars of a 13-digit code, 95 of them, 1 = dark
+const SEEN = '4003530158407';
+const barsOf = (code) => {
+  const odd = [
+      '0001101',
+      '0011001',
+      '0010011',
+      '0111101',
+      '0100011',
+      '0110001',
+      '0101111',
+      '0111011',
+      '0110111',
+      '0001011',
+    ],
+    flip = (x) => x.replace(/./g, (b) => 1 - b),
+    even = odd.map((x) => [...flip(x)].reverse().join('')),
+    first = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'][
+      code[0]
+    ],
+    left = [...code.slice(1, 7)].map((n, i) => (first[i] === 'L' ? odd : even)[n]).join(''),
+    right = [...code.slice(7)].map((n) => flip(odd[n])).join('');
+  return `101${left}01010${right}101`;
+};
+
 // a fresh phone; any error on the page fails the test, blocked scripts included
 // samples: keep the sample projects, which most tests do without
 async function phone(run, { samples, ...options } = {}) {
@@ -41,7 +66,9 @@ async function phone(run, { samples, ...options } = {}) {
     errors = [];
   page.setDefaultTimeout(5000);
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // the public list of products answers 404 for what it doesn't know, which the browser reports
+  const unknownProduct = (m) => m.location().url.startsWith('https://world.openproductsfacts.org/');
+  page.on('console', (m) => m.type() === 'error' && !unknownProduct(m) && errors.push(m.text()));
   await page.goto(url);
   await page.waitForSelector('#b-start-stock');
   if (!samples) {
@@ -3827,4 +3854,165 @@ test('share: the page behind it shows the piece alone, whatever the link says', 
       assert.match(await open(bad), /This link is incomplete/);
     assert.deepEqual(errors, []);
     await other.close();
+  }));
+
+const LIST = 'https://world.openproductsfacts.org/**';
+const answerList = (page, product) =>
+  page.route(LIST, (r) =>
+    r.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*' },
+      json: product ? { status: 1, product } : { status: 0 },
+    }),
+  );
+// the camera sees a drawn box with this barcode
+const pointCamera = (page) =>
+  page.evaluate((bars) => {
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [640, 480];
+    const x = c.getContext('2d'),
+      draw = () => {
+        x.fillStyle = '#eee';
+        x.fillRect(0, 0, 640, 480);
+        x.fillStyle = '#111';
+        if (!window.lookAway) [...bars].forEach((b, i) => b === '1' && x.fillRect(130 + i * 4, 120, 4, 240));
+      };
+    setInterval(draw, 50);
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.cameras = (window.cameras || 0) + 1;
+      return (window.lastStream = c.captureStream(20));
+    };
+  }, barsOf(SEEN));
+
+test('a barcode: typed in once with the name from the public list, and from then on one scan is enough', () =>
+  phone(async (page) => {
+    const asked = [];
+    await pointCamera(page);
+    page.on('request', (r) => r.url().includes('openproductsfacts') && asked.push(r));
+    await answerList(page, { product_name: 'Senkkopf 4 x 40 mm', brands: 'Spax' });
+    await lookAt(page, 'hardware');
+    await page.tap('#b-startsupply-');
+    await page.tap('#b-scan-');
+    await page.waitForSelector('#b-scannew-found');
+    assert.match(await page.locator('.found').innerText(), /Spax Senkkopf\s+4 × 40 mm[^]*4003530158407/);
+    assert.equal(asked.length, 1);
+    assert.ok(
+      await page.evaluate(() => cameras === 1 && lastStream.getTracks().every((t) => t.readyState === 'ended')),
+      'the camera is off again',
+    );
+    assert.equal(asked[0].headers().referer, undefined, 'only the number is sent');
+    await page.tap('#b-scannew-found');
+    await page.tap('#b-countby-box');
+    assert.equal(await page.inputValue('[id="n-sup.name"]'), 'Spax Senkkopf');
+    await page.fill('[id="n-sup.name"]', 'Spax');
+    await page.locator('[id="n-sup.name"]').blur();
+    await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('#next');
+    assert.equal(await page.inputValue('[id="n-sup.len"]'), '40');
+    await page.tap('#next');
+    await page.tap('#b-supplyloc-');
+    await page.tap('#next');
+    let s = await supply(page, 'Spax');
+    assert.deepEqual([s.k, s.d, s.len, s.q, s.eans], ['box', 4, 40, 1, [SEEN]]);
+    // the next box, scanned from the other list
+    await page.tap('#back');
+    await lookAt(page, 'paint');
+    await page.tap('#b-startsupply-');
+    await page.tap('#b-scan-');
+    await page.waitForSelector('#b-addscanned-more');
+    assert.equal(asked.length, 1, 'a known barcode is not looked up');
+    await page.tap('#plus');
+    await page.tap('#next');
+    s = await supply(page, 'Spax');
+    assert.equal(s.q, 3);
+    assert.equal(await page.locator('.supply').count(), 1, 'back on the list of hardware');
+    await page.tap('#undoit');
+    assert.equal((await supply(page, 'Spax')).q, 1);
+  }));
+
+test('a barcode on something that is on the list already, and the same one on another colour', () =>
+  phone(async (page) => {
+    await answerList(page, null);
+    await pointCamera(page);
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Satin', size: '2,5', ral: '1016' });
+    await page.tap('#next');
+    await page.tap('#addhere');
+    await page.tap('#b-scan-');
+    await page.waitForSelector('#b-scanmine-');
+    await page.waitForFunction(() => /No name found/.test(document.querySelector('.found').innerText));
+    await page.tap('#b-scanmine-');
+    await page.tap('.supply');
+    // straight on to the next, which is the same tin
+    await page.tap('#b-addscanned-more');
+    await page.waitForTimeout(1500);
+    assert.match(
+      await page.locator('#view').innerText(),
+      /Scan the next one\s+Added 1 bucket: Satin/,
+      'the tin still in the picture is not added again',
+    );
+    await page.evaluate(() => (window.lookAway = 1));
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => (window.lookAway = 0));
+    await page.waitForSelector('#b-scandifferent-');
+    assert.equal((await supply(page, 'Satin')).q, 2);
+    await page.tap('#b-scandifferent-');
+    await page.tap('#next');
+    assert.equal(await page.inputValue('[id="n-sup.amt"]'), '2.5');
+    await page.tap('#next');
+    await page.tap('#b-base-');
+    await page.fill('[id="n-sup.ral"]', '7016');
+    await page.locator('[id="n-sup.ral"]').blur();
+    await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('#next');
+    await page.tap('#b-supplyloc-');
+    await page.tap('#next');
+    assert.deepEqual(
+      (await stored(page)).supplies.map((s) => [s.ral, s.eans]),
+      [
+        ['1016', [SEEN]],
+        ['7016', [SEEN]],
+      ],
+    );
+    await page.tap('#addhere');
+    await page.tap('#b-scan-');
+    await page.waitForSelector('[data-a=scanpick]');
+    assert.equal(await page.locator('[data-a=scanpick]').count(), 2);
+  }));
+
+test('without the camera: a photo or the number itself, and a wrong number is refused', () =>
+  phone(async (page) => {
+    await page.route(LIST, (r) =>
+      r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '{}' }),
+    );
+    await page.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
+    });
+    await lookAt(page, 'paint');
+    await page.tap('#b-startsupply-');
+    await page.tap('#b-scan-');
+    await page.waitForFunction(() => /not allowed/.test(document.querySelector('#view').innerText));
+    await page.tap('#b-typecode-');
+    await page.fill('[id="n-sup.code"]', '4003530158408');
+    await page.locator('[id="n-sup.code"]').press('Enter');
+    assert.match(await page.locator('.err').innerText(), /isn’t right/);
+    await page.tap('#back');
+    const photo = await page.evaluate((bars) => {
+      const c = document.createElement('canvas');
+      c.width = 800;
+      c.height = 500;
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff';
+      x.fillRect(0, 0, 800, 500);
+      x.fillStyle = '#000';
+      [...bars].forEach((b, i) => b === '1' && x.fillRect(160 + i * 5, 100, 5, 300));
+      return c.toDataURL('image/png').split(',')[1];
+    }, barsOf(SEEN));
+    await page.setInputFiles('#barsphoto', {
+      name: 'b.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(photo, 'base64'),
+    });
+    await page.waitForSelector('#b-scannew-');
+    assert.match(await page.locator('.found').innerText(), /4003530158407/);
   }));

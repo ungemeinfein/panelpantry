@@ -21,9 +21,10 @@ const files = [
   'textures',
   'parts',
   'backup',
+  'barcode',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL';
+  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -680,4 +681,27 @@ test('a RAL colour in the other systems', () => {
   assert.deepEqual(app.colourValues('1016'), [['HEX', '#F1DD38'], ['RGB', '241 221 56'], ['CMYK', '0 8 77 5'], ['HSL', '54° 87% 58%']]); // prettier-ignore
   assert.deepEqual(app.colourValues('7004').slice(2), [['CMYK', '0 0 0 39'], ['HSL', '0° 0% 61%']]); // prettier-ignore
   for (const code in app.RAL) for (const [, x] of app.colourValues(code)) assert.doesNotMatch(x, /NaN|-/);
+});
+
+test('a barcode counts only with the right check digit, and American ones get their 0', () => {
+  assert.equal(app.readEan('4003530158407'), '4003530158407');
+  assert.equal(app.readEan(' 4 003530 158407 '), '4003530158407');
+  assert.equal(app.readEan('036000291452'), '0036000291452');
+  assert.equal(app.readEan('96385074'), '96385074');
+  for (const x of ['4003530158408', '400353015840', '0000000000000', 'M33', '', undefined])
+    assert.equal(app.readEan(x), '', String(x));
+});
+
+test('what a public list says about a product fills in name and size, and nothing where there is no name', () => {
+  const guess = (product_name, brands, quantity) => ({ ...app.guessFrom({ product_name, brands, quantity }) });
+  assert.deepEqual(guess('PU-Satin', 'Capacryl, Caparol', '2,5 l'), {
+    name: 'Capacryl PU-Satin',
+    amt: '2.5',
+    unit: 'l',
+  });
+  assert.deepEqual(guess('Weißlack 750 ml', ''), { name: 'Weißlack', amt: '750', unit: 'ml' });
+  assert.deepEqual(guess('SPAX Senkkopf 4,5 x 50 mm', 'Spax'), { name: 'SPAX Senkkopf', d: 4.5, len: 50 });
+  assert.equal(guess('Box 300 x 200', 'X').len, undefined);
+  assert.equal(app.guessFrom({ brands: 'Spax' }), null);
+  assert.equal(app.guessFrom(undefined), null);
 });

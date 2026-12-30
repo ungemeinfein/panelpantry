@@ -73,6 +73,7 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (e.target.id === 'restore') return readBackup(e.target.files[0]);
+  if (e.target.id === 'barsphoto') return readBarsPhoto(e.target.files[0]);
   if (e.target.id === 'picture') return addProjectPicture(e.target.files[0]);
   if ('receipts' in e.target.dataset) return addReceipts([...e.target.files]);
   if (e.target.type === 'file') addPhotos([...e.target.files]);

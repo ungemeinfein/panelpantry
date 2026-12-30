@@ -16,11 +16,11 @@ const root = dirname(fileURLToPath(import.meta.url));
 // prettier-ignore
 export const SCRIPTS = [
   // no screen involved
-  'platform', 'helpers', 'presets', 'state', 'stock', 'blocks', 'numbers', 'cutting', 'usage', 'projects', 'sentence', 'merge', 'ral',
+  'platform', 'helpers', 'presets', 'state', 'stock', 'blocks', 'numbers', 'cutting', 'usage', 'projects', 'sentence', 'merge', 'ral', 'barcode',
   // pieces of screen
   'icons', 'textures', 'reference', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
-  'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'sample-pictures', 'supply-form', 'colour-card', 'supply-list', 'search', 'extras', 'tasks', 'wheel', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'buy-more', 'ran-out', 'card-menu', 'share-link', 'share', 'settings', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos',
+  'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'sample-pictures', 'supply-form', 'colour-card', 'scan', 'supply-list', 'search', 'extras', 'tasks', 'wheel', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'buy-more', 'ran-out', 'card-menu', 'share-link', 'share', 'settings', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos',
   // last, as start.js sets everything going
   'start', 'update',
 ];
@@ -32,10 +32,11 @@ const PIECE_SCRIPTS = ['helpers', 'stock', 'cutting', 'textures', 'drawing', 'sh
 const hash = (text, how, as) => createHash(how).update(text).digest(as);
 
 // only this very script may run, and nothing may be loaded but what is named
+// more = what else is allowed; the barcode reader is compiled code (wasm), which needs a word of its own beside the script
 const policy = (script, ...more) =>
   `<meta http-equiv="Content-Security-Policy" content="${[
     "default-src 'none'",
-    `script-src 'sha256-${hash(script, 'sha256', 'base64')}'`,
+    `script-src 'sha256-${hash(script, 'sha256', 'base64')}'${script.includes('ZXingWASM') ? " 'wasm-unsafe-eval'" : ''}`,
     "style-src 'unsafe-inline'",
     ...more,
     "base-uri 'none'",
@@ -68,7 +69,9 @@ export function build({ overlay, out = root } = {}) {
   const names = [...code.matchAll(/^(?:async )?function\*? (\w+)/gm)].map((x) => x[1]),
     twice = names.filter((n, i) => names.indexOf(n) !== i);
   if (twice.length) throw new Error(`Two functions with the same name: ${twice}`);
-  let script = `(() => {\n'use strict';\n${code}})();\n`;
+  // the barcode reader, made by others; an edition without scanning has no use for it
+  const vendor = !read('js/platform.js').includes('scanner-') ? '' : read('vendor/zxing-reader.js');
+  let script = `(() => {\n'use strict';\n${vendor}\n${code}})();\n`;
   const styles = (
     read('styles.css') + (overlay && existsSync(join(overlay, 'extra.css')) ? read('extra.css') : '')
   ).replace(/url\('([\w-]+\.jpg)'\)/g, (_, photo) => `url('data:image/jpeg;base64,${read(photo, 'base64')}')`);
@@ -102,6 +105,7 @@ export function build({ overlay, out = root } = {}) {
   const csp = policy(
     script,
     "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
     ["connect-src 'self'", ...servers].join(' '),
     "manifest-src 'self'",
     "worker-src 'self'",

@@ -40,3 +40,10 @@ const SYNC = {
   token: 'https://securetoken.googleapis.com/v1',
   data: 'https://firestore.googleapis.com/v1',
 };
+
+// Scanning barcodes, see scan.js: the reader, a file of our own beside the page, loaded when it is first needed, and the public list
+// that is asked for the name of an unknown product. null = no scanning.
+const SCANNER = {
+  engine: 'scanner-3.1.9.wasm',
+  list: 'https://world.openproductsfacts.org/api/v2/product/',
+};

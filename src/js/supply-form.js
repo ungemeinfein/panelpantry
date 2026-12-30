@@ -9,7 +9,7 @@ const stepsOf = (s) =>
     box: ['u_kind', 'u_name', 'u_size', 'u_loc', 'u_form'],
     bucket: ['u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_form'],
   })[s.k];
-const SUPPLY_STEPS = ['u_kind', 'u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_locnew', 'u_form'];
+const SUPPLY_STEPS = [...SCAN_SCREENS, 'u_kind', 'u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_locnew', 'u_form'];
 const stepNow = () => (state.v === 'u_locnew' ? 'u_loc' : state.v);
 // for the bar at the top: [which step, of how many], nothing while only one answer is changed
 const supplyStep = () => {
@@ -92,6 +92,13 @@ const ralShown = (typed) => {
 const paintRal = () => {
   if ($('ralnow')) $('ralnow').innerHTML = ralShown(state.sup.ral || '');
 };
+// at the end of "Check and save": the barcodes it has, or a way to scan the first
+const eanLinks = (s) =>
+  s.eans?.length
+    ? `<section class="field"><h2>Barcode</h2>${s.eans.map((x) => `<div class="links"><span>${x}</span>${actionButton('forgetean', x, 'Remove', 'link')}</div>`).join('')}</section>`
+    : SCANNER
+      ? `<section class="field"><h2>Barcode</h2>${actionButton('supplyfix', 'u_scan', `${icon('barcode')}<span>Scan the barcode</span>`)}</section>`
+      : '';
 const twoWays = (label, action, now, choices) =>
   `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
 
@@ -103,13 +110,13 @@ Object.assign(screens, {
           ([v, t]) =>
           actionButton('countby', v, `<span>${t}<small>${v === 'box' ? 'By length and thickness' : 'Hinges, handles, brackets'}</small></span>`, state.sup.named && state.sup.k === v ? 'on' : ''), // prettier-ignore
         )
-        .join('')}</div>`,
+        .join('')}</div>${scanButton()}`,
     };
   },
   u_name() {
     const { name, k } = state.sup;
     return {
-      h: `<h1>Specify name</h1>${textInput('sup.name', name, k === 'bucket' ? 'Such as White paint' : k === 'box' ? 'Such as Screws' : 'Such as Hinge 35 mm')}`,
+      h: `<h1>Specify name</h1>${textInput('sup.name', name, k === 'bucket' ? 'Such as White paint' : k === 'box' ? 'Such as Screws' : 'Such as Hinge 35 mm')}${k === 'bucket' ? scanButton() : ''}`,
       b: nextButton(),
     };
   },
@@ -172,11 +179,20 @@ Object.assign(screens, {
         pics.length < MAXPICS
           ? `<div class="col2"><label class="pick">${icon('camera')}Photo<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">Gallery<input type="file" accept="image/*" multiple id="gallery"></label></div>` // prettier-ignore
           : ''
-      }</section><div class="partin details">${supplyField('no', 'Item number (optional)', s.no, 'typed')}</div>${s.id ? `<div class="links">${actionButton('dropsupply', s.id, 'Remove from the list', 'link')}</div>` : ''}`,
+      }</section><div class="partin details">${supplyField('no', 'Item number (optional)', s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, 'Remove from the list', 'link')}</div>` : ''}`,
       b: '<button class="main" id="next" data-a="savesupply">Save</button>',
     };
   },
 });
+
+// back to the list, at this one
+function showSupply(s) {
+  state.tab = inPaint(s) ? 'paint' : 'hardware';
+  state.hist = ['home'];
+  if (supplyFilter().txt || !suitsSupplyFilter(supplyFilter())(s)) Object.assign(supplyFilter(), blankSupplyFilter());
+  go('supplies', 1);
+  $('supply-' + s.id).scrollIntoView({ block: 'center' });
+}
 
 Object.assign(actions, {
   startsupply() {
@@ -185,17 +201,18 @@ Object.assign(actions, {
     state.flow = 'supplies';
     actions.newsupply();
   },
-  newsupply() {
+  newsupply(d) {
     const paint = state.tab === 'paint';
-    state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', pics: [] }; // prettier-ignore
+    state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', pics: [], eans: [] }; // prettier-ignore
+    if (d === 1) return; // from a barcode, which says where to go on
     toStep(paint ? 'u_name' : 'u_kind');
   },
   editsupply(d) {
     leaveOverlays();
     const s = supplyById(+d.v),
-      { id, k, name, q, o, ml, len, d: thick, base = '', ral = '', loc, no, pics } = s,
+      { id, k, name, q, o, ml, len, d: thick, base = '', ral = '', loc, no, pics, eans = [] } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, loc, no, pics: [...pics], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, loc, no, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
@@ -258,6 +275,8 @@ Object.assign(actions, {
   // Next on a question that is typed
   supplynext() {
     const s = state.sup;
+    if (state.v === 'u_code') return actions.codetyped();
+    if (state.v === 'u_known') return actions.addscanned();
     if (state.v === 'u_name') {
       if (!s.name.trim()) return showError('Give it a name first.');
       if (inPaint(s)) s.ral ||= ralInName(s.name);
@@ -301,16 +320,20 @@ Object.assign(actions, {
       loc: x.loc,
       no: x.no.trim(),
       pics: x.pics,
+      ...(x.eans?.length && { eans: readEans(x.eans) }),
     };
-    if (
-      state.supplies.some(
-        (s) =>
-          s.id !== x.id &&
-          s.name.toLowerCase() === name.toLowerCase() &&
-          ['k', 'ml', 'len', 'd', 'base', 'ral'].every((k) => (s[k] || '') === (kept[k] || '')),
-      )
-    )
-      return showError('That is already on the list.');
+    const twin = state.supplies.find(
+      (s) =>
+        s.id !== x.id &&
+        s.name.toLowerCase() === name.toLowerCase() &&
+        ['k', 'ml', 'len', 'd', 'base', 'ral'].every((k) => (s[k] || '') === (kept[k] || '')),
+    );
+    if (twin && !x.id && kept.eans) {
+      // it was on the list all along, only without its barcode
+      state.scan = { code: kept.eans[0], q: Math.max(1, kept.q), id: twin.id, look: 'none' };
+      return actions.scanpick({ v: twin.id });
+    }
+    if (twin) return showError('That is already on the list.');
     dropUndo();
     if (x.loc && !state.locs.includes(x.loc)) state.locs.push(x.loc);
     let s = supplyById(x.id);
@@ -318,16 +341,14 @@ Object.assign(actions, {
     if (s) {
       delete s.base;
       delete s.ral;
+      delete s.eans;
       Object.assign(s, kept);
     } else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
     supplyChanged(s, before);
     state.sup = null;
     state.tab = paint ? 'paint' : 'hardware';
     if (x.id && state.hist.at(-1) === 'supply') return actions.back();
-    state.hist = ['home'];
-    if (supplyFilter().txt || !suitsSupplyFilter(supplyFilter())(s)) Object.assign(supplyFilter(), blankSupplyFilter());
-    go('supplies', 1);
-    $('supply-' + s.id).scrollIntoView({ block: 'center' });
+    showSupply(s);
   },
   dropsupply(d) {
     leaveOverlays();

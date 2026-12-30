@@ -3928,3 +3928,55 @@ button small > .ral {
     border: 0;
   }
 }
+
+/* scanning a barcode, see scan.js */
+.scanit {
+  margin-top: 24px;
+}
+#phone .scanit button,
+#b-supplyfix-u_scan {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lens {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius);
+  border: 1px solid var(--rim);
+  background: var(--desk);
+}
+.lens video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* where to hold the bars */
+.lens::after {
+  content: '';
+  position: absolute;
+  inset: 26% 12%;
+  border: 3px solid var(--accent);
+  border-radius: var(--radius);
+}
+.found {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.found b {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+.found p {
+  margin: 0;
+}
+.found small {
+  color: var(--soft);
+  font-size: 17px;
+}
+.field .links > span {
+  align-self: center;
+}

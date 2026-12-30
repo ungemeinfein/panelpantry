@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.66',
+    '30 Dec 2026, 16:10',
+    [
+      'Adding hardware or paint: “Scan the barcode”. Hold the camera to the bars on a box or bucket. The first time you type in what it is, and from then on the app knows that barcode: scan it, say how many are new, done.',
+      '“Add and scan the next” goes straight on to the next box.',
+      'For a barcode the app has never seen, it asks a free public list on the web, Open Products Facts, for the name. Only the number is sent. That list knows little about screws and paint, so often there will be no name.',
+      'Something already on your list: scan it and choose “It is one I already have”, or use “Scan the barcode” at the bottom when editing it.',
+      'Tinted paint often has the barcode of its white base. So several colours can share one barcode, and the app asks which one it is.',
+      'If the camera can’t read it, take a photo or type the number below the bars.',
+    ],
+  ],
+  [
     '0.65',
     '30 Dec 2026, 16:06',
     [

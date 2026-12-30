@@ -94,6 +94,7 @@ function render() {
   paintWheel();
   placeFilters();
   paintReceipts();
+  paintScanner();
   if (!save()) warnNoRoom();
   syncHistory();
   paintAsk();

@@ -6,6 +6,7 @@
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
 //                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces, s = still a sample, see presets.js
+//                   eans = the barcodes on its packaging, missing = none, see scan.js
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
 //   state.sid       the one whose page is open
 //   state.sup       the one being added or edited; amt and unit = its bucket size as typed, len and d as typed too
@@ -15,6 +16,7 @@
 //
 // Whether a box is nearly empty is not kept: new or opened is all that anyone keeps up to date.
 
+const SCAN_SCREENS = ['u_scan', 'u_code', 'u_known', 'u_which', 'u_new', 'u_mine']; // around a barcode, see scan.js
 const SUPPLY_SCREENS = [
   'supplies',
   'supply',
@@ -27,10 +29,8 @@ const SUPPLY_SCREENS = [
   'u_loc',
   'u_locnew',
   'u_form',
+  ...SCAN_SCREENS,
 ];
-const MOST_ML = 1e6;
-const MOST_LEN = 2000;
-const MOST_D = 30;
 const TABS = {
   wood: { name: 'Sheet wood', pic: 'stock' },
   hardware: { name: 'Hardware', pic: 'nut' },
@@ -43,7 +43,6 @@ const supplyById = (id) => state.supplies.find((s) => s.id === id);
 const inPaint = (s) => s.k === 'bucket';
 const supplyTotal = (s) => s.q + s.o;
 const suppliesText = (n) => (n === 1 ? '1 supply' : n + ' supplies');
-const oneDecimal = (x) => Math.round(toNumber(x) * 10) / 10;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word === 'box' ? 'es' : 's'}`;
 const volumeText = (ml) => (ml >= 1000 ? plural(ml / 1000, 'litre') : `${ml} ml`);
 // as on the box: 4 × 50 mm, the thickness first
@@ -159,6 +158,7 @@ function readSupplies(list, photos, locs) {
       ...(toNumber(s?.on) > 0 && { on: toNumber(s.on) }),
       ...(toNumber(s?.ed) > 0 && { ed: toNumber(s.ed) }),
       ...(toNumber(s?.at) > 0 && { at: toNumber(s.at), n: count(s.n) }),
+      ...(readEans(s?.eans).length && { eans: readEans(s.eans) }),
       ...(typeof s?.s === 'string' && { s: s.s.slice(0, 1000) }),
     }))
     .filter((s) => s.k && s.name && (s.k !== 'bucket' || s.ml))
@@ -251,7 +251,7 @@ Object.assign(screens, {
       )}
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}
 <div class="check still">${s.k !== 'piece' && s.q ? row('openone', openText(s), s.k === 'bucket' ? 'bucket' : 'stock') : ''}${s.o ? row('emptied', emptyText(s), 'clear') : ''}${row('buysupply', s.low ? `On the shopping list${wanted(s) ? `: ${wanted(s)}` : ''}` : 'Put on the shopping list', 'cart')}${s.low ? row('offlist', 'Take it off the list', 'clear') : ''}</div>
-${detailsCard([['Item no.', esc(s.no)], ...datesOf(s)], editLink('editsupply', s.id))}`,
+${detailsCard([['Item no.', esc(s.no)], s.eans?.length && ['Barcode', s.eans.join('<br>')], ...datesOf(s)], editLink('editsupply', s.id))}`,
       b: supplyCounter(s),
     };
   },

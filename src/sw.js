@@ -12,12 +12,19 @@ const FILES = [
   'favicon-32.png',
   'apple-touch-icon.png',
 ];
+// The barcode reader is big and its name changes with its version, so it is loaded once and kept through every update.
+const READER = 'scanner-3.1.9.wasm';
+const READERS = 'sheet-stock-reader-3.1.9';
 const PATIENCE = 2500; // ms to wait on a weak signal before the saved copy answers
 
 addEventListener('install', (e) =>
   e.waitUntil(
+    // without it the app still works, so a failure here doesn't stop the update
     caches
-      .open(CACHE)
+      .open(READERS)
+      .then(async (c) => (await c.match(READER)) || c.add(READER))
+      .catch(() => {})
+      .then(() => caches.open(CACHE))
       .then((c) => c.addAll(FILES.map((u) => new Request(u, { cache: 'reload' }))))
       .then(() => skipWaiting()),
   ),
@@ -28,7 +35,11 @@ addEventListener('activate', (e) =>
     caches
       .keys()
       .then((names) =>
-        Promise.all(names.filter((n) => n.startsWith('sheet-stock-') && n !== CACHE).map((n) => caches.delete(n))),
+        Promise.all(
+          names
+            .filter((n) => n.startsWith('sheet-stock-') && ![CACHE, READERS].includes(n))
+            .map((n) => caches.delete(n)),
+        ),
       )
       .then(() => clients.claim()),
   ),
@@ -37,6 +48,16 @@ addEventListener('activate', (e) =>
 addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  if (request.url.endsWith('/' + READER))
+    return e.respondWith(
+      caches.open(READERS).then(async (c) => {
+        const kept = await c.match(READER);
+        if (kept) return kept;
+        const r = await fetch(request);
+        if (r.ok) await c.put(READER, r.clone());
+        return r;
+      }),
+    );
   const page = request.mode === 'navigate';
   const saved = async () => {
     const cache = await caches.open(CACHE);
