@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oY/gF34WKoRMWnn/r4fo05waAdd4PWRSue7m4v20/XM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qFFIKpPJwKqszfiWIXjr5q8nqIcYdu85H0qo7MKFgIA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -135,6 +135,33 @@
 }
 #head #opts {
   grid-column: 3;
+}
+/* so has the home screen: the shopping list, and the menu */
+#head:has(#cart) {
+  grid-template-columns: minmax(0, 1fr) 62px 62px;
+}
+#head #cart {
+  grid-column: 2;
+  position: relative;
+}
+#head #cart .ic {
+  width: 28px;
+  height: 28px;
+}
+#cart i {
+  position: absolute;
+  top: 5px;
+  left: 34px;
+  min-width: 21px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 21px;
+  text-align: center;
 }
 /* My stock has two buttons on the right: add, and the menu */
 #head:has(#addhere) {
@@ -2544,8 +2571,15 @@ input[type='date'] {
 .cost {
   margin-top: 3px;
 }
-#view > h2.part {
+#view > h2.part,
+#view > .forproject {
   margin-top: 24px;
+}
+.forproject h2 {
+  font-size: 28px;
+}
+.forproject + .field {
+  margin-top: 0;
 }
 /* takes no room itself, so the message floats over the page, right above the bottom bar, and nothing moves when it comes or goes */
 #toast {
@@ -3110,7 +3144,7 @@ const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
 //   find     the search: m, t, l, w, q as above, got = pieces already cut, was = thicknesses the new material doesn't come in, by and rev = sorting of the results
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
-//            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets,
+//            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets, shopBy 1 = by project,
 //            work = the project he is working on (0 = none): Reserve in Find goes straight to it
 //   uses     what was taken from the stock and when, see usage.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
@@ -5201,6 +5235,7 @@ const ICONS = {
     along: 'M7 7.5 2.5 12 7 16.5v-3.4h10v3.4l4.5-4.5L17 7.5v3.4H7z',
     turn: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
     cut: 'M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3z',
+    cart: 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1.003 1.003 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z',
     mark: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z',
     list: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
     grain: 'M3 6.5h18v1.8H3zM3 11.1h12v1.8H3zM17 11.1h4v1.8h-4zM3 15.7h7v1.8H3zM12 15.7h9v1.8h-9z',
@@ -6398,6 +6433,17 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.28',
+    '30 Dec 2026, 09:34',
+    [
+      'Home screen: a cart next to the menu opens the shopping list, whichever stock is picked. A small number says how much is on it.',
+      'It opens with everything: all projects, what is for no project, and hardware and paint that are running low. The button in My projects is gone.',
+      'New switch on the list: “By project” shows one project after another, each with its own rough price. “Got it” then counts only for that project.',
+      'Copying and sending stays one list for the supplier, equal sizes added up, whichever way it is shown.',
+      'A project’s page still has the button for its own list, and from there “See the whole list” leads to everything.',
+    ],
+  ],
   [
     '0.27',
     '30 Dec 2026, 09:32',
@@ -8201,9 +8247,14 @@ const supplyButtons = (tab) => {
     name = tab === 'paint' ? 'paint' : 'hardware';
   return `${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}`;
 };
+// the shopping list of everything, one tap from the home screen, with how much is on it
+const cartButton = () => {
+  const n = toBuyCount();
+  return `<button id="cart" data-a="shop" data-v="0"><span class="vh">Shopping list${n ? `, ${n} to buy` : ''}</span>${icon('cart')}${n ? `<i aria-hidden="true">${n > 99 ? '99+' : n}</i>` : ''}</button>`;
+};
 const addButton = `<button id="addhere" data-a="addhere"><span class="vh">Add a piece</span>${icon('add')}</button>`;
 function headerHtml(stay) {
-  if (state.v === 'home') return menuButton();
+  if (state.v === 'home') return cartButton() + menuButton();
   const a = state.v.startsWith('a_'),
     f = state.form,
     find = state.flow ? state.flow === 'find' : /^(f_|results)/.test(state.v);
@@ -8212,7 +8263,7 @@ function headerHtml(stay) {
       ? state.part.id
         ? 'Edit part'
         : 'Add parts'
-      : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
+      : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies' && !(state.v === 'shop' && !state.shop)) ||
           (state.flow === 'projects' && ['piece', 'used', 'howmany', 'whichproject'].includes(state.v))
         ? 'My projects'
         : state.flow === 'supplies' && state.v === 'supplies'
@@ -8411,10 +8462,9 @@ const missingInSearch = () => {
 Object.assign(screens, {
   projects() {
     const active = activeProjects(),
-      done = archivedProjects(),
-      buy = toBuyCount();
+      done = archivedProjects();
     return {
-      h: `<h1 class="vh">My projects</h1>${buy ? shopButton(0, buy) : ''}${
+      h: `<h1 class="vh">My projects</h1>${
         active.length || done.length
           ? [
               ['In progress', active.filter((pr) => pr.on)],
@@ -8624,11 +8674,19 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
       bought = shoppingList(scope, 'got'),
       supplies = state.shop ? [] : lowSupplies(),
       full = !!state.shopFull,
+      byProject = !state.shop && !!state.shopBy,
+      // the list as it is on show: in one, or one after another for each project that has something on it
+      split = (field) =>
+        (byProject ? scope : [null])
+          .map((pr) => ({ pr, groups: shoppingList(pr ? [pr] : scope, field) }))
+          .filter((x) => x.groups.length)
+          .map((x) => ({ ...x, costs: estimateAll(x.groups, full) })),
+      lists = split('buy'),
+      // the whole of it is bought in one go, so its price is the same either way
       costs = estimateAll(groups, full),
       // the price of one material, or the way to enter it
-      costLine = (g) => {
-        const e = costs.all[groups.indexOf(g)],
-          no = full ? '' : cutNumber(g);
+      costLine = (g, e) => {
+        const no = full ? '' : cutNumber(g);
         return `<p class="cost">${
           e
             ? [
@@ -8654,46 +8712,58 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
         costs.sum === undefined
           ? ''
           : `<div class="total"><b>${aboutPrice(costs.sum).replace('a', 'A')}</b><p>Not included: ${leftOut.join(', ')}</p></div>`,
-      row = (g, r, a, label) =>
-        `<li><div class="piece plain"><span><b>${bigSizeHtml(r)}</b><span class="facts">${r.n}×${r.from.some(([, x]) => x.name) ? ' ' + esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')) : ''}</span>${state.shop ? '' : `<span class="facts">${esc(unique(r.from.map(([pr]) => pr.name)).join(', '))}</span>`}</span><button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w].join('|'))}">${label}</button></div></li>`,
-      list = (gs, a, label, priced) =>
-        gs
+      row = (g, r, a, label, pr) =>
+        `<li><div class="piece plain"><span><b>${bigSizeHtml(r)}</b><span class="facts">${r.n}×${r.from.some(([, x]) => x.name) ? ' ' + esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')) : ''}</span>${state.shop || pr ? '' : `<span class="facts">${esc(unique(r.from.map(([pr]) => pr.name)).join(', '))}</span>`}</span><button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w, pr?.id || ''].join('|'))}">${label}</button></div></li>`,
+      list = ({ groups, costs, pr }, a, label, priced) =>
+        groups
           .map(
-            (g) =>
-              `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${priced ? costLine(g) : ''}</div><ul class="rows">${g.rows.map((r) => row(g, r, a, label)).join('')}</ul></section>`,
+            (g, i) =>
+              `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${priced ? costLine(g, costs.all[i]) : ''}</div><ul class="rows">${g.rows.map((r) => row(g, r, a, label, pr)).join('')}</ul></section>`,
           )
           .join(''),
-      sheets = () =>
+      sheets = ({ groups, costs }) =>
         groups
-          .map((g) => {
+          .map((g, i) => {
             const s = fullSheetsFor(g);
-            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g)}</div><ul class="rows"><li><div class="piece plain">${
+            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g, costs.all[i])}</div><ul class="rows"><li><div class="piece plain">${
               s
                 ? `<span><b>${bigSizeHtml({ l: s.f[0], w: s.f[1] })}</b><span class="facts">For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}</span>${s.no ? `<span class="facts">Product number ${esc(s.no)}</span>` : ''}</span><span class="times">${s.n}×</span>`
                 : `<span class="facts">${materialByName(g.m)?.full.length ? 'Too big for a full sheet' : 'No full sheet size entered'}</span>`
             }</div></li></ul></section>`;
           })
           .join('');
+    const name = ({ pr, costs }, priced) =>
+        pr
+          ? `<div class="forproject"><h2 class="part">${esc(pr.name)}</h2>${priced && costs.sum !== undefined ? `<p class="soft">${aboutPrice(costs.sum).replace('a', 'A')}</p>` : ''}</div>`
+          : '',
+      seg = (label, id, a, now, choices) =>
+        `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`;
     const share = touchScreen.matches && navigator.share,
       copy = copiedText && copiedText === listText() ? 'Copied' : 'Copy list';
     return {
-      h: `<div><h1>Shopping list</h1><p class="soft">${state.shop ? esc(scope[0].name) : supplies.length ? (everyList().length ? 'Projects and supplies' : 'Supplies') : everyList().length > 1 ? 'All projects' : esc(everyList()[0]?.name ?? '')}</p></div>${
+      h: `${
+        state.shop
+          ? `<div><h1>Shopping list</h1><p class="soft">${esc(scope[0].name)}</p></div>`
+          : '<h1 class="vh">Shopping list</h1>'
+      }${
+        !state.shop && (groups.length || bought.length)
+          ? seg('Show', 'show', 'shopby', byProject, [
+              ['', 'Everything'],
+              ['1', 'By project'],
+            ])
+          : ''
+      }${
         groups.length
-          ? `<div class="seg" role="group" aria-label="Order as">${[
+          ? `${seg('Order as', 'as', 'shopas', full, [
               ['', 'Cut to size'],
               ['1', 'Full sheets'],
-            ]
-              .map(
-                ([v, t]) =>
-                  `<button id="as-${v}" data-a="shopas" data-v="${v}" class="${!!v === full ? 'on' : ''}" aria-pressed="${!!v === full}">${t}</button>`,
-              )
-              .join('')}</div>${total}${full ? sheets() : list(groups, 'bought', 'Got it', 1)}`
+            ])}${total}${lists.map((x) => name(x, 1) + (full ? sheets(x) : list(x, 'bought', 'Got it', 1))).join('')}`
           : supplies.length
             ? ''
             : '<p>Nothing left to buy.</p>'
       }${
         supplies.length
-          ? `<section class="field"><h2>Supplies</h2><ul class="rows">${supplies
+          ? `<section class="field"><h2${byProject ? ' class="part"' : ''}>Supplies</h2><ul class="rows">${supplies
               .map(
                 (s) =>
                   `<li><div class="piece plain"><span><b class="name">${nameHtml(s)}</b><span class="facts lines">${[
@@ -8708,7 +8778,13 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
               )
               .join('')}</ul></section>`
           : ''
-      }${bought.length ? `<h2 class="part">Bought</h2>${list(bought, 'unbought', 'Put back')}` : ''}`,
+      }${
+        bought.length
+          ? `<h2 class="part">Bought</h2>${split('got')
+              .map((x) => list(x, 'unbought', 'Put back'))
+              .join('')}`
+          : ''
+      }${state.shop ? `<div class="links">${actionButton('shop', 0, 'See the whole list', 'link')}</div>` : ''}`,
       b:
         !groups.length && !supplies.length
           ? ''
@@ -10064,8 +10140,10 @@ const blankProject = () => ({
 });
 // the parts behind one line of the shopping list
 const partsOnLine = (key) => {
-  const [m, t, l, w] = key.split('|');
-  return shoppingScope().flatMap((pr) => pr.parts.filter((x) => x.m === m && x.t === +t && x.l === +l && x.w === +w));
+  const [m, t, l, w, id] = key.split('|');
+  return shoppingScope()
+    .filter((pr) => !id || pr.id === +id)
+    .flatMap((pr) => pr.parts.filter((x) => x.m === m && x.t === +t && x.l === +l && x.w === +w));
 };
 async function copyText(text) {
   try {
@@ -10389,6 +10467,10 @@ Object.assign(actions, {
     state.add = {};
     go(materialByName(m).t.includes(+t) ? 'thickness' : 'mat');
   },
+  shopby(d) {
+    state.shopBy = d.v ? 1 : 0;
+    render();
+  },
   shopas(d) {
     state.shopFull = d.v ? 1 : 0;
     render();
@@ -10447,7 +10529,7 @@ Object.assign(actions, {
     addPart(pr, { name, m, t, l, w, q, buy });
     state.part = null;
     state.flow = 'projects';
-    state.hist = ['home', 'projects'];
+    state.hist = ['home'];
     state.shop = 0;
     go('shop', 1);
   },
@@ -11918,7 +12000,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-241153a5') {
+    if (all.length && all.at(-1) !== 'sheet-stock-da3cae96') {
       due = true;
       swap();
     }

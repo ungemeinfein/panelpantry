@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.28',
+    '30 Dec 2026, 09:34',
+    [
+      'Home screen: a cart next to the menu opens the shopping list, whichever stock is picked. A small number says how much is on it.',
+      'It opens with everything: all projects, what is for no project, and hardware and paint that are running low. The button in My projects is gone.',
+      'New switch on the list: “By project” shows one project after another, each with its own rough price. “Got it” then counts only for that project.',
+      'Copying and sending stays one list for the supplier, equal sizes added up, whichever way it is shown.',
+      'A project’s page still has the button for its own list, and from there “See the whole list” leads to everything.',
+    ],
+  ],
+  [
     '0.27',
     '30 Dec 2026, 09:32',
     [

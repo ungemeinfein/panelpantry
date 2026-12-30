@@ -409,9 +409,14 @@ const supplyButtons = (tab) => {
     name = tab === 'paint' ? 'paint' : 'hardware';
   return `${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}`;
 };
+// the shopping list of everything, one tap from the home screen, with how much is on it
+const cartButton = () => {
+  const n = toBuyCount();
+  return `<button id="cart" data-a="shop" data-v="0"><span class="vh">Shopping list${n ? `, ${n} to buy` : ''}</span>${icon('cart')}${n ? `<i aria-hidden="true">${n > 99 ? '99+' : n}</i>` : ''}</button>`;
+};
 const addButton = `<button id="addhere" data-a="addhere"><span class="vh">Add a piece</span>${icon('add')}</button>`;
 function headerHtml(stay) {
-  if (state.v === 'home') return menuButton();
+  if (state.v === 'home') return cartButton() + menuButton();
   const a = state.v.startsWith('a_'),
     f = state.form,
     find = state.flow ? state.flow === 'find' : /^(f_|results)/.test(state.v);
@@ -420,7 +425,7 @@ function headerHtml(stay) {
       ? state.part.id
         ? 'Edit part'
         : 'Add parts'
-      : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies') ||
+      : (PROJECT_SCREENS.includes(state.v) && state.flow !== 'supplies' && !(state.v === 'shop' && !state.shop)) ||
           (state.flow === 'projects' && ['piece', 'used', 'howmany', 'whichproject'].includes(state.v))
         ? 'My projects'
         : state.flow === 'supplies' && state.v === 'supplies'

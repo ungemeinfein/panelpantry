@@ -45,8 +45,10 @@ const blankProject = () => ({
 });
 // the parts behind one line of the shopping list
 const partsOnLine = (key) => {
-  const [m, t, l, w] = key.split('|');
-  return shoppingScope().flatMap((pr) => pr.parts.filter((x) => x.m === m && x.t === +t && x.l === +l && x.w === +w));
+  const [m, t, l, w, id] = key.split('|');
+  return shoppingScope()
+    .filter((pr) => !id || pr.id === +id)
+    .flatMap((pr) => pr.parts.filter((x) => x.m === m && x.t === +t && x.l === +l && x.w === +w));
 };
 async function copyText(text) {
   try {
@@ -370,6 +372,10 @@ Object.assign(actions, {
     state.add = {};
     go(materialByName(m).t.includes(+t) ? 'thickness' : 'mat');
   },
+  shopby(d) {
+    state.shopBy = d.v ? 1 : 0;
+    render();
+  },
   shopas(d) {
     state.shopFull = d.v ? 1 : 0;
     render();
@@ -428,7 +434,7 @@ Object.assign(actions, {
     addPart(pr, { name, m, t, l, w, q, buy });
     state.part = null;
     state.flow = 'projects';
-    state.hist = ['home', 'projects'];
+    state.hist = ['home'];
     state.shop = 0;
     go('shop', 1);
   },

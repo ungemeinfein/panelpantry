@@ -119,6 +119,33 @@
 #head #opts {
   grid-column: 3;
 }
+/* so has the home screen: the shopping list, and the menu */
+#head:has(#cart) {
+  grid-template-columns: minmax(0, 1fr) 62px 62px;
+}
+#head #cart {
+  grid-column: 2;
+  position: relative;
+}
+#head #cart .ic {
+  width: 28px;
+  height: 28px;
+}
+#cart i {
+  position: absolute;
+  top: 5px;
+  left: 34px;
+  min-width: 21px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 21px;
+  text-align: center;
+}
 /* My stock has two buttons on the right: add, and the menu */
 #head:has(#addhere) {
   grid-template-columns: 116px minmax(0, 1fr) 58px 58px;
@@ -2527,8 +2554,15 @@ input[type='date'] {
 .cost {
   margin-top: 3px;
 }
-#view > h2.part {
+#view > h2.part,
+#view > .forproject {
   margin-top: 24px;
+}
+.forproject h2 {
+  font-size: 28px;
+}
+.forproject + .field {
+  margin-top: 0;
 }
 /* takes no room itself, so the message floats over the page, right above the bottom bar, and nothing moves when it comes or goes */
 #toast {

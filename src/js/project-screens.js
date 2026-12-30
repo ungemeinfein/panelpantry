@@ -136,10 +136,9 @@ const missingInSearch = () => {
 Object.assign(screens, {
   projects() {
     const active = activeProjects(),
-      done = archivedProjects(),
-      buy = toBuyCount();
+      done = archivedProjects();
     return {
-      h: `<h1 class="vh">My projects</h1>${buy ? shopButton(0, buy) : ''}${
+      h: `<h1 class="vh">My projects</h1>${
         active.length || done.length
           ? [
               ['In progress', active.filter((pr) => pr.on)],
@@ -349,11 +348,19 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
       bought = shoppingList(scope, 'got'),
       supplies = state.shop ? [] : lowSupplies(),
       full = !!state.shopFull,
+      byProject = !state.shop && !!state.shopBy,
+      // the list as it is on show: in one, or one after another for each project that has something on it
+      split = (field) =>
+        (byProject ? scope : [null])
+          .map((pr) => ({ pr, groups: shoppingList(pr ? [pr] : scope, field) }))
+          .filter((x) => x.groups.length)
+          .map((x) => ({ ...x, costs: estimateAll(x.groups, full) })),
+      lists = split('buy'),
+      // the whole of it is bought in one go, so its price is the same either way
       costs = estimateAll(groups, full),
       // the price of one material, or the way to enter it
-      costLine = (g) => {
-        const e = costs.all[groups.indexOf(g)],
-          no = full ? '' : cutNumber(g);
+      costLine = (g, e) => {
+        const no = full ? '' : cutNumber(g);
         return `<p class="cost">${
           e
             ? [
@@ -379,46 +386,58 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
         costs.sum === undefined
           ? ''
           : `<div class="total"><b>${aboutPrice(costs.sum).replace('a', 'A')}</b><p>Not included: ${leftOut.join(', ')}</p></div>`,
-      row = (g, r, a, label) =>
-        `<li><div class="piece plain"><span><b>${bigSizeHtml(r)}</b><span class="facts">${r.n}×${r.from.some(([, x]) => x.name) ? ' ' + esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')) : ''}</span>${state.shop ? '' : `<span class="facts">${esc(unique(r.from.map(([pr]) => pr.name)).join(', '))}</span>`}</span><button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w].join('|'))}">${label}</button></div></li>`,
-      list = (gs, a, label, priced) =>
-        gs
+      row = (g, r, a, label, pr) =>
+        `<li><div class="piece plain"><span><b>${bigSizeHtml(r)}</b><span class="facts">${r.n}×${r.from.some(([, x]) => x.name) ? ' ' + esc(unique(r.from.map(([, x]) => x.name).filter(Boolean)).join(', ')) : ''}</span>${state.shop || pr ? '' : `<span class="facts">${esc(unique(r.from.map(([pr]) => pr.name)).join(', '))}</span>`}</span><button class="quiet" data-a="${a}" data-v="${esc([g.m, g.t, r.l, r.w, pr?.id || ''].join('|'))}">${label}</button></div></li>`,
+      list = ({ groups, costs, pr }, a, label, priced) =>
+        groups
           .map(
-            (g) =>
-              `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${priced ? costLine(g) : ''}</div><ul class="rows">${g.rows.map((r) => row(g, r, a, label)).join('')}</ul></section>`,
+            (g, i) =>
+              `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${priced ? costLine(g, costs.all[i]) : ''}</div><ul class="rows">${g.rows.map((r) => row(g, r, a, label, pr)).join('')}</ul></section>`,
           )
           .join(''),
-      sheets = () =>
+      sheets = ({ groups, costs }) =>
         groups
-          .map((g) => {
+          .map((g, i) => {
             const s = fullSheetsFor(g);
-            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g)}</div><ul class="rows"><li><div class="piece plain">${
+            return `<section class="field"><div><h2>${esc(pieceName(g))}</h2>${costLine(g, costs.all[i])}</div><ul class="rows"><li><div class="piece plain">${
               s
                 ? `<span><b>${bigSizeHtml({ l: s.f[0], w: s.f[1] })}</b><span class="facts">For ${partsText(countPieces(g.rows.map((r) => ({ q: r.n }))))}</span>${s.no ? `<span class="facts">Product number ${esc(s.no)}</span>` : ''}</span><span class="times">${s.n}×</span>`
                 : `<span class="facts">${materialByName(g.m)?.full.length ? 'Too big for a full sheet' : 'No full sheet size entered'}</span>`
             }</div></li></ul></section>`;
           })
           .join('');
+    const name = ({ pr, costs }, priced) =>
+        pr
+          ? `<div class="forproject"><h2 class="part">${esc(pr.name)}</h2>${priced && costs.sum !== undefined ? `<p class="soft">${aboutPrice(costs.sum).replace('a', 'A')}</p>` : ''}</div>`
+          : '',
+      seg = (label, id, a, now, choices) =>
+        `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="${id}-${v}" data-a="${a}" data-v="${v}" class="${!!v === now ? 'on' : ''}" aria-pressed="${!!v === now}">${t}</button>`).join('')}</div>`;
     const share = touchScreen.matches && navigator.share,
       copy = copiedText && copiedText === listText() ? 'Copied' : 'Copy list';
     return {
-      h: `<div><h1>Shopping list</h1><p class="soft">${state.shop ? esc(scope[0].name) : supplies.length ? (everyList().length ? 'Projects and supplies' : 'Supplies') : everyList().length > 1 ? 'All projects' : esc(everyList()[0]?.name ?? '')}</p></div>${
+      h: `${
+        state.shop
+          ? `<div><h1>Shopping list</h1><p class="soft">${esc(scope[0].name)}</p></div>`
+          : '<h1 class="vh">Shopping list</h1>'
+      }${
+        !state.shop && (groups.length || bought.length)
+          ? seg('Show', 'show', 'shopby', byProject, [
+              ['', 'Everything'],
+              ['1', 'By project'],
+            ])
+          : ''
+      }${
         groups.length
-          ? `<div class="seg" role="group" aria-label="Order as">${[
+          ? `${seg('Order as', 'as', 'shopas', full, [
               ['', 'Cut to size'],
               ['1', 'Full sheets'],
-            ]
-              .map(
-                ([v, t]) =>
-                  `<button id="as-${v}" data-a="shopas" data-v="${v}" class="${!!v === full ? 'on' : ''}" aria-pressed="${!!v === full}">${t}</button>`,
-              )
-              .join('')}</div>${total}${full ? sheets() : list(groups, 'bought', 'Got it', 1)}`
+            ])}${total}${lists.map((x) => name(x, 1) + (full ? sheets(x) : list(x, 'bought', 'Got it', 1))).join('')}`
           : supplies.length
             ? ''
             : '<p>Nothing left to buy.</p>'
       }${
         supplies.length
-          ? `<section class="field"><h2>Supplies</h2><ul class="rows">${supplies
+          ? `<section class="field"><h2${byProject ? ' class="part"' : ''}>Supplies</h2><ul class="rows">${supplies
               .map(
                 (s) =>
                   `<li><div class="piece plain"><span><b class="name">${nameHtml(s)}</b><span class="facts lines">${[
@@ -433,7 +452,13 @@ ${pr.done ? '' : `<div class="col1">${actionButton('fromstock', '', icon('stock'
               )
               .join('')}</ul></section>`
           : ''
-      }${bought.length ? `<h2 class="part">Bought</h2>${list(bought, 'unbought', 'Put back')}` : ''}`,
+      }${
+        bought.length
+          ? `<h2 class="part">Bought</h2>${split('got')
+              .map((x) => list(x, 'unbought', 'Put back'))
+              .join('')}`
+          : ''
+      }${state.shop ? `<div class="links">${actionButton('shop', 0, 'See the whole list', 'link')}</div>` : ''}`,
       b:
         !groups.length && !supplies.length
           ? ''

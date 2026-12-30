@@ -1466,6 +1466,41 @@ test('what is not in stock can be searched for, and goes on the shopping list wi
     assert.equal(await page.locator('[data-a=bought]').count(), 1);
   }));
 
+test('the shopping list opens from the home screen, with everything or by project', () =>
+  phone(async (page) => {
+    await page.tap('#cart');
+    assert.match(await page.locator('#view').innerText(), /Nothing left to buy/, 'there even with nothing on it');
+    await page.tap('#back');
+    assert.equal(await page.locator('#cart i').count(), 0);
+    for (const name of ['Doors', 'Gates']) {
+      await newProject(page, name, [['2790', '2065', '3']]);
+      await page.tap('#next');
+      await page.tap('#next');
+      await page.tap('#back');
+      await page.tap('#back');
+    }
+    assert.equal(await page.locator('#cart i').innerText(), '6');
+    await page.tap('#cart');
+    assert.equal(await page.locator('[data-a=bought]').count(), 1, 'the same size as one line');
+    assert.match(await page.locator('#view').innerText(), /6×/);
+    await page.tap('#show-1');
+    assert.equal(await page.locator('[data-a=bought]').count(), 2);
+    assert.deepEqual(await page.locator('.forproject h2').allInnerTexts(), ['Gates', 'Doors']);
+    await page.locator('[data-a=bought]').first().tap();
+    const got = async () => (await stored(page)).projects.map((pr) => pr.parts[0].got);
+    assert.deepEqual(await got(), [0, 3], 'only for that project');
+    await page.tap('[data-a=unbought]');
+    assert.deepEqual(await got(), [0, 0]);
+    // a project's own list leads to the whole one
+    await page.tap('#back');
+    await openProjects(page);
+    await page.tap('#project-1');
+    await page.locator('[data-a=shop]').tap();
+    assert.equal(await page.locator('#show-').count(), 0);
+    await page.tap('#b-shop-0');
+    assert.equal(await page.locator('[data-a=bought]').count(), 2);
+  }));
+
 test('a price entered from the shopping list shows up there as a rough total', () =>
   phone(async (page) => {
     await newProject(page, 'Doors', [['2700', '2000', '3']]);

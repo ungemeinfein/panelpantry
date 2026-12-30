@@ -12,7 +12,7 @@
 //   find     the search: m, t, l, w, q as above, got = pieces already cut, was = thicknesses the new material doesn't come in, by and rev = sorting of the results
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
-//            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets,
+//            np = its details being typed in, shop = whose shopping list is open (0 = all), shopFull 1 = as full sheets, shopBy 1 = by project,
 //            work = the project he is working on (0 = none): Reserve in Find goes straight to it
 //   uses     what was taken from the stock and when, see usage.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
