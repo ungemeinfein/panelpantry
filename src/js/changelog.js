@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.41',
+    '30 Dec 2026, 12:22',
+    [
+      'My stock: a banana for scale lies on every small drawing, always in its real size (180 mm). Tiny banana, huge sheet; huge banana, tiny offcut. Similar pieces and near misses in Find have one too.',
+      'It lies in the middle, or beside what is reserved where there is room. Drawings with sizes written on them have no banana.',
+    ],
+  ],
+  [
     '0.40',
     '30 Dec 2026, 12:14',
     [

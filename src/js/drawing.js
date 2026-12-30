@@ -232,6 +232,8 @@ function paintBox(cv) {
     W = live ? p.w : shortSide(p),
     D = Math.max(L, W) * 3.2,
     pad = mini ? [3, 3, 3, 3] : [34, 8, 66, cv.dataset.big || live ? 40 : 24]; // left, top, right, bottom: room for the sizes
+  const held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [],
+    fruit = mini && bananaSpot(L, W, held); // see banana.js
   const turn = showsGrain(p.m) && !!p.g === L >= W; // grain runs across L
   let cy, sy, cp, sp;
   const pose = (a, b) => {
@@ -248,12 +250,16 @@ function paintBox(cv) {
     return [(x * D) / q, (-(Y * cp - z * sp) * D) / q, q];
   };
   const fit1 = (T, a = [1e9, 1e9, -1e9, -1e9]) => {
+    const include = (X, Y, Z) => {
+      const [x, y] = raw(X, Y, Z);
+      a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
+    };
     for (const X of [-L / 2, L / 2])
-      for (const Z of [-W / 2, W / 2])
-        for (const Y of big ? [-FLOAT * Math.max(L, W), 0, T] : [0, T]) {
-          const [x, y] = raw(X, Y, Z);
-          a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
-        }
+      for (const Z of [-W / 2, W / 2]) for (const Y of big ? [-FLOAT * Math.max(L, W), 0, T] : [0, T]) include(X, Y, Z);
+    // it hangs over the edge of a very small piece
+    if (fruit)
+      for (const u of [-BANANA / 2, BANANA / 2])
+        for (const v of [-30, 30]) include(fruit[0] - L / 2 + u, T, W / 2 - fruit[1] - v);
     return a;
   };
   // The big drawing can be turned, so it gets one size and one centre that suit every angle. Fitting each angle anew made it grow and jump.
@@ -396,8 +402,7 @@ function paintBox(cv) {
     bg = css.getPropertyValue('--card');
   const n = cv.dataset.need ? cv.dataset.need.split(',').map(Number) : [0, 0],
     mixed = cv.dataset.cuts && JSON.parse(cv.dataset.cuts), // different parts of a project, see projects.js
-    P = mixed || (cv.dataset.at ? JSON.parse(cv.dataset.at) : cutPlaces(cutLayout(p, n), +cv.dataset.n || 0)),
-    held = cv.dataset.held ? JSON.parse(cv.dataset.held) : [];
+    P = mixed || (cv.dataset.at ? JSON.parse(cv.dataset.at) : cutPlaces(cutLayout(p, n), +cv.dataset.n || 0));
   // what is reserved: greyed out and hatched, with a dashed edge, as it is only an example of where
   if (big) cv.areas = [];
   for (const [x, y, l, b, , key] of held) {
@@ -444,6 +449,7 @@ function paintBox(cv) {
       g.lineWidth = 2;
       g.stroke();
     }
+  if (fruit) paintBanana(g, fruit, (x, y) => at(x, T, y));
   if (mini) return;
   const F = 16,
     font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`,
