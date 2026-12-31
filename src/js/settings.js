@@ -48,9 +48,8 @@ const backupWaiting = () => {
     receipts && receiptsText(receipts),
   ].filter(Boolean);
 };
-// The dot in the menu leads to signing in, which takes care of it for good. To the backup only where that is no answer: with nothing
-// but receipts, which are never shared, or in an edition without signing in.
-const backupIsTheAnswer = () => backupIsDue() && !(SYNC && (state.sync ? state.sync.stop : ownThings().length));
+// The dot in the menu leads to signing in, which takes care of it for good. To the backup only in an edition without signing in.
+const backupIsTheAnswer = () => backupIsDue() && !SYNC;
 // widths of common saw blades, and the cautious one that counts as long as nothing is set
 const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
 

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mk8tklGZtWI0HT0Q03QjJJPjj1OxOQsLqb8rO8J3oYw=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sJQgoxk/1k5AqQWxYeIM1XdbyrEBsWQszOj06wr8uNI=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3658,6 +3658,17 @@ input[type='date'] {
   border-radius: var(--radius);
   background: var(--card);
 }
+.news.asks {
+  flex-wrap: wrap;
+}
+.news.asks p {
+  flex-basis: 100%;
+}
+#receiptnote {
+  margin: 0;
+  font-size: 16px;
+  text-align: center;
+}
 .news p {
   flex: 1;
   margin: 0;
@@ -4976,7 +4987,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //            work = the project picked last (0 = none): Reserve goes straight to it, its name is on the button
 //   uses     what was taken from the stock and when, see usage.js
 //   days     what changed on which day, see days.js; fact = the day a fun fact was last on the home screen and which ones, nofact 1 = none there, see statistics.js
-//   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
+//   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go, held = see sync-receipts.js
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
 //   sf, by, rev  filters and sorting of My stock; sf.st = which of STATES to show, empty = all that is there; sf.txt = what is searched for, see search.js
@@ -5209,7 +5220,7 @@ const notBackedUp = () => {
   const last = state.backedAt || Date.parse(state.backed) || 0;
   return state.stock.filter((p) => !last || Math.max(p.on || 0, p.ed || 0) > last);
 };
-const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0));
+const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0) && !isSentReceipt(r));
 const suppliesNotBackedUp = () => state.supplies.filter((s) => Math.max(s.on || 0, s.ed || 0) > (state.backedAt || 0));
 // Signed in, the stock is on the server and on every other device too, so nobody is asked for a backup then. A sign-in that has stopped
 // sends nothing any more and doesn't count.
@@ -9915,6 +9926,18 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.86',
+    '31 Dec 2026, 12:58',
+    [
+      'Receipts belong to your account now: signed in, you find them on every device you use, the list with small pictures first and each file when you open it. Nobody else’s account gets them, whatever stock they may look at.',
+      'Below the list it says that a receipt can contain personal details and where it goes: to your account when you are signed in, otherwise it stays on the device.',
+      'Receipts that were on a device before are not sent by themselves. “Receipts” asks once, and on the page of each one there is “Sync to your account”.',
+      'A receipt that hasn’t been sent yet says so in the list. It is sent as soon as there is a connection and the server takes receipts.',
+      'Signing out takes your receipts off the device; they stay in your account. Those that couldn’t be sent are kept, hidden, until you sign in there again.',
+      'Without signing in, the red dot now leads to “Sign in” for receipts too.',
+    ],
+  ],
+  [
     '0.85',
     '31 Dec 2026, 12:52',
     [
@@ -12664,7 +12687,7 @@ ${listTools(!state.stock.length || !there ? '' : any ? `${sum(found, statusCount
           small: state.backed
             ? 'Last saved ' + esc(state.backed)
             : stockIsShared()
-              ? 'Not needed every day, as your stock is on all your devices. Receipts are only on this one.'
+              ? 'Not needed every day, as everything is on all your devices.'
               : 'Nothing saved yet. Lose the phone, lose the stock.',
         }) +
           (state.sync
@@ -14538,7 +14561,8 @@ const actions = {
       state.backed = new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
       render();
     };
-    const { receipts, files } = await receiptsForBackup();
+    const { receipts, files } = await receiptsForBackup(),
+      missing = state.receipts.length - receipts.length;
     const f = new File(
       [
         JSON.stringify({
@@ -14568,6 +14592,10 @@ const actions = {
       { type: 'application/json' },
     );
     if (await saveFile(f)) done();
+    if (missing)
+      showError(
+        `${receiptsText(missing)} couldn’t be fetched, so the backup is without ${missing === 1 ? 'it' : 'them'}.`,
+      );
   },
   csv() {
     saveFile(new File([stockCsv()], fileName('csv'), { type: 'text/csv' }));
@@ -14765,7 +14793,7 @@ const actions = {
     }, 200);
   },
   reset() {
-    deleteReceiptFiles(state.receipts.map((r) => r.id));
+    deleteReceiptFiles([...state.receipts, ...(state.held || [])].map((r) => r.id));
     state = freshState();
     migratePhotos();
     document.body.classList.remove('shownotes');
@@ -15324,7 +15352,8 @@ Object.assign(actions, {
 /* ==== receipts.js ==== */
 // Receipts and invoices: a photo or a file each, kept in the order they were added.
 //
-//   state.receipts   id (unique across phones), on when added, type of the file, name of a file that was chosen
+//   state.receipts   id (unique across phones), on when added, type of the file, name of a file that was chosen,
+//                    u = the login it belongs to, see sync-receipts.js
 //   state.binned     ids of removed ones, whose files go once Undo is over
 //
 // The files are far bigger than the photos of pieces and never stop growing in number. So they have a database of their own and
@@ -15394,6 +15423,10 @@ async function deleteReceiptFiles(ids) {
 }
 function emptyReceiptBin() {
   const ids = (state.binned || []).filter((id) => !receiptById(id));
+  if (state.sync) {
+    const books = receiptBooks();
+    books.gone = unique([...books.gone, ...ids.filter((id) => books.up[id] || books.begun[id])]);
+  }
   state.binned = [];
   deleteReceiptFiles(ids);
 }
@@ -15404,6 +15437,7 @@ const toJpeg = (canvas, quality) =>
   new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no()), 'image/jpeg', quality));
 const receiptThumb = async (file) => toJpeg(await shrinkImage(file, THUMB_SIDE), 0.75);
 const isPdf = async (file) => (await file.slice(0, 1024).text()).includes('%PDF-');
+const newReceiptId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 async function addReceipts(files) {
   let err = '';
   for (const file of files) {
@@ -15422,7 +15456,7 @@ async function addReceipts(files) {
       err = `That PDF is too big. ${MOST_MB} MB is the most.`;
       continue;
     }
-    const id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const id = newReceiptId();
     if (!(await writeReceipts('files', [[id, kept]]))) {
       err = 'No room for more receipts in this browser.';
       break;
@@ -15434,6 +15468,7 @@ async function addReceipts(files) {
       on: Math.max(Date.now(), (state.receipts.at(-1)?.on || 0) + 1), // no two alike, so the order is clear
       type: kept.type,
       name: kept.type === PDF ? String(file.name || '').slice(0, 80) : '',
+      ...(state.sync && { u: state.sync.uid }),
     });
     if (!save()) {
       state.receipts.pop();
@@ -15447,9 +15482,10 @@ async function addReceipts(files) {
       render();
     }
   }
-  if (state.v !== 'receipts') return; // left the screen meanwhile
+  if (state.v !== 'receipts') return moveReceipts(); // left the screen meanwhile
   state.err = err;
   render();
+  moveReceipts();
 }
 
 // ---- showing. Pictures come in after the screen is drawn; those of the list are kept, so it doesn't flicker
@@ -15461,7 +15497,7 @@ async function thumbUrl(id) {
   let b = await readReceipt('thumbs', id);
   if (!b) {
     // from a backup, which has none
-    const file = await readReceipt('files', id);
+    const file = await receiptBlob(id);
     if (!file) return '';
     b = await receiptThumb(file).catch(() => null);
     if (!b) return '';
@@ -15472,19 +15508,28 @@ async function thumbUrl(id) {
 }
 async function receiptUrl(id) {
   if (openReceipt.id === id) return openReceipt.url;
-  const file = await readReceipt('files', id);
+  const file = await receiptBlob(id);
   if (!file) return '';
   URL.revokeObjectURL(openReceipt.url);
   openReceipt = { id, url: URL.createObjectURL(file) };
   return openReceipt.url;
 }
+const missingReceipt = (id) =>
+  isSentReceipt({ id })
+    ? 'This receipt is in your account, but not on this device yet. Getting it needs a connection.'
+    : 'This file is no longer on the phone.';
 async function paintReceipts() {
+  if (!RECEIPT_SCREENS.includes(state.v)) return;
+  if (state.sync && Date.now() - receiptBooks().last > NEWS_MS) moveReceipts();
+  if (state.v === 'receipt' && receiptById(state.receipt).type === PDF) receiptBlob(state.receipt); // so that it opens at once
   for (const im of document.querySelectorAll('#view img[data-receipt]:not([src])')) {
     if (!im.isConnected) continue; // another screen by now
-    const { receipt, full } = im.dataset,
-      url = await (full ? receiptUrl(receipt) : thumbUrl(receipt));
+    const { receipt, full } = im.dataset;
+    // the small one until the big one has come from the server
+    if (full && openReceipt.id !== receipt && !(await readReceipt('files', receipt))) im.src = await thumbUrl(receipt);
+    const url = await (full ? receiptUrl(receipt) : thumbUrl(receipt));
     if (url) im.src = url;
-    else im.closest('button').innerHTML = '<span class="soft">This picture is no longer on the phone.</span>';
+    else im.closest('button').innerHTML = `<span class="soft">${missingReceipt(receipt)}</span>`;
   }
 }
 const receiptImage = (r, full) => {
@@ -15494,13 +15539,13 @@ const receiptImage = (r, full) => {
 const receiptTile = (r) =>
   `<button data-a="receipt" data-v="${esc(r.id)}" aria-label="Receipt, added ${receiptDay(r)}${r.name ? ', ' + esc(r.name) : ''}">${
     r.type === PDF ? `<span class="pdf">${icon('receipt')}<b>PDF</b>${esc(r.name)}</span>` : receiptImage(r)
-  }<small>${receiptDay(r).replace(/ \d+$/, '')}</small></button>`;
+  }<small>${receiptDay(r).replace(/ \d+$/, '')}${receiptPlace(r) && `<br>${receiptPlace(r)}`}</small></button>`;
 
 Object.assign(screens, {
   receipts() {
     const all = [...state.receipts].sort((a, b) => b.on - a.on);
     return {
-      h: `<h1 class="vh">Receipts</h1>${
+      h: `<h1 class="vh">Receipts</h1>${receiptQuestion()}${
         unique(all.map(monthOf))
           .map(
             (m) =>
@@ -15511,17 +15556,17 @@ Object.assign(screens, {
           )
           .join('') || '<h2>No receipts yet.</h2>'
       }`,
-      b: `<label class="link">Choose a picture or PDF<input type="file" accept="image/*,application/pdf" multiple data-receipts id="receiptfile"></label><label class="pick main">${icon('camera')}Take a photo<input type="file" accept="image/*" capture="environment" data-receipts id="receiptcamera"></label>`,
+      b: `${receiptNote()}<label class="link">Choose a picture or PDF<input type="file" accept="image/*,application/pdf" multiple data-receipts id="receiptfile"></label><label class="pick main">${icon('camera')}Take a photo<input type="file" accept="image/*" capture="environment" data-receipts id="receiptcamera"></label>`,
     };
   },
   receipt() {
     const r = receiptById(state.receipt);
     return {
-      h: `<div><h1>${receiptDay(r)}</h1>${r.name ? `<p class="soft name">${esc(r.name)}</p>` : ''}</div>${
+      h: `<div><h1>${receiptDay(r)}</h1>${r.name ? `<p class="soft name">${esc(r.name)}</p>` : ''}${receiptPlace(r) && `<p class="soft">${receiptPlace(r)}</p>`}</div>${
         r.type === PDF
           ? actionButton('openpdf', '', `${icon('receipt')}Open PDF`, 'withicon')
           : `<button class="paper" data-a="readreceipt" aria-label="Show the receipt full screen">${receiptImage(r, 1)}</button>`
-      }<div class="links">${actionButton('sendreceipt', '', 'Send or save', 'link')}${actionButton('binreceipt', '', 'Remove', 'link')}</div>`,
+      }<div class="links">${state.sync && !r.u ? actionButton('syncreceipt', '', 'Sync to your account', 'link') : ''}${actionButton('sendreceipt', '', 'Send or save', 'link')}${actionButton('binreceipt', '', 'Remove', 'link')}</div>`,
     };
   },
 });
@@ -15530,12 +15575,12 @@ Object.assign(screens, {
 
 async function receiptFile() {
   const r = receiptById(state.receipt),
-    b = await readReceipt('files', r.id);
+    b = await receiptBlob(r.id);
   if (b)
     return new File([b], r.name || `receipt-${dayOf(new Date(r.on))}.${r.type === PDF ? 'pdf' : 'jpg'}`, {
       type: r.type,
     });
-  showError('This file is no longer on the phone.');
+  showError(missingReceipt(r.id));
 }
 Object.assign(actions, {
   receipt(d) {
@@ -17524,8 +17569,8 @@ function readBuying(m) {
 async function receiptsForBackup() {
   const receipts = [],
     files = [];
-  for (const r of state.receipts) {
-    const b = await readReceipt('files', r.id);
+  for (const { u, ...r } of state.receipts) {
+    const b = await receiptBlob(r.id);
     if (!b) continue;
     files.push(new Blob([`${files.length ? ',' : ',"files":{'}"${r.id}":"${await dataUrl(b)}"`]));
     receipts.push(r);
@@ -17862,7 +17907,9 @@ const menuHtml = () => {
             'Sign in',
             ...(ownThings().length
               ? ['Your stock is only on this device', ' class="due"']
-              : ['Same stock on phone and computer']),
+              : state.receipts.length
+                ? ['Your receipts are only on this device', ' class="due"']
+                : ['Same stock on phone and computer']),
           )
       : soon('user', 'Sign in')
   }</ul></nav>`;
@@ -18784,7 +18831,10 @@ Object.assign(actions, {
 // Its number is never given again, see numbers.js: it may stand on wood by now.
 
 const deleteQuestion = (what, text, options) => {
-  openSheet('Delete it?', `<div class="about"><b>Delete ${what}?</b>${text.map((t) => `<p>${t}</p>`).join('')}</div><ul>${options}</ul>`);
+  openSheet(
+    'Delete it?',
+    `<div class="about"><b>Delete ${what}?</b>${text.map((t) => `<p>${t}</p>`).join('')}</div><ul>${options}</ul>`,
+  );
   sheet.dataset.stay = true; // it takes the place of the menu
 };
 const MISTAKES = 'For something entered by mistake or twice.';
@@ -19645,9 +19695,8 @@ const backupWaiting = () => {
     receipts && receiptsText(receipts),
   ].filter(Boolean);
 };
-// The dot in the menu leads to signing in, which takes care of it for good. To the backup only where that is no answer: with nothing
-// but receipts, which are never shared, or in an edition without signing in.
-const backupIsTheAnswer = () => backupIsDue() && !(SYNC && (state.sync ? state.sync.stop : ownThings().length));
+// The dot in the menu leads to signing in, which takes care of it for good. To the backup only in an edition without signing in.
+const backupIsTheAnswer = () => backupIsDue() && !SYNC;
 // widths of common saw blades, and the cautious one that counts as long as nothing is set
 const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
 
@@ -20723,7 +20772,7 @@ document.addEventListener('visibilitychange', () => {
 //   What is shared: stock, projects, hardware and paint, materials, locations, other items on the shopping list, the record of what was used,
 //   the maintenance checklist, the pictures of all these, see sync-photos.js,
 //   and the width of the saw blade.
-//   What never leaves the device: receipts.
+//   Receipts sync too, but to the person and not to the workspace: see sync-receipts.js.
 //
 //   state.sync   there only while signed in: uid, email, ws and name = the workspace, refresh = the key that keeps him signed in,
 //                base    what this device and the server last agreed on, per item: v = the item as text or null, t = its version there,
@@ -20734,7 +20783,7 @@ document.addEventListener('visibilitychange', () => {
 //                blocks  numbers for labels that only this device gives out, see takeNumber()
 //                last    when it last compared notes; stop = why it doesn't any more: 'signin' or 'list'
 //                form    2 since the maintenance checklist and pictures are shared, see moveOver()
-//                names, up, unused  for pictures, see sync-photos.js
+//                names, up, unused  for pictures, see sync-photos.js; rc for receipts, see sync-receipts.js
 //
 // An item is one entry with a name of its own: s:<id> piece, p:<id> project, u:<id> supply, x:<id> other item, e:<time> used wood,
 // t:<id> maintenance task, m:<name> material, l:<name> location, and c:<letters> how far the numbers of labels are given out (c:# for pieces).
@@ -21007,14 +21056,14 @@ async function workspacesOf(uid, token) {
 }
 const docName = (ws, key) => `${DOCS()}/workspaces/${ws}/shared/${encodeURIComponent(key)}`;
 const PAGE = 300;
-// what changed on the server since at, as [{ key, v, t, o, at }], and the server's own time
-async function readChanges({ ws, at, from: place = 'shared' }, token) {
+// the entries of one place that changed since at, the oldest first, and the server's own time
+async function readNewer(parent, place, at, token, page = PAGE) {
   const out = [];
   let from = null,
     now = '';
   for (;;) {
     const d = await database(
-      `/workspaces/${ws}:runQuery`,
+      `${parent}:runQuery`,
       {
         structuredQuery: {
           from: [{ collectionId: place }],
@@ -21023,24 +21072,31 @@ async function readChanges({ ws, at, from: place = 'shared' }, token) {
           }),
           orderBy: [{ field: { fieldPath: 'at' } }, { field: { fieldPath: '__name__' } }],
           ...(from && { startAt: { before: false, values: from } }),
-          limit: PAGE,
+          limit: page,
         },
       },
       token,
     );
     const docs = d.filter((x) => x.document).map((x) => x.document);
     now = d.at(-1)?.readTime || now;
-    for (const x of docs)
-      out.push({
-        key: decodeURIComponent(x.name.split('/').pop()),
-        v: x.fields.gone.booleanValue ? null : x.fields.v.stringValue,
-        t: x.updateTime,
-        o: (x.fields.ops.arrayValue.values || []).map((y) => y.stringValue),
-        at: x.fields.at.timestampValue,
-      });
-    if (docs.length < PAGE) return { docs: out, now };
+    out.push(...docs);
+    if (docs.length < page) return { docs: out, now };
     from = [{ timestampValue: docs.at(-1).fields.at.timestampValue }, { referenceValue: docs.at(-1).name }];
   }
+}
+// what changed in a workspace since at, as [{ key, v, t, o, at }]
+async function readChanges({ ws, at, from = 'shared' }, token) {
+  const { docs, now } = await readNewer(`/workspaces/${ws}`, from, at, token);
+  return {
+    now,
+    docs: docs.map((x) => ({
+      key: decodeURIComponent(x.name.split('/').pop()),
+      v: x.fields.gone.booleanValue ? null : x.fields.v.stringValue,
+      t: x.updateTime,
+      o: (x.fields.ops.arrayValue.values || []).map((y) => y.stringValue),
+      at: x.fields.at.timestampValue,
+    })),
+  };
 }
 // all of it or nothing. Refused if anybody changed one of them since this device last read it
 async function writeItems(items, op) {
@@ -21194,6 +21250,7 @@ async function round() {
   planSync(!who.trouble && changedItems().length ? 1500 : undefined);
   if (who.trouble) return;
   movePhotos();
+  moveReceipts();
   showToGuests().catch((e) => e.why || console.error(e)); // the next round tries again
 }
 const isStillMember = async ({ uid, ws, guest }) => {
@@ -21222,15 +21279,19 @@ function syncSoon() {
 }
 document.addEventListener('visibilitychange', () => (document.hidden ? clearTimeout(syncTimer) : planSync(300)));
 addEventListener('online', () => planSync(300));
-let fingerDown = 0;
-document.addEventListener('pointerdown', () => ((fingerDown = 1), (lastTouch = Date.now())), true);
+let fingerDown = 0,
+  choosingFile = 0; // the camera or the list of files is open; a screen drawn anew meanwhile would lose what he picks
+document.addEventListener('pointerdown', () => ((fingerDown = 1), (choosingFile = 0), (lastTouch = Date.now())), true);
 for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => (fingerDown = 0), true);
+document.addEventListener('click', (e) => e.target.type === 'file' && (choosingFile = 1), true);
+for (const t of ['change', 'cancel']) document.addEventListener(t, () => (choosingFile = 0), true);
 
 // ---- on the screen
 
 // Changes from elsewhere never come in under his fingers: not while he types, drags, talks or has a menu open
 const isBusy = () =>
   fingerDown ||
+  choosingFile ||
   recogniser ||
   sheet.open ||
   $('full').open ||
@@ -21257,17 +21318,18 @@ const syncStatus = () => {
   const { last, trouble, stop } = state.sync,
     n = waitingChanges(),
     waiting = n ? ` ${n === 1 ? 'One change is' : n + ' changes are'} waiting to be sent.` : '';
-  if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting;
+  if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting + receiptStatus();
   if (stop === 'list')
     return `This stock belongs to another account now.${n ? ` ${n === 1 ? 'One change' : n + ' changes'} made on this device couldn’t be sent. If you need them, save a backup before you go on.` : ''}`;
   if (trouble === 'offline' && state.sync.guest)
     return `No connection right now. You see the stock as it was${last ? ' ' + agoText(last) : ''}.`;
-  if (trouble === 'offline') return `No connection right now. Everything works, and it catches up by itself.${waiting}`;
+  if (trouble === 'offline')
+    return `No connection right now. Everything works, and it catches up by itself.${waiting}${receiptStatus()}`;
   if (trouble === 'busy') return `The free amount for today is used up. It goes on tomorrow.${waiting}`;
   if (syncIsStuck()) return `Syncing isn’t working at the moment. Nothing is lost, and it keeps trying.${waiting}`;
   if (trouble) return `That didn’t work. It tries again by itself.${waiting}`;
   return last
-    ? `Up to date, checked ${agoText(last)}.${photosToGet().length ? ' Pictures are still coming.' : ''}`
+    ? `Up to date, checked ${agoText(last)}.${photosToGet().length ? ' Pictures are still coming.' : ''}${receiptStatus()}`
     : 'Getting everything…';
 };
 // It syncs by itself, so there is nothing to tap. Only when it went wrong several times in a row, and neither the signal
@@ -21289,8 +21351,8 @@ Object.assign(screens, {
     const guestOf = guestRows();
     return {
       h: !s
-        ? `<h1 class="vh">Sign in</h1><p>Your stock and projects belong to your account. Sign in with the same email on your phone and computer, and you have them on both. Receipts stay on each device.</p>${signInForm()}${guestOf && setCard(guestOf, 'Where you are a guest')}${visitorBackup()}`
-        : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are the same on all your devices. Receipts stay on this one.</p>${setCard(
+        ? `<h1 class="vh">Sign in</h1><p>Your stock, projects and receipts belong to your account. Sign in with the same email on your phone and computer, and you have them on both.</p>${signInForm()}${guestOf && setCard(guestOf, 'Where you are a guest')}${visitorBackup()}`
+        : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list, the maintenance checklist and receipts are the same on all your devices.</p>${setCard(
             (s.stop === 'signin'
               ? ''
               : s.stop === 'list'
@@ -21402,7 +21464,8 @@ async function moveToOwn(who, anyway) {
   forgetScreens();
   state.undo = null;
   const { uid, email, refresh } = who;
-  state.sync = freshSync({ uid, email, refresh, ...place });
+  // the receipts go along: they belong to the account, whichever stock it has
+  state.sync = freshSync({ uid, email, refresh, rc: who.rc, ...place });
   state.news =
     'Your account has a stock of its own now. What you saw here before is still there, in the other account.';
   state.v = 'home';
@@ -21434,6 +21497,7 @@ async function joinNow(add) {
   state.sync = freshSync(who);
   state.v = 'sync';
   state.hist = ['home'];
+  receiptsBack();
   render();
   await syncNow();
   if (state.v === 'sync') render();
@@ -21466,13 +21530,14 @@ async function sendTheRest() {
     movePhotos();
     while (movingPhotos && photosToSend().length) await new Promise((ok) => setTimeout(ok, 200));
     if (state.sync !== who) return false;
-    if (who.last >= since && !waitingChanges()) return true;
+    if (who.last >= since && !waitingChanges()) return sendReceipts();
   }
   return false;
 }
 function signOut() {
   forgetGuestViews(state.sync.uid);
   const old = whatWasHere();
+  receiptsLeave();
   const fresh = freshState();
   for (const k of OWN_LISTS)
     if (k !== 'tasks') state[k] = old ? old[k] : fresh[k];
@@ -21535,7 +21600,7 @@ Object.assign(actions, {
     const back = whatWasHere();
     openSheet(
       'Sign out',
-      `<div class="ask"><p>Your stock leaves this device${back?.stock?.length ? ' and what it had before is back' : ''}. What was changed here is sent first.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+      `<div class="ask"><p>Your stock leaves this device${back?.stock?.length ? ' and what it had before is back' : ''}.${receiptsOnSigningOut()} What was changed here is sent first.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
     );
   },
   async signoutnow() {
@@ -21560,7 +21625,7 @@ function askToSignOutAnyway() {
   const n = waitingChanges();
   openSheet(
     'Sign out',
-    `<div class="ask"><p>${n ? `${n === 1 ? 'One change' : n + ' changes'} couldn’t be sent and would be lost. ` : ''}The stock leaves this device.</p>${actionButton('signoutanyway', '', 'Sign out anyway', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+    `<div class="ask"><p>${n ? `${n === 1 ? 'One change' : n + ' changes'} couldn’t be sent and would be lost. ` : ''}${receiptsUnsent()}The stock leaves this device.${receiptsOnSigningOut()}</p>${actionButton('signoutanyway', '', 'Sign out anyway', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
   );
 }
 
@@ -21575,7 +21640,7 @@ function askToSignOutAnyway() {
 //   unused   names on the server that nothing refers to any more, and since when. After a day, when nobody can want it back
 //            with Undo, the picture is erased on the server
 //
-// Receipts are not among these: they are in a database of their own, which nothing in here reads.
+// Receipts are not among these: they belong to a person, not to the stock, see sync-receipts.js.
 
 const sharedName = (k) => (state.sync.names[k] ??= newId().toString(36));
 function nameHere(name) {
@@ -21711,6 +21776,333 @@ async function movePhotos() {
   movingPhotos = 0;
   showSyncStatus();
 }
+
+/* ==== sync-receipts.js ==== */
+// Receipts while syncing. They belong to the person who is signed in, not to the workspace: on the server they are under
+// people/<uid>, which firestore.rules opens to that one login and nobody else, whoever shares the stock or may look at it.
+//
+//   receipts/<id>          what is known about one, its small picture, and how many parts its file has; gone = removed,
+//                          stays as an empty entry, so the other devices hear of it
+//   receiptfiles/<id>-<n>  the file itself in parts, as an entry on the server holds 1 MiB
+//
+// Every device gets the list and the small pictures. The file comes when somebody looks at it, and then stays.
+//
+// A receipt in state.receipts with u = that login is synced. Without u it is only on this device: added while signed out, or before
+// there was syncing, when the app promised that it stays. Those are never sent unless he says so.
+//
+//   state.sync.rc   at, sure  how far the list was read, as in state.sync; seen 1 = at least once
+//                   up        id -> { n parts, b bytes } of those that are on the server for sure
+//                   begun     id -> n of those that are being sent
+//                   gone      ids of removed ones that still have to be erased there
+//                   keep 1    he was asked about those that are only here, and they stay here
+//                   last, trouble  as in state.sync
+//   state.held      receipts that couldn't be sent before signing out: not shown, back when the same login is here again
+
+const RECEIPT_PART = 9e5, // bytes
+  RECEIPT_ROOM = 4e8, // bytes for one login: the free gigabyte also has to hold the stock and its pictures, for everybody
+  RECEIPT_TYPES = ['image/jpeg', PDF],
+  RECEIPTS_AGAIN_MS = 3e5; // how often it looks for changes while no receipts are on show
+const receiptBooks = () =>
+  (state.sync.rc ??= { at: '', sure: 0, up: {}, begun: {}, gone: [], keep: 0, last: 0, trouble: '' });
+const receiptsHere = () => state.receipts.filter((r) => !r.u);
+const isSentReceipt = (r) => !!(state.sync && receiptBooks().up[r.id]);
+const receiptRoomLeft = () => RECEIPT_ROOM - Object.values(receiptBooks().up).reduce((n, x) => n + x.b, 0);
+const receiptsToSend = () => (state.sync ? state.receipts.filter((r) => r.u && !isSentReceipt(r)) : []);
+const receiptsWaiting = () => (state.sync ? receiptsToSend().length + receiptBooks().gone.length : 0);
+
+const receiptPath = (who, id) => `/people/${who.uid}/receipts/${id}`,
+  receiptPartPath = (who, id, i) => `/people/${who.uid}/receiptfiles/${id}-${i}`;
+const base64 = async (blob) => (await dataUrl(blob)).split(',')[1];
+const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+// adds one entry; when it is there already, only the answer got lost
+async function addEntry(path, fields, who) {
+  try {
+    await database(
+      ':commit',
+      {
+        writes: [
+          {
+            update: { name: DOCS() + path, fields: { ...fields, ws: { stringValue: who.ws } } },
+            updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+            currentDocument: { exists: false },
+          },
+        ],
+      },
+      null,
+      PHOTO_PATIENCE_MS,
+    );
+  } catch (e) {
+    if (e.why !== 'again') throw e;
+  }
+}
+// what the server keeps about one, apart from the time
+const receiptFields = (r, more) => ({
+  gone: { booleanValue: false },
+  on: { integerValue: r.on },
+  type: { stringValue: r.type },
+  name: { stringValue: r.name || '' },
+  ...more,
+});
+const cantSend = new Set(); // too big for the room that is left, or its file is lost; the next start tries again
+async function sendReceipt(r, who) {
+  const { up, begun } = receiptBooks(),
+    file = await readReceipt('files', r.id),
+    goesOn = () => state.sync === who && !who.stop && receiptById(r.id);
+  if (!file || file.size > receiptRoomLeft()) return cantSend.add(r.id);
+  const n = Math.ceil(file.size / RECEIPT_PART);
+  begun[r.id] = n;
+  save(); // so that nothing is left on the server if he removes it halfway
+  // the parts first: whatever is in the list can also be opened
+  for (let i = 0; i < n; i++) {
+    const d = await base64(file.slice(i * RECEIPT_PART, (i + 1) * RECEIPT_PART));
+    if (!goesOn()) return;
+    await addEntry(receiptPartPath(who, r.id, i), { d: { bytesValue: d } }, who);
+  }
+  const thumb = r.type === PDF ? null : await readReceipt('thumbs', r.id).then((b) => b || receiptThumb(file)),
+    small = { bytesValue: thumb ? await base64(thumb) : '' };
+  if (!goesOn()) return;
+  const more = { thumb: small, n: { integerValue: n }, b: { integerValue: file.size } };
+  await addEntry(receiptPath(who, r.id), receiptFields(r, more), who);
+  if (state.sync !== who) return;
+  up[r.id] = { n, b: file.size };
+  delete begun[r.id];
+}
+async function eraseReceipt(id, who) {
+  const books = receiptBooks(),
+    n = books.up[id]?.n || books.begun[id] || 0,
+    empty = { thumb: { bytesValue: '' }, n: { integerValue: 0 }, b: { integerValue: 0 }, ws: { stringValue: who.ws } };
+  try {
+    await database(':commit', {
+      writes: [
+        {
+          update: {
+            name: DOCS() + receiptPath(who, id),
+            fields: { ...receiptFields({ on: 1, type: PDF }, empty), gone: { booleanValue: true } },
+          },
+          updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+          currentDocument: { exists: true },
+        },
+      ],
+    });
+  } catch (e) {
+    if (e.why !== 'again') throw e; // it was never in the list, only parts of its file were sent
+  }
+  if (n)
+    await database(':commit', {
+      writes: Array.from({ length: n }, (_, i) => ({ delete: DOCS() + receiptPartPath(who, id, i) })),
+    });
+  delete books.up[id];
+  delete books.begun[id];
+  books.gone = books.gone.filter((x) => x !== id);
+}
+// Undo puts back the whole list, so whatever comes in or goes elsewhere has to be in there as well
+function changeReceipts(change) {
+  state.receipts = change(state.receipts);
+  const at = UNDO_LISTS.indexOf('receipts');
+  for (let u = state.undo; u; u = u.prev) {
+    if (!u.data) continue;
+    const lists = JSON.parse(u.data);
+    if (lists[at]) lists[at] = change(lists[at]);
+    u.data = JSON.stringify(lists);
+  }
+}
+async function renameReceipt(id) {
+  const to = newReceiptId();
+  if (!(await writeReceipts('files', [[to, await readReceipt('files', id)]]))) return;
+  changeReceipts((list) => list.map((r) => (r.id === id ? { ...r, id: to } : r)));
+  deleteReceiptFiles([id]);
+}
+async function pullReceipts(who) {
+  const { at, sure } = receiptBooks(),
+    from = at && !sure ? new Date(Date.parse(at) - 5000).toISOString() : at,
+    { docs, now } = await readNewer(`/people/${who.uid}`, 'receipts', from, null, 50); // with their small pictures
+  if (state.sync !== who) return;
+  if (docs.length) await quietMoment();
+  if (state.sync !== who) return;
+  const books = receiptBooks();
+  let changed = 0;
+  for (const { name, fields: f } of docs) {
+    const id = name.split('/').pop(),
+      known = receiptById(id);
+    if (!/^r[a-z0-9]{8,30}$/.test(id) || books.gone.includes(id)) continue;
+    if (f.gone.booleanValue) {
+      if (known && !known.u) await renameReceipt(id); // from a backup: he wants it back, and the server never takes this id again
+      if (!books.up[id] && !known?.u) continue;
+      delete books.up[id];
+      delete books.begun[id];
+      changeReceipts((list) => list.filter((r) => r.id !== id));
+      state.binned = (state.binned || []).filter((x) => x !== id);
+      deleteReceiptFiles([id]);
+      changed = 1;
+      continue;
+    }
+    const type = f.type.stringValue;
+    if (!RECEIPT_TYPES.includes(type)) continue;
+    books.up[id] = { n: +f.n.integerValue, b: +f.b.integerValue };
+    delete books.begun[id];
+    if (known && !known.u) {
+      // a backup had it, too
+      changeReceipts((list) => list.map((r) => (r.id === id ? { ...r, u: who.uid } : r)));
+      changed = 1;
+    }
+    if (known || state.binned?.includes(id)) continue;
+    const small = f.thumb.bytesValue;
+    if (small) await writeReceipts('thumbs', [[id, new Blob([fromBase64(small)], { type: 'image/jpeg' })]]);
+    if (state.sync !== who) return deleteReceiptFiles([id]);
+    const r = { id, on: +f.on.integerValue, type, name: f.name.stringValue.slice(0, 80), u: who.uid };
+    changeReceipts((list) => [...list.filter((x) => x.id !== id), r].sort((a, b) => a.on - b.on));
+    changed = 1;
+  }
+  const last = docs.at(-1)?.fields.at.timestampValue || at;
+  books.sure = last === at && Date.parse(now) - Date.parse(last) > 5000 ? 1 : 0; // as in pull()
+  books.at = last;
+  books.last = Date.now();
+  if (!books.seen) changed = books.seen = 1; // now he can be asked about those that are only here
+  if (changed) shownNews();
+}
+// One round, after the stock. Whatever goes wrong in here never holds up the stock. all = also look for changes right now
+let movingReceipts = null;
+const moveReceipts = (all) => (movingReceipts ??= receiptRound(all).finally(() => (movingReceipts = null)));
+async function receiptRound(all) {
+  const who = state.sync;
+  if (!who || who.guest || who.stop || who.trouble) return;
+  const books = receiptBooks(),
+    goesOn = () => state.sync === who && !who.stop && !document.hidden,
+    since = Date.now() - books.last;
+  if (['list', 'busy'].includes(books.trouble) && since < RECEIPTS_AGAIN_MS && !all) return;
+  try {
+    if (all || since > (RECEIPT_SCREENS.includes(state.v) ? NEWS_MS : RECEIPTS_AGAIN_MS)) await pullReceipts(who);
+    if (!state.undo && state.binned?.length) emptyReceiptBin(); // nobody can want them back any more
+    for (let id; goesOn() && (id = books.gone[0]); save()) await eraseReceipt(id, who);
+    for (let r; goesOn() && (r = receiptsToSend().find((x) => !cantSend.has(x.id))); save()) {
+      await sendReceipt(r, who);
+      if (RECEIPT_SCREENS.includes(state.v)) redraw();
+    }
+    books.trouble = '';
+  } catch (e) {
+    if (!e.why) console.error(e);
+    books.trouble = e.why || 'other';
+    if (e.why === 'list' || e.why === 'busy') books.last = Date.now();
+  }
+  if (state.sync === who) save();
+  showSyncStatus();
+}
+
+// ---- the file of one, from this device or else from the server; undefined when neither has it right now
+
+const fetching = new Map();
+const receiptBlob = async (id) => (await readReceipt('files', id)) || fetchReceipt(id);
+function fetchReceipt(id) {
+  if (!isSentReceipt({ id }) || state.sync.stop) return;
+  if (!fetching.has(id))
+    fetching.set(
+      id,
+      getReceiptFile(id, state.sync).finally(() => fetching.delete(id)),
+    );
+  return fetching.get(id);
+}
+async function getReceiptFile(id, who) {
+  const { type } = receiptById(id) || {},
+    { n, b } = receiptBooks().up[id],
+    parts = [];
+  try {
+    for (let i = 0; i < n; i++) {
+      const doc = await database(receiptPartPath(who, id, i), null, null, PHOTO_PATIENCE_MS);
+      parts.push(fromBase64(doc.fields.d.bytesValue));
+    }
+  } catch (e) {
+    if (!e.why) console.error(e);
+    return;
+  }
+  const file = new Blob(parts, { type });
+  if (state.sync !== who || !receiptById(id) || file.size !== b) return;
+  await writeReceipts('files', [[id, file]]); // without room for it, it still shows this once
+  if (state.sync === who) return file;
+  deleteReceiptFiles([id]); // signed out meanwhile
+}
+
+// ---- on the screen
+
+// where they go, before he takes a photo
+const receiptNote = () =>
+  `<p class="soft" id="receiptnote">Receipts can contain personal details. ${
+    state.sync ? 'They sync to your account only.' : 'They stay on this device.'
+  }</p>`;
+const receiptPlace = (r) => (!state.sync || isSentReceipt(r) ? '' : r.u ? 'Not sent yet' : 'Only on this device');
+const receiptQuestion = () => {
+  const n = receiptsHere().length;
+  if (!state.sync || !n || receiptBooks().keep || !receiptBooks().seen) return ''; // first see which are in the account already
+  return `<div class="news asks" id="receiptask"><p>${n === 1 ? 'One receipt is' : `${n} receipts are`} only on this device. Sync ${n === 1 ? 'it' : 'them'} to the account ${esc(state.sync.email)}?</p>${actionButton('syncreceipts', '', n === 1 ? 'Sync it' : 'Sync them', 'quiet')}${actionButton('keepreceipts', '', n === 1 ? 'Keep it here' : 'Keep them here', 'link')}</div>`;
+};
+// for the page about the account
+const receiptStatus = () => {
+  const n = receiptsToSend().length;
+  if (!n) return '';
+  const full = receiptsToSend().some((r) => cantSend.has(r.id));
+  return ` ${n === 1 ? 'One receipt is' : `${n} receipts are`} not sent yet.${full ? ' The space for receipts is used up.' : ''}`;
+};
+function ownReceipts(list) {
+  dropUndo();
+  for (const r of list) r.u = state.sync.uid;
+  render();
+  moveReceipts();
+}
+Object.assign(actions, {
+  syncreceipts() {
+    ownReceipts(receiptsHere());
+  },
+  keepreceipts() {
+    receiptBooks().keep = 1;
+    render();
+  },
+  syncreceipt() {
+    ownReceipts([receiptById(state.receipt)]);
+  },
+});
+
+// ---- signing in and out
+
+// what waited here for this login
+function receiptsBack() {
+  const mine = (state.held || []).filter((r) => r.u === state.sync.uid);
+  state.held = (state.held || []).filter((r) => !mine.includes(r));
+  state.receipts = [...state.receipts, ...mine].sort((a, b) => a.on - b.on);
+}
+async function sendReceipts() {
+  state.undo = null;
+  await movingReceipts;
+  await moveReceipts(true);
+  return !receiptsWaiting();
+}
+// Nothing of this login stays behind, except what exists nowhere else: that is kept, but not shown to whoever is here next
+function receiptsLeave() {
+  const mine = state.receipts.filter((r) => r.u),
+    waiting = receiptsToSend();
+  state.held = [...(state.held || []), ...waiting];
+  state.receipts = receiptsHere();
+  deleteReceiptFiles(mine.filter((r) => !waiting.includes(r)).map((r) => r.id));
+  for (const r of waiting) {
+    URL.revokeObjectURL(thumbUrls.get(r.id));
+    thumbUrls.delete(r.id);
+  }
+  deleteReceiptFiles(state.binned || []);
+  state.binned = [];
+  URL.revokeObjectURL(openReceipt.url);
+  openReceipt = { id: '', url: '' };
+  state.receipt = '';
+  cantSend.clear();
+}
+const receiptsOnSigningOut = () => {
+  const here = receiptsHere().length,
+    mine = state.receipts.length > here;
+  return `${mine ? ' Your receipts do too, and stay in your account.' : ''}${here ? ` ${here === 1 ? 'One receipt that is' : `${here} receipts that are`} only on this device ${here === 1 ? 'stays' : 'stay'} here.` : ''}`;
+};
+const receiptsUnsent = () => {
+  const n = receiptsToSend().length;
+  return n
+    ? `${n === 1 ? 'One receipt' : `${n} receipts`} couldn’t be sent. ${n === 1 ? 'It stays' : 'They stay'} on this device, hidden, until you sign in here again. `
+    : '';
+};
 
 /* ==== visitor.js ==== */
 // What somebody sees who has nothing here yet: not signed in, and nothing of his own on this device. One page that says what the app is
@@ -22566,7 +22958,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-2e7d8c15') {
+    if (all.length && all.at(-1) !== 'sheet-stock-3fef4a2d') {
       due = true;
       swap();
     }

@@ -4,7 +4,7 @@
 //   What is shared: stock, projects, hardware and paint, materials, locations, other items on the shopping list, the record of what was used,
 //   the maintenance checklist, the pictures of all these, see sync-photos.js,
 //   and the width of the saw blade.
-//   What never leaves the device: receipts.
+//   Receipts sync too, but to the person and not to the workspace: see sync-receipts.js.
 //
 //   state.sync   there only while signed in: uid, email, ws and name = the workspace, refresh = the key that keeps him signed in,
 //                base    what this device and the server last agreed on, per item: v = the item as text or null, t = its version there,
@@ -15,7 +15,7 @@
 //                blocks  numbers for labels that only this device gives out, see takeNumber()
 //                last    when it last compared notes; stop = why it doesn't any more: 'signin' or 'list'
 //                form    2 since the maintenance checklist and pictures are shared, see moveOver()
-//                names, up, unused  for pictures, see sync-photos.js
+//                names, up, unused  for pictures, see sync-photos.js; rc for receipts, see sync-receipts.js
 //
 // An item is one entry with a name of its own: s:<id> piece, p:<id> project, u:<id> supply, x:<id> other item, e:<time> used wood,
 // t:<id> maintenance task, m:<name> material, l:<name> location, and c:<letters> how far the numbers of labels are given out (c:# for pieces).
@@ -288,14 +288,14 @@ async function workspacesOf(uid, token) {
 }
 const docName = (ws, key) => `${DOCS()}/workspaces/${ws}/shared/${encodeURIComponent(key)}`;
 const PAGE = 300;
-// what changed on the server since at, as [{ key, v, t, o, at }], and the server's own time
-async function readChanges({ ws, at, from: place = 'shared' }, token) {
+// the entries of one place that changed since at, the oldest first, and the server's own time
+async function readNewer(parent, place, at, token, page = PAGE) {
   const out = [];
   let from = null,
     now = '';
   for (;;) {
     const d = await database(
-      `/workspaces/${ws}:runQuery`,
+      `${parent}:runQuery`,
       {
         structuredQuery: {
           from: [{ collectionId: place }],
@@ -304,24 +304,31 @@ async function readChanges({ ws, at, from: place = 'shared' }, token) {
           }),
           orderBy: [{ field: { fieldPath: 'at' } }, { field: { fieldPath: '__name__' } }],
           ...(from && { startAt: { before: false, values: from } }),
-          limit: PAGE,
+          limit: page,
         },
       },
       token,
     );
     const docs = d.filter((x) => x.document).map((x) => x.document);
     now = d.at(-1)?.readTime || now;
-    for (const x of docs)
-      out.push({
-        key: decodeURIComponent(x.name.split('/').pop()),
-        v: x.fields.gone.booleanValue ? null : x.fields.v.stringValue,
-        t: x.updateTime,
-        o: (x.fields.ops.arrayValue.values || []).map((y) => y.stringValue),
-        at: x.fields.at.timestampValue,
-      });
-    if (docs.length < PAGE) return { docs: out, now };
+    out.push(...docs);
+    if (docs.length < page) return { docs: out, now };
     from = [{ timestampValue: docs.at(-1).fields.at.timestampValue }, { referenceValue: docs.at(-1).name }];
   }
+}
+// what changed in a workspace since at, as [{ key, v, t, o, at }]
+async function readChanges({ ws, at, from = 'shared' }, token) {
+  const { docs, now } = await readNewer(`/workspaces/${ws}`, from, at, token);
+  return {
+    now,
+    docs: docs.map((x) => ({
+      key: decodeURIComponent(x.name.split('/').pop()),
+      v: x.fields.gone.booleanValue ? null : x.fields.v.stringValue,
+      t: x.updateTime,
+      o: (x.fields.ops.arrayValue.values || []).map((y) => y.stringValue),
+      at: x.fields.at.timestampValue,
+    })),
+  };
 }
 // all of it or nothing. Refused if anybody changed one of them since this device last read it
 async function writeItems(items, op) {
@@ -475,6 +482,7 @@ async function round() {
   planSync(!who.trouble && changedItems().length ? 1500 : undefined);
   if (who.trouble) return;
   movePhotos();
+  moveReceipts();
   showToGuests().catch((e) => e.why || console.error(e)); // the next round tries again
 }
 const isStillMember = async ({ uid, ws, guest }) => {
@@ -503,15 +511,19 @@ function syncSoon() {
 }
 document.addEventListener('visibilitychange', () => (document.hidden ? clearTimeout(syncTimer) : planSync(300)));
 addEventListener('online', () => planSync(300));
-let fingerDown = 0;
-document.addEventListener('pointerdown', () => ((fingerDown = 1), (lastTouch = Date.now())), true);
+let fingerDown = 0,
+  choosingFile = 0; // the camera or the list of files is open; a screen drawn anew meanwhile would lose what he picks
+document.addEventListener('pointerdown', () => ((fingerDown = 1), (choosingFile = 0), (lastTouch = Date.now())), true);
 for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => (fingerDown = 0), true);
+document.addEventListener('click', (e) => e.target.type === 'file' && (choosingFile = 1), true);
+for (const t of ['change', 'cancel']) document.addEventListener(t, () => (choosingFile = 0), true);
 
 // ---- on the screen
 
 // Changes from elsewhere never come in under his fingers: not while he types, drags, talks or has a menu open
 const isBusy = () =>
   fingerDown ||
+  choosingFile ||
   recogniser ||
   sheet.open ||
   $('full').open ||
@@ -538,17 +550,18 @@ const syncStatus = () => {
   const { last, trouble, stop } = state.sync,
     n = waitingChanges(),
     waiting = n ? ` ${n === 1 ? 'One change is' : n + ' changes are'} waiting to be sent.` : '';
-  if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting;
+  if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting + receiptStatus();
   if (stop === 'list')
     return `This stock belongs to another account now.${n ? ` ${n === 1 ? 'One change' : n + ' changes'} made on this device couldn’t be sent. If you need them, save a backup before you go on.` : ''}`;
   if (trouble === 'offline' && state.sync.guest)
     return `No connection right now. You see the stock as it was${last ? ' ' + agoText(last) : ''}.`;
-  if (trouble === 'offline') return `No connection right now. Everything works, and it catches up by itself.${waiting}`;
+  if (trouble === 'offline')
+    return `No connection right now. Everything works, and it catches up by itself.${waiting}${receiptStatus()}`;
   if (trouble === 'busy') return `The free amount for today is used up. It goes on tomorrow.${waiting}`;
   if (syncIsStuck()) return `Syncing isn’t working at the moment. Nothing is lost, and it keeps trying.${waiting}`;
   if (trouble) return `That didn’t work. It tries again by itself.${waiting}`;
   return last
-    ? `Up to date, checked ${agoText(last)}.${photosToGet().length ? ' Pictures are still coming.' : ''}`
+    ? `Up to date, checked ${agoText(last)}.${photosToGet().length ? ' Pictures are still coming.' : ''}${receiptStatus()}`
     : 'Getting everything…';
 };
 // It syncs by itself, so there is nothing to tap. Only when it went wrong several times in a row, and neither the signal
@@ -570,8 +583,8 @@ Object.assign(screens, {
     const guestOf = guestRows();
     return {
       h: !s
-        ? `<h1 class="vh">Sign in</h1><p>Your stock and projects belong to your account. Sign in with the same email on your phone and computer, and you have them on both. Receipts stay on each device.</p>${signInForm()}${guestOf && setCard(guestOf, 'Where you are a guest')}${visitorBackup()}`
-        : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are the same on all your devices. Receipts stay on this one.</p>${setCard(
+        ? `<h1 class="vh">Sign in</h1><p>Your stock, projects and receipts belong to your account. Sign in with the same email on your phone and computer, and you have them on both.</p>${signInForm()}${guestOf && setCard(guestOf, 'Where you are a guest')}${visitorBackup()}`
+        : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list, the maintenance checklist and receipts are the same on all your devices.</p>${setCard(
             (s.stop === 'signin'
               ? ''
               : s.stop === 'list'
@@ -683,7 +696,8 @@ async function moveToOwn(who, anyway) {
   forgetScreens();
   state.undo = null;
   const { uid, email, refresh } = who;
-  state.sync = freshSync({ uid, email, refresh, ...place });
+  // the receipts go along: they belong to the account, whichever stock it has
+  state.sync = freshSync({ uid, email, refresh, rc: who.rc, ...place });
   state.news =
     'Your account has a stock of its own now. What you saw here before is still there, in the other account.';
   state.v = 'home';
@@ -715,6 +729,7 @@ async function joinNow(add) {
   state.sync = freshSync(who);
   state.v = 'sync';
   state.hist = ['home'];
+  receiptsBack();
   render();
   await syncNow();
   if (state.v === 'sync') render();
@@ -747,13 +762,14 @@ async function sendTheRest() {
     movePhotos();
     while (movingPhotos && photosToSend().length) await new Promise((ok) => setTimeout(ok, 200));
     if (state.sync !== who) return false;
-    if (who.last >= since && !waitingChanges()) return true;
+    if (who.last >= since && !waitingChanges()) return sendReceipts();
   }
   return false;
 }
 function signOut() {
   forgetGuestViews(state.sync.uid);
   const old = whatWasHere();
+  receiptsLeave();
   const fresh = freshState();
   for (const k of OWN_LISTS)
     if (k !== 'tasks') state[k] = old ? old[k] : fresh[k];
@@ -816,7 +832,7 @@ Object.assign(actions, {
     const back = whatWasHere();
     openSheet(
       'Sign out',
-      `<div class="ask"><p>Your stock leaves this device${back?.stock?.length ? ' and what it had before is back' : ''}. What was changed here is sent first.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+      `<div class="ask"><p>Your stock leaves this device${back?.stock?.length ? ' and what it had before is back' : ''}.${receiptsOnSigningOut()} What was changed here is sent first.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
     );
   },
   async signoutnow() {
@@ -841,6 +857,6 @@ function askToSignOutAnyway() {
   const n = waitingChanges();
   openSheet(
     'Sign out',
-    `<div class="ask"><p>${n ? `${n === 1 ? 'One change' : n + ' changes'} couldn’t be sent and would be lost. ` : ''}The stock leaves this device.</p>${actionButton('signoutanyway', '', 'Sign out anyway', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+    `<div class="ask"><p>${n ? `${n === 1 ? 'One change' : n + ' changes'} couldn’t be sent and would be lost. ` : ''}${receiptsUnsent()}The stock leaves this device.${receiptsOnSigningOut()}</p>${actionButton('signoutanyway', '', 'Sign out anyway', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
   );
 }

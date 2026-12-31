@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.86',
+    '31 Dec 2026, 12:58',
+    [
+      'Receipts belong to your account now: signed in, you find them on every device you use, the list with small pictures first and each file when you open it. Nobody else’s account gets them, whatever stock they may look at.',
+      'Below the list it says that a receipt can contain personal details and where it goes: to your account when you are signed in, otherwise it stays on the device.',
+      'Receipts that were on a device before are not sent by themselves. “Receipts” asks once, and on the page of each one there is “Sync to your account”.',
+      'A receipt that hasn’t been sent yet says so in the list. It is sent as soon as there is a connection and the server takes receipts.',
+      'Signing out takes your receipts off the device; they stay in your account. Those that couldn’t be sent are kept, hidden, until you sign in there again.',
+      'Without signing in, the red dot now leads to “Sign in” for receipts too.',
+    ],
+  ],
+  [
     '0.85',
     '31 Dec 2026, 12:52',
     [

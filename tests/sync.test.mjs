@@ -902,3 +902,237 @@ test('somebody with a stock of their own looks at another one: both stay apart, 
     { stock: [piece({ id: 1, no: 'M1', note: 'theirs', on: 1798700000000 })], lastNo: 1 },
   );
 });
+
+// ---- receipts: they belong to the person. All of them are made up
+
+const pdf = (name, size = 40) => ({ name, mimeType: 'application/pdf', buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(size, name)]) }); // prettier-ignore
+const pictureOfPaper = async (page) =>
+  Buffer.from(
+    await page.evaluate(() => {
+      const c = Object.assign(document.createElement('canvas'), { width: 1500, height: 3000 }),
+        x = c.getContext('2d');
+      x.fillStyle = '#fff';
+      x.fillRect(0, 0, 1500, 3000);
+      x.fillStyle = '#222';
+      x.font = '60px sans-serif';
+      x.fillText('Sample shop, item 12.50', 100, 300);
+      return c.toDataURL('image/jpeg').split(',')[1];
+    }),
+    'base64',
+  );
+const openReceipts = async ({ page }) => {
+  if (!(await page.locator('#opts').count())) await page.tap('#back');
+  await page.tap('#opts');
+  await page.tap('#o-receipts');
+  await page.waitForSelector('#receiptcamera', { state: 'attached' });
+};
+// the way he does it: while he is choosing, the screen must not be drawn anew, or the file would be lost
+const addReceipt = async ({ page }, file) => {
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.tap('label:has(#receiptfile)')]);
+  await page.waitForTimeout(700);
+  await chooser.setFiles(file);
+};
+const receiptList = async ({ page }) => (await stored(page)).receipts.map((r) => r.name || r.type);
+const becomes = async (what, get, want) => {
+  for (let i = 0; ; i++) {
+    const got = await get();
+    if (JSON.stringify(got) === JSON.stringify(want)) return;
+    assert.ok(i < 50, `${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+    await new Promise((ok) => setTimeout(ok, 200));
+  }
+};
+// the files in a device's own database, by id: how big each is
+const receiptFiles = ({ page }) =>
+  page.evaluate(
+    async () =>
+      (await indexedDB.databases()).some((x) => x.name === 'sheet-stock-receipts') &&
+      new Promise((ok) => {
+        indexedDB.open('sheet-stock-receipts', 1).onsuccess = ({ target: { result: db } }) => {
+          const store = db.transaction('files').objectStore('files'),
+            keys = store.getAllKeys(),
+            all = store.getAll();
+          all.onsuccess = () => (
+            db.close(),
+            ok(Object.fromEntries(keys.result.map((k, i) => [k, all.result[i].size])))
+          );
+        };
+      }),
+  );
+const onServer = async (uid) => {
+  const all = async (place) => (await request('GET', `/people/${uid}/${place}?pageSize=300`, null, 'owner')).body.documents || []; // prettier-ignore
+  return [
+    (await all('receipts')).filter((d) => !d.fields.gone.booleanValue).length,
+    (await all('receiptfiles')).length,
+  ];
+};
+const lookAgain = (d) => edit(d.page, (s) => s.sync && Object.assign(s.sync.rc, { last: 0 }));
+const signOutHere = async ({ page }, end = '.visitor') => {
+  await edit(page, (s) => Object.assign(s, { v: 'sync', hist: ['home'] }));
+  await page.tap('#b-signout-');
+  const question = await page.locator('.ask').innerText();
+  await page.tap('#b-signoutnow-');
+  await page.waitForSelector(end);
+  return question;
+};
+
+test('receipts: on every device of the same login, on no one else’s, and gone everywhere once removed', async () => {
+  await pair(async (a, mate, { ws, x, y }) => {
+    const b = await device();
+    await signIn(b, x.email);
+    await settled(b.page, 0);
+    await openReceipts(a);
+    assert.match(await a.page.locator('#receiptnote').innerText(), /personal details\. They sync to your account only/);
+    await a.page.setInputFiles('#receiptcamera', { name: 'x.jpg', mimeType: 'image/jpeg', buffer: await pictureOfPaper(a.page) }); // prettier-ignore
+    await becomes('added', () => receiptList(a), ['image/jpeg']);
+    await addReceipt(a, pdf('big.pdf', 2e6)); // three parts
+    await becomes('both added', () => receiptList(a), ['image/jpeg', 'big.pdf']);
+    await becomes('sent', () => onServer(x.localId), [2, 4]);
+    await becomes('marked as sent', () => a.page.locator('.receipts').innerText().then((t) => /not sent|only on/i.test(t)), false); // prettier-ignore
+
+    await lookAgain(b);
+    await becomes('list', () => receiptList(b), ['image/jpeg', 'big.pdf']);
+    await openReceipts(b);
+    await b.page.waitForFunction(() => document.querySelector('.receipts img')?.naturalWidth === 320);
+    assert.deepEqual(await receiptFiles(b), {}); // the files only come when somebody looks
+    await b.page.locator('.receipts button').last().tap();
+    await b.page.waitForFunction(() => document.querySelector('.paper img')?.naturalWidth === 1200);
+    await b.page.tap('#back');
+    await b.page.locator('.receipts button').first().tap();
+    await becomes('the same files', async () => await receiptFiles(b), await receiptFiles(a));
+
+    // the other person on the same list has the stock and nothing of the receipts
+    await lookAgain(mate);
+    await compare(mate);
+    await openReceipts(mate);
+    assert.deepEqual([await receiptList(mate), await receiptFiles(mate)], [[], false]);
+    assert.ok(!/receipt|big\.pdf/.test(JSON.stringify(await itemsOf(ws))));
+    assert.deepEqual(await onServer(y.localId), [0, 0]);
+
+    // removed with Undo, then for good
+    await b.page.tap('#b-binreceipt-');
+    await b.page.tap('#undo button');
+    await compare(b);
+    assert.deepEqual(await onServer(x.localId), [2, 4]);
+    await b.page.locator('.receipts button').first().tap();
+    await b.page.tap('#b-binreceipt-');
+    await b.page.waitForSelector('#undo', { state: 'hidden', timeout: 12000 });
+    await compare(b);
+    await becomes('erased', () => onServer(x.localId), [1, 1]);
+    await lookAgain(a);
+    await becomes('gone on the first device', () => receiptList(a), ['image/jpeg']);
+    assert.equal(Object.keys(await receiptFiles(a)).length, 1);
+    assert.deepEqual(b.errors, []);
+    await b.context.close();
+  });
+});
+test('receipts from before are only sent after a yes, and stay when the login leaves', async () => {
+  const x = await newPerson('older@example.com');
+  await setWorkspace('older', [x.localId]);
+  const d = await device();
+  await openReceipts(d);
+  assert.match(await d.page.locator('#receiptnote').innerText(), /They stay on this device/);
+  await addReceipt(d, pdf('first.pdf'));
+  await becomes('added', () => receiptList(d), ['first.pdf']);
+  await d.page.tap('#back');
+  await signIn(d, x.email);
+  await settled(d.page, 0);
+  await compare(d);
+  await openReceipts(d);
+  assert.match(
+    await d.page.locator('#receiptask').innerText(),
+    /One receipt is only on this device.*older@example\.com/,
+  );
+  await d.page.tap('#b-keepreceipts-');
+  assert.equal(await d.page.locator('#receiptask').count(), 0);
+  await addReceipt(d, pdf('second.pdf'));
+  await becomes('only the new one', () => onServer(x.localId), [1, 1]);
+  assert.match(
+    await signOutHere(d, '#b-start-stock'),
+    /Your receipts do too.*One receipt that is only on this device stays here/,
+  );
+  assert.deepEqual(await receiptList(d), ['first.pdf']);
+  await becomes('files left', async () => Object.keys(await receiptFiles(d)).length, 1);
+
+  await signIn(d, x.email);
+  await becomes('back from the account', () => receiptList(d), ['first.pdf', 'second.pdf']);
+  await openReceipts(d);
+  await d.page.tap('#b-syncreceipts-');
+  await becomes('both', () => onServer(x.localId), [2, 2]);
+  assert.deepEqual(d.errors, []);
+  await d.context.close();
+});
+test('receipts that can’t be sent are not lost by signing out, nor shown to the next one', async () => {
+  const [x, y] = [await newPerson('one@example.com'), await newPerson('next@example.com')];
+  await setWorkspace('mine', [x.localId]);
+  await setWorkspace('theirs', [y.localId]);
+  const d = await device('new'),
+    signInFirst = async (email) => {
+      await d.page.tap('#b-page-sync');
+      await signInHere(d, email);
+    };
+  await signInFirst(x.email);
+  await settled(d.page, 0);
+  await openReceipts(d);
+  // as long as the new rules are not published, the server refuses them; the stock goes on
+  await d.context.route(/8085/, (r) =>
+    (r.request().postData() || '').includes('/people/')
+      ? r.fulfill({ status: 403, json: { error: { status: 'PERMISSION_DENIED', message: 'no' } } })
+      : r.continue(),
+  );
+  await addReceipt(d, pdf('waiting.pdf'));
+  await becomes('waits', () => d.page.locator('.receipts small').first().innerText().then((t) => t.includes('Not sent yet')), true); // prettier-ignore
+  await compare(d);
+  await signOutHere(d, '#b-signoutanyway-');
+  assert.match(
+    await d.page.locator('.ask').innerText(),
+    /One receipt couldn’t be sent. It stays on this device, hidden/,
+  );
+  await d.page.tap('#b-signoutanyway-');
+  await d.page.waitForSelector('.visitor');
+  assert.deepEqual(await receiptList(d), []);
+  await d.context.unroute(/8085/);
+
+  await signInFirst(y.email);
+  await settled(d.page, 0);
+  await openReceipts(d);
+  assert.equal(await d.page.locator('.receipts button, #receiptask').count(), 0);
+  await signOutHere(d);
+  await signInFirst(x.email);
+  await becomes('back', () => receiptList(d), ['waiting.pdf']);
+  await becomes('sent now', () => onServer(x.localId), [1, 1]);
+  assert.deepEqual(await onServer(y.localId), [0, 0]);
+  assert.deepEqual(d.errors, []);
+  await d.context.close();
+});
+test('receipts of a backup, loaded before signing in, are not in the account twice, and a removed one can come back', async () => {
+  const x = await newPerson('backup@example.com');
+  await setWorkspace('backup', [x.localId]);
+  const d = await device();
+  await signIn(d, x.email);
+  await settled(d.page, 0);
+  await openReceipts(d);
+  await addReceipt(d, pdf('account.pdf'));
+  await becomes('added', () => receiptList(d), ['account.pdf']);
+  await addReceipt(d, pdf('removed.pdf'));
+  await becomes('sent', () => onServer(x.localId), [2, 2]);
+  const { receipts } = await stored(d.page),
+    data = `data:application/pdf;base64,${Buffer.from('%PDF-1.4').toString('base64')}`,
+    file = { app: 'sheet-stock', mm: 1, at: '1/1/2026', stock: [], mats: [], locs: ['Workshop'], receipts, files: Object.fromEntries(receipts.map((r) => [r.id, data])) }; // prettier-ignore
+  await d.page.locator('.receipts button').first().tap();
+  await d.page.tap('#b-binreceipt-');
+  await signOutHere(d, '#b-start-stock, .visitor');
+  assert.deepEqual(await onServer(x.localId), [1, 1]);
+  await edit(d.page, (s) => Object.assign(s, { local: 1, v: 'files', hist: ['home'] }));
+  await d.page.setInputFiles('#restore', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) }); // prettier-ignore
+  await d.page.tap('#b-doload-');
+  await becomes('loaded', () => receiptList(d), ['account.pdf', 'removed.pdf']);
+  await edit(d.page, (s) => Object.assign(s, { v: 'home', hist: [] }));
+  await signIn(d, x.email);
+  await settled(d.page, 0);
+  await openReceipts(d);
+  await d.page.tap('#b-syncreceipts-');
+  await becomes('both', () => onServer(x.localId), [2, 2]);
+  assert.deepEqual(await receiptList(d), ['account.pdf', 'removed.pdf']);
+  assert.deepEqual(d.errors, []);
+  await d.context.close();
+});

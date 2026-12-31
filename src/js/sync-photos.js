@@ -8,7 +8,7 @@
 //   unused   names on the server that nothing refers to any more, and since when. After a day, when nobody can want it back
 //            with Undo, the picture is erased on the server
 //
-// Receipts are not among these: they are in a database of their own, which nothing in here reads.
+// Receipts are not among these: they belong to a person, not to the stock, see sync-receipts.js.
 
 const sharedName = (k) => (state.sync.names[k] ??= newId().toString(36));
 function nameHere(name) {

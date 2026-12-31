@@ -17,7 +17,7 @@
 //            work = the project picked last (0 = none): Reserve goes straight to it, its name is on the button
 //   uses     what was taken from the stock and when, see usage.js
 //   days     what changed on which day, see days.js; fact = the day a fun fact was last on the home screen and which ones, nofact 1 = none there, see statistics.js
-//   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go
+//   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go, held = see sync-receipts.js
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
 //   sf, by, rev  filters and sorting of My stock; sf.st = which of STATES to show, empty = all that is there; sf.txt = what is searched for, see search.js

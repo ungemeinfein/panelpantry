@@ -28,7 +28,9 @@ const menuHtml = () => {
             'Sign in',
             ...(ownThings().length
               ? ['Your stock is only on this device', ' class="due"']
-              : ['Same stock on phone and computer']),
+              : state.receipts.length
+                ? ['Your receipts are only on this device', ' class="due"']
+                : ['Same stock on phone and computer']),
           )
       : soon('user', 'Sign in')
   }</ul></nav>`;

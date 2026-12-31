@@ -63,8 +63,8 @@ function readBuying(m) {
 async function receiptsForBackup() {
   const receipts = [],
     files = [];
-  for (const r of state.receipts) {
-    const b = await readReceipt('files', r.id);
+  for (const { u, ...r } of state.receipts) {
+    const b = await receiptBlob(r.id);
     if (!b) continue;
     files.push(new Blob([`${files.length ? ',' : ',"files":{'}"${r.id}":"${await dataUrl(b)}"`]));
     receipts.push(r);

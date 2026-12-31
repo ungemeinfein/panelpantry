@@ -753,7 +753,8 @@ const actions = {
       state.backed = new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
       render();
     };
-    const { receipts, files } = await receiptsForBackup();
+    const { receipts, files } = await receiptsForBackup(),
+      missing = state.receipts.length - receipts.length;
     const f = new File(
       [
         JSON.stringify({
@@ -783,6 +784,10 @@ const actions = {
       { type: 'application/json' },
     );
     if (await saveFile(f)) done();
+    if (missing)
+      showError(
+        `${receiptsText(missing)} couldn’t be fetched, so the backup is without ${missing === 1 ? 'it' : 'them'}.`,
+      );
   },
   csv() {
     saveFile(new File([stockCsv()], fileName('csv'), { type: 'text/csv' }));
@@ -980,7 +985,7 @@ const actions = {
     }, 200);
   },
   reset() {
-    deleteReceiptFiles(state.receipts.map((r) => r.id));
+    deleteReceiptFiles([...state.receipts, ...(state.held || [])].map((r) => r.id));
     state = freshState();
     migratePhotos();
     document.body.classList.remove('shownotes');

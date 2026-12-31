@@ -6,7 +6,10 @@
 // Its number is never given again, see numbers.js: it may stand on wood by now.
 
 const deleteQuestion = (what, text, options) => {
-  openSheet('Delete it?', `<div class="about"><b>Delete ${what}?</b>${text.map((t) => `<p>${t}</p>`).join('')}</div><ul>${options}</ul>`);
+  openSheet(
+    'Delete it?',
+    `<div class="about"><b>Delete ${what}?</b>${text.map((t) => `<p>${t}</p>`).join('')}</div><ul>${options}</ul>`,
+  );
   sheet.dataset.stay = true; // it takes the place of the menu
 };
 const MISTAKES = 'For something entered by mistake or twice.';

@@ -3641,6 +3641,17 @@ input[type='date'] {
   border-radius: var(--radius);
   background: var(--card);
 }
+.news.asks {
+  flex-wrap: wrap;
+}
+.news.asks p {
+  flex-basis: 100%;
+}
+#receiptnote {
+  margin: 0;
+  font-size: 16px;
+  text-align: center;
+}
 .news p {
   flex: 1;
   margin: 0;

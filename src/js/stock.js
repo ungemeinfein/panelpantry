@@ -20,7 +20,7 @@ const notBackedUp = () => {
   const last = state.backedAt || Date.parse(state.backed) || 0;
   return state.stock.filter((p) => !last || Math.max(p.on || 0, p.ed || 0) > last);
 };
-const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0));
+const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0) && !isSentReceipt(r));
 const suppliesNotBackedUp = () => state.supplies.filter((s) => Math.max(s.on || 0, s.ed || 0) > (state.backedAt || 0));
 // Signed in, the stock is on the server and on every other device too, so nobody is asked for a backup then. A sign-in that has stopped
 // sends nothing any more and doesn't count.

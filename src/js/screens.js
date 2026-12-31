@@ -360,7 +360,7 @@ ${listTools(!state.stock.length || !there ? '' : any ? `${sum(found, statusCount
           small: state.backed
             ? 'Last saved ' + esc(state.backed)
             : stockIsShared()
-              ? 'Not needed every day, as your stock is on all your devices. Receipts are only on this one.'
+              ? 'Not needed every day, as everything is on all your devices.'
               : 'Nothing saved yet. Lose the phone, lose the stock.',
         }) +
           (state.sync

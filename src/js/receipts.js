@@ -1,6 +1,7 @@
 // Receipts and invoices: a photo or a file each, kept in the order they were added.
 //
-//   state.receipts   id (unique across phones), on when added, type of the file, name of a file that was chosen
+//   state.receipts   id (unique across phones), on when added, type of the file, name of a file that was chosen,
+//                    u = the login it belongs to, see sync-receipts.js
 //   state.binned     ids of removed ones, whose files go once Undo is over
 //
 // The files are far bigger than the photos of pieces and never stop growing in number. So they have a database of their own and
@@ -70,6 +71,10 @@ async function deleteReceiptFiles(ids) {
 }
 function emptyReceiptBin() {
   const ids = (state.binned || []).filter((id) => !receiptById(id));
+  if (state.sync) {
+    const books = receiptBooks();
+    books.gone = unique([...books.gone, ...ids.filter((id) => books.up[id] || books.begun[id])]);
+  }
   state.binned = [];
   deleteReceiptFiles(ids);
 }
@@ -80,6 +85,7 @@ const toJpeg = (canvas, quality) =>
   new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no()), 'image/jpeg', quality));
 const receiptThumb = async (file) => toJpeg(await shrinkImage(file, THUMB_SIDE), 0.75);
 const isPdf = async (file) => (await file.slice(0, 1024).text()).includes('%PDF-');
+const newReceiptId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 async function addReceipts(files) {
   let err = '';
   for (const file of files) {
@@ -98,7 +104,7 @@ async function addReceipts(files) {
       err = `That PDF is too big. ${MOST_MB} MB is the most.`;
       continue;
     }
-    const id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const id = newReceiptId();
     if (!(await writeReceipts('files', [[id, kept]]))) {
       err = 'No room for more receipts in this browser.';
       break;
@@ -110,6 +116,7 @@ async function addReceipts(files) {
       on: Math.max(Date.now(), (state.receipts.at(-1)?.on || 0) + 1), // no two alike, so the order is clear
       type: kept.type,
       name: kept.type === PDF ? String(file.name || '').slice(0, 80) : '',
+      ...(state.sync && { u: state.sync.uid }),
     });
     if (!save()) {
       state.receipts.pop();
@@ -123,9 +130,10 @@ async function addReceipts(files) {
       render();
     }
   }
-  if (state.v !== 'receipts') return; // left the screen meanwhile
+  if (state.v !== 'receipts') return moveReceipts(); // left the screen meanwhile
   state.err = err;
   render();
+  moveReceipts();
 }
 
 // ---- showing. Pictures come in after the screen is drawn; those of the list are kept, so it doesn't flicker
@@ -137,7 +145,7 @@ async function thumbUrl(id) {
   let b = await readReceipt('thumbs', id);
   if (!b) {
     // from a backup, which has none
-    const file = await readReceipt('files', id);
+    const file = await receiptBlob(id);
     if (!file) return '';
     b = await receiptThumb(file).catch(() => null);
     if (!b) return '';
@@ -148,19 +156,28 @@ async function thumbUrl(id) {
 }
 async function receiptUrl(id) {
   if (openReceipt.id === id) return openReceipt.url;
-  const file = await readReceipt('files', id);
+  const file = await receiptBlob(id);
   if (!file) return '';
   URL.revokeObjectURL(openReceipt.url);
   openReceipt = { id, url: URL.createObjectURL(file) };
   return openReceipt.url;
 }
+const missingReceipt = (id) =>
+  isSentReceipt({ id })
+    ? 'This receipt is in your account, but not on this device yet. Getting it needs a connection.'
+    : 'This file is no longer on the phone.';
 async function paintReceipts() {
+  if (!RECEIPT_SCREENS.includes(state.v)) return;
+  if (state.sync && Date.now() - receiptBooks().last > NEWS_MS) moveReceipts();
+  if (state.v === 'receipt' && receiptById(state.receipt).type === PDF) receiptBlob(state.receipt); // so that it opens at once
   for (const im of document.querySelectorAll('#view img[data-receipt]:not([src])')) {
     if (!im.isConnected) continue; // another screen by now
-    const { receipt, full } = im.dataset,
-      url = await (full ? receiptUrl(receipt) : thumbUrl(receipt));
+    const { receipt, full } = im.dataset;
+    // the small one until the big one has come from the server
+    if (full && openReceipt.id !== receipt && !(await readReceipt('files', receipt))) im.src = await thumbUrl(receipt);
+    const url = await (full ? receiptUrl(receipt) : thumbUrl(receipt));
     if (url) im.src = url;
-    else im.closest('button').innerHTML = '<span class="soft">This picture is no longer on the phone.</span>';
+    else im.closest('button').innerHTML = `<span class="soft">${missingReceipt(receipt)}</span>`;
   }
 }
 const receiptImage = (r, full) => {
@@ -170,13 +187,13 @@ const receiptImage = (r, full) => {
 const receiptTile = (r) =>
   `<button data-a="receipt" data-v="${esc(r.id)}" aria-label="Receipt, added ${receiptDay(r)}${r.name ? ', ' + esc(r.name) : ''}">${
     r.type === PDF ? `<span class="pdf">${icon('receipt')}<b>PDF</b>${esc(r.name)}</span>` : receiptImage(r)
-  }<small>${receiptDay(r).replace(/ \d+$/, '')}</small></button>`;
+  }<small>${receiptDay(r).replace(/ \d+$/, '')}${receiptPlace(r) && `<br>${receiptPlace(r)}`}</small></button>`;
 
 Object.assign(screens, {
   receipts() {
     const all = [...state.receipts].sort((a, b) => b.on - a.on);
     return {
-      h: `<h1 class="vh">Receipts</h1>${
+      h: `<h1 class="vh">Receipts</h1>${receiptQuestion()}${
         unique(all.map(monthOf))
           .map(
             (m) =>
@@ -187,17 +204,17 @@ Object.assign(screens, {
           )
           .join('') || '<h2>No receipts yet.</h2>'
       }`,
-      b: `<label class="link">Choose a picture or PDF<input type="file" accept="image/*,application/pdf" multiple data-receipts id="receiptfile"></label><label class="pick main">${icon('camera')}Take a photo<input type="file" accept="image/*" capture="environment" data-receipts id="receiptcamera"></label>`,
+      b: `${receiptNote()}<label class="link">Choose a picture or PDF<input type="file" accept="image/*,application/pdf" multiple data-receipts id="receiptfile"></label><label class="pick main">${icon('camera')}Take a photo<input type="file" accept="image/*" capture="environment" data-receipts id="receiptcamera"></label>`,
     };
   },
   receipt() {
     const r = receiptById(state.receipt);
     return {
-      h: `<div><h1>${receiptDay(r)}</h1>${r.name ? `<p class="soft name">${esc(r.name)}</p>` : ''}</div>${
+      h: `<div><h1>${receiptDay(r)}</h1>${r.name ? `<p class="soft name">${esc(r.name)}</p>` : ''}${receiptPlace(r) && `<p class="soft">${receiptPlace(r)}</p>`}</div>${
         r.type === PDF
           ? actionButton('openpdf', '', `${icon('receipt')}Open PDF`, 'withicon')
           : `<button class="paper" data-a="readreceipt" aria-label="Show the receipt full screen">${receiptImage(r, 1)}</button>`
-      }<div class="links">${actionButton('sendreceipt', '', 'Send or save', 'link')}${actionButton('binreceipt', '', 'Remove', 'link')}</div>`,
+      }<div class="links">${state.sync && !r.u ? actionButton('syncreceipt', '', 'Sync to your account', 'link') : ''}${actionButton('sendreceipt', '', 'Send or save', 'link')}${actionButton('binreceipt', '', 'Remove', 'link')}</div>`,
     };
   },
 });
@@ -206,12 +223,12 @@ Object.assign(screens, {
 
 async function receiptFile() {
   const r = receiptById(state.receipt),
-    b = await readReceipt('files', r.id);
+    b = await receiptBlob(r.id);
   if (b)
     return new File([b], r.name || `receipt-${dayOf(new Date(r.on))}.${r.type === PDF ? 'pdf' : 'jpg'}`, {
       type: r.type,
     });
-  showError('This file is no longer on the phone.');
+  showError(missingReceipt(r.id));
 }
 Object.assign(actions, {
   receipt(d) {
