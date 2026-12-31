@@ -42,7 +42,7 @@ function paintBuying() {
 }
 const supplyLine = (s) =>
   nameHtml(s) +
-  (inPaint(s) ? `, ${volumeText(s.ml).replace(' ', '\u00a0')}` : '') +
+  (inPaint(s) ? `, ${midSentence(paintSize(s)).replace(/(\d) /, '$1\u00a0')}` : '') +
   (isRal(s.ral) ? `, RAL\u00a0${s.ral}` : '');
 const mostToBuy = () => (buying.s ? MOST_SUPPLY : MOST);
 

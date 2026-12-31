@@ -34,6 +34,7 @@ const MOST = 200, // of one piece, in stock or in a search
   MOST_TEXT = tr`${MOST} pieces is the most`;
 const MOST_SUPPLY = 999; // of one kind of hardware or paint
 const MOST_ML = 1e6, // of a bucket
+  MOST_CAN = 1000, // of a spray can, bigger ones are not made
   MOST_LEN = 2000, // of a screw, and its thickness
   MOST_D = 30;
 const oneDecimal = (x) => Math.round(toNumber(x) * 10) / 10;

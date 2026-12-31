@@ -1,4 +1,4 @@
-// Barcodes on boxes and buckets. A code is only a number: the name comes from what he typed in the first time (eans of a supply) or,
+// Barcodes on boxes, buckets and spray cans. A code is only a number: the name comes from what he typed in the first time (eans of a supply) or,
 // for a code the app has never seen, from a free public list on the web. That list is asked for nothing but the number.
 //
 //   state.scan   the code just scanned, while adding hardware or paint: code, id = the one it belongs to,
@@ -221,7 +221,7 @@ const eanRow = (s, action) =>
     name: 1,
     title: nameHtml(s),
     what: amountText(s),
-    facts: [inPaint(s) && volumeText(s.ml), esc(ralText(s.ral)), s.loc && factHtml('place', esc(s.loc))],
+    facts: [inPaint(s) && sizeBeside(s), esc(ralText(s.ral)), s.loc && factHtml('place', esc(s.loc))],
     pic: supplyPicture(s),
   });
 
@@ -314,6 +314,8 @@ Object.assign(actions, {
     state.tab = inPaint(like) ? 'paint' : 'hardware';
     state.scan.look = inPaint(like)
       ? {
+          k: like.k,
+          named: 1,
           name: like.name,
           amt: String(like.ml < 1000 ? like.ml : like.ml / 1000),
           unit: like.ml < 1000 ? 'ml' : 'l',

@@ -54,12 +54,13 @@ My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and 
 | ----------- | --------------------------------- | --------------------------------------------- |
 | My stock    | Material, Thickness, Size, Status | Material, Location, Thickness, Length, Recent |
 | My hardware | Kind, Status                      | Name, Amount left, Size, Location, Recent     |
-| My paint    | Colour, Type, Status              | Name, Amount left, Size, Location, Recent     |
+| My paint    | Colour, Type, Container, Status   | Name, Amount left, Size, Location, Recent     |
 | Find        | asked before the list             | Least waste, then as My stock                 |
 
 - **Search** is an icon in the bar at the top of the three lists, see `src/js/search.js`. It is for when browsing and filtering don't lead there, such as a number read off the wood, so it takes no room until it is tapped. It works within the filters that are on. Find has none: there he says what he needs.
 - **Status** means something else per list, as other things can happen: wood is free, reserved or used, a bucket is unopened, open or to buy.
 - **Colour** is only there for paint, and offers only the groups he has, as there are thirteen. A colour in between is in several groups, so “Red” reaches from pink to purple. Varnish, wax and oil are “Transparent”.
+- **Container** is only there for paint: bucket or spray can. A spray can has all that a bucket has, but it is another product, so its size always says what it is (“Spray can 400 ml”) where the number beside it doesn’t (“2 spray cans”), see `paintSize()` and `sizeBeside()` in `supplies.js`.
 - **Projects, the shopping list and the checklist** have neither: they are short, and in the order things are done. The shopping list has one filter, by project, once there is more than one on it.
 
 Adding works the same in all three lists: the plus at the top right, one question per screen with "Step n of m" and Cancel in the bar, "Check and save" at the end, and editing opens that same summary. “Add another” is only there for wood: a pile of offcuts shares material, thickness and location, and its number to write down comes in between. Hardware and paint have nothing to carry over, and saving leads to the list, with the plus in view. Wood asks in `screens.js` (`a_…`), hardware and paint in `supply-form.js` (`u_…`).

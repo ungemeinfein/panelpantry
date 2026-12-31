@@ -173,7 +173,7 @@ const shareSupply = async (s) => {
     title: screwName(s),
     middle: isRal(s.ral) ? withSample(photo, ralColour(s.ral)) : photo,
     cells: [
-      ...(inPaint(s) ? [[volumeText(s.ml)]] : []),
+      ...(inPaint(s) ? [[sizeBeside(s)]] : []),
       ...(BASES[s.base] ? [[BASES[s.base]]] : []),
       ...(ralText(s.ral) ? [[ralText(s.ral)]] : []),
       [amountText(s)],

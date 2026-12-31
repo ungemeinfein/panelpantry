@@ -1,9 +1,9 @@
 // My hardware and My paint: the same list as My stock, with the same filters, count and sorting on top (filterChips and listTools in
 // parts.js). Whatever changes in one of the three lists changes in all of them, or has its reason in docs/list-items.md.
 //
-//   state.uf  one entry per list, hardware and paint: c, b, k, st = what is picked of each filter below, empty = everything;
+//   state.uf  one entry per list, hardware and paint: c, b, p, k, st = what is picked of each filter below, empty = everything;
 //             by and rev = the sorting, txt = what is searched for, see search.js. The picks of an open question are in state.sf.pick, as in My stock
-//   state.uq  which filter is being asked for: c, b, k or st
+//   state.uq  which filter is being asked for: c, b, p, k or st
 
 const SUPPLY_FILTERS = {
   c: {
@@ -25,6 +25,13 @@ const SUPPLY_FILTERS = {
     values: { ...BASES, none: tr('Not entered') },
     of: (s) => [s.base || 'none'],
   },
+  p: {
+    name: tr('Container'),
+    title: tr('Filter by container'),
+    all: tr('All containers'),
+    values: CONTAINERS,
+    of: (s) => [s.k],
+  },
   k: {
     name: tr('Kind'),
     title: tr('Filter by kind'),
@@ -40,13 +47,14 @@ const SUPPLY_FILTERS = {
     of: (s) => [s.q && s.k !== 'piece' && 'full', s.o && 'open', s.low && 'low'],
   },
 };
-const filtersOf = (tab) => (tab === 'paint' ? ['c', 'b', 'st'] : ['k', 'st']);
-const blankSupplyFilter = () => ({ c: [], b: [], k: [], st: [], txt: null });
+const filtersOf = (tab) => (tab === 'paint' ? ['c', 'b', 'p', 'st'] : ['k', 'st']);
+const blankSupplyFilter = () => ({ c: [], b: [], p: [], k: [], st: [], txt: null });
 const supplyFilter = () => {
   const tab = state.tab === 'paint' ? 'paint' : 'hardware';
   state.uf ??= {};
   const f = (state.uf[tab] ??= blankSupplyFilter());
   f.c ??= []; // since 0.61
+  f.p ??= []; // since 0.90
   return f;
 };
 const suitsSupplyFilter = (f) => (s) =>

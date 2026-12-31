@@ -3434,6 +3434,7 @@ input[type='date'] {
   font-weight: 700;
 }
 .tally span {
+  text-wrap: balance;
   color: var(--soft);
   font-size: 15px;
 }

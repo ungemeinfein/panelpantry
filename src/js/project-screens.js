@@ -493,7 +493,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             open: ['opensupply', s.id],
             apart: 0,
             facts: [
-              inPaint(s) && volumeText(s.ml),
+              inPaint(s) && sizeBeside(s),
               ralHtml(s.ral),
               supplyTotal(s) ? tr`In stock: ${amountText(s)}` : amountText(s),
               s.no && tr`No. ${esc(s.no)}`,

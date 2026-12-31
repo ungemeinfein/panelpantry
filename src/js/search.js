@@ -53,7 +53,7 @@ const supplyWords = (s) =>
     ralText(s.ral),
     isRal(s.ral) && ralOther(s.ral),
     BASES[s.base],
-    KINDS[s.k],
+    KINDS[s.k] || CONTAINERS[s.k],
     s.loc,
     s.no,
     ...(s.eans || []),

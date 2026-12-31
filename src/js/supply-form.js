@@ -3,11 +3,13 @@
 //
 //   state.sup   what is being added or edited, see supplies.js; was = as it was when editing started, fix = { v, hist } where one answer is being changed from, old = all of it before that
 
+const PAINT_STEPS = ['u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_form'];
 const stepsOf = (s) =>
   ({
     piece: ['u_kind', 'u_name', 'u_loc', 'u_form'],
     box: ['u_kind', 'u_name', 'u_size', 'u_loc', 'u_form'],
-    bucket: ['u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_form'],
+    bucket: PAINT_STEPS,
+    can: PAINT_STEPS,
   })[s.k];
 const SUPPLY_STEPS = [
   ...SCAN_SCREENS,
@@ -57,8 +59,21 @@ const supplyAnswered = () => {
   go(v, 1);
 };
 const millilitres = (s) => Math.round(toNumber(s.amt) * (s.unit === 'l' ? 1000 : 1));
+// Most paint comes in buckets, so that is what it is until he says otherwise, or the name does. Nearly every spray can has 400 ml
+const USUAL_CAN = { amt: '400', unit: 'ml' };
+const inSprayCan = (name) => /spray|sprüh|aerosol/i.test(name);
+function putInto(s, k) {
+  if (s.k === k) return;
+  s.k = k;
+  if (k === 'can' && !toNumber(s.amt)) Object.assign(s, USUAL_CAN);
+  else if (k === 'can' && millilitres(s) > MOST_CAN)
+    s.unit = 'ml'; // “400” typed before
+  else if (k === 'bucket' && s.amt === USUAL_CAN.amt && s.unit === USUAL_CAN.unit)
+    Object.assign(s, { amt: '', unit: 'l' });
+}
 // what is wrong with the size, if anything
 const sizeError = (s) => {
+  if (s.k === 'can' && millilitres(s) > MOST_CAN) return tr('A spray can holds 1 litre at most.');
   if (inPaint(s)) return millilitres(s) > MOST_ML ? tr('1000 litres is the most.') : '';
   const len = Math.round(toNumber(s.len)),
     d = oneDecimal(s.d);
@@ -69,7 +84,7 @@ const sizeError = (s) => {
 };
 const typedSize = (s) =>
   inPaint(s)
-    ? millilitres(s) && volumeText(millilitres(s))
+    ? millilitres(s) && paintSize({ k: s.k, ml: millilitres(s) })
     : screwText({ len: Math.round(toNumber(s.len)), d: oneDecimal(s.d) });
 const KINDS = { piece: tr('Single pieces'), box: tr('Boxes of screws') };
 // what has been answered so far, each a way back to its question
@@ -136,16 +151,16 @@ Object.assign(screens, {
   u_name() {
     const { name, k } = state.sup;
     return {
-      h: `<h1>${tr('Specify name')}</h1>${textInput('sup.name', name, k === 'bucket' ? tr('Such as White paint') : k === 'box' ? tr('Such as Screws') : tr('Such as Hinge 35 mm'))}${k === 'bucket' ? scanButton() : ''}`,
+      h: `<h1>${tr('Specify name')}</h1>${textInput('sup.name', name, inPaint(state.sup) ? tr('Such as White paint') : k === 'box' ? tr('Such as Screws') : tr('Such as Hinge 35 mm'))}${inPaint(state.sup) ? scanButton() : ''}`,
       b: nextButton(),
     };
   },
   u_size() {
     const s = state.sup;
     return {
-      h: `${supplyPills(1)}<h1>${inPaint(s) ? tr('Specify bucket size') : tr('Specify screw size')}</h1><div class="partin details">${
+      h: `${supplyPills(1)}<h1>${inPaint(s) ? tr('Specify size') : tr('Specify screw size')}</h1><div class="partin details">${
         inPaint(s)
-          ? `<div class="volume">${supplyField('amt', tr('Bucket size'), s.amt, 'next', ' inputmode="decimal"')}${twoWays(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div>` // prettier-ignore
+          ? `${twoWays(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', s.k === 'can' ? tr('Spray can size') : tr('Bucket size'), s.amt, 'next', ' inputmode="decimal"')}${twoWays(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div>` // prettier-ignore
           : `<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'next', ' inputmode="decimal"')}</div>` // prettier-ignore
       }</div>`,
       b: (inPaint(s) ? '' : actionButton('nosize', '', tr("Doesn't matter"), 'link')) + nextButton(),
@@ -188,7 +203,7 @@ Object.assign(screens, {
           ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t || tr('nothing entered'))}`}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
           : '';
     return {
-      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), typedSize(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), ralText(readColour(s.ral)), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
+      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), s.k === 'bucket' && typedSize(s) ? `${CONTAINERS.bucket}, ${typedSize(s)}` : typedSize(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), ralText(readColour(s.ral)), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
 ${countSupply(s)}
 <section class="field"><h2>${tr('Pictures')}</h2>${
         pics.length
@@ -259,6 +274,11 @@ Object.assign(actions, {
   tothickness() {
     $('n-sup.d').focus();
   },
+  putinto(d) {
+    putInto(state.sup, d.v);
+    state.sup.named = 1;
+    render();
+  },
   unit(d) {
     state.sup.unit = d.v;
     render();
@@ -299,10 +319,11 @@ Object.assign(actions, {
     if (state.v === 'u_name') {
       if (!s.name.trim()) return showError(tr('Give it a name first.'));
       if (inPaint(s)) s.ral ||= ralInName(s.name);
+      if (inPaint(s) && !s.named && inSprayCan(s.name)) putInto(s, 'can');
       if (s.k === 'box' && !toNumber(s.len) && !toNumber(s.d)) Object.assign(s, sizeOutOfName(s.name));
     }
     if (state.v === 'u_size') {
-      if (inPaint(s) && !millilitres(s)) return showError(tr('Enter the bucket size first.'));
+      if (inPaint(s) && !millilitres(s)) return showError(tr('Enter the size first.'));
       if (sizeError(s)) return showError(sizeError(s));
     }
     if (state.v === 'u_ral') {

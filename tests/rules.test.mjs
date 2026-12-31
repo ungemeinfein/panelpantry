@@ -870,9 +870,10 @@ test('hardware and paint: similar names are worth a question, real differences a
     assert.ok(!alike(paint(a), paint(b)), `${a} is not ${b}`);
   const white = paint('White paint', { ral: '9010', base: 'water', no: 'A1' });
   assert.ok(alike(white, paint('White paint')), 'not said is no difference');
-  for (const more of [{ ml: 2500 }, { ral: '9016' }, { base: 'solvent' }, { no: 'A2' }])
+  for (const more of [{ ml: 2500 }, { ral: '9016' }, { base: 'solvent' }, { no: 'A2' }, { k: 'can' }])
     assert.ok(!alike(white, { ...white, ...more }), JSON.stringify(more));
   assert.ok(alike(white, paint('Something else', { no: 'A1' })), 'the same item number');
+  assert.ok(alike(paint('Black 400 ml', { k: 'can', ml: 400 }), paint('Black', { k: 'can', ml: 400 })));
   assert.ok(alike(piece('Butt hinge 60 mm'), piece('Butt hinges 60mm')));
   assert.ok(!alike(piece('Butt hinge 60 mm'), piece('Butt hinge 80 mm')));
   assert.ok(alike(box('Screws', 4, 50), box('Wood screws', 4, 50)));

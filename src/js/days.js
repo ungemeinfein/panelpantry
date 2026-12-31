@@ -2,7 +2,7 @@
 //
 //   state.days  one entry per day on which something changed: d = the day, and what changed on it, each with how much it came to in the end:
 //               w   pieces by id, in mm²: added, or corrected. What was used is in state.uses, with its own time
-//               s   hardware and paint by id|size: size = ml of a bucket, or piece or box; +2 = two more, -1 = one fewer
+//               s   hardware and paint by id|size: size = ml of a bucket or spray can, or piece or box; +2 = two more, -1 = one fewer
 //               l   what was put on the shopping list, taken off or bought: u<id> supply, x<id> other item, p<id> project
 //
 // Nobody calls this when something changes. noteDay() compares with what was there the last time the app saved, so no way of adding or

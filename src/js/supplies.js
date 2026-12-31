@@ -1,16 +1,17 @@
 // Supplies: hardware, screws and paint. Unlike wood they are only counted, never measured.
 //
-//   state.supplies  id, k = how it is counted: piece (hinges), box (screws) or bucket (paint, varnish and everything else liquid),
-//                   name, q = how many are there, of boxes and buckets the unopened ones, o = how many are open. On the
+//   state.supplies  id, k = how it is counted: piece (hinges), box (screws), bucket (paint, varnish and everything else liquid) or
+//                   can (paint in a spray can),
+//                   name, q = how many are there, of all but pieces the unopened ones, o = how many are open. On the
 //                   screen it is always both together, “3 buckets, 1 open”, see supplyTotal() and allOf(),
-//                   ml = size of a bucket in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
+//                   ml = size of a bucket or spray can in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
 //                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces
 //                   eans = the barcodes on its packaging, missing = none, see scan.js
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
 //   state.sid       the one whose page is open
-//   state.sup       the one being added or edited; amt and unit = its bucket size as typed, len and d as typed too
+//   state.sup       the one being added or edited; amt and unit = that size as typed, len and d as typed too
 //                   at, n = when it was marked as bought and how many of them were added to the stock, see extras.js
 //                   want = how many to buy, from "Buy more", see buy-more.js; counts only while low is set
 //   state.bought    while the shopping list asks how many were bought: id, q
@@ -43,12 +44,12 @@ const BASES = { water: tr('Water-based'), solvent: tr('Solvent-based') };
 const tabNow = () => (Object.hasOwn(TABS, state.tab || '') ? state.tab : 'wood');
 const suppliesIn = (tab) => state.supplies.filter((s) => inPaint(s) === (tab === 'paint'));
 const supplyById = (id) => state.supplies.find((s) => s.id === id);
-const inPaint = (s) => s.k === 'bucket';
 const suppliesText = (n) => trN(n, '1 supply', '{0} supplies');
 const NUMBER_WORDS = {
   piece: (n) => piecesText(n),
   box: (n) => trN(n, '1 box', '{0} boxes'),
   bucket: (n) => trN(n, '1 bucket', '{0} buckets'),
+  can: (n) => trN(n, '1 spray can', '{0} spray cans'),
   item: (n) => trN(n, '1 item', '{0} items'),
   litre: (n) => trN(n, '1 litre', '{0} litres'),
   sheet: (n) => trN(n, '1 sheet', '{0} sheets'),
@@ -56,6 +57,10 @@ const NUMBER_WORDS = {
 };
 const plural = (n, word) => NUMBER_WORDS[word](n);
 const volumeText = (ml) => (ml >= 1000 ? plural(ml / 1000, 'litre') : `${ml} ml`);
+// the size of a paint, and what it comes in where that is not a bucket: it makes another product of it
+const paintSize = (s) => (s.k === 'can' ? tr`Spray can ${volumeText(s.ml)}` : volumeText(s.ml));
+// the same beside amountText(), which says “2 spray cans” already as long as there are any
+const sizeBeside = (s) => (supplyTotal(s) ? volumeText(s.ml) : paintSize(s));
 // as on the box: 4 × 50 mm, the thickness first
 const screwText = (s) =>
   s.len && s.d
@@ -67,7 +72,7 @@ const screwText = (s) =>
         : '';
 const screwName = (s) => [s.name, screwText(s)].filter(Boolean).join(' ');
 const supplyName = (s) =>
-  screwName(s) + (inPaint(s) ? `, ${volumeText(s.ml)}` : '') + (isRal(s.ral) ? `, RAL ${s.ral}` : '');
+  screwName(s) + (inPaint(s) ? `, ${midSentence(paintSize(s))}` : '') + (isRal(s.ral) ? `, RAL ${s.ral}` : '');
 // a size typed into the name, such as “Screws 4x50”, belongs into the fields for it
 function sizeOutOfName(name) {
   const [, rest, d, len] = /^(|.*\s)(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)(?:\s*mm)?\s*$/i.exec(name) || [];
@@ -126,15 +131,15 @@ function readSupplies(list, photos, locs) {
     text = (x) => String(x ?? '').slice(0, 80);
   return (Array.isArray(list) ? list : [])
     .map((s) => ({
-      k: ['piece', 'box', 'bucket'].includes(s?.k) ? s.k : '',
+      k: ['piece', 'box', ...Object.keys(CONTAINERS)].includes(s?.k) ? s.k : '',
       name: text(s?.name).trim(),
       q: count(s?.q),
       o: s?.k === 'piece' ? 0 : count(s?.o),
-      ml: s?.k === 'bucket' ? Math.min(MOST_ML, Math.round(toNumber(s.ml))) : 0,
+      ml: s && inPaint(s) ? Math.min(MOST_ML, Math.round(toNumber(s.ml))) : 0,
       len: s?.k === 'box' ? Math.min(MOST_LEN, Math.round(toNumber(s.len))) : 0,
       d: s?.k === 'box' ? Math.min(MOST_D, oneDecimal(s.d)) : 0,
-      ...(s?.k === 'bucket' && Object.hasOwn(BASES, s.base ?? '') && { base: s.base }),
-      ...(s?.k === 'bucket' && readColour(s.ral) && { ral: readColour(s.ral) }),
+      ...(s && inPaint(s) && Object.hasOwn(BASES, s.base ?? '') && { base: s.base }),
+      ...(s && inPaint(s) && readColour(s.ral) && { ral: readColour(s.ral) }),
       loc: locs.includes(s?.loc) ? s.loc : '',
       no: text(s?.no).slice(0, 40),
       pics: [...new Set(Array.isArray(s?.pics) ? s.pics : [s?.pic])]
@@ -148,7 +153,7 @@ function readSupplies(list, photos, locs) {
       ...(readEans(s?.eans).length && { eans: readEans(s.eans) }),
       ...(typeof s?.s === 'string' && { s: s.s.slice(0, 1000) }),
     }))
-    .filter((s) => s.k && s.name && (s.k !== 'bucket' || s.ml))
+    .filter((s) => s.k && s.name && (!inPaint(s) || s.ml))
     .map((s) => ({ id: newId(), ...s }));
 }
 
@@ -177,7 +182,7 @@ const supplyItem = (s, { place = true } = {}) => ({
   title: nameHtml(s),
   what: amountText(s),
   facts: [
-    sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
+    sideBySide(inPaint(s) && sizeBeside(s), BASES[s.base]),
     esc(ralText(s.ral)),
     sideBySide(place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
   ],
@@ -198,15 +203,30 @@ const supplyCounter = (s) => {
     unit = n ? amountText(s).replace(/^\d+ /, '') : plural(0, s.k).replace(/^\d+ /, '');
   return `<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="${tr('One fewer')}"${n ? '' : ' disabled'}>−1</button><div class="tally"><span>${tr('In stock')}</span><output id="n-${path}" data-in="${path}">${n}</output><span>${unit}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="${tr('One more')}"${n < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>`;
 };
-const openText = (s) => (s.k === 'box' ? tr('Open a new box') : tr('Open a new bucket'));
+const openText = (s) =>
+  s.k === 'box' ? tr('Open a new box') : s.k === 'can' ? tr('Open a new spray can') : tr('Open a new bucket');
 const emptyText = (s) =>
   s.k === 'box'
     ? s.o > 1
       ? tr('An open box is empty')
       : tr('The open box is empty')
+    : s.k === 'can'
+      ? s.o > 1
+        ? tr('An open spray can is empty')
+        : tr('The open spray can is empty')
+      : s.o > 1
+        ? tr('An open bucket is empty')
+        : tr('The open bucket is empty');
+// the same on two buttons side by side, where there is no room for what it is. In German a bucket needs other words than the rest
+const openShort = (s) => (s.k === 'bucket' ? tr('Open another') : tr('Open another|box'));
+const emptyShort = (s) =>
+  s.k === 'bucket'
+    ? s.o > 1
+      ? tr('An open one is empty')
+      : tr('The open one is empty')
     : s.o > 1
-      ? tr('An open bucket is empty')
-      : tr('The open bucket is empty');
+      ? tr('An open one is empty|box')
+      : tr('The open one is empty|box');
 const picturesIn = (s) => s.pics.map((k) => state.pics[k]).filter(Boolean);
 const optionHtml = (s, go, i, t, small) =>
   `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
@@ -223,7 +243,7 @@ const buyOptions = (s) =>
 const supplyOptions = (s) =>
   `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
 ${supplyCounter(s)}
-<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? tr`Show ${picturesIn(s).length} pictures` : tr('Show the picture')) : ''}${optionHtml(s, 'editsupply', 'edit', tr('Edit'))}${optionHtml(s, 'sharesupply', 'share', tr('Share'))}${optionHtml(s, 'dropsupply', 'bin', tr('Delete'))}</ul>`;
+<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', inPaint(s) ? s.k : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? tr`Show ${picturesIn(s).length} pictures` : tr('Show the picture')) : ''}${optionHtml(s, 'editsupply', 'edit', tr('Edit'))}${optionHtml(s, 'sharesupply', 'share', tr('Share'))}${optionHtml(s, 'dropsupply', 'bin', tr('Delete'))}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -246,7 +266,7 @@ Object.assign(screens, {
       h: `${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymore" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
-          ...(inPaint(s) ? [[tr('Type'), BASES[s.base]], [tr('Size'), volumeText(s.ml)]] : []), // prettier-ignore
+          ...(inPaint(s) ? [[tr('Type'), BASES[s.base]], [tr('Size'), sizeBeside(s)]] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
           ...(inPaint(s) && s.ral ? [[tr('Colour'), colourButton(s.ral), 1]] : []),
@@ -267,7 +287,7 @@ Object.assign(screens, {
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="${tr`Show picture ${i + 1} of ${pics.length} full screen`}"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}${isGuest() ? '' : `\n<div class="links still">${editLink('editsupply', s.id)}</div>`}`,
       b: isGuest()
         ? ''
-        : `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? tr('Open another') : openText(s)) : ''}${s.o ? button('emptied', both ? (s.o > 1 ? tr('An open one is empty') : tr('The open one is empty')) : emptyText(s)) : ''}</div>` : ''}`,
+        : `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? openShort(s) : openText(s)) : ''}${s.o ? button('emptied', both ? emptyShort(s) : emptyText(s)) : ''}</div>` : ''}`,
     };
   },
 });

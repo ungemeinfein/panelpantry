@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.90',
+    '31 Dec 2026, 19:22',
+    [
+      'Paint can be a spray can: when adding paint, “Spray can” is beside “Bucket” where the size is asked. It suggests 400 ml, which nearly all of them have; another size can be typed.',
+      'A name with “spray” in it picks the spray can by itself.',
+      'My paint has the filter “Container”: bucket or spray can.',
+      'The shopping list says “spray can 400 ml”, so nobody comes back with a bucket. Search finds it too.',
+      'Paint that was entered as a bucket so far: Edit, “Size”, then “Spray can”.',
+    ],
+  ],
+  [
     '0.89',
     '31 Dec 2026, 19:00',
     [

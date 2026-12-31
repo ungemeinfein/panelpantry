@@ -2,9 +2,13 @@
 // can come as "White paint", "Paint, white" or "Whitepaint 10 l". This only finds what is worth asking about, see supply-twin.js:
 // nothing is ever put together without his yes.
 //
-// A real difference is never asked about: another size, colour, type, item number, or another number in the name (35 and 60 mm).
+// A real difference is never asked about: another size or container, colour, type, item number, or another number in the name (35 and 60 mm).
 // What one of the two doesn't say is no difference. Then all words of the shorter name have to be in the other, in any order,
 // where a typo or a plural doesn't count. So "White paint" is like "White wall paint", but not like "Blue paint".
+
+// what paint comes in; everything that is counted in one of these is paint
+const CONTAINERS = { bucket: tr('Bucket'), can: tr('Spray can') };
+const inPaint = (s) => Object.hasOwn(CONTAINERS, s.k);
 
 const MOST_SIMILAR = 3;
 const NO_MATTER = ['and', 'und', 'with', 'mit', 'for', 'fur', 'of', 'the', 'mm', 'ral'];
@@ -33,7 +37,7 @@ function nameParts({ name, k }) {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/([aou])e/g, '$1') // ue and ü are the same
     .replace(/\bral\s*\d{4}\b/g, ' ');
-  if (k === 'bucket') t = t.replace(/\d+(?:[.,]\d+)?\s*(?:ml|ltr|l|lit(?:er|re)s?)\b/g, ' ');
+  if (inPaint({ k })) t = t.replace(/\d+(?:[.,]\d+)?\s*(?:ml|ltr|l|lit(?:er|re)s?)\b/g, ' ');
   if (k === 'box') t = t.replace(/\d+(?:[.,]\d+)?\s*[x×*]\s*\d+/g, ' ');
   return {
     words: (t.match(/\p{L}+/gu) || []).filter((w) => !NO_MATTER.includes(w)),
@@ -67,9 +71,7 @@ function similarSupplies(x, list) {
   return list
     .filter(
       (s) =>
-        s.k === x.k &&
-        (x.k !== 'bucket' || s.ml === x.ml) &&
-        !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)),
+        s.k === x.k && (!inPaint(x) || s.ml === x.ml) && !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)),
     )
     .map((s) => [x.no && s.no === x.no ? 0 : nameDistance(x, s), s])
     .filter(([far]) => far < Infinity)

@@ -3388,6 +3388,73 @@ test('a material without a full sheet size asks for the size right away', () =>
     assert.equal((await stored(page)).v, 'piece');
   }));
 
+test('paint in a spray can: added, counted, filtered, bought, and changed into a bucket', () =>
+  phone(async (page) => {
+    const type = async (k, text) => {
+      await page.fill(`[id="n-sup.${k}"]`, text);
+      await closeKeyboard(page);
+    };
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Black', size: '2', type: 'water' });
+    await page.tap('#next');
+    // the same name and colour in a spray can is something else, so it isn't asked about
+    await page.tap('#addhere');
+    await type('name', 'Black');
+    await page.tap('#next');
+    assert.equal(await page.locator('#is-bucket').getAttribute('aria-pressed'), 'true');
+    await closeKeyboard(page);
+    await page.tap('#is-can');
+    assert.equal(await page.inputValue('[id="n-sup.amt"]'), '400', 'what nearly all of them have');
+    await page.tap('#is-bucket');
+    assert.equal(await page.inputValue('[id="n-sup.amt"]'), '');
+    await type('amt', '500');
+    await page.tap('#is-can'); // 500 litres can't be meant
+    await page.tap('#next');
+    assert.match(await page.locator('.chosen').innerText(), /Spray can 500 ml/);
+    await page.tap('#b-base-solvent');
+    await type('ral', '9005');
+    await page.tap('#next');
+    await page.tap('#b-supplyloc-');
+    await type('q', '3');
+    await type('o', '1');
+    await page.tap('#next');
+    const { k, ml, q, o } = (await stored(page)).supplies[1];
+    assert.deepEqual([k, ml, q, o], ['can', 500, 2, 1]);
+    const can = page.locator('.supply', { hasText: 'spray can' });
+    assert.match(await can.innerText(), /3 spray cans, 1 open\s+500 ml/);
+    await page.tap('#b-spick-p');
+    await page.tap('#k-can');
+    await page.tap('#next');
+    assert.equal(await page.locator('.supply').count(), 1);
+    await can.tap();
+    await page.tap('#u-openone');
+    assert.match(await page.locator('#bar').innerText(), /3\s+spray cans, 2 open/);
+    await page.tap('#u-emptied');
+    await page.tap('#u-openone');
+    assert.match(await page.locator('#bar').innerText(), /2\s+spray cans, both open\s[^]*An open spray can is empty/);
+    await page.tap('#u-buysupply');
+    assert.match(await page.locator('#sheet').innerText(), /Black, spray can 500\sml, RAL\s9005/);
+    await page.keyboard.press('Escape');
+    // entered as a spray can by mistake
+    await page.tap('#b-editsupply-' + (await stored(page)).supplies[1].id);
+    assert.match(await page.locator('.check').innerText(), /Spray can 500 ml/);
+    await page.tap('#r-u_size');
+    await page.tap('#is-bucket');
+    await page.tap('#next');
+    assert.match(await page.locator('.check').innerText(), /Bucket, 500 ml/);
+    await page.tap('#next');
+    assert.equal((await stored(page)).supplies[1].k, 'bucket');
+    // a name that says it is one is enough, too much in it is not
+    await page.tap('#back');
+    await page.tap('#addhere');
+    await type('name', 'Spray paint red');
+    await page.tap('#next');
+    assert.equal(await page.inputValue('[id="n-sup.amt"]'), '400');
+    await type('amt', '4000');
+    await page.tap('#next');
+    assert.match(await page.locator('.err').innerText(), /1 litre at most/);
+  }));
+
 test('buy more of a paint: how many, and off the list again', () =>
   phone(async (page) => {
     await lookAt(page, 'paint');
@@ -3636,7 +3703,7 @@ test('adding something very similar offers to count it to the one that is there'
     await page.tap('#b-nottwin-');
     assert.equal(await heading(), 'Specify type');
     await page.tap('#back');
-    assert.equal(await heading(), 'Specify bucket size');
+    assert.equal(await heading(), 'Specify size');
     await page.tap('#next');
     await page.tap('#b-base-water');
     await closeKeyboard(page);
@@ -3863,18 +3930,19 @@ test('supplies come back from a backup, nothing malformed gets through', () =>
         low: 1,
         ral: '<b>',
       };
-      await give(page, backup({ supplies: [good, null, { k: 'x', name: 'a' }, { k: 'bucket', name: 'no size', q: 1 }, { k: 'box', name: 'Screws', q: 1e9, o: 'x', loc: 'nowhere', pic: 'p9', pics: ['p8', 3], len: 'x', d: 1e9, low: 7 }] })); // prettier-ignore
+      await give(page, backup({ supplies: [good, null, { k: 'x', name: 'a' }, { k: 'bucket', name: 'no size', q: 1 }, { k: 'can', name: 'Can', ml: 400, q: 1, o: 1, ral: '9005' }, { k: 'can', name: 'no size', q: 1 }, { k: 'box', name: 'Screws', q: 1e9, o: 'x', loc: 'nowhere', pic: 'p9', pics: ['p8', 3], len: 'x', d: 1e9, low: 7 }] })); // prettier-ignore
       await page.waitForSelector('#b-doload-');
-      assert.match(await page.locator('#view').innerText(), /Supplies now: 0, in the backup: 2/);
+      assert.match(await page.locator('#view').innerText(), /Supplies now: 0, in the backup: 3/);
       await page.tap('#b-doload-');
       await page.waitForSelector('#wheel .on');
-      const [a, b] = (await stored(page)).supplies;
+      const [a, can, b] = (await stored(page)).supplies;
       assert.deepEqual([a.q, a.o, a.ml, a.loc, a.low], [2, 1, 750, 'Workshop', 1]);
       assert.equal('ral' in a, false);
+      assert.deepEqual([can.k, can.ml, can.q, can.o, can.ral], ['can', 400, 1, 1, '9005']);
       assert.deepEqual([b.q, b.o, b.loc, b.pics, b.len, b.d, b.low], [999, 0, '', [], 0, 30, 0]);
       await lookAt(page, 'paint');
       await page.tap('#b-start-supplies');
-      assert.match(await page.locator('.supply').innerText(), /<img src=x/);
+      assert.match(await page.locator('.supply').first().innerText(), /<img src=x/);
     },
     { has: 'wood' },
   ));
