@@ -41,6 +41,10 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 - **Everything reserved** is a screen of its own behind the filter "Status" > Reserved, as its items are cuts and not pieces of the stock.
 - **Receipts** are tiles: he recognises them by the picture.
 
+## Deleting
+
+“Delete” is the last entry behind the three dots of wood, hardware and paint, in every list and on the page, with one question for all of them (`delete.js`). It is for what was entered by mistake: it leaves no trace in “Used” and the statistics, so the question also offers “I used it” or “It is used up”. Hardware and paint with none left go without a question. Swiping a row offers only Edit and Used, as deleting is rare. “Remove” is left for what only leaves a place: a photo, a reservation, or an item that is used up and not kept.
+
 ## What stands on top of a list
 
 My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and `sorting()` in `src/js/parts.js`, and the questions with `tickButtons()`. A change to filters, counting or sorting is a change to all three. The filters stay in one row, as wide as their words. Where they don't fit, as they grow with every answer, the row is pushed sideways and fades out where there is more. The answers on top of Find do wrap: there he has to see all he asked for. The lists differ only in what is asked:

@@ -2640,6 +2640,9 @@ li:has(> .more) {
 #sheet .about b {
   color: var(--ink);
 }
+#sheet .about p + p {
+  margin-top: 8px;
+}
 #full {
   width: 100%;
   height: 100%;

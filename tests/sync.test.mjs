@@ -585,6 +585,25 @@ test('two devices with 0.52 move over: counts, new pictures and labels stay righ
   );
 });
 
+test('deleted on one device, a piece is gone on the other, and Undo brings it back on both', async () => {
+  await pair(async (a, b) => {
+    await settled(b.page, 0);
+    await rounds(a, b);
+    const { id } = (await stored(a.page)).stock[0],
+      there = async (d) => (await stored(d.page)).stock.some((p) => p.id === id);
+    await edit(a.page, (s) => Object.assign(s, { v: 'stock', hist: ['home'] }));
+    await a.page.locator(`.rows .more[data-v="${id}"]`).tap();
+    await a.page.tap('#c-deletepiece');
+    await a.page.tap('#d-surelydelete');
+    await rounds(a, b);
+    assert.deepEqual([await there(a), await there(b)], [false, false]);
+    assert.equal((await stored(b.page)).uses.length, 0);
+    await a.page.tap('#undoit');
+    await rounds(a, b);
+    assert.deepEqual([await there(a), await there(b)], [true, true]);
+    await same(a, b);
+  }, { stock: [{ id: 5, m: 'MDF', t: 6, l: 1000, w: 500, g: 0, q: 1, loc: 'Workshop', photos: [], note: '', no: 'M1', on: 1 }] }); // prettier-ignore
+});
 test('the record of the day adds up from both devices, also after Undo', async () => {
   const jar = (id) => ({ id, k: 'bucket', name: `Oil ${id}`, q: 5, o: 0, ml: 750, len: 0, d: 0, loc: '', no: '', pics: [], low: 0, on: 1 }); // prettier-ignore
   await pair(

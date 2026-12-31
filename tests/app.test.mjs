@@ -1950,6 +1950,55 @@ test('the options on a piece: a menu on every card, or swiping, in My stock and 
     assert.equal((await stored(page)).v, 'results');
   }));
 
+test('delete: for mistakes, it leaves no trace in what was used, cancels what was reserved, and Undo brings all of it back', () =>
+  phone(async (page) => {
+    await newProject(page, 'Desk', []);
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#b-start-stock');
+    const first = await page.locator('.rows .more').first().getAttribute('data-v'),
+      gone = async () => !(await stored(page)).stock.some((p) => p.id === +first),
+      menu = () => page.locator(`.rows .more[data-v="${first}"]`).tap(),
+      plan = async () => (await stored(page)).projects.find((pr) => pr.name === 'Desk').plan.length,
+      before = await stored(page);
+    await menu();
+    await page.tap('#c-quickreserve');
+    await page.locator('[data-a=askpick]', { hasText: 'Desk' }).tap();
+    await page.tap('#askgo');
+    assert.equal(await plan(), 1);
+    // from the list, where it stays
+    await menu();
+    await page.tap('#c-deletepiece');
+    assert.match(await page.locator('#sheet').innerText(), /by mistake[^]*Reserved for Desk/);
+    await page.tap('#d-surelydelete');
+    assert.deepEqual([await gone(), await plan(), (await stored(page)).v], [true, 0, 'stock']);
+    assert.equal((await stored(page)).uses.length, before.uses.length);
+    assert.equal((await stored(page)).lastNo, before.lastNo, 'its number is not given again');
+    await page.tap('#undoit');
+    assert.deepEqual([await gone(), await plan()], [false, 1]);
+    // from its page, which is gone then
+    await page.locator(`#p-${first}`).tap();
+    await page.tap('#pieceopts');
+    await page.tap('#c-deletepiece');
+    await page.tap('#d-surelydelete');
+    assert.deepEqual([await gone(), (await stored(page)).v], [true, 'stock']);
+    await page.tap('#undoit');
+    // used after all
+    await menu();
+    await page.tap('#c-deletepiece');
+    await page.tap('#d-ratherused');
+    await page.waitForSelector('#askgo');
+    assert.equal(await gone(), false);
+    await page.keyboard.press('Escape');
+    // several alike: all of them, or on to the quantity
+    const some = (await stored(page)).stock.find((p) => p.q > 1);
+    await page.locator(`.rows .more[data-v="${some.id}"]`).tap();
+    await page.tap('#c-deletepiece');
+    assert.equal(await page.locator('#d-surelydelete').innerText(), some.q > 2 ? `Delete all ${some.q}` : 'Delete both');
+    await page.tap('#d-ratheredit');
+    assert.equal((await stored(page)).v, 'a_done');
+  }));
+
 test('what is not in stock can be searched for, and goes on the shopping list without a project', () =>
   phone(async (page) => {
     await page.tap('#b-start-find');
@@ -3392,9 +3441,22 @@ test('hardware and paint are filtered and sorted like the stock, each list on it
     await page.locator('.supply').first().tap();
     await page.tap('#pieceopts');
     await page.tap('#u-dropsupply');
+    assert.match(await page.locator('#sheet').innerText(), /Delete Hinge\?[^]*used up/);
+    await page.tap('#u-surelydrop');
     assert.equal((await stored(page)).supplies.length, 4);
     await page.tap('#undoit');
     assert.equal((await stored(page)).supplies.length, 5);
+    // from the list, and used up instead: the question about none left follows, and then nothing is asked any more
+    const more = page.locator('[data-a=supplymenu]').first();
+    await more.tap();
+    await page.tap('#u-dropsupply');
+    await page.tap('#u-usedup');
+    await page.tap('#u-keepsupply');
+    assert.equal((await stored(page)).supplies.length, 5);
+    await more.tap();
+    await page.tap('#u-dropsupply');
+    assert.equal((await stored(page)).supplies.length, 4);
+    assert.equal((await stored(page)).v, 'supplies');
   }));
 
 test('screws have a length and a thickness, typed on their own or as part of the name', () =>

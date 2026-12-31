@@ -47,6 +47,29 @@ function noteDay() {
 // n pieces are about to be used, which goes into state.uses, or an offcut is about to join others like it: neither is something new
 const passDay = (p, n) => dayBase?.w.has(p.id) && dayBase.w.set(p.id, dayBase.w.get(p.id) + area(p) * n);
 
+// Deleted, so it was never there: what these pieces brought into the record goes. What was used of them before really was there and stays.
+function forgetPiece(p) {
+  const days = state.days.filter((x) => x.w[p.id]),
+    gone = area(p) * p.q,
+    since = state.days.map((x) => x.d).sort()[0] || '9999';
+  let left = sum(days, (x) => x.w[p.id]) - gone; // came in, but was used: that much has to stay
+  for (const x of days) {
+    const stays = Math.max(0, Math.min(left, x.w[p.id]));
+    left -= stays;
+    if (stays) x.w[p.id] = stays;
+    else delete x.w[p.id];
+  }
+  // An offcut was never noted as new, so it leaves as a correction of today. Older than the record: nothing in there is about it
+  if (left >= 0 || !(p.off || (p.on > 0 && dayOf(new Date(p.on)) >= since))) return;
+  const d = dayOf(),
+    today = state.days.find((x) => x.d === d) || { d, w: {}, s: {}, l: {} };
+  if (!state.days.includes(today)) state.days.push(today);
+  today.w[p.id] = left;
+}
+const forgetSupply = (s) => {
+  for (const x of state.days) for (const k in x.s) if (k.startsWith(`${s.id}|`) && x.s[k] > 0) delete x.s[k];
+};
+
 // what mine and theirs both add to what they had in common
 function mergeDay(d, base, mine, theirs) {
   const out = { d };

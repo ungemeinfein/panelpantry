@@ -195,7 +195,7 @@ ${countSupply(s)}
         pics.length < MAXPICS
           ? `<div class="col2"><label class="pick">${icon('camera')}Photo<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">Gallery<input type="file" accept="image/*" multiple id="gallery"></label></div>` // prettier-ignore
           : ''
-      }</section><div class="partin details">${supplyField('no', 'Item number (optional)', s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, 'Remove from the list', 'link')}</div>` : ''}`,
+      }</section><div class="partin details">${supplyField('no', 'Item number (optional)', s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, 'Delete', 'link')}</div>` : ''}`,
       b: '<button class="main" id="next" data-a="savesupply">Save</button>',
     };
   },
@@ -337,14 +337,5 @@ Object.assign(actions, {
     state.tab = inPaint(s) ? 'paint' : 'hardware';
     if (x.id && state.hist.at(-1) === 'supply') return actions.back();
     showSupply(s);
-  },
-  dropsupply(d) {
-    leaveOverlays();
-    const s = supplyById(+d.v);
-    rememberUndo(`Removed ${s.name}.`);
-    state.supplies = state.supplies.filter((x) => x !== s);
-    state.sup = null;
-    state.hist = ['home'];
-    go('supplies', 1);
   },
 });

@@ -200,7 +200,7 @@ const buyOptions = (s) =>
 const supplyOptions = (s) =>
   `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
 ${supplyCounter(s)}
-<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}</ul>`;
+<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'bin', 'Delete')}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -258,7 +258,7 @@ Object.assign(actions, {
   // the three dots on its page: what isn't on the page itself
   supplymore(d) {
     const s = supplyById(+d.v);
-    openSheet(`Options for ${nameHtml(s)}`, `<ul>${buyOptions(s)}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
+    openSheet(`Options for ${nameHtml(s)}`, `<ul>${buyOptions(s)}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'bin', 'Delete')}</ul>`); // prettier-ignore
     prepareShare('supply', s.id);
   },
   supplypics(d) {

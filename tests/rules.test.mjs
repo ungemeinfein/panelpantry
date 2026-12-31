@@ -29,7 +29,7 @@ const files = [
   'barcode',
 ];
 const names =
-  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays';
+  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -907,6 +907,26 @@ test('the record of each day: what was added and used, slips left out, two devic
   );
   assert.deepEqual(app.readDays([day({ 1: 5, x: 3, 2: 'a' }), { d: 'x' }, null]), [day({ 1: 5 })]);
   assert.deepEqual(app.readDays(undefined), []);
+});
+
+test('deleted by mistake: its arrival leaves the record, what was really used of it stays', () => {
+  const now = Date.now(),
+    own = (id, more) => ({ ...piece(id, 'MDF', 6, 1000, 500), on: now, ...more }),
+    s = fresh([own(1), own(2, { q: 3 }), own(3, { off: 1 }), own(4, { on: 1 })]),
+    day = (d, w, supplies = {}) => ({ d, w, s: supplies, l: {} });
+  s.days = [day('2026-01-01', { 1: 6e5, 2: 25e5 }), day('2026-01-02', { 1: -1e5 }, { '9|750': 2, '9|1000': -1, '91|750': 3 })]; // prettier-ignore
+  const [entered, partlyUsed, offcut, old] = s.stock;
+  app.forgetPiece(entered); // its size was corrected the next day
+  app.forgetPiece(partlyUsed); // 5 came in, 2 were used
+  app.forgetPiece(old); // from before there was a record
+  assert.deepEqual(
+    s.days.map((x) => x.w),
+    [{ 2: 1e6 }, {}],
+  );
+  app.forgetPiece(offcut); // never noted as new: a correction
+  assert.deepEqual(s.days[2].w, { 3: -5e5 });
+  app.forgetSupply({ id: 9 });
+  assert.deepEqual(s.days[1].s, { '9|1000': -1, '91|750': 3 });
 });
 
 test('two devices take the samples out of the same entry at the same time: nothing of his own goes with them', () => {

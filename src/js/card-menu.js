@@ -45,7 +45,7 @@ Object.assign(actions, {
           ? it('quickreserve', 'mark', `Reserve${what ? ` ${what}` : ''}`, pr ? esc(pr.name) : '') +
             (pr ? it('quickreserve', 'list', 'Reserve for another project', '', 1) : '')
           : ''
-      }${it('quicktake', 'tick', 'I used it')}${it('buymore', 'cart', 'Buy more')}${it('quickedit', 'edit', 'Edit')}${it('sharepiece', 'share', 'Share')}</ul>`,
+      }${it('quicktake', 'tick', 'I used it')}${it('buymore', 'cart', 'Buy more')}${it('quickedit', 'edit', 'Edit')}${it('sharepiece', 'share', 'Share')}${it('deletepiece', 'bin', 'Delete')}</ul>`,
     );
     prepareShare('piece', p.id);
   },

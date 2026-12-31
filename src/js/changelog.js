@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.82',
+    '31 Dec 2026, 12:38',
+    [
+      'Anything in stock can be deleted: “Delete” is the last entry behind the three dots of wood, hardware and paint, in the lists and on the page. It is for what was entered by mistake or twice, so it doesn’t count as used and leaves the statistics as well. A short question comes first and offers “I used it” instead; Undo brings everything back.',
+      'Deleting a piece that is reserved cancels the reservation, and the project’s parts are open again. Of several alike it deletes all, or leads to changing the quantity.',
+      'Hardware and paint: “Remove from the list” is now called “Delete”, asks first, and is in the three dots of the list too.',
+    ],
+  ],
+  [
     '0.81',
     '31 Dec 2026, 12:26',
     [

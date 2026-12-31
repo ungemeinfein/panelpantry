@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-q2NyUDD/BUWyjcsd7AfN+AEpLlkEw+Bkwwz+1HeXBZM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oyJgwrtf3JpZGTng63hZCCYuRbUjFpvDOgsgoK5oaM0=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2656,6 +2656,9 @@ li:has(> .more) {
 }
 #sheet .about b {
   color: var(--ink);
+}
+#sheet .about p + p {
+  margin-top: 8px;
 }
 #full {
   width: 100%;
@@ -7537,6 +7540,29 @@ function noteDay() {
 // n pieces are about to be used, which goes into state.uses, or an offcut is about to join others like it: neither is something new
 const passDay = (p, n) => dayBase?.w.has(p.id) && dayBase.w.set(p.id, dayBase.w.get(p.id) + area(p) * n);
 
+// Deleted, so it was never there: what these pieces brought into the record goes. What was used of them before really was there and stays.
+function forgetPiece(p) {
+  const days = state.days.filter((x) => x.w[p.id]),
+    gone = area(p) * p.q,
+    since = state.days.map((x) => x.d).sort()[0] || '9999';
+  let left = sum(days, (x) => x.w[p.id]) - gone; // came in, but was used: that much has to stay
+  for (const x of days) {
+    const stays = Math.max(0, Math.min(left, x.w[p.id]));
+    left -= stays;
+    if (stays) x.w[p.id] = stays;
+    else delete x.w[p.id];
+  }
+  // An offcut was never noted as new, so it leaves as a correction of today. Older than the record: nothing in there is about it
+  if (left >= 0 || !(p.off || (p.on > 0 && dayOf(new Date(p.on)) >= since))) return;
+  const d = dayOf(),
+    today = state.days.find((x) => x.d === d) || { d, w: {}, s: {}, l: {} };
+  if (!state.days.includes(today)) state.days.push(today);
+  today.w[p.id] = left;
+}
+const forgetSupply = (s) => {
+  for (const x of state.days) for (const k in x.s) if (k.startsWith(`${s.id}|`) && x.s[k] > 0) delete x.s[k];
+};
+
 // what mine and theirs both add to what they had in common
 function mergeDay(d, base, mine, theirs) {
   const out = { d };
@@ -8200,6 +8226,7 @@ const ICONS = {
     back: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
     barcode: 'M2 5h2v14H2zm4 0h1v14H6zm3 0h2v14H9zm4 0h1v14h-1zm3 0h3v14h-3zm5 0h1v14h-1z',
     more: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+    bin: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
     clear: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
     tick: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
     nut: 'M12 2l8.7 5v10L12 22l-8.7-5V7zm0 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
@@ -9831,6 +9858,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.82',
+    '31 Dec 2026, 12:38',
+    [
+      'Anything in stock can be deleted: “Delete” is the last entry behind the three dots of wood, hardware and paint, in the lists and on the page. It is for what was entered by mistake or twice, so it doesn’t count as used and leaves the statistics as well. A short question comes first and offers “I used it” instead; Undo brings everything back.',
+      'Deleting a piece that is reserved cancels the reservation, and the project’s parts are open again. Of several alike it deletes all, or leads to changing the quantity.',
+      'Hardware and paint: “Remove from the list” is now called “Delete”, asks first, and is in the three dots of the list too.',
+    ],
+  ],
   [
     '0.81',
     '31 Dec 2026, 12:26',
@@ -15552,7 +15588,7 @@ const buyOptions = (s) =>
 const supplyOptions = (s) =>
   `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
 ${supplyCounter(s)}
-<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}</ul>`;
+<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'bin', 'Delete')}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -15610,7 +15646,7 @@ Object.assign(actions, {
   // the three dots on its page: what isn't on the page itself
   supplymore(d) {
     const s = supplyById(+d.v);
-    openSheet(`Options for ${nameHtml(s)}`, `<ul>${buyOptions(s)}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'clear', 'Remove from the list')}</ul>`); // prettier-ignore
+    openSheet(`Options for ${nameHtml(s)}`, `<ul>${buyOptions(s)}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'bin', 'Delete')}</ul>`); // prettier-ignore
     prepareShare('supply', s.id);
   },
   supplypics(d) {
@@ -15876,7 +15912,7 @@ ${countSupply(s)}
         pics.length < MAXPICS
           ? `<div class="col2"><label class="pick">${icon('camera')}Photo<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">Gallery<input type="file" accept="image/*" multiple id="gallery"></label></div>` // prettier-ignore
           : ''
-      }</section><div class="partin details">${supplyField('no', 'Item number (optional)', s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, 'Remove from the list', 'link')}</div>` : ''}`,
+      }</section><div class="partin details">${supplyField('no', 'Item number (optional)', s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, 'Delete', 'link')}</div>` : ''}`,
       b: '<button class="main" id="next" data-a="savesupply">Save</button>',
     };
   },
@@ -16018,15 +16054,6 @@ Object.assign(actions, {
     state.tab = inPaint(s) ? 'paint' : 'hardware';
     if (x.id && state.hist.at(-1) === 'supply') return actions.back();
     showSupply(s);
-  },
-  dropsupply(d) {
-    leaveOverlays();
-    const s = supplyById(+d.v);
-    rememberUndo(`Removed ${s.name}.`);
-    state.supplies = state.supplies.filter((x) => x !== s);
-    state.sup = null;
-    state.hist = ['home'];
-    go('supplies', 1);
   },
 });
 
@@ -18519,6 +18546,100 @@ Object.assign(actions, {
   },
 });
 
+/* ==== delete.js ==== */
+// "Delete", behind the three dots of everything in stock: for what was entered by mistake or twice, so it was never really there.
+// Used is something else, and the question says so: what was used stays under "Used" and counts in the statistics, what was deleted is
+// in neither, and what its arrival had added to them goes too (forgetPiece() and forgetSupply() in days.js).
+//
+// Always the whole entry. If only the number of pieces is wrong, that is a matter of editing it, and the question leads there.
+// Its number is never given again, see numbers.js: it may stand on wood by now.
+
+const deleteQuestion = (what, text, options) => {
+  openSheet('Delete it?', `<div class="about"><b>Delete ${what}?</b>${text.map((t) => `<p>${t}</p>`).join('')}</div><ul>${options}</ul>`);
+  sheet.dataset.stay = true; // it takes the place of the menu
+};
+const MISTAKES = 'For something entered by mistake or twice.';
+
+Object.assign(actions, {
+  deletepiece(d) {
+    if (state.v === 'piece' && +d.v !== state.id) actions.open({ v: d.v }); // a similar one: its page, as for everything else in this menu
+    const p = pieceById(+d.v);
+    if (!p) return;
+    const all = p.q > 2 ? `all ${p.q}` : 'both',
+      owners = plannedFor(p.id).map(({ pr }) => projectHtml(pr)),
+      it = (go, i, t, small) =>
+        `<li><button data-a="${go}" data-v="${p.id}" data-n="${d.n || 0}" id="d-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
+    deleteQuestion(
+      p.q > 1 ? `${all} pieces` : 'this piece',
+      [
+        `${plateHtml(p)} ${sizeText(p)}, ${esc(pieceName(p))}`,
+        `${MISTAKES} If you used ${p.q > 1 ? 'them, mark them' : 'it, mark it'} as used instead, so your statistics stay right.${owners.length ? ` Reserved for ${owners.join(' and ')}: that is cancelled${onPiece(p.id).some((x) => x.c) ? ', and the parts are open again' : ''}.` : ''}`,
+      ],
+      it('surelydelete', 'bin', p.q > 1 ? `Delete ${all}` : 'Delete') +
+        it('ratherused', 'tick', 'I used it') +
+        (p.q > 1 ? it('ratheredit', 'edit', 'Only some are wrong', 'Change the quantity') : ''),
+    );
+  },
+  surelydelete(d) {
+    leaveOverlays();
+    const p = pieceById(+d.v);
+    if (!p) return render(); // another device was faster
+    const back = state.v === 'piece' && { ...whence(), gone: true };
+    rememberUndo(`Deleted: ${p.q > 1 ? `${p.q} × ` : ''}${pieceName(p)}, ${sizeText(p)}.`);
+    forgetPiece(p);
+    state.stock = state.stock.filter((x) => x !== p);
+    tidyProjects(); // what was reserved on it is open again
+    back ? returnTo(back) : render();
+  },
+  ratherused(d) {
+    leaveSheet();
+    actions.quicktake(d);
+  },
+  ratheredit(d) {
+    leaveSheet();
+    actions.quickedit(d);
+  },
+  // hardware and paint. With none left there is nothing to ask: it only leaves the list, and what was used of it stays known
+  dropsupply(d) {
+    leaveOverlays();
+    const s = supplyById(+d.v);
+    if (!s) return render();
+    if (!supplyTotal(s)) return actions.surelydrop(d);
+    deleteQuestion(
+      nameHtml(s),
+      [
+        `${MISTAKES}${state.v === 'u_form' ? '' : ' If it is used up, say so instead, so your statistics stay right.'}${s.low ? ' It also goes off the shopping list.' : ''}`,
+      ],
+      optionHtml(s, 'surelydrop', 'bin', 'Delete') +
+        (state.v === 'u_form' ? '' : optionHtml(s, 'usedup', 'tick', 'It is used up')),
+    );
+  },
+  surelydrop(d) {
+    leaveOverlays();
+    const s = supplyById(+d.v);
+    if (!s) return render();
+    rememberUndo(`Deleted: ${supplyName(s)}.`);
+    if (supplyTotal(s)) forgetSupply(s);
+    state.supplies = state.supplies.filter((x) => x !== s);
+    state.sup = null;
+    if (state.v === 'supplies') return render();
+    state.hist = ['home'];
+    go('supplies', 1);
+  },
+  // none left, and then the same question as after the last −1, see ran-out.js
+  usedup(d) {
+    leaveOverlays();
+    const s = supplyById(+d.v);
+    if (!s) return render();
+    const before = supplyTotal(s);
+    rememberUndo(`Used up: ${supplyName(s)}.`);
+    s.q = s.o = 0;
+    supplyChanged(s, before);
+    render();
+    openRanOut(s, state.undo.data);
+  },
+});
+
 /* ==== card-menu.js ==== */
 // What can be done with a piece without opening it, in every list of pieces: My stock, the results of Find, similar pieces.
 //
@@ -18567,7 +18688,7 @@ Object.assign(actions, {
           ? it('quickreserve', 'mark', `Reserve${what ? ` ${what}` : ''}`, pr ? esc(pr.name) : '') +
             (pr ? it('quickreserve', 'list', 'Reserve for another project', '', 1) : '')
           : ''
-      }${it('quicktake', 'tick', 'I used it')}${it('buymore', 'cart', 'Buy more')}${it('quickedit', 'edit', 'Edit')}${it('sharepiece', 'share', 'Share')}</ul>`,
+      }${it('quicktake', 'tick', 'I used it')}${it('buymore', 'cart', 'Buy more')}${it('quickedit', 'edit', 'Edit')}${it('sharepiece', 'share', 'Share')}${it('deletepiece', 'bin', 'Delete')}</ul>`,
     );
     prepareShare('piece', p.id);
   },
@@ -21541,7 +21662,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-56e3cd81') {
+    if (all.length && all.at(-1) !== 'sheet-stock-829b06dd') {
       due = true;
       swap();
     }
