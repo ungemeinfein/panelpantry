@@ -4538,8 +4538,11 @@ test('a main menu taller than the screen scrolls to its last entry, and still cl
           }),
           'the last entry can be seen',
         );
-        for (let i = 0; tall && i < 4; i++) await drag(h - 420, h - 100);
-        await page.waitForTimeout(300);
+        // only as long as there is something to scroll back: once at the top, another pull down is meant for the menu and closes it
+        for (let i = 0; tall && i < 6 && (await top()) > 0; i++) {
+          await drag(h - 420, h - 100);
+          await page.waitForTimeout(300);
+        }
         assert.equal(await top(), 0);
         assert.ok(await page.locator('#sheet[open]').count(), 'scrolling back up leaves it open');
         await drag(h - 300, h - 60);
