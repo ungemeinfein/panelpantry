@@ -116,6 +116,11 @@ Object.assign(actions, {
   nextletters() {
     $('n-np.let').focus();
   },
+  // on the form, so it counts only once that is saved
+  pickstatus(d) {
+    state.np.status = d.v;
+    render();
+  },
   nopicture() {
     state.np.pic = '';
     render();
@@ -134,6 +139,7 @@ Object.assign(actions, {
       const pr = projectById(np.id);
       Object.assign(pr, details);
       setLetters(pr, letters); // emptied: they come from the name again
+      if (np.status && np.status !== statusOf(pr)) np.status === 'done' ? finishProject(pr) : startProject(pr, +np.status);
       if (np.list) {
         go(state.hist.pop() || 'projects', 1); // edited from its card
         $('view').scrollTop = np.list.top;
@@ -148,18 +154,10 @@ Object.assign(actions, {
     if (state.take?.then) return actions.forproject({ v: id });
     openProject(id);
   },
-  // 0 planning, 1 in progress, or done. The page stays open
-  setstatus(d) {
-    const pr = currentProject(),
-      back = pr.done;
-    if (d.v === 'done') {
-      if (back) return;
-      finishProject(pr);
-      return render();
-    }
-    dropUndo();
-    startProject(pr, +d.v);
-    back ? openProject(pr.id) : render();
+  // the next step at the bottom of its page, once everything is cut or bought
+  projectdone() {
+    finishProject(currentProject());
+    render();
   },
   // The three dots on a project's card, in My projects and among everything done: what is done to the project as a whole. The rest
   // needs its parts and cuts in view, so it stays on its page. All of it leads back to where the menu was opened, and Undo takes it back.

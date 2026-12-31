@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.85',
+    '31 Dec 2026, 12:52',
+    [
+      'The page of a project starts with a card, like the page of a piece: title, client, status, number of parts, delivery date, how many pieces are reserved, and when it was created. The picture and everything about its parts come below.',
+      'The status is only shown there. It is changed under “Edit” and counts once that is saved, or behind the three dots beside the title, where “Delete project” is now too.',
+      'A long name of hardware, paint or a project takes a second line at the top of its page instead of being cut off.',
+    ],
+  ],
+  [
     '0.84.1',
     '31 Dec 2026, 12:51',
     [

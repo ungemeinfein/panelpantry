@@ -23,4 +23,6 @@ The bar at the bottom never scrolls away. It holds only what the screen is for:
 | A question, or a form         | Next or Save, and the way past it                                                                                        |
 | A project                     | Its next step: check my stock, done                                                                                      |
 
+What something is stands on the card at the top of its page. Whether its state can be changed right there depends on how often that happens: a piece is reserved or used all the time, so its switch is at the bottom. A project changes its status once or twice in months, so the card only names it, and it is changed under Edit or behind the three dots.
+
 Everything else is in the page and scrolls with it. So putting something on the shopping list is not at the bottom, as it changes nothing in the stock: hardware and paint have it as a button on their card. Wood has "Buy more" behind the three dots only, as an offcut is hardly ever bought again.

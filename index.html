@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JG5B4gCYqDWC+ljXnqFoOzdZ2+aLAwqNrvZxUDWEH5E=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mk8tklGZtWI0HT0Q03QjJJPjj1OxOQsLqb8rO8J3oYw=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3059,7 +3059,7 @@ input[type='date'] {
   -webkit-appearance: none;
   appearance: none;
 }
-#view > .projectpic {
+#phone #view > .projectpic {
   justify-self: start;
   min-height: 0;
   padding: 0;
@@ -3220,7 +3220,7 @@ input[type='date'] {
 }
 #view.used,
 #view:has(> .summary .tolist),
-#view:has(.seg.three) {
+#view:has(> .summary + .still) {
   padding-bottom: 110px;
 }
 #undo.slide {
@@ -3761,6 +3761,9 @@ input[type='date'] {
 .summary dl .wide {
   grid-column: 1 / -1;
 }
+.summary.even dd {
+  font-size: min(20px, 5.2vw);
+}
 .summary dl .right {
   padding-left: 16px;
   border-left: 1px solid var(--hair);
@@ -3841,6 +3844,10 @@ dl.details dd {
   color: var(--soft);
 }
 
+/* a project has dates on the left and words on the right, both as wide */
+.summary.even dl {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
 /* the page of hardware or paint: no drawing that floats behind the card */
 #view .summary + .still {
   --under: 0px;
@@ -3897,6 +3904,9 @@ dl.details dd {
   font-weight: 400;
 }
 .summary .name {
+  min-width: 0;
+  padding-right: var(--inset);
+  white-space: normal; /* a long name takes a second line, sizes never do */
   overflow-wrap: anywhere;
   font-size: min(26px, 6.8vw);
 }
@@ -5589,6 +5599,9 @@ const dayOf = (at = new Date()) =>
 const isDay = (x) => /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x));
 const dayText = (day) =>
   new Date(day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+// where there is little room
+const dayTextShort = (day) =>
+  new Date(day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const newestFirst = (list) => [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 // those in progress first
 const activeProjects = () =>
@@ -9902,6 +9915,15 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.85',
+    '31 Dec 2026, 12:52',
+    [
+      'The page of a project starts with a card, like the page of a piece: title, client, status, number of parts, delivery date, how many pieces are reserved, and when it was created. The picture and everything about its parts come below.',
+      'The status is only shown there. It is changed under “Edit” and counts once that is saved, or behind the three dots beside the title, where “Delete project” is now too.',
+      'A long name of hardware, paint or a project takes a second line at the top of its page instead of being cut off.',
+    ],
+  ],
+  [
     '0.84.1',
     '31 Dec 2026, 12:51',
     [
@@ -11320,14 +11342,14 @@ const timeAgo = (t) => {
 // then two columns. planned = a last line when something is reserved, for where the switch at the bottom doesn't say it.
 // used = so many of them were just used
 // The page of hardware or paint has the same card: first = the line with the name, cells = [name, value], a dash where there is none
-// cells: [label, text, 1 = takes the whole line], two to a line
-const summaryCard = (first, cells, more = '') => {
+// cells: [label, text, 1 = takes the whole line], two to a line; look = even makes both columns as wide
+const summaryCard = (first, cells, more = '', look = '') => {
   let right = 1;
   const cell = ([k, t, wide]) => {
     right = wide ? 1 : 1 - right;
     return `<div${wide ? ' class="wide"' : right ? ' class="right"' : ''}><dt>${k}</dt>${t || t === 0 ? `<dd>${t}</dd>` : NOTHING}</div>`;
   };
-  return `<section class="summary"><div class="first">${first}</div><dl>${cells.map(cell).join('')}</dl>${more}</section>`;
+  return `<section class="summary ${look}"><div class="first">${first}</div><dl>${cells.map(cell).join('')}</dl>${more}</section>`;
 };
 const NOTHING = '<dd class="none"><span class="vh">Nothing entered</span><span aria-hidden="true">–</span></dd>';
 const summaryHtml = (p, planned, used) =>
@@ -13011,19 +13033,34 @@ const projectChoice = (action, except) => {
       : ''
   }`;
 };
+// planning, in progress or done
+const STATUSES = [
+  ['0', 'Planning'],
+  ['1', 'In progress'],
+  ['done', 'Done'],
+];
 const statusOf = (pr) => (pr.done ? 'done' : pr.on ? '1' : '0');
-// on its page and behind the three dots of its card
-const statusSwitch = (pr, action) =>
-  `<div class="seg three" role="group" aria-label="Status">${[
-    ['0', 'Planning'],
-    ['1', 'In progress'],
-    ['done', 'Done'],
-  ]
-    .map(([v, t]) => {
-      const now = v === statusOf(pr);
-      return `<button id="${action === 'setstatus' ? 'is' : 'to'}-${v}" data-a="${action}" data-v="${v}" data-n="${pr.id}" class="${now ? 'on' : ''}" aria-pressed="${now}">${t}</button>`;
-    })
-    .join('')}</div>`;
+// behind the three dots of a project, where a tap changes it, and in the form for its details, where Save does
+const statusSwitch = (pr, action, now = statusOf(pr)) =>
+  `<div class="seg three" role="group" aria-label="Status">${STATUSES.map(
+    ([v, t]) =>
+      `<button id="${action === 'pickstatus' ? 'is' : 'to'}-${v}" data-a="${action}" data-v="${v}" data-n="${pr.id}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`,
+  ).join('')}</div>`;
+// The top of a project's page, built like that of a piece. The status is only shown: it changes once or twice in months
+const projectCard = (pr, s) =>
+  summaryCard(
+    `<h1 class="dim name">${projectHtml(pr)}</h1><button id="pieceopts" data-a="projectmenu" data-v="${pr.id}"><span class="vh">Options for this project</span>${icon('menu')}</button>`,
+    [
+      ['Client', esc(pr.client)],
+      ['Status', STATUSES.find(([v]) => v === statusOf(pr))[1]],
+      ['Parts', s.q],
+      ['Delivery', pr.due && dayTextShort(pr.due)],
+      ['Reserved', pr.plan.length],
+      ['Created', dayTextShort(pr.date)],
+    ],
+    '',
+    'even',
+  );
 // one project in a list, with its picture on the right
 const projectRow = (pr) => {
   const s = projectStatus(pr),
@@ -13118,7 +13155,7 @@ Object.assign(screens, {
       pic = state.pics[np.pic];
     return {
       h: `<h1>${np.id ? 'Edit project' : 'New project'}</h1><div class="partin details">${projectField('name', 'Project title', np.name, 'nextdetail')}${projectField('client', 'Client (optional)', np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', `Letters on its cuts, as in ${esc(np.let) || 'AB'}1`, np.let, 'saveproject') : ''}</div>
-<label class="lab">Date<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
+${np.id ? `<div class="lab">Status${statusSwitch(np, 'pickstatus', np.status || statusOf(projectById(np.id) || {}))}</div>` : ''}<label class="lab">Created<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
 <label class="lab">Delivery date (optional)<input type="date" id="n-np.due" data-in="np.due" value="${esc(np.due)}"></label>
 ${
   pic
@@ -13144,7 +13181,7 @@ ${
       ready = s.q > 0 && s.cut + s.got === s.q, // nothing left to plan, buy or cut
       pic = state.pics[pr.pic];
     return {
-      h: `<div><h1>${projectHtml(pr)}</h1><p class="soft">${[esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q)].filter(Boolean).join('<br>')}</p></div>${statusSwitch(pr, 'setstatus')}${pic ? `<button class="projectpic" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
+      h: `${projectCard(pr, s)}${pic ? `<button class="projectpic still" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}<div class="links still">${editLink('editproject', '')}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
           ? `<section class="field"><h2>Reserved cuts</h2>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>Mark several as cut</span>`, 'withicon entry') : ''}${planSwitch()}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : x.cuts.length > 1 ? `I cut these ${x.cuts.length}` : 'I cut this', 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, 'Only some of them', 'link') : '') + release(x))).join('')}</ul></section>`
           : ''
@@ -13157,11 +13194,11 @@ ${
           ? `<section class="field"><h2>Used from stock</h2>${listHtml(pr.used.map((x) => listItem({ title: bigSizeHtml(x), what: esc(pieceName(x)), amount: x.q })))}</section>`
           : ''
       }
-${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${actionButton('carddrop', pr.id, 'Delete project', 'link')}</div>`,
+${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}`,
       b: pr.done
         ? ''
         : ready
-          ? '<button class="main" id="next" data-a="setstatus" data-v="done">Done</button>'
+          ? '<button class="main" id="next" data-a="projectdone">Done</button>'
           : s.open
             ? '<button class="main" id="next" data-a="check">Check my stock</button>'
             : '',
@@ -14856,6 +14893,11 @@ Object.assign(actions, {
   nextletters() {
     $('n-np.let').focus();
   },
+  // on the form, so it counts only once that is saved
+  pickstatus(d) {
+    state.np.status = d.v;
+    render();
+  },
   nopicture() {
     state.np.pic = '';
     render();
@@ -14874,6 +14916,7 @@ Object.assign(actions, {
       const pr = projectById(np.id);
       Object.assign(pr, details);
       setLetters(pr, letters); // emptied: they come from the name again
+      if (np.status && np.status !== statusOf(pr)) np.status === 'done' ? finishProject(pr) : startProject(pr, +np.status);
       if (np.list) {
         go(state.hist.pop() || 'projects', 1); // edited from its card
         $('view').scrollTop = np.list.top;
@@ -14888,18 +14931,10 @@ Object.assign(actions, {
     if (state.take?.then) return actions.forproject({ v: id });
     openProject(id);
   },
-  // 0 planning, 1 in progress, or done. The page stays open
-  setstatus(d) {
-    const pr = currentProject(),
-      back = pr.done;
-    if (d.v === 'done') {
-      if (back) return;
-      finishProject(pr);
-      return render();
-    }
-    dropUndo();
-    startProject(pr, +d.v);
-    back ? openProject(pr.id) : render();
+  // the next step at the bottom of its page, once everything is cut or bought
+  projectdone() {
+    finishProject(currentProject());
+    render();
   },
   // The three dots on a project's card, in My projects and among everything done: what is done to the project as a whole. The rest
   // needs its parts and cuts in view, so it stays on its page. All of it leads back to where the menu was opened, and Undo takes it back.
@@ -22531,7 +22566,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-f9dbe178') {
+    if (all.length && all.at(-1) !== 'sheet-stock-2e7d8c15') {
       due = true;
       swap();
     }

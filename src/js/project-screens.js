@@ -122,19 +122,34 @@ const projectChoice = (action, except) => {
       : ''
   }`;
 };
+// planning, in progress or done
+const STATUSES = [
+  ['0', 'Planning'],
+  ['1', 'In progress'],
+  ['done', 'Done'],
+];
 const statusOf = (pr) => (pr.done ? 'done' : pr.on ? '1' : '0');
-// on its page and behind the three dots of its card
-const statusSwitch = (pr, action) =>
-  `<div class="seg three" role="group" aria-label="Status">${[
-    ['0', 'Planning'],
-    ['1', 'In progress'],
-    ['done', 'Done'],
-  ]
-    .map(([v, t]) => {
-      const now = v === statusOf(pr);
-      return `<button id="${action === 'setstatus' ? 'is' : 'to'}-${v}" data-a="${action}" data-v="${v}" data-n="${pr.id}" class="${now ? 'on' : ''}" aria-pressed="${now}">${t}</button>`;
-    })
-    .join('')}</div>`;
+// behind the three dots of a project, where a tap changes it, and in the form for its details, where Save does
+const statusSwitch = (pr, action, now = statusOf(pr)) =>
+  `<div class="seg three" role="group" aria-label="Status">${STATUSES.map(
+    ([v, t]) =>
+      `<button id="${action === 'pickstatus' ? 'is' : 'to'}-${v}" data-a="${action}" data-v="${v}" data-n="${pr.id}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`,
+  ).join('')}</div>`;
+// The top of a project's page, built like that of a piece. The status is only shown: it changes once or twice in months
+const projectCard = (pr, s) =>
+  summaryCard(
+    `<h1 class="dim name">${projectHtml(pr)}</h1><button id="pieceopts" data-a="projectmenu" data-v="${pr.id}"><span class="vh">Options for this project</span>${icon('menu')}</button>`,
+    [
+      ['Client', esc(pr.client)],
+      ['Status', STATUSES.find(([v]) => v === statusOf(pr))[1]],
+      ['Parts', s.q],
+      ['Delivery', pr.due && dayTextShort(pr.due)],
+      ['Reserved', pr.plan.length],
+      ['Created', dayTextShort(pr.date)],
+    ],
+    '',
+    'even',
+  );
 // one project in a list, with its picture on the right
 const projectRow = (pr) => {
   const s = projectStatus(pr),
@@ -229,7 +244,7 @@ Object.assign(screens, {
       pic = state.pics[np.pic];
     return {
       h: `<h1>${np.id ? 'Edit project' : 'New project'}</h1><div class="partin details">${projectField('name', 'Project title', np.name, 'nextdetail')}${projectField('client', 'Client (optional)', np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', `Letters on its cuts, as in ${esc(np.let) || 'AB'}1`, np.let, 'saveproject') : ''}</div>
-<label class="lab">Date<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
+${np.id ? `<div class="lab">Status${statusSwitch(np, 'pickstatus', np.status || statusOf(projectById(np.id) || {}))}</div>` : ''}<label class="lab">Created<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
 <label class="lab">Delivery date (optional)<input type="date" id="n-np.due" data-in="np.due" value="${esc(np.due)}"></label>
 ${
   pic
@@ -255,7 +270,7 @@ ${
       ready = s.q > 0 && s.cut + s.got === s.q, // nothing left to plan, buy or cut
       pic = state.pics[pr.pic];
     return {
-      h: `<div><h1>${projectHtml(pr)}</h1><p class="soft">${[esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q)].filter(Boolean).join('<br>')}</p></div>${statusSwitch(pr, 'setstatus')}${pic ? `<button class="projectpic" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
+      h: `${projectCard(pr, s)}${pic ? `<button class="projectpic still" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}<div class="links still">${editLink('editproject', '')}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
           ? `<section class="field"><h2>Reserved cuts</h2>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>Mark several as cut</span>`, 'withicon entry') : ''}${planSwitch()}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : x.cuts.length > 1 ? `I cut these ${x.cuts.length}` : 'I cut this', 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, 'Only some of them', 'link') : '') + release(x))).join('')}</ul></section>`
           : ''
@@ -268,11 +283,11 @@ ${
           ? `<section class="field"><h2>Used from stock</h2>${listHtml(pr.used.map((x) => listItem({ title: bigSizeHtml(x), what: esc(pieceName(x)), amount: x.q })))}</section>`
           : ''
       }
-${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${actionButton('carddrop', pr.id, 'Delete project', 'link')}</div>`,
+${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}`,
       b: pr.done
         ? ''
         : ready
-          ? '<button class="main" id="next" data-a="setstatus" data-v="done">Done</button>'
+          ? '<button class="main" id="next" data-a="projectdone">Done</button>'
           : s.open
             ? '<button class="main" id="next" data-a="check">Check my stock</button>'
             : '',

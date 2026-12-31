@@ -25,6 +25,9 @@ const dayOf = (at = new Date()) =>
 const isDay = (x) => /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x));
 const dayText = (day) =>
   new Date(day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+// where there is little room
+const dayTextShort = (day) =>
+  new Date(day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const newestFirst = (list) => [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 // those in progress first
 const activeProjects = () =>

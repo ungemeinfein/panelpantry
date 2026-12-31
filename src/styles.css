@@ -3042,7 +3042,7 @@ input[type='date'] {
   -webkit-appearance: none;
   appearance: none;
 }
-#view > .projectpic {
+#phone #view > .projectpic {
   justify-self: start;
   min-height: 0;
   padding: 0;
@@ -3203,7 +3203,7 @@ input[type='date'] {
 }
 #view.used,
 #view:has(> .summary .tolist),
-#view:has(.seg.three) {
+#view:has(> .summary + .still) {
   padding-bottom: 110px;
 }
 #undo.slide {
@@ -3744,6 +3744,9 @@ input[type='date'] {
 .summary dl .wide {
   grid-column: 1 / -1;
 }
+.summary.even dd {
+  font-size: min(20px, 5.2vw);
+}
 .summary dl .right {
   padding-left: 16px;
   border-left: 1px solid var(--hair);
@@ -3824,6 +3827,10 @@ dl.details dd {
   color: var(--soft);
 }
 
+/* a project has dates on the left and words on the right, both as wide */
+.summary.even dl {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
 /* the page of hardware or paint: no drawing that floats behind the card */
 #view .summary + .still {
   --under: 0px;
@@ -3880,6 +3887,9 @@ dl.details dd {
   font-weight: 400;
 }
 .summary .name {
+  min-width: 0;
+  padding-right: var(--inset);
+  white-space: normal; /* a long name takes a second line, sizes never do */
   overflow-wrap: anywhere;
   font-size: min(26px, 6.8vw);
 }

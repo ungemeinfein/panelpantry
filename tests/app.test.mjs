@@ -1320,6 +1320,13 @@ const openProjects = async (page) => {
 const { LIST_PRICES } = new Function(
   `${readFileSync(new URL('../src/js/prices.js', import.meta.url), 'utf8')}; return { LIST_PRICES };`,
 )();
+// on the page of a project: its status is changed under Edit, '0' planning, '1' in progress or 'done'
+const setStatus = async (page, v) => {
+  await page.tap('#b-editproject-');
+  await page.tap(`#is-${v}`);
+  assert.equal(await page.getAttribute(`#is-${v}`, 'aria-pressed'), 'true');
+  await page.tap('#next');
+};
 const newProject = async (page, name, parts) => {
   await openProjects(page);
   await page.tap('#next');
@@ -1554,22 +1561,33 @@ test('a project has a client, a date and a picture, and goes to the archive when
     await page.setInputFiles('#picture', new URL('../icon-192.png', import.meta.url).pathname);
     await page.waitForSelector('.pics img');
     await page.tap('#next');
-    assert.match(await page.locator('#view').innerText(), /Ms <i>Oak\n+4 March 2025\n+Delivery 5 April 2025/);
+    assert.match(await page.locator('#view').innerText(), /Client\s+Ms <i>Oak\s+Status\s+Planning\s+Parts\s+1\s+Delivery\s+5 Apr 2025\s+Reserved\s+1\s+Created\s+4 Mar 2025/);
     await page.tap('.projectpic');
     await page.tap('#shut');
-    await page.tap('#is-done');
+    await setStatus(page, 'done');
     let s = await stored(page);
     assert.deepEqual([s.projects[0].done, s.projects[0].plan, s.projects[0].name], [1, [], 'Shelves']);
     // the page stays open, with Undo, and going straight back to another status brings the reserved pieces back
     assert.equal(await title(page), 'Shelves');
-    assert.equal(await page.getAttribute('#is-done', 'aria-pressed'), 'true');
+    assert.equal(await page.locator('#view .seg').count(), 0, 'the status is only shown');
+    assert.match(await page.locator('.summary').innerText(), /Status\s+Done/);
     await page.tap('#undoit');
     assert.equal((await stored(page)).projects[0].plan.length, 1);
-    await page.tap('#is-done');
+    await setStatus(page, 'done');
+    // behind the three dots it changes right away, and the page stays open
+    await page.tap('#pieceopts');
+    await page.tap('#to-0');
+    assert.match(await page.locator('.summary').innerText(), /^Shelves[\s\S]*Status\s+Planning[\s\S]*Reserved\s+1/);
+    await setStatus(page, 'done');
+    // picked but not saved changes nothing
+    await page.tap('#b-editproject-');
     await page.tap('#is-1');
+    await page.tap('#back');
+    assert.equal((await stored(page)).projects[0].done, 1);
+    await setStatus(page, '1');
     s = await stored(page);
     assert.deepEqual([s.projects[0].done, s.projects[0].on, s.projects[0].plan.length], [0, 1, 1]);
-    await page.tap('#is-done');
+    await setStatus(page, 'done');
     await page.tap('#back');
     assert.match(await page.locator('#view').innerText(), /Done\n+Shelves/);
     // going elsewhere clears unused photos, but not this one
@@ -1581,7 +1599,7 @@ test('a project has a client, a date and a picture, and goes to the archive when
     assert.match(await page.locator('#view').innerText(), /2025/);
     assert.ok(await page.locator(await nth(page, '#project-1 img')).evaluate((i) => i.naturalWidth > 0));
     await page.tap(await nth(page, '#project-1'));
-    await page.tap('#is-1');
+    await setStatus(page, '1');
     const [again] = (await stored(page)).projects;
     assert.deepEqual([again.done, again.on], [0, 1]);
   }));
@@ -1932,7 +1950,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     await page.tap('#home');
     await openProjects(page);
     await page.locator('[data-a=openproject]', { hasText: 'Bed' }).tap();
-    await page.tap('#is-done');
+    await setStatus(page, 'done');
     await page.tap('#back');
     await page.tap('#back');
     await page.tap('#b-start-stock');
@@ -2534,7 +2552,7 @@ test('what is left of the samples goes at the first start, whatever has somethin
 test('a project that is done can still be picked, and is in progress again', () =>
   phone(async (page) => {
     await newProject(page, 'Bed', []);
-    await page.tap('#is-done');
+    await setStatus(page, 'done');
     await page.tap('#back');
     await page.tap('#back');
     const p = (await stored(page)).stock.find((x) => x.q === 1);
