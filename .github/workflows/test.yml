@@ -1,6 +1,11 @@
-# Runs on every upload. It reports; it does not hold back the live app, which GitHub Pages publishes either way.
+# Runs on every upload. Whether a failing version still goes live depends on one setting, Settings > Pages > Source:
+#   "Deploy from a branch"  GitHub publishes main either way, and this only reports
+#   "GitHub Actions"        the job publish below puts main live, and only after everything here passed
 name: Tests
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch: # started by the weekly prices, whose own upload starts nothing
 permissions:
   contents: read
 jobs:
@@ -34,3 +39,39 @@ jobs:
       - run: npm install
       - run: npx playwright install --with-deps chromium
       - run: npm run test:sync
+  # which of the two ways of publishing is switched on
+  how:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: read
+    outputs:
+      source: ${{ steps.ask.outputs.source }}
+    steps:
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # no answer counts as the old way, so nothing here can stop the app from being published
+        run: echo "source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type || echo unknown)" >> "$GITHUB_OUTPUT"
+  # the same files as before: the top level of main, as it is
+  publish:
+    needs: [test, sync, how]
+    if: needs.how.outputs.source == 'workflow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.live.outputs.page_url }}
+    concurrency: publish
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+      - id: live
+        uses: actions/deploy-pages@v5

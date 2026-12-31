@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   pages: write
+  actions: write
 concurrency: prices
 jobs:
   check:
@@ -35,7 +36,12 @@ jobs:
           git add src index.html sw.js piece
           git commit -m 'Prices updated from the price list'
           git push
-          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          # going live: where publishing waits for the tests (see test.yml), start them; otherwise ask GitHub to publish
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" = workflow ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/dispatches" -f ref=main
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          fi
       - name: Something needs a look
         if: steps.check.outputs.problems != '0'
         run: |
