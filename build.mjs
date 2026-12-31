@@ -112,7 +112,9 @@ export function build({ overlay, out = root } = {}) {
     'sha1',
     'hex',
   ).slice(0, 8);
-  script = script.replaceAll('__VERSION__', version);
+  // another edition may lead to the app's own address, written as __ADDRESS__
+  const named = script.split('__ADDRESS__').length - 1;
+  script = script.replaceAll('__VERSION__', version).replaceAll('__ADDRESS__', ADDRESS);
 
   // only this very script may run, and the page may talk to nothing but its own address and the servers named in platform.js
   const servers = new Set([...read('js/platform.js').matchAll(/'(https?:\/\/[\w.:-]+)/g)].map((x) => x[1]));
@@ -134,7 +136,7 @@ export function build({ overlay, out = root } = {}) {
   const html = fill(page, parts);
 
   mkdirSync(out, { recursive: true });
-  addressOnlyHere('The app', html + worker, 0);
+  addressOnlyHere('The app', html + worker, named);
   if (piecePage) addressOnlyHere('The page behind a shared link', piecePage, 1);
   writeFileSync(join(out, 'index.html'), html);
   if (piecePage) {
