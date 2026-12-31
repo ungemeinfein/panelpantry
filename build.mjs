@@ -13,6 +13,19 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
+// Where the app is live. The only place that says so: everything in src/ finds its neighbours from wherever it is served, and the
+// build stops if the address turns up anywhere else. Only the preview of a shared link needs it in full. Before changing it, read
+// "Moving to another address" in the README.
+export const ADDRESS = 'https://ungemeinfein.github.io/panelpantry/';
+const HOSTS = /\b[\w-]+\.github\.io\b/g; // and any address like it
+const addressOnlyHere = (name, text, times) => {
+  const found = text.match(HOSTS) || [];
+  if (found.length !== times || found.some((h) => h !== new URL(ADDRESS).host))
+    throw new Error(
+      `${name} names the address of the app ${found.length} times instead of ${times}: ${[...new Set(found)]}`,
+    );
+};
+
 // prettier-ignore
 export const SCRIPTS = [
   // no screen involved
@@ -50,7 +63,7 @@ function buildPiecePage() {
     code = [...PIECE_SCRIPTS.map((name) => read(`js/${name}.js`)), read('piece/piece.js')].join('\n'),
     script = `(() => {\n'use strict';\n${code}})();\n`,
     colours = read('styles.css').match(/^:root \{[^]*?^\}/m)[0];
-  return fill(read('piece/index.html'), {
+  return fill(read('piece/index.html').replace('__ADDRESS__', ADDRESS), {
     csp: policy(script, "img-src 'self' data:"),
     styles: `<style>\n${colours}\n${read('piece/piece.css')}</style>`,
     script: `<script>${script}</script>`,
@@ -121,6 +134,8 @@ export function build({ overlay, out = root } = {}) {
   const html = fill(page, parts);
 
   mkdirSync(out, { recursive: true });
+  addressOnlyHere('The app', html + worker, 0);
+  if (piecePage) addressOnlyHere('The page behind a shared link', piecePage, 1);
   writeFileSync(join(out, 'index.html'), html);
   if (piecePage) {
     mkdirSync(join(out, 'piece'), { recursive: true });

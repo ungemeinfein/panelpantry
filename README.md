@@ -48,6 +48,19 @@ Every list uses the same item, `list-item.js`; which list shows what, and why, i
 
 A tap goes this way: `events.js` finds the button's `data-a`, the action changes `state`, `render()` draws the screen anew and saves.
 
+## Moving to another address
+
+The app does not care where it is served: every path in `src/` is relative, the tests run it at another address than the live one, and the address is written down once, as `ADDRESS` in `build.mjs` (plus the link at the top of this file). Changing that line and publishing somewhere else is all the code needs. What takes care is what the phones hold, because a browser keeps everything per address:
+
+- **Stock, projects, hardware, pictures** come back by signing in at the new address, if the device was signed in and had a connection before. On a device that never signed in, they exist only there.
+- **Receipts and App settings are never synced.** They, and everything on a device that was not signed in, move only with “Save a backup” at the old address and “Load a backup” at the new one.
+- **Signing in** has to be done once more on every device. Should the key in `platform.js` ever be limited to certain websites in the Google Cloud console, the new address has to be added there.
+- **Installed copies** keep opening the old address. Leave the old one in place for a while, with a version whose home screen says where the app is now and offers the backup; then install anew from the new address.
+- **Links to shared pieces** that were already sent point to the old address. They carry everything after the `#`, so a small page left at `piece/` of the old address that passes the visitor on, `#` included, keeps them working.
+- The saved names (`sheet-stock…`) and the syncing stay as they are.
+
+Until then the app shares its address, and with it everything a browser stores, with the other pages under the same `github.io` name. Those pages could read the stock, the receipts and the sign-in on a device that opens them. Nothing inside the app can prevent that, only an address of its own can; so no page under that name should load scripts from elsewhere.
+
 ## Syncing
 
 Each device keeps everything itself and compares notes with the server every few seconds: `sync.js` (what is sent and when, signing in), `merge.js` (what happens when two devices changed the same thing), `blocks.js` (numbers for labels, given to each device in advance so that no two devices use the same one).
