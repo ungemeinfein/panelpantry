@@ -48,13 +48,16 @@ const backupWaiting = () => {
     receipts && receiptsText(receipts),
   ].filter(Boolean);
 };
+// The dot in the menu leads to signing in, which takes care of it for good. To the backup only where that is no answer: with nothing
+// but receipts, which are never shared, or in an edition without signing in.
+const backupIsTheAnswer = () => backupIsDue() && !(SYNC && (state.sync ? state.sync.stop : ownThings().length));
 // widths of common saw blades, and the cautious one that counts as long as nothing is set
 const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
 
 Object.assign(screens, {
   // what changes results first, then what can be lost, then looks
   settings() {
-    const waiting = backupWaiting();
+    const waiting = stockIsShared() ? [] : backupWaiting();
     return {
       h: `<h1 class="vh">App settings</h1>${setCard(
         linkRow('sawwidth', 'Saw blade width', { value: `${sawWidth()} mm` }) +
@@ -62,7 +65,7 @@ Object.assign(screens, {
         'Workshop',
       )}${setCard(
         linkRow('files', 'Backup and export', {
-          due: backupIsDue(),
+          due: backupIsTheAnswer(),
           small: waiting.length
             ? `${waiting.join(', ')} not backed up`
             : state.backed

@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.80.1',
+    '31 Dec 2026, 12:19',
+    [
+      'Signed in, the app no longer asks for backups: no red dot on the menu, and nothing about it in App settings. “Backup and export” is still there for when you want a copy.',
+      'Without signing in, the red dot leads to “Sign in” instead of to the backup. Only receipts still ask for one, as they never leave the device.',
+    ],
+  ],
+  [
     '0.80',
     '31 Dec 2026, 12:14',
     [

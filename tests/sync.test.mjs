@@ -347,6 +347,14 @@ test('own pieces on the second device: left out they are back after signing out,
       );
       assert.equal(near(s, 'shared').no, 'M1');
       assert.notEqual(near(s, 'mine').no, 'M1');
+      // old pieces without a backup, but they are shared: nothing asks for one
+      await a.page.tap('#back');
+      await a.page.tap('#opts:not(.due)');
+      assert.equal(await a.page.locator('#sheet .due').count(), 0);
+      await a.page.tap('#o-settings');
+      assert.equal(await a.page.locator('#s-files:not(.due)').innerText(), 'Backup and export');
+      await a.page.tap('#s-files');
+      assert.match(await a.page.locator('#b-backup-').innerText(), /on all your devices/);
     },
     first,
     own,

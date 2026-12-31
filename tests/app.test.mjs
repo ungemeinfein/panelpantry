@@ -128,11 +128,6 @@ const openFiles = async (page) => {
   await page.tap('#o-settings');
   await page.tap('#s-files');
 };
-// what the dots of the menu lead to; it leaves App settings open
-const dueBackup = async (page) => {
-  await page.tap('#o-settings.due');
-  return page.locator('#s-files.due small').innerText();
-};
 const give = (page, backup) =>
   page.setInputFiles('#restore', {
     name: 'b.json',
@@ -687,13 +682,15 @@ test('my stock: one button picks what to sort by, the other turns the order arou
     assert.match(await first(), new RegExp(`\\b${thinnest}\\smm`), 'the same choice again changes nothing');
   }));
 
-test('a dot on the menu icon asks for a backup, until there is one', () =>
+test('a dot on the menu icon leads to signing in, or goes with a backup', () =>
   phone(async (page) => {
     for (let i = 0; i < 4; i++) await addFullSheet(page);
     assert.equal(await page.locator('#opts.due').count(), 0);
     await addFullSheet(page);
     await page.tap('#opts.due');
-    assert.equal(await dueBackup(page), '5 pieces not backed up');
+    assert.equal(await page.locator('#o-sync.due').count(), 1);
+    await page.tap('#o-settings:not(.due)');
+    assert.equal(await page.locator('#s-files:not(.due) small').innerText(), '5 pieces not backed up');
     await page.tap('#s-files');
     // as a phone without a share sheet: a download
     await page.evaluate(() => (navigator.canShare = undefined));
@@ -2336,7 +2333,8 @@ test('receipts are in the backup, come back on another phone, and count as not b
     await receiptShown(page, '.receipts');
     await page.tap('#back');
     await page.tap('#opts.due');
-    assert.equal(await dueBackup(page), '5 receipts not backed up');
+    await page.tap('#o-settings');
+    assert.equal(await page.locator('#s-files small').innerText(), '5 receipts not backed up');
     await page.tap('#s-files');
     await page.evaluate(() => (navigator.canShare = undefined));
     const download = page.waitForEvent('download');

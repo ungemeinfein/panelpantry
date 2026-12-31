@@ -351,7 +351,9 @@ ${listTools(!state.stock.length || !there ? '' : any ? `${sum(found, statusCount
         setRow('b-backup-', 'backup', '', 'Save a backup', {
           small: state.backed
             ? 'Last saved ' + esc(state.backed)
-            : 'Nothing saved yet. Lose the phone, lose the stock.',
+            : stockIsShared()
+              ? 'Not needed every day, as your stock is on all your devices. Receipts are only on this one.'
+              : 'Nothing saved yet. Lose the phone, lose the stock.',
         }) +
           (state.sync
             ? '<p>Sign out to load a backup, as it would replace the list on every device.</p>'
@@ -453,10 +455,10 @@ const STEPS = {
   a_locnew: 4,
   a_done: 5,
 };
-// a dot on the icon says that something in the menu is waiting: so far only an overdue backup
+// a dot on the icon says that something in the menu is waiting: so far only stock that is on this device alone
 const menuButton = () => {
   const due = backupIsDue();
-  return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', backup needed' : ''}</span>${icon('burger')}</button>`;
+  return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', your stock is not saved anywhere else' : ''}</span>${icon('burger')}</button>`;
 };
 // The big buttons of each stock, the most used first. Hardware and paint have nothing to match, so no Find.
 const homeButtons = (tab) => {

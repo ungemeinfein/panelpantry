@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CDaNlq3+dGl9Mj0HjT/dXnUddrPJrSAvu6Cwf3tnzQg='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tTMj0BxlV8g/oKo2LipX+UJRN/r5R3IkXoOGjjq3Fsc='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -237,9 +237,12 @@ const notBackedUp = () => {
 };
 const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0));
 const suppliesNotBackedUp = () => state.supplies.filter((s) => Math.max(s.on || 0, s.ed || 0) > (state.backedAt || 0));
-// a few pieces, supplies and receipts, or one that has waited for a week, are worth a dot on the menu icon
+// Signed in, the stock is on the server and on every other device too, so nobody is asked for a backup then. A sign-in that has stopped
+// sends nothing any more and doesn't count.
+const stockIsShared = () => !!state.sync && !state.sync.stop;
+// Otherwise a few pieces, supplies and receipts, or one that has waited for a week, are worth a dot on the menu icon
 const backupIsDue = (list = [...notBackedUp(), ...suppliesNotBackedUp(), ...receiptsNotBackedUp()]) =>
-  list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
+  !stockIsShared() && (list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5));
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,
   pieceName = (p) => `${p.m}, ${p.t} mm`;
 // Whatever is new on a saved piece becomes a preset; returns what was learned.

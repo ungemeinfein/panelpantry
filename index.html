@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FFS8/qEbXm9OgQnklO6R2uafcoi0tapKSdyYF2HsVLo=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oW2sNLGeYTF8iyAkkifjuARxUpXBcrrpV5hcpYcPyE4=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -5160,9 +5160,12 @@ const notBackedUp = () => {
 };
 const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0));
 const suppliesNotBackedUp = () => state.supplies.filter((s) => Math.max(s.on || 0, s.ed || 0) > (state.backedAt || 0));
-// a few pieces, supplies and receipts, or one that has waited for a week, are worth a dot on the menu icon
+// Signed in, the stock is on the server and on every other device too, so nobody is asked for a backup then. A sign-in that has stopped
+// sends nothing any more and doesn't count.
+const stockIsShared = () => !!state.sync && !state.sync.stop;
+// Otherwise a few pieces, supplies and receipts, or one that has waited for a week, are worth a dot on the menu icon
 const backupIsDue = (list = [...notBackedUp(), ...suppliesNotBackedUp(), ...receiptsNotBackedUp()]) =>
-  list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
+  !stockIsShared() && (list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5));
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,
   pieceName = (p) => `${p.m}, ${p.t} mm`;
 // Whatever is new on a saved piece becomes a preset; returns what was learned.
@@ -9829,6 +9832,14 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.80.1',
+    '31 Dec 2026, 12:19',
+    [
+      'Signed in, the app no longer asks for backups: no red dot on the menu, and nothing about it in App settings. “Backup and export” is still there for when you want a copy.',
+      'Without signing in, the red dot leads to “Sign in” instead of to the backup. Only receipts still ask for one, as they never leave the device.',
+    ],
+  ],
+  [
     '0.80',
     '31 Dec 2026, 12:14',
     [
@@ -12503,7 +12514,9 @@ ${listTools(!state.stock.length || !there ? '' : any ? `${sum(found, statusCount
         setRow('b-backup-', 'backup', '', 'Save a backup', {
           small: state.backed
             ? 'Last saved ' + esc(state.backed)
-            : 'Nothing saved yet. Lose the phone, lose the stock.',
+            : stockIsShared()
+              ? 'Not needed every day, as your stock is on all your devices. Receipts are only on this one.'
+              : 'Nothing saved yet. Lose the phone, lose the stock.',
         }) +
           (state.sync
             ? '<p>Sign out to load a backup, as it would replace the list on every device.</p>'
@@ -12605,10 +12618,10 @@ const STEPS = {
   a_locnew: 4,
   a_done: 5,
 };
-// a dot on the icon says that something in the menu is waiting: so far only an overdue backup
+// a dot on the icon says that something in the menu is waiting: so far only stock that is on this device alone
 const menuButton = () => {
   const due = backupIsDue();
-  return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', backup needed' : ''}</span>${icon('burger')}</button>`;
+  return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">Menu${due ? ', your stock is not saved anywhere else' : ''}</span>${icon('burger')}</button>`;
 };
 // The big buttons of each stock, the most used first. Hardware and paint have nothing to match, so no Find.
 const homeButtons = (tab) => {
@@ -17574,7 +17587,7 @@ $('full').addEventListener('close', () => {
 // App settings; a new entry only belongs in here if it is a part of the app of its own.
 const menuHtml = () => {
   const active = activeProjects().length,
-    due = backupIsDue(),
+    due = backupIsTheAnswer(),
     entry = (v, pic, label, small = '', more = '') =>
       `<li><button${more} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(pic)}<span>${label}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
     soon = (pic, label) => `<li><button disabled class="soon">${icon(pic)}<span>${label}</span>${SOON}</button></li>`,
@@ -17584,7 +17597,13 @@ const menuHtml = () => {
 <ul class="minor">${entry('settings', 'tune', 'App settings', due ? 'Backup needed' : '', due ? ' class="due"' : '')}${
     SYNC
       ? s
-        ? entry('sync', 'user', esc(s.name), s.stop ? 'Signed out' : 'Signed in', s.stop ? '' : ' class="signedin"')
+        ? entry(
+            'sync',
+            'user',
+            esc(s.name),
+            s.stop ? 'Signed out' : 'Signed in',
+            s.stop ? ' class="due"' : ' class="signedin"',
+          )
         : entry(
             'sync',
             'user',
@@ -19267,13 +19286,16 @@ const backupWaiting = () => {
     receipts && receiptsText(receipts),
   ].filter(Boolean);
 };
+// The dot in the menu leads to signing in, which takes care of it for good. To the backup only where that is no answer: with nothing
+// but receipts, which are never shared, or in an edition without signing in.
+const backupIsTheAnswer = () => backupIsDue() && !(SYNC && (state.sync ? state.sync.stop : ownThings().length));
 // widths of common saw blades, and the cautious one that counts as long as nothing is set
 const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
 
 Object.assign(screens, {
   // what changes results first, then what can be lost, then looks
   settings() {
-    const waiting = backupWaiting();
+    const waiting = stockIsShared() ? [] : backupWaiting();
     return {
       h: `<h1 class="vh">App settings</h1>${setCard(
         linkRow('sawwidth', 'Saw blade width', { value: `${sawWidth()} mm` }) +
@@ -19281,7 +19303,7 @@ Object.assign(screens, {
         'Workshop',
       )}${setCard(
         linkRow('files', 'Backup and export', {
-          due: backupIsDue(),
+          due: backupIsTheAnswer(),
           small: waiting.length
             ? `${waiting.join(', ')} not backed up`
             : state.backed
@@ -21463,7 +21485,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-68a65a35') {
+    if (all.length && all.at(-1) !== 'sheet-stock-d9774944') {
       due = true;
       swap();
     }

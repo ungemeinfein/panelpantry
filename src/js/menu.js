@@ -4,7 +4,7 @@
 // App settings; a new entry only belongs in here if it is a part of the app of its own.
 const menuHtml = () => {
   const active = activeProjects().length,
-    due = backupIsDue(),
+    due = backupIsTheAnswer(),
     entry = (v, pic, label, small = '', more = '') =>
       `<li><button${more} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(pic)}<span>${label}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
     soon = (pic, label) => `<li><button disabled class="soon">${icon(pic)}<span>${label}</span>${SOON}</button></li>`,
@@ -14,7 +14,13 @@ const menuHtml = () => {
 <ul class="minor">${entry('settings', 'tune', 'App settings', due ? 'Backup needed' : '', due ? ' class="due"' : '')}${
     SYNC
       ? s
-        ? entry('sync', 'user', esc(s.name), s.stop ? 'Signed out' : 'Signed in', s.stop ? '' : ' class="signedin"')
+        ? entry(
+            'sync',
+            'user',
+            esc(s.name),
+            s.stop ? 'Signed out' : 'Signed in',
+            s.stop ? ' class="due"' : ' class="signedin"',
+          )
         : entry(
             'sync',
             'user',
