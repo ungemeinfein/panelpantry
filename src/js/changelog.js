@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.88',
+    '31 Dec 2026, 18:29',
+    [
+      '“Delete my account”: menu, your account, at the bottom; for guests too. It asks for the password and then erases everything in the account from the server and from this device: stock, projects, pictures, receipts, what guests see, and the sign-in itself. It can’t be undone, so the page offers a backup first. This needs new settings on the server and says so until they are there.',
+      'A stock that somebody else works on as well stays with them; you only leave it.',
+      'Another device that is still signed in to a deleted account says so and keeps its copy until you sign out there.',
+    ],
+  ],
+  [
     '0.87',
     '31 Dec 2026, 18:23',
     [

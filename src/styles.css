@@ -3608,15 +3608,32 @@ input[type='date'] {
   margin-right: 4px;
 }
 
+/* reading matter, not controls */
+.privacy {
+  display: grid;
+  gap: 24px;
+}
+.privacy :is(p, li) {
+  font-size: 17px;
+  line-height: 1.5;
+}
+.privacy li + li {
+  margin-top: 6px;
+}
+.privacy a {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
 /* syncing: signing in, and what happened on another device */
 #view p.sub {
   margin-top: 10px;
 }
-:is(#signin, #invited, #newstock) {
+:is(#signin, #invited, #newstock, #leaving) {
   display: grid;
   gap: 16px;
 }
-:is(#signin, #invited, #newstock) input {
+:is(#signin, #invited, #newstock, #leaving) input {
   width: 100%;
   height: var(--tap);
   border: 1.5px solid var(--line);
@@ -3627,7 +3644,7 @@ input[type='date'] {
   font: inherit;
   font-size: 20px;
 }
-:is(#signin, #invited, #newstock) input:focus-visible {
+:is(#signin, #invited, #newstock, #leaving) input:focus-visible {
   outline: 0;
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);

@@ -78,11 +78,10 @@ for (const [who, token] of [
     refused(await request('PATCH', '/anything/else', { fields: {} }, t), 'anything else');
     refused(await request('GET', '/anything/else', null, t), 'anything else');
   });
-test('not even a member changes the member list, erases for good, signs as somebody else or stores something odd', async () => {
+test('not even a member changes the member list, signs as somebody else or stores something odd', async () => {
   const t = anna.idToken,
     me = anna.localId;
   refused(await request('PATCH', '/workspaces/one', { fields: { members: { arrayValue: { values: [{ stringValue: me }, { stringValue: stranger.localId }] } } } }, t), 'member list'); // prettier-ignore
-  refused(await write(t, me, { verb: 'delete' }), 'delete');
   refused(await write(t, ben.localId), 'other name');
   refused(await write(t, me, { at: false }), 'no time');
   refused(

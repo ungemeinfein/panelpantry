@@ -85,7 +85,6 @@ test('nothing odd is stored, and a receipt is never changed, only emptied', asyn
   refused(await file({}, { at: false }), 'no time');
   refused(await put(t, `${mine}/receipts/r1`, receipt({ name: text('other') })), 'change');
   refused(await put(t, `${mine}/receiptfiles/r1-0`, part()), 'change a part');
-  refused(await erase(t, `${mine}/receipts/r1`), 'erase the entry');
   fine(await put(t, `${mine}/receipts/r1`, receipt({ gone: { booleanValue: true }, thumb: bytes(0), n: int(0), b: int(0) }), { exists: true }), 'empty it'); // prettier-ignore
   fine(await erase(t, `${mine}/receiptfiles/r1-0`), 'erase the file');
 });

@@ -2,7 +2,7 @@ rules_version = '2';
 // Who may see what on the server. Pasted into the Firebase console (Firestore > Rules); tests/access.test.mjs checks every line of it.
 // Nobody gets in without signing in, and signing in alone opens nothing: a person has to be on the member list of a workspace.
 // That list can only be changed in the Firebase console, never by the app. The app can make a new stock in one case only: for the person
-// whom an invitation names, see newstocks.
+// whom an invitation names, see newstocks. And a person can take himself off a list, see below.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /workspaces/{workspace} {
@@ -20,6 +20,18 @@ service cloud.firestore {
         && request.resource.data.code is string && request.resource.data.code.matches('[^/]+')
         && get(/databases/$(database)/documents/workspaces/$(request.resource.data.via)/newstocks/$(request.resource.data.code)).data.by == null
         && getAfter(/databases/$(database)/documents/workspaces/$(request.resource.data.via)/newstocks/$(request.resource.data.code)).data.by == request.auth.uid;
+
+      // Deleting an account, see delete-account.js. A stock goes with the one person it belongs to; with others on the list it is
+      // theirs too, and he can only leave it
+      allow delete: if request.auth != null && resource.data.members == [request.auth.uid];
+      allow update: if request.auth != null && request.auth.uid in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members.size() > 0
+        && request.resource.data.members == resource.data.members.removeAll([request.auth.uid]);
+      function isOnlyMember() {
+        return request.auth != null
+          && get(/databases/$(database)/documents/workspaces/$(workspace)).data.members == [request.auth.uid];
+      }
 
       function isMember() {
         return request.auth != null
@@ -45,19 +57,23 @@ service cloud.firestore {
       // stock, projects and everything else in words and numbers
       match /shared/{item} {
         allow read: if isMember();
+        allow delete: if isOnlyMember();
         allow create, update: if isMember() && isProper(request.resource.data) && isMine(request.resource.data);
       }
 
       // what guests see of it: written by the owner's app, without projects, names, notes, prices and locations
       match /window/{item} {
         allow read: if isMember() || isGuest();
+        allow delete: if isOnlyMember();
         allow create, update: if isMember() && isProper(request.resource.data) && isMine(request.resource.data);
       }
 
       // An invitation is good for one person and for a week. Nobody but the owner can read it or list any: whoever has the link knows its
       // name, and can only do one thing with it, in one go: note it as used and enter himself as a guest, with that very invitation
       match /invites/{code} {
-        allow read, delete: if isMember();
+        allow read: if isMember();
+        // also whoever used it, when deleting the account: it holds the user id
+        allow delete: if isMember() || (request.auth != null && resource.data.by == request.auth.uid);
         allow create: if isMember()
           && request.resource.data.keys().hasOnly(['until', 'by', 'at', 'from'])
           && request.resource.data.by == null
@@ -76,7 +92,9 @@ service cloud.firestore {
       // for a single email address, which has to be confirmed: an account alone can be made with anybody's address
       match /newstocks/{code} {
         allow read: if isMember();
-        allow delete: if isMember() && resource.data.by == null;
+        // used ones stay as a record, until one of the two deletes the account
+        allow delete: if (isMember() && resource.data.by == null) || isOnlyMember()
+          || (request.auth != null && resource.data.by == request.auth.uid);
         allow create: if isMember()
           && get(/databases/$(database)/documents/workspaces/$(workspace)).data.get('mayInvite', false) == true
           && request.resource.data.keys().hasOnly(['email', 'until', 'by', 'at', 'from'])
@@ -132,6 +150,7 @@ service cloud.firestore {
       // where the shared things were up to version 0.52; devices with that version fetch the last of it from here
       match /items/{item} {
         allow read: if isMember();
+        allow delete: if isOnlyMember();
       }
     }
 
@@ -140,7 +159,7 @@ service cloud.firestore {
     // account can fill the space.
     match /people/{person} {
       // where somebody is a guest, so another device finds it after signing in. It opens nothing: that is decided by the list of guests there
-      allow get: if request.auth != null && request.auth.uid == person;
+      allow get, delete: if request.auth != null && request.auth.uid == person;
       allow create, update: if request.auth != null && request.auth.uid == person
         && request.resource.data.keys().hasOnly(['guestOf'])
         && request.resource.data.guestOf is list
@@ -166,7 +185,7 @@ service cloud.firestore {
             && d.n is int && d.n >= 0 && d.n <= 20
             && d.b is int && d.b >= 0 && d.b < 20000000;
         }
-        allow read: if isPerson();
+        allow read, delete: if isPerson(); // erased for good only together with the account
         allow create: if isPerson() && isReceipt(request.resource.data) && isOnList(request.resource.data.ws);
         // never changed, only emptied; the empty entry stays, so the other devices hear of it
         allow update: if isPerson() && isReceipt(request.resource.data) && request.resource.data.gone

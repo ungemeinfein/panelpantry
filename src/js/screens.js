@@ -513,6 +513,8 @@ const SECTIONS = {
   sync: 'Account',
   join: 'Account',
   guests: 'Guests',
+  leave: 'Account',
+  privacy: 'Privacy',
   invited: 'Invitation',
   ownstocks: 'Invite a person',
   reserved: 'Reserved',
@@ -576,6 +578,8 @@ const screenIsStale = () =>
   (state.v === 'invited' && !inviteHere()) ||
   (state.v === 'guests' && (!state.sync || state.sync.stop)) ||
   (state.v === 'ownstocks' && (!state.sync?.may || state.sync.stop)) ||
+  (state.v === 'leave' && !state.sync) ||
+  (state.v === 'privacy' && !privacyIsReady()) ||
   (state.v === 'piece' && !pieceById(state.id)) ||
   (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||

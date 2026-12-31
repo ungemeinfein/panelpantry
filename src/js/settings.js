@@ -60,7 +60,8 @@ Object.assign(screens, {
       exampleDrawing(referenceKey(), `Example with ${reference().name.toLowerCase()}`) +
       linkRow('sizereference', 'Size reference', { value: reference().name }) +
       switchRow('real', 'real', state.real, 'Realistic thickness');
-    if (isGuest()) return { h: `<h1 class="vh">App settings</h1>${setCard(looks, 'Lists and drawings')}` };
+    if (isGuest())
+      return { h: `<h1 class="vh">App settings</h1>${setCard(looks, 'Lists and drawings')}${privacyCard()}` };
     const waiting = stockIsShared() ? [] : backupWaiting();
     return {
       h: `<h1 class="vh">App settings</h1>${setCard(
@@ -80,7 +81,7 @@ Object.assign(screens, {
       )}${setCard(
         looks + switchRow('swipes', 'cards', state.swipes, 'Swipe for options', 'Instead of the three dots'),
         'Lists and drawings',
-      )}${setCard(switchRow('dailyfact', 'nofact', !state.nofact, 'Daily fun fact'), 'Home screen')}`,
+      )}${setCard(switchRow('dailyfact', 'nofact', !state.nofact, 'Daily fun fact'), 'Home screen')}${privacyCard()}`,
     };
   },
   sawwidth() {

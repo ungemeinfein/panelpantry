@@ -333,7 +333,7 @@ Object.assign(screens, {
         s
           ? ''
           : `<label class="lab">Email<input type="email" id="mail" autocomplete="username" autocapitalize="none" required></label><label class="lab">Password, at least 6 characters<input type="password" id="pass" autocomplete="new-password" minlength="6" required></label><p class="soft">Already have an account? Enter its email and password.</p>`
-      }<p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${s ? 'Look at the stock' : 'Create my account'}</button></form><p class="soft">${s ? `You are signed in as ${esc(s.email)}. Your own stock stays as it is.` : ownThings().length ? 'What is on this device stays as it is.' : ''} ${esc(name)} sees your name and email.</p>${actionButton('notnow', '', 'Not now', 'link')}`,
+      }<p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${s ? 'Look at the stock' : 'Create my account'}</button></form><p class="soft">${s ? `You are signed in as ${esc(s.email)}. Your own stock stays as it is.` : ownThings().length ? 'What is on this device stays as it is.' : ''} ${esc(name)} sees your name and email.</p>${privacyLink()}${actionButton('notnow', '', 'Not now', 'link')}`,
     };
   },
 });

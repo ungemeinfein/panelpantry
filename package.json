@@ -6,7 +6,7 @@
     "build": "node build.mjs",
     "test": "node --test tests/rules.test.mjs",
     "test:app": "node build.mjs && node --test tests/app.test.mjs",
-    "test:sync": "npx -y firebase-tools@14 emulators:exec --project demo-pantry --only auth,firestore \"node --test --test-concurrency=1 tests/access.test.mjs tests/access-guests.test.mjs tests/access-newstocks.test.mjs tests/access-receipts.test.mjs tests/sync.test.mjs\""
+    "test:sync": "npx -y firebase-tools@14 emulators:exec --project demo-pantry --only auth,firestore \"node --test --test-concurrency=1 tests/access.test.mjs tests/access-guests.test.mjs tests/access-newstocks.test.mjs tests/access-receipts.test.mjs tests/access-delete.test.mjs tests/sync.test.mjs\""
   },
   "devDependencies": {
     "playwright": "^1.63.0"

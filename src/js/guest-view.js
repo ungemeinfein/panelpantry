@@ -7,6 +7,7 @@
 
 const GUEST_SCREENS = [
   ...['home', 'stock', 'piece', 'results', 'supplies', 'supply', 'settings', 'sizereference', 'sync', 'news'],
+  ...['leave', 'privacy'],
   ...['s_mat', 's_thick', 's_state', 's_long', 's_wide', 'u_filter', 'f_mat', 'f_thick', 'f_len', 'f_wid', 'f_qty'],
 ];
 const GUEST_ACTIONS = new Set([
@@ -225,7 +226,7 @@ const guestAccount = () => {
             )
           : '') + // prettier-ignore
         (own?.sync ? '' : setRow('b-stopguest-', 'stopguest', '', 'Sign out')),
-    )}`,
+    )}${own?.sync ? '' : leaveRow()}`,
   };
 };
 // in the account page and on the page for new visitors

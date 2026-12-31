@@ -4671,3 +4671,11 @@ test('App settings show their pictures without any stock, and each control does 
     assert.equal(await page.locator('#dailyfact').getAttribute('aria-checked'), 'false');
     assert.equal((await stored(page)).nofact, 1);
   }));
+
+test('the privacy page is offered only once it says who is responsible', () =>
+  phone(async (page) => {
+    const named = !/const OPERATOR = \{ name: '', email: '' \}/.test(await page.content());
+    await page.tap('#opts');
+    await page.tap('#o-settings');
+    assert.equal(await page.locator('#s-privacy').count(), named ? 1 : 0);
+  }));

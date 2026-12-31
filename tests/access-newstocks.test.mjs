@@ -114,9 +114,8 @@ test('the right person gets one stock, once, and it is theirs alone', async () =
   await refused(get(kim, '/workspaces/host'), 'the stock of the host');
   await refused(invite(kim, 'a', 'x@example.com', {}, kim.localId), 'the new one invites');
 });
-test('an invitation can be withdrawn, a used one stays on the list', async () => {
+test('an invitation can be withdrawn', async () => {
   const drop = (who, code) => commit(who, { delete: `${DOCS}/workspaces/host/newstocks/${code}` });
   await refused(drop(eve, 'gone'), 'a stranger');
   assert.equal(await drop(host, 'gone'), 200);
-  await refused(drop(host, 'kim'), 'used');
 });

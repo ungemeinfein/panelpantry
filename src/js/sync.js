@@ -13,7 +13,8 @@
 //                        lost; its name in o then tells that these changes are not to be counted a second time
 //                at      how far the changes were read; sure 1 = nothing can turn up late before that
 //                blocks  numbers for labels that only this device gives out, see takeNumber()
-//                last    when it last compared notes; stop = why it doesn't any more: 'signin' or 'list'
+//                last    when it last compared notes; stop = why it doesn't any more: 'signin', 'list', 'gone' = the account was
+//                        deleted, or 'leaving' = it is being deleted from here, see delete-account.js
 //                form    2 since the maintenance checklist and pictures are shared, see moveOver()
 //                names, up, unused  for pictures, see sync-photos.js; rc for receipts, see sync-receipts.js
 //
@@ -184,7 +185,7 @@ function takeIn(changes) {
 class SyncError extends Error {
   constructor(why, more = '') {
     super(more || why);
-    this.why = why; // offline, signin (signed out by the server), list (not a member), again (somebody was faster), busy, other
+    this.why = why; // offline, signin (signed out by the server), gone (the account was deleted), list (not a member), again (somebody was faster), busy, other
   }
 }
 const PATIENCE_MS = 20000;
@@ -250,12 +251,21 @@ async function renewToken(refresh) {
     });
   } catch (e) {
     // the password was changed, or the sign-in switched off
-    if (e.code === 400 || e.code === 403) e.why = 'signin';
+    if (e.code === 400 || e.code === 403) e.why = /USER_NOT_FOUND/.test(e.message) ? 'gone' : 'signin';
     throw e;
   }
   idToken = d.id_token;
   idTokenEnds = Date.now() + d.expires_in * 1000;
   return d.refresh_token;
+}
+// A token stays good for up to an hour after the account was deleted, on another device for example, so this asks for the account itself
+async function accountIsGone() {
+  try {
+    await postJson(`${SYNC.signIn}/accounts:lookup?key=${SYNC.key}`, { idToken: await tokenNow() });
+    return false;
+  } catch (e) {
+    return /USER_NOT_FOUND/.test(e.message);
+  }
 }
 const DOCS = () => `projects/${SYNC.project}/databases/(default)/documents`;
 async function database(path, body, token, patience) {
@@ -474,13 +484,14 @@ async function round() {
     who.fails = 0;
   } catch (e) {
     if (e.why === 'list' && (await isStillMember(who))) e.why = 'other'; // it isn't him, the rules on the server are out of date
+    if (e.why === 'list' && state.sync === who && (await accountIsGone())) e.why = 'gone';
     if (state.sync !== who) return;
     if (who.guest && e.why === 'list')
       return forgetGuestView(who.ws, `You can no longer look at the stock of ${who.name}. Its owner has ended it.`);
     who.trouble = e.why || 'other';
     if (!['offline', 'busy'].includes(who.trouble)) who.fails = (who.fails || 0) + 1;
     if (!e.why) console.error(e);
-    if (['signin', 'list'].includes(e.why)) who.stop = e.why;
+    if (['signin', 'list', 'gone'].includes(e.why)) who.stop = e.why;
     if (who.stop === 'list' && (await moveToOwn(who))) return;
     if (state.sync !== who) return;
   }
@@ -558,6 +569,10 @@ const syncStatus = () => {
     n = waitingChanges(),
     waiting = n ? ` ${n === 1 ? 'One change is' : n + ' changes are'} waiting to be sent.` : '';
   if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting + receiptStatus();
+  if (stop === 'gone')
+    return 'This account was deleted. What you see here is only on this device now, until you sign out.';
+  if (stop === 'leaving')
+    return 'Your account is only partly deleted. Open “Delete my account” again to finish. Nothing syncs until then.';
   if (stop === 'list')
     return `This stock belongs to another account now.${n ? ` ${n === 1 ? 'One change' : n + ' changes'} made on this device couldn’t be sent. If you need them, save a backup before you go on.` : ''}`;
   if (trouble === 'offline' && state.sync.guest)
@@ -590,14 +605,14 @@ Object.assign(screens, {
     const guestOf = guestRows();
     return {
       h: !s
-        ? `<h1 class="vh">Sign in</h1><p>Your stock, projects and receipts belong to your account. Sign in with the same email on your phone and computer, and you have them on both.</p>${signInForm()}${guestOf && setCard(guestOf, 'Where you are a guest')}${visitorBackup()}`
+        ? `<h1 class="vh">Sign in</h1><p>Your stock, projects and receipts belong to your account. Sign in with the same email on your phone and computer, and you have them on both.</p>${signInForm()}${guestOf && setCard(guestOf, 'Where you are a guest')}${visitorBackup()}${privacyLink()}`
         : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list, the maintenance checklist and receipts are the same on all your devices.</p>${setCard(
             (s.stop === 'signin'
               ? ''
               : s.stop === 'list'
                 ? setRow('b-movenow-', 'movenow', '', 'Go to my own stock')
                 : tryAgainRow()) + setRow('b-signout-', 'signout', '', 'Sign out'),
-          )}${s.stop ? '' : setCard(setRow('b-guests-', 'guests', '', 'Guests', { small: 'Let somebody look at your stock', end: icon('more') }) + (s.may ? setRow('b-ownstocks-', 'ownstocks', '', 'Invite a person', { small: 'They get a stock of their own', end: icon('more') }) : ''))}${guestOf && setCard(guestOf, 'Where you are a guest')}`,
+          )}${s.stop ? '' : setCard(setRow('b-guests-', 'guests', '', 'Guests', { small: 'Let somebody look at your stock', end: icon('more') }) + (s.may ? setRow('b-ownstocks-', 'ownstocks', '', 'Invite a person', { small: 'They get a stock of their own', end: icon('more') }) : ''))}${guestOf && setCard(guestOf, 'Where you are a guest')}${leaveRow()}`,
     };
   },
   // what is on this device and not in the account yet

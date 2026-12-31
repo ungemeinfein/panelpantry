@@ -20,6 +20,7 @@ import {
   request,
   setMayInvite,
   setWorkspace,
+  signIn as signInOnServer,
 } from './server.mjs';
 
 let server, browser, url;
@@ -933,7 +934,7 @@ const pictureOfPaper = async (page) =>
     'base64',
   );
 const openReceipts = async ({ page }) => {
-  if (!(await page.locator('#opts').count())) await page.tap('#back');
+  while (!(await page.locator('#opts').count())) await page.tap('#back');
   await page.tap('#opts');
   await page.tap('#o-receipts');
   await page.waitForSelector('#receiptcamera', { state: 'attached' });
@@ -1219,4 +1220,146 @@ test('invited to a stock of their own: only that email, only once it is confirme
   await a.page.waitForFunction((mail) => document.querySelector('.plain li')?.textContent === mail, mail);
   if (process.env.SHOTS) for (const [n, p] of Object.entries({ a, b, c, d })) await p.page.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); // prettier-ignore
   assert.deepEqual([...a.errors, ...b.errors, ...c.errors, ...d.errors], []);
+});
+
+// ---- deleting an account
+
+const leaveScreen = async ({ page }) => {
+  if (!(await page.locator('#s-leave').count())) {
+    while (!(await page.locator('#opts').count())) await page.tap('#back');
+    await page.tap('#opts');
+    await page.tap('#o-sync');
+  }
+  await page.tap('#s-leave');
+};
+const deleteWith = async ({ page }, password = PASSWORD) => {
+  await page.fill('#pass', password);
+  await page.tap('#leavenow');
+};
+// every entry on the server, past the rules
+const everything = async () => {
+  const names = [],
+    look = async (path) => {
+      const { body } = await request('POST', `${path}:listCollectionIds`, {}, 'owner');
+      for (const c of body.collectionIds || []) {
+        const docs = (await request('GET', `${path}/${c}?pageSize=300&showMissing=true`, null, 'owner')).body.documents || []; // prettier-ignore
+        for (const d of docs) {
+          const at = d.name.split('/documents')[1];
+          if (d.createTime) names.push(at + JSON.stringify(d.fields || {}));
+          await look(at);
+        }
+      }
+    };
+  await look('');
+  return names;
+};
+const canSignIn = async (email) => !!(await signInOnServer(email)).idToken;
+
+test('deleting an account: nothing of it is left on the server, a guest is out, and the other device says so', async () => {
+  const ws = `leave${process.pid}`,
+    x = await newPerson(`${ws}@example.com`),
+    a = await device(guestShelf);
+  await setWorkspace(ws, [x.localId]);
+  await signIn(a, x.email);
+  await a.page.tap('#b-joinwith-add');
+  await settled(a.page, 0);
+  const link = await invitation(a);
+  await compare(a);
+  await until(() => itemsOf(ws, 'window'), (l) => l.length > 3); // prettier-ignore
+  const g = await device('new');
+  await accept(g.page, link, `kim-${ws}@example.com`);
+  await g.page.waitForSelector('#guestof');
+  const b = await device('new');
+  await b.page.tap('#b-page-sync');
+  await signInHere(b, x.email);
+  await settled(b.page, 0);
+  await a.page.evaluate(() => document.querySelector('#sheet').open && document.querySelector('#sheet').close());
+  await openReceipts(a);
+  await addReceipt(a, pdf('made-up.pdf'));
+  await until(async () => (await everything()).filter((n) => n.startsWith(`/people/${x.localId}/receipts/`)), (l) => l.length); // prettier-ignore
+  await until(() => photosOf(ws), (l) => l.length); // prettier-ignore
+  const mine = async () => (await everything()).filter((n) => n.includes(x.localId) || n.includes(ws));
+  assert.ok((await mine()).length > 10);
+
+  await leaveScreen(a);
+  const before = await mine();
+  await deleteWith(a, 'not-the-password');
+  await a.page.waitForSelector('#signinerr:not([hidden])');
+  assert.match(await a.page.innerText('#signinerr'), /not the password/);
+  assert.deepEqual(await mine(), before, 'a wrong password deletes nothing');
+  // the connection breaks halfway; doing it again finishes it
+  let left = 3;
+  await a.context.route(/:commit/, (r) => (left-- > 0 ? r.continue() : r.abort()));
+  await deleteWith(a);
+  await a.page.waitForSelector('#signinerr:not([hidden])');
+  assert.match(await a.page.innerText('#signinerr'), /No connection/);
+  assert.ok(await canSignIn(x.email));
+  await a.context.unroute(/:commit/);
+  await a.page.reload();
+  await leaveScreen(a);
+  await deleteWith(a);
+  await a.page.waitForSelector('.visitor, #b-start-stock');
+  assert.match(await a.page.innerText('.news'), /account is deleted/);
+  const guestNote = (n) => n.startsWith('/people/') && n.includes('guestOf') && !n.includes(x.localId);
+  assert.deepEqual(
+    (await mine()).filter((n) => !guestNote(n)),
+    [],
+  );
+  assert.equal(await canSignIn(x.email), false);
+  const s = await stored(a.page);
+  assert.equal(s.sync, undefined);
+  assert.deepEqual([s.stock.length, s.receipts.length, s.held.length], [0, 0, 0]);
+  assert.deepEqual(await receiptFiles(a), {});
+
+  await g.page.evaluate(() => dispatchEvent(new Event('online')));
+  await g.page.waitForSelector('.visitor');
+  await b.page.evaluate(() => dispatchEvent(new Event('online')));
+  await b.page.waitForFunction(() => JSON.parse(localStorage.getItem('sheet-stock')).sync.stop === 'gone');
+  assert.match(await b.page.innerText('#syncstate'), /was deleted/);
+  assert.equal((await stored(b.page)).stock.length, 2, 'nothing disappears by itself');
+  assert.deepEqual([...a.errors, ...g.errors, ...b.errors], []);
+  await Promise.all([a, b, g].map((d) => d.context.close()));
+});
+
+test('deleting an account whose stock others work on: it stays with them. A guest leaves the list', async () => {
+  const ws = `stays${process.pid}`,
+    [x, y] = await Promise.all(['x', 'y'].map((n) => newPerson(`${n}-${ws}@example.com`))),
+    a = await device(guestShelf);
+  await setWorkspace(ws, [x.localId, y.localId]);
+  await signIn(a, x.email);
+  await a.page.tap('#b-joinwith-add');
+  await settled(a.page, 0);
+  const link = await invitation(a);
+  await a.page.evaluate(() => document.querySelector('#sheet').open && document.querySelector('#sheet').close());
+  const g = await device('new'),
+    kim = `kim-${ws}@example.com`;
+  await accept(g.page, link, kim);
+  await g.page.waitForSelector('#guestof');
+  await leaveScreen(g);
+  await deleteWith(g);
+  await g.page.waitForSelector('.visitor');
+  assert.equal(await canSignIn(kim), false);
+  assert.deepEqual(
+    (await everything()).filter((n) => n.includes(kim) || n.startsWith(`/workspaces/${ws}/guests`)),
+    [],
+  );
+  assert.equal(await g.page.evaluate(() => Object.keys(localStorage).filter((k) => /guest|looking/.test(k)).length), 0);
+
+  const before = await itemsOf(ws);
+  await leaveScreen(a);
+  // rules on the server from before: refused at the first step, and it all goes on as if nothing had been
+  await a.context.route(/:commit/, (r) => r.fulfill({ status: 403, json: { error: { code: 403, status: 'PERMISSION_DENIED', message: '' } } })); // prettier-ignore
+  await deleteWith(a);
+  await a.page.waitForSelector('#signinerr:not([hidden])');
+  assert.match(await a.page.innerText('#signinerr'), /not switched on yet. Nothing was deleted/);
+  assert.equal((await stored(a.page)).sync.stop, '');
+  await a.context.unroute(/:commit/);
+  await deleteWith(a);
+  await a.page.waitForSelector('.visitor, #b-start-stock');
+  assert.equal(await canSignIn(x.email), false);
+  assert.deepEqual(await itemsOf(ws), before);
+  const { body } = await request('GET', `/workspaces/${ws}`, null, 'owner');
+  assert.deepEqual(body.fields.members.arrayValue.values.map((v) => v.stringValue), [y.localId]); // prettier-ignore
+  assert.deepEqual([...a.errors, ...g.errors], []);
+  await Promise.all([a, g].map((d) => d.context.close()));
 });
