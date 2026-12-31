@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.84.1',
+    '31 Dec 2026, 12:51',
+    [
+      '“Check for changes now” is gone from the account page, for guests too: syncing runs by itself. “Try again” appears there only when syncing has failed several times in a row for another reason than a missing connection.',
+    ],
+  ],
+  [
     '0.84',
     '31 Dec 2026, 12:46',
     [

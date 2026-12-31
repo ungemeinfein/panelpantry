@@ -457,12 +457,14 @@ async function round() {
       }
     who.last = Date.now();
     who.trouble = '';
+    who.fails = 0;
   } catch (e) {
     if (e.why === 'list' && (await isStillMember(who))) e.why = 'other'; // it isn't him, the rules on the server are out of date
     if (state.sync !== who) return;
     if (who.guest && e.why === 'list')
       return forgetGuestView(who.ws, `You can no longer look at the stock of ${who.name}. Its owner has ended it.`);
     who.trouble = e.why || 'other';
+    if (!['offline', 'busy'].includes(who.trouble)) who.fails = (who.fails || 0) + 1;
     if (!e.why) console.error(e);
     if (['signin', 'list'].includes(e.why)) who.stop = e.why;
     if (who.stop === 'list' && (await moveToOwn(who))) return;
@@ -543,13 +545,21 @@ const syncStatus = () => {
     return `No connection right now. You see the stock as it was${last ? ' ' + agoText(last) : ''}.`;
   if (trouble === 'offline') return `No connection right now. Everything works, and it catches up by itself.${waiting}`;
   if (trouble === 'busy') return `The free amount for today is used up. It goes on tomorrow.${waiting}`;
+  if (syncIsStuck()) return `Syncing isn’t working at the moment. Nothing is lost, and it keeps trying.${waiting}`;
   if (trouble) return `That didn’t work. It tries again by itself.${waiting}`;
   return last
     ? `Up to date, checked ${agoText(last)}.${photosToGet().length ? ' Pictures are still coming.' : ''}`
     : 'Getting everything…';
 };
+// It syncs by itself, so there is nothing to tap. Only when it went wrong several times in a row, and neither the signal
+// nor the free amount is the reason, there is a button
+const syncIsStuck = ({ trouble, fails, stop } = state.sync) =>
+  !stop && fails > 2 && !!trouble && !['offline', 'busy'].includes(trouble);
+const tryAgainRow = () => (syncIsStuck() ? setRow('b-synctry-', 'synctry', '', 'Try again') : '');
 function showSyncStatus() {
-  if ($('syncstate')) $('syncstate').textContent = syncStatus();
+  if (!$('syncstate')) return;
+  if (!!$('b-synctry-') !== syncIsStuck()) redraw();
+  $('syncstate').textContent = syncStatus();
 }
 const signInForm = () =>
   `<form id="signin"><label class="lab">Email<input type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}></label><label class="lab">Password<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">Sign in</button></form>${actionButton('forgot', '', 'Forgot your password?', 'link')}`;
@@ -566,8 +576,7 @@ Object.assign(screens, {
               ? ''
               : s.stop === 'list'
                 ? setRow('b-movenow-', 'movenow', '', 'Go to my own stock')
-                : setRow('b-synctry-', 'synctry', '', 'Check for changes now')) +
-              setRow('b-signout-', 'signout', '', 'Sign out'),
+                : tryAgainRow()) + setRow('b-signout-', 'signout', '', 'Sign out'),
           )}${s.stop ? '' : setCard(setRow('b-guests-', 'guests', '', 'Guests', { small: 'Let somebody look at your stock', end: icon('more') }))}${guestOf && setCard(guestOf, 'Where you are a guest')}`,
     };
   },
@@ -792,7 +801,6 @@ Object.assign(actions, {
     render();
   },
   synctry() {
-    state.sync.stop = '';
     $('syncstate').textContent = 'Checking…';
     syncNow();
   },

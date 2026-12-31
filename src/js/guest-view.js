@@ -214,7 +214,7 @@ const guestAccount = () => {
     back = own?.sync || own?.local;
   return {
     h: `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>You are a guest here, as ${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p><p class="soft">You can look at this stock and search it. Changing it is up to its owner.</p>${setCard(
-      setRow('b-synctry-', 'synctry', '', 'Check for changes now') +
+      tryAgainRow() +
         (back
           ? setRow(
               'b-leaveguest-',

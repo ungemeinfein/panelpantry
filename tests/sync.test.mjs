@@ -532,6 +532,41 @@ test('wrong password, and somebody who is on no list', async () => {
   await d.context.close();
 });
 
+test('the account page has no button for syncing, only a "Try again" once it is really stuck', async () => {
+  await pair(async (a) => {
+    const fails = (status, message) => (r) => r.fulfill({ status, json: { error: { status: message } } }),
+      again = () => a.page.evaluate(() => dispatchEvent(new Event('online'))),
+      until = (test) => a.page.waitForFunction(test);
+    if (!(await a.page.$('#syncstate'))) {
+      await a.page.tap('#opts');
+      await a.page.tap('#o-sync');
+    }
+    assert.equal(await a.page.$('#b-synctry-'), null);
+    // no signal, however often it tries
+    await a.context.route(/8085|9099/, (r) => r.abort());
+    for (let i = 0; i < 4; i++) {
+      await again();
+      await a.page.waitForTimeout(500);
+    }
+    await until(() => /No connection/.test(document.querySelector('#syncstate').textContent));
+    assert.equal(await a.page.$('#b-synctry-'), null);
+    // the server answers with nonsense: not the first time, but the third
+    await a.context.unroute(/8085|9099/);
+    await a.context.route(/8085/, fails(500, 'INTERNAL'));
+    await again();
+    await until(() => JSON.parse(localStorage.getItem('sheet-stock')).sync.fails === 1);
+    assert.equal(await a.page.$('#b-synctry-'), null);
+    for (const n of [2, 3]) {
+      await again();
+      await a.page.waitForFunction((n) => JSON.parse(localStorage.getItem('sheet-stock')).sync.fails >= n, n);
+    }
+    await a.page.waitForSelector('#b-synctry-');
+    await a.context.unroute(/8085/);
+    await a.page.tap('#b-synctry-');
+    await a.page.waitForSelector('#b-synctry-', { state: 'detached' });
+    assert.match(await a.page.innerText('#syncstate'), /Up to date/);
+  });
+});
 test('the maintenance checklist is shared: a tick, an own task, and one removed on both sides of a gap', async () => {
   await pair(async (a, b) => {
     await settled(b.page, 0);
