@@ -40,7 +40,7 @@ The photo behind the logo is `src/home-workshop.jpg`. To swap it, save another u
 
 `prices.js` holds the supplier's prices and product numbers. `tools/check-prices.mjs` compares them with the online list every Monday (Actions tab, “Prices”): changed prices go live by themselves, and the run turns red when something needs a look.
 
-Every list uses the same item, `list-item.js`; which list shows what, and why, is in [docs/list-items.md](docs/list-items.md). How a button looks, and what stays at the bottom of the screen, is in [docs/buttons.md](docs/buttons.md).
+Every list uses the same item, `list-item.js`; which list shows what, and why, is in [docs/list-items.md](docs/list-items.md). How a button looks, and what stays at the bottom of the screen, is in [docs/buttons.md](docs/buttons.md). Switches, rows and the order in App settings and the main menu are in [docs/settings.md](docs/settings.md).
 
 `src/piece/` is the page behind the link that “Share” sends along, built into `piece/index.html`. It borrows the drawing from the app and gets everything else from the link itself (`share-link.js`), so nothing is stored for it. Sent links must keep working: add to the link, never change what a letter in it means.
 

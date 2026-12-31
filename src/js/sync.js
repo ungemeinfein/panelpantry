@@ -540,8 +540,11 @@ Object.assign(screens, {
     const s = state.sync;
     return {
       h: !s
-        ? `<h1 class="vh">Sync between devices</h1><p>Sign in with the same email on your phone and computer to see the same stock and projects on both. Receipts stay on each device.</p>${signInForm()}`
-        : `<h1>${esc(s.name)}</h1><p>Signed in as ${esc(s.email)}</p><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are shared. Receipts stay on this device.</p><div class="links">${s.stop === 'signin' ? '' : actionButton('synctry', '', 'Check now', 'link')}${actionButton('signout', '', 'Sign out', 'link')}</div>`,
+        ? `<h1 class="vh">Sign in</h1><p>With the same email on your phone and computer you see the same stock and projects on both. Receipts stay on each device.</p>${signInForm()}`
+        : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are the same on all your devices. Receipts stay on this one.</p>${setCard(
+            (s.stop === 'signin' ? '' : setRow('b-synctry-', 'synctry', '', 'Check for changes now')) +
+              setRow('b-signout-', 'signout', '', 'Sign out'),
+          )}`,
     };
   },
   // what is on this device and not in the shared list yet

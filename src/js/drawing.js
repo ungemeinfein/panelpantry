@@ -227,7 +227,9 @@ function paintBox(cv) {
           l: toNumber(state.form.l) || 10,
           w: toNumber(state.form.w) || 500,
         }
-      : pieceById(+cv.dataset.p) || (state.used?.id === +cv.dataset.p && state.used); // just used: it is not in the stock any more
+      : cv.dataset.example
+        ? EXAMPLE // in App settings
+        : pieceById(+cv.dataset.p) || (state.used?.id === +cv.dataset.p && state.used); // just used: it is not in the stock any more
   if (!p || !cv.clientWidth) return;
   if (cv.dataset.plan === 'flat') return paintPlan(cv, p); // seen from above, see plan.js
   const w = cv.clientWidth,
@@ -246,7 +248,7 @@ function paintBox(cv) {
   const L = live ? p.l : longSide(p),
     W = live ? p.w : shortSide(p),
     { held, cuts: P, n, mixed } = markedOn(cv, p),
-    thing = mini && !plain && referenceSpot(L, W, held), // see reference.js
+    thing = mini && !plain && referenceSpot(L, W, held, cv.dataset.thing || undefined), // see reference.js
     D = Math.max(L, W, thing ? thing.halfL * 2 : 0) * 3.2,
     pad = mini ? [3, 3, 3, 3] : [34, 8, 66, cv.dataset.big || live ? 40 : 24]; // left, top, right, bottom: room for the sizes
   const turn = showsGrain(p.m) && !!p.g === L >= W; // grain runs across L
@@ -275,7 +277,7 @@ function paintBox(cv) {
       for (const u of [-thing.halfL, thing.halfL])
         for (const v of [-thing.halfW, thing.halfW]) {
           const base = thing.beside ? 0 : T;
-          include(thing.x - L / 2 + u, v < 0 ? base : base + reference().high, W / 2 - thing.y - v);
+          include(thing.x - L / 2 + u, v < 0 ? base : base + thing.high, W / 2 - thing.y - v);
         }
     return a;
   };
@@ -297,7 +299,11 @@ function paintBox(cv) {
     lineGap = LINE_GAP * (mini ? 0.7 : 1);
   let below = 0; // pixels taken by the sheets under the top one
   const size = (a) => Math.min((w - pad[0] - pad[2]) / (a[2] - a[0]), (h - below - pad[1] - pad[3]) / (a[3] - a[1]));
-  const edge = state.real ? FINE_LINE : mini ? 1 + p.t * 0.18 : edgeHeight(p) * (live ? 0.8 : 1);
+  const edge = state.real
+    ? FINE_LINE
+    : mini && cv.dataset.example !== 'big'
+      ? 1 + p.t * 0.18
+      : edgeHeight(p) * (live ? 0.8 : 1);
   const key = [L, W, p.t, w, h, state.real, sheets, lines].join();
   let T = 0,
     k,

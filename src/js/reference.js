@@ -1,7 +1,7 @@
 // The size reference: something everybody knows the size of, lying on the small drawings in lists. Every one of those drawings fills
 // its space, so a strip and a full sheet look equally big; a banana on top, always in its real size, says which is which.
 // Bigger drawings have sizes written on them and do without. Which thing it is can be chosen in App settings (state.ref).
-// To add one: an entry in REFERENCES. To take it all out again: remove this file, its name in build.mjs, its section in settings.js,
+// To add one: an entry in REFERENCES. To take it all out again: remove this file, its name in build.mjs, its page and row in settings.js,
 // and the lines with "thing" in drawing.js.
 
 // A colour at t, from stops [t, red, green, blue]
@@ -181,19 +181,20 @@ const REFERENCES = {
     ],
   },
 };
-const reference = () => REFERENCES[state.ref] || REFERENCES.banana;
+const referenceKey = () => (Object.hasOwn(REFERENCES, state.ref || '') ? state.ref : 'banana'),
+  reference = (key = referenceKey()) => REFERENCES[key];
 
 // Where it lies on a piece: in the middle, where neither the three dots nor the count are in its way, or on a free spot where the middle
 // is reserved. Along the piece, a little askew where that fits. Where it would hide most of the wood it lies in front of the piece.
-function referenceSpot(L, W, held) {
-  const { long, wide } = reference(),
+function referenceSpot(L, W, held, key) {
+  const { long, wide, high, parts } = reference(key),
     askew = W > wide * 3.2 && L > long * 1.45 ? 0.3 : 0,
     c = Math.cos(askew),
     s = Math.sin(askew),
     halfL = (long * c + wide * s) / 2,
     halfW = (long * s + wide * c) / 2;
   if (Math.min(long, L) * Math.min(wide, W) > L * W * 0.4)
-    return { x: L / 2, y: -halfW - 14 - reference().high * 0.6, askew: 0, halfL, halfW, beside: 1 };
+    return { x: L / 2, y: -halfW - 14 - high * 0.6, askew: 0, halfL, halfW, high, long, parts, beside: 1 };
   const gap = Math.min(L, W) * 0.2,
     near = (size, half) => Math.min(size / 2, half + gap),
     [x, y] = [near(L, halfL), near(W, halfW)],
@@ -211,13 +212,12 @@ function referenceSpot(L, W, held) {
     free = ([u, v]) =>
       !held.some(([a, b, l, w]) => a < u + halfL && a + l > u - halfL && b < v + halfW && b + w > v - halfW),
     [u, v] = spots.find(free) || spots[0];
-  return { x: u, y: v, askew, halfL, halfW };
+  return { x: u, y: v, askew, halfL, halfW, high, long, parts };
 }
 // put: where a point lands on the screen, x and y in mm on the piece and up above what the thing lies on.
 // wood: the corners of the piece's upper side on the screen, or nothing when the thing lies in front of it
-function paintReference(g, { x, y, askew }, put, wood) {
-  const { long, parts } = reference(),
-    c = Math.cos(askew),
+function paintReference(g, { x, y, askew, long, parts }, put, wood) {
+  const c = Math.cos(askew),
     s = Math.sin(askew),
     on = (u, v, up) => put(x + u * c - v * s, y + u * s + v * c, up),
     path = (points) => {

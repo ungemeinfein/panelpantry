@@ -2441,27 +2441,6 @@ button.stage {
   right: 20px;
   background: #ff5348; /* brighter, on the dark photo */
 }
-/* the entry keeps its plain background, because the lines between entries are narrower than that */
-#sheet:not([data-kind]) li .due {
-  position: relative;
-}
-#sheet:not([data-kind]) li .due::after {
-  position: absolute;
-  left: 42px; /* the top right corner of the icon */
-  top: calc(50% - 18px);
-}
-#sheet:not([data-kind]) li .due small {
-  color: var(--ink);
-}
-#sheet:not([data-kind]) li .soon,
-#sheet:not([data-kind]) li .soon:active {
-  background: none;
-}
-#sheet:not([data-kind]) li .soon {
-  min-height: 64px;
-  font-weight: 450;
-  color: color-mix(in srgb, var(--soft) 42%, var(--card));
-}
 #sheet .soon .badge {
   margin-left: auto;
 }
@@ -4422,4 +4401,259 @@ button small > .ral {
 }
 .madeup {
   font-size: 16px;
+}
+/* ---- App settings and the other pages behind the menu: rows in cards, see settings.js and docs/settings.md ----
+   Seldom used and never in a hurry, so rows are 56 px high here, not the 76 of the buttons in the workshop */
+.setgroup {
+  display: grid;
+  gap: 8px;
+}
+.setgroup h2 {
+  padding-inline: 4px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.setcard {
+  overflow: hidden;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+#phone .setrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+}
+#phone .setrow:active {
+  background: var(--fill);
+  transform: none;
+}
+#phone .setrow:focus-visible {
+  outline-offset: -4px;
+}
+.setcard > * + *,
+.setcard > li + li {
+  border-top: 1px solid var(--hair) !important;
+}
+.setrow > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.setrow small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+.setrow em {
+  color: var(--soft);
+  font-style: normal;
+  font-weight: 400;
+}
+.setrow > .ic {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: -6px;
+  color: var(--line);
+}
+.setrow > .switch {
+  flex: none;
+}
+.setrow.due::after {
+  order: 1;
+  flex: none;
+}
+.setrow.due > .ic {
+  order: 2;
+}
+.setrow.due small {
+  color: var(--ink);
+}
+.setrow input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.setcard > p {
+  padding: 12px 16px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.setcard > canvas.box {
+  height: 132px;
+  padding-block: 8px;
+}
+.setrow > canvas.box {
+  flex: none;
+  width: 116px;
+  height: 76px;
+}
+#phone .setcard.edit {
+  gap: 0;
+}
+#phone .setcard.edit li {
+  gap: 0;
+  padding-right: 8px;
+}
+#phone .setcard.edit li.whole {
+  display: block;
+  padding: 0;
+}
+#phone .setcard.edit input {
+  min-height: 56px;
+  padding-inline: 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 18px;
+}
+#phone .setcard.edit input:focus-visible {
+  outline-offset: -4px;
+}
+#phone .setcard.edit li > button:not(.setrow) {
+  min-height: 44px;
+  font-size: 16px;
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.account p {
+  color: var(--soft);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.account .ic,
+.signedin .ic {
+  flex: none;
+  padding: 10px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+/* the main menu, over the whole screen. Closing it is where opening it was */
+#sheet[data-kind='panel'] {
+  height: auto;
+  max-height: none;
+  border-radius: 0;
+  background: var(--bg);
+  box-shadow: none;
+  animation: fromright 0.2s ease-out;
+}
+@keyframes fromright {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+#sheet[data-kind='panel'] > div {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top) 0 0;
+}
+#sheet[data-kind='panel'] > div::before {
+  content: none;
+}
+.menuhead {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 72px;
+  align-items: center;
+  padding-left: 24px;
+  box-shadow: 0 1px 0 var(--rim);
+  font-size: 20px;
+}
+.menuhead button {
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#sheet[data-kind='panel'] nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 8px 0 max(12px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#sheet nav li button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 24px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 21px;
+  font-weight: 600;
+  text-align: left;
+}
+#sheet nav li button:active {
+  background: var(--fill);
+  transform: none;
+}
+#sheet nav .ic {
+  flex: none;
+  margin-right: 0;
+}
+#sheet nav .soon {
+  color: color-mix(in srgb, var(--soft) 48%, var(--bg));
+}
+#sheet nav .minor {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--rim);
+}
+#sheet nav .minor button {
+  min-height: 60px;
+  font-size: 18px;
+  font-weight: 500;
+}
+#sheet nav .minor .ic {
+  color: var(--soft);
+}
+#sheet nav .minor .signedin .ic {
+  width: 36px;
+  height: 36px;
+  margin-inline: -4px;
+  padding: 6px;
+  color: var(--on-accent);
+}
+#sheet nav .due::after {
+  position: absolute;
+  left: 42px;
+  top: calc(50% - 18px);
 }

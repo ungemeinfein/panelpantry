@@ -323,7 +323,7 @@ Object.assign(screens, {
       h: `<h1 class="vh">Statistics</h1>${pageFact ? `<section class="didyou"><h2>Did you know?</h2><p role="status">${esc(pageFact)}</p>${actionButton('otherfact', '', 'Tell me another', 'quiet')}</section>` : ''}
 <section class="field"><h2>In stock</h2>${pieces ? woodPie() : ''}<dl class="tiles">${tile(pieces, pieces === 1 ? 'piece of wood' : 'pieces of wood')}${paint.length ? tile(about(litres(liquidMl())), 'litres of paint, if every bucket is full') : ''}${boxes ? tile(boxes, boxes === 1 ? 'box of screws' : 'boxes of screws') : ''}${single ? tile(single, 'hinges and other hardware') : ''}</dl></section>
 <section class="field"><h2>Busy and quiet times</h2>${settingSwitch('period', 'Busy and quiet times', period, [['days', 'Days'], ['weeks', 'Weeks'], ['months', 'Months']]).replace('class="seg"', 'class="seg thirds"')}${PERIODS[period](days, today)}</section>
-${stockChart(days, from, today)}${samples ? '<p class="soft madeup">The history from July to December 2026 is made up. It goes with “Remove samples” in the menu.</p>' : ''}`, // prettier-ignore
+${stockChart(days, from, today)}${samples ? '<p class="soft madeup">The history from July to December 2026 is made up. It goes with “Remove samples” in App settings.</p>' : ''}`, // prettier-ignore
     };
   },
 });

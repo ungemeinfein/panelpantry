@@ -117,7 +117,13 @@ const answer = async (page, numbers) => {
 };
 const openFiles = async (page) => {
   await page.tap('#opts');
-  await page.tap('#o-files');
+  await page.tap('#o-settings');
+  await page.tap('#s-files');
+};
+// what the dots of the menu lead to; it leaves App settings open
+const dueBackup = async (page) => {
+  await page.tap('#o-settings.due');
+  return page.locator('#s-files.due small').innerText();
 };
 const give = (page, backup) =>
   page.setInputFiles('#restore', {
@@ -298,6 +304,7 @@ test('the cutting plan: one switch for every drawing with cuts, remembered, and 
     await page.tap('#back');
     await page.tap('#opts');
     await page.tap('#o-settings');
+    await page.tap('#s-sawwidth');
     await page.locator('[id="saw-3.2"]').tap();
     assert.equal((await stored(page)).saw, 3.2);
     await page.fill('#sawtyped', '12');
@@ -308,6 +315,7 @@ test('the cutting plan: one switch for every drawing with cuts, remembered, and 
     await page.locator('#sawtyped').blur();
     await page.waitForSelector('.err', { state: 'detached' });
     assert.equal((await stored(page)).saw, 2.8);
+    await page.tap('#back');
     await page.tap('#back');
     await page.tap('#b-start-stock');
     await page.locator('#view .piece', { hasText: '2500' }).first().tap();
@@ -658,14 +666,15 @@ test('a dot on the menu icon asks for a backup, until there is one', () =>
     assert.equal(await page.locator('#opts.due').count(), 0);
     await addFullSheet(page);
     await page.tap('#opts.due');
-    assert.equal(await page.locator('#o-files.due small').innerText(), '5 pieces not backed up');
-    await page.tap('#o-files');
+    assert.equal(await dueBackup(page), '5 pieces not backed up');
+    await page.tap('#s-files');
     // as a phone without a share sheet: a download
     await page.evaluate(() => (navigator.canShare = undefined));
     const download = page.waitForEvent('download');
     await page.tap('#b-backup-');
     await download;
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('sheet-stock')).backedAt);
+    await page.tap('#back');
     await page.tap('#back');
     assert.equal(await page.locator('#opts').count(), 1);
     assert.equal(await page.locator('#opts.due').count(), 0);
@@ -682,6 +691,7 @@ test('a cancelled backup leaves everything working', () =>
     await give(page, backup({ pics }));
     await page.waitForSelector('#b-doload-');
     assert.equal(await page.locator('#noroom').count(), 0);
+    await page.tap('#back');
     await page.tap('#back');
     await page.tap('#back');
     await addFullSheet(page);
@@ -760,7 +770,8 @@ test('a hostile backup file runs nothing', () =>
     await page.tap(await nth(page, '#p-1'));
     await page.tap('#back');
     await page.tap('#opts');
-    await page.tap('#o-presets');
+    await page.tap('#o-settings');
+    await page.tap('#s-presets');
     await page.locator('[data-a=mat]').first().tap();
     assert.equal(await page.evaluate(() => window.hacked || document.querySelectorAll('#hacked').length), 0);
   }));
@@ -1153,7 +1164,9 @@ test('nothing fits and the thickness was left open: it is asked before it goes o
 test('an empty list has a button to add the first one', () =>
   phone(async (page) => {
     await page.tap('#opts');
-    await page.tap('#o-nosamples');
+    await page.tap('#o-settings');
+    await page.tap('#s-nosamples');
+    await page.tap('#back');
     await page.tap('#b-start-stock');
     assert.equal(await page.locator('#search').count(), 0);
     await page.getByText('Add your first piece').tap();
@@ -1196,7 +1209,8 @@ test('prices and product numbers of a material, for each thickness and sheet siz
       m2 = 'Price per m², €',
       no = 'Possling product number';
     await page.tap('#opts');
-    await page.tap('#o-presets');
+    await page.tap('#o-settings');
+    await page.tap('#s-presets');
     await page.locator('[data-a=mat]', { hasText: 'Birch ply' }).tap();
     await field('Price per cut metre, €').fill('1,2');
     await field('Price per cut metre, €').press('Enter');
@@ -1620,7 +1634,8 @@ test('saving an edit leads back to where it started: the page of the piece, or t
     // swiped in My stock, once that is switched on in App settings
     await page.tap('#opts');
     await page.tap('#o-settings');
-    await page.tap('#cards-1');
+    await page.tap('#swipes');
+    assert.equal(await page.locator('#swipes').getAttribute('aria-checked'), 'true');
     await page.tap('#back');
     const row = page.locator(`#p-${id}`);
     await row.evaluate((r) => r.scrollIntoView({ block: 'center' })); // clear of the message with Undo
@@ -1867,7 +1882,8 @@ test('the options on a piece: a menu on every card, or swiping, in My stock and 
     await page.tap('#home');
     await page.tap('#opts');
     await page.tap('#o-settings');
-    await page.tap('#cards-1');
+    await page.tap('#swipes');
+    assert.equal(await page.locator('#swipes').getAttribute('aria-checked'), 'true');
     await page.tap('#back');
     await search();
     assert.equal(await page.locator('.more').count(), 0);
@@ -2269,8 +2285,8 @@ test('receipts are in the backup, come back on another phone, and count as not b
     await receiptShown(page, '.receipts');
     await page.tap('#back');
     await page.tap('#opts.due');
-    assert.equal(await page.locator('#o-files.due small').innerText(), '5 receipts not backed up');
-    await page.tap('#o-files');
+    assert.equal(await dueBackup(page), '5 receipts not backed up');
+    await page.tap('#s-files');
     await page.evaluate(() => (navigator.canShare = undefined));
     const download = page.waitForEvent('download');
     await page.tap('#b-backup-');
@@ -2334,15 +2350,18 @@ test('sample projects come once, go with the sample stock, and stay once they ar
       await page.tap('#back');
       await page.tap('#back');
       await page.tap('#opts');
-      assert.match(await page.locator('#o-nosamples').innerText(), /3 projects/);
-      await page.tap('#o-nosamples');
+      await page.tap('#o-settings');
+      assert.match(await page.locator('#s-nosamples').innerText(), /3 projects/);
+      await page.tap('#s-nosamples');
       const left = (await stored(page)).projects;
       assert.deepEqual(left.map((pr) => [pr.name, pr.on]), [['Exhibition stands', 1]]); // prettier-ignore
+      await page.tap('#back');
       await page.reload();
       await page.waitForSelector('#b-start-stock');
       assert.equal((await stored(page)).projects.length, 1, 'removed ones stay away');
       await page.tap('#opts');
-      await page.tap('#o-samples');
+      await page.tap('#o-settings');
+      await page.tap('#s-samples');
       assert.equal((await stored(page)).projects.length, 5);
     },
     { samples: 1 },
@@ -3671,7 +3690,8 @@ test('samples from before the RAL codes get theirs once, with the new one, and o
         assert.deepEqual(['White paint', 'Capacryl PU-Satin', 'My blue'].map(ral), ['9010', '1016', undefined]);
       }
       await page.tap('#opts');
-      assert.match(await page.locator('#o-nosamples').innerText(), /21 supplies/, 'all but the own one');
+      await page.tap('#o-settings');
+      assert.match(await page.locator('#s-nosamples').innerText(), /21 supplies/, 'all but the own one');
     },
     { samples: 1 },
   ));
@@ -3714,9 +3734,11 @@ test('supplies come back from a backup, nothing malformed gets through, and samp
     async (page) => {
       assert.equal((await stored(page)).supplies.length, 22);
       await page.tap('#opts');
-      assert.match(await page.locator('#o-nosamples').innerText(), /22 supplies/);
-      await page.tap('#o-nosamples');
+      await page.tap('#o-settings');
+      assert.match(await page.locator('#s-nosamples').innerText(), /22 supplies/);
+      await page.tap('#s-nosamples');
       assert.equal((await stored(page)).supplies.length, 0);
+      await page.tap('#back');
       await page.reload();
       await page.waitForSelector('#wheel .on');
       assert.equal((await stored(page)).supplies.length, 0, 'removed ones stay away');
@@ -3826,10 +3848,10 @@ test('the thickness in drawings is one setting for all of them, and stays after 
     const before = await fullScreen();
     await page.tap('#opts');
     await page.tap('#o-settings');
-    assert.equal(await page.locator('#real-0').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#real').getAttribute('aria-checked'), 'false');
     await page.waitForTimeout(300);
     const sample = await picture();
-    await page.tap('#real-1');
+    await page.tap('#real');
     await page.waitForTimeout(300);
     assert.notEqual(await picture(), sample, 'the example shows the difference');
     await page.reload();
@@ -3904,14 +3926,16 @@ test('the maintenance checklist: tick, add, remove, fresh every day, and it is i
     await page.tap('#back');
     await page.tap('#opts');
     assert.match(await page.locator('#o-tasks').innerText(), /1 of 7 done/);
-    await page.tap('#o-files');
+    await page.tap('#o-settings');
+    await page.tap('#s-files');
     const kept = (await stored(page)).tasks;
     await give(page, backup());
     await page.tap('#b-doload-');
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('sheet-stock')).stock.length === 1);
     assert.deepEqual((await stored(page)).tasks, kept, 'an older backup leaves it alone');
     await page.tap('#opts');
-    await page.tap('#o-files');
+    await page.tap('#o-settings');
+    await page.tap('#s-files');
     await give(page, backup({ tasks: [kept[0], { id: 'x"y', text: 'no' }, { id: 'a1', text: ' Sweep ' }, 5] }));
     await page.tap('#b-doload-');
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('sheet-stock')).tasks.length === 2);
@@ -3954,17 +3978,23 @@ test('the bar at the top names the open part of the app, and the page does not r
       projects: 'My projects',
       receipts: 'Receipts',
       tasks: 'Maintenance checklist',
-      presets: 'Materials and locations',
       settings: 'App settings',
+      sync: 'Sign in',
+      presets: 'Materials and locations',
       files: 'Backup and export',
+      sawwidth: 'Saw blade width',
+      sizereference: 'Size reference',
     })) {
       await page.tap('#opts');
-      await page.tap('#o-' + id);
+      const inMenu = await page.locator('#o-' + id).count();
+      if (!inMenu) await page.tap('#o-settings');
+      await page.tap(`#${inMenu ? 'o' : 's'}-${id}`);
       await page.waitForFunction((n) => document.querySelector('#where')?.innerText === n, name);
       const heading = page.locator('#view h1').first();
       assert.equal(await heading.innerText(), name, 'for screen readers');
       assert.ok((await heading.boundingBox()).height <= 1, name + ' only once');
       assert.ok((await page.locator('#where').boundingBox()).height < 30, name + ' on one line');
+      if (!inMenu) await page.tap('#back');
       await page.tap('#back');
       await page.waitForSelector('#b-start-stock');
     }
@@ -3985,8 +4015,10 @@ test('the maintenance checklist has made-up dates while the samples are there, a
       assert.match(await text('blades'), /Done today/);
       await page.tap('#back');
       await page.tap('#opts');
-      assert.match(await page.locator('#o-nosamples').innerText(), /5 maintenance dates/);
-      await page.tap('#o-nosamples');
+      await page.tap('#o-settings');
+      assert.match(await page.locator('#s-nosamples').innerText(), /5 maintenance dates/);
+      await page.tap('#s-nosamples');
+      await page.tap('#back');
       await open();
       assert.match(await text('compressor'), /Not done yet/);
       assert.match(await text('blades'), /Done today/, 'his own tick stays');
@@ -4128,13 +4160,16 @@ test('the size reference can be changed in App settings, on every small drawing,
     await page.tap('#back');
     await page.tap('#opts');
     await page.tap('#o-settings');
-    assert.equal(await page.locator('#ref-banana').getAttribute('aria-pressed'), 'true');
     const samples = [];
     for (const thing of ['banana', 'bat', 'bottle', 'hammer']) {
-      await page.locator(`#ref-${thing}`).tap();
-      samples.push(await picture('canvas[data-mini]'));
+      await page.tap('#s-sizereference');
+      if (thing === 'banana') assert.equal(await page.locator('#ref-banana').getAttribute('aria-checked'), 'true');
+      samples.push(await picture(`#ref-${thing} canvas`));
+      await page.tap(`#ref-${thing}`);
+      await page.tap('#back');
+      samples.push(await picture('.setcard > canvas'));
     }
-    assert.equal(new Set(samples).size, 4, 'the example shows each of them');
+    assert.equal(new Set(samples).size, 8, 'each has a picture of its own, and the example above shows it');
     await page.reload();
     await page.waitForSelector('#head');
     assert.equal((await stored(page)).ref, 'hammer');
@@ -4466,7 +4501,9 @@ test('statistics: pie, charts and facts, with a made-up history that goes with t
       await page.tap('#back');
 
       await page.tap('#opts');
-      await page.tap('#o-nosamples');
+      await page.tap('#o-settings');
+      await page.tap('#s-nosamples');
+      await page.tap('#back');
       await page.tap('#opts');
       await page.tap('#o-statistics');
       assert.equal(await page.locator('.madeup').count(), 0);
@@ -4502,55 +4539,60 @@ test('what is used is noted for the day, and Undo takes it back', () =>
     assert.deepEqual(await day(), [{}]);
   }));
 
-test('a main menu taller than the screen scrolls to its last entry, and still closes when it is pulled down', async () => {
+test('the main menu covers the whole screen, scrolls where that is short, and closes with ✕ and the back button', async () => {
   for (const viewport of [
     { width: 360, height: 740 },
-    { width: 320, height: 568 },
-    { width: 412, height: 915 },
+    { width: 320, height: 400 },
   ])
-    // prettier-ignore
     await phone(
-      async (page, context) => {
-        const cdp = await context.newCDPSession(page),
-          drag = async (from, to) => {
-            const send = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 150, y }] }); // prettier-ignore
-            await send('touchStart', from);
-            for (let i = 1; i <= 8; i++) await send('touchMove', from + ((to - from) * i) / 8);
-            await send('touchEnd');
-          },
-          top = () => page.evaluate(() => document.querySelector('#sheet ul')?.scrollTop),
-          h = viewport.height;
+      async (page) => {
+        const { width, height } = viewport,
+          closed = () => page.waitForSelector('#sheet[open]', { state: 'detached' });
         await page.tap('#opts');
         await page.waitForTimeout(300);
-        const tall = await page.evaluate(() => {
-          const ul = document.querySelector('#sheet ul');
-          return ul.scrollHeight > ul.clientHeight + 4;
-        });
-        assert.ok(tall || h > 800);
-        assert.ok(await page.evaluate(() => document.querySelector('#sheet').offsetHeight > innerHeight * 0.7), 'it opens in full'); // prettier-ignore
-        for (let i = 0; tall && i < 4; i++) await drag(h - 100, h - 420);
-        await page.waitForTimeout(300);
-        if (tall) assert.ok((await top()) > 0);
-        assert.ok(
-          await page.evaluate(() => {
-            const b = document.querySelector('#sheet li:last-child').getBoundingClientRect();
-            return b.bottom <= innerHeight && document.elementFromPoint(b.x + 60, b.y + b.height / 2).closest('#sheet li:last-child');
-          }),
-          'the last entry can be seen',
-        );
-        // only as long as there is something to scroll back: once at the top, another pull down is meant for the menu and closes it
-        for (let i = 0; tall && i < 6 && (await top()) > 0; i++) {
-          await drag(h - 420, h - 100);
-          await page.waitForTimeout(300);
-        }
-        assert.equal(await top(), 0);
-        assert.ok(await page.locator('#sheet[open]').count(), 'scrolling back up leaves it open');
-        await drag(h - 300, h - 60);
-        await page.waitForSelector('#sheet[open]', { state: 'detached' });
+        assert.deepEqual(await page.locator('#sheet').boundingBox(), { x: 0, y: 0, width, height });
+        await page.tap('#shutmenu');
+        await closed();
         await page.tap('#opts');
-        await page.tap('#o-sync');
+        await page.goBack();
+        await closed();
+        assert.equal((await stored(page)).v, 'home');
+        await page.tap('#opts');
+        const last = page.locator('#o-sync');
+        await last.scrollIntoViewIfNeeded();
+        assert.ok(await last.evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight), 'the last entry can be seen'); // prettier-ignore
+        await last.tap();
         await page.waitForSelector('#signin');
       },
       { viewport },
     );
 });
+test('App settings show their pictures without any stock, and each control does what it says', () =>
+  phone(async (page) => {
+    await page.evaluate(() => {
+      const s = { ...JSON.parse(localStorage.getItem('sheet-stock')), stock: [], smp: null };
+      addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+    });
+    await page.reload();
+    await page.tap('#opts');
+    await page.tap('#o-settings');
+    const painted = (selector) =>
+      page.waitForFunction((s) => {
+        const c = document.querySelector(s);
+        return c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] === 255;
+      }, selector);
+    await painted('.setcard > canvas');
+    await page.tap('#s-sizereference');
+    for (const thing of ['banana', 'bat', 'bottle', 'hammer']) await painted(`#ref-${thing} canvas`);
+    await page.tap('#back');
+    // the switch is on while there is a fun fact
+    assert.equal(await page.locator('#dailyfact').getAttribute('aria-checked'), 'true');
+    await page.tap('#dailyfact');
+    assert.equal(await page.locator('#dailyfact').getAttribute('aria-checked'), 'false');
+    assert.equal((await stored(page)).nofact, 1);
+    await page.tap('#s-nosamples'); // the made-up maintenance dates
+    await page.tap('#s-samples');
+    assert.ok((await stored(page)).stock.length > 10);
+    await page.tap('#undoit');
+    assert.equal((await stored(page)).stock.length, 0);
+  }));

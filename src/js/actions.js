@@ -288,39 +288,19 @@ const actions = {
       actions.home();
     }
   },
-  // the menu slides up from the bottom, over whatever is open
   opts() {
     if (sortMenuOpen) {
       sortMenuOpen = 0;
       render();
     }
-    const n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
-      unsaved = notBackedUp(),
-      loose = receiptsNotBackedUp().length,
-      own = suppliesNotBackedUp().length,
-      waiting = [
-        unsaved.length && piecesText(countPieces(unsaved)),
-        own && suppliesText(own),
-        loose && receiptsText(loose),
-      ].filter(Boolean),
-      active = activeProjects().length,
-      sp = state.projects.filter(isSampleProject).length,
-      su = state.supplies.filter(isSampleSupply).length,
-      sd = state.tasks.filter(isSampleTime).length,
-      it = (v, i, t, small, due) =>
-        `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
-      soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    openSheet(
-      'Menu',
-      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${it('statistics', 'chart', 'Statistics')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su || sd ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su), (n || sp || su) && 'made-up statistics', sd && (sd === 1 ? '1 maintenance date' : `${sd} maintenance dates`)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${SYNC ? it('sync', 'sync', 'Sync between devices', state.sync ? esc(state.sync.stop ? 'Signed out' : state.sync.name) : '') : soon('sync', 'Sync between devices')}${soon('check', 'Stocktake')}</ul>`,
-    );
+    openSheet('Menu', menuHtml(), 'panel');
   },
   shutsheet() {
     const d = $('sheet');
     if (!d.open || d.style.transform) return;
-    if (reducedMotion() || (d.dataset.kind && !d.dataset.low)) return d.close();
+    if (reducedMotion() || (d.dataset.kind === 'ask' && !d.dataset.low)) return d.close();
     d.className = 'out';
-    d.style.transform = 'translateY(100%)';
+    d.style.transform = d.dataset.kind === 'panel' ? 'translateX(100%)' : 'translateY(100%)';
     setTimeout(() => d.close(), 180);
   },
   pickopt(d) {

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-N93BGvdAqeJ0EKOU2X1dKKsMYvsyv9wwkJag2CHVR18=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rIs0IFbTdycZcp6QGw1UZSsT+ZmjeXbslB+s8f/GDZU=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2458,27 +2458,6 @@ button.stage {
   right: 20px;
   background: #ff5348; /* brighter, on the dark photo */
 }
-/* the entry keeps its plain background, because the lines between entries are narrower than that */
-#sheet:not([data-kind]) li .due {
-  position: relative;
-}
-#sheet:not([data-kind]) li .due::after {
-  position: absolute;
-  left: 42px; /* the top right corner of the icon */
-  top: calc(50% - 18px);
-}
-#sheet:not([data-kind]) li .due small {
-  color: var(--ink);
-}
-#sheet:not([data-kind]) li .soon,
-#sheet:not([data-kind]) li .soon:active {
-  background: none;
-}
-#sheet:not([data-kind]) li .soon {
-  min-height: 64px;
-  font-weight: 450;
-  color: color-mix(in srgb, var(--soft) 42%, var(--card));
-}
 #sheet .soon .badge {
   margin-left: auto;
 }
@@ -4440,6 +4419,261 @@ button small > .ral {
 .madeup {
   font-size: 16px;
 }
+/* ---- App settings and the other pages behind the menu: rows in cards, see settings.js and docs/settings.md ----
+   Seldom used and never in a hurry, so rows are 56 px high here, not the 76 of the buttons in the workshop */
+.setgroup {
+  display: grid;
+  gap: 8px;
+}
+.setgroup h2 {
+  padding-inline: 4px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.setcard {
+  overflow: hidden;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+#phone .setrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+}
+#phone .setrow:active {
+  background: var(--fill);
+  transform: none;
+}
+#phone .setrow:focus-visible {
+  outline-offset: -4px;
+}
+.setcard > * + *,
+.setcard > li + li {
+  border-top: 1px solid var(--hair) !important;
+}
+.setrow > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.setrow small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+.setrow em {
+  color: var(--soft);
+  font-style: normal;
+  font-weight: 400;
+}
+.setrow > .ic {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: -6px;
+  color: var(--line);
+}
+.setrow > .switch {
+  flex: none;
+}
+.setrow.due::after {
+  order: 1;
+  flex: none;
+}
+.setrow.due > .ic {
+  order: 2;
+}
+.setrow.due small {
+  color: var(--ink);
+}
+.setrow input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.setcard > p {
+  padding: 12px 16px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.setcard > canvas.box {
+  height: 132px;
+  padding-block: 8px;
+}
+.setrow > canvas.box {
+  flex: none;
+  width: 116px;
+  height: 76px;
+}
+#phone .setcard.edit {
+  gap: 0;
+}
+#phone .setcard.edit li {
+  gap: 0;
+  padding-right: 8px;
+}
+#phone .setcard.edit li.whole {
+  display: block;
+  padding: 0;
+}
+#phone .setcard.edit input {
+  min-height: 56px;
+  padding-inline: 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 18px;
+}
+#phone .setcard.edit input:focus-visible {
+  outline-offset: -4px;
+}
+#phone .setcard.edit li > button:not(.setrow) {
+  min-height: 44px;
+  font-size: 16px;
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.account p {
+  color: var(--soft);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.account .ic,
+.signedin .ic {
+  flex: none;
+  padding: 10px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+/* the main menu, over the whole screen. Closing it is where opening it was */
+#sheet[data-kind='panel'] {
+  height: auto;
+  max-height: none;
+  border-radius: 0;
+  background: var(--bg);
+  box-shadow: none;
+  animation: fromright 0.2s ease-out;
+}
+@keyframes fromright {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+#sheet[data-kind='panel'] > div {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top) 0 0;
+}
+#sheet[data-kind='panel'] > div::before {
+  content: none;
+}
+.menuhead {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 72px;
+  align-items: center;
+  padding-left: 24px;
+  box-shadow: 0 1px 0 var(--rim);
+  font-size: 20px;
+}
+.menuhead button {
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#sheet[data-kind='panel'] nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 8px 0 max(12px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#sheet nav li button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 24px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 21px;
+  font-weight: 600;
+  text-align: left;
+}
+#sheet nav li button:active {
+  background: var(--fill);
+  transform: none;
+}
+#sheet nav .ic {
+  flex: none;
+  margin-right: 0;
+}
+#sheet nav .soon {
+  color: color-mix(in srgb, var(--soft) 48%, var(--bg));
+}
+#sheet nav .minor {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--rim);
+}
+#sheet nav .minor button {
+  min-height: 60px;
+  font-size: 18px;
+  font-weight: 500;
+}
+#sheet nav .minor .ic {
+  color: var(--soft);
+}
+#sheet nav .minor .signedin .ic {
+  width: 36px;
+  height: 36px;
+  margin-inline: -4px;
+  padding: 6px;
+  color: var(--on-accent);
+}
+#sheet nav .due::after {
+  position: absolute;
+  left: 42px;
+  top: calc(50% - 18px);
+}
 </style>
   </head>
   <body>
@@ -4494,7 +4728,7 @@ const PIECE_PAGE = 'piece/';
 const boot = () => start();
 
 // The database for syncing, see sync.js. The key only says which project is meant and is no secret: what protects the data is
-// firestore.rules on the server. null = no syncing, the menu then says "Soon". The page may only talk to addresses named in this file.
+// firestore.rules on the server. null = no syncing, the menu then says "Soon" beside "Sign in". The page may only talk to addresses named in this file.
 const SYNC = {
   project: 'panelpantry-cd35c',
   key: 'AIzaSyAxeBjUVskkSDzJgxgzTqb1G5nAZT4YjpI',
@@ -8104,6 +8338,7 @@ const ICONS = {
     check:
       'M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm-2 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z',
     chart: 'M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z',
+    user: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
     sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
     lshape: 'M3 4l9-1v8l9 1v9H3zM5 5.8V19h14v-5.2l-9-1V5.25z',
     burger: 'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z', // the main menu
@@ -8507,7 +8742,7 @@ function paintTexture(m, t, face, w, h) {
 // The size reference: something everybody knows the size of, lying on the small drawings in lists. Every one of those drawings fills
 // its space, so a strip and a full sheet look equally big; a banana on top, always in its real size, says which is which.
 // Bigger drawings have sizes written on them and do without. Which thing it is can be chosen in App settings (state.ref).
-// To add one: an entry in REFERENCES. To take it all out again: remove this file, its name in build.mjs, its section in settings.js,
+// To add one: an entry in REFERENCES. To take it all out again: remove this file, its name in build.mjs, its page and row in settings.js,
 // and the lines with "thing" in drawing.js.
 
 // A colour at t, from stops [t, red, green, blue]
@@ -8687,19 +8922,20 @@ const REFERENCES = {
     ],
   },
 };
-const reference = () => REFERENCES[state.ref] || REFERENCES.banana;
+const referenceKey = () => (Object.hasOwn(REFERENCES, state.ref || '') ? state.ref : 'banana'),
+  reference = (key = referenceKey()) => REFERENCES[key];
 
 // Where it lies on a piece: in the middle, where neither the three dots nor the count are in its way, or on a free spot where the middle
 // is reserved. Along the piece, a little askew where that fits. Where it would hide most of the wood it lies in front of the piece.
-function referenceSpot(L, W, held) {
-  const { long, wide } = reference(),
+function referenceSpot(L, W, held, key) {
+  const { long, wide, high, parts } = reference(key),
     askew = W > wide * 3.2 && L > long * 1.45 ? 0.3 : 0,
     c = Math.cos(askew),
     s = Math.sin(askew),
     halfL = (long * c + wide * s) / 2,
     halfW = (long * s + wide * c) / 2;
   if (Math.min(long, L) * Math.min(wide, W) > L * W * 0.4)
-    return { x: L / 2, y: -halfW - 14 - reference().high * 0.6, askew: 0, halfL, halfW, beside: 1 };
+    return { x: L / 2, y: -halfW - 14 - high * 0.6, askew: 0, halfL, halfW, high, long, parts, beside: 1 };
   const gap = Math.min(L, W) * 0.2,
     near = (size, half) => Math.min(size / 2, half + gap),
     [x, y] = [near(L, halfL), near(W, halfW)],
@@ -8717,13 +8953,12 @@ function referenceSpot(L, W, held) {
     free = ([u, v]) =>
       !held.some(([a, b, l, w]) => a < u + halfL && a + l > u - halfL && b < v + halfW && b + w > v - halfW),
     [u, v] = spots.find(free) || spots[0];
-  return { x: u, y: v, askew, halfL, halfW };
+  return { x: u, y: v, askew, halfL, halfW, high, long, parts };
 }
 // put: where a point lands on the screen, x and y in mm on the piece and up above what the thing lies on.
 // wood: the corners of the piece's upper side on the screen, or nothing when the thing lies in front of it
-function paintReference(g, { x, y, askew }, put, wood) {
-  const { long, parts } = reference(),
-    c = Math.cos(askew),
+function paintReference(g, { x, y, askew, long, parts }, put, wood) {
+  const c = Math.cos(askew),
     s = Math.sin(askew),
     on = (u, v, up) => put(x + u * c - v * s, y + u * s + v * c, up),
     path = (points) => {
@@ -9056,7 +9291,9 @@ function paintBox(cv) {
           l: toNumber(state.form.l) || 10,
           w: toNumber(state.form.w) || 500,
         }
-      : pieceById(+cv.dataset.p) || (state.used?.id === +cv.dataset.p && state.used); // just used: it is not in the stock any more
+      : cv.dataset.example
+        ? EXAMPLE // in App settings
+        : pieceById(+cv.dataset.p) || (state.used?.id === +cv.dataset.p && state.used); // just used: it is not in the stock any more
   if (!p || !cv.clientWidth) return;
   if (cv.dataset.plan === 'flat') return paintPlan(cv, p); // seen from above, see plan.js
   const w = cv.clientWidth,
@@ -9075,7 +9312,7 @@ function paintBox(cv) {
   const L = live ? p.l : longSide(p),
     W = live ? p.w : shortSide(p),
     { held, cuts: P, n, mixed } = markedOn(cv, p),
-    thing = mini && !plain && referenceSpot(L, W, held), // see reference.js
+    thing = mini && !plain && referenceSpot(L, W, held, cv.dataset.thing || undefined), // see reference.js
     D = Math.max(L, W, thing ? thing.halfL * 2 : 0) * 3.2,
     pad = mini ? [3, 3, 3, 3] : [34, 8, 66, cv.dataset.big || live ? 40 : 24]; // left, top, right, bottom: room for the sizes
   const turn = showsGrain(p.m) && !!p.g === L >= W; // grain runs across L
@@ -9104,7 +9341,7 @@ function paintBox(cv) {
       for (const u of [-thing.halfL, thing.halfL])
         for (const v of [-thing.halfW, thing.halfW]) {
           const base = thing.beside ? 0 : T;
-          include(thing.x - L / 2 + u, v < 0 ? base : base + reference().high, W / 2 - thing.y - v);
+          include(thing.x - L / 2 + u, v < 0 ? base : base + thing.high, W / 2 - thing.y - v);
         }
     return a;
   };
@@ -9126,7 +9363,11 @@ function paintBox(cv) {
     lineGap = LINE_GAP * (mini ? 0.7 : 1);
   let below = 0; // pixels taken by the sheets under the top one
   const size = (a) => Math.min((w - pad[0] - pad[2]) / (a[2] - a[0]), (h - below - pad[1] - pad[3]) / (a[3] - a[1]));
-  const edge = state.real ? FINE_LINE : mini ? 1 + p.t * 0.18 : edgeHeight(p) * (live ? 0.8 : 1);
+  const edge = state.real
+    ? FINE_LINE
+    : mini && cv.dataset.example !== 'big'
+      ? 1 + p.t * 0.18
+      : edgeHeight(p) * (live ? 0.8 : 1);
   const key = [L, W, p.t, w, h, state.real, sheets, lines].join();
   let T = 0,
     k,
@@ -9752,6 +9993,17 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.78',
+    '31 Dec 2026, 10:33',
+    [
+      'The main menu fills the whole screen now and closes with the ✕ at the top right. The parts of the app come first: projects, receipts, maintenance checklist, statistics. App settings and signing in are at the bottom.',
+      '“Sync between devices” is now called “Sign in”, with a person as its icon. Once signed in, the menu shows the name of the shared stock there.',
+      'App settings are tidied up: sorted into groups, with small switches and lists instead of big buttons. “Backup and export”, “Materials and locations” and the samples are in there too now.',
+      '“Size reference” shows a picture of each one before you pick it, also on a phone without any stock.',
+      '“Backup and export”, “Materials and locations” and the page after signing in have the same look.',
+    ],
+  ],
   [
     '0.77.1',
     '30 Dec 2026, 21:01',
@@ -12048,7 +12300,7 @@ const galleryHtml = (a, draw) => {
     ? `<div><div class="swipe gal">${d}${a.map((x, i) => `<button data-a="look" data-v="${i}" aria-label="Show photo ${i + 1} of ${a.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${dotsHtml(a.length + 1)}</div>`
     : d;
 };
-// planned for version 2, see the menu's other two
+// planned for version 2, like the stocktake in the menu
 const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irregular shape</span>${SOON}</button>`;
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
@@ -12371,18 +12623,40 @@ ${listTools(!state.stock.length || !there ? '' : any ? `${sum(found, statusCount
   // settings and backup
   presets() {
     return {
-      h: `<h1 class="vh">Materials and locations</h1><section class="field"><h2>Locations</h2><ul class="edit">${state.locs
-        .map((l, i) => {
-          return `<li><input type="text" id="loc${i}" data-re="loc" data-v="${esc(l)}" value="${esc(l)}" aria-label="Name of location ${i + 1}"><button data-a="del" data-k="loc" data-v="${esc(l)}" aria-label="Remove ${esc(l)}">Remove</button></li>`;
-        })
+      h: `<h1 class="vh">Materials and locations</h1><section class="setgroup"><h2>Locations</h2><ul class="edit setcard">${state.locs
+        .map(
+          (l, i) =>
+            `<li><input type="text" id="loc${i}" data-re="loc" data-v="${esc(l)}" value="${esc(l)}" aria-label="Name of location ${i + 1}"><button data-a="del" data-k="loc" data-v="${esc(l)}" aria-label="Remove ${esc(l)}">Remove</button></li>`,
+        )
         .join('')}
 <li><input type="text" id="add-loc" data-in="add.loc" data-go="addloc" value="${esc(state.add.loc || '')}" placeholder="New location" aria-label="New location"><button data-a="addloc" id="addloc">Add</button></li></ul></section>
-<section class="field"><h2>Materials</h2><div class="col1">${state.mats.map((m) => actionButton('mat', m.n, escNoBreak(m.n))).join('')}</div><ul class="edit"><li><input type="text" id="add-mat" data-in="add.mat" data-go="addmat" value="${esc(state.add.mat || '')}" placeholder="New material" aria-label="New material"><button data-a="addmat" id="addmat">Add</button></li></ul></section>`,
+<section class="setgroup"><h2>Materials</h2><ul class="edit setcard">${state.mats
+        .map(
+          (m) =>
+            `<li class="whole">${setRow('b-mat-' + esc(m.n), 'mat', m.n, escNoBreak(m.n), { end: icon('more') })}</li>`,
+        )
+        .join('')}
+<li><input type="text" id="add-mat" data-in="add.mat" data-go="addmat" value="${esc(state.add.mat || '')}" placeholder="New material" aria-label="New material"><button data-a="addmat" id="addmat">Add</button></li></ul></section>`,
     };
   },
   files() {
     return {
-      h: `<h1 class="vh">Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}${state.sync ? '<p class="soft">Sign out of syncing to load a backup, as it would replace the list on every device.</p>' : '<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label>'}</section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
+      h: `<h1 class="vh">Backup and export</h1>${setCard(
+        setRow('b-backup-', 'backup', '', 'Save a backup', {
+          small: state.backed
+            ? 'Last saved ' + esc(state.backed)
+            : 'Nothing saved yet. Lose the phone, lose the stock.',
+        }) +
+          (state.sync
+            ? '<p>Sign out to load a backup, as it would replace the list on every device.</p>'
+            : '<label class="setrow">Load a backup<input type="file" accept=".json,application/json" id="restore"></label>'),
+        'Backup',
+      )}${setCard(
+        setRow('b-csv-', 'csv', '', 'Export as CSV', {
+          small: 'A table for Excel, without photos. It can’t be loaded back.',
+        }),
+        'Export',
+      )}`,
     };
   },
   // from the version number on the home screen
@@ -12518,8 +12792,10 @@ const SECTIONS = {
   settings: 'App settings',
   statistics: 'Statistics',
   tasks: 'Maintenance checklist',
-  sync: 'Sync between devices',
-  join: 'Sync between devices',
+  sawwidth: 'Saw blade width',
+  sizereference: 'Size reference',
+  sync: 'Account',
+  join: 'Account',
   reserved: 'Reserved',
   shop: 'Shopping list',
   buysize: 'Buy more',
@@ -12533,6 +12809,7 @@ function headerHtml(stay) {
     f = state.form,
     find = state.flow ? state.flow === 'find' : /^(f_|b_|results)/.test(state.v);
   const t =
+    (state.v === 'sync' && !state.sync && 'Sign in') ||
     SECTIONS[state.v] ||
     (state.v === 'p_part'
       ? state.part.id
@@ -13261,6 +13538,7 @@ const UNDO_SCREENS = [
   'supplies',
   'supply',
   'tasks',
+  'settings',
 ];
 // A tap can bring up a button at the bottom, which leaves less room for the page: what was tapped moves up with it, instead of
 // disappearing behind the button
@@ -13753,39 +14031,19 @@ const actions = {
       actions.home();
     }
   },
-  // the menu slides up from the bottom, over whatever is open
   opts() {
     if (sortMenuOpen) {
       sortMenuOpen = 0;
       render();
     }
-    const n = state.stock.reduce((s, p) => s + samplesIn(p), 0),
-      unsaved = notBackedUp(),
-      loose = receiptsNotBackedUp().length,
-      own = suppliesNotBackedUp().length,
-      waiting = [
-        unsaved.length && piecesText(countPieces(unsaved)),
-        own && suppliesText(own),
-        loose && receiptsText(loose),
-      ].filter(Boolean),
-      active = activeProjects().length,
-      sp = state.projects.filter(isSampleProject).length,
-      su = state.supplies.filter(isSampleSupply).length,
-      sd = state.tasks.filter(isSampleTime).length,
-      it = (v, i, t, small, due) =>
-        `<li><button${due ? ' class="due"' : ''} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
-      soon = (i, t) => `<li><button disabled class="soon">${icon(i)}<span>${t}</span>${SOON}</button></li>`;
-    openSheet(
-      'Menu',
-      `<ul>${it('projects', 'list', 'My projects', active ? projectsText(active) : '')}${it('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${it('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${it('statistics', 'chart', 'Statistics')}${it('presets', 'edit', 'Edit materials and locations')}${it('settings', 'tune', 'App settings')}${it('files', 'down', 'Backup and export', waiting.length ? `${waiting.join(', ')} not backed up` : '', backupIsDue())}${n || sp || su || sd ? it('nosamples', 'stock', 'Remove samples', [n && piecesText(n), sp && projectsText(sp), su && suppliesText(su), (n || sp || su) && 'made-up statistics', sd && (sd === 1 ? '1 maintenance date' : `${sd} maintenance dates`)].filter(Boolean).join(', ')) : it('samples', 'stock', 'Load samples')}${SYNC ? it('sync', 'sync', 'Sync between devices', state.sync ? esc(state.sync.stop ? 'Signed out' : state.sync.name) : '') : soon('sync', 'Sync between devices')}${soon('check', 'Stocktake')}</ul>`,
-    );
+    openSheet('Menu', menuHtml(), 'panel');
   },
   shutsheet() {
     const d = $('sheet');
     if (!d.open || d.style.transform) return;
-    if (reducedMotion() || (d.dataset.kind && !d.dataset.low)) return d.close();
+    if (reducedMotion() || (d.dataset.kind === 'ask' && !d.dataset.low)) return d.close();
     d.className = 'out';
-    d.style.transform = 'translateY(100%)';
+    d.style.transform = d.dataset.kind === 'panel' ? 'translateX(100%)' : 'translateY(100%)';
     setTimeout(() => d.close(), 180);
   },
   pickopt(d) {
@@ -17689,21 +17947,45 @@ $('full').addEventListener('close', () => {
 });
 
 /* ==== menu.js ==== */
-// The menu that slides up from the bottom.
+// The main menu, a panel over the whole screen, and the sheet that slides up from the bottom for everything smaller.
+
+// The parts of the app come first and big, below them what is needed once in a while. Backup, samples, materials and the like are in
+// App settings; a new entry only belongs in here if it is a part of the app of its own.
+const menuHtml = () => {
+  const active = activeProjects().length,
+    due = backupIsDue(),
+    entry = (v, pic, label, small = '', more = '') =>
+      `<li><button${more} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(pic)}<span>${label}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
+    soon = (pic, label) => `<li><button disabled class="soon">${icon(pic)}<span>${label}</span>${SOON}</button></li>`,
+    s = SYNC && state.sync;
+  return `<div class="menuhead"><b aria-hidden="true">Menu</b><button id="shutmenu" data-a="shutsheet"><span class="vh">Close the menu</span>${icon('clear')}</button></div>
+<nav aria-label="Menu"><ul>${entry('projects', 'list', 'My projects', active ? projectsText(active) : '')}${entry('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${entry('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${entry('statistics', 'chart', 'Statistics')}${soon('check', 'Stocktake')}</ul>
+<ul class="minor">${entry('settings', 'tune', 'App settings', due ? 'Backup needed' : '', due ? ' class="due"' : '')}${
+    SYNC
+      ? s
+        ? entry('sync', 'user', esc(s.name), s.stop ? 'Signed out' : 'Signed in', s.stop ? '' : ' class="signedin"')
+        : entry('sync', 'user', 'Sign in', 'Same stock on phone and computer')
+      : soon('user', 'Sign in')
+  }</ul></nav>`;
+};
 
 const sheet = $('sheet');
-// how: nothing = a menu; 'low' = a question in the same place, which is what anything picked from a menu goes on with; 'above' = the
+// how: nothing = a menu; 'panel' = the main menu, over the whole screen; 'low' = a question in the same place, which is what anything picked from a menu goes on with; 'above' = the
 // question stands above the bar, so the switch in it stays in view, see ask.js
 let sheetLeftAt = 0;
 function openSheet(name, html, how) {
   const was = Date.now() - sheetLeftAt < 100; // it was open a moment ago, so it doesn't come up a second time
-  for (const [k, on] of Object.entries({ kind: how && 'ask', low: how === 'low', stay: how === 'low' && was }))
+  for (const [k, on] of Object.entries({
+    kind: how && (how === 'panel' ? how : 'ask'),
+    low: how === 'low',
+    stay: how === 'low' && was,
+  }))
     if (on) sheet.dataset[k] = on;
     else delete sheet.dataset[k];
   sheet.setAttribute('aria-label', name);
-  sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}<button class="vh" data-a="shutsheet">Close</button></div>`;
+  sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}${how === 'panel' ? '' : '<button class="vh" data-a="shutsheet">Close</button>'}</div>`;
   const f = $('phone').getBoundingClientRect();
-  sheet.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
+  sheet.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px${how === 'panel' ? `;top:${f.top}px` : ''}`;
   sheet.showModal();
   showMore();
   historyForOverlay();
@@ -19274,7 +19556,7 @@ Object.assign(screens, {
       h: `<h1 class="vh">Statistics</h1>${pageFact ? `<section class="didyou"><h2>Did you know?</h2><p role="status">${esc(pageFact)}</p>${actionButton('otherfact', '', 'Tell me another', 'quiet')}</section>` : ''}
 <section class="field"><h2>In stock</h2>${pieces ? woodPie() : ''}<dl class="tiles">${tile(pieces, pieces === 1 ? 'piece of wood' : 'pieces of wood')}${paint.length ? tile(about(litres(liquidMl())), 'litres of paint, if every bucket is full') : ''}${boxes ? tile(boxes, boxes === 1 ? 'box of screws' : 'boxes of screws') : ''}${single ? tile(single, 'hinges and other hardware') : ''}</dl></section>
 <section class="field"><h2>Busy and quiet times</h2>${settingSwitch('period', 'Busy and quiet times', period, [['days', 'Days'], ['weeks', 'Weeks'], ['months', 'Months']]).replace('class="seg"', 'class="seg thirds"')}${PERIODS[period](days, today)}</section>
-${stockChart(days, from, today)}${samples ? '<p class="soft madeup">The history from July to December 2026 is made up. It goes with “Remove samples” in the menu.</p>' : ''}`, // prettier-ignore
+${stockChart(days, from, today)}${samples ? '<p class="soft madeup">The history from July to December 2026 is made up. It goes with “Remove samples” in App settings.</p>' : ''}`, // prettier-ignore
     };
   },
 });
@@ -19307,11 +19589,31 @@ Object.assign(actions, {
 }
 
 /* ==== settings.js ==== */
-// App settings, from the main menu: how the app looks and behaves on this phone. Nothing about the stock or a project belongs here.
-// They are not in the backup, so loading one leaves them as they are. The one exception is the saw blade: the plans of all projects go
-// by it, so it is in the backup and the same on all devices.
+// App settings, from the main menu: how the app looks and behaves on this phone, and the housekeeping nobody needs every day.
+// What is set here is not in the backup, so loading one leaves it as it is. The one exception is the saw blade: the plans of all
+// projects go by it, so it is in the backup and the same on all devices.
+// Every page behind the menu is made of the same rows in cards, setRow() and its relatives; docs/settings.md says which one when.
 
-// One setting with a few answers: options are [value, label], the first one is what a new phone starts with
+const setCard = (rows, title = '') =>
+  `<section class="setgroup">${title ? `<h2>${title}</h2>` : ''}<div class="setcard">${rows}</div></section>`;
+// d: small = a line below, value = what is chosen now, end = what stands at the right, due = something is waiting there, attrs = more
+const setRow = (id, a, v, label, { pic = '', small = '', value = '', end = '', due, attrs = '' } = {}) =>
+  `<button class="setrow${due ? ' due' : ''}" id="${id}" data-a="${a}" data-v="${esc(v)}"${attrs}>${pic}<span>${label}${small ? `<small>${small}</small>` : ''}</span>${value ? `<em>${value}</em>` : ''}${end}</button>`;
+// leads to a page of its own
+const linkRow = (v, label, more = {}) => setRow('s-' + v, 'page', v, label, { ...more, end: icon('more') });
+// on or off
+const switchRow = (id, a, on, label, small) =>
+  setRow(id, a, on ? 0 : 1, label, {
+    small,
+    end: '<i class="switch"></i>',
+    attrs: ` role="switch" aria-checked="${!!on}"`,
+  });
+// one of several, on a page that asks for just that
+const choiceRow = (a, v, on, label, pic) =>
+  setRow(`${a}-${v}`, a, v, label, { pic, end: '<i class="radio"></i>', attrs: ` role="radio" aria-checked="${on}"` });
+const choiceCard = (name, rows) => `<div class="setcard" role="radiogroup" aria-label="${name}">${rows}</div>`;
+
+// A switch between two or three views of what is right below it, not for settings: options are [value, label], the first one is what a new phone starts with
 const settingSwitch = (action, name, now, options) =>
   `<div class="seg" role="group" aria-label="${name}">${options
     .map(([v, t]) => {
@@ -19320,68 +19622,95 @@ const settingSwitch = (action, name, now, options) =>
     })
     .join('')}</div>`;
 
-// The thickest piece in stock shows best what the thickness setting does
-const thicknessSample = () => {
-  const p = state.stock.reduce((a, b) => (a && a.t >= b.t ? a : b), null);
-  return p
-    ? `<canvas class="box" data-p="${p.id}" role="img" aria-label="Example: ${sizeText(p)}, ${p.t} mm thick"></canvas>`
-    : '';
-};
+// What the drawings here show: an oak board that is always there, so there is something to see on a phone without any stock too
+const EXAMPLE = { m: 'Oak panel', t: 27, l: 640, w: 420, q: 1 };
+// with a label it is the big one: its edges are as high as on the page of a piece, or the thickness setting would hardly show
+const exampleDrawing = (thing, label) =>
+  `<canvas class="box" data-mini="1" data-example="${label ? 'big' : 1}" data-thing="${thing}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}></canvas>`;
 
-// The size reference on a piece that is neither tiny nor huge
-const referenceSample = () => {
-  const far = (p) => Math.abs(Math.log(longSide(p) / 700)) + Math.abs(Math.log(shortSide(p) / 450)),
-    p = state.stock.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
-  return p
-    ? `<canvas class="box" data-mini="1" data-p="${p.id}" role="img" aria-label="Example: ${reference().name} on a piece of ${sizeText(p)}"></canvas>`
-    : '';
+// what has not been saved in a backup yet, in words
+const backupWaiting = () => {
+  const pieces = notBackedUp(),
+    supplies = suppliesNotBackedUp().length,
+    receipts = receiptsNotBackedUp().length;
+  return [
+    pieces.length && piecesText(countPieces(pieces)),
+    supplies && suppliesText(supplies),
+    receipts && receiptsText(receipts),
+  ].filter(Boolean);
+};
+const samplesRow = () => {
+  const pieces = state.stock.reduce((s, p) => s + samplesIn(p), 0),
+    projects = state.projects.filter(isSampleProject).length,
+    supplies = state.supplies.filter(isSampleSupply).length,
+    dates = state.tasks.filter(isSampleTime).length,
+    all = [
+      pieces && piecesText(pieces),
+      projects && projectsText(projects),
+      supplies && suppliesText(supplies),
+      (pieces || projects || supplies) && 'made-up statistics',
+      dates && (dates === 1 ? '1 maintenance date' : `${dates} maintenance dates`),
+    ].filter(Boolean);
+  return all.length
+    ? setRow('s-nosamples', 'nosamples', '', 'Remove samples', { small: all.join(', ') })
+    : setRow('s-samples', 'samples', '', 'Load samples', { small: 'Made-up stock and projects to try things out' });
 };
 
 // widths of common saw blades, and the cautious one that counts as long as nothing is set
 const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
 
 Object.assign(screens, {
+  // what changes results first, then what can be lost, then looks
   settings() {
+    const waiting = backupWaiting();
     return {
-      h: `<h1 class="vh">App settings</h1><section class="field"><h2>Thickness in drawings</h2>${thicknessSample()}${settingSwitch(
-        'real',
-        'Thickness in drawings',
-        state.real,
-        [
-          [0, 'Exaggerated'],
-          [1, 'Realistic'],
-        ],
-      )}</section><section class="field"><h2>Size reference in lists</h2>${referenceSample()}${settingSwitch(
-        'ref',
-        'Size reference in lists',
-        state.ref,
-        Object.entries(REFERENCES).map(([key, { name }]) => [key, name]),
-      )}</section><section class="field"><h2>Options on a piece</h2>${settingSwitch(
-        'cards',
-        'Options on a piece',
-        state.swipes,
-        [
-          [0, 'Menu'],
-          [1, 'Swipe'],
-        ],
-      )}</section><section class="field"><h2>Saw blade width</h2>${settingSwitch(
-        'saw',
+      h: `<h1 class="vh">App settings</h1>${setCard(
+        linkRow('sawwidth', 'Saw blade width', { value: `${sawWidth()} mm` }) +
+          linkRow('presets', 'Materials and locations'),
+        'Workshop',
+      )}${setCard(
+        linkRow('files', 'Backup and export', {
+          due: backupIsDue(),
+          small: waiting.length
+            ? `${waiting.join(', ')} not backed up`
+            : state.backed
+              ? `Last saved ${esc(state.backed)}`
+              : '',
+        }) + samplesRow(),
+        'Your data',
+      )}${setCard(
+        exampleDrawing(referenceKey(), `Example with ${reference().name.toLowerCase()}`) +
+          linkRow('sizereference', 'Size reference', { value: reference().name }) +
+          switchRow('real', 'real', state.real, 'Realistic thickness') +
+          switchRow('swipes', 'cards', state.swipes, 'Swipe for options', 'Instead of the three dots'),
+        'Lists and drawings',
+      )}${setCard(switchRow('dailyfact', 'nofact', !state.nofact, 'Daily fun fact'), 'Home screen')}`,
+    };
+  },
+  sawwidth() {
+    const now = sawWidth();
+    return {
+      h: `<h1 class="vh">Saw blade width</h1>${choiceCard(
         'Saw blade width',
-        sawWidth(),
-        SAW_WIDTHS.map((mm) => [mm, `${mm} mm`]),
-      )}<label class="lab">Another width, mm<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(sawWidth()) ? '' : sawWidth()}"></label></section><section class="field"><h2>Fun fact on the home screen</h2>${settingSwitch(
-        'nofact',
-        'Fun fact on the home screen',
-        state.nofact,
-        [
-          [0, 'Once a day'],
-          [1, 'Never'],
-        ],
-      )}</section>`,
+        SAW_WIDTHS.map((mm) => choiceRow('saw', mm, mm === now, `${mm} mm`)).join(''),
+      )}<label class="lab">Another width, mm<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(now) ? '' : now}"></label>`,
+    };
+  },
+  sizereference() {
+    return {
+      h: `<h1 class="vh">Size reference</h1>${choiceCard(
+        'Size reference',
+        Object.entries(REFERENCES)
+          .map(([key, { name }]) => choiceRow('ref', key, key === referenceKey(), name, exampleDrawing(key)))
+          .join(''),
+      )}`,
     };
   },
 });
 Object.assign(actions, {
+  page(d) {
+    go(d.v);
+  },
   real(d) {
     state.real = +d.v;
     render();
@@ -19401,8 +19730,9 @@ Object.assign(actions, {
     state.err = text && !mm ? 'A saw blade is between 1 and 10 mm wide.' : '';
     setTimeout(render, 200); // as in rename()
   },
+  // the switch says whether there is one, the saved field whether there is none
   nofact(d) {
-    state.nofact = +d.v;
+    state.nofact = +d.v ? 0 : 1;
     render();
   },
   cards(d) {
@@ -20935,8 +21265,11 @@ Object.assign(screens, {
     const s = state.sync;
     return {
       h: !s
-        ? `<h1 class="vh">Sync between devices</h1><p>Sign in with the same email on your phone and computer to see the same stock and projects on both. Receipts stay on each device.</p>${signInForm()}`
-        : `<h1>${esc(s.name)}</h1><p>Signed in as ${esc(s.email)}</p><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are shared. Receipts stay on this device.</p><div class="links">${s.stop === 'signin' ? '' : actionButton('synctry', '', 'Check now', 'link')}${actionButton('signout', '', 'Sign out', 'link')}</div>`,
+        ? `<h1 class="vh">Sign in</h1><p>With the same email on your phone and computer you see the same stock and projects on both. Receipts stay on each device.</p>${signInForm()}`
+        : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are the same on all your devices. Receipts stay on this one.</p>${setCard(
+            (s.stop === 'signin' ? '' : setRow('b-synctry-', 'synctry', '', 'Check for changes now')) +
+              setRow('b-signout-', 'signout', '', 'Sign out'),
+          )}`,
     };
   },
   // what is on this device and not in the shared list yet
@@ -21410,7 +21743,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-0cafd959') {
+    if (all.length && all.at(-1) !== 'sheet-stock-db0a381a') {
       due = true;
       swap();
     }

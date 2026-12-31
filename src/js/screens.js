@@ -5,7 +5,7 @@ const galleryHtml = (a, draw) => {
     ? `<div><div class="swipe gal">${d}${a.map((x, i) => `<button data-a="look" data-v="${i}" aria-label="Show photo ${i + 1} of ${a.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${dotsHtml(a.length + 1)}</div>`
     : d;
 };
-// planned for version 2, see the menu's other two
+// planned for version 2, like the stocktake in the menu
 const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irregular shape</span>${SOON}</button>`;
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
@@ -328,18 +328,40 @@ ${listTools(!state.stock.length || !there ? '' : any ? `${sum(found, statusCount
   // settings and backup
   presets() {
     return {
-      h: `<h1 class="vh">Materials and locations</h1><section class="field"><h2>Locations</h2><ul class="edit">${state.locs
-        .map((l, i) => {
-          return `<li><input type="text" id="loc${i}" data-re="loc" data-v="${esc(l)}" value="${esc(l)}" aria-label="Name of location ${i + 1}"><button data-a="del" data-k="loc" data-v="${esc(l)}" aria-label="Remove ${esc(l)}">Remove</button></li>`;
-        })
+      h: `<h1 class="vh">Materials and locations</h1><section class="setgroup"><h2>Locations</h2><ul class="edit setcard">${state.locs
+        .map(
+          (l, i) =>
+            `<li><input type="text" id="loc${i}" data-re="loc" data-v="${esc(l)}" value="${esc(l)}" aria-label="Name of location ${i + 1}"><button data-a="del" data-k="loc" data-v="${esc(l)}" aria-label="Remove ${esc(l)}">Remove</button></li>`,
+        )
         .join('')}
 <li><input type="text" id="add-loc" data-in="add.loc" data-go="addloc" value="${esc(state.add.loc || '')}" placeholder="New location" aria-label="New location"><button data-a="addloc" id="addloc">Add</button></li></ul></section>
-<section class="field"><h2>Materials</h2><div class="col1">${state.mats.map((m) => actionButton('mat', m.n, escNoBreak(m.n))).join('')}</div><ul class="edit"><li><input type="text" id="add-mat" data-in="add.mat" data-go="addmat" value="${esc(state.add.mat || '')}" placeholder="New material" aria-label="New material"><button data-a="addmat" id="addmat">Add</button></li></ul></section>`,
+<section class="setgroup"><h2>Materials</h2><ul class="edit setcard">${state.mats
+        .map(
+          (m) =>
+            `<li class="whole">${setRow('b-mat-' + esc(m.n), 'mat', m.n, escNoBreak(m.n), { end: icon('more') })}</li>`,
+        )
+        .join('')}
+<li><input type="text" id="add-mat" data-in="add.mat" data-go="addmat" value="${esc(state.add.mat || '')}" placeholder="New material" aria-label="New material"><button data-a="addmat" id="addmat">Add</button></li></ul></section>`,
     };
   },
   files() {
     return {
-      h: `<h1 class="vh">Backup and export</h1><section class="field"><h2>Backup</h2><p class="soft">${state.backed ? 'Last saved ' + esc(state.backed) : 'Nothing saved yet'}${state.backed ? '' : '. Lose the phone, lose the stock.'}</p>${actionButton('backup', '', 'Save a backup')}${state.sync ? '<p class="soft">Sign out of syncing to load a backup, as it would replace the list on every device.</p>' : '<label class="pick">Load a backup<input type="file" accept=".json,application/json" id="restore"></label>'}</section><section class="field"><h2>Export</h2><p class="soft">A table for Excel, without photos. It can't be loaded back.</p>${actionButton('csv', '', 'Export as CSV')}</section>`,
+      h: `<h1 class="vh">Backup and export</h1>${setCard(
+        setRow('b-backup-', 'backup', '', 'Save a backup', {
+          small: state.backed
+            ? 'Last saved ' + esc(state.backed)
+            : 'Nothing saved yet. Lose the phone, lose the stock.',
+        }) +
+          (state.sync
+            ? '<p>Sign out to load a backup, as it would replace the list on every device.</p>'
+            : '<label class="setrow">Load a backup<input type="file" accept=".json,application/json" id="restore"></label>'),
+        'Backup',
+      )}${setCard(
+        setRow('b-csv-', 'csv', '', 'Export as CSV', {
+          small: 'A table for Excel, without photos. It can’t be loaded back.',
+        }),
+        'Export',
+      )}`,
     };
   },
   // from the version number on the home screen
@@ -475,8 +497,10 @@ const SECTIONS = {
   settings: 'App settings',
   statistics: 'Statistics',
   tasks: 'Maintenance checklist',
-  sync: 'Sync between devices',
-  join: 'Sync between devices',
+  sawwidth: 'Saw blade width',
+  sizereference: 'Size reference',
+  sync: 'Account',
+  join: 'Account',
   reserved: 'Reserved',
   shop: 'Shopping list',
   buysize: 'Buy more',
@@ -490,6 +514,7 @@ function headerHtml(stay) {
     f = state.form,
     find = state.flow ? state.flow === 'find' : /^(f_|b_|results)/.test(state.v);
   const t =
+    (state.v === 'sync' && !state.sync && 'Sign in') ||
     SECTIONS[state.v] ||
     (state.v === 'p_part'
       ? state.part.id

@@ -1,18 +1,42 @@
-// The menu that slides up from the bottom.
+// The main menu, a panel over the whole screen, and the sheet that slides up from the bottom for everything smaller.
+
+// The parts of the app come first and big, below them what is needed once in a while. Backup, samples, materials and the like are in
+// App settings; a new entry only belongs in here if it is a part of the app of its own.
+const menuHtml = () => {
+  const active = activeProjects().length,
+    due = backupIsDue(),
+    entry = (v, pic, label, small = '', more = '') =>
+      `<li><button${more} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(pic)}<span>${label}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
+    soon = (pic, label) => `<li><button disabled class="soon">${icon(pic)}<span>${label}</span>${SOON}</button></li>`,
+    s = SYNC && state.sync;
+  return `<div class="menuhead"><b aria-hidden="true">Menu</b><button id="shutmenu" data-a="shutsheet"><span class="vh">Close the menu</span>${icon('clear')}</button></div>
+<nav aria-label="Menu"><ul>${entry('projects', 'list', 'My projects', active ? projectsText(active) : '')}${entry('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${entry('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${entry('statistics', 'chart', 'Statistics')}${soon('check', 'Stocktake')}</ul>
+<ul class="minor">${entry('settings', 'tune', 'App settings', due ? 'Backup needed' : '', due ? ' class="due"' : '')}${
+    SYNC
+      ? s
+        ? entry('sync', 'user', esc(s.name), s.stop ? 'Signed out' : 'Signed in', s.stop ? '' : ' class="signedin"')
+        : entry('sync', 'user', 'Sign in', 'Same stock on phone and computer')
+      : soon('user', 'Sign in')
+  }</ul></nav>`;
+};
 
 const sheet = $('sheet');
-// how: nothing = a menu; 'low' = a question in the same place, which is what anything picked from a menu goes on with; 'above' = the
+// how: nothing = a menu; 'panel' = the main menu, over the whole screen; 'low' = a question in the same place, which is what anything picked from a menu goes on with; 'above' = the
 // question stands above the bar, so the switch in it stays in view, see ask.js
 let sheetLeftAt = 0;
 function openSheet(name, html, how) {
   const was = Date.now() - sheetLeftAt < 100; // it was open a moment ago, so it doesn't come up a second time
-  for (const [k, on] of Object.entries({ kind: how && 'ask', low: how === 'low', stay: how === 'low' && was }))
+  for (const [k, on] of Object.entries({
+    kind: how && (how === 'panel' ? how : 'ask'),
+    low: how === 'low',
+    stay: how === 'low' && was,
+  }))
     if (on) sheet.dataset[k] = on;
     else delete sheet.dataset[k];
   sheet.setAttribute('aria-label', name);
-  sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}<button class="vh" data-a="shutsheet">Close</button></div>`;
+  sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}${how === 'panel' ? '' : '<button class="vh" data-a="shutsheet">Close</button>'}</div>`;
   const f = $('phone').getBoundingClientRect();
-  sheet.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px`;
+  sheet.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px${how === 'panel' ? `;top:${f.top}px` : ''}`;
   sheet.showModal();
   showMore();
   historyForOverlay();

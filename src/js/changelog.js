@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.78',
+    '31 Dec 2026, 10:33',
+    [
+      'The main menu fills the whole screen now and closes with the ✕ at the top right. The parts of the app come first: projects, receipts, maintenance checklist, statistics. App settings and signing in are at the bottom.',
+      '“Sync between devices” is now called “Sign in”, with a person as its icon. Once signed in, the menu shows the name of the shared stock there.',
+      'App settings are tidied up: sorted into groups, with small switches and lists instead of big buttons. “Backup and export”, “Materials and locations” and the samples are in there too now.',
+      '“Size reference” shows a picture of each one before you pick it, also on a phone without any stock.',
+      '“Backup and export”, “Materials and locations” and the page after signing in have the same look.',
+    ],
+  ],
+  [
     '0.77.1',
     '30 Dec 2026, 21:01',
     [

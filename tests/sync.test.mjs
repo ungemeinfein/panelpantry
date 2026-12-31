@@ -159,7 +159,7 @@ test(
           [a, b, 3.2],
           [b, a, 4],
         ]) {
-          await edit(from.page, (s) => Object.assign(s, { v: 'settings', hist: ['home'] }));
+          await edit(from.page, (s) => Object.assign(s, { v: 'sawwidth', hist: ['home'] }));
           await from.page.locator(`[id="saw-${mm}"]`).tap();
           await rounds(from, to);
           assert.deepEqual([(await stored(a.page)).saw, (await stored(b.page)).saw], [mm, mm]);
@@ -190,7 +190,8 @@ test('all the samples: both devices agree and leave it at that', async () => {
     // the second device knows them as samples, although it calls their pictures by other names
     await b.page.tap('#back');
     await b.page.tap('#opts');
-    await b.page.tap('#o-nosamples');
+    await b.page.tap('#o-settings');
+    await b.page.tap('#s-nosamples');
     await rounds(b, a);
     for (const d of [a, b]) {
       const s = await stored(d.page);
