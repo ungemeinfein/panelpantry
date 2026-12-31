@@ -13,7 +13,7 @@ import { PASSWORD, SYNC, switchOff, clearAll, itemsOf, newPerson, photosOf, requ
 let server, browser, url;
 const people = {};
 before(async () => {
-  await clearAll();
+  if (!process.env.SHARED_SERVER) await clearAll(); // several runs at once share it
   // the app as it is, only with the test server instead of the real one
   const dir = mkdtempSync(join(tmpdir(), 'pantry-')),
     platform = readFileSync(new URL('../src/js/platform.js', import.meta.url), 'utf8');
@@ -122,12 +122,13 @@ const numbers = (s) => s.stock.map((p) => p.no);
 // two devices of one person, or of two people in one workspace, that already share this
 let count = 0;
 async function pair(run, first = {}, second = {}) {
-  const ws = `ws${++count}`,
-    [x, y] = [await newPerson(`a${count}@example.com`), await newPerson(`b${count}@example.com`)];
+  const ws = `ws${process.pid}-${++count}`,
+    [x, y] = [await newPerson(`a-${ws}@example.com`), await newPerson(`b-${ws}@example.com`)];
   await setWorkspace(ws, [x.localId, y.localId]);
   const a = await device(first),
     b = await device(second);
   await signIn(a, x.email);
+  if (await a.page.$('#b-joinwith-add')) await a.page.tap('#b-joinwith-add');
   await settled(a.page, 0);
   await signIn(b, y.email);
   await run(a, b, { ws, x, y });
@@ -361,7 +362,7 @@ test('own pieces on the second device: left out they are back after signing out,
   );
 });
 
-test('once added to the shared list, own things are not there a second time after signing out and in again', async () => {
+test('once added to the account, own things are not there a second time after signing out and in again', async () => {
   const own = { stock: [piece({ id: 1, l: 900, note: 'mine', no: 'M1', on: 1798700000000 })], lastNo: 1 },
     first = { stock: [piece({ id: 1, note: 'shared', no: 'M1' })], lastNo: 1 };
   await pair(
@@ -460,11 +461,63 @@ test('a form that is open takes over what changed elsewhere; a lost phone stops 
   );
 });
 
+test('an account that gets a stock of its own: its devices go over by themselves and bring nothing along', async () => {
+  const old = 1798700000000;
+  await pair(
+    async (a, b, { ws, y }) => {
+      await settled(b.page, 0);
+      await rounds(a, b);
+      // one device is away with a change that was never sent
+      const away = await device('new');
+      await away.page.tap('#b-page-sync');
+      await signInHere(away, y.email);
+      await settled(away.page, 0);
+      await away.context.route(/8085|9099/, (r) => r.abort());
+      await edit(away.page, (s) => (s.stock[0].note = 'never sent'));
+      await setWorkspace(`${ws}own`, [y.localId]);
+      await setWorkspace(ws, [(await stored(a.page)).sync.uid]);
+      await b.page.reload();
+      await b.page.waitForSelector('.news');
+      await b.page.tap('.news button');
+      await b.page.waitForFunction((ws) => JSON.parse(localStorage.getItem('sheet-stock')).sync.ws === ws, `${ws}own`); // prettier-ignore
+      await settled(b.page, 0);
+      let s = await stored(b.page);
+      assert.deepEqual([s.stock, s.projects], [[], []]);
+      assert.ok(s.mats.length > 3 && s.locs.length && s.tasks.length);
+      // the other stock is complete, and what is added now doesn't show up there
+      await edit(b.page, (s) => s.stock.push(piece({ id: 77, no: 'M900', note: 'my own' })));
+      await compare(b);
+      await compare(a);
+      assert.deepEqual((await stored(a.page)).stock.map((p) => p.note), ['theirs']); // prettier-ignore
+      // the one with a change of its own waits and says so
+      await away.context.unroute(/8085|9099/);
+      await away.page.reload();
+      await away.page.waitForFunction(() => JSON.parse(localStorage.getItem('sheet-stock')).sync.stop === 'list');
+      assert.equal((await stored(away.page)).stock[0].note, 'never sent');
+      assert.match(await away.page.innerText('#syncstate'), /belongs to another account.*One change/s);
+      await away.page.tap('#b-movenow-');
+      await away.page.waitForSelector('.news');
+      await settled(away.page, 0);
+      assert.deepEqual((await stored(away.page)).stock.map((p) => p.note), ['my own']); // prettier-ignore
+      // signing out and in again brings nothing of the other stock along
+      await b.page.tap('#opts');
+      await b.page.tap('#o-sync');
+      await b.page.tap('#b-signout-');
+      await b.page.tap('#b-signoutnow-');
+      await b.page.waitForSelector('.visitor, #b-start-stock');
+      assert.deepEqual((await stored(b.page)).stock, []);
+      assert.deepEqual(away.errors, []);
+      await away.context.close();
+    },
+    { stock: [piece({ id: 1, no: 'M1', note: 'theirs', on: old })], lastNo: 1 },
+  );
+});
+
 test('wrong password, and somebody who is on no list', async () => {
   const p = await newPerson('nobody@example.com'),
     d = await device();
   await signIn(d, p.email);
-  assert.match(await d.page.innerText('#signinerr'), /not on the list/);
+  assert.match(await d.page.innerText('#signinerr'), /no stock for it/);
   await d.page.fill('#pass', 'wrong');
   await d.page.tap('#signinnow');
   await d.page.waitForFunction(() => /don’t match/.test(document.querySelector('#signinerr').textContent));

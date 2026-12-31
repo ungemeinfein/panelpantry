@@ -70,6 +70,7 @@ const start = async (d) => {
   if (!d && !opened) arrive();
   opened = true;
   if (!SYNC) delete state.sync;
+  if (state.sync?.stop === 'list') state.sync.stop = ''; // it asks once more each time: by now the account may have a stock of its own
   delete state.kept; // photos of shared pieces, from when they were not shared
   if (state.sync && state.sync.form !== 2) Object.assign(state.sync, { stop: '', names: {}, up: {}, unused: {} });
   render();

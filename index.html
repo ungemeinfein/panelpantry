@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oW2sNLGeYTF8iyAkkifjuARxUpXBcrrpV5hcpYcPyE4=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-q2NyUDD/BUWyjcsd7AfN+AEpLlkEw+Bkwwz+1HeXBZM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -9831,6 +9831,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.81',
+    '31 Dec 2026, 12:26',
+    [
+      'One account, one stock: what you see is what belongs to the account you are signed in with, not a list shared by several people. As soon as an account has been given a stock of its own, its devices go over to it by themselves and bring nothing along from the other one.',
+      'If a device still has a change that was never sent, it stops first and says so, so the change can be saved in a backup.',
+      'Signing in always asks what should happen to the things on the device, also when the account is still empty.',
+    ],
+  ],
   [
     '0.80.1',
     '31 Dec 2026, 12:19',
@@ -20817,9 +20826,11 @@ async function round() {
     who.trouble = e.why || 'other';
     if (!e.why) console.error(e);
     if (['signin', 'list'].includes(e.why)) who.stop = e.why;
+    if (who.stop === 'list' && (await moveToOwn(who))) return;
+    if (state.sync !== who) return;
   }
   save();
-  showSyncStatus();
+  who.stop && state.v === 'sync' ? redraw() : showSyncStatus(); // a stop brings other buttons
   planSync(!who.trouble && changedItems().length ? 1500 : undefined);
   if (!who.trouble) movePhotos();
 }
@@ -20881,7 +20892,8 @@ const syncStatus = () => {
     n = waitingChanges(),
     waiting = n ? ` ${n === 1 ? 'One change is' : n + ' changes are'} waiting to be sent.` : '';
   if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting;
-  if (stop === 'list') return 'You are no longer on the list for this workspace.' + waiting;
+  if (stop === 'list')
+    return `This stock belongs to another account now.${n ? ` ${n === 1 ? 'One change' : n + ' changes'} made on this device couldn’t be sent. If you need them, save a backup before you go on.` : ''}`;
   if (trouble === 'offline') return `No connection right now. Everything works, and it catches up by itself.${waiting}`;
   if (trouble === 'busy') return `The free amount for today is used up. It goes on tomorrow.${waiting}`;
   if (trouble) return `That didn’t work. It tries again by itself.${waiting}`;
@@ -20899,21 +20911,25 @@ Object.assign(screens, {
     const s = state.sync;
     return {
       h: !s
-        ? `<h1 class="vh">Sign in</h1><p>With the same email on your phone and computer you see the same stock and projects on both. Receipts stay on each device.</p>${signInForm()}${visitorBackup()}`
+        ? `<h1 class="vh">Sign in</h1><p>Your stock and projects belong to your account. Sign in with the same email on your phone and computer, and you have them on both. Receipts stay on each device.</p>${signInForm()}${visitorBackup()}`
         : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are the same on all your devices. Receipts stay on this one.</p>${setCard(
-            (s.stop === 'signin' ? '' : setRow('b-synctry-', 'synctry', '', 'Check for changes now')) +
+            (s.stop === 'signin'
+              ? ''
+              : s.stop === 'list'
+                ? setRow('b-movenow-', 'movenow', '', 'Go to my own stock')
+                : setRow('b-synctry-', 'synctry', '', 'Check for changes now')) +
               setRow('b-signout-', 'signout', '', 'Sign out'),
           )}`,
     };
   },
-  // what is on this device and not in the shared list yet
+  // what is on this device and not in the account yet
   join() {
     return {
       h: `<div><h1>What should happen to the things on this device?</h1><ul class="plain">${ownThings()
         .map((x) => `<li>${x[0].toUpperCase() + x.slice(1)}</li>`)
         .join(
           '',
-        )}</ul><p class="soft">A number that is already taken in the shared list will change.</p></div><div class="big">${actionButton('joinwith', 'add', '<span>Add them to the shared list</span>')}${actionButton('joinwith', '', '<span>Leave them out<small>They come back when you sign out</small></span>')}</div>`,
+        )}</ul><p class="soft">A number that is already taken in your account will change.</p></div><div class="big">${actionButton('joinwith', 'add', '<span>Add them to my account</span>')}${actionButton('joinwith', '', '<span>Leave them out<small>They come back when you sign out</small></span>')}</div>`,
       nobar: 1,
     };
   },
@@ -20959,6 +20975,8 @@ const forgetScreens = () => {
   Object.assign(state, freshNavigation(), { np: null, part: null, sup: null, bought: null, rests: null, marks: null });
   Object.assign(state, { pr: 0, shopOf: [], flow: '' });
 };
+const isEmptyStock = async (ws, token) =>
+  !(await readChanges({ ws, at: '' }, token)).docs.some((x) => x.v !== null && x.key[0] !== 'c');
 async function signIn(email, password) {
   const who = await signInWith(email, password);
   if (state.sync) {
@@ -20969,14 +20987,50 @@ async function signIn(email, password) {
   }
   const [place] = await workspacesOf(who.uid, idToken);
   if (!place) throw new SyncError('list');
-  const { docs } = await readChanges({ ws: place.ws, at: '' }, idToken);
-  joining = {
-    who: { ...who, ...place },
-    empty: !docs.some((x) => x.v !== null && x.key[0] !== 'c'),
-  };
-  // an empty workspace gets all there is; otherwise he decides
-  if (!joining.empty && ownThings().length) go('join', 1);
+  joining = { who: { ...who, ...place }, empty: await isEmptyStock(place.ws, idToken) };
+  // Always his decision, also when there is nothing in the account yet: what is here may come from somebody else's
+  if (ownThings().length) go('join', 1);
   else await joinNow(joining.empty);
+}
+const freshSync = (who) => ({
+  ...{ ...who, form: 2, base: {}, sent: [], at: '', sure: 0, blocks: {}, last: 0, trouble: '', stop: '' },
+  ...{ names: {}, up: {}, unused: {} },
+});
+// makes room for what comes from the server. Where there is nothing yet, it begins like a new phone
+function emptyLists(empty) {
+  for (const k of [...SHARED_LISTS, 'days']) state[k] = [];
+  if (empty) Object.assign(state, { mats: startMaterials(), locs: startLocations(), tasks: starterTasks() });
+  state.work = 0;
+  state.given = {};
+}
+// One account, one stock. When this account was given another one, the device goes over to it by itself: what it holds is a copy of
+// something that belongs to somebody else now, and none of it may end up in the new stock. The exception is a change that never got
+// through. Then it stops and says so, see syncStatus(), and goes over when he says so.
+async function moveToOwn(who, anyway) {
+  let place, empty;
+  try {
+    place = (await workspacesOf(who.uid)).find((x) => x.ws !== who.ws);
+    empty = place && (await isEmptyStock(place.ws));
+  } catch {
+    return false;
+  }
+  if (state.sync !== who || !place || (!anyway && waitingChanges())) return false;
+  await quietMoment();
+  if (state.sync !== who) return false;
+  if (whatWasHere('moved') === null) localStorage.removeItem(BEFORE);
+  emptyLists(empty);
+  forgetDay();
+  forgetScreens();
+  state.undo = null;
+  const { uid, email, refresh } = who;
+  state.sync = freshSync({ uid, email, refresh, ...place });
+  state.news =
+    'Your account has a stock of its own now. What you saw here before is still there, in the other account.';
+  state.v = 'home';
+  state.hist = [];
+  render();
+  planSync(0);
+  return true;
 }
 async function joinNow(add) {
   const { who, empty } = joining;
@@ -20994,21 +21048,18 @@ async function joinNow(add) {
     if (!empty) state.tasks = state.tasks.filter((x) => !STARTER_TASKS[x.id] || x.last);
     freshIds();
   } else {
-    for (const k of [...SHARED_LISTS, 'days']) state[k] = [];
-    state.work = 0;
-    state.given = {};
+    emptyLists(empty);
   }
   forgetDay();
   forgetScreens();
-  state.sync = { ...who, form: 2, base: {}, sent: [], at: '', sure: 0, blocks: {}, last: 0, trouble: '', stop: '' };
-  Object.assign(state.sync, { names: {}, up: {}, unused: {} });
+  state.sync = freshSync(who);
   state.v = 'sync';
   state.hist = ['home'];
   render();
   await syncNow();
   if (state.v === 'sync') render();
 }
-// What this device had before comes back when he signs out, except when it went into the shared list: then it is there, and a second
+// What this device had before comes back when he signs out, except when it went into the account: then it is there, and a second
 // copy would go in twice the next time he signs in. Up to 0.79 that was not noted down, but things keep the moment they were added.
 function wasAdded(old) {
   if (old.added !== undefined) return !!old.added;
@@ -21016,14 +21067,14 @@ function wasAdded(old) {
     old[k]?.some((x) => x.on > 1e12 && state[k].some((y) => y.on === x.on && y[name] === x[name]));
   return same('stock', 'm') || same('supplies', 'name') || same('uses', 'm');
 }
-const whatWasHere = () => {
+const whatWasHere = (why = state.sync.stop) => {
   let old = null;
   try {
     old = JSON.parse(localStorage.getItem(BEFORE));
   } catch {}
-  const { last, stop } = state.sync;
-  // never sent, or he can't get at the shared list any more: the copy here is all he has
-  return old && last && stop !== 'list' && wasAdded(old) ? null : old;
+  const { last } = state.sync;
+  // never sent, or the account no longer opens that stock: the copy here is all he has
+  return old && last && why !== 'list' && wasAdded(old) ? null : old;
 };
 const waitingChanges = () => changedItems().length + photosToSend().length;
 // sends what is waiting; true when all of it is on the server
@@ -21084,7 +21135,7 @@ document.addEventListener('submit', async (e) => {
       e.why === 'offline'
         ? 'No connection. Signing in needs one.'
         : e.why === 'list'
-          ? 'This sign-in is right, but it is not on the list of any workspace yet.'
+          ? 'This sign-in is right, but there is no stock for it yet.'
           : /INVALID|EMAIL_NOT_FOUND|MISSING/.test(e.message)
             ? 'That email and password don’t match.'
             : /TOO_MANY/.test(e.message)
@@ -21105,6 +21156,10 @@ Object.assign(actions, {
     $('syncstate').textContent = 'Checking…';
     syncNow();
   },
+  async movenow() {
+    if (await moveToOwn(state.sync, 1)) return;
+    $('syncstate').textContent = 'There is no other stock for this account yet, or no connection.';
+  },
   joinwith(d) {
     joinNow(!!d.v);
   },
@@ -21113,7 +21168,7 @@ Object.assign(actions, {
     const back = whatWasHere();
     openSheet(
       'Sign out',
-      `<div class="ask"><p>The shared list leaves this device${back?.stock?.length ? ', and what it had before is back' : ''}. What was changed here is sent first.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+      `<div class="ask"><p>Your stock leaves this device${back?.stock?.length ? ' and what it had before is back' : ''}. What was changed here is sent first.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
     );
   },
   async signoutnow() {
@@ -21125,7 +21180,7 @@ Object.assign(actions, {
     if (sent) return signOut();
     if (who.trouble !== 'offline') return askToSignOutAnyway();
     state.news =
-      'No connection, so you are still signed in. The shared list would be gone from this device, and signing in again needs a connection.';
+      'No connection, so you are still signed in. Your stock would be gone from this device, and signing in again needs a connection.';
     render();
   },
   signoutanyway() {
@@ -21138,7 +21193,7 @@ function askToSignOutAnyway() {
   const n = waitingChanges();
   openSheet(
     'Sign out',
-    `<div class="ask"><p>${n ? `${n === 1 ? 'One change' : n + ' changes'} couldn’t be sent and would be lost. ` : ''}The shared list leaves this device.</p>${actionButton('signoutanyway', '', 'Sign out anyway', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+    `<div class="ask"><p>${n ? `${n === 1 ? 'One change' : n + ' changes'} couldn’t be sent and would be lost. ` : ''}The stock leaves this device.</p>${actionButton('signoutanyway', '', 'Sign out anyway', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
   );
 }
 
@@ -21295,7 +21350,7 @@ async function movePhotos() {
 //
 //   state.local 1   this device has been used without signing in; it stays, even when the last piece is gone, until he signs out
 
-// What is on this device and would have to be brought into a shared list, in words, the most important first
+// What is on this device and would have to be brought into an account, in words, the most important first
 function ownThings() {
   const { stock, projects, supplies, extras, uses, tasks, mats, locs } = state,
     many = (n, one, more) => n && `${n} ${n === 1 ? one : more}`,
@@ -21408,6 +21463,7 @@ const start = async (d) => {
   if (!d && !opened) arrive();
   opened = true;
   if (!SYNC) delete state.sync;
+  if (state.sync?.stop === 'list') state.sync.stop = ''; // it asks once more each time: by now the account may have a stock of its own
   delete state.kept; // photos of shared pieces, from when they were not shared
   if (state.sync && state.sync.form !== 2) Object.assign(state.sync, { stop: '', names: {}, up: {}, unused: {} });
   render();
@@ -21485,7 +21541,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-d9774944') {
+    if (all.length && all.at(-1) !== 'sheet-stock-56e3cd81') {
       due = true;
       swap();
     }

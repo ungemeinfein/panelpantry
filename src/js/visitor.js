@@ -3,7 +3,7 @@
 //
 //   state.local 1   this device has been used without signing in; it stays, even when the last piece is gone, until he signs out
 
-// What is on this device and would have to be brought into a shared list, in words, the most important first
+// What is on this device and would have to be brought into an account, in words, the most important first
 function ownThings() {
   const { stock, projects, supplies, extras, uses, tasks, mats, locs } = state,
     many = (n, one, more) => n && `${n} ${n === 1 ? one : more}`,

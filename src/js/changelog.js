@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.81',
+    '31 Dec 2026, 12:26',
+    [
+      'One account, one stock: what you see is what belongs to the account you are signed in with, not a list shared by several people. As soon as an account has been given a stock of its own, its devices go over to it by themselves and bring nothing along from the other one.',
+      'If a device still has a change that was never sent, it stops first and says so, so the change can be saved in a backup.',
+      'Signing in always asks what should happen to the things on the device, also when the account is still empty.',
+    ],
+  ],
+  [
     '0.80.1',
     '31 Dec 2026, 12:19',
     [
