@@ -21,7 +21,7 @@ const extrasToBuy = () =>
 
 // A field for one short item after another, here and on the maintenance checklist: p is its path in state, add the action of its button
 const oneByOneField = (p, add) =>
-  `<div class="notef extra"><label class="vh" for="n-${p}">Add an item</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="100" id="n-${p}" data-in="${p}" data-go="${add}" placeholder="${recogniser ? ' ' : HINTS[p]}">${esc(fieldAt(p)[0].text)}</textarea><button data-a="mic" data-k="${p}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? 'Stop listening' : 'Speak'}">${icon(recogniser ? 'stop' : 'mic')}</button><button data-a="${add}" id="${add}" class="main addone">Add</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
+  `<div class="notef extra"><label class="vh" for="n-${p}">${tr('Add an item')}</label><div class="notein"><textarea rows="1" autocomplete="off" enterkeyhint="done" maxlength="100" id="n-${p}" data-in="${p}" data-go="${add}" placeholder="${recogniser ? ' ' : HINTS[p]}">${esc(fieldAt(p)[0].text)}</textarea><button data-a="mic" data-k="${p}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? tr('Stop listening') : tr('Speak')}">${icon(recogniser ? 'stop' : 'mic')}</button><button data-a="${add}" id="${add}" class="main addone">${tr('Add')}</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
 // what: extra or task; add puts the text on the list it belongs to
 function addOneByOne(what, list, add) {
   const field = `n-${what}.text`,
@@ -31,7 +31,7 @@ function addOneByOne(what, list, add) {
   updateMic();
   if (!text) return $(field).focus();
   const same = list.find((x) => x.text.toLowerCase() === text.toLowerCase());
-  if (same && !same.at) return showError('That is already on the list.');
+  if (same && !same.at) return showError(tr('That is already on the list.'));
   if (same) list.splice(list.indexOf(same), 1); // bought, and needed once more
   dropUndo();
   add(text);

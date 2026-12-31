@@ -31,8 +31,14 @@ const unsavedSupply = () => {
 };
 const draftText = ({ form, sup }) =>
   sup
-    ? `${sup.id ? 'Changes to ' : ''}${sup.name.trim()} not saved.`
-    : `${form.id ? 'Changes to' : form.left ? 'Offcut of' : 'New piece of'} ${form.m} not saved.`;
+    ? sup.id
+      ? tr`Changes to ${sup.name.trim()} not saved.`
+      : tr`${sup.name.trim()} not saved.`
+    : form.id
+      ? tr`Changes to ${nameShown(form.m)} not saved.`
+      : form.left
+        ? tr`Offcut of ${nameShown(form.m)} not saved.`
+        : tr`New piece of ${nameShown(form.m)} not saved.`;
 function startAtHome() {
   const draft = unsavedSupply() || unsavedPiece() || state.undo?.draft;
   // stays: waits on the home screen instead of fading after a few seconds

@@ -51,7 +51,7 @@ function addToSupply(s, x, id) {
   const before = supplyTotal(s),
     old = supplyById(id),
     n = x.q + x.o;
-  rememberUndo(old ? `${old.name} is now part of ${s.name}.` : `Added ${plural(n, s.k)} to ${s.name}.`);
+  rememberUndo(old ? tr`${old.name} is now part of ${s.name}.` : tr`Added ${plural(n, s.k)} to ${s.name}.`);
   s.q = Math.min(MOST_SUPPLY, s.q + x.q);
   s.o = Math.min(MOST_SUPPLY, s.o + x.o);
   for (const f of ['base', 'ral', 'loc', 'no', 'len', 'd']) if (!s[f] && x[f]) s[f] = x[f];
@@ -82,10 +82,10 @@ Object.assign(screens, {
       list = twins.map(supplyById).filter(Boolean),
       one = list.length === 1;
     return {
-      h: `<div><h1>${one ? 'Is it this one?' : 'Is it one of these?'}</h1><p class="soft">${esc(name.trim())} looks a lot like what you already have.</p></div>${listHtml(
+      h: `<div><h1>${one ? tr('Is it this one?') : tr('Is it one of these?')}</h1><p class="soft">${tr`${esc(name.trim())} looks a lot like what you already have.`}</p></div>${listHtml(
         list.map((s) => twinCard(s, !one && { a: 'picktwin', v: s.id, on: s.id === pick })),
       )}`,
-      b: `${actionButton('nottwin', '', "No, it's different", 'link')}<button class="main" id="next" data-a="istwin">Yes, ${id ? 'make them one' : 'add to it'}</button>`,
+      b: `${actionButton('nottwin', '', tr("No, it's different"), 'link')}<button class="main" id="next" data-a="istwin">${id ? tr('Yes, make them one') : tr('Yes, add to it')}</button>`,
     };
   },
   u_more() {
@@ -93,8 +93,8 @@ Object.assign(screens, {
       s = supplyById(x.pick),
       scan = byBarcode(x);
     return {
-      h: `<h1>${scan ? 'You have this one' : 'How many are you adding?'}</h1>${listHtml([scan ? twinCard(s) : listItem({ name: 1, title: nameHtml(s), what: amountText(s) })])}${countSupply(x)}${scan ? `<div class="col1">${actionButton('scanbuy', '', `${icon('cart')}<span>${wanted(s) ? `${wanted(s)} on the shopping list, change` : 'Put on the shopping list'}</span>`)}</div><div class="links">${actionButton('scandifferent', '', inPaint(s) ? 'Same barcode, other colour' : 'It is something else', 'link')}</div>` : ''}`,
-      b: `${scan ? actionButton('addtwin', 'more', 'Add and scan the next', 'link') : ''}<button class="main" id="next" data-a="addtwin">Add</button>`,
+      h: `<h1>${scan ? tr('You have this one') : tr('How many are you adding?')}</h1>${listHtml([scan ? twinCard(s) : listItem({ name: 1, title: nameHtml(s), what: amountText(s) })])}${countSupply(x)}${scan ? `<div class="col1">${actionButton('scanbuy', '', `${icon('cart')}<span>${wanted(s) ? tr`${wanted(s)} on the shopping list, change` : tr('Put on the shopping list')}</span>`)}</div><div class="links">${actionButton('scandifferent', '', inPaint(s) ? tr('Same barcode, other colour') : tr('It is something else'), 'link')}</div>` : ''}`,
+      b: `${scan ? actionButton('addtwin', 'more', tr('Add and scan the next'), 'link') : ''}<button class="main" id="next" data-a="addtwin">${tr('Add')}</button>`,
     };
   },
 });
@@ -116,7 +116,7 @@ Object.assign(actions, {
       s = supplyById(x.pick),
       typed = supplyTyped(x),
       more = { ...typed, eans: code ? [code] : typed.eans };
-    if (!(more.q + more.o)) return showError('Add at least one.');
+    if (!(more.q + more.o)) return showError(tr('Add at least one.'));
     addToSupply(s, more);
     state.scan = null;
     if (d?.v === 'more') return scanNext(code, state.undo.text);

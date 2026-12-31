@@ -1,10 +1,10 @@
 // type it, or tap the microphone and say it
 // a note that is there reads as plain text; the field only shows while it is being written
 const HINTS = {
-  'form.note': 'e.g. one edge chipped',
-  'extra.text': 'Add an item',
-  'task.text': 'Add an item',
-  'find.say': 'e.g. 12 mil ply, 1200 by 600',
+  'form.note': tr('e.g. one edge chipped'),
+  'extra.text': tr('Add an item'),
+  'task.text': tr('Add an item'),
+  'find.say': tr('e.g. 12 mil ply, 1200 by 600'),
 };
 // where one short item follows another, see oneByOneField()
 const ONE_BY_ONE = ['extra.text', 'task.text'];
@@ -13,19 +13,19 @@ let searchByKeyboard = 0;
 // What he sees while the phone listens: [title, line below]. The waves are drawn, not measured (a second microphone tap
 // would cut off the recognition on Android), but they follow what the phone reports: louder while it hears something.
 const VOICE = {
-  wait: ['One moment\u2026', 'Start speaking when the waves move.'],
-  ready: ['Listening, go ahead', 'Try \u201c12 mil ply, 1200 by 600\u201d.'],
-  hears: ['I can hear you\u2026', 'Your words are on their way.'],
-  silent: ['I can\u2019t hear you yet', 'Speak up a bit, or hold the phone closer.'],
-  words: ['Listening\u2026', 'Stop talking and it searches by itself.'],
-  pause: ['Anything else?', 'Searching by itself in a moment. Keep talking to add more.'],
-  full: ['That\u2019s plenty', 'Searching by itself in a moment.'],
+  wait: [tr('One moment\u2026'), tr('Start speaking when the waves move.')],
+  ready: [tr('Listening, go ahead'), tr('Try \u201c12 mil ply, 1200 by 600\u201d.')],
+  hears: [tr('I can hear you\u2026'), tr('Your words are on their way.')],
+  silent: [tr('I can\u2019t hear you yet'), tr('Speak up a bit, or hold the phone closer.')],
+  words: [tr('Listening\u2026'), tr('Stop talking and it searches by itself.')],
+  pause: [tr('Anything else?'), tr('Searching by itself in a moment. Keep talking to add more.')],
+  full: [tr('That\u2019s plenty'), tr('Searching by itself in a moment.')],
 };
 const NOTE_VOICE = {
-  wait: 'One moment\u2026',
-  ready: 'Listening, go ahead',
-  hears: 'I can hear you\u2026',
-  words: 'Stop talking and it ends by itself.',
+  wait: tr('One moment\u2026'),
+  ready: tr('Listening, go ahead'),
+  hears: tr('I can hear you\u2026'),
+  words: tr('Stop talking and it ends by itself.'),
 };
 let voice = 'wait';
 const WAVES = `<span class="waves" aria-hidden="true">${Array.from({ length: 25 }, (_, i) => `<i style="--h:${(0.35 + 0.65 * Math.abs(Math.sin(i * 1.9))).toFixed(2)};animation-duration:${520 + ((i * 197) % 430)}ms;animation-delay:-${(i * 263) % 900}ms"></i>`).join('')}</span>`;
@@ -48,17 +48,17 @@ function showVoice(to, loud, left) {
   const b = $('done'),
     any = ending || to === 'words';
   if (b) {
-    b.textContent = any ? 'Show pieces now' : 'Cancel';
+    b.textContent = any ? tr('Show pieces now') : tr('Cancel');
     b.className = any ? 'main' : 'quiet';
   }
 }
 const sayButtonInner = () =>
   isSearching()
     ? `<span class="sayhead">${icon('mic')}<b>${VOICE[voice][0]}</b></span><span class="saybody"><small>${esc(state.find.say || '')}</small>${WAVES}</span><i class="drain"></i>`
-    : `${icon('mic')}<span><b>Say what you need</b><small>${HINTS['find.say']}</small></span>`;
+    : `${icon('mic')}<span><b>${tr('Say what you need')}</b><small>${HINTS['find.say']}</small></span>`;
 const searchField = () =>
   searchByKeyboard
-    ? `<div class="notef"><label class="lab" for="n-find.say">What do you need?</label><textarea rows="1" autocomplete="off" enterkeyhint="search" maxlength="300" id="n-find.say" data-in="find.say" data-go="ask" placeholder="${HINTS['find.say']}">${esc(state.find.say || '')}</textarea><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`
+    ? `<div class="notef"><label class="lab" for="n-find.say">${tr('What do you need?')}</label><textarea rows="1" autocomplete="off" enterkeyhint="search" maxlength="300" id="n-find.say" data-in="find.say" data-go="ask" placeholder="${HINTS['find.say']}">${esc(state.find.say || '')}</textarea><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`
     : `<div class="saybox"><button data-a="mic" data-k="find.say" id="mic" class="say${isSearching() ? ' on' : ''}" data-voice="${voice}">${sayButtonInner()}</button><p class="soft" id="micmsg" role="status">${esc(isSearching() ? VOICE[voice][1] : micMessage)}</p></div>`;
 const askByKeyboard = (m) => {
   stopListening();
@@ -73,7 +73,7 @@ const askByKeyboard = (m) => {
 };
 // rows only counts where the browser can't fit the field to its text by itself
 const noteField = (path, val, head) =>
-  `<div class="notef"><label class="lab" for="n-${path}">${head}</label><div class="notein"><textarea rows="${Math.min(6, Math.ceil((val || '').length / 22) || 1)}" autocomplete="off" enterkeyhint="done" maxlength="300" id="n-${path}" data-in="${path}" data-go="typed" placeholder="${recogniser ? ' ' : HINTS[path] || ''}">${esc(val || '')}</textarea><button data-a="mic" data-k="${path}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? 'Stop listening' : 'Speak the note'}">${icon(recogniser ? 'stop' : 'mic')}</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
+  `<div class="notef"><label class="lab" for="n-${path}">${head}</label><div class="notein"><textarea rows="${Math.min(6, Math.ceil((val || '').length / 22) || 1)}" autocomplete="off" enterkeyhint="done" maxlength="300" id="n-${path}" data-in="${path}" data-go="typed" placeholder="${recogniser ? ' ' : HINTS[path] || ''}">${esc(val || '')}</textarea><button data-a="mic" data-k="${path}" id="mic" class="${recogniser ? 'on' : ''}" aria-label="${recogniser ? tr('Stop listening') : tr('Speak the note')}">${icon(recogniser ? 'stop' : 'mic')}</button></div><div class="notevoice" data-voice="${voice}">${WAVES}<b role="status">${recogniser ? NOTE_VOICE[voice] : ''}</b></div><p class="soft" id="micmsg" role="status">${esc(micMessage)}</p></div>`;
 const closeNote = () => {
   const n = document.querySelector('.notef'),
     t = n?.querySelector('textarea');
@@ -89,13 +89,13 @@ const closeNote = () => {
   const k = t.dataset.in,
     [o, p] = fieldAt(k);
   if (!o) return;
-  n.outerHTML = noteField(k, o[p], 'Note');
+  n.outerHTML = noteField(k, o[p], tr('Note'));
 };
 /* ---- end of sentence ---- */
 // The browser's own speech recognition. iPhone home screen apps don't get it, and it needs a connection on many phones:
 // then the field opens instead, because the microphone on the phone's keyboard does the same job.
 let noSpeech = navigator.standalone === true;
-const KEYBOARD_MIC = 'Tap the microphone on your keyboard to speak.';
+const KEYBOARD_MIC = tr('Tap the microphone on your keyboard to speak.');
 function stopListening() {
   if (recogniser) {
     const r = recogniser;
@@ -124,7 +124,7 @@ function updateMic() {
     $('micmsg').textContent = on ? VOICE[voice][1] : micMessage;
     const d = $('done');
     if (d) {
-      d.textContent = on ? 'Cancel' : 'Show pieces';
+      d.textContent = on ? tr('Cancel') : tr('Show pieces');
       d.className = on ? 'quiet' : 'main';
     }
     return;
@@ -133,7 +133,7 @@ function updateMic() {
   b.innerHTML = icon(recogniser ? 'stop' : 'mic');
   b.setAttribute(
     'aria-label',
-    recogniser ? 'Stop listening' : ONE_BY_ONE.includes(b.dataset.k) ? 'Speak' : 'Speak the note',
+    recogniser ? tr('Stop listening') : ONE_BY_ONE.includes(b.dataset.k) ? tr('Speak') : tr('Speak the note'),
   );
   $('n-' + b.dataset.k).placeholder = recogniser ? ' ' : HINTS[b.dataset.k] || '';
   $('micmsg').textContent = micMessage;
@@ -217,7 +217,7 @@ function listenForSearch(R) {
     const r = new R();
     recogniser = r;
     r.quit = quit;
-    r.lang = 'en-GB';
+    r.lang = LOCALE;
     r.interimResults = true;
     r.continuous = false;
     r.maxAlternatives = 6;
@@ -256,7 +256,7 @@ function listenForSearch(R) {
       clearInterval(tick);
       end = 1;
       if (e.error !== 'network') noSpeech = true;
-      askByKeyboard((e.error === 'network' ? 'No connection for that. ' : '') + KEYBOARD_MIC);
+      askByKeyboard((e.error === 'network' ? tr('No connection for that.') + ' ' : '') + KEYBOARD_MIC);
     };
     r.onend = () => {
       clearTimeout(r.wait);
@@ -296,7 +296,7 @@ function listenForSearch(R) {
       const none = !text();
       quit();
       if (none) {
-        micMessage = 'I heard nothing. Try again.';
+        micMessage = tr('I heard nothing. Try again.');
         updateMic();
       }
     };
@@ -342,7 +342,7 @@ function listen(path) {
   recogniser = r;
   micMessage = '';
   voice = 'wait';
-  r.lang = /^en/i.test(navigator.language) ? navigator.language : 'en-GB'; // the app is in English, whatever the phone is set to
+  r.lang = navigator.language.startsWith(language) ? navigator.language : LOCALE; // the language of the app, whatever the phone is set to
   r.interimResults = true;
   r.continuous = false;
   r.onstart = () => {
@@ -366,10 +366,10 @@ function listen(path) {
   };
   r.onerror = (e) => {
     if (e.error === 'no-speech') {
-      micMessage = 'I heard nothing. Try again.';
+      micMessage = tr('I heard nothing. Try again.');
       return;
     }
-    if (e.error === 'network') return byKeys('No connection for that. ' + KEYBOARD_MIC);
+    if (e.error === 'network') return byKeys(tr('No connection for that.') + ' ' + KEYBOARD_MIC);
     noSpeech = true;
     byKeys(KEYBOARD_MIC);
   };

@@ -4743,3 +4743,27 @@ button small > .ral {
   left: 42px;
   top: calc(50% - 18px);
 }
+/* German words are longer than English ones: more room where they would not fit */
+:lang(de) .edit li {
+  grid-template-columns: minmax(0, 1fr) 112px;
+}
+:lang(de) .seg.three {
+  grid-template-columns: 1.15fr 1fr 0.85fr;
+}
+:lang(de) .seg.state {
+  grid-template-columns: 0.7fr 1.3fr 1.2fr;
+}
+:lang(de) .seg.state button {
+  padding-inline: 2px;
+  font-size: 17px;
+}
+:lang(de) .seg.three button,
+:lang(de) .seg.thirds button {
+  padding-inline: 2px;
+  font-size: 16px;
+}
+:lang(de) .ticks button {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  font-size: 17px;
+}

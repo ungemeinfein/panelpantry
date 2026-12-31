@@ -29,7 +29,7 @@ const widthAt = (stops, t) => {
 // - flat: a rim of points with a lower and an upper height, and one colour
 const REFERENCES = {
   banana: {
-    name: 'Banana',
+    name: tr('Banana'),
     long: 180,
     wide: 62,
     high: 36,
@@ -68,7 +68,7 @@ const REFERENCES = {
     ],
   },
   bat: {
-    name: 'Ping-pong bat',
+    name: tr('Ping-pong bat'),
     long: 260,
     wide: 150,
     high: 24,
@@ -92,7 +92,7 @@ const REFERENCES = {
     })(),
   },
   bottle: {
-    name: 'Beer bottle',
+    name: tr('Beer bottle'),
     long: 260,
     wide: 68,
     high: 68,
@@ -130,7 +130,7 @@ const REFERENCES = {
     ],
   },
   hammer: {
-    name: 'Hammer',
+    name: tr('Hammer'),
     long: 300,
     wide: 112,
     high: 30,

@@ -24,10 +24,10 @@ const dayOf = (at = new Date()) =>
   [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 const isDay = (x) => /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x));
 const dayText = (day) =>
-  new Date(day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date(day + 'T12:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 // where there is little room
 const dayTextShort = (day) =>
-  new Date(day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(day + 'T12:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 const newestFirst = (list) => [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 // those in progress first
 const activeProjects = () =>
@@ -449,7 +449,7 @@ function moveWaiting(p, waiting) {
   return { moved: unique(moved), rest };
 }
 const waitingText = ({ pr, cuts }) =>
-  `${wantOf(cuts).map((x) => (x.n > 1 ? `${x.n} × ` : '') + sizeText(x)).join(', ')} for ${projectById(pr)?.name}`; // prettier-ignore
+  tr`${wantOf(cuts).map((x) => (x.n > 1 ? `${x.n} × ` : '') + sizeText(x)).join(', ')} for ${projectById(pr)?.name}`; // prettier-ignore
 
 // Pieces get used, edited and removed, and parts change. Whatever no longer holds leaves the plan, and its parts have to be checked again.
 function tidyProjects() {
@@ -754,8 +754,8 @@ function estimate(g, full) {
 }
 // rounded up to whole euros, never to the cent: it is a rough figure, but what stands below each other has to add up
 const euros = (n) => Math.ceil(n - 1e-9);
-const euroText = (n) => `€${thousands(n)}`;
-const aboutPrice = (n) => `about ${euroText(euros(n))}`;
+const euroText = (n) => (language === 'de' ? `${thousands(n)}\u00a0€` : `€${thousands(n)}`);
+const aboutPrice = (n) => tr`about ${euroText(euros(n))}`;
 // full can differ from one material to the next, then it is a function
 const isFull = (full, g) => (typeof full === 'function' ? full(g) : !!full);
 function estimateAll(groups, full) {
@@ -817,7 +817,7 @@ function readProjects(list, ids, pics, own = []) {
       .filter((x, k, all) => x.id && x.m && x.t && x.w && all.findIndex((y) => y.id === x.id) === k);
     return {
       id: own[i]?.[1] || newId(),
-      name: text(pr.name) || 'Project',
+      name: text(pr.name) || tr('Project'),
       client: text(pr.client),
       date: isDay(pr.date) ? pr.date : dayOf(),
       pic: typeof pr.pic === 'string' && Object.hasOwn(pics, pr.pic) ? pr.pic : '',

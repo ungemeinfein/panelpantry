@@ -10,7 +10,7 @@ const WHEEL_GAP = 3, // on top of what the smaller size leaves
   WHEEL_SMALLER = 0.12, // how much smaller the ones at the side are
   WHEEL_MS = 380;
 const wheelHtml = () =>
-  `<div id="wheel" role="group" aria-label="What to look at">${[0, 1]
+  `<div id="wheel" role="group" aria-label="${tr('What to look at')}">${[0, 1]
     .flatMap((copy) =>
       TAB_KEYS.map(
         (k) =>

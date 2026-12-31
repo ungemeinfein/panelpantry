@@ -24,7 +24,7 @@ const openProject = (id) => {
 // for what is on the shopping list without belonging to a project
 const looseProject = () => {
   let pr = state.projects.find((x) => x.loose);
-  if (!pr) state.projects.push((pr = { ...blankProject(), name: 'No project', loose: 1 }));
+  if (!pr) state.projects.push((pr = { ...blankProject(), name: tr('No project'), loose: 1 }));
   return pr;
 };
 // What finishing a project took away, in case he picked "Done" by mistake and goes straight back to another status.
@@ -34,7 +34,7 @@ const world = (pr) => JSON.stringify([state.stock, state.projects.filter((x) => 
 // its reserved pieces are free again, and nothing of it is on the shopping list any more
 function finishProject(pr) {
   const free = pr.plan.length;
-  rememberUndo(`Done: ${pr.name}.${free ? ` ${piecesText(free)} no longer reserved.` : ''}`);
+  rememberUndo(tr`Done: ${pr.name}.${free ? tr` ${piecesText(free)} no longer reserved.` : ''}`);
   finished = { id: pr.id, plan: pr.plan, buy: new Map(pr.parts.map((x) => [x.id, x.buy])), world: world(pr) };
   pr.done = 1;
   pr.plan = [];
@@ -131,15 +131,16 @@ Object.assign(actions, {
     if (!details.name) return $('n-np.name').focus();
     const letters = readLetters(np.let),
       other = letters && state.projects.find((pr) => pr.id !== np.id && !pr.done && pr.let === letters);
-    if (other) return showError(`${other.name} already has the letters ${letters}.`);
-    if (sheetPair(letters)) return showError(`${letters} stands for pieces in stock. Take other letters.`);
+    if (other) return showError(tr`${other.name} already has the letters ${letters}.`);
+    if (sheetPair(letters)) return showError(tr`${letters} stands for pieces in stock. Take other letters.`);
     if (isDay(np.date)) details.date = np.date; // an emptied field keeps the date there was
     dropUndo();
     if (np.id) {
       const pr = projectById(np.id);
       Object.assign(pr, details);
       setLetters(pr, letters); // emptied: they come from the name again
-      if (np.status && np.status !== statusOf(pr)) np.status === 'done' ? finishProject(pr) : startProject(pr, +np.status);
+      if (np.status && np.status !== statusOf(pr))
+        np.status === 'done' ? finishProject(pr) : startProject(pr, +np.status);
       if (np.list) {
         go(state.hist.pop() || 'projects', 1); // edited from its card
         $('view').scrollTop = np.list.top;
@@ -167,8 +168,8 @@ Object.assign(actions, {
       it = (go, i, t) =>
         `<li><button data-a="${go}" data-v="${pr.id}" id="j-${go}">${icon(i)}<span>${t}</span></button></li>`;
     openSheet(
-      `Options for ${esc(pr.name)}`,
-      `<p class="about"><b>${projectHtml(pr)}</b></p><div class="status">${statusSwitch(pr, 'cardstatus')}</div><ul>${it('cardedit', 'edit', 'Edit details')}${it('carddrop', 'bin', 'Delete project')}</ul>`,
+      tr`Options for ${esc(pr.name)}`,
+      `<p class="about"><b>${projectHtml(pr)}</b></p><div class="status">${statusSwitch(pr, 'cardstatus')}</div><ul>${it('cardedit', 'edit', tr('Edit details'))}${it('carddrop', 'bin', tr('Delete project'))}</ul>`,
     );
   },
   // its card moves to another part of the list, so the message says where to
@@ -178,7 +179,7 @@ Object.assign(actions, {
     if (!pr || d.v === statusOf(pr)) return;
     if (d.v === 'done') finishProject(pr);
     else {
-      rememberUndo(`${d.v === '1' ? 'In progress' : 'Planning'}: ${pr.name}.`);
+      rememberUndo(`${d.v === '1' ? tr('In progress') : tr('Planning')}: ${pr.name}.`);
       startProject(pr, +d.v);
     }
     stayInProjects();
@@ -203,21 +204,21 @@ Object.assign(actions, {
         `<li><button data-a="${go}" data-v="${v}"${n ? ` data-n="${n}"` : ''} id="d-${go}">${icon(i)}<span>${t}</span></button></li>`,
       { buy } = projectStatus(pr);
     deleteQuestion(
-      projectHtml(pr),
+      tr`Delete ${projectHtml(pr)}?`,
       [
         [
           pr.parts.length
-            ? `Its ${partsText(countPieces(pr.parts))} ${countPieces(pr.parts) === 1 ? 'is' : 'are'} deleted with it.`
+            ? trN(countPieces(pr.parts), 'Its 1 part is deleted with it.', 'Its {0} parts are deleted with it.')
             : '',
-          pr.plan.length ? 'What is reserved for it is free again.' : '',
-          buy ? 'It also goes off the shopping list.' : '',
-          pr.done ? '' : 'If it is finished, mark it as done instead, so you can still look it up.',
+          pr.plan.length ? tr('What is reserved for it is free again.') : '',
+          buy ? tr('It also goes off the shopping list.') : '',
+          pr.done ? '' : tr('If it is finished, mark it as done instead, so you can still look it up.'),
         ]
           .filter(Boolean)
           .join(' '),
       ],
-      it('surelydropproject', 'bin', 'Delete', pr.id) +
-        (pr.done ? '' : it('cardstatus', 'tick', 'It is done', 'done', pr.id)),
+      it('surelydropproject', 'bin', tr('Delete'), pr.id) +
+        (pr.done ? '' : it('cardstatus', 'tick', tr('It is done'), 'done', pr.id)),
     );
   },
   surelydropproject(d) {
@@ -225,7 +226,7 @@ Object.assign(actions, {
     const pr = projectById(+d.v);
     if (!pr) return render();
     const onPage = state.v === 'project';
-    rememberUndo(`Deleted ${pr.name}.`);
+    rememberUndo(tr`Deleted ${pr.name}.`);
     state.projects = state.projects.filter((x) => x !== pr);
     forgetProject(pr.id);
     if (!onPage) return stayInProjects();
@@ -305,7 +306,7 @@ Object.assign(actions, {
   },
   droppart() {
     const pr = currentProject();
-    rememberUndo('Part removed.');
+    rememberUndo(tr('Part removed.'));
     pr.parts = pr.parts.filter((x) => x.id !== state.part.id);
     openProject(pr.id);
   },
@@ -325,8 +326,8 @@ Object.assign(actions, {
       { sheets, missing, kept } = checkProject(pr);
     rememberUndo(
       [
-        sheets.length && `${piecesText(sheets.length)} reserved.`,
-        Object.keys(missing).length && `${sum(Object.values(missing), (n) => n)} on the shopping list.`,
+        sheets.length && tr`${piecesText(sheets.length)} reserved.`,
+        Object.keys(missing).length && tr`${sum(Object.values(missing), (n) => n)} on the shopping list.`,
       ]
         .filter(Boolean)
         .join(' '),
@@ -401,12 +402,12 @@ Object.assign(actions, {
       ? `${cuts.n * q > 1 ? `${cuts.n * q} × ` : ''}${cuts.size.join(' × ')} mm`
       : q > 1
         ? piecesText(q)
-        : 'Piece';
-    rememberUndo(`${what} reserved for ${pr.name}.${pr.done ? ' It is in progress again.' : ''}`);
+        : tr('Piece');
+    rememberUndo(tr`${what} reserved for ${pr.name}.${pr.done ? ` ${tr('It is in progress again.')}` : ''}`);
     reopen(pr);
     if (!given) state.work = pr.id; // it stays picked until he picks another one
     if (!cuts) reservePiece(pr, p, q);
-    else if (reserveCuts(pr, p, cuts.size, cuts.n, q)) state.undo.text += ' It may be tight.';
+    else if (reserveCuts(pr, p, cuts.size, cuts.n, q)) state.undo.text += ` ${tr('It may be tight.')}`;
     state.cut = 0; // the drawing shows it as reserved now
     state.take = null;
     if (from >= 0) {
@@ -425,7 +426,7 @@ Object.assign(actions, {
     const pr = currentProject(),
       all = planSheets(pr),
       { key, times } = groupSheets(all).find((s) => s.at === +d.v);
-    rememberUndo(`${times > 1 ? piecesText(times) : 'Piece'} no longer reserved.`);
+    rememberUndo(tr`${times > 1 ? piecesText(times) : tr('Piece')} no longer reserved.`);
     pr.plan = pr.plan.filter((s, i) => sheetKey(all[i]) !== key);
     render();
   },
@@ -433,7 +434,7 @@ Object.assign(actions, {
     const pr = projectById(+d.v),
       id = d.id || state.id,
       n = heldCount(pr, id);
-    rememberUndo(`${n > 1 ? piecesText(n) : 'Piece'} no longer reserved for ${pr.name}.`);
+    rememberUndo(tr`${n > 1 ? piecesText(n) : tr('Piece')} no longer reserved for ${pr.name}.`);
     pr.plan = pr.plan.filter((s) => s.p !== id);
     render();
   },
@@ -484,10 +485,10 @@ Object.assign(actions, {
     }
     if (!(await copyText(text))) {
       leaveOverlays();
-      return showError('Copying did not work here.');
+      return showError(tr('Copying did not work here.'));
     }
     copiedText = text;
-    if (sheet.open) $('a-sharelist').lastChild.textContent = 'Copied';
+    if (sheet.open) $('a-sharelist').lastChild.textContent = tr('Copied');
   },
   // from Find: what the stock doesn't cover
   tolist(d) {
@@ -524,7 +525,7 @@ Object.assign(actions, {
   // on the list without a project
   noproject() {
     const { name, m, t, l, w, q, buy } = state.part;
-    rememberUndo(`${partsText(q)} on the shopping list.`);
+    rememberUndo(tr`${partsText(q)} on the shopping list.`);
     addPart(looseProject(), { name, m, t, l, w, q, buy });
     state.part = null;
     state.flow = 'projects';
@@ -534,7 +535,7 @@ Object.assign(actions, {
   },
   pickproject(d) {
     const { name, m, t, l, w, q, buy } = state.part;
-    rememberUndo(`${partsText(q)} on the shopping list.`, 1);
+    rememberUndo(tr`${partsText(q)} on the shopping list.`, 1);
     reopen(projectById(+d.v));
     state.work = +d.v;
     addPart(projectById(+d.v), { name, m, t, l, w, q, buy });

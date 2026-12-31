@@ -13,7 +13,7 @@ const moreButton = (p, n) =>
 // the same menu on the piece's own page, however the cards are set. It stands beside the size and never in the bar at the very top:
 // there they would look like the main menu
 const pieceMenuButton = () =>
-  `<button id="pieceopts" data-a="cardmenu" data-v="${state.id}" data-n="${state.cut || 0}"><span class="vh">Options for this piece</span>${icon('menu')}</button>`;
+  `<button id="pieceopts" data-a="cardmenu" data-v="${state.id}" data-n="${state.cut || 0}"><span class="vh">${tr('Options for this piece')}</span>${icon('menu')}</button>`;
 
 // Can it still be reserved, and what exactly: with a size from Find it is the cut and not the sheet, n = how many of them
 const reservable = (p, n) => {
@@ -39,13 +39,13 @@ Object.assign(actions, {
       it = (go, i, t, small, ask) =>
         `<li><button data-a="cardpick" data-go="${go}" data-v="${p.id}" data-n="${d.n}"${ask ? ' data-ask="ask"' : ''} id="c-${go}${ask ? '-ask' : ''}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
     openSheet(
-      `Options for ${esc(pieceName(p))}, ${sizeText(p)}`,
+      tr`Options for ${esc(pieceName(p))}, ${sizeText(p)}`,
       `<p class="about"><b>${sizeText(p)}</b> ${esc(pieceName(p))}</p><ul>${
         can
-          ? it('quickreserve', 'mark', `Reserve${what ? ` ${what}` : ''}`, pr ? esc(pr.name) : '') +
-            (pr ? it('quickreserve', 'list', 'Reserve for another project', '', 1) : '')
+          ? it('quickreserve', 'mark', what ? tr`Reserve ${what}` : tr('Reserve'), pr ? esc(pr.name) : '') +
+            (pr ? it('quickreserve', 'list', tr('Reserve for another project'), '', 1) : '')
           : ''
-      }${it('quicktake', 'tick', 'I used it')}${it('buymore', 'cart', 'Buy more')}${it('quickedit', 'edit', 'Edit')}${it('sharepiece', 'share', 'Share')}${it('deletepiece', 'bin', 'Delete')}</ul>`,
+      }${it('quicktake', 'tick', tr('I used it'))}${it('buymore', 'cart', tr('Buy more'))}${it('quickedit', 'edit', tr('Edit'))}${it('sharepiece', 'share', tr('Share'))}${it('deletepiece', 'bin', tr('Delete'))}</ul>`,
     );
     prepareShare('piece', p.id);
   },

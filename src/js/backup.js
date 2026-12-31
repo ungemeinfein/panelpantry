@@ -15,27 +15,27 @@ function stockCsv() {
     '\ufeff' +
     [
       [
-        'Number',
-        'Material',
-        'Thickness (mm)',
-        'Length (mm)',
-        'Width (mm)',
-        'Quantity',
-        'Location',
-        'Grain along (mm)',
-        'Reclaimed',
-        'Note',
+        tr('Number'),
+        tr('Material'),
+        tr('Thickness (mm)'),
+        tr('Length (mm)'),
+        tr('Width (mm)'),
+        tr('Quantity'),
+        tr('Location'),
+        tr('Grain along (mm)'),
+        tr('Reclaimed'),
+        tr('Note'),
       ],
       ...state.stock.map((p) => [
         p.no || '',
-        q(p.m),
+        q(nameShown(p.m)),
         n(p.t),
         n(p.l),
         n(p.w),
         p.q,
-        q(p.loc),
+        q(nameShown(p.loc)),
         showsGrain(p.m) ? n(grainLength(p)) : '',
-        ['no', 'yes'][p.re] || '',
+        [tr('no|answer'), tr('yes|answer')][p.re] || '',
         q(p.note),
       ]),
     ]
@@ -163,7 +163,7 @@ async function readBackup(file) {
     if (!d.locs.length) throw 0;
     if (!o.mm) toMillimetres(d);
   } catch {
-    return showError('This file is not a backup of this app.');
+    return showError(tr('This file is not a backup of this app.'));
   }
   pendingBackup = d;
   go('load');

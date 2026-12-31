@@ -15,16 +15,16 @@ const planShape = (p) => {
   return `--shape:${wide}/${Math.round(Math.max(sheet, 44) + PLAN_ROOM.top + PLAN_ROOM.bottom)}`;
 };
 const planSwitch = (action = 'flat') =>
-  `<div class="planswitch">${settingSwitch(action, 'Drawing', state.flat, [
+  `<div class="planswitch">${settingSwitch(action, tr('Drawing'), state.flat, [
     [0, '3D view'],
-    [1, 'Cutting plan'],
+    [1, tr('Cutting plan')],
   ])}</div>`;
 // the switch, if there is a plan among these drawings
 const planSwitchFor = (html) => (html.includes(' data-plan=') ? planSwitch() : '');
 // below the drawing on the page of a piece: the switch, and always a button for full screen, as a tap on a grey area does something else
 const drawingTools = (html) => {
   const choice = planSwitchFor(html);
-  return `<div class="drawtools${choice ? '' : ' alone'}">${choice}<button id="enlarge" data-a="look" data-v="-1" class="quiet withicon"${choice ? ' aria-label="Full screen"' : ''}>${icon('enlarge')}${choice ? '' : 'Full screen'}</button></div>`;
+  return `<div class="drawtools${choice ? '' : ' alone'}">${choice}<button id="enlarge" data-a="look" data-v="-1" class="quiet withicon"${choice ? ` aria-label="${tr('Full screen')}"` : ''}>${icon('enlarge')}${choice ? '' : tr('Full screen')}</button></div>`;
 };
 
 function paintPlan(cv, p) {
@@ -233,10 +233,10 @@ function paintPlan(cv, p) {
       line([tx - s * 4 * ax - 4 * ay, ty - s * 4 * ay - 4 * ax], [tx, ty], [tx - s * 4 * ax + 4 * ay, ty - s * 4 * ay + 4 * ax]); // prettier-ignore
     }
     g.textAlign = 'left';
-    g.fillText('Grain', cx + (across ? 12 : r + 8), y);
+    g.fillText(tr('Grain'), cx + (across ? 12 : r + 8), y);
   }
   g.textAlign = 'right';
-  g.fillText(`${p.t} mm thick`, X(L), y);
+  g.fillText(tr`${p.t} mm thick`, X(L), y);
 }
 
 Object.assign(actions, {

@@ -20,8 +20,8 @@ const starterTasks = () => Object.entries(STARTER_TASKS).map(([id, text]) => ({ 
 const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
 const isTicked = (x) => !!x.done && isToday(x.last);
 const doneTasks = () => state.tasks.filter(isTicked).length;
-const tasksText = () => `${doneTasks()} of ${state.tasks.length} done`;
-const lastDoneText = (ms) => (!ms ? 'Not done yet' : isToday(ms) ? 'Done today' : `Last done ${timeAgo(ms)}`);
+const tasksText = () => tr`${doneTasks()} of ${state.tasks.length} done`;
+const lastDoneText = (ms) => (!ms ? tr('Not done yet') : isToday(ms) ? tr('Done today') : tr`Last done ${timeAgo(ms)}`);
 // from a backup file; older ones have no checklist, then the one on the phone stays
 const readTasks = (list) => {
   if (!Array.isArray(list)) return {};
@@ -47,10 +47,10 @@ let removingTasks = 0; // the list shows Remove instead of the ticks
 const taskRow = (x) =>
   listItem({
     name: 1,
-    title: esc(x.text),
+    title: esc(nameShown(x.text)),
     facts: [lastDoneText(x.last)],
     ...(removingTasks
-      ? { side: actionButton('droptask', x.id, 'Remove', 'quiet') }
+      ? { side: actionButton('droptask', x.id, tr('Remove'), 'quiet') }
       : { id: `task-${x.id}`, tick: { a: 'ticktask', v: x.id, on: isTicked(x) } }),
   });
 
@@ -58,9 +58,9 @@ Object.assign(screens, {
   tasks() {
     if (shownScreen !== 'tasks' || !state.tasks.length) removingTasks = 0;
     return {
-      h: `<h1 class="vh">Maintenance checklist</h1>${oneByOneField('task.text', 'addtask')}${
+      h: `<h1 class="vh">${tr('Maintenance checklist')}</h1>${oneByOneField('task.text', 'addtask')}${
         state.tasks.length
-          ? `<section class="field others"><div class="grouphead"><h2>${tasksText()}</h2>${actionButton('edittasks', '', removingTasks ? 'Done' : 'Remove items', 'link')}</div><ul class="rows">${state.tasks.map(taskRow).join('')}</ul></section>`
+          ? `<section class="field others"><div class="grouphead"><h2>${tasksText()}</h2>${actionButton('edittasks', '', removingTasks ? tr('Done') : tr('Remove items'), 'link')}</div><ul class="rows">${state.tasks.map(taskRow).join('')}</ul></section>`
           : ''
       }`,
     };
@@ -84,7 +84,7 @@ Object.assign(actions, {
   },
   droptask(d) {
     const x = state.tasks.find((x) => x.id === d.v);
-    rememberUndo(`Removed: ${x.text}.`);
+    rememberUndo(tr`Removed: ${nameShown(x.text)}.`);
     state.tasks = state.tasks.filter((y) => y !== x);
     render();
   },

@@ -58,13 +58,13 @@ const usedRow = (u) =>
     kind: 'gone',
     labels: plateHtml(u),
     title: bigSizeHtml(u),
-    what: `${esc(`${u.m}, ${u.t} mm`)}`,
+    what: `${esc(pieceName(u))}`,
     facts: [
-      `Used ${dayText(dayOf(new Date(u.on)))}`,
-      projectById(u.pr) && `<span class="for">For ${projectHtml(projectById(u.pr))}</span>`,
+      tr`Used ${dayText(dayOf(new Date(u.on)))}`,
+      projectById(u.pr) && `<span class="for">${tr`For ${projectHtml(projectById(u.pr))}`}</span>`,
       reclaimedHtml(u),
     ],
     amount: u.q,
   });
 const usedHtml = (list) =>
-  `<section class="field" id="usedup"><h2>Used</h2>${list.length ? listHtml([...list].reverse().slice(0, USED_SHOWN).map(usedRow)) : '<p class="soft">Nothing like that was used yet.</p>'}${list.length > USED_SHOWN ? `<p class="soft">The newest ${USED_SHOWN} of ${list.length}.</p>` : ''}</section>`;
+  `<section class="field" id="usedup"><h2>${tr('Used')}</h2>${list.length ? listHtml([...list].reverse().slice(0, USED_SHOWN).map(usedRow)) : `<p class="soft">${tr('Nothing like that was used yet.')}</p>`}${list.length > USED_SHOWN ? `<p class="soft">${tr`The newest ${USED_SHOWN} of ${list.length}.`}</p>` : ''}</section>`;

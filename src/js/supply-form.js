@@ -59,19 +59,19 @@ const supplyAnswered = () => {
 const millilitres = (s) => Math.round(toNumber(s.amt) * (s.unit === 'l' ? 1000 : 1));
 // what is wrong with the size, if anything
 const sizeError = (s) => {
-  if (inPaint(s)) return millilitres(s) > MOST_ML ? '1000 litres is the most.' : '';
+  if (inPaint(s)) return millilitres(s) > MOST_ML ? tr('1000 litres is the most.') : '';
   const len = Math.round(toNumber(s.len)),
     d = oneDecimal(s.d);
   if (s.k !== 'box') return '';
-  if (len > MOST_LEN) return '2000 mm is the longest.';
-  if (d > MOST_D) return '30 mm is the thickest. Are length and thickness mixed up?';
-  return len && d && d >= len ? 'Are length and thickness mixed up?' : '';
+  if (len > MOST_LEN) return tr('2000 mm is the longest.');
+  if (d > MOST_D) return tr('30 mm is the thickest. Are length and thickness mixed up?');
+  return len && d && d >= len ? tr('Are length and thickness mixed up?') : '';
 };
 const typedSize = (s) =>
   inPaint(s)
     ? millilitres(s) && volumeText(millilitres(s))
     : screwText({ len: Math.round(toNumber(s.len)), d: oneDecimal(s.d) });
-const KINDS = { piece: 'Single pieces', box: 'Boxes of screws' };
+const KINDS = { piece: tr('Single pieces'), box: tr('Boxes of screws') };
 // what has been answered so far, each a way back to its question
 const supplyPills = (n) => {
   const s = state.sup,
@@ -79,7 +79,7 @@ const supplyPills = (n) => {
       [s.name.trim(), 'u_name'],
       [stepsOf(s).includes('u_size') && typedSize(s), 'u_size'],
       [BASES[s.base], 'u_type'],
-      [s.ral === CLEAR ? 'Transparent' : readRal(s.ral) && `RAL ${readRal(s.ral)}`, 'u_ral'],
+      [s.ral === CLEAR ? tr('Transparent') : readRal(s.ral) && `RAL ${readRal(s.ral)}`, 'u_ral'],
     ];
   return s.fix ? '' : answerPills(...all.slice(0, n));
 };
@@ -92,18 +92,18 @@ const ralShown = (typed) => {
     [code] = found,
     more = found.length - MOST_RAL;
   if (readRal(typed))
-    return `<button class="now" id="showcolour" data-a="showcolour" data-v="${code}">${ralDot(code)}<span>${ralName(code)}<small>${ralGerman(code)}</small></span>${icon('more')}</button>`;
+    return `<button class="now" id="showcolour" data-a="showcolour" data-v="${code}">${ralDot(code)}<span>${ralName(code)}<small>${ralOther(code)}</small></span>${icon('more')}</button>`;
   if (!typed || typed === CLEAR)
-    return `<p>What the label says, in English or German.</p><button id="ral-clear" data-a="pickral" data-v="${CLEAR}" class="${typed ? 'on' : ''}" aria-pressed="${!!typed}">${ralDot(CLEAR)}<span>Transparent<small>Varnish, wax, oil</small></span></button>`;
+    return `<p>${tr('What the label says, in English or German.')}</p><button id="ral-clear" data-a="pickral" data-v="${CLEAR}" class="${typed ? 'on' : ''}" aria-pressed="${!!typed}">${ralDot(CLEAR)}<span>${tr('Transparent')}<small>${tr('Varnish, wax, oil')}</small></span></button>`;
   if (!found.length)
-    return `<p>${typed.trim().length > 1 ? 'No RAL colour like that.' : 'Keep typing to find it.'}</p>`;
+    return `<p>${typed.trim().length > 1 ? tr('No RAL colour like that.') : tr('Keep typing to find it.')}</p>`;
   return `<ul>${found
     .slice(0, MOST_RAL)
     .map(
       (c) =>
-        `<li><button id="ral-${c}" data-a="pickral" data-v="${c}">${ralDot(c)}<span>${c} ${ralName(c)}<small>${ralGerman(c)}</small></span></button></li>`,
+        `<li><button id="ral-${c}" data-a="pickral" data-v="${c}">${ralDot(c)}<span>${c} ${ralName(c)}<small>${ralOther(c)}</small></span></button></li>`,
     )
-    .join('')}</ul>${more > 0 ? `<p>${more} more. Keep typing to find them.</p>` : ''}`;
+    .join('')}</ul>${more > 0 ? `<p>${tr`${more} more. Keep typing to find them.`}</p>` : ''}`;
 };
 const paintRal = () => {
   if ($('ralnow')) $('ralnow').innerHTML = ralShown(state.sup.ral || '');
@@ -111,24 +111,24 @@ const paintRal = () => {
 // at the end of "Check and save": the barcodes it has, or a way to scan the first
 const eanLinks = (s) =>
   s.eans?.length
-    ? `<section class="field"><h2>Barcode</h2>${s.eans.map((x) => `<div class="links"><span>${x}</span>${actionButton('forgetean', x, 'Remove', 'link')}</div>`).join('')}</section>`
+    ? `<section class="field"><h2>${tr('Barcode')}</h2>${s.eans.map((x) => `<div class="links"><span>${x}</span>${actionButton('forgetean', x, tr('Remove'), 'link')}</div>`).join('')}</section>`
     : SCANNER
-      ? `<section class="field"><h2>Barcode</h2>${actionButton('supplyfix', 'u_scan', `${icon('barcode')}<span>Scan the barcode</span>`)}</section>`
+      ? `<section class="field"><h2>${tr('Barcode')}</h2>${actionButton('supplyfix', 'u_scan', `${icon('barcode')}<span>${tr('Scan the barcode')}</span>`)}</section>`
       : '';
 const twoWays = (label, action, now, choices) =>
   `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
 
 // how many there are, and how many of them are open, as in “3 buckets, 1 open”; also for adding to one that is there, see supply-twin.js
 const countSupply = (x) =>
-  `<section class="field"><h2>Quantity</h2>${countInput('sup.q', x.q, 'typed')}</section>${x.k === 'piece' ? '' : `<section class="field"><h2>How many of them are open?</h2>${countInput('sup.o', x.o, 'typed')}</section>`}`;
+  `<section class="field"><h2>${tr('Quantity')}</h2>${countInput('sup.q', x.q, 'typed')}</section>${x.k === 'piece' ? '' : `<section class="field"><h2>${tr('How many of them are open?')}</h2>${countInput('sup.o', x.o, 'typed')}</section>`}`;
 
 Object.assign(screens, {
   u_kind() {
     return {
-      h: `<h1>How do you count it?</h1><div class="col1">${Object.entries(KINDS)
+      h: `<h1>${tr('How do you count it?')}</h1><div class="col1">${Object.entries(KINDS)
         .map(
           ([v, t]) =>
-          actionButton('countby', v, `<span>${t}<small>${v === 'box' ? 'By length and thickness' : 'Hinges, handles, brackets'}</small></span>`, state.sup.named && state.sup.k === v ? 'on' : ''), // prettier-ignore
+          actionButton('countby', v, `<span>${t}<small>${v === 'box' ? tr('By length and thickness') : tr('Hinges, handles, brackets')}</small></span>`, state.sup.named && state.sup.k === v ? 'on' : ''), // prettier-ignore
         )
         .join('')}</div>${scanButton()}`,
     };
@@ -136,45 +136,48 @@ Object.assign(screens, {
   u_name() {
     const { name, k } = state.sup;
     return {
-      h: `<h1>Specify name</h1>${textInput('sup.name', name, k === 'bucket' ? 'Such as White paint' : k === 'box' ? 'Such as Screws' : 'Such as Hinge 35 mm')}${k === 'bucket' ? scanButton() : ''}`,
+      h: `<h1>${tr('Specify name')}</h1>${textInput('sup.name', name, k === 'bucket' ? tr('Such as White paint') : k === 'box' ? tr('Such as Screws') : tr('Such as Hinge 35 mm'))}${k === 'bucket' ? scanButton() : ''}`,
       b: nextButton(),
     };
   },
   u_size() {
     const s = state.sup;
     return {
-      h: `${supplyPills(1)}<h1>${inPaint(s) ? 'Specify bucket size' : 'Specify screw size'}</h1><div class="partin details">${
+      h: `${supplyPills(1)}<h1>${inPaint(s) ? tr('Specify bucket size') : tr('Specify screw size')}</h1><div class="partin details">${
         inPaint(s)
-          ? `<div class="volume">${supplyField('amt', 'Bucket size', s.amt, 'next', ' inputmode="decimal"')}${twoWays('Unit', 'unit', s.unit, [['l', 'Litres'], ['ml', 'ml']])}</div>` // prettier-ignore
-          : `<div class="col2">${supplyField('len', 'Length in mm', s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', 'Thickness in mm', s.d, 'next', ' inputmode="decimal"')}</div>` // prettier-ignore
+          ? `<div class="volume">${supplyField('amt', tr('Bucket size'), s.amt, 'next', ' inputmode="decimal"')}${twoWays(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div>` // prettier-ignore
+          : `<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'next', ' inputmode="decimal"')}</div>` // prettier-ignore
       }</div>`,
-      b: (inPaint(s) ? '' : actionButton('nosize', '', "Doesn't matter", 'link')) + nextButton(),
+      b: (inPaint(s) ? '' : actionButton('nosize', '', tr("Doesn't matter"), 'link')) + nextButton(),
     };
   },
   u_type() {
     return {
-      h: `${supplyPills(2)}<h1>Specify type</h1><div class="col1">${Object.entries(BASES)
+      h: `${supplyPills(2)}<h1>${tr('Specify type')}</h1><div class="col1">${Object.entries(BASES)
         .map(([v, t]) => actionButton('base', v, t, state.sup.base === v ? 'on' : ''))
         .join('')}</div>`,
-      b: actionButton('base', '', 'Not sure', 'link'),
+      b: actionButton('base', '', tr('Not sure'), 'link'),
     };
   },
   u_ral() {
     const typed = state.sup.ral || '';
     return {
-      h: `${supplyPills(3)}<h1>Specify colour</h1><div class="partin details">${supplyField('ral', 'RAL number or name', typed === CLEAR ? '' : typed, 'next', ' autocapitalize="off" spellcheck="false" placeholder="Such as 9010 or white"')}<div id="ralnow" aria-live="polite">${ralShown(typed)}</div></div>`,
-      b: actionButton('noral', '', 'No RAL code', 'link') + nextButton(),
+      h: `${supplyPills(3)}<h1>${tr('Specify colour')}</h1><div class="partin details">${supplyField('ral', tr('RAL number or name'), typed === CLEAR ? '' : typed, 'next', ` autocapitalize="off" spellcheck="false" placeholder="${tr('Such as 9010 or white')}"`)}<div id="ralnow" aria-live="polite">${ralShown(typed)}</div></div>`,
+      b: actionButton('noral', '', tr('No RAL code'), 'link') + nextButton(),
     };
   },
   u_loc() {
     const s = state.sup;
     return {
-      h: `${supplyPills(4)}<h1>Specify storage location</h1><div class="col1">${state.locs.map((l) => placeButton('supplyloc', l, s.loc === l ? 'on' : '')).join('')}</div><div class="links">${actionButton('supplylocnew', '', '+ New location', 'link')}</div>`,
-      b: actionButton('supplyloc', '', 'No fixed place', 'link'),
+      h: `${supplyPills(4)}<h1>${tr('Specify storage location')}</h1><div class="col1">${state.locs.map((l) => placeButton('supplyloc', l, s.loc === l ? 'on' : '')).join('')}</div><div class="links">${actionButton('supplylocnew', '', tr('+ New location'), 'link')}</div>`,
+      b: actionButton('supplyloc', '', tr('No fixed place'), 'link'),
     };
   },
   u_locnew() {
-    return { h: `<h1>New location</h1>${textInput('sup.newloc', state.sup.newloc, 'New location')}`, b: nextButton() };
+    return {
+      h: `<h1>${tr('New location')}</h1>${textInput('sup.newloc', state.sup.newloc, tr('New location'))}`,
+      b: nextButton(),
+    };
   },
   u_form() {
     const s = state.sup,
@@ -182,21 +185,21 @@ Object.assign(screens, {
       steps = stepsOf(s),
       row = (v, k, t, mark = '') =>
         steps.includes(v)
-          ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="Change ${k}: ${esc(t || 'nothing entered')}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
+          ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t || tr('nothing entered'))}`}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
           : '';
     return {
-      h: `${s.id ? `<h1 class="vh">Edit ${inPaint(s) ? 'paint' : 'hardware'}</h1>` : '<h1>Check and save</h1>'}<div class="check">${row('u_kind', 'Counted as', KINDS[s.k])}${row('u_name', 'Name', s.name.trim())}${row('u_size', 'Size', typedSize(s))}${row('u_type', 'Type', BASES[s.base])}${row('u_ral', 'Colour', ralText(readColour(s.ral)), ralDot(readColour(s.ral)))}${row('u_loc', 'Location', s.loc)}</div>
+      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), typedSize(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), ralText(readColour(s.ral)), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
 ${countSupply(s)}
-<section class="field"><h2>Pictures</h2>${
+<section class="field"><h2>${tr('Pictures')}</h2>${
         pics.length
-          ? `<div class="col2 pics">${pics.map((k, i) => `<div><button data-a="look" data-v="${i}" aria-label="Show picture ${i + 1} full screen"><img src="${esc(state.pics[k])}" alt=""></button><button data-a="nosupplypicture" data-v="${i}" aria-label="Remove picture ${i + 1}">Remove</button></div>`).join('')}</div>` // prettier-ignore
+          ? `<div class="col2 pics">${pics.map((k, i) => `<div><button data-a="look" data-v="${i}" aria-label="${tr`Show picture ${i + 1} full screen`}"><img src="${esc(state.pics[k])}" alt=""></button><button data-a="nosupplypicture" data-v="${i}" aria-label="${tr`Remove picture ${i + 1}`}">${tr('Remove')}</button></div>`).join('')}</div>` // prettier-ignore
           : ''
       }${
         pics.length < MAXPICS
-          ? `<div class="col2"><label class="pick">${icon('camera')}Photo<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">Gallery<input type="file" accept="image/*" multiple id="gallery"></label></div>` // prettier-ignore
+          ? `<div class="col2"><label class="pick">${icon('camera')}${tr('Photo')}<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">${tr('Gallery')}<input type="file" accept="image/*" multiple id="gallery"></label></div>` // prettier-ignore
           : ''
-      }</section><div class="partin details">${supplyField('no', 'Item number (optional)', s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, 'Delete', 'link')}</div>` : ''}`,
-      b: '<button class="main" id="next" data-a="savesupply">Save</button>',
+      }</section><div class="partin details">${supplyField('no', tr('Item number (optional)'), s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, tr('Delete'), 'link')}</div>` : ''}`,
+      b: `<button class="main" id="next" data-a="savesupply">${tr('Save')}</button>`,
     };
   },
 });
@@ -250,7 +253,7 @@ Object.assign(actions, {
     const s = state.sup;
     s.k = d.v;
     s.named = 1; // from now on the choice is marked
-    if (!s.id && ['', 'Screws'].includes(s.name.trim())) s.name = d.v === 'box' ? 'Screws' : '';
+    if (!s.id && ['', tr('Screws')].includes(s.name.trim())) s.name = d.v === 'box' ? tr('Screws') : '';
     supplyAnswered();
   },
   tothickness() {
@@ -294,24 +297,24 @@ Object.assign(actions, {
     const s = state.sup;
     if (state.v === 'u_code') return actions.codetyped();
     if (state.v === 'u_name') {
-      if (!s.name.trim()) return showError('Give it a name first.');
+      if (!s.name.trim()) return showError(tr('Give it a name first.'));
       if (inPaint(s)) s.ral ||= ralInName(s.name);
       if (s.k === 'box' && !toNumber(s.len) && !toNumber(s.d)) Object.assign(s, sizeOutOfName(s.name));
     }
     if (state.v === 'u_size') {
-      if (inPaint(s) && !millilitres(s)) return showError('Enter the bucket size first.');
+      if (inPaint(s) && !millilitres(s)) return showError(tr('Enter the bucket size first.'));
       if (sizeError(s)) return showError(sizeError(s));
     }
     if (state.v === 'u_ral') {
       const found = findRal(s.ral),
         code = s.ral === CLEAR ? CLEAR : found.length === 1 ? found[0] : '';
-      if (found.length > 1) return showError('Pick one of the colours first.');
-      if (!code && s.ral?.trim()) return showError('There is no RAL colour like that.');
+      if (found.length > 1) return showError(tr('Pick one of the colours first.'));
+      if (!code && s.ral?.trim()) return showError(tr('There is no RAL colour like that.'));
       s.ral = code;
     }
     if (state.v === 'u_locnew') {
       const name = matchName(state.locs, s.newloc.trim());
-      if (!name) return showError('Give it a name first.');
+      if (!name) return showError(tr('Give it a name first.'));
       s.loc = name;
     }
     supplyAnswered();

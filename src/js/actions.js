@@ -111,14 +111,14 @@ const actions = {
       // Cancel, while adding hardware or paint
       const list = state.hist.includes('supplies'),
         draft = unsavedSupply();
-      if (draft) state.undo = { text: 'Not saved.', draft };
+      if (draft) state.undo = { text: tr('Not saved.'), draft };
       state.sup = null;
       state.hist = list ? ['home'] : [];
       return go(list ? 'supplies' : 'home', 1);
     }
     const f = state.form;
     const draft = unsavedPiece();
-    if (draft) state.undo = { text: 'Not saved.', draft };
+    if (draft) state.undo = { text: tr('Not saved.'), draft };
     const list = f?.list;
     state.hist = list ? ['home'] : [];
     state.job = 0;
@@ -243,7 +243,7 @@ const actions = {
   finish() {
     // no offcut was big enough for these
     if (state.used?.waiting?.length && state.undo)
-      state.undo.text += ` No longer reserved: ${state.used.waiting.map(waitingText).join('; ')}.`;
+      state.undo.text += tr` No longer reserved: ${state.used.waiting.map(waitingText).join('; ')}.`;
     if (state.used?.back) return returnTo(state.used.back);
     // a sheet cut for a project: back to it
     if (state.used?.pr) {
@@ -293,7 +293,7 @@ const actions = {
       sortMenuOpen = 0;
       render();
     }
-    openSheet('Menu', menuHtml(), 'panel');
+    openSheet(tr('Menu'), menuHtml(), 'panel');
   },
   shutsheet() {
     const d = $('sheet');
@@ -412,10 +412,10 @@ const actions = {
               ? { photos: (d.s ? supplyById(+d.s) : state.sup).pics }
               : pieceById(state.id),
       a = photosOf(p),
-      shut = '<button id="shut" data-a="shut">Close</button>';
+      shut = `<button id="shut" data-a="shut">${tr('Close')}</button>`;
     f.className = '';
-    f.setAttribute('aria-label', 'Photos');
-    f.innerHTML = `<div class="reel" tabindex="0">${a.map((x, i) => `<img src="${esc(x)}" data-a="nextpic" alt="Photo ${i + 1} of ${a.length}">`).join('')}</div>${a.length > 1 ? dotsHtml(a.length) : '<div class="dots"></div>'}${shut}`;
+    f.setAttribute('aria-label', tr('Photos'));
+    f.innerHTML = `<div class="reel" tabindex="0">${a.map((x, i) => `<img src="${esc(x)}" data-a="nextpic" alt="${tr`Photo ${i + 1} of ${a.length}`}">`).join('')}</div>${a.length > 1 ? dotsHtml(a.length) : '<div class="dots"></div>'}${shut}`;
     f.showModal();
     $('shut').focus();
     historyForOverlay();
@@ -484,8 +484,8 @@ const actions = {
           roundSize(state.sf, 'tmpw');
           actions.filterSize();
         },
-        f_len: () => (toNumber(s.l) ? go('f_wid') : showError('Pick a length first.')),
-        f_wid: () => (toNumber(s.w) ? answerGiven(s, 'f_qty') : showError('Pick a width first.')),
+        f_len: () => (toNumber(s.l) ? go('f_wid') : showError(tr('Pick a length first.'))),
+        f_wid: () => (toNumber(s.w) ? answerGiven(s, 'f_qty') : showError(tr('Pick a width first.'))),
         howmany: () => askProject(pieceCount(state.take.q, mostOf('take.q'))),
         f_qty: () => {
           s.q = pieceCount(s.q);
@@ -494,20 +494,20 @@ const actions = {
         },
         a_matnew: () => {
           f.m = matchName(materialNames(), f.m.trim());
-          if (!f.m) return showError('Give it a name first.');
+          if (!f.m) return showError(tr('Give it a name first.'));
           if (f.fix && materialByName(f.m)?.t.length) return formAnswered();
           go(materialByName(f.m)?.t.length ? 'a_thick' : 'a_thicknew');
         },
         a_thicknew: () => {
           f.own = f.t = toNumber(f.t);
-          f.t ? formAnswered('a_size') : showError('Enter the thickness first.');
+          f.t ? formAnswered('a_size') : showError(tr('Enter the thickness first.'));
         },
-        a_len: () => (toNumber(f.l) ? go('a_wid') : showError('Pick a length first.')),
+        a_len: () => (toNumber(f.l) ? go('a_wid') : showError(tr('Pick a length first.'))),
         a_wid: () =>
-          toNumber(f.w) ? (f.left ? go('a_done') : formAnswered(afterSize())) : showError('Pick a width first.'),
+          toNumber(f.w) ? (f.left ? go('a_done') : formAnswered(afterSize())) : showError(tr('Pick a width first.')),
         a_locnew: () => {
           f.loc = matchName(state.locs, f.loc.trim());
-          f.loc ? formAnswered('a_done') : showError('Give it a name first.');
+          f.loc ? formAnswered('a_done') : showError(tr('Give it a name first.'));
         },
         a_done: actions.save,
       })[state.v] || (() => {})
@@ -525,10 +525,7 @@ const actions = {
     }
     const r = parseSearch(say1);
     if (!r.got) {
-      micMessage =
-        'I got \u201c' +
-        (say1.length > 60 ? say1.slice(0, 60) + '\u2026' : say1) +
-        '\u201d. Try it like \u201c12 mil ply, 1200 by 600\u201d.';
+      micMessage = tr`I got “${say1.length > 60 ? say1.slice(0, 60) + '…' : say1}”. Try it like “12 mil ply, 1200 by 600”.`;
       updateMic();
       return;
     }
@@ -584,8 +581,8 @@ const actions = {
     if (twin && !f.join) return go('a_twin');
     rememberUndo(
       f.id
-        ? 'Changes saved.'
-        : `${twin ? 'Added' : 'Saved'}: ${p.q > 1 ? p.q + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}, ${p.loc}.`,
+        ? tr('Changes saved.')
+        : `${twin ? tr('Added|done') : tr('Saved')}: ${p.q > 1 ? p.q + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}, ${nameShown(p.loc)}.`,
     );
     learnPresets(p, f.own === p.t);
     if (f.rem && !hasFullSheet(materialByName(p.m), l, w)) materialByName(p.m).full.push([p.l, p.w]);
@@ -603,7 +600,7 @@ const actions = {
       state.used.kept = [...(state.used.kept || []), [id, p.q]];
       const { moved, rest } = moveWaiting(twin || p, state.used.waiting || []);
       state.used.waiting = rest;
-      if (moved.length) state.undo.text += ` Reserved for ${moved.join(' and ')}.`;
+      if (moved.length) state.undo.text += tr` Reserved for ${andList(moved)}.`;
       state.hist = state.job ? ['home'] : [];
     }
     state.label = { id, n: p.q, left, old: left ? state.used.no : '' };
@@ -666,14 +663,14 @@ const actions = {
     if (pr && !pr.loose) state.work = pr.id; // the one picked last is ticked the next time
     state.take = null;
     state.used = state.form = null;
-    rememberUndo(`Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.`);
+    rememberUndo(tr`Used: ${n > 1 ? n + ' × ' : ''}${pieceName(p)}, ${sizeText(p)}.`);
     // found with a size: what was cut is known, and so is what should be left
     const need = neededSize(),
       cuts = state.cut && need[1] ? cutPlaces(cutLayout(p, need), state.cut) : [],
       was = { ...p },
       { cut, lost, waiting, taken } = useSheets(p, sheetsToUse(p, n, pr), pr);
-    if (lost.length) state.undo.text += ` It was reserved for ${lost.join(' and ')}.`;
-    if (cut) state.undo.text += ` ${partsText(cut)} marked as cut.`;
+    if (lost.length) state.undo.text += tr` It was reserved for ${andList(lost)}.`;
+    if (cut) state.undo.text += tr` ${partsText(cut)} marked as cut.`;
     state.used = {
       ...p,
       n,
@@ -750,7 +747,7 @@ const actions = {
     const at = Date.now(); // what changes while the file is being saved is not in it
     const done = () => {
       state.backedAt = at;
-      state.backed = new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      state.backed = new Date(at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
       render();
     };
     const { receipts, files } = await receiptsForBackup(),
@@ -760,7 +757,7 @@ const actions = {
         JSON.stringify({
           app: 'sheet-stock',
           mm: 1,
-          at: new Date().toLocaleDateString('en-GB'),
+          at: new Date().toLocaleDateString(LOCALE),
           stock: state.stock,
           mats: state.mats,
           locs: state.locs,
@@ -786,7 +783,11 @@ const actions = {
     if (await saveFile(f)) done();
     if (missing)
       showError(
-        `${receiptsText(missing)} couldn’t be fetched, so the backup is without ${missing === 1 ? 'it' : 'them'}.`,
+        trN(
+          missing,
+          '1 receipt couldn’t be fetched, so the backup is without it.',
+          '{0} receipts couldn’t be fetched, so the backup is without them.',
+        ),
       );
   },
   csv() {
@@ -795,7 +796,7 @@ const actions = {
   async doload() {
     const before = state,
       { files, ...d } = pendingBackup;
-    if (!(await writeReceipts('files', files))) return showError('No room for this backup in this browser.');
+    if (!(await writeReceipts('files', files))) return showError(tr('No room for this backup in this browser.'));
     state = {
       ...before,
       ...freshNavigation(),
@@ -818,7 +819,7 @@ const actions = {
       forgetDay();
       save();
       deleteReceiptFiles(files.map(([id]) => id).filter((id) => !receiptById(id)));
-      return showError('No room for this backup in this browser.');
+      return showError(tr('No room for this backup in this browser.'));
     }
     pendingBackup = null;
     state.binned = [...(before.binned || []), ...before.receipts.map((r) => r.id)];
@@ -841,7 +842,7 @@ const actions = {
       text = input.value.trim(),
       value = re === 'no' ? text : text ? readPrice(text) : undefined;
     if (Number.isNaN(value)) {
-      state.err = `“${text}” is not a clear price. Type it like 42.50.`;
+      state.err = tr`“${text}” is not a clear price. Type it like 42.50.`;
       return setTimeout(render, 200); // as in rename()
     }
     if (re === 'cut') {
@@ -867,8 +868,8 @@ const actions = {
   addloc() {
     const v = (state.add.loc || '').trim();
     if (!v) return $('add-loc').focus();
-    if (state.locs.includes(matchName(state.locs, v))) return showError('You already have that location.');
-    rememberUndo(`Added ${v}.`);
+    if (state.locs.includes(matchName(state.locs, v))) return showError(tr('You already have that location.'));
+    rememberUndo(tr`Added ${v}.`);
     state.locs.push(v);
     state.add.loc = '';
     state.err = '';
@@ -877,8 +878,8 @@ const actions = {
   addmat() {
     const v = (state.add.mat || '').trim();
     if (!v) return $('add-mat').focus();
-    if (materialByName(matchName(materialNames(), v))) return showError('You already have that material.');
-    rememberUndo(`Added ${v}.`);
+    if (materialByName(matchName(materialNames(), v))) return showError(tr('You already have that material.'));
+    rememberUndo(tr`Added ${v}.`);
     state.mats.push({ n: v, t: [], full: [] });
     actions.mat({ v });
   },
@@ -886,7 +887,7 @@ const actions = {
     const v = toNumber(state.add.t),
       m = materialByName(state.mat);
     if (!v) return $('add-t').focus();
-    rememberUndo(`Added ${v} mm.`);
+    rememberUndo(tr`Added ${decimal(v)} mm.`);
     m.t = sortedUnique([...m.t, v]);
     state.add.t = '';
     state.err = '';
@@ -898,7 +899,7 @@ const actions = {
       m = materialByName(state.mat);
     if (!(l && w)) return $(l ? 'add-w' : 'add-l').focus();
     if (!hasFullSheet(m, l, w)) {
-      rememberUndo(`Added ${l} × ${w} mm.`);
+      rememberUndo(tr`Added ${l} × ${w} mm.`);
       m.full.push([Math.max(l, w), Math.min(l, w)]);
     }
     state.add.l = state.add.w = '';
@@ -910,18 +911,25 @@ const actions = {
       v = d.v;
     state.err = '';
     if (d.k === 't' && state.stock.some((p) => p.m === m.n && p.t === +v))
-      return showError(`You have ${v} mm in stock, so it stays.`);
+      return showError(tr`You have ${decimal(v)} mm in stock, so it stays.`);
     const n = (k) => countPieces(state.stock.filter((p) => p[k] === v));
     if (d.k === 'mat' && n('m'))
-      return showError(`You still have ${n('m') === 1 ? 'a piece' : n('m') + ' pieces'} of ${v}, so it stays.`);
+      return showError(
+        n('m') === 1
+          ? tr`You still have a piece of ${nameShown(v)}, so it stays.`
+          : tr`You still have ${n('m')} pieces of ${nameShown(v)}, so it stays.`,
+      );
     if (d.k === 'loc' && (n('loc') || state.supplies.some((s) => s.loc === v))) {
-      if (state.locs.length < 2) return showError('Add another location first, so what is there has somewhere to go.');
+      if (state.locs.length < 2)
+        return showError(tr('Add another location first, so what is there has somewhere to go.'));
       state.from = v;
       return go('moveto');
     }
     const needs = d.k === 'mat' && activeProjects().find((pr) => pr.parts.some((x) => x.m === v));
-    if (needs) return showError(`${needs.name} needs ${v}, so it stays.`);
-    rememberUndo(`Removed ${d.k === 't' ? v + ' mm' : d.k === 'full' ? m.full[+v].join(' × ') + ' mm' : v}.`);
+    if (needs) return showError(tr`${needs.name} needs ${nameShown(v)}, so it stays.`);
+    rememberUndo(
+      tr`Removed ${d.k === 't' ? mmText(v) : d.k === 'full' ? m.full[+v].join(' × ') + ' mm' : nameShown(v)}.`,
+    );
     if (d.k === 'loc') state.locs = state.locs.filter((l) => l !== v);
     if (d.k === 't') {
       m.t = m.t.filter((t) => t !== +v);
@@ -939,7 +947,7 @@ const actions = {
     render();
   },
   moveto(d) {
-    rememberUndo(`Removed ${state.from}. What was there is in ${d.v} now.`);
+    rememberUndo(tr`Removed ${nameShown(state.from)}. What was there is in ${nameShown(d.v)} now.`);
     [...state.stock, ...state.supplies].forEach((p) => {
       if (p.loc === state.from) p.loc = d.v;
     });
@@ -952,10 +960,10 @@ const actions = {
     v = v.trim();
     const list = k === 'loc' ? state.locs : materialNames(),
       hit = matchName(list, v);
-    if (v && v !== old) {
-      if (list.includes(hit) && hit !== old) state.err = 'That name is already taken.';
+    if (v && v !== old && v !== nameShown(old)) {
+      if (list.includes(hit) && hit !== old) state.err = tr('That name is already taken.');
       else {
-        rememberUndo(`Renamed ${old} to ${v}.`);
+        rememberUndo(tr`Renamed ${nameShown(old)} to ${v}.`);
         state.err = '';
         if (k === 'loc') {
           state.locs[state.locs.indexOf(old)] = v;

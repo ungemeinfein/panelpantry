@@ -4,37 +4,37 @@ const actionButton = (a, v, text, c = '') =>
   `<button id="b-${a}-${esc(v)}" class="${c}"${c === 'on' ? ' aria-pressed="true"' : ''} data-a="${a}" data-v="${esc(v)}">${text}</button>`;
 // a location to pick, marked with the same pin as on every piece
 const placeButton = (a, l, c) =>
-  actionButton(a, l, `<span class="place">${icon('place')}<span>${esc(l)}</span></span>`, c);
+  actionButton(a, l, `<span class="place">${icon('place')}<span>${esc(nameShown(l))}</span></span>`, c);
 // what the size filter of My stock asks for
 const minSizeText = (l, w) =>
   toNumber(l) && toNumber(w)
     ? `${toNumber(l)}+ × ${toNumber(w)}+ mm`
     : toNumber(l)
-      ? `${toNumber(l)}+ mm long`
+      ? tr`${toNumber(l)}+ mm long`
       : toNumber(w)
-        ? `${toNumber(w)}+ mm wide`
+        ? tr`${toNumber(w)}+ mm wide`
         : '';
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
 const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
-const reclaimedHtml = (p) => (p.re ? factHtml('reclaimed', 'Reclaimed') : '');
+const reclaimedHtml = (p) => (p.re ? factHtml('reclaimed', tr('Reclaimed')) : '');
 const remarkHtml = (p) =>
   p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
 const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> mm</span>`;
 // sorting the stock: label, usual direction (1 up, -1 down), its two names, and what is compared
 const SORTS = {
-  m: ['Material', 1, 'A to Z', 'Z to A', (p) => p.m],
-  loc: ['Location', 1, 'A to Z', 'Z to A', (p) => p.loc],
-  t: ['Thickness', -1, 'Thickest first', 'Thinnest first', (p) => p.t],
-  l: ['Length', -1, 'Longest first', 'Shortest first', longSide],
-  id: ['Recently added', -1, 'Newest first', 'Oldest first', (p) => p.id],
-  waste: ['Least waste', 1, 'Least waste first', 'Most waste first', (p) => area(p)], // only in Find, and only for a size
+  m: [tr('Material'), 1, tr('A to Z'), tr('Z to A'), (p) => p.m],
+  loc: [tr('Location'), 1, tr('A to Z'), tr('Z to A'), (p) => p.loc],
+  t: [tr('Thickness'), -1, tr('Thickest first'), tr('Thinnest first'), (p) => p.t],
+  l: [tr('Length'), -1, tr('Longest first'), tr('Shortest first'), longSide],
+  id: [tr('Recently added'), -1, tr('Newest first'), tr('Oldest first'), (p) => p.id],
+  waste: [tr('Least waste'), 1, tr('Least waste first'), tr('Most waste first'), (p) => area(p)], // only in Find, and only for a size
 };
 let sortMenuOpen = 0;
 // What stands on top of every list of what is there, wood, hardware and paint: a chip per filter, [action, value, its name, what is picked],
 // then how many there are, the way back to all of them, and the sorting. The filters stay in one row, which is pushed sideways where
 // they don't fit, as they get longer with every answer; it fades out at the side where there is more
 const filterChips = (chips) =>
-  `<div class="filters" role="group" aria-label="Filter">${chips.map(([a, v, name, now]) => actionButton(a, v, now || name, now ? 'on' : '')).join('')}</div>`;
+  `<div class="filters" role="group" aria-label="${tr('Filter')}">${chips.map(([a, v, name, now]) => actionButton(a, v, now || name, now ? 'on' : '')).join('')}</div>`;
 let filtersAt = { list: '', left: 0, tapped: -1 };
 const fadeFilters = (row) => {
   row.classList.toggle('fromleft', row.scrollLeft > 2);
@@ -64,7 +64,7 @@ function placeFilters() {
   }, true); // prettier-ignore
 }
 const listTools = (count, any, sort) =>
-  `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', 'Show all', 'link') : ''}${sort ? sortButtons(any) : ''}</div>`;
+  `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', tr('Show all'), 'link') : ''}${sort ? sortButtons(any) : ''}</div>`;
 // My stock remembers its sorting in state, hardware and paint beside their filters, and Find in the search itself, so each new search
 // starts with the least waste
 const sorting = () => {
@@ -83,13 +83,13 @@ const sorting = () => {
 // one button picks what to sort by, the arrow turns the order around; short: where space is tight
 const sortButtons = (short) => {
   const { at, sorts, keys, by, dir } = sorting(),
-    name = sorts[by][0].replace('Recently added', 'Recent'),
+    name = by === 'id' ? tr('Recent') : sorts[by][0],
     menu = keys.map(
       (k) =>
         `<button id="by-${k}" data-a="by" data-v="${k}" class="${k === by ? 'on' : ''}" aria-pressed="${k === by}">${sorts[k][0]}</button>`,
     );
-  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? 'By ' + name.toLowerCase() : 'Sort by: ' + name}</button><button id="flip" data-a="flip" aria-label="${sorts[by][at.rev ? 3 : 2]}, tap to turn around">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
-    sortMenuOpen ? `<div class="menu" role="group" aria-label="Sort by">${menu.join('')}</div>` : ''
+  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? tr`By ${midSentence(name)}` : tr`Sort by: ${name}`}</button><button id="flip" data-a="flip" aria-label="${tr`${sorts[by][at.rev ? 3 : 2]}, tap to turn around`}">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
+    sortMenuOpen ? `<div class="menu" role="group" aria-label="${tr('Sort by')}">${menu.join('')}</div>` : ''
   }`;
 };
 // The text of a piece, wherever it is in a list: its number and size, then what it is, where, for whom it is reserved, and its note
@@ -98,7 +98,7 @@ const pieceText = (p, what, { place = true, tags = [] } = {}) => ({
   title: bigSizeHtml(p),
   what: what ? esc(what) : '',
   amount: p.q,
-  facts: [place && p.loc && factHtml('place', esc(p.loc)), reclaimedHtml(p)],
+  facts: [place && p.loc && factHtml('place', esc(nameShown(p.loc))), reclaimedHtml(p)],
   extra: plannedHtml(p) + remarkHtml(p) + tagsHtml(tags),
 });
 // one piece of the stock in a list; what = its second line, count = how many cuts were asked for
@@ -135,22 +135,22 @@ const timeAgo = (t) => {
     ),
     m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0);
   return d < 1
-    ? 'today'
+    ? tr('today')
     : d < 2
-      ? 'yesterday'
+      ? tr('yesterday')
       : d < 7
-        ? d + ' days ago'
+        ? tr`${d} days ago`
         : d < 14
-          ? 'last week'
+          ? tr('last week')
           : m < 1 || d < 45
-            ? Math.floor(d / 7) + ' weeks ago'
+            ? tr`${Math.floor(d / 7)} weeks ago`
             : m < 12
               ? m < 2
-                ? 'last month'
-                : m + ' months ago'
+                ? tr('last month')
+                : tr`${m} months ago`
               : m < 24
-                ? 'over a year ago'
-                : Math.floor(m / 12) + ' years ago';
+                ? tr('over a year ago')
+                : tr`${Math.floor(m / 12)} years ago`;
 };
 // The top of a piece's page: what it takes to find the wood, always in the same places. The number and the size share the first line,
 // then two columns. planned = a last line when something is reserved, for where the switch at the bottom doesn't say it.
@@ -165,15 +165,15 @@ const summaryCard = (first, cells, more = '', look = '') => {
   };
   return `<section class="summary ${look}"><div class="first">${first}</div><dl>${cells.map(cell).join('')}</dl>${more}</section>`;
 };
-const NOTHING = '<dd class="none"><span class="vh">Nothing entered</span><span aria-hidden="true">–</span></dd>';
+const NOTHING = `<dd class="none"><span class="vh">${tr('Nothing entered')}</span><span aria-hidden="true">–</span></dd>`;
 const summaryHtml = (p, planned, used) =>
   summaryCard(
     `${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}`,
     [
-      ['Material', esc(p.m)],
-      ['Thickness', mmText(p.t)],
-      ...(isGuest() ? [] : [['Location', esc(p.loc)]]),
-      ['Quantity', used ? `${p.q - used} left` : p.q],
+      [tr('Material'), esc(nameShown(p.m))],
+      [tr('Thickness'), mmText(p.t)],
+      ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(p.loc))]]),
+      [tr('Quantity'), used ? tr`${p.q - used} left` : p.q],
     ],
     planned ? plannedHtml(p, 1) : '',
   );
@@ -190,37 +190,41 @@ const stateSwitch = (p, used) => {
     small = !any
       ? ''
       : full === p.q
-        ? `for ${names.length > 1 ? `${names.length} projects` : names[0]}`
+        ? tr`for ${names.length > 1 ? projectsText(names.length) : names[0]}`
         : p.q === 1
-          ? 'partly'
+          ? tr('partly')
           : full && partly
-            ? `${full} of ${p.q}, ${partly} partly`
-            : `${full || partly} of ${p.q}${full ? '' : ' partly'}`,
+            ? tr`${full} of ${p.q}, ${partly} partly`
+            : full
+              ? tr`${full} of ${p.q}`
+              : tr`${partly} of ${p.q} partly`,
     part = (id, a, v, t, on, note) =>
       `<button id="${id}" data-a="${a}"${v ? ` data-v="${v}"` : ''} class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
-  return `<div class="seg state" role="group" aria-label="Status">${part('free', used ? 'unuse' : 'free', used ? 'free' : '', 'Free', now === 'free')}${part(more || used ? 'reserve' : 'held', used ? 'unuse' : more ? 'reserve' : 'toreserved', used ? 'reserve' : more ? 'ask' : '', 'Reserved', ['reserve', 'move'].includes(now), small)}${part('use', used ? 'stay' : 'use', '', 'Used', now === 'use')}</div>`;
+  return `<div class="seg state" role="group" aria-label="${tr('Status')}">${part('free', used ? 'unuse' : 'free', used ? 'free' : '', tr('Free'), now === 'free')}${part(more || used ? 'reserve' : 'held', used ? 'unuse' : more ? 'reserve' : 'toreserved', used ? 'reserve' : more ? 'ask' : '', tr('Reserved'), ['reserve', 'move'].includes(now), small)}${part('use', used ? 'stay' : 'use', '', tr('Used'), now === 'use')}</div>`;
 };
 // Everything about a piece that he rarely needs, in one card on its page: always the same rows, with a dash where nothing is entered
 // (grain only for wood that has one, edited only once it was). The number, how many
 // and where it is are not repeated here, they are at the top. Only to read: "Edit" changes all of it, the note too.
-const upperFirst = (t) => t[0].toUpperCase() + t.slice(1);
 const datesOf = (p) => {
   const added = p.on ? timeAgo(p.on) : '',
     edited = p.ed ? timeAgo(p.ed) : '';
-  return [['Added', added && upperFirst(added)], edited && edited !== added && ['Edited', upperFirst(edited)]];
+  return [
+    [tr('Added|when'), added && upperFirst(added)],
+    edited && edited !== added && [tr('Edited'), upperFirst(edited)],
+  ];
 };
 const detailsCard = (rows, edit) =>
-  `<section class="field"><div class="grouphead"><h2>Details</h2>${edit}</div><dl class="details">${rows
+  `<section class="field"><div class="grouphead"><h2>${tr('Details')}</h2>${edit}</div><dl class="details">${rows
     .filter(Boolean)
     .map(([k, t]) => `<div><dt>${k}</dt>${t ? `<dd>${t}</dd>` : NOTHING}</div>`)
     .join('')}</dl></section>`;
-const editLink = (a, v) => actionButton(a, v, icon('edit') + 'Edit', 'link withicon');
+const editLink = (a, v) => actionButton(a, v, icon('edit') + tr('Edit'), 'link withicon');
 const detailsHtml = (p) =>
   detailsCard(
     [
-      !isGuest() && ['Note', esc((p.note || '').trim())],
-      showsGrain(p.m) && ['Grain', upperFirst(grainHtml(p))],
-      ['Origin', p.re && 'Reclaimed'],
+      !isGuest() && [tr('Note'), esc((p.note || '').trim())],
+      showsGrain(p.m) && [tr('Grain'), upperFirst(grainHtml(p))],
+      [tr('Origin'), p.re && tr('Reclaimed')],
       ...(isGuest() ? [] : datesOf(p)),
     ],
     editLink('edit', ''),
@@ -228,16 +232,16 @@ const detailsHtml = (p) =>
 const similarHtml = (p) => {
   const a = similarPieces(p);
   return a.length
-    ? `<section class="alike"><h2>Similar pieces</h2>${listHtml(a.map((x) => stockRow(x, pieceName(x))))}</section>`
+    ? `<section class="alike"><h2>${tr('Similar pieces')}</h2>${listHtml(a.map((x) => stockRow(x, pieceName(x))))}</section>`
     : '';
 };
 // under a drawing with cuts: what the saw takes is counted in, and a warning when hardly anything stays beside the cuts
 const TIGHT_FIT = 30; // mm
-const heldNote = (held, text = 'Reserved, cut it where you like') =>
+const heldNote = (held, text = tr('Reserved, cut it where you like')) =>
   held?.length && !held.whole ? `<span class="saw key"><i></i>${text}</span>` : '';
-const tightNote = () => `<span class="saw"><b>${icon('warn')}May be tight</b></span>`;
+const tightNote = () => `<span class="saw"><b>${`${icon('warn')}${tr('May be tight')}`}</b></span>`;
 // what the plan reckons with; also in full screen
-const sawText = () => `Saw blade ${sawWidth()} mm, included`;
+const sawText = () => tr`Saw blade ${sawWidth()} mm, included`;
 const sawNote = (p, n, count) => {
   const { held, at, tight } = drawnAreas(p, n, count),
     key = state.v === 'piece' ? '' : heldNote(held); // there it stands beside the list of what is reserved
@@ -251,14 +255,14 @@ const sawNote = (p, n, count) => {
         Math.min(longSide(p) - reach([...at, ...held], 0), shortSide(p) - reach([...at, ...held], 1)) + ROUNDING,
       )
     : Math.floor(spareBeside(p, n, count) + ROUNDING);
-  const warning = left < TIGHT_FIT ? `<b>${icon('warn')}Tight fit, ${left} mm to spare</b>` : '';
+  const warning = left < TIGHT_FIT ? `<b>${`${icon('warn')}${tr`Tight fit, ${left} mm to spare`}`}</b>` : '';
   return `<span class="saw">${warning}${sawText()}</span>${key}`;
 };
 // one card per piece: the 3D drawing first, its photos a swipe further, the next one peeking in at the edge
-const resultCard = (p, n, count, tag, extra) => {
+const resultCard = (p, n, count, tag, extra, red) => {
   const a = photosOf(p),
     k = a.length + 1;
-  return `${bigCard(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : p.t + ' mm') : pieceName(p)), `id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"`, tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${/^Cut/.test(tag) ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : '')}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="Photo ${i + 1} of this piece">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
+  return `${bigCard(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : mmText(p.t)) : pieceName(p)), `id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"`, tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${red ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : '')}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="${tr`Photo ${i + 1} of this piece`}">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
 };
 const textInput = (path, val, ph) =>
   `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
@@ -268,10 +272,10 @@ const answerPills = (...a) => {
   if (!a.length) return '';
   const f = (x) =>
     esc(x)
-      .replace(/ (×|mm|pieces) ?/g, (m) => m.replace(/ /g, '\u00a0'))
+      .replace(/ (×|mm|pieces|Stück) ?/g, (m) => m.replace(/ /g, '\u00a0'))
       .replace(/\u00a0$/, '');
   return a.some(Array.isArray)
-    ? `<div class="chosen">${a.map(([t, v, now]) => `<button id="j-${v}" data-a="jump" data-v="${v}" ${now ? 'class="now" aria-current="step"' : `aria-label="Change ${esc(t)}"`}>${f(t)}</button>`).join('')}</div>`
+    ? `<div class="chosen">${a.map(([t, v, now]) => `<button id="j-${v}" data-a="jump" data-v="${v}" ${now ? 'class="now" aria-current="step"' : `aria-label="${tr`Change ${esc(t)}`}"`}>${f(t)}</button>`).join('')}</div>`
     : `<p class="sum">${a.map(f).join(' · ')}</p>`;
 };
 // While one answer is being changed, all the others stay in view, and the one being changed stands out.
@@ -286,10 +290,10 @@ const STEP_ORDER = ['mat', 'thick', 'len', 'wid', 'qty', 'loc'],
 const sizePill = (o) => {
   const l = toNumber(o.l),
     w = toNumber(o.w);
-  return l ? (w ? sizeText({ l, w }) : l + ' mm long') : '';
+  return l ? (w ? sizeText({ l, w }) : tr`${l} mm long`) : '';
 };
 // three or more would take a line of their own
-const several = (a, what) => a.length > 2 && `${a.length} ${what}`;
+const several = (a, what) => a.length > 2 && what(a.length);
 const searchPills = (k) => {
   const f = state.find,
     now = f.fix && state.v,
@@ -297,17 +301,19 @@ const searchPills = (k) => {
     long = !f.fix && state.v === 'f_wid',
     a = [
       [
-        several(f.m, 'materials') || (now === 'f_mat' && !f.m.length ? 'Material' : materialsText(f)),
+        several(f.m, (n) => tr`${n} materials`) || (now === 'f_mat' && !f.m.length ? tr('Material') : materialsText(f)),
         'f_mat',
         now === 'f_mat',
       ],
       [
-        several(f.t, 'thicknesses') || thicknessesText(f) || (now === 'f_thick' ? 'Thickness' : 'Any thickness'),
+        several(f.t, (n) => tr`${n} thicknesses`) ||
+          thicknessesText(f) ||
+          (now === 'f_thick' ? tr('Thickness') : tr('Any thickness')),
         'f_thick',
         now === 'f_thick',
       ],
-      [long ? toNumber(f.l) + ' mm long' : sizePill(f) || 'Any size', 'f_len', /_(len|wid)$/.test(now)],
-      [f.q > 1 ? f.q + ' pieces' : now === 'f_qty' && '1 piece', 'f_qty', now === 'f_qty'],
+      [long ? tr`${toNumber(f.l)} mm long` : sizePill(f) || tr('Any size'), 'f_len', /_(len|wid)$/.test(now)],
+      [(f.q > 1 || now === 'f_qty') && piecesText(f.q), 'f_qty', now === 'f_qty'],
     ].slice(0, n);
   return answerPills(...(f.got ? a.map((x) => x[0]) : a));
 };
@@ -316,11 +322,11 @@ const formPills = (k) => {
     now = f.fix ? stepOf(state.v) : -1,
     long = !f.fix && state.v === 'a_wid',
     a = [
-      [f.m || 'Material', 'a_mat', now === 0],
-      [(!lostThickness(f) && mmText(f.t)) || 'Thickness', 'a_thick', now === 1],
+      [nameShown(f.m) || tr('Material'), 'a_mat', now === 0],
+      [(!lostThickness(f) && mmText(f.t)) || tr('Thickness'), 'a_thick', now === 1],
       long
-        ? [toNumber(f.l) + ' mm long', 'a_len']
-        : [sizePill(f) || 'Size', f.fix ? 'a_len' : 'a_size', now === 2 || now === 3],
+        ? [tr`${toNumber(f.l)} mm long`, 'a_len']
+        : [sizePill(f) || tr('Size'), f.fix ? 'a_len' : 'a_size', now === 2 || now === 3],
     ].slice(0, answeredBefore(f, k));
   return answerPills(...(f.left ? a.map((x) => x[0]) : a));
 };
@@ -333,8 +339,8 @@ const lostThicknessHtml = (o) =>
   lostThickness(o)
     ? `<p class="soft">${
         o === state.find
-          ? `No ${thicknessesText({ t: o.was })} in ${esc(orList(o.m))}`
-          : `No ${mmText(o.t)} in ${esc(o.m)}`
+          ? tr`No ${thicknessesText({ t: o.was })} in ${esc(orList(o.m.map(nameShown)))}`
+          : tr`No ${mmText(o.t)} in ${esc(nameShown(o.m))}`
       }</p>`
     : '';
 // what the material comes in, plus an odd thickness of its own
@@ -343,30 +349,29 @@ const thicknessChoices = (f) => {
     mine = f.t && (f.own === f.t || (was?.m === f.m && was.t === f.t));
   return sortedUnique([...(materialByName(f.m)?.t || []), ...(mine ? [f.t] : [])]);
 };
-const mmText = (t) => (t ? toNumber(t) + ' mm' : '');
 const orList = (a, none = '') =>
-    a.length ? a.slice(0, -1).join(', ') + (a.length > 1 ? ' or ' : '') + a.at(-1) : none,
-  materialsText = (f) => orList(f.m, 'Any material'),
-  thicknessesText = (f) => (f.t.length ? orList(sortedUnique(f.t)) + ' mm' : '');
+    a.length ? a.slice(0, -1).join(', ') + (a.length > 1 ? ` ${tr('or')} ` : '') + a.at(-1) : none,
+  materialsText = (f) => orList(f.m.map(nameShown), tr('Any material')),
+  thicknessesText = (f) => (f.t.length ? orList(sortedUnique(f.t).map(decimal)) + ' mm' : '');
 // Tap as many as will do; only the picked ones carry a check mark. What isn't in stock can be picked too, to end up on a shopping list.
 const tickButtons = (path, all, on, label, has = all) =>
   `<div class="col2 ticks">${[...all]
     .sort((a, b) => has.includes(b) - has.includes(a))
     .map(
       (x) =>
-        `<button id="k-${esc(x)}" data-a="tick" data-k="${path}" data-v="${esc(x)}" class="${on.includes(x) ? 'on' : has.includes(x) ? '' : 'none'}" role="checkbox" aria-checked="${on.includes(x)}">${has.includes(x) ? label(x) : `<span>${label(x)}<small>none in stock</small></span>`}${on.includes(x) ? icon('tick') : ''}</button>`,
+        `<button id="k-${esc(x)}" data-a="tick" data-k="${path}" data-v="${esc(x)}" class="${on.includes(x) ? 'on' : has.includes(x) ? '' : 'none'}" role="checkbox" aria-checked="${on.includes(x)}">${has.includes(x) ? label(x) : `<span>${label(x)}<small>${tr('none in stock')}</small></span>`}${on.includes(x) ? icon('tick') : ''}</button>`,
     )
     .join('')}</div>`;
 // on whatever is planned but can't be used yet
-const SOON = '<span class="badge">Soon</span>';
-const nextButton = (t = 'Next', on = 1) =>
+const SOON = `<span class="badge">${tr('Soon')}</span>`;
+const nextButton = (t = tr('Next'), on = 1) =>
   `<button class="main" id="next" data-a="next"${on ? '' : ' disabled'}>${t}</button>`;
 // the bottom of every question in Find: Next once there is an answer, and above it a quiet way past the question.
 // Something picked and "Doesn't matter" contradict each other, so then it clears the choice instead. The ruler always has a value and passes nothing.
 const nextOrSkip = (picked) =>
   (picked
-    ? actionButton('unpick', '', 'Clear selection', 'link')
-    : actionButton('skip', '', "Doesn't matter", 'link')) + nextButton('Next', picked !== 0);
+    ? actionButton('unpick', '', tr('Clear selection'), 'link')
+    : actionButton('skip', '', tr("Doesn't matter"), 'link')) + nextButton(tr('Next'), picked !== 0);
 const priceInput = (k, v, label, price) =>
   `<label class="lab">${label}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${k === 'cut' ? 'done' : 'next'}" maxlength="12" id="${k}-${v}" data-re="${k}" data-v="${v}" value="${priceText(price)}"></label>`;
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
@@ -386,7 +391,7 @@ const countInput = (path, q, go) => {
   const most = mostOf(path),
     least = leastOf(path),
     n = pieceCount(q, most, least);
-  return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n <= least ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="Number of pieces"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most || !most ? ' hidden' : ''}>${path === 'sup.o' ? 'That’s all of them' : path === 'take.q' ? (most < pieceById(state.id).q ? 'The others are reserved' : 'That’s all of them') : most === MOST ? MOST_TEXT : `${most} is the most`}</p>`;
+  return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="${tr('One fewer')}"${n <= least ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="${tr('Number of pieces')}"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="${tr('One more')}"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most || !most ? ' hidden' : ''}>${path === 'sup.o' ? tr('That’s all of them') : path === 'take.q' ? (most < pieceById(state.id).q ? tr('The others are reserved') : tr('That’s all of them')) : most === MOST ? MOST_TEXT : tr`${most} is the most`}</p>`;
 };
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {

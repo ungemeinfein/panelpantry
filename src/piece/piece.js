@@ -15,20 +15,20 @@ function showPiece(p) {
   if (!p) {
     $('view').className = 'empty';
     $('view').innerHTML =
-      '<div class="card"><header><h1>This link is incomplete</h1></header><dl><div><dd>Please ask for it again.</dd></div></dl></div>';
+      `<div class="card"><header><h1>${tr('This link is incomplete')}</h1></header><dl><div><dd>${tr('Please ask for it again.')}</dd></div></dl></div>`;
     return;
   }
   const facts = [
-    ['Material', esc(p.m)],
-    ['Thickness', `${p.t} mm`],
-    [p.q > 1 ? 'Area of each' : 'Area', `${(area(p) / 1e6).toFixed(2)} m²`],
-    ['How many', piecesText(p.q)],
-    ...(showsGrain(p.m) ? [['Grain', grainSide(p).replace(/^a/, 'A')]] : []),
-    ...(p.re ? [['Origin', 'Reclaimed']] : []),
+    [tr('Material'), esc(nameShown(p.m))],
+    [tr('Thickness'), mmText(p.t)],
+    [p.q > 1 ? tr('Area of each') : tr('Area'), `${decimal((area(p) / 1e6).toFixed(2))} m²`],
+    [tr('How many'), piecesText(p.q)],
+    ...(showsGrain(p.m) ? [[tr('Grain'), upperFirst(grainSide(p))]] : []),
+    ...(p.re ? [[tr('Origin'), tr('Reclaimed')]] : []),
   ];
-  document.title = `${p.m}, ${longSide(p)} × ${shortSide(p)} × ${p.t} mm`;
+  document.title = `${nameShown(p.m)}, ${longSide(p)} × ${shortSide(p)} × ${mmText(p.t)}`;
   $('view').innerHTML =
-    `<canvas class="box" data-p="${p.id}" data-big="1"${stackStyle(p, 1)} role="img" aria-label="Drawing of the piece, which can be turned"></canvas><div class="card"><header>${p.no ? `<span class="no">${esc(p.no)}</span>` : ''}<h1>${longSide(p)} × ${shortSide(p)} <small>mm</small></h1></header><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>${p.day ? `<p class="asof">As of ${new Date(p.day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>` : ''}`;
+    `<canvas class="box" data-p="${p.id}" data-big="1"${stackStyle(p, 1)} role="img" aria-label="${tr('Drawing of the piece, which can be turned')}"></canvas><div class="card"><header>${p.no ? `<span class="no">${esc(p.no)}</span>` : ''}<h1>${longSide(p)} × ${shortSide(p)} <small>mm</small></h1></header><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>${p.day ? `<p class="asof">${tr`As of ${new Date(p.day).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })}`}</p>` : ''}`;
   paintDrawings(true);
 }
 showPiece(piece);

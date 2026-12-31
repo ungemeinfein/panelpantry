@@ -226,9 +226,10 @@ const RAL = {
 const CLEAR = 'clear';
 const isRal = (code) => Object.hasOwn(RAL, code ?? '');
 const ralColour = (code) => RAL[code].slice(0, 7);
-const ralName = (code) => RAL[code].slice(8).split('|')[0];
-const ralGerman = (code) => RAL[code].split('|')[1];
-const ralText = (code) => (code === CLEAR ? 'Transparent' : isRal(code) ? `RAL ${code} ${ralName(code)}` : '');
+const ralNames = (code) => RAL[code].slice(8).split('|'); // English, German
+const ralName = (code) => ralNames(code)[language === 'de' ? 1 : 0];
+const ralOther = (code) => ralNames(code)[language === 'de' ? 0 : 1];
+const ralText = (code) => (code === CLEAR ? tr('Transparent') : isRal(code) ? `RAL ${code} ${ralName(code)}` : '');
 // from what was typed: "7016", "RAL 7016" or "ral7016". What isn't a code comes back empty
 const readRal = (text) => {
   const [, code] = /^\s*(?:RAL)?[\s-]*(\d{4})\s*$/i.exec(text ?? '') || [];
@@ -255,7 +256,7 @@ function findRal(text) {
   const wanted = plainWords(text);
   if (!wanted.length || wanted.join('').length < 2) return [];
   const rank = (code) => {
-    const words = plainWords(`${code} ${ralName(code)} ${ralGerman(code)}`),
+    const words = plainWords(`${code} ${ralName(code)} ${ralOther(code)}`),
       each = wanted.map((w) =>
         words.some((x) => x.startsWith(w))
           ? 0
@@ -306,19 +307,19 @@ function colourValues(code) {
 // ---- groups for the filter, as in a shop: "red" is everything that is roughly red, from pink to purple. A colour in between is in
 // several. The first digit of the code alone won't do: pink is spread over the 3000s and 4000s, and turquoise is both blue and green.
 const COLOUR_GROUPS = {
-  white: ['White', '#f1ece1'],
-  beige: ['Beige', '#ddc49a'],
-  yellow: ['Yellow', '#f7b500'],
-  orange: ['Orange', '#e86b22'],
-  red: ['Red', '#b81d13'],
-  pink: ['Pink', '#d7a0a6'],
-  violet: ['Violet', '#874b83'],
-  blue: ['Blue', '#005a8c'],
-  green: ['Green', '#316834'],
-  brown: ['Brown', '#6d462b'],
-  grey: ['Grey', '#8e9291'],
-  black: ['Black', '#0e0e10'],
-  clear: ['Transparent'],
+  white: [tr('White'), '#f1ece1'],
+  beige: [tr('Beige'), '#ddc49a'],
+  yellow: [tr('Yellow'), '#f7b500'],
+  orange: [tr('Orange'), '#e86b22'],
+  red: [tr('Red'), '#b81d13'],
+  pink: [tr('Pink'), '#d7a0a6'],
+  violet: [tr('Violet'), '#874b83'],
+  blue: [tr('Blue'), '#005a8c'],
+  green: [tr('Green'), '#316834'],
+  brown: [tr('Brown'), '#6d462b'],
+  grey: [tr('Grey'), '#8e9291'],
+  black: [tr('Black'), '#0e0e10'],
+  clear: [tr('Transparent')],
 };
 // how light a colour is (0 to 100), how strong, and its place on the colour wheel in degrees, as the eye sees it (CIE LCh)
 function lightStrongHue(hex) {

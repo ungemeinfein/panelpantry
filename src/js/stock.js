@@ -29,7 +29,7 @@ const stockIsShared = () => !!state.sync && !state.sync.stop;
 const backupIsDue = (list = [...notBackedUp(), ...suppliesNotBackedUp(), ...receiptsNotBackedUp()]) =>
   !stockIsShared() && (list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5));
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,
-  pieceName = (p) => `${p.m}, ${p.t} mm`;
+  pieceName = (p) => `${nameShown(p.m)}, ${decimal(p.t)} mm`;
 // Whatever is new on a saved piece becomes a preset; returns what was learned.
 // A typed thickness first stays with its piece only, as it may be a one-off, such as a board sanded thin. Typed a second time, it joins the list.
 // typed: undefined learns at once (stock from early versions), true counts, false changes nothing. The first thickness of a new material is always learned.
@@ -45,7 +45,7 @@ function learnPresets(p, typed) {
   } else if (!m.t.includes(p.t)) {
     m.odd = m.odd?.filter((t) => t !== p.t);
     m.t = sortedUnique([...m.t, p.t]);
-    if (!out.length) out.push(p.t + ' mm');
+    if (!out.length) out.push(mmText(p.t));
   }
   if (!state.locs.includes(p.loc)) {
     state.locs.push(p.loc);
@@ -83,7 +83,7 @@ const slack = (p, [a, b]) => Math.min(longSide(p) - a, b ? shortSide(p) - b : 1e
 const area = (p) => p.l * p.w;
 // The filter "Status" of My stock. A piece can be two at once: partly reserved, or one of several alike.
 // What is used isn't in the stock any more, so it is only shown when asked for.
-const STATES = { free: 'Free', reserved: 'Reserved', used: 'Used' };
+const STATES = { free: tr('Free'), reserved: tr('Reserved'), used: tr('Used') };
 const suitsStatus = (st) => (p) =>
   !st.length || (st.includes('free') && freeCount(p) > 0) || (st.includes('reserved') && plannedFor(p.id).length > 0);
 // how many of a piece the filter means: 1 of 3 alike may be reserved

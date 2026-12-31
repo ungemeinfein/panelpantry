@@ -37,7 +37,7 @@ function lineCounts() {
       return {
         n: x.buy,
         most: MOST,
-        name: pr.loose ? (isSheet ? 'Extra sheets' : 'No project') : projectHtml(pr),
+        name: pr.loose ? (isSheet ? tr('Extra sheets') : tr('No project')) : projectHtml(pr),
         small: [esc(x.name), f && !isSheet && sizeText(x)].filter(Boolean).join(', '),
         sheet: isSheet,
         set(n) {
@@ -52,7 +52,7 @@ function lineCounts() {
     all.push({
       n: 0,
       most: MOST,
-      name: 'Extra sheets',
+      name: tr('Extra sheets'),
       set(n) {
         buyLoose({ m, t: +t, l: f[0], w: f[1], q: n });
         const x = looseParts().find((x) => x.buy && x.m === m && x.t === +t && x.l === f[0] && x.w === f[1]);
@@ -70,7 +70,7 @@ function priceOfLine() {
     all = g && estimate(g, full);
   if (!all) return '';
   if (!full && all.sheets)
-    return `${capital(aboutPrice(all.sum))} for all ${esc(pieceName(g))}, as ${plural(all.sheets, 'full sheet')}`;
+    return tr`${capital(aboutPrice(all.sum))} for all ${esc(pieceName(g))}, as ${plural(all.sheets, 'full sheet')}`;
   const mine = onLine.parts.map(partOf).filter(Boolean),
     e = estimate({ ...g, rows: g.rows.filter((r) => mine.some(([, x]) => x.l === r.l && x.w === r.w)) }, full);
   return e ? capital(aboutPrice(e.sum)) : '';
@@ -87,12 +87,12 @@ function lineHtml() {
     total = sum(counts, (c) => c.n),
     price = onLine.kind === 'part' && !onLine.got ? priceOfLine() : '',
     counter = (c, i, big) =>
-      `<button id="line-less-${i}" data-a="linecount" data-v="-1" data-n="${i}" aria-label="One fewer"${c.n && total > 1 ? '' : ' disabled'}>−${big ? 1 : ''}</button>${big ? `<div class="tally"><output id="line-n-${i}">${c.n}</output><span>to buy</span></div>` : `<output id="line-n-${i}">${c.n}</output>`}<button id="line-more-${i}" data-a="linecount" data-v="1" data-n="${i}" aria-label="One more"${c.n < c.most ? '' : ' disabled'}>+${big ? 1 : ''}</button>`,
+      `<button id="line-less-${i}" data-a="linecount" data-v="-1" data-n="${i}" aria-label="${tr('One fewer')}"${c.n && total > 1 ? '' : ' disabled'}>−${big ? 1 : ''}</button>${big ? `<div class="tally"><output id="line-n-${i}">${c.n}</output><span>${tr('to buy')}</span></div>` : `<output id="line-n-${i}">${c.n}</output>`}<button id="line-more-${i}" data-a="linecount" data-v="1" data-n="${i}" aria-label="${tr('One more')}"${c.n < c.most ? '' : ' disabled'}>+${big ? 1 : ''}</button>`,
     key = onLine.kind === 'part' && onLine.keys.split('|').slice(0, 2).join('|'),
     // a line without a price stands among the other items, without the dots of its material
     unpriced =
       key && counts.length && !price
-        ? `<li><button data-a="groupmenu" data-v="${esc(key)}" id="l-groupmenu">${icon('edit')}<span>Price, cut to size or full sheets</span></button></li>`
+        ? `<li><button data-a="groupmenu" data-v="${esc(key)}" id="l-groupmenu">${icon('edit')}<span>${tr('Price, cut to size or full sheets')}</span></button></li>`
         : '',
     option = (go, i, t) => `<li><button data-a="${go}" id="l-${go}">${icon(i)}<span>${t}</span></button></li>`;
   return `<p class="about"><b>${lineTitle()}</b>${price ? `<span id="line-price">${price}</span>` : ''}</p>${
@@ -101,7 +101,7 @@ function lineHtml() {
       : counts.length
         ? `<div class="linecounts">${counts.map((c, i) => `<div class="howmany"><span>${c.name}${c.small ? `<small>${c.small}</small>` : ''}</span>${counter(c, i)}</div>`).join('')}</div>`
         : ''
-  }<ul>${onLine.got ? option('lineback', 'cart', 'Put it back on the list') : unpriced + option('linebought', 'tick', 'Mark as bought') + option('lineoff', 'clear', 'Take it off the list')}</ul>`;
+  }<ul>${onLine.got ? option('lineback', 'cart', tr('Put it back on the list')) : unpriced + option('linebought', 'tick', tr('Mark as bought')) + option('lineoff', 'clear', tr('Take it off the list'))}</ul>`;
 }
 function paintLine() {
   const box = sheet.querySelector('#online'),
@@ -135,7 +135,7 @@ Object.assign(actions, {
         ...(isWholeSheet(m, { l: f[0], w: f[1] }) && { f, spare: !single && withOthers() }),
       });
     } else onLine.id = +v;
-    openSheet(`Options for ${plainText(lineTitle())}`, `<div class="counting" id="online">${lineHtml()}</div>`);
+    openSheet(tr`Options for ${plainText(lineTitle())}`, `<div class="counting" id="online">${lineHtml()}</div>`);
   },
   linecount(d) {
     const c = lineCounts()[+d.n];
@@ -147,7 +147,7 @@ Object.assign(actions, {
     }
     c.set(n);
     const all = sum(lineCounts(), (c) => c.n);
-    onLine.undo.text = onLine.f ? `Changed: ${plainText(lineTitle())}.` : `${all}× ${plainText(lineTitle())}.`;
+    onLine.undo.text = onLine.f ? tr`Changed: ${plainText(lineTitle())}.` : `${all}× ${plainText(lineTitle())}.`;
     render();
     paintLine();
   },
@@ -155,7 +155,7 @@ Object.assign(actions, {
     const { kind, id, keys } = onLine;
     leaveOverlays();
     if (kind === 'supply') return actions.gotsupply({ v: id });
-    rememberUndo(`Bought: ${plainText(lineTitle())}.`);
+    rememberUndo(tr`Bought: ${plainText(lineTitle())}.`);
     if (kind === 'extra') state.extras.find((x) => x.id === id).at = Date.now();
     else
       markBought([
@@ -171,7 +171,7 @@ Object.assign(actions, {
     const { kind, id } = onLine;
     leaveOverlays();
     if (kind === 'supply') return actions.offlist({ v: id });
-    rememberUndo(`Off the shopping list: ${plainText(lineTitle())}.`);
+    rememberUndo(tr`Off the shopping list: ${plainText(lineTitle())}.`);
     if (kind === 'extra') state.extras = state.extras.filter((x) => x.id !== id);
     else
       for (const [pr, x] of onLine.parts.map(partOf).filter(Boolean)) {
@@ -195,7 +195,7 @@ Object.assign(actions, {
     leaveOverlays();
     const parts = partsOnLine(d.v),
       [m, t] = d.v.split('|');
-    rememberUndo(`Bought: ${pieceName({ m, t: +t })}, ${partsText(sum(parts, (x) => x.buy))}.`);
+    rememberUndo(tr`Bought: ${pieceName({ m, t: +t })}, ${partsText(sum(parts, (x) => x.buy))}.`);
     markBought(parts);
     render();
   },

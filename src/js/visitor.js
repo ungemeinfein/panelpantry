@@ -6,21 +6,17 @@
 // What is on this device and would have to be brought into an account, in words, the most important first
 function ownThings() {
   const { stock, projects, supplies, extras, uses, tasks, mats, locs } = state,
-    many = (n, one, more) => n && `${n} ${n === 1 ? one : more}`,
+    entries = tasks.filter((x) => !STARTER_TASKS[x.id] || x.last).length,
     known = (now, start) => now.every((x) => start.some((y) => canon(x) === canon(y))),
-    loose = projects.filter((pr) => pr.loose).flatMap((pr) => pr.parts).length;
+    toBuy = extras.length + projects.filter((pr) => pr.loose).flatMap((pr) => pr.parts).length;
   return [
     stock.length && piecesText(countPieces(stock)),
-    many(supplies.length, 'item of hardware or paint', 'items of hardware or paint'),
+    supplies.length && trN(supplies.length, '{0} item of hardware or paint', '{0} items of hardware or paint'),
     projects.some((pr) => !pr.loose) && projectsText(projects.filter((pr) => !pr.loose).length),
-    many(extras.length + loose, 'item on the shopping list', 'items on the shopping list'),
-    many(
-      tasks.filter((x) => !STARTER_TASKS[x.id] || x.last).length,
-      'entry of the checklist',
-      'entries of the checklist',
-    ),
-    uses.length && 'list of used wood',
-    !(known(mats, startMaterials()) && known(locs, startLocations())) && 'materials and locations',
+    toBuy && trN(toBuy, '{0} item on the shopping list', '{0} items on the shopping list'),
+    entries && trN(entries, '{0} entry of the checklist', '{0} entries of the checklist'),
+    uses.length && tr('list of used wood'),
+    !(known(mats, startMaterials()) && known(locs, startLocations())) && tr('materials and locations'),
   ].filter(Boolean);
 }
 const isVisitor = () => !!SYNC && !state.sync && !state.local;
@@ -31,16 +27,16 @@ const noteLocal = () => {
 };
 
 const visitorPage = () => ({
-  h: `<div class="visitor"><h1>${LOGO}</h1><div><h2>Know what wood you have, and where it is.</h2><p class="soft">Say which size you need, and see which offcut in your workshop it fits on.</p></div>${exampleDrawing(referenceKey(), 'Example of a board')}<p class="soft">Accounts are by invitation for now.</p>${guestRows() && setCard(guestRows(), 'Where you are a guest')}${privacyLink()}</div>`,
+  h: `<div class="visitor"><h1>${LOGO}</h1><div><h2>${tr('Know what wood you have, and where it is.')}</h2><p class="soft">${tr('Say which size you need, and see which offcut in your workshop it fits on.')}</p></div>${exampleDrawing(referenceKey(), tr('Example of a board'))}<p class="soft">${tr('Accounts are by invitation for now.')}</p>${guestRows() && setCard(guestRows(), tr('Where you are a guest'))}${languageLink()}${privacyLink()}</div>`,
   b:
-    (inviteHere() ? actionButton('page', 'invited', 'Use my invitation') : '') +
-    actionButton('page', 'sync', 'Sign in', 'main'),
+    (inviteHere() ? actionButton('page', 'invited', tr('Use my invitation')) : '') +
+    actionButton('page', 'sync', tr('Sign in'), 'main'),
 });
 // on the page for signing in: somebody who moves to a new phone may only have a backup
 const visitorBackup = () =>
   isVisitor()
     ? setCard(
-        '<label class="setrow"><span>Load a backup<small>From a phone where nobody was signed in</small></span><input type="file" accept=".json,application/json" id="restore"></label>',
-        'No account?',
+        `<label class="setrow"><span>${tr('Load a backup')}<small>${tr('From a phone where nobody was signed in')}</small></span><input type="file" accept=".json,application/json" id="restore"></label>`,
+        tr('No account?'),
       )
     : '';

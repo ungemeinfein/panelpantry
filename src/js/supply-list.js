@@ -7,36 +7,36 @@
 
 const SUPPLY_FILTERS = {
   c: {
-    name: 'Colour',
-    title: 'Filter by colour',
-    all: 'All colours',
+    name: tr('Colour'),
+    title: tr('Filter by colour'),
+    all: tr('All colours'),
     values: {
       ...Object.fromEntries(Object.entries(COLOUR_GROUPS).map(([k, [name]]) => [k, name])),
-      none: 'Not entered',
+      none: tr('Not entered'),
     },
     of: (s) => (ralText(s.ral) ? colourGroups(s.ral) : ['none']),
     mark: groupDot,
     some: 1, // there are many, so only those he has
   },
   b: {
-    name: 'Type',
-    title: 'Filter by type',
-    all: 'All types',
-    values: { ...BASES, none: 'Not entered' },
+    name: tr('Type'),
+    title: tr('Filter by type'),
+    all: tr('All types'),
+    values: { ...BASES, none: tr('Not entered') },
     of: (s) => [s.base || 'none'],
   },
   k: {
-    name: 'Kind',
-    title: 'Filter by kind',
-    all: 'All kinds',
+    name: tr('Kind'),
+    title: tr('Filter by kind'),
+    all: tr('All kinds'),
     values: KINDS,
     of: (s) => [s.k],
   },
   st: {
-    name: 'Status',
-    title: 'Filter by status',
-    all: 'All of them',
-    values: { full: 'Unopened', open: 'Open', low: 'To buy' },
+    name: tr('Status'),
+    title: tr('Filter by status'),
+    all: tr('All of them'),
+    values: { full: tr('Unopened'), open: tr('Open|buckets'), low: tr('To buy') },
     of: (s) => [s.q && s.k !== 'piece' && 'full', s.o && 'open', s.low && 'low'],
   },
 };
@@ -60,11 +60,11 @@ const filterNames = (x, picked) =>
       .map((v) => SUPPLY_FILTERS[x].values[v]),
   );
 const SUPPLY_SORTS = {
-  name: ['Name', 1, 'A to Z', 'Z to A', (s) => s.name],
-  left: ['Amount left', 1, 'Least first', 'Most first', (s) => supplyTotal(s)],
-  size: ['Size', -1, 'Biggest first', 'Smallest first', (s) => s.ml || s.len || 0],
-  loc: ['Location', 1, 'A to Z', 'Z to A', (s) => s.loc],
-  id: ['Recently added', -1, 'Newest first', 'Oldest first', (s) => s.id],
+  name: [tr('Name'), 1, tr('A to Z'), tr('Z to A'), (s) => s.name],
+  left: [tr('Amount left'), 1, tr('Least first'), tr('Most first'), (s) => supplyTotal(s)],
+  size: [tr('Size'), -1, tr('Biggest first'), tr('Smallest first'), (s) => s.ml || s.len || 0],
+  loc: [tr('Location'), 1, tr('A to Z'), tr('Z to A'), (s) => s.loc],
+  id: [tr('Recently added'), -1, tr('Newest first'), tr('Oldest first'), (s) => s.id],
 };
 
 Object.assign(screens, {
@@ -77,24 +77,24 @@ Object.assign(screens, {
         (a, b) => compare(a, b) || bySupplyName(a, b),
       ),
       any = filtersOf(state.tab).some((x) => f[x].length) || !!f.txt?.trim(),
-      head = `<h1 class="vh">${paint ? 'My paint' : 'My hardware'}</h1>`;
+      head = `<h1 class="vh">${paint ? tr('My paint') : tr('My hardware')}</h1>`;
     if (!all.length)
       return {
-        h: `${head}<h2>${paint ? 'No paint yet.' : 'No hardware yet.'}</h2>`,
-        b: `<button class="main" id="next" data-a="newsupply">Add your first ${paint ? 'paint' : 'hardware'}</button>`,
+        h: `${head}<h2>${paint ? tr('No paint yet.') : tr('No hardware yet.')}</h2>`,
+        b: `<button class="main" id="next" data-a="newsupply">${paint ? tr('Add your first paint') : tr('Add your first hardware')}</button>`,
       };
     return {
       h: `${head}${searchHtml()}${filterChips(filtersOf(state.tab).map((x) => ['spick', x, SUPPLY_FILTERS[x].name, filterNames(x, f[x])]))}
-${listTools(any ? `${list.length} of ${all.length}` : plural(all.length, 'item'), any, all.length > 1)}
+${listTools(any ? tr`${list.length} of ${all.length}` : plural(all.length, 'item'), any, all.length > 1)}
 <div id="hits">${
         !list.length
-          ? `<h2>Nothing like that on the list.</h2>`
+          ? `<h2>${tr('Nothing like that on the list.')}</h2>`
           : by === 'loc'
             ? unique(list.map((s) => s.loc))
                 .sort(cmp)
                 .map(
                   (l) =>
-                    `<section class="field"><h2>${esc(l) || 'No location'}</h2>${listHtml(list.filter((s) => s.loc === l).map((s) => supplyRow(s, { place: false })))}</section>`,
+                    `<section class="field"><h2>${esc(nameShown(l)) || tr('No location')}</h2>${listHtml(list.filter((s) => s.loc === l).map((s) => supplyRow(s, { place: false })))}</section>`,
                 )
                 .join('')
             : listHtml(list.map((s) => supplyRow(s)))
@@ -111,7 +111,7 @@ ${listTools(any ? `${list.length} of ${all.length}` : plural(all.length, 'item')
       );
     return {
       h: `<h1>${title}</h1>${tickButtons('sf.pick', shown, pick, (v) => `<span>${values[v]}<small>${mark ? mark(v) : ''}${plural(count(v), 'item')}</small></span>`)}`,
-      b: nextButton(pick.length ? `Show ${state.tab === 'paint' ? 'paint' : 'hardware'}` : all),
+      b: nextButton(pick.length ? (state.tab === 'paint' ? tr('Show paint') : tr('Show hardware')) : all),
     };
   },
 });

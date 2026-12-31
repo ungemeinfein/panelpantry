@@ -40,4 +40,4 @@ function numberStock() {
   }
   return given;
 }
-const plateHtml = (p) => (p.no ? `<span class="plate"><span class="vh">Number </span>${p.no}</span>` : '');
+const plateHtml = (p) => (p.no ? `<span class="plate"><span class="vh">${tr('Number')} </span>${p.no}</span>` : '');

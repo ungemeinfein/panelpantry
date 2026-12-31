@@ -88,15 +88,15 @@ const listAt = async (path) =>
   }));
 const eraseAt = (...paths) =>
   database(':commit', { writes: paths.map((x) => ({ delete: `${DOCS()}/workspaces/${state.sync.ws}/${x}` })) });
-const guestTrouble = (e, off = 'Guests are not switched on yet.') => {
+const guestTrouble = (e, off = tr('Guests are not switched on yet.')) => {
   if (!e.why) console.error(e);
   return e.why === 'offline'
-    ? 'No connection. This needs one.'
+    ? tr('No connection. This needs one.')
     : e.why === 'list'
       ? off
       : e.why === 'busy'
-        ? 'The free amount for today is used up. It goes on tomorrow.'
-        : 'That didn’t work. Try again in a moment.';
+        ? tr('The free amount for today is used up. It goes on tomorrow.')
+        : tr('That didn’t work. Try again in a moment.');
 };
 async function loadTeam() {
   try {
@@ -121,12 +121,13 @@ async function passOn(text) {
     } catch (e) {
       if (e.name === 'AbortError') return;
     }
-  if (await copyText(text)) openSheet('Copied', '<p class="about"><b>Copied</b> Paste it into a message.</p>');
+  if (await copyText(text))
+    openSheet(tr('Copied'), `<p class="about"><b>${tr('Copied')}</b> ${tr('Paste it into a message.')}</p>`);
 }
 function openInvite({ id, until }) {
   openSheet(
-    'Invitation',
-    `<div class="ask"><p>Send this link to one person. It works once, until ${untilText(until)}.</p>${actionButton('sendinvite', id, icon('share') + '<span>Send the link</span>', 'main withicon')}${actionButton('dropinvite', id, 'Withdraw it', 'link')}</div>`,
+    tr('Invitation'),
+    `<div class="ask"><p>${tr`Send this link to one person. It works once, until ${untilText(until)}.`}</p>${actionButton('sendinvite', id, icon('share') + `<span>${tr('Send the link')}</span>`, 'main withicon')}${actionButton('dropinvite', id, tr('Withdraw it'), 'link')}</div>`,
   );
 }
 const nameList = (rows, title) => (rows ? setCard(rows, title) : '');
@@ -134,30 +135,30 @@ Object.assign(screens, {
   guests() {
     const { guests = [], invites = [], trouble } = team || {};
     return {
-      h: `<h1 class="vh">Guests</h1><p>Guests can look at your stock and change nothing. Each one gets a link from you and signs in with an account of their own.</p>${
-        !team ? '<p role="status">Loading…</p>' : trouble ? `<p class="err" role="alert">${trouble}</p>` : ''
+      h: `<h1 class="vh">${tr('Guests')}</h1><p>${tr('Guests can look at your stock and change nothing. Each one gets a link from you and signs in with an account of their own.')}</p>${
+        !team ? `<p role="status">${tr('Loading…')}</p>` : trouble ? `<p class="err" role="alert">${trouble}</p>` : ''
       }${nameList(
         guests
           .map((x) =>
-            setRow('guest-' + x.id, 'guest', x.id, esc(x.name || 'Guest'), {
+            setRow('guest-' + x.id, 'guest', x.id, esc(x.name || tr('Guest')), {
               small: esc(x.email || ''),
               end: icon('more'),
             }),
           ) // prettier-ignore
           .join(''),
-        'Your guests',
+        tr('Your guests'),
       )}${nameList(
         invites
           .map((x) =>
-            setRow('invite-' + x.id, 'openinvite', x.id, 'Invitation not used yet', {
-              small: `Works until ${untilText(x.until)}`,
+            setRow('invite-' + x.id, 'openinvite', x.id, tr('Invitation not used yet'), {
+              small: tr`Works until ${untilText(x.until)}`,
               end: icon('more'),
             }),
           ) // prettier-ignore
           .join(''),
-        'Invitations',
-      )}<section class="field"><h2>What guests see</h2><ul class="plain"><li>Wood, hardware and paint, with sizes, numbers and pictures</li><li>How much of it is free</li></ul><h2>What they don’t see</h2><ul class="plain"><li>Projects, clients, notes and receipts</li><li>Where things are stored, prices and your shopping list</li></ul></section>`,
-      b: team && !trouble ? actionButton('invite', '', 'Invite a guest', 'main') : '',
+        tr('Invitations'),
+      )}<section class="field"><h2>${tr('What guests see')}</h2><ul class="plain"><li>${tr('Wood, hardware and paint, with sizes, numbers and pictures')}</li><li>${tr('How much of it is free')}</li></ul><h2>${tr('What they don’t see')}</h2><ul class="plain"><li>${tr('Projects, clients, notes and receipts')}</li><li>${tr('Where things are stored, prices and your shopping list')}</li></ul></section>`,
+      b: team && !trouble ? actionButton('invite', '', tr('Invite a guest'), 'main') : '',
     };
   },
 });
@@ -205,7 +206,7 @@ Object.assign(actions, {
   sendinvite({ v }) {
     const { until } = team.invites.find((x) => x.id === v);
     leaveOverlays();
-    passOn(`Have a look at my stock. This link works once, until ${untilText(until)}:\n${inviteLink(v)}`);
+    passOn(tr`Have a look at my stock. This link works once, until ${untilText(until)}:\n${inviteLink(v)}`);
   },
   async dropinvite({ v }) {
     leaveSheet();
@@ -216,8 +217,8 @@ Object.assign(actions, {
     const x = team?.guests?.find((x) => x.id === v);
     if (!x) return;
     openSheet(
-      'Guest',
-      `<div class="ask"><p>${esc(x.name)} can look at your stock.</p>${actionButton('dropguest', v, 'Remove this guest', 'main')}${actionButton('shutsheet', '', 'Cancel', 'link')}</div>`,
+      tr('Guest'),
+      `<div class="ask"><p>${tr`${esc(x.name)} can look at your stock.`}</p>${actionButton('dropguest', v, tr('Remove this guest'), 'main')}${actionButton('shutsheet', '', tr('Cancel'), 'link')}</div>`,
     );
   },
   async dropguest({ v }) {
@@ -238,7 +239,7 @@ const inviteHere = () => {
       /^stock=([\w-]{1,100})\.([0-9a-f]{30})\.(.{3,600})$/.exec(localStorage.getItem(INVITE_KEY)) || [];
     if (place) return { own: 1, ws: place, code: key, email: decodeURIComponent(email) };
     const [, ws, code, name] = /^([\w-]{1,100})\.([0-9a-f]{30})\.(.{0,200})$/.exec(localStorage.getItem(INVITE_KEY));
-    return { ws, code, name: decodeURIComponent(name).slice(0, 60) || 'Somebody' };
+    return { ws, code, name: decodeURIComponent(name).slice(0, 60) || tr('Somebody') };
   } catch {
     return null;
   }
@@ -259,20 +260,20 @@ addEventListener('hashchange', () => {
 // what the server answers when somebody signs in or makes an account, in words
 const signInTrouble = (e) =>
   e.why === 'offline'
-    ? 'No connection. Signing in needs one.'
+    ? tr('No connection. Signing in needs one.')
     : /INVALID_EMAIL|MISSING_EMAIL/.test(e.message)
-      ? 'That is not an email address.'
+      ? tr('That is not an email address.')
       : /INVALID|EMAIL_NOT_FOUND|MISSING/.test(e.message)
-        ? 'That email and password don’t match.'
+        ? tr('That email and password don’t match.')
         : /TOO_MANY/.test(e.message)
-          ? 'Too many tries. Wait a few minutes.'
+          ? tr('Too many tries. Wait a few minutes.')
           : /DISABLED/.test(e.message)
-            ? 'This sign-in was switched off.'
+            ? tr('This sign-in was switched off.')
             : /WEAK_PASSWORD/.test(e.message)
-              ? 'The password needs at least 6 characters.'
+              ? tr('The password needs at least 6 characters.')
               : /OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(e.message)
-                ? 'New accounts are not switched on yet.'
-                : 'That didn’t work. Try again in a moment.';
+                ? tr('New accounts are not switched on yet.')
+                : tr('That didn’t work. Try again in a moment.');
 async function newAccount(email, password) {
   try {
     return await signInWith(email, password, 'signUp');
@@ -329,11 +330,11 @@ Object.assign(screens, {
     const { name } = inviteHere(),
       s = state.sync;
     return {
-      h: `<div><h1>${esc(name)} lets you look at their stock</h1><p class="sub">You can search it and see what is free. You can’t change anything.</p></div><form id="invited"><label class="lab">Your name<input type="text" id="guestname" autocomplete="name" maxlength="60" required></label>${
+      h: `<div><h1>${tr`${esc(name)} lets you look at their stock`}</h1><p class="sub">${tr('You can search it and see what is free. You can’t change anything.')}</p></div><form id="invited"><label class="lab">${tr('Your name')}<input type="text" id="guestname" autocomplete="name" maxlength="60" required></label>${
         s
           ? ''
-          : `<label class="lab">Email<input type="email" id="mail" autocomplete="username" autocapitalize="none" required></label><label class="lab">Password, at least 6 characters<input type="password" id="pass" autocomplete="new-password" minlength="6" required></label><p class="soft">Already have an account? Enter its email and password.</p>`
-      }<p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${s ? 'Look at the stock' : 'Create my account'}</button></form><p class="soft">${s ? `You are signed in as ${esc(s.email)}. Your own stock stays as it is.` : ownThings().length ? 'What is on this device stays as it is.' : ''} ${esc(name)} sees your name and email.</p>${privacyLink()}${actionButton('notnow', '', 'Not now', 'link')}`,
+          : `<label class="lab">${tr('Email')}<input type="email" id="mail" autocomplete="username" autocapitalize="none" required></label><label class="lab">${tr('Password, at least 6 characters')}<input type="password" id="pass" autocomplete="new-password" minlength="6" required></label><p class="soft">${tr('Already have an account? Enter its email and password.')}</p>`
+      }<p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${s ? tr('Look at the stock') : tr('Create my account')}</button></form><p class="soft">${s ? tr`You are signed in as ${esc(s.email)}. Your own stock stays as it is.` : ownThings().length ? tr('What is on this device stays as it is.') : ''} ${tr`${esc(name)} sees your name and email.`}</p>${privacyLink()}${actionButton('notnow', '', tr('Not now'), 'link')}${languageLink()}`,
     };
   },
 });
@@ -360,7 +361,7 @@ document.addEventListener('submit', async (e) => {
   const button = $('signinnow'),
     text = button.textContent;
   button.disabled = true;
-  button.textContent = 'One moment…';
+  button.textContent = tr('One moment…');
   $('signinerr').hidden = true;
   try {
     await (inviteHere().own ? takeOwnStock() : acceptInvite());
@@ -370,13 +371,13 @@ document.addEventListener('submit', async (e) => {
     if (!p) return;
     p.textContent =
       e.why === 'used'
-        ? 'This invitation was used already or has run out. Ask for a new one.'
+        ? tr('This invitation was used already or has run out. Ask for a new one.')
         : e.why === 'own'
-          ? 'This is an invitation to your own stock. Send the link to the person who should see it.'
+          ? tr('This is an invitation to your own stock. Send the link to the person who should see it.')
           : e.why === 'known'
-            ? 'There is an account with this email already, and the password is another one.'
+            ? tr('There is an account with this email already, and the password is another one.')
             : e.why === 'unconfirmed'
-              ? 'Your email isn’t confirmed yet. Open the link in the message first.'
+              ? tr('Your email isn’t confirmed yet. Open the link in the message first.')
               : signInTrouble(e);
     p.hidden = false;
     button.disabled = false;
@@ -393,13 +394,13 @@ Object.assign(actions, {
     const p = $('signinerr'),
       email = $('mail').value.trim();
     p.hidden = false;
-    if (!email) return (p.textContent = 'Enter your email first, then tap this again.');
+    if (!email) return (p.textContent = tr('Enter your email first, then tap this again.'));
     try {
-      await postJson(`${SYNC.signIn}/accounts:sendOobCode?key=${SYNC.key}`, { requestType: 'PASSWORD_RESET', email });
-      p.textContent = 'If there is an account with this email, a message with a link is on its way.';
+      await askForMail({ requestType: 'PASSWORD_RESET', email });
+      p.textContent = tr('If there is an account with this email, a message with a link is on its way.');
     } catch (e) {
       p.textContent = /EMAIL_NOT_FOUND/.test(e.message)
-        ? 'If there is an account with this email, a message with a link is on its way.'
+        ? tr('If there is an account with this email, a message with a link is on its way.')
         : signInTrouble(e);
     }
   },

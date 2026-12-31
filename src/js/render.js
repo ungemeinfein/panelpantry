@@ -74,11 +74,11 @@ function render() {
   u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));
   const on =
     !u.hidden && state.undo.listed && state.v !== 'shop'
-      ? '<button id="tolisted" data-a="shop" data-v="0">Open list</button>'
+      ? `<button id="tolisted" data-a="shop" data-v="0">${tr('Open list')}</button>`
       : '';
   u.innerHTML = u.hidden
     ? ''
-    : `<p>${esc(state.undo.text)}</p><div><button id="undoit" data-a="undo">${state.undo.draft ? 'Carry on' : 'Undo'}</button>${on}</div>`;
+    : `<p>${esc(state.undo.text)}</p><div><button id="undoit" data-a="undo">${state.undo.draft ? tr('Carry on') : tr('Undo')}</button>${on}</div>`;
   u.className = '';
   u.toggleAttribute('data-two', !!on);
   u.style.cssText = '';

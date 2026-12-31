@@ -3,7 +3,7 @@
 // Holz Possling, Berlin, online price list, prices per m² including VAT. For an update, read the pages again and change the date.
 // They are looked up here and never copied into the saved state: an update reaches every phone, and typed prices always win.
 
-const PRICES_FROM = '29 December 2026';
+const PRICES_FROM = '2026-12-29';
 // € per metre of saw cut, the same for every material
 const CUT_PRICE = 1;
 // in every price of the list; typed prices are taken to include it too

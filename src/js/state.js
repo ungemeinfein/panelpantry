@@ -166,7 +166,7 @@ const warnNoRoom = () => {
   if (!$('noroom'))
     $('view').insertAdjacentHTML(
       'afterbegin',
-      '<p class="err" id="noroom" role="alert">This phone has no room left, so the last change is not saved. Remove some photos.</p>',
+      `<p class="err" id="noroom" role="alert">${tr('This phone has no room left, so the last change is not saved. Remove some photos.')}</p>`,
     );
 };
 // photos are kept once in state.pics; pieces hold their ids, so undo copies stay small

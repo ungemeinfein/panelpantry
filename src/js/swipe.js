@@ -13,11 +13,11 @@
   const actsOf = (v, n) => {
     const { can, what } = reservable(pieceById(+v), +n),
       pr = workProject(),
-      used = button('quicktake', 'tick', 'Used', v, n);
-    if (state.v !== 'results') return `<div class="acts">${button('quickedit', 'edit', 'Edit', v)}${used}</div>`;
+      used = button('quicktake', 'tick', tr('Used'), v, n);
+    if (state.v !== 'results') return `<div class="acts">${button('quickedit', 'edit', tr('Edit'), v)}${used}</div>`;
     // what is close but doesn't fit has a low row, without room for the project: there it is always asked
-    if (row.closest('.rows')) return `<div class="acts">${can ? button('quickreserve', 'mark', 'Reserve', v, n, 1) : button('quickedit', 'edit', 'Edit', v)}${used}</div>`; // prettier-ignore
-    return `<div class="acts tall">${can ? `<div class="for">${button('quickreserve', 'mark', `Reserve${what ? `<small>${what}</small>` : ''}${pr ? `<small>${esc(pr.name)}</small>` : ''}`, v, n)}${pr ? button('quickreserve', '', 'Change project', v, n, 1) : ''}</div>` : ''}${used}</div>`;
+    if (row.closest('.rows')) return `<div class="acts">${can ? button('quickreserve', 'mark', tr('Reserve'), v, n, 1) : button('quickedit', 'edit', tr('Edit'), v)}${used}</div>`; // prettier-ignore
+    return `<div class="acts tall">${can ? `<div class="for">${button('quickreserve', 'mark', `${tr('Reserve')}${what ? `<small>${what}</small>` : ''}${pr ? `<small>${esc(pr.name)}</small>` : ''}`, v, n)}${pr ? button('quickreserve', '', tr('Change project'), v, n, 1) : ''}</div>` : ''}${used}</div>`;
   };
   const open = () => document.querySelector('.swiped.open');
   const settle = (li, show) => {

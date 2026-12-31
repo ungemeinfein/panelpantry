@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4GKzdpf2muksgxWRpRhMQ2J6ifMYTMilvtTaNKgZzmw='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4uEXp22feaMvc3oky0T7b+VpSSjv72dE+9NPuCOggvg='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -172,6 +172,37 @@ dd {
     <main id="view"></main>
     <script>(() => {
 'use strict';
+// The page behind a shared link speaks the language of whoever opens it. It never looks at what the app has saved.
+const language = /^de\b/i.test(navigator.language) ? 'de' : 'en';
+const DE = {"{0} pieces is the most":"Mehr als {0} Stück geht nicht","and":"und","1 piece":"1 Stück","{0} pieces":"{0} Stück","Birch ply":"Birke Multiplex","Chipboard":"Spanplatte","White chipboard":"Spanplatte weiß","Spruce 3-ply":"Dreischicht Fichte","Oak panel":"Leimholz Eiche","Workshop":"Werkstatt","Storage shed":"Schuppen","Bleed the compressor":"Kompressor entwässern","Change the saw blades":"Sägeblätter wechseln","Empty the dust extractor":"Absauganlage leeren","Clean the extractor filters":"Filter der Absauganlage reinigen","Sharpen chisels and plane blades":"Stechbeitel und Hobeleisen schärfen","Clean and wax the machine tables":"Maschinentische reinigen und wachsen","Check first aid kit and fire extinguisher":"Verbandskasten und Feuerlöscher prüfen","Free":"Frei","Reserved":"Reserviert","Used":"Verbraucht","along the width":"entlang der Breite","along the length":"entlang der Länge","along the {0} mm side":"entlang der {0}-mm-Seite","Drawing of the piece, {0}, {1} mm thick, with {2} of {3} × {4} mm marked in red":"Zeichnung des Stücks, {0}, {1} mm dick, mit {2} Zuschnitten von {3} × {4} mm in Rot","Drawing of the piece, {0}, {1} mm thick":"Zeichnung des Stücks, {0}, {1} mm dick","Drawing of the piece, {0}, with {1} cuts marked in red":"Zeichnung des Stücks, {0}, mit {1} Zuschnitten in Rot","This link is incomplete":"Dieser Link ist unvollständig","Please ask for it again.":"Bitte lass ihn dir noch einmal schicken.","Material":"Material","Thickness":"Dicke","Area of each":"Fläche pro Stück","Area":"Fläche","How many":"Wie viele","Grain":"Maserung","Origin":"Herkunft","Reclaimed":"Wiederverwendet","Drawing of the piece, which can be turned":"Zeichnung des Stücks, die sich drehen lässt","As of {0}":"Stand {0}"};
+// The languages of the app. English stands in the code itself, right where it is shown, and is at the same time the name under which
+// the other languages are looked up, see de.js:
+//
+//   tr('Save')                        a fixed text
+//   tr`Cut ${n} here`                 a text with values in it, in de.js under 'Cut {0} here'. A translation may put them in another order
+//   trN(n, '1 piece', '{0} pieces')   one or several; {0} is the number
+//
+// Always whole sentences, never put together from parts: other languages have another order. Where one English word needs two
+// translations, a bar and a hint tell them apart: tr('Open|buckets') is shown as "Open". What is not translated yet shows in English,
+// and the tests name it. What a person typed is never translated.
+//
+// `language` itself comes from language-choice.js, and on the page behind a shared link from src/piece/language.js.
+const LANGUAGES = { en: 'English', de: 'Deutsch' };
+const LOCALES = { en: 'en-GB', de: 'de-DE' };
+const LOCALE = LOCALES[language];
+const TEXTS = { de: DE }[language] || {};
+document.documentElement.lang = language;
+
+const fillIn = (key, values) =>
+  (Object.hasOwn(TEXTS, key) ? TEXTS[key] : key.replace(/\|\w+$/, '')).replace(/\{(\d)\}/g, (_, i) => values[i]);
+const tr = (text, ...values) =>
+  fillIn(typeof text === 'string' ? text : text.reduce((all, part, i) => `${all}{${i - 1}}${part}`), values);
+const trN = (n, one, many) => fillIn(n === 1 ? one : many, [decimal(n)]);
+// 6.5 or 6,5
+const decimal = (n) => (language === 'de' ? String(n).replace('.', ',') : String(n));
+// a word from the start of a line in the middle of one: German keeps its capitals
+const midSentence = (word) => (language === 'de' ? word : word.toLowerCase());
+
 // Small tools without any knowledge of the app.
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
@@ -202,16 +233,64 @@ let lastId = 0;
 const newId = () => (lastId = Math.max(lastId + 1, Date.now() * 1000 + Math.floor(Math.random() * 1000)));
 const unique = (a) => [...new Set(a)],
   sortedUnique = (a) => unique(a).sort((x, y) => x - y);
-const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"
+const matchName = (list, n) =>
+  list.find((x) => [x, nameShown(x)].some((y) => y.toLowerCase() === n.toLowerCase())) || n; // "mdf" typed by hand is still "MDF"
 const MOST = 200, // of one piece, in stock or in a search
-  MOST_TEXT = `${MOST} pieces is the most`;
+  MOST_TEXT = tr`${MOST} pieces is the most`;
 const MOST_SUPPLY = 999; // of one kind of hardware or paint
 const MOST_ML = 1e6, // of a bucket
   MOST_LEN = 2000, // of a screw, and its thickness
   MOST_D = 30;
 const oneDecimal = (x) => Math.round(toNumber(x) * 10) / 10;
-const piecesText = (n) => (n === 1 ? '1 piece' : n + ' pieces');
+const upperFirst = (t) => t[0].toUpperCase() + t.slice(1),
+  lowerFirst = (t) => (language === 'de' ? t : t[0].toLowerCase() + t.slice(1));
+const mmText = (t) => (t ? decimal(toNumber(t)) + ' mm' : '');
+// "A and B"
+const andList = (a) => a.join(` ${tr('and')} `);
+const piecesText = (n) => trN(n, '1 piece', '{0} pieces');
 const reducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// What a fresh app starts with.
+
+// Starting presets: thicknesses (mm) and full sheets (mm) from the Holz Possling online price list.
+// They are copied into the saved state, where the user adds, renames and removes them.
+const startMaterials = () => [
+  { n: 'MDF', t: [3, 4, 5, 6, 8, 10, 12, 16, 19, 22, 25], full: [[2800, 2070]] },
+  {
+    n: 'Birch ply',
+    t: [4, 6.5, 9, 12, 15, 18, 21, 24, 27, 30],
+    full: [
+      [2500, 1250],
+      [3000, 1500],
+    ],
+  },
+  { n: 'Chipboard', t: [8, 10, 13, 16, 19, 22, 25], full: [[2800, 2070]] },
+  { n: 'White chipboard', t: [12, 16, 19, 22, 25], full: [[2800, 2070]] },
+  { n: 'OSB', t: [12, 15, 18, 22], full: [[2500, 1250]] },
+  { n: 'Spruce 3-ply', t: [19, 22, 27], full: [[5000, 2050]] },
+  { n: 'Oak panel', t: [19, 26, 27, 38], full: [] },
+];
+const startLocations = () => ['Workshop', 'Storage shed'];
+
+// What the app came with is saved under its English name on every device, and shown in the language of this one. Once renamed, it is
+// somebody's own and stays as typed.
+const NAMES_SHOWN = {
+  'Birch ply': tr('Birch ply'),
+  Chipboard: tr('Chipboard'),
+  'White chipboard': tr('White chipboard'),
+  'Spruce 3-ply': tr('Spruce 3-ply'),
+  'Oak panel': tr('Oak panel'),
+  Workshop: tr('Workshop'),
+  'Storage shed': tr('Storage shed'),
+  'Bleed the compressor': tr('Bleed the compressor'),
+  'Change the saw blades': tr('Change the saw blades'),
+  'Empty the dust extractor': tr('Empty the dust extractor'),
+  'Clean the extractor filters': tr('Clean the extractor filters'),
+  'Sharpen chisels and plane blades': tr('Sharpen chisels and plane blades'),
+  'Clean and wax the machine tables': tr('Clean and wax the machine tables'),
+  'Check first aid kit and fire extinguisher': tr('Check first aid kit and fire extinguisher'),
+};
+const nameShown = (name) => (Object.hasOwn(NAMES_SHOWN, name) ? NAMES_SHOWN[name] : name);
 
 // Questions about the stock and its presets.
 
@@ -244,7 +323,7 @@ const stockIsShared = () => !!state.sync && !state.sync.stop;
 const backupIsDue = (list = [...notBackedUp(), ...suppliesNotBackedUp(), ...receiptsNotBackedUp()]) =>
   !stockIsShared() && (list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5));
 const sizeText = (p) => `${longSide(p)} × ${shortSide(p)} mm`,
-  pieceName = (p) => `${p.m}, ${p.t} mm`;
+  pieceName = (p) => `${nameShown(p.m)}, ${decimal(p.t)} mm`;
 // Whatever is new on a saved piece becomes a preset; returns what was learned.
 // A typed thickness first stays with its piece only, as it may be a one-off, such as a board sanded thin. Typed a second time, it joins the list.
 // typed: undefined learns at once (stock from early versions), true counts, false changes nothing. The first thickness of a new material is always learned.
@@ -260,7 +339,7 @@ function learnPresets(p, typed) {
   } else if (!m.t.includes(p.t)) {
     m.odd = m.odd?.filter((t) => t !== p.t);
     m.t = sortedUnique([...m.t, p.t]);
-    if (!out.length) out.push(p.t + ' mm');
+    if (!out.length) out.push(mmText(p.t));
   }
   if (!state.locs.includes(p.loc)) {
     state.locs.push(p.loc);
@@ -298,7 +377,7 @@ const slack = (p, [a, b]) => Math.min(longSide(p) - a, b ? shortSide(p) - b : 1e
 const area = (p) => p.l * p.w;
 // The filter "Status" of My stock. A piece can be two at once: partly reserved, or one of several alike.
 // What is used isn't in the stock any more, so it is only shown when asked for.
-const STATES = { free: 'Free', reserved: 'Reserved', used: 'Used' };
+const STATES = { free: tr('Free'), reserved: tr('Reserved'), used: tr('Used') };
 const suitsStatus = (st) => (p) =>
   !st.length || (st.includes('free') && freeCount(p) > 0) || (st.includes('reserved') && plannedFor(p.id).length > 0);
 // how many of a piece the filter means: 1 of 3 alike may be reserved
@@ -481,7 +560,11 @@ const grainLength = (p) => {
 // on an exact square both are the same, so there it is the side entered first (length) or second (width)
 const isSquare = (p) => toNumber(p.l) === toNumber(p.w);
 const grainSide = (p) =>
-  isSquare(p) ? `along the ${p.g ? 'width' : 'length'}` : `along the ${toNumber(grainLength(p))} mm side`;
+  isSquare(p)
+    ? p.g
+      ? tr('along the width')
+      : tr('along the length')
+    : tr`along the ${toNumber(grainLength(p))} mm side`;
 // the same with a small arrow for squares, sloping like that side in the drawing
 const grainHtml = (p) =>
   grainSide(p) + (isSquare(p) ? `<span class="along${p.g ? ' across' : ''}">${icon('along')}</span>` : '');
@@ -1373,7 +1456,7 @@ function paintBox(cv) {
   g.textAlign = 'left';
   g.textBaseline = 'middle';
   g.fillStyle = ink;
-  const tt = String(p.t),
+  const tt = decimal(p.t),
     ty = (c[0][1] + c[1][1]) / 2;
   g.fillText(tt, x + 8, ty);
   const tw = g.measureText(tt).width;
@@ -1632,10 +1715,10 @@ const drawingLook = (p, marked, big) => {
 const drawingHtml = (p, n, count, big) => {
   const areas = drawnAreas(p, n, count),
     marked = (count && n?.[1]) || (areas.held.length && !areas.held.whole);
-  return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
+  return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(count ? tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick`)}"></canvas>`;
 };
 const cutsDrawing = (p, cuts, held) =>
-  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held })} data-cuts="${esc(JSON.stringify(cuts))}" role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
+  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held })} data-cuts="${esc(JSON.stringify(cuts))}" role="img" aria-label="${esc(tr`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');
@@ -1710,20 +1793,20 @@ function showPiece(p) {
   if (!p) {
     $('view').className = 'empty';
     $('view').innerHTML =
-      '<div class="card"><header><h1>This link is incomplete</h1></header><dl><div><dd>Please ask for it again.</dd></div></dl></div>';
+      `<div class="card"><header><h1>${tr('This link is incomplete')}</h1></header><dl><div><dd>${tr('Please ask for it again.')}</dd></div></dl></div>`;
     return;
   }
   const facts = [
-    ['Material', esc(p.m)],
-    ['Thickness', `${p.t} mm`],
-    [p.q > 1 ? 'Area of each' : 'Area', `${(area(p) / 1e6).toFixed(2)} m²`],
-    ['How many', piecesText(p.q)],
-    ...(showsGrain(p.m) ? [['Grain', grainSide(p).replace(/^a/, 'A')]] : []),
-    ...(p.re ? [['Origin', 'Reclaimed']] : []),
+    [tr('Material'), esc(nameShown(p.m))],
+    [tr('Thickness'), mmText(p.t)],
+    [p.q > 1 ? tr('Area of each') : tr('Area'), `${decimal((area(p) / 1e6).toFixed(2))} m²`],
+    [tr('How many'), piecesText(p.q)],
+    ...(showsGrain(p.m) ? [[tr('Grain'), upperFirst(grainSide(p))]] : []),
+    ...(p.re ? [[tr('Origin'), tr('Reclaimed')]] : []),
   ];
-  document.title = `${p.m}, ${longSide(p)} × ${shortSide(p)} × ${p.t} mm`;
+  document.title = `${nameShown(p.m)}, ${longSide(p)} × ${shortSide(p)} × ${mmText(p.t)}`;
   $('view').innerHTML =
-    `<canvas class="box" data-p="${p.id}" data-big="1"${stackStyle(p, 1)} role="img" aria-label="Drawing of the piece, which can be turned"></canvas><div class="card"><header>${p.no ? `<span class="no">${esc(p.no)}</span>` : ''}<h1>${longSide(p)} × ${shortSide(p)} <small>mm</small></h1></header><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>${p.day ? `<p class="asof">As of ${new Date(p.day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>` : ''}`;
+    `<canvas class="box" data-p="${p.id}" data-big="1"${stackStyle(p, 1)} role="img" aria-label="${tr('Drawing of the piece, which can be turned')}"></canvas><div class="card"><header>${p.no ? `<span class="no">${esc(p.no)}</span>` : ''}<h1>${longSide(p)} × ${shortSide(p)} <small>mm</small></h1></header><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>${p.day ? `<p class="asof">${tr`As of ${new Date(p.day).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })}`}</p>` : ''}`;
   paintDrawings(true);
 }
 showPiece(piece);

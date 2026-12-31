@@ -577,7 +577,7 @@ function paintBox(cv) {
   g.textAlign = 'left';
   g.textBaseline = 'middle';
   g.fillStyle = ink;
-  const tt = String(p.t),
+  const tt = decimal(p.t),
     ty = (c[0][1] + c[1][1]) / 2;
   g.fillText(tt, x + 8, ty);
   const tw = g.measureText(tt).width;
@@ -836,10 +836,10 @@ const drawingLook = (p, marked, big) => {
 const drawingHtml = (p, n, count, big) => {
   const areas = drawnAreas(p, n, count),
     marked = (count && n?.[1]) || (areas.held.length && !areas.held.whole);
-  return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, ${p.t} mm thick${count ? `, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : ''}`)}"></canvas>`;
+  return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(count ? tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick`)}"></canvas>`;
 };
 const cutsDrawing = (p, cuts, held) =>
-  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held })} data-cuts="${esc(JSON.stringify(cuts))}" role="img" aria-label="${esc(`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
+  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held })} data-cuts="${esc(JSON.stringify(cuts))}" role="img" aria-label="${esc(tr`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');

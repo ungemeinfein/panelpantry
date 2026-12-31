@@ -26,7 +26,7 @@ function originsOf(keys) {
       ? { a: 'toproject', v: `${pr.id}|${x.id}`, same: pr.id, name: projectHtml(pr), i: 'list' }
       : pieceById(x.src)
         ? { a: 'topiece', v: x.src, same: x.src, name: `${sizeText(pieceById(x.src))} ${plateHtml(pieceById(x.src))}`, i: 'stock' } // prettier-ignore
-        : { a: 'editline', v: x.id, same: `${x.l}|${x.w}`, name: `${sizeText(x)}, no project`, i: 'edit' },
+        : { a: 'editline', v: x.id, same: `${x.l}|${x.w}`, name: tr`${sizeText(x)}, no project`, i: 'edit' },
   );
   return all.filter((o, k) => all.findIndex((x) => x.a === o.a && x.same === o.same) === k);
 }
@@ -57,23 +57,23 @@ Object.assign(screens, {
     const { pick } = state.sf,
       all = unique([...shopSources(), ...pick.map(Number)]).map(String);
     return {
-      h: `<h1>Filter by project</h1>${tickButtons('sf.pick', all, pick, (id) => (+id ? projectHtml(projectById(+id)) : 'No project'))}`,
-      b: `<button class="main" id="next" data-a="shopfiltered">${pick.length ? 'Show these' : 'All projects'}</button>`,
+      h: `<h1>${tr('Filter by project')}</h1>${tickButtons('sf.pick', all, pick, (id) => (+id ? projectHtml(projectById(+id)) : tr('No project')))}`,
+      b: `<button class="main" id="next" data-a="shopfiltered">${pick.length ? tr('Show these') : tr('All projects')}</button>`,
     };
   },
   // a size on the list that belongs to no project
   shopsize() {
     const x = state.part;
     return {
-      h: `<h1>${esc(pieceName(x))}</h1><div class="partin"><div class="sizes">${partField('l', 'Length, mm', x.l, 'onward', 1)}${partField('w', 'Width, mm', x.w, 'onward', 1)}${partField('n', 'Pieces', x.n, 'onward', 1)}</div></div><div class="links">${actionButton('droploose', '', 'Take it off the list', 'link')}</div>`,
-      b: '<button class="main" id="next" data-a="saveline">Save</button>',
+      h: `<h1>${esc(pieceName(x))}</h1><div class="partin"><div class="sizes">${partField('l', tr('Length, mm'), x.l, 'onward', 1)}${partField('w', tr('Width, mm'), x.w, 'onward', 1)}${partField('n', tr('Pieces'), x.n, 'onward', 1)}</div></div><div class="links">${actionButton('droploose', '', tr('Take it off the list'), 'link')}</div>`,
+      b: `<button class="main" id="next" data-a="saveline">${tr('Save')}</button>`,
     };
   },
   // one of the other items
   shopitem() {
     return {
-      h: `<div class="partin">${partField('text', 'Item', state.part.text, 'saveitem')}</div><div class="links">${actionButton('dropitem', '', 'Take it off the list', 'link')}</div>`,
-      b: '<button class="main" id="next" data-a="saveitem">Save</button>',
+      h: `<div class="partin">${partField('text', tr('Item'), state.part.text, 'saveitem')}</div><div class="links">${actionButton('dropitem', '', tr('Take it off the list'), 'link')}</div>`,
+      b: `<button class="main" id="next" data-a="saveitem">${tr('Save')}</button>`,
     };
   },
 });
@@ -84,7 +84,7 @@ Object.assign(actions, {
     if (!all.length) return;
     if (all.length === 1) return actions[all[0].a]({ v: all[0].v });
     openSheet(
-      'Where it is from',
+      tr('Where it is from'),
       `<ul>${all.map((o, i) => `<li><button data-a="${o.a}" data-v="${o.v}" id="from-${i}">${icon(o.i)}<span>${o.name}</span></button></li>`).join('')}</ul>`,
     );
   },
@@ -129,7 +129,7 @@ Object.assign(actions, {
     const pr = looseProject(),
       x = looseById(state.part.id);
     if (x) {
-      rememberUndo(`Off the shopping list: ${pieceName(x)}, ${sizeText(x)}.`);
+      rememberUndo(tr`Off the shopping list: ${pieceName(x)}, ${sizeText(x)}.`);
       keepOnly(x);
       pr.parts = pr.parts.filter((y) => y !== x);
     }
@@ -147,7 +147,7 @@ Object.assign(actions, {
       x = state.extras.find((x) => x.id === state.part.id);
     if (!text) return $('n-part.text').focus();
     if (state.extras.some((y) => y !== x && !y.at && y.text.toLowerCase() === text.toLowerCase()))
-      return showError('That is already on the list.');
+      return showError(tr('That is already on the list.'));
     dropUndo();
     if (x) x.text = text;
     actions.back();
@@ -156,7 +156,7 @@ Object.assign(actions, {
   dropitem() {
     const x = state.extras.find((x) => x.id === state.part.id);
     if (x) {
-      rememberUndo(`Off the shopping list: ${x.text}.`);
+      rememberUndo(tr`Off the shopping list: ${x.text}.`);
       state.extras = state.extras.filter((y) => y !== x);
     }
     actions.back();
@@ -173,23 +173,23 @@ Object.assign(actions, {
       choice = (v, on, name, small, off) =>
         `<li><button role="radio" aria-checked="${on}" id="as-${v}" data-a="buyas" data-v="${v}|${esc(d.v)}"${off ? ' disabled' : ''}><i class="radio"></i><span>${name}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
     openSheet(
-      `Options for ${esc(pieceName(g))}`,
+      tr`Options for ${esc(pieceName(g))}`,
       `<p class="about"><b>${esc(pieceName(g))}</b></p><ul>${
         cut
-          ? choice('cut', !full, 'Cut to size', about(estimate(g))) +
+          ? choice('cut', !full, tr('Cut to size'), about(estimate(g))) +
             choice(
               'full',
               full,
-              'Full sheets',
+              tr('Full sheets'),
               sheets
-                ? [plural(sum(sheets, (x) => x.n), 'sheet'), about(estimate(g, true)).replace('A', 'a')].filter(Boolean).join(', ') // prettier-ignore
+                ? [plural(sum(sheets, (x) => x.n), 'sheet'), lowerFirst(about(estimate(g, true)))].filter(Boolean).join(', ') // prettier-ignore
                 : materialByName(g.m)?.full.length
-                  ? 'Too big for a full sheet'
-                  : 'No full sheet size entered',
+                  ? tr('Too big for a full sheet')
+                  : tr('No full sheet size entered'),
               !sheets,
             )
           : ''
-      }${materialByName(g.m) ? `<li><button data-a="setprice" data-v="${esc(d.v)}" id="s-price">${icon('edit')}<span>Price and product number</span></button></li>` : ''}<li><button data-a="groupbought" data-v="${esc(keys)}" id="l-groupbought">${icon('tick')}<span>Mark all as bought</span></button></li></ul>`,
+      }${materialByName(g.m) ? `<li><button data-a="setprice" data-v="${esc(d.v)}" id="s-price">${icon('edit')}<span>${tr('Price and product number')}</span></button></li>` : ''}<li><button data-a="groupbought" data-v="${esc(keys)}" id="l-groupbought">${icon('tick')}<span>${tr('Mark all as bought')}</span></button></li></ul>`,
     );
   },
   // the filter by project, built like those of My stock
@@ -212,21 +212,21 @@ Object.assign(actions, {
       others = withOthers(),
       option = (go, i, t, v = '') => `<li><button data-a="${go}" data-v="${v}" id="a-${go}">${icon(i)}<span>${t}</span></button></li>`; // prettier-ignore
     openSheet(
-      'Options for the shopping list',
-      `<ul>${text ? option('sharelist', 'share', text === copiedText ? 'Copied' : 'Share') : ''}${shoppingList(shoppingScope()).length || (others && state.extras.some((x) => !x.at)) ? option('allbought', 'tick', `Mark ${some ? 'all of these' : 'everything'} as bought${others && lowSupplies().length ? ', except hardware and paint' : ''}`) : ''}${option('emptylist', 'clear', some ? 'Take all of these off the list' : 'Empty the list')}</ul>`,
+      tr('Options for the shopping list'),
+      `<ul>${text ? option('sharelist', 'share', text === copiedText ? tr('Copied') : tr('Share')) : ''}${shoppingList(shoppingScope()).length || (others && state.extras.some((x) => !x.at)) ? option('allbought', 'tick', others && lowSupplies().length ? (some ? tr('Mark all of these as bought, except hardware and paint') : tr('Mark everything as bought, except hardware and paint')) : some ? tr('Mark all of these as bought') : tr('Mark everything as bought')) : ''}${option('emptylist', 'clear', some ? tr('Take all of these off the list') : tr('Empty the list'))}</ul>`,
     );
   },
   // not hardware and paint: each of them asks what goes into the stock
   allbought() {
     leaveOverlays();
-    rememberUndo('Everything marked as bought.');
+    rememberUndo(tr('Everything marked as bought.'));
     markBought(shoppingScope().flatMap((pr) => pr.parts));
     if (withOthers()) for (const x of state.extras) x.at ||= Date.now();
     render();
   },
   emptylist() {
     leaveOverlays();
-    rememberUndo(shopOf().length ? 'Off the shopping list.' : 'The shopping list is empty.');
+    rememberUndo(shopOf().length ? tr('Off the shopping list.') : tr('The shopping list is empty.'));
     for (const pr of shoppingScope())
       for (const x of pr.parts) {
         x.buy = 0;

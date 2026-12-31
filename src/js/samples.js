@@ -91,12 +91,12 @@ function removeSamples() {
           .filter((s) => gone.has(s.p))
           .map((s) => {
             const p = gone.get(s.p);
-            return `${pieceName(p)}${p.no ? ` (${p.no})` : ''} for ${pr.name}`;
+            return tr`${`${pieceName(p)}${p.no ? ` (${p.no})` : ''}`} for ${pr.name}`;
           }),
       ),
     );
   if (lost.length)
-    state.news = `The sample pieces are gone for good. No longer reserved, as it was one of them: ${lost.join('; ')}.`;
+    state.news = tr`The sample pieces are gone for good. No longer reserved, as it was one of them: ${lost.join('; ')}.`;
   const clean = (kind, list) => list.map((x) => withoutSample(kind, x)).filter(Boolean);
   state.stock = clean('s', stock);
   state.supplies = clean('u', supplies);

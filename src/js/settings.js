@@ -53,50 +53,74 @@ const backupIsTheAnswer = () => backupIsDue() && !SYNC;
 // widths of common saw blades, and the cautious one that counts as long as nothing is set
 const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
 
+// in both languages, so whoever ended up in the wrong one finds the way out
+const languageRow = () =>
+  linkRow('language', tr('Language'), {
+    small: language === 'de' ? 'Language' : 'Sprache',
+    value: LANGUAGES[language],
+  });
+// where there are no settings yet: straight to the other language
+const languageLink = () => {
+  const other = language === 'de' ? 'en' : 'de';
+  return actionButton('speak', other, LANGUAGES[other], 'link');
+};
+
 Object.assign(screens, {
   // what changes results first, then what can be lost, then looks
   settings() {
     const looks =
-      exampleDrawing(referenceKey(), `Example with ${reference().name.toLowerCase()}`) +
-      linkRow('sizereference', 'Size reference', { value: reference().name }) +
-      switchRow('real', 'real', state.real, 'Realistic thickness');
+      exampleDrawing(referenceKey(), tr`Example with ${midSentence(reference().name)}`) +
+      linkRow('sizereference', tr('Size reference'), { value: reference().name }) +
+      switchRow('real', 'real', state.real, tr('Realistic thickness'));
     if (isGuest())
-      return { h: `<h1 class="vh">App settings</h1>${setCard(looks, 'Lists and drawings')}${privacyCard()}` };
+      return {
+        h: `<h1 class="vh">${tr('App settings')}</h1>${setCard(looks, tr('Lists and drawings'))}${setCard(languageRow())}${privacyCard()}`,
+      };
     const waiting = stockIsShared() ? [] : backupWaiting();
     return {
-      h: `<h1 class="vh">App settings</h1>${setCard(
-        linkRow('sawwidth', 'Saw blade width', { value: `${sawWidth()} mm` }) +
-          linkRow('presets', 'Materials and locations'),
-        'Workshop',
+      h: `<h1 class="vh">${tr('App settings')}</h1>${setCard(
+        linkRow('sawwidth', tr('Saw blade width'), { value: `${decimal(sawWidth())} mm` }) +
+          linkRow('presets', tr('Materials and locations')),
+        tr('Workshop'),
       )}${setCard(
-        linkRow('files', 'Backup and export', {
+        linkRow('files', tr('Backup and export'), {
           due: backupIsTheAnswer(),
           small: waiting.length
-            ? `${waiting.join(', ')} not backed up`
+            ? tr`${waiting.join(', ')} not backed up`
             : state.backed
-              ? `Last saved ${esc(state.backed)}`
+              ? tr`Last saved ${esc(state.backed)}`
               : '',
         }),
-        'Your data',
+        tr('Your data'),
       )}${setCard(
-        looks + switchRow('swipes', 'cards', state.swipes, 'Swipe for options', 'Instead of the three dots'),
-        'Lists and drawings',
-      )}${setCard(switchRow('dailyfact', 'nofact', !state.nofact, 'Daily fun fact'), 'Home screen')}${privacyCard()}`,
+        looks + switchRow('swipes', 'cards', state.swipes, tr('Swipe for options'), tr('Instead of the three dots')),
+        tr('Lists and drawings'),
+      )}${setCard(switchRow('dailyfact', 'nofact', !state.nofact, tr('Daily fun fact')), tr('Home screen'))}${setCard(languageRow())}${privacyCard()}`,
     };
   },
   sawwidth() {
     const now = sawWidth();
     return {
-      h: `<h1 class="vh">Saw blade width</h1>${choiceCard(
-        'Saw blade width',
-        SAW_WIDTHS.map((mm) => choiceRow('saw', mm, mm === now, `${mm} mm`)).join(''),
-      )}<label class="lab">Another width, mm<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(now) ? '' : now}"></label>`,
+      h: `<h1 class="vh">${tr('Saw blade width')}</h1>${choiceCard(
+        tr('Saw blade width'),
+        SAW_WIDTHS.map((mm) => choiceRow('saw', mm, mm === now, `${decimal(mm)} mm`)).join(''),
+      )}<label class="lab">${tr('Another width, mm')}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(now) ? '' : decimal(now)}"></label>`,
+    };
+  },
+  language() {
+    return {
+      h: `<h1 class="vh">${tr('Language')}</h1>${choiceCard(
+        tr('Language'),
+        Object.entries(LANGUAGES)
+          .map(([key, name]) => choiceRow('speak', key, key === language, name))
+          .join(''),
+      )}<p class="soft">${tr('For this device only. What you typed yourself stays as it is.')}</p>`,
     };
   },
   sizereference() {
     return {
-      h: `<h1 class="vh">Size reference</h1>${choiceCard(
-        'Size reference',
+      h: `<h1 class="vh">${tr('Size reference')}</h1>${choiceCard(
+        tr('Size reference'),
         Object.entries(REFERENCES)
           .map(([key, { name }]) => choiceRow('ref', key, key === referenceKey(), name, exampleDrawing(key)))
           .join(''),
@@ -107,6 +131,13 @@ Object.assign(screens, {
 Object.assign(actions, {
   page(d) {
     go(d.v);
+  },
+  // every text is looked up as the page loads, so it loads anew
+  speak(d) {
+    if (d.v === language) return;
+    localStorage.setItem(LANGUAGE_KEY, d.v);
+    save();
+    location.reload();
   },
   real(d) {
     state.real = +d.v;
@@ -124,7 +155,7 @@ Object.assign(actions, {
     const text = input.value.trim(),
       mm = readSawWidth(text);
     if (mm) setSawWidth(mm);
-    state.err = text && !mm ? 'A saw blade is between 1 and 10 mm wide.' : '';
+    state.err = text && !mm ? tr('A saw blade is between 1 and 10 mm wide.') : '';
     setTimeout(render, 200); // as in rename()
   },
   // the switch says whether there is one, the saved field whether there is none

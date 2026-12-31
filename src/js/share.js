@@ -137,11 +137,11 @@ const sharePiece = async (p) => {
     unit: 'mm',
     middle: shareDrawing(p, 880, 430),
     cells: [
-      [p.m],
-      [`${p.t} mm thick`],
+      [nameShown(p.m)],
+      [tr`${decimal(p.t)} mm thick`],
       ...(n > 1 ? [[piecesText(n)]] : []),
-      ...(p.re ? [['Reclaimed']] : []),
-      ...(showsGrain(p.m) ? [[`Grain ${grainSide(p)}`, 1]] : []),
+      ...(p.re ? [[tr('Reclaimed')]] : []),
+      ...(showsGrain(p.m) ? [[tr`Grain ${grainSide(p)}`, 1]] : []),
     ],
     photo: first && (await loadPicture(first)),
   });
@@ -177,7 +177,7 @@ const shareSupply = async (s) => {
       ...(BASES[s.base] ? [[BASES[s.base]]] : []),
       ...(ralText(s.ral) ? [[ralText(s.ral)]] : []),
       [amountText(s)],
-      ...(s.no ? [[`Item no. ${s.no}`]] : []),
+      ...(s.no ? [[tr`Item no. ${s.no}`]] : []),
     ],
   });
 };
@@ -198,7 +198,7 @@ const shareReady = (kind, id) => {
       key,
       file:
         kind === 'piece'
-          ? sharePiece(x).then((c) => shareFile(c, `${x.m} ${longSide(x)} × ${shortSide(x)} × ${x.t} mm`))
+          ? sharePiece(x).then((c) => shareFile(c, `${nameShown(x.m)} ${longSide(x)} × ${shortSide(x)} × ${x.t} mm`))
           : shareSupply(x).then((c) => shareFile(c, supplyName(x))),
     };
     sharing.file.catch(() => {}); // told after the tap
@@ -213,9 +213,10 @@ const prepareShare = (kind, id) => {
 // what stands in front of the link; he can still change it in the chat
 const linkText = (p, n) => {
   // "birch ply" inside a sentence, but MDF, and what he named himself stays as he wrote it
-  const m =
-    startMaterials().some((x) => x.n === p.m) && /^.[a-z]/.test(p.m) ? p.m[0].toLowerCase() + p.m.slice(1) : p.m;
-  return `Look at ${n > 1 ? `these ${n} pieces` : 'this piece'} of ${p.t} mm ${m}, ${sizeText(p)}`;
+  const m = startMaterials().some((x) => x.n === p.m) && /^.[a-z]/.test(p.m) ? lowerFirst(nameShown(p.m)) : p.m;
+  return n > 1
+    ? tr`Look at these ${n} pieces of ${decimal(p.t)} mm ${m}, ${sizeText(p)}`
+    : tr`Look at this piece of ${decimal(p.t)} mm ${m}, ${sizeText(p)}`;
 };
 
 const shareItem = async (kind, id) => {
@@ -225,9 +226,9 @@ const shareItem = async (kind, id) => {
   try {
     const done = await saveFile(await shareReady(kind, id), text);
     if (done !== 'saved' || !text || !(await copyText(text))) return;
-    openSheet('Picture saved, link copied', '<p class="about"><b>Picture saved, link copied</b></p>');
+    openSheet(tr('Picture saved, link copied'), `<p class="about"><b>${tr('Picture saved, link copied')}</b></p>`);
   } catch {
-    showError('Sharing did not work here.');
+    showError(tr('Sharing did not work here.'));
   }
 };
 Object.assign(actions, {

@@ -18,7 +18,7 @@ const linesOf = (keys) => reservedLines((x) => keys.includes(x.key));
 const onPiece = (id) => reservedLines((x) => x.p.id === id);
 const sizeOfLine = (x) => (x.c ? { l: Math.max(x.c[2], x.c[3]), w: Math.min(x.c[2], x.c[3]) } : x.p);
 // a small filled tag, never a frame: that is how the numbers on the wood look
-const markHtml = (label) => (label ? `<span class="mark"><span class="vh">Cut </span>${label}</span>` : '');
+const markHtml = (label) => (label ? `<span class="mark"><span class="vh">${tr('Cut')} </span>${label}</span>` : '');
 // a project's name with its letters behind it, wherever it stands as text: that is how he learns what MB1 belongs to.
 // Only where the labels of its cuts stand right next to it they are left out, or the same tag is there twice: lines = what is listed there.
 const projectHtml = (pr, lines = []) => {
@@ -27,7 +27,7 @@ const projectHtml = (pr, lines = []) => {
   return `${esc(start)}<span class="letters">${esc(end)} <span class="mark">${pr.let}</span></span>`;
 };
 const nameOfPart = (x) => x.c && x.pr.parts.find((y) => y.id === x.c[4])?.name;
-const wholeText = (x) => `Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'}`;
+const wholeText = (x) => (isFullSheet(x.p) ? tr('Whole sheet') : tr('Whole piece'));
 // One reserved cut in a list. The label in front of the size is its own; the number of the sheet it is on is one of the facts.
 //   'piece'  on the page of its sheet: a tap shows the options, as a cut has no page
 //   'all'    in the list of everything reserved: a tap opens the sheet, the box picks
@@ -36,7 +36,7 @@ const lineRow = (x, where) => {
   const name = nameOfPart(x),
     size = sizeOfLine(x),
     called = `${x.label || wholeText(x)}, ${sizeText(size)}`,
-    tick = { a: 'pickline', v: x.key, on: state.picked?.includes(x.key), id: `tick-${x.key}`, label: `Pick ${called}` }, // prettier-ignore
+    tick = { a: 'pickline', v: x.key, on: state.picked?.includes(x.key), id: `tick-${x.key}`, label: tr`Pick ${called}` }, // prettier-ignore
     dots = dotsButton('cutmenu', x.key, called),
     head = { id: `line-${x.key}`, kind: 'line', labels: markHtml(x.label), title: bigSizeHtml(size) },
     part = x.c ? esc(name || '') : wholeText(x);
@@ -56,7 +56,7 @@ const lineRow = (x, where) => {
 const linesHtml = (p, held) => {
   const all = onPiece(p.id);
   return all.length
-    ? `<section class="field"><div class="grouphead"><h2>Reserved</h2>${heldNote(held, 'Cut them where you like')}</div><ul class="rows">${unique(
+    ? `<section class="field"><div class="grouphead"><h2>${tr('Reserved')}</h2>${heldNote(held, tr('Cut them where you like'))}</div><ul class="rows">${unique(
         all.map((x) => x.pr),
       )
         .map(
@@ -69,9 +69,16 @@ const linesHtml = (p, held) => {
         .join('')}</ul></section>`
     : '';
 };
-const cutWord = (lines) => (lines.every((x) => !x.c) ? 'used' : 'cut');
 const pickedText = (lines) =>
-  lines.length > 1 ? `I ${cutWord(lines)} these ${lines.length}` : lines.length ? `I ${cutWord(lines)} ${lines[0].c ? lines[0].label : 'it'}` : 'I cut these'; // prettier-ignore
+  !lines.length
+    ? tr('I cut these')
+    : lines.length > 1
+      ? lines.some((x) => x.c)
+        ? tr`I cut these ${lines.length}`
+        : tr`I used these ${lines.length}`
+      : lines[0].c
+        ? tr`I cut ${lines[0].label}`
+        : tr('I used it');
 
 // Where to go on after using or releasing something. A piece that is gone has no page any more, so it is the screen before that.
 const whence = () => {
@@ -137,18 +144,17 @@ function useLines(keys) {
         .filter((j) => j.mine.length),
     ),
     cuts = lines.filter((x) => x.c).length,
-    [{ p: first }] = jobs;
+    [{ p: first }] = jobs,
+    from = jobs.length > 1 ? piecesText(jobs.length) : `${pieceName(first)}, ${sizeText(first)}`;
   state.used = state.form = null;
-  rememberUndo(
-    `${cuts ? `Cut: ${partsText(cuts)}` : 'Used'}${jobs.length > 1 ? `${cuts ? ' from' : ':'} ${piecesText(jobs.length)}` : `${cuts ? ' from' : ':'} ${pieceName(first)}, ${sizeText(first)}`}.`,
-  );
+  rememberUndo(cuts ? tr`Cut: ${partsText(cuts)} from ${from}.` : tr`Used: ${from}.`);
   const list = jobs.map(({ p, k, mine }) => {
     const owners = unique(mine.map((x) => x.pr)),
       took = (o, c) => mine.some((x) => x.s === o.s && (!c || !x.c || x.key === cutKeyOf(o.pr, c))),
       was = { ...p, n: 1 },
       { taken, waiting, lost } = useSheets(p, [k], owners[0], took);
     for (const pr of owners.slice(1)) noteUsed(pr, p, 1);
-    if (lost.length) state.undo.text += ` It was reserved for ${lost.join(' and ')}.`;
+    if (lost.length) state.undo.text += tr` It was reserved for ${andList(lost)}.`;
     const log = logUse(p, 1, owners[0]);
     if (p.q > 1) p.q--;
     else state.stock.splice(state.stock.indexOf(p), 1);
@@ -182,7 +188,18 @@ const releaseLines = (keys) => {
     cuts = lines.filter((x) => x.c);
   if (!lines.length) return render();
   rememberUndo(
-    `${lines.length > 1 ? `${lines.length} reservations` : cuts.length ? `Reservation ${lines[0].label}` : 'Reservation'} removed.${cuts.length ? ` ${cuts.length > 1 ? 'The parts are' : 'The part is'} off the project’s list too.` : ''}`,
+    [
+      lines.length > 1
+        ? tr`${lines.length} reservations removed.`
+        : cuts.length
+          ? tr`Reservation ${lines[0].label} removed.`
+          : tr('Reservation removed.'),
+      cuts.length > 1
+        ? tr('The parts are off the project’s list too.')
+        : cuts.length && tr('The part is off the project’s list too.'),
+    ]
+      .filter(Boolean)
+      .join(' '),
   );
   lines.forEach(dropLine);
   state.picked = [];
@@ -197,17 +214,17 @@ Object.assign(screens, {
       picked = (state.picked = (state.picked || []).filter((k) => all.some((x) => x.key === k))),
       lines = all.filter((x) => picked.includes(x.key));
     return {
-      h: `${only ? `<h1><span class="vh">Reserved for </span>${projectHtml(projectById(only), all)}</h1>` : '<h1 class="vh">Reserved</h1>'}${
+      h: `${only ? `<h1><span class="vh">${tr('Reserved for')} </span>${projectHtml(projectById(only), all)}</h1>` : `<h1 class="vh">${tr('Reserved')}</h1>`}${
         unique(all.map((x) => x.pr))
           .map((pr) => {
             const own = all.filter((x) => x.pr === pr),
               full = own.every((x) => picked.includes(x.key));
-            return `<section class="field"><div class="grouphead"><h2>${only ? partsText(own.length).replace('part', 'cut') : projectHtml(pr, own)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? 'None' : 'Select all', 'link') : ''}</div>${listHtml(own.map((x) => lineRow(x, 'all')))}</section>`;
+            return `<section class="field"><div class="grouphead"><h2>${only ? trN(own.length, '1 cut', '{0} cuts') : projectHtml(pr, own)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? tr('None') : tr('Select all'), 'link') : ''}</div>${listHtml(own.map((x) => lineRow(x, 'all')))}</section>`;
           })
-          .join('') || '<h2>Nothing is reserved.</h2>'
+          .join('') || `<h2>${tr('Nothing is reserved.')}</h2>`
       }`,
       b: lines.length
-        ? `${actionButton('droppicked', '', lines.length > 1 ? 'Remove reservations' : 'Remove reservation', 'link')}<button class="main" id="next" data-a="usepicked">${pickedText(lines)}</button>`
+        ? `${actionButton('droppicked', '', lines.length > 1 ? tr('Remove reservations') : tr('Remove reservation'), 'link')}<button class="main" id="next" data-a="usepicked">${pickedText(lines)}</button>`
         : '',
     };
   },
@@ -217,17 +234,17 @@ Object.assign(screens, {
       field = (k, label, go) =>
         `<label class="lab">${label}<input type="text" autocomplete="off" inputmode="numeric" maxlength="6" enterkeyhint="${go === 'saverecut' ? 'done' : 'next'}" id="n-recut.${k}" data-in="recut.${k}" data-go="${go}" value="${esc(state.recut[k])}"></label>`;
     return {
-      h: `${answerPills(x.pr.name)}<h1>Change size</h1><div class="lead">${markHtml(x.label)}<span>on ${esc(pieceName(x.p))}, ${sizeText(x.p)}</span></div><div class="partin"><div class="sizes two">${field('l', 'Length, mm', 'recutwidth')}${field('w', 'Width, mm', 'saverecut')}</div></div>`,
-      b: '<button class="main" id="next" data-a="saverecut">Save</button>',
+      h: `${answerPills(x.pr.name)}<h1>${tr('Change size')}</h1><div class="lead">${markHtml(x.label)}<span>${tr`on ${esc(pieceName(x.p))}, ${sizeText(x.p)}`}</span></div><div class="partin"><div class="sizes two">${field('l', tr('Length, mm'), 'recutwidth')}${field('w', tr('Width, mm'), 'saverecut')}</div></div>`,
+      b: `<button class="main" id="next" data-a="saverecut">${tr('Save')}</button>`,
     };
   },
   // several sheets were cut: what is left of each, in one go
   rests() {
     return {
-      h: `<div><h1>What is left?</h1><p class="soft">Calculated sizes</p></div>${state.rests.list
+      h: `<div><h1>${tr('What is left?')}</h1><p class="soft">${tr('Calculated sizes')}</p></div>${state.rests.list
         .map((u, i) =>
           u.rest.length
-            ? `<section class="field"><h2>From ${u.no ? u.no + ', ' : ''}${esc(pieceName(u))}</h2>${listHtml(
+            ? `<section class="field"><h2>${tr`From ${(u.no ? u.no + ', ' : '') + esc(pieceName(u))}`}</h2>${listHtml(
                 u.rest.map(([l, w], j) =>
                   listItem({
                     id: `rest-${i}-${j}`,
@@ -239,25 +256,25 @@ Object.assign(screens, {
             : '',
         )
         .join('')}`,
-      b: '<button class="main" id="next" data-a="restsdone">Done</button>',
+      b: `<button class="main" id="next" data-a="restsdone">${tr('Done')}</button>`,
       nobar: 1,
     };
   },
   marks() {
     return {
-      h: `<h1>Write these on the offcuts</h1>${listHtml(
+      h: `<h1>${tr('Write these on the offcuts')}</h1>${listHtml(
         state.marks.list
           .map(([id, n]) => [pieceById(id), n])
           // the number is what this screen is about, so here it is big and not in front of the size
           .map(([p, n]) =>
             listItem({
               title: bigSizeHtml(p),
-              what: `${esc(pieceName(p))}${n > 1 ? `, ${n} pieces` : ''}`,
+              what: `${esc(pieceName(p))}${n > 1 ? `, ${piecesText(n)}` : ''}`,
               side: `<strong>${p.no}</strong>`,
             }),
           ),
       )}`,
-      b: '<button class="main" id="next" data-a="marksdone">Done</button>',
+      b: `<button class="main" id="next" data-a="marksdone">${tr('Done')}</button>`,
       nobar: 1,
     };
   },
@@ -302,8 +319,8 @@ Object.assign(actions, {
       it = (go, i, t, small) =>
         `<li><button data-a="${go}" data-v="${x.key}" id="x-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
     openSheet(
-      `Options for ${x.label || wholeText(x)}, ${sizeText(size)}`,
-      `<div class="about cut"><p class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></p><p>For ${projectHtml(x.pr, [x])}${name ? `, ${esc(name)}` : ''}</p><p>${x.c ? 'On' : `Whole ${isFullSheet(x.p) ? 'sheet' : 'piece'},`} ${esc(pieceName(x.p))} ${plateHtml(x.p)}</p></div><ul>${it('useline', 'tick', x.c ? 'I cut this' : 'I used it')}${x.c ? it('recut', 'edit', 'Change size') : ''}${it('moveline', 'list', 'Move to another project')}${it('dropline', 'clear', 'Remove reservation', x.c ? 'Free again, and off the project’s list' : 'Free again for other projects')}</ul>`,
+      tr`Options for ${x.label || wholeText(x)}, ${sizeText(size)}`,
+      `<div class="about cut"><p class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></p><p>${tr`For ${projectHtml(x.pr, [x]) + (name ? `, ${esc(name)}` : '')}`}</p><p>${x.c ? tr`On ${esc(pieceName(x.p))}` : `${wholeText(x)}, ${esc(pieceName(x.p))}`} ${plateHtml(x.p)}</p></div><ul>${it('useline', 'tick', x.c ? tr('I cut this') : tr('I used it'))}${x.c ? it('recut', 'edit', tr('Change size')) : ''}${it('moveline', 'list', tr('Move to another project'))}${it('dropline', 'clear', tr('Remove reservation'), x.c ? tr('Free again, and off the project’s list') : tr('Free again for other projects'))}</ul>`,
     );
   },
   useline(d) {
@@ -321,8 +338,8 @@ Object.assign(actions, {
     if (all.length < 2) return releaseLines(all.map((x) => x.key));
     const names = unique(all.map((x) => esc(x.pr.name)));
     openSheet(
-      'Make it free?',
-      `<div class="about"><b>Remove all ${all.length} reservations?</b><p>For ${names.join(', ')}.${all.some((x) => x.c) ? ` The parts go off the ${names.length > 1 ? 'projects’ lists' : 'project’s list'} too.` : ''}</p></div><ul><li><button data-a="freeall" id="x-freeall">${icon('clear')}<span>Remove all ${all.length}</span></button></li></ul>`,
+      tr('Make it free?'),
+      `<div class="about"><b>${tr`Remove all ${all.length} reservations?`}</b><p>${tr`For ${names.join(', ')}.`}${!all.some((x) => x.c) ? '' : ` ${names.length > 1 ? tr('The parts go off the projects’ lists too.') : tr('The parts go off the project’s list too.')}`}</p></div><ul><li><button data-a="freeall" id="x-freeall">${icon('clear')}<span>${tr`Remove all ${all.length}`}</span></button></li></ul>`,
     );
   },
   freeall() {
@@ -351,14 +368,14 @@ Object.assign(actions, {
       l = Math.max(a, b),
       w = Math.min(a, b);
     if (!w) return $(a ? 'n-recut.w' : 'n-recut.l').focus();
-    if (l > longSide(x.p) || w > shortSide(x.p)) return showError(`The piece is only ${sizeText(x.p)}.`);
+    if (l > longSide(x.p) || w > shortSide(x.p)) return showError(tr`The piece is only ${sizeText(x.p)}.`);
     const was = sizeOfLine(x);
     if (was.l !== l || was.w !== w) {
       const name = nameOfPart(x);
-      rememberUndo(`${sizeText({ l, w })} instead of ${sizeText(was)}.`);
+      rememberUndo(tr`${sizeText({ l, w })} instead of ${sizeText(was)}.`);
       dropLine(x);
       const known = new Set(x.pr.parts);
-      if (reserveCuts(x.pr, x.p, [l, w], 1, 1)) state.undo.text += ' It may be tight.';
+      if (reserveCuts(x.pr, x.p, [l, w], 1, 1)) state.undo.text += ` ${tr('It may be tight.')}`;
       const fresh = x.pr.parts.find((y) => !known.has(y));
       if (fresh && name) fresh.name = name;
       cutsOf(x.pr)
@@ -381,7 +398,7 @@ Object.assign(actions, {
     const [x] = linesOf([state.take.key]),
       name = nameOfPart(x),
       size = sizeOfLine(x);
-    rememberUndo(`Reserved for ${pr.name} now, not for ${x.pr.name}.`);
+    rememberUndo(tr`Reserved for ${pr.name} now, not for ${x.pr.name}.`);
     reopen(pr);
     if (x.c) {
       // the same place on the same sheet
@@ -427,7 +444,7 @@ Object.assign(actions, {
       });
     }
     const open = list.flatMap((u) => u.waiting);
-    if (open.length) state.undo.text += ` No longer reserved: ${open.map(waitingText).join('; ')}.`;
+    if (open.length) state.undo.text += tr` No longer reserved: ${open.map(waitingText).join('; ')}.`;
     if (!added.size) return returnTo(back);
     state.rests = null;
     state.marks = { list: [...added], back };

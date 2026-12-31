@@ -5,21 +5,21 @@
 
 // [one, several, how much of it]. Rounded, common sizes: a German parking space of 2.5 × 5 m, a bath filled to 150 litres
 const COVERS = [
-    ['a front door', 'front doors', 1.7],
-    ['a table tennis table', 'table tennis tables', 4.18],
-    ['a parking space', 'parking spaces', 12.5],
-    ['a badminton court', 'badminton courts', 81.7],
-    ['a tennis court', 'tennis courts', 261],
+    [tr('a front door'), tr('# front doors'), 1.7],
+    [tr('a table tennis table'), tr('# table tennis tables'), 4.18],
+    [tr('a parking space'), tr('# parking spaces'), 12.5],
+    [tr('a badminton court'), tr('# badminton courts'), 81.7],
+    [tr('a tennis court'), tr('# tennis courts'), 261],
   ],
   REACHES = [
-    ['a cricket pitch', 'cricket pitches', 20.1],
-    ['a double-decker bus', 'double-decker buses', 11.2],
-    ['the Brandenburg Gate is high', '', 26],
+    [tr('a cricket pitch'), tr('# cricket pitches'), 20.1],
+    [tr('a double-decker bus'), tr('# double-decker buses'), 11.2],
+    [tr('the Brandenburg Gate is high'), '', 26],
   ],
   HOLDS = [
-    ['a pint', 'pints', 0.568],
-    ['a mug of tea', 'mugs of tea', 0.3],
-    ['a bathtub', 'bathtubs', 150],
+    [tr('a pint'), tr('# pints'), 0.568],
+    [tr('a mug of tea'), tr('# mugs of tea'), 0.3],
+    [tr('a bathtub'), tr('# bathtubs'), 150],
   ],
   FOOTBALL = 7140, // m²
   TV_TOWER = 368, // m
@@ -28,18 +28,26 @@ const COVERS = [
 // 0.04, 3.2, 12, 1,240: as exact as anybody wants to know it
 const about = (x) =>
   x >= 9.95
-    ? Math.round(x).toLocaleString('en-GB')
-    : String(x >= 0.95 ? Math.round(x * 10) / 10 : Number(x.toPrecision(1)));
-const likeText = ([one, more], n) => (about(n) === '1' ? one : `${about(n)} ${more}`);
+    ? Math.round(x).toLocaleString(LOCALE)
+    : decimal(x >= 0.95 ? Math.round(x * 10) / 10 : Number(x.toPrecision(1)));
+const likeText = ([one, more], n) => (about(n) === '1' ? one : more.replace('#', about(n)));
 // those of the list that give a number one can picture
 const fitting = (list, x) => list.filter(([, more, one]) => more && x / one >= 0.95 && x / one < 100);
 const squareMetres = (mm2) => mm2 / 1e6,
   litres = (ml) => ml / 1000;
-const daysText = (n) => (n === 1 ? '1 day' : `${n} days`);
-const changesText = (n) => (n === 1 ? '1 change' : n ? `${n} changes` : 'Nothing changed');
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const daysText = (n) => trN(n, '1 day', '{0} days');
+const changesText = (n) => (n ? trN(n, '1 change', '{0} changes') : tr('Nothing changed'));
+const WEEKDAYS = [
+  tr('Monday'),
+  tr('Tuesday'),
+  tr('Wednesday'),
+  tr('Thursday'),
+  tr('Friday'),
+  tr('Saturday'),
+  tr('Sunday'),
+];
 const shortDay = (n, more) =>
-  new Date(n * DAY_MS).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', ...more });
+  new Date(n * DAY_MS).toLocaleDateString(LOCALE, { timeZone: 'UTC', day: 'numeric', month: 'long', ...more });
 
 // ---- the facts
 
@@ -64,62 +72,62 @@ function funFacts() {
     // before there is a history that long, "in the last 5 weeks" would sound like very little
     known = today - from >= RECENT;
 
-  for (const x of fitting(COVERS, wood)) say('cover-' + x[1], `Your wood would cover ${likeText(x, wood / x[2])}.`);
+  for (const x of fitting(COVERS, wood)) say('cover-' + x[1], tr`Your wood would cover ${likeText(x, wood / x[2])}.`);
   if (wood / FOOTBALL >= 0.001 && wood < FOOTBALL)
-    say('football', `Your wood would cover ${about((100 * wood) / FOOTBALL)}% of a football pitch. Kick-off may be delayed.`); // prettier-ignore
+    say('football', tr`Your wood would cover ${about((100 * wood) / FOOTBALL)}% of a football pitch. Kick-off may be delayed.`); // prettier-ignore
 
   const long = sum(state.stock, (p) => longSide(p) * p.q) / 1000;
   for (const x of fitting(REACHES, long))
-    say('reach-' + x[1], `End to end, your pieces are as long as ${likeText(x, long / x[2])}.`);
-  if (long >= 10) say('banana', `End to end, your pieces are as long as ${about(long / BANANA)} bananas.`);
+    say('reach-' + x[1], tr`End to end, your pieces are as long as ${likeText(x, long / x[2])}.`);
+  if (long >= 10) say('banana', tr`End to end, your pieces are as long as ${about(long / BANANA)} bananas.`);
   if (long / TV_TOWER >= 0.03 && long < TV_TOWER)
-    say('tower', `End to end, your pieces would reach ${about((100 * long) / TV_TOWER)}% of the way up the Berlin TV tower.`); // prettier-ignore
+    say('tower', tr`End to end, your pieces would reach ${about((100 * long) / TV_TOWER)}% of the way up the Berlin TV tower.`); // prettier-ignore
 
   const high = sum(state.stock, (p) => p.t * p.q);
   if (countPieces(state.stock) > 4)
-    say('stack', `Piled up, all your pieces make a stack ${about(high)} mm high${high < 450 ? '. Lower than a chair' : high < 750 ? '. About right for a seat' : high < 2000 ? '' : '. Mind the ceiling'}.`); // prettier-ignore
+    say('stack', tr`Piled up, all your pieces make a stack ${about(high)} mm high.` + (high < 450 ? ` ${tr('Lower than a chair.')}` : high < 750 ? ` ${tr('About right for a seat.')}` : high < 2000 ? '' : ` ${tr('Mind the ceiling.')}`)); // prettier-ignore
 
   const shares = woodShares();
   if (shares.length > 2) {
     const [m, a] = shares[0];
-    say('most', `${m} makes up ${about((100 * a) / (wood * 1e6))}% of your wood. Nobody is judging.`);
+    say('most', tr`${nameShown(m)} makes up ${about((100 * a) / (wood * 1e6))}% of your wood. Nobody is judging.`);
   }
   const small = state.stock.reduce((a, b) => (a && area(a) <= area(b) ? a : b), null);
   if (small && state.stock.length > 2)
-    say('smallest', `Your smallest piece is ${sizeText(small)}. ${area(small) < A4 ? 'That is less than a sheet of A4. You never know.' : `That is ${about(area(small) / A4)} sheets of A4.`}`); // prettier-ignore
+    say('smallest', area(small) < A4 ? tr`Your smallest piece is ${sizeText(small)}. That is less than a sheet of A4. You never know.` : tr`Your smallest piece is ${sizeText(small)}. That is ${about(area(small) / A4)} sheets of A4.`); // prettier-ignore
   const old = state.stock.filter((p) => p.on > 0).sort((a, b) => a.on - b.on)[0],
     waits = old && Math.floor((Date.now() - old.on) / DAY_MS);
   if (waits >= 60)
-    say('oldest', `${old.no ? `Piece ${old.no}` : `A piece of ${old.m}`} has been waiting for ${daysText(waits)}. It would like a purpose.`); // prettier-ignore
+    say('oldest', old.no ? tr`Piece ${old.no} has been waiting for ${waits} days. It would like a purpose.` : tr`A piece of ${nameShown(old.m)} has been waiting for ${waits} days. It would like a purpose.`); // prettier-ignore
 
   for (const x of fitting(HOLDS, paint))
-    say('hold-' + x[1], `Your paint and varnish would fill up to ${likeText(x, paint / x[2])}. Please don’t.`);
+    say('hold-' + x[1], tr`Your paint and varnish would fill up to ${likeText(x, paint / x[2])}. Please don’t.`);
   if (paint >= 3 && paint < 140)
-    say('bath', `Your paint and varnish would fill ${about((100 * paint) / 150)}% of a bathtub. Please don’t.`);
+    say('bath', tr`Your paint and varnish would fill ${about((100 * paint) / 150)}% of a bathtub. Please don’t.`);
 
   if (known) {
     const used = squareMetres(sum(recent, (x) => x.out)),
       ml = sum(recent, (x) => x.mlOut);
     for (const x of fitting(COVERS, used).slice(0, 2))
-      say('used-' + x[1], `In the last 5 weeks you used enough wood to cover ${likeText(x, used / x[2])}.`);
+      say('used-' + x[1], tr`In the last 5 weeks you used enough wood to cover ${likeText(x, used / x[2])}.`);
     if (ml >= 1000)
-      say('paint', `In the last 5 weeks you went through ${about(litres(ml))} litres of paint and varnish.`);
+      say('paint', tr`In the last 5 weeks you went through ${about(litres(ml))} litres of paint and varnish.`);
     const [top] = [...days].filter(([n]) => n > today - 183).sort((a, b) => b[1].n - a[1].n);
     if (top && top[1].n >= 5)
-      say('busiest', `Your busiest day in the last six months was ${shortDay(top[0], { weekday: 'long' })}, with ${changesText(top[1].n)}.`); // prettier-ignore
+      say('busiest', tr`Your busiest day in the last six months was ${shortDay(top[0], { weekday: 'long' })}, with ${changesText(top[1].n)}.`); // prettier-ignore
     const byWeekday = WEEKDAYS.map((name, i) => [name, sum([...days].filter(([n]) => weekdayOf(n) === i), (x) => x[1].n)]); // prettier-ignore
     if (sum(byWeekday, (x) => x[1]) >= 20)
-      say('weekday', `Most happens in your workshop on ${byWeekday.sort((a, b) => b[1] - a[1])[0][0]}s.`);
+      say('weekday', tr`Most happens in your workshop on a ${byWeekday.sort((a, b) => b[1] - a[1])[0][0]}.`);
     const active = [...days.keys()].filter((n) => n > today - 183 && n <= today).sort((a, b) => a - b),
       breaks = active.slice(1).map((n, i) => [n - active[i] - 1, active[i] + 1]).sort((a, b) => b[0] - a[0]); // prettier-ignore
     if (breaks[0]?.[0] >= 7)
-      say('break', `The workshop was quiet for ${daysText(breaks[0][0])} from ${shortDay(breaks[0][1])}. Hopefully a holiday.`); // prettier-ignore
+      say('break', tr`The workshop was quiet for ${daysText(breaks[0][0])} from ${shortDay(breaks[0][1])}. Hopefully a holiday.`); // prettier-ignore
   }
   const asked = state.uses.filter((u) => u.re !== undefined),
     whole = sum(asked, (u) => area(u) * u.q - (u.back || 0)),
     again = sum(asked.filter((u) => u.re), (u) => area(u) * u.q - (u.back || 0)); // prettier-ignore
   if (asked.length >= 5 && again / whole >= 0.05)
-    say('reclaimed', `${about((100 * again) / whole)}% of the wood you used was reclaimed. The trees say thank you.`);
+    say('reclaimed', tr`${about((100 * again) / whole)}% of the wood you used was reclaimed. The trees say thank you.`);
   return out.map(([key, text]) => [key, text.replace(/ (?=[×%])|(?<=×) | (?=mm\b)/g, '\u00a0')]);
 }
 // One that wasn't on show lately; the last ones are remembered in state.fact.seen
@@ -155,7 +163,7 @@ function greetWithFact() {
 // the screen may be drawn anew meanwhile, by a sync for example: then it goes on where it was
 const factOnHome = () =>
   homeFact
-    ? `<button id="fact" data-a="factpage" style="animation-delay:${homeFact.at - Date.now()}ms"><small>Did you know?</small><span>${esc(homeFact.text)}</span></button>`
+    ? `<button id="fact" data-a="factpage" style="animation-delay:${homeFact.at - Date.now()}ms"><small>${tr('Did you know?')}</small><span>${esc(homeFact.text)}</span></button>`
     : '';
 
 // ---- the page
@@ -163,13 +171,16 @@ const factOnHome = () =>
 // validated for colour-blind eyes in this order on this background; the rest is grey
 const SLICES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23'];
 const REST = '#8f7f7c';
-const percentText = (x) => (x < 0.01 ? 'under 1%' : `${Math.round(100 * x)}%`);
+const percentText = (x) => (x < 0.01 ? tr('under 1%') : `${Math.round(100 * x)}%`);
 function woodPie() {
   const shares = woodShares(),
     all = sum(shares, (x) => x[1]),
     keep = shares.length > SLICES.length ? SLICES.length - 1 : shares.length,
     rest = sum(shares.slice(keep), (x) => x[1]),
-    list = [...shares.slice(0, keep).map(([m, a], i) => [m, a, SLICES[i]]), ...(rest ? [['Other', rest, REST]] : [])],
+    list = [
+      ...shares.slice(0, keep).map(([m, a], i) => [m, a, SLICES[i]]),
+      ...(rest ? [[tr('Other'), rest, REST]] : []),
+    ],
     R = 80,
     round = 2 * Math.PI * R;
   let at = 0;
@@ -180,10 +191,10 @@ function woodPie() {
     at += part;
     return arc;
   });
-  return `<div class="pie"><svg viewBox="-104 -104 208 208" aria-hidden="true"><g transform="rotate(-90)" fill="none" stroke-width="44">${arcs.join('')}</g><text y="4">${about(squareMetres(all))} m²</text><text y="26" class="unit">of wood</text></svg><ul>${list
+  return `<div class="pie"><svg viewBox="-104 -104 208 208" aria-hidden="true"><g transform="rotate(-90)" fill="none" stroke-width="44">${arcs.join('')}</g><text y="4">${about(squareMetres(all))} m²</text><text y="26" class="unit">${tr('of wood')}</text></svg><ul>${list
     .map(
       ([m, a, colour]) =>
-        `<li><i style="background:${colour}"></i><span>${escNoBreak(m)}</span><b>${percentText(a / all)}</b></li>`,
+        `<li><i style="background:${colour}"></i><span>${escNoBreak(nameShown(m))}</span><b>${percentText(a / all)}</b></li>`,
     ) // prettier-ignore
     .join('')}</ul></div>`;
 }
@@ -202,10 +213,10 @@ function dayChart(days, today) {
     top = cells.findLastIndex((x) => x.c === most),
     left = 34,
     step = (W - left) / WEEKS_SHOWN,
-    text = (x) => `${shortDay(x.n, { weekday: 'long' })}, ${changesText(x.c).toLowerCase()}`,
+    text = (x) => `${shortDay(x.n, { weekday: 'long' })}, ${midSentence(changesText(x.c))}`,
     months = cells.filter((x) => weekdayOf(x.n) === 0 && dayFrom(x.n).slice(8) <= '07' && (today - x.n) / 7 > 1);
   return chartHtml(
-    `Busy and quiet days of the last ${WEEKS_SHOWN} weeks`,
+    tr`Busy and quiet days of the last ${WEEKS_SHOWN} weeks`,
     `<svg viewBox="0 0 ${W} ${22 + 7 * step}">${months.map((x) => `<text x="${left + ((x.n - first) / 7) * step}" y="12">${shortDay(x.n, { day: undefined, month: 'short' })}</text>`).join('')}${[0, 2, 4].map((i) => `<text x="0" y="${22 + (i + 0.5) * step + 5}">${WEEKDAYS[i].slice(0, 3)}</text>`).join('')}${cells
       .map((x, i) => {
         const X = left + Math.floor(i / 7) * step,
@@ -214,7 +225,7 @@ function dayChart(days, today) {
         return hit(i, top, text(x), `<rect class="hit" x="${X}" y="${Y}" width="${step}" height="${step}"/><rect class="day l${level}" x="${X + 1}" y="${Y + 1}" width="${step - 2}" height="${step - 2}" rx="3"/>`); // prettier-ignore
       })
       .join('')}</svg>`,
-    { text: cells[top].c ? `Busiest: ${text(cells[top])}` : 'Nothing changed so far' },
+    { text: cells[top].c ? tr`Busiest: ${text(cells[top])}` : tr('Nothing changed so far') },
   );
 }
 // bars = [{ text, short, c }]; short = its name below, where there is room for one
@@ -231,10 +242,10 @@ function barChart(name, bars) {
         const h = (x.c / (most || 1)) * (H - 8),
           X = i * step + (step - wide) / 2,
           r = Math.min(4, h / 2, wide / 2);
-        return `${x.short ? `<text x="${Math.max(12, i * step + step / 2)}" y="${H + 17}" text-anchor="middle">${x.short}</text>` : ''}${hit(i, top, `${x.text}, ${changesText(x.c).toLowerCase()}`, `<rect class="hit" x="${i * step}" y="0" width="${step}" height="${H}"/>${h ? `<path class="bar" d="M${X} ${H}V${H - h + r}q0 ${-r} ${r} ${-r}h${wide - 2 * r}q${r} 0 ${r} ${r}V${H}z"/>` : ''}`)}`; // prettier-ignore
+        return `${x.short ? `<text x="${Math.max(12, i * step + step / 2)}" y="${H + 17}" text-anchor="middle">${x.short}</text>` : ''}${hit(i, top, `${x.text}, ${midSentence(changesText(x.c))}`, `<rect class="hit" x="${i * step}" y="0" width="${step}" height="${H}"/>${h ? `<path class="bar" d="M${X} ${H}V${H - h + r}q0 ${-r} ${r} ${-r}h${wide - 2 * r}q${r} 0 ${r} ${r}V${H}z"/>` : ''}`)}`; // prettier-ignore
       })
       .join('')}</svg>`,
-    { text: bars[top].c ? `Busiest: ${bars[top].text}, ${changesText(bars[top].c)}` : 'Nothing changed so far' },
+    { text: bars[top].c ? tr`Busiest: ${bars[top].text}, ${changesText(bars[top].c)}` : tr('Nothing changed so far') },
   );
 }
 const changesIn = (days, from, to) =>
@@ -245,12 +256,12 @@ const changesIn = (days, from, to) =>
 function weekChart(days, today) {
   const monday = today - weekdayOf(today);
   return barChart(
-    'Busy and quiet weeks of the last six months',
+    tr('Busy and quiet weeks of the last six months'),
     Array.from({ length: 26 }, (_, i) => {
       const n = monday - 7 * (25 - i);
       return {
         c: changesIn(days, n, n + 6),
-        text: `Week from ${shortDay(n)}`,
+        text: tr`Week from ${shortDay(n)}`,
         short: dayFrom(n).slice(8) <= '07' ? shortDay(n, { day: undefined, month: 'short' }) : '',
       };
     }),
@@ -259,7 +270,7 @@ function weekChart(days, today) {
 function monthChart(days, today) {
   const [y, m] = dayFrom(today).split('-').map(Number);
   return barChart(
-    'Busy and quiet months of the last year',
+    tr('Busy and quiet months of the last year'),
     Array.from({ length: 12 }, (_, i) => {
       const start = (k) => Date.UTC(y, m - 12 + k, 1) / DAY_MS,
         n = start(i);
@@ -286,7 +297,7 @@ function stockChart(days, from, today) {
     step = W / points.length,
     X = (i) => (i + 0.5) * step,
     Y = (a) => H - (a / most) * (H - 12),
-    text = (x) => `${x.n === today ? 'Today' : shortDay(x.n)}: ${about(squareMetres(x.a))} m²`,
+    text = (x) => `${x.n === today ? tr('Today') : shortDay(x.n)}: ${about(squareMetres(x.a))} m²`,
     line = points.map((x, i) => `${i ? 'L' : 'M'}${X(i)} ${Y(x.a)}`).join('');
   let month = '';
   const names = points.map((x, i) => {
@@ -295,8 +306,8 @@ function stockChart(days, from, today) {
     month = m;
     return show ? `<text x="${X(i)}" y="${H + 17}" text-anchor="middle">${m}</text>` : '';
   });
-  return `<section class="field"><h2>Wood over time</h2>${chartHtml(
-    'Wood in stock over time',
+  return `<section class="field"><h2>${tr('Wood over time')}</h2>${chartHtml(
+    tr('Wood in stock over time'),
     `<svg viewBox="0 0 ${W} ${H + 22}"><path class="base" d="M0 ${H}H${W}"/><path class="area" d="${line}L${X(points.length - 1)} ${H}L${X(0)} ${H}z"/><path class="line" d="${line}"/>${points.map((x, i) => hit(i, points.length - 1, text(x), `<rect class="hit" x="${i * step}" y="0" width="${step}" height="${H}"/><path class="ruler" d="M${X(i)} 0V${H}"/><circle cx="${X(i)}" cy="${Y(x.a)}" r="5"/>`)).join('')}${points.length < 40 ? names.join('') : names.filter((_, i) => i % 2).join('')}</svg>`, // prettier-ignore
     { text: text(points.at(-1)) },
   )}</section>`;
@@ -320,9 +331,9 @@ Object.assign(screens, {
       tile = (n, t) => `<div><dd>${n}</dd><dt>${t}</dt></div>`,
       pieces = countPieces(state.stock);
     return {
-      h: `<h1 class="vh">Statistics</h1>${pageFact ? `<section class="didyou"><h2>Did you know?</h2><p role="status">${esc(pageFact)}</p>${actionButton('otherfact', '', 'Tell me another', 'quiet')}</section>` : ''}
-<section class="field"><h2>In stock</h2>${pieces ? woodPie() : ''}<dl class="tiles">${tile(pieces, pieces === 1 ? 'piece of wood' : 'pieces of wood')}${paint.length ? tile(about(litres(liquidMl())), 'litres of paint, if every bucket is full') : ''}${boxes ? tile(boxes, boxes === 1 ? 'box of screws' : 'boxes of screws') : ''}${single ? tile(single, 'hinges and other hardware') : ''}</dl></section>
-<section class="field"><h2>Busy and quiet times</h2>${settingSwitch('period', 'Busy and quiet times', period, [['days', 'Days'], ['weeks', 'Weeks'], ['months', 'Months']]).replace('class="seg"', 'class="seg thirds"')}${PERIODS[period](days, today)}</section>
+      h: `<h1 class="vh">${tr('Statistics')}</h1>${pageFact ? `<section class="didyou"><h2>${tr('Did you know?')}</h2><p role="status">${esc(pageFact)}</p>${actionButton('otherfact', '', tr('Tell me another'), 'quiet')}</section>` : ''}
+<section class="field"><h2>${tr('In stock')}</h2>${pieces ? woodPie() : ''}<dl class="tiles">${tile(pieces, pieces === 1 ? tr('piece of wood') : tr('pieces of wood'))}${paint.length ? tile(about(litres(liquidMl())), tr('litres of paint, if every bucket is full')) : ''}${boxes ? tile(boxes, boxes === 1 ? tr('box of screws') : tr('boxes of screws')) : ''}${single ? tile(single, tr('hinges and other hardware')) : ''}</dl></section>
+<section class="field"><h2>${tr('Busy and quiet times')}</h2>${settingSwitch('period', tr('Busy and quiet times'), period, [['days', tr('Days')], ['weeks', tr('Weeks')], ['months', tr('Months')]]).replace('class="seg"', 'class="seg thirds"')}${PERIODS[period](days, today)}</section>
 ${stockChart(days, from, today)}`, // prettier-ignore
     };
   },

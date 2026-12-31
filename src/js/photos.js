@@ -41,10 +41,10 @@ async function addProjectPicture(file) {
     if (!save() || !(await savePhotos())) {
       if (!had) delete state.pics[id];
       id = '';
-      err = 'No room for more photos in this browser.';
+      err = tr('No room for more photos in this browser.');
     }
   } catch {
-    err = 'That photo could not be read.';
+    err = tr('That photo could not be read.');
   }
   if (state.np !== np || state.v !== at) return; // left the screen meanwhile
   if (id) np.pic = id;
@@ -60,14 +60,14 @@ async function addPhotos(files) {
   let err = '';
   for (const file of files) {
     if (list.length >= MAXPICS) {
-      err = `${MAXPICS} is the limit.`;
+      err = tr`${MAXPICS} is the limit.`;
       break;
     }
     let d;
     try {
       d = await shrinkPhoto(file);
     } catch {
-      err = 'That photo could not be read.';
+      err = tr('That photo could not be read.');
       continue;
     }
     if (form() !== f) return; // left the screen meanwhile
@@ -78,7 +78,7 @@ async function addPhotos(files) {
     if (!save() || !(await savePhotos())) {
       list.pop();
       if (!had) delete state.pics[id];
-      err = 'No room for more photos in this browser.';
+      err = tr('No room for more photos in this browser.');
       break;
     }
   }

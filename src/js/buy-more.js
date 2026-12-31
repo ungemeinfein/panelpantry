@@ -19,23 +19,25 @@ const wantedNow = () =>
 function openBuying(what) {
   buying = what;
   buying.q = wantedNow() || 1;
-  openSheet('Buy more', '', 'low');
+  openSheet(tr('Buy more'), '', 'low');
   paintBuying();
 }
 function paintBuying() {
   const { s, p, f, q } = buying,
     focused = sheet.contains(document.activeElement) && document.activeElement.id,
     sizes = p ? materialByName(p.m).full : [];
-  sheet.innerHTML = `<div><h2>Buy more</h2><p>${s ? supplyLine(s) : esc(pieceName(p))}</p>${
+  sheet.innerHTML = `<div><h2>${tr('Buy more')}</h2><p>${s ? supplyLine(s) : esc(pieceName(p))}</p>${
     p
-      ? `<div class="choices" role="radiogroup" aria-label="Size">${sizes
+      ? `<div class="choices" role="radiogroup" aria-label="${tr('Size')}">${sizes
           .map(
             (x, i) =>
-              `<button role="radio" aria-checked="${x === f}" id="size-${i}" data-a="buysheet" data-v="${i}"><i class="radio"></i><span>Full sheet<small>${x.join(' × ')} mm</small></span></button>`,
+              `<button role="radio" aria-checked="${x === f}" id="size-${i}" data-a="buysheet" data-v="${i}"><i class="radio"></i><span>${tr('Full sheet')}<small>${x.join(' × ')} mm</small></span></button>`,
           )
-          .join('')}<button id="size-other" data-a="buyother">${icon('edit')}<span>Another size</span></button></div>`
+          .join(
+            '',
+          )}<button id="size-other" data-a="buyother">${icon('edit')}<span>${tr('Another size')}</span></button></div>`
       : ''
-  }<div class="howmany spread"><button id="asklessq" data-a="buyq" data-v="-1" aria-label="One fewer"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="buyq" data-v="1" aria-label="One more"${q >= mostToBuy() ? ' disabled' : ''}>+</button></div><button class="main" id="askgo" data-a="buy">${wantedNow() ? 'Change the shopping list' : 'Put on the shopping list'}</button><button class="vh" data-a="shutsheet">Close</button></div>`;
+  }<div class="howmany spread"><button id="asklessq" data-a="buyq" data-v="-1" aria-label="${tr('One fewer')}"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="buyq" data-v="1" aria-label="${tr('One more')}"${q >= mostToBuy() ? ' disabled' : ''}>+</button></div><button class="main" id="askgo" data-a="buy">${wantedNow() ? tr('Change the shopping list') : tr('Put on the shopping list')}</button><button class="vh" data-a="shutsheet">${tr('Close')}</button></div>`;
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
 const supplyLine = (s) =>
@@ -58,8 +60,8 @@ Object.assign(screens, {
   buysize() {
     const x = state.part;
     return {
-      h: `<h1>${esc(pieceName(x))}</h1><div class="partin"><div class="sizes">${partField('l', 'Length, mm', x.l, 'onward', 1)}${partField('w', 'Width, mm', x.w, 'onward', 1)}${partField('n', 'Pieces', x.n, 'onward', 1)}</div></div>`,
-      b: '<button class="main" id="next" data-a="buysize">Put on the shopping list</button>',
+      h: `<h1>${esc(pieceName(x))}</h1><div class="partin"><div class="sizes">${partField('l', tr('Length, mm'), x.l, 'onward', 1)}${partField('w', tr('Width, mm'), x.w, 'onward', 1)}${partField('n', tr('Pieces'), x.n, 'onward', 1)}</div></div>`,
+      b: `<button class="main" id="next" data-a="buysize">${tr('Put on the shopping list')}</button>`,
     };
   },
 });
@@ -94,13 +96,13 @@ Object.assign(actions, {
     leaveOverlays();
     if (buying.s && !s) return;
     if (s) {
-      rememberUndo(`${q}× ${supplyName(s)} on the shopping list.`, 1);
+      rememberUndo(tr`${q}× ${supplyName(s)} on the shopping list.`, 1);
       s.low = 1;
       s.want = q;
       s.ed = Date.now();
     } else {
       const there = sheetsWanted(p, f);
-      rememberUndo(`${plural(q, 'full sheet')} on the shopping list.`, 1);
+      rememberUndo(tr`${plural(q, 'full sheet')} on the shopping list.`, 1);
       if (there) Object.assign(there, { src: p.id, buy: q, q: q + there.got + there.cut });
       else buyLoose({ m: p.m, t: p.t, l: Math.max(...f), w: Math.min(...f), q, src: p.id });
     }
@@ -120,7 +122,7 @@ Object.assign(actions, {
       q = pieceCount(x.n);
     if (!a || !b) return $(a ? 'n-part.w' : 'n-part.l').focus();
     if (toNumber(x.n) > MOST) return showError(`${MOST_TEXT}.`);
-    rememberUndo(`${partsText(q)} on the shopping list.`, 1);
+    rememberUndo(tr`${partsText(q)} on the shopping list.`, 1);
     buyLoose({ m, t, l: Math.max(a, b), w: Math.min(a, b), q, src });
     state.part = null;
     actions.back();

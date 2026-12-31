@@ -14,7 +14,7 @@ const RECEIPT_SIDE = 2400,
   MOST_MB = 15;
 const PDF = 'application/pdf';
 const receiptById = (id) => state.receipts.find((r) => r.id === id);
-const receiptsText = (n) => (n === 1 ? '1 receipt' : n + ' receipts');
+const receiptsText = (n) => trN(n, '1 receipt', '{0} receipts');
 const monthOf = (r) => dayOf(new Date(r.on)).slice(0, 7);
 const receiptDay = (r) => dayText(dayOf(new Date(r.on)));
 
@@ -97,16 +97,16 @@ async function addReceipts(files) {
         thumb = await receiptThumb(kept);
       }
     } catch {
-      err = 'That file could not be read. It has to be a picture or a PDF.';
+      err = tr('That file could not be read. It has to be a picture or a PDF.');
       continue;
     }
     if (kept.size > MOST_MB * 1e6) {
-      err = `That PDF is too big. ${MOST_MB} MB is the most.`;
+      err = tr`That PDF is too big. ${MOST_MB} MB is the most.`;
       continue;
     }
     const id = newReceiptId();
     if (!(await writeReceipts('files', [[id, kept]]))) {
-      err = 'No room for more receipts in this browser.';
+      err = tr('No room for more receipts in this browser.');
       break;
     }
     if (thumb) await writeReceipts('thumbs', [[id, thumb]]);
@@ -121,7 +121,7 @@ async function addReceipts(files) {
     if (!save()) {
       state.receipts.pop();
       deleteReceiptFiles([id]);
-      err = 'No room for more receipts in this browser.';
+      err = tr('No room for more receipts in this browser.');
       break;
     }
     if (state.v === 'receipts') {
@@ -164,8 +164,8 @@ async function receiptUrl(id) {
 }
 const missingReceipt = (id) =>
   isSentReceipt({ id })
-    ? 'This receipt is in your account, but not on this device yet. Getting it needs a connection.'
-    : 'This file is no longer on the phone.';
+    ? tr('This receipt is in your account, but not on this device yet. Getting it needs a connection.')
+    : tr('This file is no longer on the phone.');
 async function paintReceipts() {
   if (!RECEIPT_SCREENS.includes(state.v)) return;
   if (state.sync && Date.now() - receiptBooks().last > NEWS_MS) moveReceipts();
@@ -185,7 +185,7 @@ const receiptImage = (r, full) => {
   return `<img data-receipt="${esc(r.id)}"${full ? ' data-full="1"' : ''}${url ? ` src="${url}"` : ''} alt="">`;
 };
 const receiptTile = (r) =>
-  `<button data-a="receipt" data-v="${esc(r.id)}" aria-label="Receipt, added ${receiptDay(r)}${r.name ? ', ' + esc(r.name) : ''}">${
+  `<button data-a="receipt" data-v="${esc(r.id)}" aria-label="${tr`Receipt, added ${receiptDay(r)}${r.name ? ', ' + esc(r.name) : ''}`}">${
     r.type === PDF ? `<span class="pdf">${icon('receipt')}<b>PDF</b>${esc(r.name)}</span>` : receiptImage(r)
   }<small>${receiptDay(r).replace(/ \d+$/, '')}${receiptPlace(r) && `<br>${receiptPlace(r)}`}</small></button>`;
 
@@ -193,7 +193,7 @@ Object.assign(screens, {
   receipts() {
     const all = [...state.receipts].sort((a, b) => b.on - a.on);
     return {
-      h: `<h1 class="vh">Receipts</h1>${receiptQuestion()}${
+      h: `<h1 class="vh">${tr('Receipts')}</h1>${receiptQuestion()}${
         unique(all.map(monthOf))
           .map(
             (m) =>
@@ -202,9 +202,9 @@ Object.assign(screens, {
                 .map(receiptTile)
                 .join('')}</div></section>`,
           )
-          .join('') || '<h2>No receipts yet.</h2>'
+          .join('') || `<h2>${tr('No receipts yet.')}</h2>`
       }`,
-      b: `${receiptNote()}<label class="link">Choose a picture or PDF<input type="file" accept="image/*,application/pdf" multiple data-receipts id="receiptfile"></label><label class="pick main">${icon('camera')}Take a photo<input type="file" accept="image/*" capture="environment" data-receipts id="receiptcamera"></label>`,
+      b: `${receiptNote()}<label class="link">${tr('Choose a picture or PDF')}<input type="file" accept="image/*,application/pdf" multiple data-receipts id="receiptfile"></label><label class="pick main">${icon('camera')}${tr('Take a photo')}<input type="file" accept="image/*" capture="environment" data-receipts id="receiptcamera"></label>`,
     };
   },
   receipt() {
@@ -212,9 +212,9 @@ Object.assign(screens, {
     return {
       h: `<div><h1>${receiptDay(r)}</h1>${r.name ? `<p class="soft name">${esc(r.name)}</p>` : ''}${receiptPlace(r) && `<p class="soft">${receiptPlace(r)}</p>`}</div>${
         r.type === PDF
-          ? actionButton('openpdf', '', `${icon('receipt')}Open PDF`, 'withicon')
-          : `<button class="paper" data-a="readreceipt" aria-label="Show the receipt full screen">${receiptImage(r, 1)}</button>`
-      }<div class="links">${state.sync && !r.u ? actionButton('syncreceipt', '', 'Sync to your account', 'link') : ''}${actionButton('sendreceipt', '', 'Send or save', 'link')}${actionButton('binreceipt', '', 'Remove', 'link')}</div>`,
+          ? actionButton('openpdf', '', icon('receipt') + tr('Open PDF'), 'withicon')
+          : `<button class="paper" data-a="readreceipt" aria-label="${tr('Show the receipt full screen')}">${receiptImage(r, 1)}</button>`
+      }<div class="links">${state.sync && !r.u ? actionButton('syncreceipt', '', tr('Sync to your account'), 'link') : ''}${actionButton('sendreceipt', '', tr('Send or save'), 'link')}${actionButton('binreceipt', '', tr('Remove'), 'link')}</div>`,
     };
   },
 });
@@ -253,7 +253,7 @@ Object.assign(actions, {
   },
   binreceipt() {
     const id = state.receipt;
-    rememberUndo('Receipt removed.');
+    rememberUndo(tr('Receipt removed.'));
     state.receipts = state.receipts.filter((r) => r.id !== id);
     state.binned = [...(state.binned || []), id];
     actions.back();
@@ -264,8 +264,8 @@ Object.assign(actions, {
       f = $('full');
     if (!url || state.v !== 'receipt' || f.open) return;
     f.className = '';
-    f.setAttribute('aria-label', 'Receipt');
-    f.innerHTML = `<div class="sheetview" tabindex="0"><img src="${url}" data-a="closer" alt="Receipt"></div><button id="shut" data-a="shut">Close</button>`;
+    f.setAttribute('aria-label', tr('Receipt'));
+    f.innerHTML = `<div class="sheetview" tabindex="0"><img src="${url}" data-a="closer" alt="${tr('Receipt')}"></div><button id="shut" data-a="shut">${tr('Close')}</button>`;
     f.showModal();
     $('shut').focus();
     historyForOverlay();

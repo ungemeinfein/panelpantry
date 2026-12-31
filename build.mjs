@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { textsIn } from './tools/texts.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
@@ -29,7 +30,7 @@ const addressOnlyHere = (name, text, times) => {
 // prettier-ignore
 export const SCRIPTS = [
   // no screen involved
-  'platform', 'helpers', 'presets', 'prices', 'state', 'stock', 'blocks', 'numbers', 'cutting', 'usage', 'projects', 'samples', 'sentence', 'merge', 'days', 'similar', 'ral', 'barcode',
+  'platform', 'language-choice', 'de', 'language', 'helpers', 'presets', 'prices', 'state', 'stock', 'blocks', 'numbers', 'cutting', 'usage', 'projects', 'samples', 'sentence', 'sentence-de', 'merge', 'days', 'similar', 'ral', 'barcode',
   // pieces of screen
   'icons', 'textures', 'reference', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
@@ -41,7 +42,7 @@ export const SCRIPTS = [
 
 // The page behind a shared link takes the drawing from the app, so there is only one. None of these may start anything or read what is
 // saved: src/piece/piece.js, which comes last, has a state of its own.
-const PIECE_SCRIPTS = ['helpers', 'stock', 'cutting', 'textures', 'drawing', 'share-link'];
+const PIECE_SCRIPTS = ['language', 'helpers', 'presets', 'stock', 'cutting', 'textures', 'drawing', 'share-link'];
 
 const hash = (text, how, as) => createHash(how).update(text).digest(as);
 
@@ -60,7 +61,12 @@ const fill = (page, parts) => page.replace(/<!-- (csp|styles|extra|script) -->/g
 
 function buildPiecePage() {
   const read = (path) => readFileSync(join(root, 'src', path), 'utf8'),
-    code = [...PIECE_SCRIPTS.map((name) => read(`js/${name}.js`)), read('piece/piece.js')].join('\n'),
+    own = [...PIECE_SCRIPTS.map((name) => read(`js/${name}.js`)), read('piece/piece.js')].join('\n'),
+    // of the translations only what is on this page
+    german = new Function(`${read('js/de.js')}; return DE;`)(),
+    texts = textsIn(own.replace(/^ *\/\/.*/gm, '')).filter((text) => german[text]),
+    few = JSON.stringify(Object.fromEntries(texts.map((text) => [text, german[text]]))),
+    code = `${read('piece/language.js')}const DE = ${few};\n${own}`,
     script = `(() => {\n'use strict';\n${code}})();\n`,
     colours = read('styles.css').match(/^:root \{[^]*?^\}/m)[0];
   return fill(read('piece/index.html').replace('__ADDRESS__', ADDRESS), {

@@ -33,7 +33,11 @@ const grainLength = (p) => {
 // on an exact square both are the same, so there it is the side entered first (length) or second (width)
 const isSquare = (p) => toNumber(p.l) === toNumber(p.w);
 const grainSide = (p) =>
-  isSquare(p) ? `along the ${p.g ? 'width' : 'length'}` : `along the ${toNumber(grainLength(p))} mm side`;
+  isSquare(p)
+    ? p.g
+      ? tr('along the width')
+      : tr('along the length')
+    : tr`along the ${toNumber(grainLength(p))} mm side`;
 // the same with a small arrow for squares, sloping like that side in the drawing
 const grainHtml = (p) =>
   grainSide(p) + (isSquare(p) ? `<span class="along${p.g ? ' across' : ''}">${icon('along')}</span>` : '');

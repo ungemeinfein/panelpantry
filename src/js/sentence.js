@@ -63,7 +63,9 @@ const fixMishearings = (s) => {
   to(' (9|1\\d|2\\d) of (?=(?:1\\d|2\\d|30) (?:mil|mm) )', ' $1 or ');
   return s;
 };
-const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}) => {
+// german: the sentence is German, see sentence-de.js
+const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}, german = false) => {
+  const from = german ? inEnglish(said, mats.map((m) => m.n)) : { text: said, words: {} }; // prettier-ignore
   const names0 = mats.map((m) => m.n),
     R = { m: [], t: [], l: '', w: '', q: 1, open: [] },
     open = (x) => {
@@ -71,7 +73,7 @@ const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}) => {
     };
   let s =
     ' ' +
-    said
+    from.text
       .toLowerCase()
       .replace(/[’‘`]/g, "'")
       .replace(/\b(\d{1,2})[,. ]000(?= ?[a-z])(?! ?(?:by|mm|mil|at)\b)/g, '$1 mil')
@@ -98,7 +100,7 @@ const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}) => {
       .replace(/\s+/g, ' ')
       .replace(/(?:^| )osb [234] (?!(?:by|pieces|bits|sheets|boards|panels|shelves|strips) )/g, ' osb ') +
     ' ';
-  s = fixMishearings(s);
+  if (!german) s = fixMishearings(s);
   // words he once put right himself, only where they stood then: straight after a thickness, or in place of "mil"
   for (const w in own)
     s =
@@ -173,7 +175,7 @@ const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}) => {
       ) ||
       (skip && /§\d+ (?:or|and|nor) $/.test(b));
     if (!x.a.length) {
-      if (!skip) open(`There is no ${x.x} in your materials`);
+      if (!skip) open(tr`There is no ${from.words[x.x] || x.x} in your materials`);
     } else (skip ? no : yes).push(...x.a);
   }
   R.m = names.filter((n) => (yes.length ? yes.includes(n) && !no.includes(n) : no.length && !no.includes(n)));
@@ -644,7 +646,7 @@ const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}) => {
     for (const i of g)
       if (o[i].u === 'in') {
         for (const j of g) o[j].done = 1;
-        open('Metric only, so I left out feet and inches');
+        open(tr('Metric only, so I left out feet and inches'));
       }
   // amounts and lone thicknesses before sizes, as they decide how three numbers in a row are read
   for (const g of G) {
@@ -790,7 +792,7 @@ const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}) => {
     }
     const p = pair(o[a[0]], o[a[1]]);
     if (!p) {
-      open(`“${o[a[0]].n} by ${o[a[1]].n}”: not sure which unit, so size is open`);
+      open(tr`“${decimal(o[a[0]].n)} by ${decimal(o[a[1]].n)}”: not sure which unit, so size is open`);
       continue;
     }
     if (size.some((x) => x[3])) continue;
@@ -807,11 +809,11 @@ const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}) => {
     const v = lone(x),
       a = after(i).slice(0, 3).join(' ');
     if (!v) {
-      open(`“${say1(i)}”: not sure what that is`);
+      open(tr`“${say1(i)}”: not sure what that is`);
       continue;
     }
     if (/^(area|square)/.test(a) && !/^square/.test(a)) {
-      open('An area alone says nothing about the shape, so size is open');
+      open(tr('An area alone says nothing about the shape, so size is open'));
       continue;
     }
     if (
@@ -835,13 +837,13 @@ const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}) => {
       const a = size.filter((x) => x[0] === r && x[2].mode !== 'max' && x[1] >= 5);
       return a.length ? Math.ceil(a[0][1] - 1e-6) : 0;
     };
-  if (cap) open('I can only look for a minimum size, so “at most” is left out');
+  if (cap) open(tr('I can only look for a minimum size, so “at most” is left out'));
   let l = pick('l'),
     W = pick('w');
   if (!l && !W && / (full|whole|half)( size)? (sheet|board|panel)|halfsheet/.test(' ' + o.join(' '))) {
     const f = R.m.length === 1 && mats.find((m) => m.n === R.m[0])?.full[0];
     if (f) [l, W] = / half (sheet|board|panel)|halfsheet/.test(' ' + o.join(' ')) ? [f[1], Math.ceil(f[0] / 2)] : f;
-    else open('A full sheet of what? Size is open');
+    else open(tr('A full sheet of what? Size is open'));
   }
   if (W && !l) l = W; // only a width: the short side has to be at least that, so both sides do
   if (l) R.l = String(l);
@@ -867,7 +869,7 @@ const readSentence = (said, mats, thickOf, big = [5000, 2070], own = {}) => {
       }
     }
     R.t = near(unique(r));
-    if (!R.t.length) open('No thickness like that in your materials, so it is open');
+    if (!R.t.length) open(tr('No thickness like that in your materials, so it is open'));
   }
   // a word he may have to put right: what followed the thickness, or the number, when that gave no material or no thickness
   const VAGUE =
@@ -892,6 +894,7 @@ const parseSearch = (x) => {
     allThicknesses,
     [Math.max(2500, ...all.map((x) => x[0])), Math.max(1250, ...all.map((x) => x[1]))],
     state.words || {},
+    language === 'de',
   );
 };
 // how much of a sentence makes sense as a search; decides between what the phone may have heard

@@ -23,7 +23,7 @@ $('full').addEventListener('close', () => {
 
 const colourButton = (code) =>
   isRal(code)
-    ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code)}<span class="vh">, show full screen</span>${icon('more')}</button>`
+    ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code)}<span class="vh">${tr(', show full screen')}</span>${icon('more')}</button>`
     : ralHtml(code);
 
 Object.assign(actions, {
@@ -33,13 +33,13 @@ Object.assign(actions, {
     f.className = 'colour';
     f.style.setProperty('--colour', ralColour(v));
     f.setAttribute('aria-label', ralText(v));
-    f.innerHTML = `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="Show only the colour"></button><section><h2>RAL ${v}</h2><p>${ralName(v)}<span lang="de">${ralGerman(v)}</span></p><dl>${colourValues(
+    f.innerHTML = `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button><section><h2>RAL ${v}</h2><p>${ralName(v)}<span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><dl>${colourValues(
       v,
     )
       .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
       .join(
         '',
-      )}</dl><small>Close, not exact. Judge it with the screen bright and night mode off.</small><button id="shut" data-a="shut">Close</button></section>`;
+      )}</dl><small>${tr('Close, not exact. Judge it with the screen bright and night mode off.')}</small><button id="shut" data-a="shut">${tr('Close')}</button></section>`;
     f.showModal();
     $('shut').focus({ preventScroll: true });
     historyForOverlay();

@@ -138,5 +138,6 @@ if (HOSTED)
     if ($('full').open) return $('full').close();
     if (state && state.v !== 'home') actions.back();
   });
+$('bar').setAttribute('aria-label', tr('Back and next'));
 boot();
 setTimeout(paintAhead, 800);

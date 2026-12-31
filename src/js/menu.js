@@ -10,37 +10,37 @@ const menuHtml = () => {
       `<li><button${more} data-a="pickopt" data-v="${v}" id="o-${v}">${icon(pic)}<span>${label}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
     soon = (pic, label) => `<li><button disabled class="soon">${icon(pic)}<span>${label}</span>${SOON}</button></li>`,
     s = SYNC && state.sync;
-  return `<div class="menuhead"><b aria-hidden="true">Menu</b><button id="shutmenu" data-a="shutsheet"><span class="vh">Close the menu</span>${icon('clear')}</button></div>
-<nav aria-label="Menu"><ul>${entry('projects', 'list', 'My projects', active ? projectsText(active) : '')}${entry('receipts', 'receipt', 'Receipts', state.receipts.length ? receiptsText(state.receipts.length) : '')}${entry('tasks', 'wrench', 'Maintenance checklist', doneTasks() ? tasksText() : '')}${entry('statistics', 'chart', 'Statistics')}${soon('check', 'Stocktake')}</ul>
-<ul class="minor">${entry('settings', 'tune', 'App settings', due ? 'Backup needed' : '', due ? ' class="due"' : '')}${
+  return `<div class="menuhead"><b aria-hidden="true">${tr('Menu')}</b><button id="shutmenu" data-a="shutsheet"><span class="vh">${tr('Close the menu')}</span>${icon('clear')}</button></div>
+<nav aria-label="${tr('Menu')}"><ul>${entry('projects', 'list', tr('My projects'), active ? projectsText(active) : '')}${entry('receipts', 'receipt', tr('Receipts'), state.receipts.length ? receiptsText(state.receipts.length) : '')}${entry('tasks', 'wrench', tr('Maintenance checklist'), doneTasks() ? tasksText() : '')}${entry('statistics', 'chart', tr('Statistics'))}${soon('check', tr('Stocktake'))}</ul>
+<ul class="minor">${entry('settings', 'tune', tr('App settings'), due ? tr('Backup needed') : '', due ? ' class="due"' : '')}${
     SYNC
       ? s
         ? entry(
             'sync',
             'user',
             esc(s.name),
-            s.stop ? 'Signed out' : 'Signed in',
+            s.stop ? tr('Signed out') : tr('Signed in'),
             s.stop ? ' class="due"' : ' class="signedin"',
           )
         : entry(
             'sync',
             'user',
-            'Sign in',
+            tr('Sign in'),
             ...(ownThings().length
-              ? ['Your stock is only on this device', ' class="due"']
+              ? [tr('Your stock is only on this device'), ' class="due"']
               : state.receipts.length
-                ? ['Your receipts are only on this device', ' class="due"']
-                : ['Same stock on phone and computer']),
+                ? [tr('Your receipts are only on this device'), ' class="due"']
+                : [tr('Same stock on phone and computer')]),
           )
-      : soon('user', 'Sign in')
+      : soon('user', tr('Sign in'))
   }</ul></nav>`;
 };
 
 const guestMenu = () =>
-  `<div class="menuhead"><b aria-hidden="true">Menu</b><button id="shutmenu" data-a="shutsheet"><span class="vh">Close the menu</span>${icon('clear')}</button></div>
-<nav aria-label="Menu"><ul class="minor">${[
-    ['settings', 'tune', 'App settings', ''],
-    ['sync', 'user', esc(state.sync.name), 'You are a guest here'],
+  `<div class="menuhead"><b aria-hidden="true">${tr('Menu')}</b><button id="shutmenu" data-a="shutsheet"><span class="vh">${tr('Close the menu')}</span>${icon('clear')}</button></div>
+<nav aria-label="${tr('Menu')}"><ul class="minor">${[
+    ['settings', 'tune', tr('App settings'), ''],
+    ['sync', 'user', esc(state.sync.name), tr('You are a guest here')],
   ]
     .map(
       ([v, pic, label, small]) =>
@@ -62,7 +62,7 @@ function openSheet(name, html, how) {
     if (on) sheet.dataset[k] = on;
     else delete sheet.dataset[k];
   sheet.setAttribute('aria-label', name);
-  sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}${how === 'panel' ? '' : '<button class="vh" data-a="shutsheet">Close</button>'}</div>`;
+  sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}${how === 'panel' ? '' : `<button class="vh" data-a="shutsheet">${tr('Close')}</button>`}</div>`;
   onlyForGuests(sheet);
   const f = $('phone').getBoundingClientRect();
   sheet.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px${how === 'panel' ? `;top:${f.top}px` : ''}`;

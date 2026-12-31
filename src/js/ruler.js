@@ -4,9 +4,9 @@ const PX_PER_MM = 1,
   TAPE_MM = 6000, // the longest size on the tape
   TAPE_STEP = 10; // dragging counts in these, the last few millimetres come from -1 and +1 or typing
 const numberInput = (path, val, unit) =>
-  `<div class="num"><button data-a="bump" data-k="${path}" data-v="-1" id="minus" aria-label="1 ${unit} less">−1</button><label><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="0" aria-label="${path === 'form.t' ? 'Thickness in mm' : 'Size in mm'}"><span>${unit}</span></label><button data-a="bump" data-k="${path}" data-v="1" id="more" aria-label="1 ${unit} more">+1</button></div>`;
+  `<div class="num"><button data-a="bump" data-k="${path}" data-v="-1" id="minus" aria-label="${tr`1 ${unit} less`}">−1</button><label><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="0" aria-label="${path === 'form.t' ? tr('Thickness in mm') : tr('Size in mm')}"><span>${unit}</span></label><button data-a="bump" data-k="${path}" data-v="1" id="more" aria-label="${tr`1 ${unit} more`}">+1</button></div>`;
 // sizes are kept in full millimetres
-const roundedText = (v) => (v % 1 && Math.round(v) ? `Will be rounded to ${Math.round(v)} mm` : '');
+const roundedText = (v) => (v % 1 && Math.round(v) ? tr`Will be rounded to ${Math.round(v)} mm` : '');
 // drag the tape for the rough size, tap -1 and +1 for the last millimetres
 const sizeInput = (path, val) =>
   (path.startsWith('form.') ? '<canvas class="box live" data-live="1" aria-hidden="true"></canvas>' : '') +

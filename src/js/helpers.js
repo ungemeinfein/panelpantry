@@ -28,13 +28,19 @@ let lastId = 0;
 const newId = () => (lastId = Math.max(lastId + 1, Date.now() * 1000 + Math.floor(Math.random() * 1000)));
 const unique = (a) => [...new Set(a)],
   sortedUnique = (a) => unique(a).sort((x, y) => x - y);
-const matchName = (list, n) => list.find((x) => x.toLowerCase() === n.toLowerCase()) || n; // "mdf" typed by hand is still "MDF"
+const matchName = (list, n) =>
+  list.find((x) => [x, nameShown(x)].some((y) => y.toLowerCase() === n.toLowerCase())) || n; // "mdf" typed by hand is still "MDF"
 const MOST = 200, // of one piece, in stock or in a search
-  MOST_TEXT = `${MOST} pieces is the most`;
+  MOST_TEXT = tr`${MOST} pieces is the most`;
 const MOST_SUPPLY = 999; // of one kind of hardware or paint
 const MOST_ML = 1e6, // of a bucket
   MOST_LEN = 2000, // of a screw, and its thickness
   MOST_D = 30;
 const oneDecimal = (x) => Math.round(toNumber(x) * 10) / 10;
-const piecesText = (n) => (n === 1 ? '1 piece' : n + ' pieces');
+const upperFirst = (t) => t[0].toUpperCase() + t.slice(1),
+  lowerFirst = (t) => (language === 'de' ? t : t[0].toLowerCase() + t.slice(1));
+const mmText = (t) => (t ? decimal(toNumber(t)) + ' mm' : '');
+// "A and B"
+const andList = (a) => a.join(` ${tr('and')} `);
+const piecesText = (n) => trN(n, '1 piece', '{0} pieces');
 const reducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;

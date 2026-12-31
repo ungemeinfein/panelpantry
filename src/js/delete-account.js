@@ -114,7 +114,7 @@ async function eraseAccount(password) {
 // the copy on this device; what it had before signing in comes back, as when signing out
 function forgetAccount() {
   const { uid } = state.sync,
-    news = 'Your account is deleted, with everything in it.';
+    news = tr('Your account is deleted, with everything in it.');
   state.undo = null;
   if (isGuest()) {
     for (const x of slotsHere()) if (x.uid === uid && x.ws !== LOOKING) forgetGuestView(x.ws);
@@ -129,38 +129,40 @@ function forgetAccount() {
 }
 
 const leaveRow = () =>
-  state.sync.stop === 'gone' ? '' : setCard(linkRow('leave', 'Delete my account', { small: 'With everything in it' }));
+  state.sync.stop === 'gone'
+    ? ''
+    : setCard(linkRow('leave', tr('Delete my account'), { small: tr('With everything in it') }));
 const leaveTrouble = (e) =>
   e.why === 'notyet'
-    ? 'Deleting is not switched on yet. Nothing was deleted.'
+    ? tr('Deleting is not switched on yet. Nothing was deleted.')
     : e.why === 'busy'
-      ? 'The free amount for today is used up. Try again tomorrow to finish.'
+      ? tr('The free amount for today is used up. Try again tomorrow to finish.')
       : /TOO_OLD/.test(e.message)
-        ? 'That took a while. Enter your password once more to finish.'
+        ? tr('That took a while. Enter your password once more to finish.')
         : /INVALID|MISSING/.test(e.message)
-          ? 'That is not the password of this account.'
+          ? tr('That is not the password of this account.')
           : e.why === 'offline'
-            ? 'No connection. Deleting needs one.'
+            ? tr('No connection. Deleting needs one.')
             : signInTrouble(e);
 let leavingNow = 0;
 screens.leave = () => {
   const { email } = state.sync;
   return {
-    h: `<div><h1>Delete your account?</h1><p class="sub">This can’t be undone.</p></div><ul class="plain">${(isGuest()
-      ? ['Your sign-in, ' + esc(email), 'Your name and email address on the guest lists', 'What you see here on this device']
+    h: `<div><h1>${tr('Delete your account?')}</h1><p class="sub">${tr('This can’t be undone.')}</p></div><ul class="plain">${(isGuest()
+      ? [tr`Your sign-in, ${esc(email)}`, tr('Your name and email address on the guest lists'), tr('What you see here on this device')]
       : [
-          'Your sign-in, ' + esc(email),
-          'Your stock, projects, pictures, lists and statistics',
-          'Your receipts',
-          'What your guests can see',
+          tr`Your sign-in, ${esc(email)}`,
+          tr('Your stock, projects, pictures, lists and statistics'),
+          tr('Your receipts'),
+          tr('What your guests can see'),
         ]
     )
       .map((x) => `<li>${x}</li>`)
       .join('')}</ul>${
       isGuest()
         ? ''
-        : `<p class="soft">If somebody else works on the same stock, it stays with them. Another device of yours keeps its copy until you sign out there.</p>${setCard(linkRow('files', 'Save a backup first'))}`
-    }<form id="leaving"><input type="email" class="vh" tabindex="-1" aria-hidden="true" autocomplete="username" value="${esc(email)}" readonly><label class="lab">Your password<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="leavenow"${leavingNow ? ' disabled' : ''}>${leavingNow ? 'Deleting…' : 'Delete my account'}</button></form>${actionButton('back', '', 'Keep my account', 'link')}`,
+        : `<p class="soft">${tr('If somebody else works on the same stock, it stays with them. Another device of yours keeps its copy until you sign out there.')}</p>${setCard(linkRow('files', tr('Save a backup first')))}`
+    }<form id="leaving"><input type="email" class="vh" tabindex="-1" aria-hidden="true" autocomplete="username" value="${esc(email)}" readonly><label class="lab">${tr('Your password')}<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="leavenow"${leavingNow ? ' disabled' : ''}>${leavingNow ? tr('Deleting…') : tr('Delete my account')}</button></form>${actionButton('back', '', tr('Keep my account'), 'link')}`,
   }; // prettier-ignore
 };
 document.addEventListener('submit', async (e) => {
@@ -172,7 +174,7 @@ document.addEventListener('submit', async (e) => {
     who = state.sync;
   $('signinerr').hidden = true;
   button.disabled = true;
-  button.textContent = 'Deleting…';
+  button.textContent = tr('Deleting…');
   try {
     const password = $('pass').value;
     document.activeElement?.blur(); // while he types, nothing comes in, and the last round would wait for that
@@ -187,7 +189,7 @@ document.addEventListener('submit', async (e) => {
       p.textContent = leaveTrouble(e);
       p.hidden = false;
       $('leavenow').disabled = false;
-      $('leavenow').textContent = 'Delete my account';
+      $('leavenow').textContent = tr('Delete my account');
     }
   }
   leavingNow = 0;

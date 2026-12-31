@@ -19,3 +19,23 @@ const startMaterials = () => [
   { n: 'Oak panel', t: [19, 26, 27, 38], full: [] },
 ];
 const startLocations = () => ['Workshop', 'Storage shed'];
+
+// What the app came with is saved under its English name on every device, and shown in the language of this one. Once renamed, it is
+// somebody's own and stays as typed.
+const NAMES_SHOWN = {
+  'Birch ply': tr('Birch ply'),
+  Chipboard: tr('Chipboard'),
+  'White chipboard': tr('White chipboard'),
+  'Spruce 3-ply': tr('Spruce 3-ply'),
+  'Oak panel': tr('Oak panel'),
+  Workshop: tr('Workshop'),
+  'Storage shed': tr('Storage shed'),
+  'Bleed the compressor': tr('Bleed the compressor'),
+  'Change the saw blades': tr('Change the saw blades'),
+  'Empty the dust extractor': tr('Empty the dust extractor'),
+  'Clean the extractor filters': tr('Clean the extractor filters'),
+  'Sharpen chisels and plane blades': tr('Sharpen chisels and plane blades'),
+  'Clean and wax the machine tables': tr('Clean and wax the machine tables'),
+  'Check first aid kit and fire extinguisher': tr('Check first aid kit and fire extinguisher'),
+};
+const nameShown = (name) => (Object.hasOwn(NAMES_SHOWN, name) ? NAMES_SHOWN[name] : name);

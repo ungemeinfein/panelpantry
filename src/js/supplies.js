@@ -35,21 +35,36 @@ const SUPPLY_SCREENS = [
   'u_more',
 ];
 const TABS = {
-  wood: { name: 'Sheet wood', pic: 'stock' },
-  hardware: { name: 'Hardware', pic: 'nut' },
-  paint: { name: 'Paint', pic: 'bucket' },
+  wood: { name: tr('Sheet wood'), pic: 'stock' },
+  hardware: { name: tr('Hardware'), pic: 'nut' },
+  paint: { name: tr('Paint'), pic: 'bucket' },
 };
-const BASES = { water: 'Water-based', solvent: 'Solvent-based' };
+const BASES = { water: tr('Water-based'), solvent: tr('Solvent-based') };
 const tabNow = () => (Object.hasOwn(TABS, state.tab || '') ? state.tab : 'wood');
 const suppliesIn = (tab) => state.supplies.filter((s) => inPaint(s) === (tab === 'paint'));
 const supplyById = (id) => state.supplies.find((s) => s.id === id);
 const inPaint = (s) => s.k === 'bucket';
-const suppliesText = (n) => (n === 1 ? '1 supply' : n + ' supplies');
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word === 'box' ? 'es' : 's'}`;
+const suppliesText = (n) => trN(n, '1 supply', '{0} supplies');
+const NUMBER_WORDS = {
+  piece: (n) => piecesText(n),
+  box: (n) => trN(n, '1 box', '{0} boxes'),
+  bucket: (n) => trN(n, '1 bucket', '{0} buckets'),
+  item: (n) => trN(n, '1 item', '{0} items'),
+  litre: (n) => trN(n, '1 litre', '{0} litres'),
+  sheet: (n) => trN(n, '1 sheet', '{0} sheets'),
+  'full sheet': (n) => trN(n, '1 full sheet', '{0} full sheets'),
+};
+const plural = (n, word) => NUMBER_WORDS[word](n);
 const volumeText = (ml) => (ml >= 1000 ? plural(ml / 1000, 'litre') : `${ml} ml`);
 // as on the box: 4 × 50 mm, the thickness first
 const screwText = (s) =>
-  s.len && s.d ? `${s.d} × ${s.len} mm` : s.len ? `${s.len} mm long` : s.d ? `${s.d} mm thick` : '';
+  s.len && s.d
+    ? `${decimal(s.d)} × ${s.len} mm`
+    : s.len
+      ? tr`${s.len} mm long`
+      : s.d
+        ? tr`${decimal(s.d)} mm thick`
+        : '';
 const screwName = (s) => [s.name, screwText(s)].filter(Boolean).join(' ');
 const supplyName = (s) =>
   screwName(s) + (inPaint(s) ? `, ${volumeText(s.ml)}` : '') + (isRal(s.ral) ? `, RAL ${s.ral}` : '');
@@ -57,7 +72,7 @@ const supplyName = (s) =>
 function sizeOutOfName(name) {
   const [, rest, d, len] = /^(|.*\s)(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)(?:\s*mm)?\s*$/i.exec(name) || [];
   if (!len || toNumber(d) > MOST_D || toNumber(len) > MOST_LEN || toNumber(len) <= toNumber(d)) return null;
-  return { name: rest.trim() || 'Screws', d: oneDecimal(d), len: toNumber(len) };
+  return { name: rest.trim() || tr('Screws'), d: oneDecimal(d), len: toNumber(len) };
 }
 // The number between −1 and +1 is all there are, the same as in words. One more is a new one. One fewer is an unopened one as long as there
 // is any, so the open one stays what it is: that it is empty has a button of its own
@@ -73,9 +88,10 @@ const allOf = (s) => ({
 // what is there, in words: “5 buckets, 1 open”. The open ones are among them
 const amountText = (s) => {
   const n = supplyTotal(s);
-  if (!n) return 'None left';
+  if (!n) return tr('None left');
   return (
-    plural(n, s.k) + (!s.o ? '' : s.o < n ? `, ${s.o} open` : n > 2 ? ', all open' : n > 1 ? ', both open' : ', open')
+    plural(n, s.k) +
+    (!s.o ? '' : s.o < n ? tr`, ${s.o} open` : n > 2 ? tr(', all open') : n > 1 ? tr(', both open') : tr(', open'))
   );
 };
 const lowSupplies = () => state.supplies.filter((s) => s.low).sort(bySupplyName);
@@ -139,7 +155,7 @@ function readSupplies(list, photos, locs) {
 function paintBought() {
   const { id, q } = state.bought,
     focused = sheet.contains(document.activeElement) && document.activeElement.id;
-  sheet.innerHTML = `<div><h2>How many did you buy?</h2><p>${nameHtml(supplyById(id))}</p><div class="howmany spread"><button id="asklessq" data-a="boughtq" data-v="-1" aria-label="One fewer"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="boughtq" data-v="1" aria-label="One more"${q >= mostOf('bought.q') ? ' disabled' : ''}>+</button></div><button class="main" id="askgo" data-a="addbought" data-v="1">Bought, add ${q} to my stock</button><button id="asknostock" data-a="addbought">Bought, don’t add to stock</button><button class="vh" data-a="shutsheet">Close</button></div>`;
+  sheet.innerHTML = `<div><h2>${tr('How many did you buy?')}</h2><p>${nameHtml(supplyById(id))}</p><div class="howmany spread"><button id="asklessq" data-a="boughtq" data-v="-1" aria-label="${tr('One fewer')}"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="boughtq" data-v="1" aria-label="${tr('One more')}"${q >= mostOf('bought.q') ? ' disabled' : ''}>+</button></div><button class="main" id="askgo" data-a="addbought" data-v="1">${tr`Bought, add ${q} to my stock`}</button><button id="asknostock" data-a="addbought">${tr('Bought, don’t add to stock')}</button><button class="vh" data-a="shutsheet">${tr('Close')}</button></div>`;
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
 
@@ -163,9 +179,9 @@ const supplyItem = (s, { place = true } = {}) => ({
   facts: [
     sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
     esc(ralText(s.ral)),
-    sideBySide(place && s.loc && factHtml('place', esc(s.loc))),
+    sideBySide(place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
   ],
-  extra: s.low ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : 'To buy'], 'tobuy') : '',
+  extra: s.low ? tagsHtml([wanted(s) ? tr`${wanted(s)} to buy` : tr('To buy')], 'tobuy') : '',
   pic: supplyPicture(s),
 });
 const supplyRow = (s, more) =>
@@ -180,10 +196,17 @@ const supplyCounter = (s) => {
   const path = `supply-${s.id}.all`,
     n = supplyTotal(s),
     unit = n ? amountText(s).replace(/^\d+ /, '') : plural(0, s.k).replace(/^\d+ /, '');
-  return `<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="One fewer"${n ? '' : ' disabled'}>−1</button><div class="tally"><span>In stock</span><output id="n-${path}" data-in="${path}">${n}</output><span>${unit}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="One more"${n < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>`;
+  return `<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="${tr('One fewer')}"${n ? '' : ' disabled'}>−1</button><div class="tally"><span>${tr('In stock')}</span><output id="n-${path}" data-in="${path}">${n}</output><span>${unit}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="${tr('One more')}"${n < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>`;
 };
-const openText = (s) => `Open a new ${s.k}`;
-const emptyText = (s) => `${s.o > 1 ? 'An' : 'The'} open ${s.k} is empty`;
+const openText = (s) => (s.k === 'box' ? tr('Open a new box') : tr('Open a new bucket'));
+const emptyText = (s) =>
+  s.k === 'box'
+    ? s.o > 1
+      ? tr('An open box is empty')
+      : tr('The open box is empty')
+    : s.o > 1
+      ? tr('An open bucket is empty')
+      : tr('The open bucket is empty');
 const picturesIn = (s) => s.pics.map((k) => state.pics[k]).filter(Boolean);
 const optionHtml = (s, go, i, t, small) =>
   `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
@@ -193,14 +216,14 @@ const buyOptions = (s) =>
     s,
     'buysupply',
     'cart',
-    'Buy more',
-    wanted(s) ? `${wanted(s)} on the shopping list` : s.low ? 'On the shopping list' : '',
-  ) + (s.low ? optionHtml(s, 'offlist', 'clear', 'Take it off the shopping list') : '');
+    tr('Buy more'),
+    wanted(s) ? tr`${wanted(s)} on the shopping list` : s.low ? tr('On the shopping list') : '',
+  ) + (s.low ? optionHtml(s, 'offlist', 'clear', tr('Take it off the shopping list')) : '');
 // The options in a list: counting on top, as that is what he comes for, and it stays open for it. Anything else closes it.
 const supplyOptions = (s) =>
   `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
 ${supplyCounter(s)}
-<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? `Show ${picturesIn(s).length} pictures` : 'Show the picture') : ''}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'bin', 'Delete')}</ul>`;
+<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', s.k === 'bucket' ? 'bucket' : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? tr`Show ${picturesIn(s).length} pictures` : tr('Show the picture')) : ''}${optionHtml(s, 'editsupply', 'edit', tr('Edit'))}${optionHtml(s, 'sharesupply', 'share', tr('Share'))}${optionHtml(s, 'dropsupply', 'bin', tr('Delete'))}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -221,30 +244,30 @@ Object.assign(screens, {
       both = toOpen && s.o;
     return {
       h: `${summaryCard(
-        `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymore" data-v="${s.id}"><span class="vh">Options</span>${icon('menu')}</button>`,
+        `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymore" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
-          ...(inPaint(s) ? [['Type', BASES[s.base]], ['Size', volumeText(s.ml)]] : []), // prettier-ignore
-          ...(isGuest() ? [] : [['Location', esc(s.loc)]]),
-          ['Quantity', amountText(s)],
-          ...(inPaint(s) && s.ral ? [['Colour', colourButton(s.ral), 1]] : []),
+          ...(inPaint(s) ? [[tr('Type'), BASES[s.base]], [tr('Size'), volumeText(s.ml)]] : []), // prettier-ignore
+          ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
+          [tr('Quantity'), amountText(s)],
+          ...(inPaint(s) && s.ral ? [[tr('Colour'), colourButton(s.ral), 1]] : []),
           ...(isGuest()
             ? []
             : [
-                ['Item no.', esc(s.no)],
-                ['Added', added + (edited ? `<small>Edited ${timeAgo(s.ed)}</small>` : '')],
+                [tr('Item no.'), esc(s.no)],
+                [tr('Added'), added + (edited ? `<small>${tr`Edited ${timeAgo(s.ed)}`}</small>` : '')],
               ]),
-          ...(s.eans?.length ? [['Barcode', s.eans.join('<br>'), 1]] : []),
+          ...(s.eans?.length ? [[tr('Barcode'), s.eans.join('<br>'), 1]] : []),
         ],
         isGuest()
           ? ''
           : s.low
-            ? `<div class="tolist two"><p>${icon('cart')}${wanted(s)} on the shopping list</p>${button('buysupply', 'Change')}${button('offlist', 'Take it off')}</div>`
-            : `<div class="tolist">${button('buysupply', 'Put on the shopping list', 'cart')}</div>`,
+            ? `<div class="tolist two"><p>${icon('cart')}${tr`${wanted(s)} on the shopping list`}</p>${button('buysupply', tr('Change'))}${button('offlist', tr('Take it off'))}</div>`
+            : `<div class="tolist">${button('buysupply', tr('Put on the shopping list'), 'cart')}</div>`,
       )}
-${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}${isGuest() ? '' : `\n<div class="links still">${editLink('editsupply', s.id)}</div>`}`,
+${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="${tr`Show picture ${i + 1} of ${pics.length} full screen`}"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}${isGuest() ? '' : `\n<div class="links still">${editLink('editsupply', s.id)}</div>`}`,
       b: isGuest()
         ? ''
-        : `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? 'Open another' : openText(s)) : ''}${s.o ? button('emptied', both ? `${s.o > 1 ? 'An' : 'The'} open one is empty` : emptyText(s)) : ''}</div>` : ''}`,
+        : `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? tr('Open another') : openText(s)) : ''}${s.o ? button('emptied', both ? (s.o > 1 ? tr('An open one is empty') : tr('The open one is empty')) : emptyText(s)) : ''}</div>` : ''}`,
     };
   },
 });
@@ -254,7 +277,7 @@ ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => 
 Object.assign(actions, {
   supplymenu(d) {
     const s = supplyById(+d.v);
-    openSheet(`Options for ${nameHtml(s)}`, `<div class="counting" data-supply="${s.id}">${supplyOptions(s)}</div>`);
+    openSheet(tr`Options for ${nameHtml(s)}`, `<div class="counting" data-supply="${s.id}">${supplyOptions(s)}</div>`);
     prepareShare('supply', s.id);
   },
   opensupply(d) {
@@ -265,7 +288,7 @@ Object.assign(actions, {
   // the three dots on its page: what isn't on the page itself
   supplymore(d) {
     const s = supplyById(+d.v);
-    openSheet(`Options for ${nameHtml(s)}`, `<ul>${buyOptions(s)}${optionHtml(s, 'editsupply', 'edit', 'Edit')}${optionHtml(s, 'sharesupply', 'share', 'Share')}${optionHtml(s, 'dropsupply', 'bin', 'Delete')}</ul>`); // prettier-ignore
+    openSheet(tr`Options for ${nameHtml(s)}`, `<ul>${buyOptions(s)}${optionHtml(s, 'editsupply', 'edit', tr('Edit'))}${optionHtml(s, 'sharesupply', 'share', tr('Share'))}${optionHtml(s, 'dropsupply', 'bin', tr('Delete'))}</ul>`); // prettier-ignore
     prepareShare('supply', s.id);
   },
   supplypics(d) {
@@ -275,7 +298,7 @@ Object.assign(actions, {
   offlist(d) {
     leaveOverlays();
     const s = supplyById(+d.v);
-    rememberUndo(`Off the shopping list: ${supplyName(s)}.`);
+    rememberUndo(tr`Off the shopping list: ${supplyName(s)}.`);
     s.low = 0;
     delete s.want;
     s.ed = Date.now();
@@ -284,7 +307,7 @@ Object.assign(actions, {
   openone(d) {
     leaveOverlays();
     const s = supplyById(+d.v);
-    rememberUndo(`Opened: ${supplyName(s)}.`);
+    rememberUndo(tr`Opened: ${supplyName(s)}.`);
     s.q--;
     s.o++;
     s.ed = Date.now();
@@ -294,7 +317,7 @@ Object.assign(actions, {
     leaveOverlays();
     const s = supplyById(+d.v),
       before = supplyTotal(s);
-    rememberUndo(`Empty: ${supplyName(s)}.`);
+    rememberUndo(tr`Empty: ${supplyName(s)}.`);
     s.o--;
     supplyChanged(s, before);
     render();
@@ -303,7 +326,7 @@ Object.assign(actions, {
   // marked as bought on the shopping list. The stock has to be right, so nothing is added to it without being asked
   gotsupply(d) {
     state.bought = { id: +d.v, q: Math.min(wanted(supplyById(+d.v)) || 1, MOST_SUPPLY - supplyById(+d.v).q || 1) };
-    openSheet('How many did you buy?', '', 'low');
+    openSheet(tr('How many did you buy?'), '', 'low');
     paintBought();
   },
   boughtq(d) {
@@ -314,7 +337,7 @@ Object.assign(actions, {
     const { id, q } = state.bought,
       s = supplyById(id);
     leaveOverlays();
-    rememberUndo(`Bought: ${q}× ${supplyName(s)}${d.v ? ', added to your stock' : ''}.`);
+    rememberUndo(d.v ? tr`Bought: ${q}× ${supplyName(s)}, added to your stock.` : tr`Bought: ${q}× ${supplyName(s)}.`);
     if (d.v) s.q += q;
     s.low = 0;
     s.ed = s.at = Date.now();

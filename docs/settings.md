@@ -22,3 +22,5 @@ All in `settings.js`:
 ## Order
 
 What changes results first (saw blade, materials), then what can be lost (backup), then looks. The newest setting does not simply go to the end.
+
+Language is the exception: a card of its own at the bottom, above only the privacy page, because it is set once, and easy to find for somebody who can't read the rest. The other language's own word stands below it. Guests have it too, and the pages before signing in have a link to the other language.

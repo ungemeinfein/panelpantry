@@ -4693,3 +4693,44 @@ test('the privacy page is offered only once it says who is responsible', () =>
     await page.tap('#o-settings');
     assert.equal(await page.locator('#s-privacy').count(), named ? 1 : 0);
   }));
+
+test('a phone in use stays English, whatever its own language, until App settings switch it', () =>
+  phone(
+    async (page) => {
+      const lang = () => page.locator('html').getAttribute('lang');
+      const names = async () => (await stored(page)).stock.map((p) => [p.m, p.loc, p.note]);
+      const before = await names();
+      // as every phone was before there were languages
+      await page.evaluate(() => localStorage.removeItem('sheet-stock-language'));
+      await page.reload();
+      assert.equal(await lang(), 'en');
+      const switchTo = async (id) => {
+        await page.tap('#opts');
+        await page.tap('#o-settings');
+        await page.tap('#s-language');
+        await Promise.all([page.waitForEvent('load'), page.tap(`[data-a=speak][data-v=${id}]`)]);
+      };
+      await switchTo('de');
+      assert.equal(await lang(), 'de');
+      await page.reload();
+      assert.equal(await lang(), 'de');
+      assert.deepEqual(await names(), before); // nothing saved is translated
+      while (await page.locator('#back').count()) await page.tap('#back');
+      await page.tap('#b-start-stock');
+      assert.match(await page.locator('#view').innerText(), /Birke Multiplex/);
+      while (await page.locator('#back').count()) await page.tap('#back');
+      await switchTo('en');
+      assert.equal(await lang(), 'en');
+    },
+    { locale: 'de-DE' },
+  ));
+
+test('a new phone follows its own language, and the first page has a link to the other one', () =>
+  phone(
+    async (page) => {
+      assert.equal(await page.locator('html').getAttribute('lang'), 'de');
+      await Promise.all([page.waitForEvent('load'), page.tap('[data-a=speak]')]);
+      assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    },
+    { has: 'new', locale: 'de-DE' },
+  ));

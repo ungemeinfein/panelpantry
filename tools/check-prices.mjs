@@ -111,7 +111,7 @@ async function run(write) {
     path('prices.js'),
     updated.replace(
       /PRICES_FROM = '[^']*'/,
-      `PRICES_FROM = '${berlin({ day: 'numeric', month: 'long', year: 'numeric' })}'`,
+      `PRICES_FROM = '${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })}'`,
     ),
   );
   const log = readFileSync(path('changelog.js'), 'utf8'),

@@ -130,7 +130,7 @@ function changeForms(key, base, theirs) {
   if (kind === 's' && state.form?.id === id) {
     if (theirs) return follow(state.form, base, theirs);
     state.form = null;
-    state.news = 'That piece was just used or removed on another device.';
+    state.news = tr('That piece was just used or removed on another device.');
   }
   if (kind === 'p' && theirs) {
     if (state.np?.id === id) follow(state.np, base, theirs);
@@ -172,10 +172,10 @@ function takeIn(changes) {
         .filter((x) => count(after, x) < count(before, x))
         .map((x) => {
           const p = x.p || known.get(x.s.p);
-          return `${p ? `${pieceName(p)}${p.no ? ` (${p.no})` : ''}` : 'A piece'} for ${x.pr.name}`;
+          return tr`${p ? `${pieceName(p)}${p.no ? ` (${p.no})` : ''}` : tr('A piece')} for ${x.pr.name}`;
         }),
     );
-  if (lost.length) state.news = `No longer reserved: ${lost.join('; ')}. It was used or reserved on another device.`;
+  if (lost.length) state.news = tr`No longer reserved: ${lost.join('; ')}. It was used or reserved on another device.`;
   forgetDay();
   noteDay();
 }
@@ -225,6 +225,13 @@ const postJson = (url, body, token, patience) =>
     },
     patience,
   );
+// a message from the sign-in service, in the language of this device
+const askForMail = (body) =>
+  ask(`${SYNC.signIn}/accounts:sendOobCode?key=${SYNC.key}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-firebase-locale': language },
+    body: JSON.stringify(body),
+  });
 // how = 'signUp' makes a new account
 async function signInWith(email, password, how = 'signInWithPassword') {
   const d = await postJson(`${SYNC.signIn}/accounts:${how}?key=${SYNC.key}`, {
@@ -440,7 +447,7 @@ async function push() {
     if (!items.length) return;
     const op = newId().toString(36);
     who.sent = [...who.sent, { op, v: Object.fromEntries(items) }].slice(-3);
-    if (!save()) throw new SyncError('other', 'No room'); // without this note, a lost answer would make it count things twice
+    if (!save()) throw new SyncError('other', tr('No room')); // without this note, a lost answer would make it count things twice
     const times = await writeItems(items, op);
     if (state.sync !== who) return;
     items.forEach(
@@ -487,7 +494,7 @@ async function round() {
     if (e.why === 'list' && state.sync === who && (await accountIsGone())) e.why = 'gone';
     if (state.sync !== who) return;
     if (who.guest && e.why === 'list')
-      return forgetGuestView(who.ws, `You can no longer look at the stock of ${who.name}. Its owner has ended it.`);
+      return forgetGuestView(who.ws, tr`You can no longer look at the stock of ${who.name}. Its owner has ended it.`);
     who.trouble = e.why || 'other';
     if (!['offline', 'busy'].includes(who.trouble)) who.fails = (who.fails || 0) + 1;
     if (!e.why) console.error(e);
@@ -562,42 +569,59 @@ const newsHtml = () =>
     : '';
 const agoText = (ms) => {
   const min = Math.floor((Date.now() - ms) / 6e4);
-  return min < 1 ? 'just now' : min < 60 ? `${min} min ago` : `on ${dayText(dayOf(new Date(ms)))}`;
+  return min < 1 ? tr('just now') : min < 60 ? tr`${min} min ago` : tr`on ${dayText(dayOf(new Date(ms)))}`;
 };
 const syncStatus = () => {
-  const { last, trouble, stop } = state.sync,
+  const { last, trouble, stop, guest } = state.sync,
     n = waitingChanges(),
-    waiting = n ? ` ${n === 1 ? 'One change is' : n + ' changes are'} waiting to be sent.` : '';
-  if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting + receiptStatus();
+    waiting = n && trN(n, 'One change is waiting to be sent.', '{0} changes are waiting to be sent.'),
+    all = (...lines) => lines.filter(Boolean).join(' ');
+  if (stop === 'signin')
+    return all(tr('You were signed out. Sign in again to go on syncing.'), waiting, receiptStatus());
   if (stop === 'gone')
-    return 'This account was deleted. What you see here is only on this device now, until you sign out.';
+    return tr('This account was deleted. What you see here is only on this device now, until you sign out.');
   if (stop === 'leaving')
-    return 'Your account is only partly deleted. Open “Delete my account” again to finish. Nothing syncs until then.';
+    return tr(
+      'Your account is only partly deleted. Open “Delete my account” again to finish. Nothing syncs until then.',
+    );
   if (stop === 'list')
-    return `This stock belongs to another account now.${n ? ` ${n === 1 ? 'One change' : n + ' changes'} made on this device couldn’t be sent. If you need them, save a backup before you go on.` : ''}`;
-  if (trouble === 'offline' && state.sync.guest)
-    return `No connection right now. You see the stock as it was${last ? ' ' + agoText(last) : ''}.`;
+    return all(
+      tr('This stock belongs to another account now.'),
+      n &&
+        trN(n, 'One change made on this device couldn’t be sent.', '{0} changes made on this device couldn’t be sent.'),
+      n && tr('If you need them, save a backup before you go on.'),
+    );
+  if (trouble === 'offline' && guest)
+    return all(
+      tr('No connection right now.'),
+      last ? tr`You see the stock as it was ${agoText(last)}.` : tr('You see the stock as it was.'),
+    );
   if (trouble === 'offline')
-    return `No connection right now. Everything works, and it catches up by itself.${waiting}${receiptStatus()}`;
-  if (trouble === 'busy') return `The free amount for today is used up. It goes on tomorrow.${waiting}`;
-  if (syncIsStuck()) return `Syncing isn’t working at the moment. Nothing is lost, and it keeps trying.${waiting}`;
-  if (trouble) return `That didn’t work. It tries again by itself.${waiting}`;
+    return all(tr('No connection right now. Everything works, and it catches up by itself.'), waiting, receiptStatus());
+  if (trouble === 'busy') return all(tr('The free amount for today is used up. It goes on tomorrow.'), waiting);
+  if (syncIsStuck())
+    return all(tr('Syncing isn’t working at the moment. Nothing is lost, and it keeps trying.'), waiting);
+  if (trouble) return all(tr('That didn’t work. It tries again by itself.'), waiting);
   return last
-    ? `Up to date, checked ${agoText(last)}.${photosToGet().length ? ' Pictures are still coming.' : ''}${receiptStatus()}`
-    : 'Getting everything…';
+    ? all(
+        tr`Up to date, checked ${agoText(last)}.`,
+        photosToGet().length && tr('Pictures are still coming.'),
+        receiptStatus(),
+      )
+    : tr('Getting everything…');
 };
 // It syncs by itself, so there is nothing to tap. Only when it went wrong several times in a row, and neither the signal
 // nor the free amount is the reason, there is a button
 const syncIsStuck = ({ trouble, fails, stop } = state.sync) =>
   !stop && fails > 2 && !!trouble && !['offline', 'busy'].includes(trouble);
-const tryAgainRow = () => (syncIsStuck() ? setRow('b-synctry-', 'synctry', '', 'Try again') : '');
+const tryAgainRow = () => (syncIsStuck() ? setRow('b-synctry-', 'synctry', '', tr('Try again')) : '');
 function showSyncStatus() {
   if (!$('syncstate')) return;
   if (!!$('b-synctry-') !== syncIsStuck()) redraw();
   $('syncstate').textContent = syncStatus();
 }
 const signInForm = () =>
-  `<form id="signin"><label class="lab">Email<input type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}></label><label class="lab">Password<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">Sign in</button></form>${actionButton('forgot', '', 'Forgot your password?', 'link')}`;
+  `<form id="signin"><label class="lab">${tr('Email')}<input type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}></label><label class="lab">${tr('Password')}<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${tr('Sign in')}</button></form>${actionButton('forgot', '', tr('Forgot your password?'), 'link')}`;
 Object.assign(screens, {
   sync() {
     const s = state.sync;
@@ -605,24 +629,24 @@ Object.assign(screens, {
     const guestOf = guestRows();
     return {
       h: !s
-        ? `<h1 class="vh">Sign in</h1><p>Your stock, projects and receipts belong to your account. Sign in with the same email on your phone and computer, and you have them on both.</p>${signInForm()}${guestOf && setCard(guestOf, 'Where you are a guest')}${visitorBackup()}${privacyLink()}`
-        : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list, the maintenance checklist and receipts are the same on all your devices.</p>${setCard(
+        ? `<h1 class="vh">${tr('Sign in')}</h1><p>${tr('Your stock, projects and receipts belong to your account. Sign in with the same email on your phone and computer, and you have them on both.')}</p>${signInForm()}${guestOf && setCard(guestOf, tr('Where you are a guest'))}${visitorBackup()}${privacyLink()}`
+        : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">${tr('Stock, projects, pictures, the shopping list, the maintenance checklist and receipts are the same on all your devices.')}</p>${setCard(
             (s.stop === 'signin'
               ? ''
               : s.stop === 'list'
-                ? setRow('b-movenow-', 'movenow', '', 'Go to my own stock')
-                : tryAgainRow()) + setRow('b-signout-', 'signout', '', 'Sign out'),
-          )}${s.stop ? '' : setCard(setRow('b-guests-', 'guests', '', 'Guests', { small: 'Let somebody look at your stock', end: icon('more') }) + (s.may ? setRow('b-ownstocks-', 'ownstocks', '', 'Invite a person', { small: 'They get a stock of their own', end: icon('more') }) : ''))}${guestOf && setCard(guestOf, 'Where you are a guest')}${leaveRow()}`,
+                ? setRow('b-movenow-', 'movenow', '', tr('Go to my own stock'))
+                : tryAgainRow()) + setRow('b-signout-', 'signout', '', tr('Sign out')),
+          )}${s.stop ? '' : setCard(setRow('b-guests-', 'guests', '', tr('Guests'), { small: tr('Let somebody look at your stock'), end: icon('more') }) + (s.may ? setRow('b-ownstocks-', 'ownstocks', '', tr('Invite a person'), { small: tr('They get a stock of their own'), end: icon('more') }) : ''))}${guestOf && setCard(guestOf, tr('Where you are a guest'))}${leaveRow()}`,
     };
   },
   // what is on this device and not in the account yet
   join() {
     return {
-      h: `<div><h1>What should happen to the things on this device?</h1><ul class="plain">${ownThings()
-        .map((x) => `<li>${x[0].toUpperCase() + x.slice(1)}</li>`)
+      h: `<div><h1>${tr('What should happen to the things on this device?')}</h1><ul class="plain">${ownThings()
+        .map((x) => `<li>${upperFirst(x)}</li>`)
         .join(
           '',
-        )}</ul><p class="soft">A number that is already taken in your account will change.</p></div><div class="big">${actionButton('joinwith', 'add', '<span>Add them to my account</span>')}${actionButton('joinwith', '', '<span>Leave them out<small>They come back when you sign out</small></span>')}</div>`,
+        )}</ul><p class="soft">${tr('A number that is already taken in your account will change.')}</p></div><div class="big">${actionButton('joinwith', 'add', `<span>${tr('Add them to my account')}</span>`)}${actionButton('joinwith', '', `<span>${tr('Leave them out')}<small>${tr('They come back when you sign out')}</small></span>`)}</div>`,
       nobar: 1,
     };
   },
@@ -720,8 +744,9 @@ async function moveToOwn(who, anyway) {
   const { uid, email, refresh } = who;
   // the receipts go along: they belong to the account, whichever stock it has
   state.sync = freshSync({ uid, email, refresh, rc: who.rc, ...place });
-  state.news =
-    'Your account has a stock of its own now. What you saw here before is still there, in the other account.';
+  state.news = tr(
+    'Your account has a stock of its own now. What you saw here before is still there, in the other account.',
+  );
   state.v = 'home';
   state.hist = [];
   render();
@@ -737,7 +762,7 @@ async function joinNow(add) {
       JSON.stringify({ ...Object.fromEntries(OWN_LISTS.map((k) => [k, state[k]])), added: add ? 1 : 0 }),
     );
   } catch {
-    return showError('This device has no room left for syncing.');
+    return showError(tr('This device has no room left for syncing.'));
   }
   if (add) {
     // the ready-made tasks are there already, or somebody has removed them
@@ -818,11 +843,11 @@ document.addEventListener('submit', async (e) => {
       p.textContent = t;
       p.hidden = !t;
       button.disabled = false;
-      button.textContent = 'Sign in';
+      button.textContent = tr('Sign in');
     };
   say('');
   button.disabled = true;
-  button.textContent = 'Signing in…';
+  button.textContent = tr('Signing in…');
   try {
     const mail = $('mail').value.trim(),
       pass = $('pass').value;
@@ -830,7 +855,7 @@ document.addEventListener('submit', async (e) => {
     await signIn(mail, pass);
   } catch (e) {
     if (!e.why) console.error(e);
-    say(e.why === 'list' ? 'This sign-in is right, but there is no stock for it yet.' : signInTrouble(e));
+    say(e.why === 'list' ? tr('This sign-in is right, but there is no stock for it yet.') : signInTrouble(e));
   }
 });
 Object.assign(actions, {
@@ -839,12 +864,12 @@ Object.assign(actions, {
     render();
   },
   synctry() {
-    $('syncstate').textContent = 'Checking…';
+    $('syncstate').textContent = tr('Checking…');
     syncNow();
   },
   async movenow() {
     if (await moveToOwn(state.sync, 1)) return;
-    $('syncstate').textContent = 'There is no other stock for this account yet, or no connection.';
+    $('syncstate').textContent = tr('There is no other stock for this account yet, or no connection.');
   },
   joinwith(d) {
     joinNow(!!d.v);
@@ -853,20 +878,21 @@ Object.assign(actions, {
     if (state.sync.stop) return askToSignOutAnyway();
     const back = whatWasHere();
     openSheet(
-      'Sign out',
-      `<div class="ask"><p>Your stock leaves this device${back?.stock?.length ? ' and what it had before is back' : ''}.${receiptsOnSigningOut()} What was changed here is sent first.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+      tr('Sign out'),
+      `<div class="ask"><p>${[back?.stock?.length ? tr('Your stock leaves this device and what it had before is back.') : tr('Your stock leaves this device.'), receiptsOnSigningOut(), tr('What was changed here is sent first.')].filter(Boolean).join(' ')}</p>${actionButton('signoutnow', '', tr('Sign out'), 'main')}${actionButton('shutsheet', '', tr('Stay signed in'), 'link')}</div>`,
     );
   },
   async signoutnow() {
     leaveSheet();
     const who = state.sync;
-    $('syncstate').textContent = 'Sending the last changes…';
+    $('syncstate').textContent = tr('Sending the last changes…');
     const sent = await sendTheRest();
     if (state.sync !== who || state.v !== 'sync') return; // he has gone on to something else
     if (sent) return signOut();
     if (who.trouble !== 'offline') return askToSignOutAnyway();
-    state.news =
-      'No connection, so you are still signed in. Your stock would be gone from this device, and signing in again needs a connection.';
+    state.news = tr(
+      'No connection, so you are still signed in. Your stock would be gone from this device, and signing in again needs a connection.',
+    );
     render();
   },
   signoutanyway() {
@@ -878,7 +904,7 @@ Object.assign(actions, {
 function askToSignOutAnyway() {
   const n = waitingChanges();
   openSheet(
-    'Sign out',
-    `<div class="ask"><p>${n ? `${n === 1 ? 'One change' : n + ' changes'} couldn’t be sent and would be lost. ` : ''}${receiptsUnsent()}The stock leaves this device.${receiptsOnSigningOut()}</p>${actionButton('signoutanyway', '', 'Sign out anyway', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+    tr('Sign out'),
+    `<div class="ask"><p>${[n && trN(n, 'One change couldn’t be sent and would be lost.', '{0} changes couldn’t be sent and would be lost.'), receiptsUnsent(), tr('The stock leaves this device.'), receiptsOnSigningOut()].filter(Boolean).join(' ')}</p>${actionButton('signoutanyway', '', tr('Sign out anyway'), 'main')}${actionButton('shutsheet', '', tr('Stay signed in'), 'link')}</div>`,
   );
 }

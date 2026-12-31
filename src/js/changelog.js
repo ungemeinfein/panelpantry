@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.89',
+    '31 Dec 2026, 19:00',
+    [
+      'The app speaks German: menu, App settings, “Language” at the bottom. It opens again in the other language right away, and the same way back.',
+      'A device where the app is in use already stays English until somebody switches; a new one follows the language of the phone. Each device has its own.',
+      'Before signing in, and on an invitation, a link leads to the other language.',
+      'What somebody typed stays as it is. Materials and locations that came with the app are shown in the chosen language, as are the names of the RAL colours.',
+      'Find by voice listens in the chosen language: “eine 12er Birke, 1200 mal 600”.',
+      'The page behind a shared piece follows the phone of whoever opens it. Mails for a new password come in the language of the app.',
+      'This list stays English.',
+    ],
+  ],
+  [
     '0.88.1',
     '31 Dec 2026, 18:48',
     [

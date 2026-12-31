@@ -245,21 +245,20 @@ async function getReceiptFile(id, who) {
 
 // where they go, before he takes a photo
 const receiptNote = () =>
-  `<p class="soft" id="receiptnote">Receipts can contain personal details. ${
-    state.sync ? 'They sync to your account only.' : 'They stay on this device.'
-  }</p>`;
-const receiptPlace = (r) => (!state.sync || isSentReceipt(r) ? '' : r.u ? 'Not sent yet' : 'Only on this device');
+  `<p class="soft" id="receiptnote">${tr('Receipts can contain personal details.')} ${state.sync ? tr('They sync to your account only.') : tr('They stay on this device.')}</p>`;
+const receiptPlace = (r) =>
+  !state.sync || isSentReceipt(r) ? '' : r.u ? tr('Not sent yet') : tr('Only on this device');
 const receiptQuestion = () => {
   const n = receiptsHere().length;
   if (!state.sync || !n || receiptBooks().keep || !receiptBooks().seen) return ''; // first see which are in the account already
-  return `<div class="news asks" id="receiptask"><p>${n === 1 ? 'One receipt is' : `${n} receipts are`} only on this device. Sync ${n === 1 ? 'it' : 'them'} to the account ${esc(state.sync.email)}?</p>${actionButton('syncreceipts', '', n === 1 ? 'Sync it' : 'Sync them', 'quiet')}${actionButton('keepreceipts', '', n === 1 ? 'Keep it here' : 'Keep them here', 'link')}</div>`;
+  return `<div class="news asks" id="receiptask"><p>${trN(n, 'One receipt is only on this device.', '{0} receipts are only on this device.')} ${n === 1 ? tr`Sync it to the account ${esc(state.sync.email)}?` : tr`Sync them to the account ${esc(state.sync.email)}?`}</p>${actionButton('syncreceipts', '', n === 1 ? tr('Sync it') : tr('Sync them'), 'quiet')}${actionButton('keepreceipts', '', n === 1 ? tr('Keep it here') : tr('Keep them here'), 'link')}</div>`;
 };
 // for the page about the account
 const receiptStatus = () => {
   const n = receiptsToSend().length;
   if (!n) return '';
   const full = receiptsToSend().some((r) => cantSend.has(r.id));
-  return ` ${n === 1 ? 'One receipt is' : `${n} receipts are`} not sent yet.${full ? ' The space for receipts is used up.' : ''}`;
+  return `${trN(n, 'One receipt is not sent yet.', '{0} receipts are not sent yet.')}${full ? ` ${tr('The space for receipts is used up.')}` : ''}`;
 };
 function ownReceipts(list) {
   dropUndo();
@@ -315,11 +314,25 @@ function receiptsLeave() {
 const receiptsOnSigningOut = () => {
   const here = receiptsHere().length,
     mine = state.receipts.length > here;
-  return `${mine ? ' Your receipts do too, and stay in your account.' : ''}${here ? ` ${here === 1 ? 'One receipt that is' : `${here} receipts that are`} only on this device ${here === 1 ? 'stays' : 'stay'} here.` : ''}`;
+  return [
+    mine && tr('Your receipts do too, and stay in your account.'),
+    here &&
+      trN(
+        here,
+        'One receipt that is only on this device stays here.',
+        '{0} receipts that are only on this device stay here.',
+      ),
+  ]
+    .filter(Boolean)
+    .join(' ');
 };
 const receiptsUnsent = () => {
   const n = receiptsToSend().length;
   return n
-    ? `${n === 1 ? 'One receipt' : `${n} receipts`} couldn’t be sent. ${n === 1 ? 'It stays' : 'They stay'} on this device, hidden, until you sign in here again. `
+    ? trN(
+        n,
+        'One receipt couldn’t be sent. It stays on this device, hidden, until you sign in here again.',
+        '{0} receipts couldn’t be sent. They stay on this device, hidden, until you sign in here again.',
+      )
     : '';
 };

@@ -33,10 +33,10 @@ function openRanOut(s, undo) {
   clearTimeout(ranOutTimer);
   leaveOverlays();
   ranOut = { id: s.id, undo };
-  const listed = wanted(s) ? `${wanted(s)} on the shopping list` : 'On the shopping list';
+  const listed = wanted(s) ? tr`${wanted(s)} on the shopping list` : tr('On the shopping list');
   openSheet(
-    'None left',
-    `<p class="about"><b>${nameHtml(s)}</b> None left</p><ul>${s.low ? '' : optionHtml(s, 'keeptobuy', 'cart', 'Keep and add to shopping list')}${optionHtml(s, 'keepsupply', 'tick', 'Keep', s.low ? listed : '')}${optionHtml(s, 'removesupply', 'clear', 'Remove')}</ul>`,
+    tr('None left'),
+    `<p class="about"><b>${nameHtml(s)}</b> ${tr('None left')}</p><ul>${s.low ? '' : optionHtml(s, 'keeptobuy', 'cart', tr('Keep and add to shopping list'))}${optionHtml(s, 'keepsupply', 'tick', tr('Keep'), s.low ? listed : '')}${optionHtml(s, 'removesupply', 'clear', tr('Remove'))}</ul>`,
   );
   if (undo) sheet.dataset.stay = true;
 }
@@ -54,7 +54,7 @@ Object.assign(actions, {
     leaveOverlays();
     const s = supplyById(+d.v);
     if (!s) return;
-    rememberAnswer(`1× ${supplyName(s)} on the shopping list.`, 1);
+    rememberAnswer(tr`1× ${supplyName(s)} on the shopping list.`, 1);
     s.low = s.want = 1;
     s.ed = Date.now();
     render();
@@ -63,7 +63,7 @@ Object.assign(actions, {
     leaveOverlays();
     const s = supplyById(+d.v);
     if (!s) return;
-    rememberAnswer(`Removed: ${supplyName(s)}.`);
+    rememberAnswer(tr`Removed: ${supplyName(s)}.`);
     state.supplies = state.supplies.filter((x) => x !== s);
     if (state.v === 'supply') actions.back();
     else render();

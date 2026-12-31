@@ -1,12 +1,16 @@
 // The rules behind the screens: what fits, how sheets are cut, what a sentence means. Runs without a browser.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { compare, readPage } from '../tools/check-prices.mjs';
+import { textsIn } from '../tools/texts.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const files = [
   'platform',
+  'language-choice',
+  'de',
+  'language',
   'helpers',
   'presets',
   'prices',
@@ -19,6 +23,7 @@ const files = [
   'projects',
   'samples',
   'sentence',
+  'sentence-de',
   'merge',
   'days',
   'similar',
@@ -30,14 +35,29 @@ const files = [
 ];
 const names =
   'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply';
-const app = new Function(
-  'document',
-  `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
+const load = (language) =>
+  new Function(
+    'document',
+    'navigator',
+    'localStorage',
+    `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
   return { ${names.split(' ').join(', ')}, use: (s) => (state = s), now: () => state };`,
-)({ getElementById: () => null });
+  )({ getElementById: () => null, documentElement: {} }, { language }, { getItem: () => null, setItem() {} });
+const app = load('en-GB'),
+  german = load('de-DE');
 
 const piece = (id, m, t, l, w, q = 1, loc = 'Workshop') => ({ id, m, t, l, w, q, loc, photos: [] });
 const fresh = (stock) => app.use({ ...app.freshState(), stock });
+
+test('every text of the app has a German one, and no German one is left over', () => {
+  const de = new Function(`${read('../src/js/de.js')}; return DE;`)(),
+    own = readdirSync(new URL('../src/js', import.meta.url)).filter((f) => !['de.js', 'language.js'].includes(f)),
+    texts = new Set([...own.map((f) => `js/${f}`), 'piece/piece.js'].flatMap((f) => textsIn(read(`../src/${f}`), f))),
+    values = (text) => [...new Set(text.match(/\{\d\}/g))].sort().join();
+  assert.deepEqual([...texts].filter((x) => !Object.hasOwn(de, x)), []); // prettier-ignore
+  assert.deepEqual(Object.keys(de).filter((x) => !texts.has(x)), []); // prettier-ignore
+  for (const [en, text] of Object.entries(de)) assert.equal(values(text), values(en), en);
+});
 
 test('numbers typed with a comma or as nonsense', () => {
   assert.equal(app.toNumber('6,5'), 6.5);
@@ -268,6 +288,16 @@ test('sentences: every line of sentences.txt', () => {
     .filter((line) => line.includes(' => '))
     .map((line) => line.split(' => '))
     .map(([said, want]) => [said, want.trim(), brief(app.readSentence(said, mats, thick))])
+    .filter(([, want, got]) => want !== got);
+  assert.deepEqual(wrong, []);
+});
+
+test('sentences in German: every line of sentences-de.txt', () => {
+  const wrong = read('./sentences-de.txt')
+    .split('\n')
+    .filter((line) => line.includes(' => '))
+    .map((line) => line.split(' => '))
+    .map(([said, want]) => [said, want.trim(), brief(german.readSentence(said, mats, thick, undefined, {}, true))])
     .filter(([, want, got]) => want !== got);
   assert.deepEqual(wrong, []);
 });

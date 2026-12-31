@@ -1,6 +1,20 @@
 // what to say about a piece with hardly anything to spare, or slightly too small
 const tightText = (mm) =>
-  mm < 0 ? `${-mm} mm short, measure first` : mm ? `${mm} mm to spare, measure first` : 'Exact fit, measure first';
+  mm < 0
+    ? tr`${-mm} mm short, measure first`
+    : mm
+      ? tr`${mm} mm to spare, measure first`
+      : tr('Exact fit, measure first');
+const allFrom = (n, more, sheets) =>
+  sheets === 1
+    ? n === 1
+      ? tr('The last one from one sheet')
+      : more
+        ? tr`The other ${n} from one sheet`
+        : tr`All ${n} from one sheet`
+    : more
+      ? tr`The other ${n} from ${sheets} sheets`
+      : tr`All ${n} from ${sheets} sheets`;
 // What fits: whole pieces, several cuts from as few sheets as possible, and near misses.
 function resultsHtml() {
   // when any material will do, solid wood goes last, so a quick jig doesn't eat the oak
@@ -37,48 +51,49 @@ function resultsHtml() {
       have = want - b.missing;
     let h =
       (f.got
-        ? `<p class="where">${f.got} of ${f.q} done<i style="--p:${Math.min(100, (f.got / f.q) * 100)}%"></i></p>`
+        ? `<p class="where">${tr`${f.got} of ${f.q} done`}<i style="--p:${Math.min(100, (f.got / f.q) * 100)}%"></i></p>`
         : '') +
       (b.missing
-        ? `<div class="short">${icon('warn')}<div><h1>${have ? `${have} of ${want} fit` : 'Nothing more in stock'}</h1><p>${b.missing} still missing</p></div></div>`
-        : `<h1>${want === 1 ? 'The last one' : (f.got ? 'The other ' : 'All ') + want} from ${b.sheets === 1 ? 'one sheet' : b.sheets + ' sheets'}</h1>`);
+        ? `<div class="short">${icon('warn')}<div><h1>${have ? tr`${have} of ${want} fit` : tr('Nothing more in stock')}</h1><p>${tr`${b.missing} still missing`}</p></div></div>`
+        : `<h1>${allFrom(want, f.got, b.sheets)}</h1>`);
     h += ul(
       b.cuts.map((c) =>
         resultCard(
           c.p,
           n,
           c.n,
-          `Cut ${c.n} here${c.times > 1 ? `, on ${c.times} sheets` : ''}`,
-          c.cap > c.n ? `Room for ${c.cap}` : '',
+          c.times > 1 ? tr`Cut ${c.n} here, on ${c.times} sheets` : tr`Cut ${c.n} here`,
+          c.cap > c.n ? tr`Room for ${c.cap}` : '',
+          1,
         ),
       ),
     );
     if (b.missing && ok.some((p) => cutLayout(p, n, 0).cap > cutLayout(p, n).cap))
-      h += `<p>With no room to spare you might get more. Measure first.</p>`;
-    if (b.missing && tight.length) h += `<h2>Might just work</h2>` + close();
+      h += `<p>${tr('With no room to spare you might get more. Measure first.')}</p>`;
+    if (b.missing && tight.length) h += `<h2>${tr('Might just work')}</h2>` + close();
     return h;
   }
   let h = '';
   const one = (p) => {
     const [room] = n[1] ? roomsOf(p, n) : [],
       c = room && room.tier < 3 ? room.cap : 0;
-    return resultCard(p, n, n[1] ? 1 : 0, c > 1 ? `Room for ${c}` : '');
+    return resultCard(p, n, n[1] ? 1 : 0, c > 1 ? tr`Room for ${c}` : '');
   };
-  if (ok.length === 1) h = '<h1>This one fits</h1>' + ul(ok.map(one));
+  if (ok.length === 1) h = `<h1>${tr('This one fits')}</h1>` + ul(ok.map(one));
   if (ok.length > 1) {
     const { by, compare } = sorting();
     ok.sort((a, b) => (by === 'waste' && first(a, b)) || compare(a, b) || asc(a, b));
-    h = `<div class="links sort"><h1>${ok.length} fit</h1>${sortButtons()}</div>` + ul(ok.map(one));
+    h = `<div class="links sort"><h1>${tr`${ok.length} fit`}</h1>${sortButtons()}</div>` + ul(ok.map(one));
   }
   // an exact fit may still do; anything smaller is a miss and has to look like one
   if (tight.length && (ok.length || tight.some((p) => slack(p, n) >= 0)))
-    h += (ok.length ? `<h2>Might just work</h2>` : `<h1>Might just fit</h1>`) + close();
+    h += (ok.length ? `<h2>${tr('Might just work')}</h2>` : `<h1>${tr('Might just fit')}</h1>`) + close();
   if (!h) {
     const off = (p) => Math.min(...f.t.map((t) => Math.abs(p.t - t))),
       off1 = (p) => {
         const t = [...f.t].sort((a, b) => Math.abs(p.t - a) - Math.abs(p.t - b))[0],
           d = toNumber(Math.round(Math.abs(p.t - t) * 10) / 10);
-        return `${d} mm too ${p.t > t ? 'thick' : 'thin'}`;
+        return p.t > t ? tr`${decimal(d)} mm too thick` : tr`${decimal(d)} mm too thin`;
       };
     const other = f.t.length
       ? state.stock
@@ -92,7 +107,7 @@ function resultsHtml() {
     const gap = (p) => [Math.max(0, n[0] - longSide(p)), Math.max(0, (n[1] || 0) - shortSide(p))],
       says = (p) => {
         const [a, b] = gap(p);
-        return [a && `${toNumber(a)} mm too short`, b && `${toNumber(b)} mm too narrow`].filter(Boolean);
+        return [a && tr`${toNumber(a)} mm too short`, b && tr`${toNumber(b)} mm too narrow`].filter(Boolean);
       };
     const small = pool
         .filter((p) => {
@@ -103,9 +118,9 @@ function resultsHtml() {
         .slice(0, 2),
       k = countPieces(pool);
     const miss = (p, tags, count) => stockRow(p, pieceName(p), { tags, count });
-    h = `<div class="nofit"><h1>Nothing fits</h1><p>${!pool.length ? 'None of that in your stock' : k === 1 ? 'The only one you have is too small' : k === 2 ? 'Both you have are too small' : `All ${k} you have are too small`}</p>${emptyCard()}</div>`;
+    h = `<div class="nofit"><h1>${tr('Nothing fits')}</h1><p>${!pool.length ? tr('None of that in your stock') : k === 1 ? tr('The only one you have is too small') : k === 2 ? tr('Both you have are too small') : tr`All ${k} you have are too small`}</p>${emptyCard()}</div>`;
     if (small.length || other.length)
-      h += `<section class="misses"><h2>Close, but not a match</h2>${listHtml([...small.map((p) => miss(p, says(p), 0)), ...other.map((p) => miss(p, [off1(p)], n[1] ? 1 : 0))])}</section>`;
+      h += `<section class="misses"><h2>${tr('Close, but not a match')}</h2>${listHtml([...small.map((p) => miss(p, says(p), 0)), ...other.map((p) => miss(p, [off1(p)], n[1] ? 1 : 0))])}</section>`;
   }
   return h;
 }

@@ -6,8 +6,21 @@
 // onlyForGuests(), which takes away what is not on the list below. So a new button is hidden from guests until it is put there.
 
 const GUEST_SCREENS = [
-  ...['home', 'stock', 'piece', 'results', 'supplies', 'supply', 'settings', 'sizereference', 'sync', 'news'],
-  ...['leave', 'privacy'],
+  ...[
+    'home',
+    'stock',
+    'piece',
+    'results',
+    'supplies',
+    'supply',
+    'settings',
+    'sizereference',
+    'language',
+    'leave',
+    'privacy',
+    'sync',
+    'news',
+  ],
   ...['s_mat', 's_thick', 's_state', 's_long', 's_wide', 'u_filter', 'f_mat', 'f_thick', 'f_len', 'f_wid', 'f_qty'],
 ];
 const GUEST_ACTIONS = new Set([
@@ -28,6 +41,7 @@ const GUEST_ACTIONS = new Set([
     'enlarge',
     'real',
     'ref',
+    'speak',
   ],
   ...['newsread', 'synctry', 'askfor', 'leaveguest', 'stopguest'],
 ]);
@@ -207,7 +221,7 @@ async function refreshPlaces() {
 const guestHome = () => {
   const { name, trouble, last } = state.sync;
   return {
-    h: `<div class="brand"><h1>${LOGO}</h1><p id="guestof"><b>${esc(name)}</b><small>${!last ? 'Getting the stock…' : trouble === 'offline' ? `No connection, as it was ${agoText(last)}` : 'You are looking as a guest'}</small></p></div><div class="big">${wheelHtml()}${pagesHtml()}</div>`,
+    h: `<div class="brand"><h1>${LOGO}</h1><p id="guestof"><b>${esc(name)}</b><small>${!last ? tr('Getting the stock…') : trouble === 'offline' ? tr`No connection, as it was ${agoText(last)}` : tr('You are looking as a guest')}</small></p></div><div class="big">${wheelHtml()}${pagesHtml()}</div>`,
   };
 };
 const guestAccount = () => {
@@ -215,17 +229,17 @@ const guestAccount = () => {
     own = readSlot(STORAGE_KEY),
     back = own?.sync || own?.local;
   return {
-    h: `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>You are a guest here, as ${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p><p class="soft">You can look at this stock and search it. Changing it is up to its owner.</p>${setCard(
+    h: `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${tr`You are a guest here, as ${esc(s.email)}`}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p><p class="soft">${tr('You can look at this stock and search it. Changing it is up to its owner.')}</p>${setCard(
       tryAgainRow() +
         (back
           ? setRow(
               'b-leaveguest-',
               'leaveguest',
               '',
-              own.sync ? 'Back to my own stock' : 'Back to what is on this device',
+              own.sync ? tr('Back to my own stock') : tr('Back to what is on this device'),
             )
           : '') + // prettier-ignore
-        (own?.sync ? '' : setRow('b-stopguest-', 'stopguest', '', 'Sign out')),
+        (own?.sync ? '' : setRow('b-stopguest-', 'stopguest', '', tr('Sign out'))),
     )}${own?.sync ? '' : leaveRow()}`,
   };
 };
@@ -248,7 +262,13 @@ Object.assign(actions, {
       n = neededSize(),
       free = freeCount(p) || p.q;
     passOn(
-      `Is ${p.q > 1 ? 'one of these pieces' : 'this piece'} still free? ${p.no ? p.no + ': ' : ''}${p.t} mm ${p.m}, ${sizeText(p)}${state.cut && n[1] ? `\nI need ${state.cut} × ${n[0]} × ${n[1]} mm.` : ''}\n${pieceLink(p, free)}`,
+      [
+        `${p.q > 1 ? tr('Is one of these pieces still free?') : tr('Is this piece still free?')} ${p.no ? p.no + ': ' : ''}${mmText(p.t)} ${nameShown(p.m)}, ${sizeText(p)}`,
+        state.cut && n[1] && tr`I need ${state.cut} × ${n[0]} × ${n[1]} mm.`,
+        pieceLink(p, free),
+      ]
+        .filter(Boolean)
+        .join('\n'),
     );
   },
 });

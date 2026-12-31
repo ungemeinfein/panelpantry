@@ -66,7 +66,7 @@ const tickBox = (on) => `<i class="tickbox">${on ? icon('tick') : ''}</i>`;
 const dotsButton = (a, v, label, { n, id } = {}) =>
   isGuest()
     ? ''
-    : `<button class="more"${id ? ` id="${id}"` : ''} data-a="${a}" data-v="${v}"${n === undefined ? '' : ` data-n="${n}"`} aria-label="Options for ${label}">${icon('menu')}</button>`;
+    : `<button class="more"${id ? ` id="${id}"` : ''} data-a="${a}" data-v="${v}"${n === undefined ? '' : ` data-n="${n}"`} aria-label="${tr`Options for ${label}`}">${icon('menu')}</button>`;
 
 // Besides the text:
 //   open  [action, v, n] of a tap on the item; without it and without a box it is only there to read
@@ -80,7 +80,7 @@ const dotsButton = (a, v, label, { n, id } = {}) =>
 const listItem = ({ id, open, tick, pic, side, dots = '', kind = '', apart = !!open, amount, count, ...text }) => {
   const picks = tick && `data-a="${tick.a}" data-v="${esc(tick.v)}" role="checkbox" aria-checked="${!!tick.on}"${tick.off ? ' disabled' : ''}`, // prettier-ignore
     box = tick ? tickBox(tick.on) : count ? `<i class="count">${count}×</i>` : '',
-    right = side || (amount > 1 ? `<span class="amount" aria-label="${amount} of these">${amount}×</span>` : ''),
+    right = side || (amount > 1 ? `<span class="amount" aria-label="${tr`${amount} of these`}">${amount}×</span>` : ''),
     tag = open || tick ? 'button' : 'div',
     does = open
       ? ` data-a="${open[0]}" data-v="${esc(open[1])}"${open[2] === undefined ? '' : ` data-n="${open[2]}"`}`

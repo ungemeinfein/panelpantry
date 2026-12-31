@@ -68,8 +68,8 @@ async function startCamera() {
     if (mine !== cameraAsked) return;
     cameraError =
       e?.name === 'NotAllowedError'
-        ? 'The camera is not allowed for this app. Take a photo of the barcode instead, or type the number.'
-        : 'The camera did not start. Take a photo of the barcode instead, or type the number.';
+        ? tr('The camera is not allowed for this app. Take a photo of the barcode instead, or type the number.')
+        : tr('The camera did not start. Take a photo of the barcode instead, or type the number.');
     if (state.v === 'u_scan') render();
     return;
   }
@@ -99,7 +99,7 @@ async function watchBars(stream) {
       } catch {
         if (camera !== stream) return;
         stopCamera();
-        cameraError = 'The barcode reader did not load. Try again with a connection, or type the number.';
+        cameraError = tr('The barcode reader did not load. Try again with a connection, or type the number.');
         if (state.v === 'u_scan') render();
         return;
       }
@@ -114,7 +114,7 @@ async function watchBars(stream) {
       lastRead = seen.code;
       otherCode = seen.other && !seen.code ? otherCode + 1 : 0;
       if (otherCode === 8)
-        $('scanhint').textContent = 'That is another kind of code. Look for the bars with 13 digits below.';
+        $('scanhint').textContent = tr('That is another kind of code. Look for the bars with 13 digits below.');
     }
     await new Promise((ok) => setTimeout(ok, 120));
   }
@@ -156,8 +156,8 @@ async function readBarsPhoto(file) {
   if (seen?.code) return scanned(seen.code);
   showError(
     seen
-      ? 'No barcode found in that photo. Try closer and straight on, or type the number.'
-      : 'That photo could not be read.',
+      ? tr('No barcode found in that photo. Try closer and straight on, or type the number.')
+      : tr('That photo could not be read.'),
   );
 }
 
@@ -210,7 +210,7 @@ function scanNext(code, text) {
 const scanButton = () => {
   const s = state.sup;
   return SCANNER && !s.id && !s.fix && !s.eans?.length
-    ? `<div class="col1 scanit">${actionButton('scan', '', `${icon('barcode')}<span>Scan the barcode</span>`)}</div>`
+    ? `<div class="col1 scanit">${actionButton('scan', '', `${icon('barcode')}<span>${tr('Scan the barcode')}</span>`)}</div>`
     : '';
 };
 const eanRow = (s, action) =>
@@ -228,24 +228,24 @@ const eanRow = (s, action) =>
 Object.assign(screens, {
   u_scan() {
     return {
-      h: `<h1>${state.sup.added ? 'Scan the next one' : 'Scan the barcode'}</h1>${state.sup.added ? `<p role="status">${esc(state.sup.added)}</p>` : ''}${
+      h: `<h1>${state.sup.added ? tr('Scan the next one') : tr('Scan the barcode')}</h1>${state.sup.added ? `<p role="status">${esc(state.sup.added)}</p>` : ''}${
         cameraError
           ? `<p>${cameraError}</p>`
-          : '<div class="lens"><video id="lens" muted playsinline autoplay aria-label="Camera"></video></div><p id="scanhint" role="status">Hold it about a hand’s length away, so that the bars are sharp.</p>'
-      }<label class="pick">${icon('camera')}Take a photo instead<input type="file" accept="image/*" capture="environment" id="barsphoto"></label>`,
-      b: actionButton('typecode', '', 'Type the number', 'link'),
+          : `<div class="lens"><video id="lens" muted playsinline autoplay aria-label="${tr('Camera')}"></video></div><p id="scanhint" role="status">${tr('Hold it about a hand’s length away, so that the bars are sharp.')}</p>`
+      }<label class="pick">${icon('camera')}${tr('Take a photo instead')}<input type="file" accept="image/*" capture="environment" id="barsphoto"></label>`,
+      b: actionButton('typecode', '', tr('Type the number'), 'link'),
     };
   },
   u_code() {
     return {
-      h: `<h1>Type the number</h1><p>It stands below the bars and mostly has 13 digits.</p>${textInput('sup.code', state.sup.code, 'Such as 4003530158407').replace('type="text"', 'type="text" inputmode="numeric" maxlength="20"')}`,
+      h: `<h1>${tr('Type the number')}</h1><p>${tr('It stands below the bars and mostly has 13 digits.')}</p>${textInput('sup.code', state.sup.code, tr('Such as 4003530158407')).replace('type="text"', 'type="text" inputmode="numeric" maxlength="20"')}`,
       b: nextButton(),
     };
   },
   u_which() {
     return {
-      h: `<h1>Which one is it?</h1><p>They share this barcode.</p>${listHtml(withEan(state.scan.code).map((s) => eanRow(s, 'scanpick')))}`,
-      b: actionButton('scandifferent', '', 'None of these', 'link'),
+      h: `<h1>${tr('Which one is it?')}</h1><p>${tr('They share this barcode.')}</p>${listHtml(withEan(state.scan.code).map((s) => eanRow(s, 'scanpick')))}`,
+      b: actionButton('scandifferent', '', tr('None of these'), 'link'),
     };
   },
   u_new() {
@@ -253,25 +253,25 @@ Object.assign(screens, {
       found = typeof look === 'object' && look,
       mine = suppliesIn(state.tab).length;
     return {
-      h: `<h1>${found ? 'Is this it?' : 'New barcode'}</h1><div class="found" role="status">${
+      h: `<h1>${found ? tr('Is this it?') : tr('New barcode')}</h1><div class="found" role="status">${
         found
           ? `<b>${esc(found.name)}</b>${[found.amt && `${found.amt} ${found.unit}`, found.len && screwText(found)]
               .filter(Boolean)
               .map((x) => `<span>${esc(x)}</span>`)
-              .join('')}<small>From Open Food Facts and its sister lists</small>`
+              .join('')}<small>${tr('From Open Food Facts and its sister lists')}</small>`
           : `<p>${
               look === 'busy'
-                ? 'Looking for its name …'
+                ? tr('Looking for its name …')
                 : look === 'off'
-                  ? 'The list of products didn’t answer, so type the name in once.'
-                  : 'No name found for it, so type it in once.'
-            } From then on the app knows this barcode.</p>`
-      }<small>${code}</small></div><div class="col1">${found ? actionButton('scannew', 'found', 'Yes, use this') : ''}${actionButton('scannew', '', found ? 'No, type it in' : 'Type it in')}${mine ? actionButton('scanmine', '', 'It is one I already have') : ''}</div>`,
+                  ? tr('The list of products didn’t answer, so type the name in once.')
+                  : tr('No name found for it, so type it in once.')
+            } ${tr('From then on the app knows this barcode.')}</p>`
+      }<small>${code}</small></div><div class="col1">${found ? actionButton('scannew', 'found', tr('Yes, use this')) : ''}${actionButton('scannew', '', found ? tr('No, type it in') : tr('Type it in'))}${mine ? actionButton('scanmine', '', tr('It is one I already have')) : ''}</div>`,
     };
   },
   u_mine() {
     return {
-      h: `<h1>Which one is it?</h1>${listHtml(
+      h: `<h1>${tr('Which one is it?')}</h1>${listHtml(
         suppliesIn(state.tab)
           .sort(bySupplyName)
           .map((s) => eanRow(s, 'scanpick')),
@@ -294,7 +294,7 @@ Object.assign(actions, {
   // Next, below the typed number
   codetyped() {
     const code = readEan(state.sup.code);
-    if (!code) return showError('That number isn’t right. Compare it with the one below the bars.');
+    if (!code) return showError(tr('That number isn’t right. Compare it with the one below the bars.'));
     delete state.sup.code;
     scanned(code);
   },

@@ -9,8 +9,9 @@ const searchAt = () => (state.v === 'supplies' ? supplyFilter() : state.sf);
 const wordsIn = (text) =>
   String(text)
     .toLowerCase()
+    .replace(/\u00ad/g, '') // where a long word may break
     .replace(/(\d),(\d)/g, '$1.$2')
-    .replace(/(\d)\s*(?:[x×*]|by)\s*(?=\d)/g, '$1 ')
+    .replace(/(\d)\s*(?:[x×*]|by|mal)\s*(?=\d)/g, '$1 ')
     .replace(/(\d)\s*(mm|ml|l)\b/g, '$1')
     .replace(/(^|\s)([a-z]{1,2}) (?=\d{1,3}(\s|$))/g, '$1$2') // "P 10" is the number P10
     .split(/[^\p{L}\p{N}.]+/u)
@@ -38,8 +39,8 @@ function searchIn(list, textOf, text) {
 }
 const pieceWords = (p) =>
   [
-    ...[p.no, p.m, /^ply/.test(woodKind(p.m)) && 'plywood', p.t, p.l, p.w],
-    ...[p.loc, p.note, p.re && 'reclaimed', p.off && 'offcut'],
+    ...[p.no, p.m, nameShown(p.m), /^ply/.test(woodKind(p.m)) && 'plywood', p.t, p.l, p.w],
+    ...[p.loc, nameShown(p.loc), p.note, p.re && `reclaimed ${tr('Reclaimed')}`, p.off && `offcut ${tr('Offcut')}`],
   ]
     .filter(Boolean)
     .join(' ');
@@ -50,7 +51,7 @@ const supplyWords = (s) =>
   [
     supplyName(s),
     ralText(s.ral),
-    isRal(s.ral) && ralGerman(s.ral),
+    isRal(s.ral) && ralOther(s.ral),
     BASES[s.base],
     KINDS[s.k],
     s.loc,
@@ -62,12 +63,12 @@ const supplyWords = (s) =>
 
 const searchHtml = () => {
   const { txt } = searchAt(),
-    hint = state.v === 'supplies' ? 'Name, size or item number' : 'Number, material or note';
+    hint = state.v === 'supplies' ? tr('Name, size or item number') : tr('Number, material or note');
   return typeof txt === 'string'
-    ? `<div class="search"><input type="text" id="n-search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="60" value="${esc(txt)}" placeholder="${hint}" aria-label="Search: ${hint}"><button id="endsearch" data-a="endsearch" aria-label="Close the search">${icon('clear')}</button></div>`
+    ? `<div class="search"><input type="text" id="n-search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="60" value="${esc(txt)}" placeholder="${hint}" aria-label="${tr`Search: ${hint}`}"><button id="endsearch" data-a="endsearch" aria-label="${tr('Close the search')}">${icon('clear')}</button></div>`
     : '';
 };
-const searchButton = () => `<button id="search" data-a="search"><span class="vh">Search the list</span>${icon('find')}</button>`; // prettier-ignore
+const searchButton = () => `<button id="search" data-a="search"><span class="vh">${tr('Search the list')}</span>${icon('find')}</button>`; // prettier-ignore
 
 Object.assign(actions, {
   search() {

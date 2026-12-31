@@ -8,7 +8,7 @@
 //   Firebase sends there. Until then the device remembers how far it got (NEWCOMER_KEY), as phones forget the page over that.
 
 const invitesHtml = (list) =>
-  list.map((x) => setRow('own-' + x.id, 'openown', x.id, esc(x.email), { small: `Not used yet, works until ${untilText(x.until)}`, end: icon('more') })).join(''); // prettier-ignore
+  list.map((x) => setRow('own-' + x.id, 'openown', x.id, esc(x.email), { small: tr`Not used yet, works until ${untilText(x.until)}`, end: icon('more') })).join(''); // prettier-ignore
 let newcomers = null; // while the page is open: { list } or { trouble }
 async function loadNewcomers() {
   try {
@@ -17,7 +17,7 @@ async function loadNewcomers() {
     newcomers = { list: list.filter((x) => !over.includes(x)) };
     if (over.length) eraseAt(...over.map((x) => 'newstocks/' + x.id)).catch(() => {});
   } catch (e) {
-    newcomers = { trouble: guestTrouble(e, 'Invitations are not switched on yet.') };
+    newcomers = { trouble: guestTrouble(e, tr('Invitations are not switched on yet.')) };
   }
   if (state.v === 'ownstocks') redraw();
 }
@@ -25,8 +25,8 @@ const ownInviteLink = ({ id, email }) =>
   `${location.origin}${location.pathname}#stock=${state.sync.ws}.${id}.${encodeURIComponent(email)}`;
 function openOwnInvite({ id, email, until }) {
   openSheet(
-    'Invitation',
-    `<div class="ask"><p>Send this link to <b>${esc(email)}</b>. It works once, only with that email, until ${untilText(until)}.</p>${actionButton('sendown', id, icon('share') + '<span>Send the link</span>', 'main withicon')}${actionButton('dropown', id, 'Withdraw it', 'link')}</div>`,
+    tr('Invitation'),
+    `<div class="ask"><p>${tr`Send this link to ${`<b>${esc(email)}</b>`}. It works once, only with that email, until ${untilText(until)}.`}</p>${actionButton('sendown', id, icon('share') + `<span>${tr('Send the link')}</span>`, 'main withicon')}${actionButton('dropown', id, tr('Withdraw it'), 'link')}</div>`,
   );
 }
 Object.assign(screens, {
@@ -34,13 +34,13 @@ Object.assign(screens, {
     const { list = [], trouble } = newcomers || {},
       joined = list.filter((x) => x.by);
     return {
-      h: `<h1 class="vh">Invite a person</h1><p>They get an account with an empty stock of their own. In the app you don’t see theirs, and they don’t see yours.</p>${
+      h: `<h1 class="vh">${tr('Invite a person')}</h1><p>${tr('They get an account with an empty stock of their own. In the app you don’t see theirs, and they don’t see yours.')}</p>${
         trouble
           ? `<p class="err" role="alert">${trouble}</p>`
-          : `<form id="newstock"><label class="lab">Their email<input type="email" id="newmail" autocomplete="off" autocapitalize="none" maxlength="200" required></label><p class="err" id="newerr" role="alert" hidden></p><button class="main" id="newinvite">Make an invitation</button></form>${newcomers ? '' : '<p role="status">Loading…</p>'}`
-      }${nameList(invitesHtml(list.filter((x) => !x.by)), 'Invitations')}${
+          : `<form id="newstock"><label class="lab">${tr('Their email')}<input type="email" id="newmail" autocomplete="off" autocapitalize="none" maxlength="200" required></label><p class="err" id="newerr" role="alert" hidden></p><button class="main" id="newinvite">${tr('Make an invitation')}</button></form>${newcomers ? '' : `<p role="status">${tr('Loading…')}</p>`}`
+      }${nameList(invitesHtml(list.filter((x) => !x.by)), tr('Invitations'))}${
         joined.length
-          ? `<section class="field"><h2>Have a stock of their own</h2><ul class="plain">${joined.map((x) => `<li>${esc(x.email)}</li>`).join('')}</ul></section>`
+          ? `<section class="field"><h2>${tr('Have a stock of their own')}</h2><ul class="plain">${joined.map((x) => `<li>${esc(x.email)}</li>`).join('')}</ul></section>`
           : ''
       }`,
     };
@@ -71,7 +71,7 @@ async function inviteToOwnStock() {
     });
   } catch (e) {
     if (!$('newerr')) return;
-    $('newerr').textContent = guestTrouble(e, 'Invitations are not switched on yet.');
+    $('newerr').textContent = guestTrouble(e, tr('Invitations are not switched on yet.'));
     $('newerr').hidden = false;
     button.disabled = false;
     return;
@@ -101,7 +101,7 @@ Object.assign(actions, {
     const x = ownInvite(v);
     leaveOverlays();
     passOn(
-      `Here is your invitation to Panel Pantry, an app that knows which wood you have and where it is. It is for ${x.email} and works once, until ${untilText(x.until)}:\n${ownInviteLink(x)}`,
+      tr`Here is your invitation to Panel Pantry, an app that knows which wood you have and where it is. It is for ${x.email} and works once, until ${untilText(x.until)}:\n${ownInviteLink(x)}`,
     );
   },
   async dropown({ v }) {
@@ -131,21 +131,20 @@ const errorHtml = '<p class="err" id="signinerr" role="alert" hidden></p>';
 function ownInvited() {
   const { email } = inviteHere(),
     n = newcomerHere(),
-    later = actionButton('notnow', '', 'Not now', 'link');
+    later = actionButton('notnow', '', tr('Not now'), 'link') + languageLink();
   if (state.sync)
     return {
-      h: `<div><h1>An invitation to a stock of your own</h1><p class="sub">It is for ${esc(email)}. This device is signed in as ${esc(state.sync.email)}, and each account has one stock. To use the invitation here, sign out first.</p></div>${actionButton('page', 'sync', 'Go to my account', 'main')}${later}`,
+      h: `<div><h1>${tr('An invitation to a stock of your own')}</h1><p class="sub">${tr`It is for ${esc(email)}. This device is signed in as ${esc(state.sync.email)}, and each account has one stock. To use the invitation here, sign out first.`}</p></div>${actionButton('page', 'sync', tr('Go to my account'), 'main')}${later}`,
     };
   if (n)
     return {
-      h: `<div><h1>Confirm your email</h1><p class="sub">A message is on its way to <b>${esc(n.email)}</b>. Open the link in it, then come back here. It can take a few minutes, and it may be in the spam folder.</p></div><form id="invited">${errorHtml}<button class="main" id="signinnow">I have opened the link</button></form>${actionButton('mailagain', '', 'Send the message again', 'link')}${later}`,
+      h: `<div><h1>${tr('Confirm your email')}</h1><p class="sub">${tr`A message is on its way to ${`<b>${esc(n.email)}</b>`}. Open the link in it, then come back here. It can take a few minutes, and it may be in the spam folder.`}</p></div><form id="invited">${errorHtml}<button class="main" id="signinnow">${tr('I have opened the link')}</button></form>${actionButton('mailagain', '', tr('Send the message again'), 'link')}${later}`,
     };
   return {
-    h: `<div><h1>You get a stock of your own</h1><p class="sub">Your wood, projects and receipts, on your phone and computer. Only your account opens them.</p></div><form id="invited"><label class="lab">Your name, or your workshop’s<input type="text" id="stockname" autocomplete="organization" maxlength="60" required></label><label class="lab">Email<input type="email" id="mail" autocomplete="username" value="${esc(email)}" readonly></label><label class="lab">Password, at least 6 characters<input type="password" id="pass" autocomplete="new-password" minlength="6" required></label><p class="soft">Already have an account with this email? Enter its password.</p>${errorHtml}<button class="main" id="signinnow">Create my account</button></form>${actionButton('forgot', '', 'Forgot your password?', 'link')}${privacyLink()}${later}`,
+    h: `<div><h1>${tr('You get a stock of your own')}</h1><p class="sub">${tr('Your wood, projects and receipts, on your phone and computer. Only your account opens them.')}</p></div><form id="invited"><label class="lab">${tr('Your name, or your workshop’s')}<input type="text" id="stockname" autocomplete="organization" maxlength="60" required></label><label class="lab">${tr('Email')}<input type="email" id="mail" autocomplete="username" value="${esc(email)}" readonly></label><label class="lab">${tr('Password, at least 6 characters')}<input type="password" id="pass" autocomplete="new-password" minlength="6" required></label><p class="soft">${tr('Already have an account with this email? Enter its password.')}</p>${errorHtml}<button class="main" id="signinnow">${tr('Create my account')}</button></form>${actionButton('forgot', '', tr('Forgot your password?'), 'link')}${privacyLink()}${later}`,
   };
 }
-const sendConfirmation = () =>
-  postJson(`${SYNC.signIn}/accounts:sendOobCode?key=${SYNC.key}`, { requestType: 'VERIFY_EMAIL', idToken });
+const sendConfirmation = () => askForMail({ requestType: 'VERIFY_EMAIL', idToken });
 const isConfirmed = () => {
   const [, claims] = idToken.split('.');
   return JSON.parse(atob(claims.replace(/-/g, '+').replace(/_/g, '/'))).email_verified === true;
@@ -239,7 +238,7 @@ Object.assign(actions, {
     try {
       await renewToken(newcomerHere().refresh);
       await sendConfirmation();
-      p.textContent = 'Another message is on its way. Only the link in the newest one works.';
+      p.textContent = tr('Another message is on its way. Only the link in the newest one works.');
     } catch (e) {
       p.textContent = signInTrouble(e);
     }

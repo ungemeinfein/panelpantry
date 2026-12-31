@@ -13,8 +13,8 @@ const PROJECT_SCREENS = [
   'shop',
   'p_pick',
 ];
-const projectsText = (n) => (n === 1 ? '1 project' : n + ' projects');
-const partsText = (n) => (n === 1 ? '1 part' : n + ' parts');
+const projectsText = (n) => trN(n, '1 project', '{0} projects');
+const partsText = (n) => trN(n, '1 part', '{0} parts');
 // the mark of a reserved piece, and for whom; on a project's own pages only what others have reserved
 // short: without the names, where the page says more further down
 const plannedHtml = (p, short) => {
@@ -24,19 +24,25 @@ const plannedHtml = (p, short) => {
   const { full, partly } = reservedCount(p, except),
     text =
       full === p.q
-        ? 'Reserved'
+        ? tr('Reserved')
         : p.q === 1
-          ? 'Partly reserved'
+          ? tr('Partly reserved')
           : full && partly
-            ? `${full} reserved, ${partly} partly`
-            : `${full || partly} of ${p.q} ${full ? '' : 'partly '}reserved`;
+            ? tr`${full} reserved, ${partly} partly`
+            : full
+              ? tr`${full} of ${p.q} reserved`
+              : tr`${partly} of ${p.q} partly reserved`;
   return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span>${short || isGuest() ? '' : `<span>${by.map(({ pr }) => `<span class="who">${projectHtml(pr)}</span>`).join('')}</span>`}</span>`;
 };
 // what has become of parts, one label each; nothing for what is still open
 const statusTags = (s, q) => {
   const tag = (n, word, c = '') =>
-    n ? `<span class="tag ${c}">${n === q ? word[0].toUpperCase() + word.slice(1) : `${n} ${word}`}</span>` : '';
-  const a = tag(s.buy, 'to buy', 'tobuy') + tag(s.planned, 'from stock') + tag(s.got, 'bought') + tag(s.cut, 'cut');
+    n ? `<span class="tag ${c}">${n === q ? upperFirst(word) : `${n} ${word}`}</span>` : '';
+  const a =
+    tag(s.buy, tr('to buy'), 'tobuy') +
+    tag(s.planned, tr('from stock')) +
+    tag(s.got, tr('bought')) +
+    tag(s.cut, tr('cut'));
   return a ? `<span class="tags">${a}</span>` : '';
 };
 const partRow = (pr, x) =>
@@ -66,11 +72,11 @@ const sheetCard = (pr, s, links) => {
     count = (x) => s.cuts.filter((c) => c[4] === x.id).length,
     label = (c) => (c[5] && s.times < 2 ? cutLabel(pr, c) : ''), // of several alike each has labels of its own
     marks = (x) => s.cuts.filter((c) => c[4] === x.id).map(label).filter(Boolean).map(markHtml).join(''); // prettier-ignore
-  return `${bigCard(pieceText(p, pieceName(p)), `id="sheet-${s.at}" data-a="open" data-v="${p.id}"`, s.cuts.length ? `<span class="cuts"><span class="tag red">Cut ${s.cuts.length} here${s.times > 1 ? `, on ${s.times} sheets` : ''}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${s.times} reserved</span></span>` : '')}</button>${cutsDrawing(
+  return `${bigCard(pieceText(p, pieceName(p)), `id="sheet-${s.at}" data-a="open" data-v="${p.id}"`, s.cuts.length ? `<span class="cuts"><span class="tag red">${s.times > 1 ? tr`Cut ${s.cuts.length} here, on ${s.times} sheets` : tr`Cut ${s.cuts.length} here`}</span></span>` : s.times > 1 ? `<span class="cuts"><span class="tag">${tr`${s.times} reserved`}</span></span>` : '')}</button>${cutsDrawing(
     p,
     s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
     s.taken,
-  )}${s.tight || crowded(s.cuts) ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">${sawText()}</span>` : ''}<div class="cardlinks">${s.cuts.length ? actionButton('enlarge', '', `${icon('enlarge')}Full screen`, 'link withicon') : ''}${links}</div></div></li>`;
+  )}${s.tight || crowded(s.cuts) ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">${sawText()}</span>` : ''}<div class="cardlinks">${s.cuts.length ? actionButton('enlarge', '', icon('enlarge') + tr('Full screen'), 'link withicon') : ''}${links}</div></div></li>`;
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
 // The filter of the shopping list. What belongs to no project, 0, is also hardware and paint and what was typed in
@@ -97,15 +103,15 @@ const shopButton = (id, n) => {
   return actionButton(
     'shop',
     id,
-    `${icon('list')}<span>Shopping list<small>${n} to buy${price === undefined ? '' : `, ${aboutPrice(price)}`}</small></span>`,
+    `${icon('list')}<span>${tr('Shopping list')}<small>${tr`${n} to buy`}${price === undefined ? '' : `, ${aboutPrice(price)}`}</small></span>`,
     'withicon entry',
   );
 };
 // a text field that may stay empty; go = what Enter does
 const partField = (k, label, value, go, numeric) =>
   `<label class="lab">${label}<input type="text" autocomplete="off" ${numeric ? 'inputmode="numeric" maxlength="6"' : 'maxlength="60"'} enterkeyhint="next" id="n-part.${k}" data-in="part.${k}" data-go="${go}" value="${esc(value ?? '')}"></label>`;
-const dueText = (pr) => (pr.due ? `Delivery ${dayText(pr.due)}` : '');
-const reservedText = (pr) => (pr.plan.length ? `${piecesText(pr.plan.length)} reserved` : '');
+const dueText = (pr) => (pr.due ? tr`Delivery ${dayText(pr.due)}` : '');
+const reservedText = (pr) => (pr.plan.length ? tr`${piecesText(pr.plan.length)} reserved` : '');
 // Every project to pick from, always in the order of My projects; the one picked last is only marked. The last few that are done are there too, further down, or
 // someone who has only those would think they are gone. Unless a used piece is just added to its record, picking one opens it again.
 const projectChoice = (action, except) => {
@@ -116,36 +122,36 @@ const projectChoice = (action, except) => {
   return `<div class="col1">${activeProjects()
     .filter((pr) => pr !== except)
     .map(button())
-    .join('')}</div><div class="links">${actionButton('newproject', 'keep', '+ New project', 'link')}</div>${
+    .join('')}</div><div class="links">${actionButton('newproject', 'keep', tr('+ New project'), 'link')}</div>${
     done.length
-      ? `<section class="field"><h2>Done</h2><div class="col1">${done.map(button(record ? '' : 'Goes back to in progress')).join('')}</div></section>`
+      ? `<section class="field"><h2>${tr('Done')}</h2><div class="col1">${done.map(button(record ? '' : tr('Goes back to in progress'))).join('')}</div></section>`
       : ''
   }`;
 };
 // planning, in progress or done
 const STATUSES = [
-  ['0', 'Planning'],
-  ['1', 'In progress'],
-  ['done', 'Done'],
+  ['0', tr('Planning')],
+  ['1', tr('In progress')],
+  ['done', tr('Done')],
 ];
 const statusOf = (pr) => (pr.done ? 'done' : pr.on ? '1' : '0');
 // behind the three dots of a project, where a tap changes it, and in the form for its details, where Save does
 const statusSwitch = (pr, action, now = statusOf(pr)) =>
-  `<div class="seg three" role="group" aria-label="Status">${STATUSES.map(
+  `<div class="seg three" role="group" aria-label="${tr('Status')}">${STATUSES.map(
     ([v, t]) =>
       `<button id="${action === 'pickstatus' ? 'is' : 'to'}-${v}" data-a="${action}" data-v="${v}" data-n="${pr.id}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`,
   ).join('')}</div>`;
 // The top of a project's page, built like that of a piece. The status is only shown: it changes once or twice in months
 const projectCard = (pr, s) =>
   summaryCard(
-    `<h1 class="dim name">${projectHtml(pr)}</h1><button id="pieceopts" data-a="projectmenu" data-v="${pr.id}"><span class="vh">Options for this project</span>${icon('menu')}</button>`,
+    `<h1 class="dim name">${projectHtml(pr)}</h1><button id="pieceopts" data-a="projectmenu" data-v="${pr.id}"><span class="vh">${tr('Options for this project')}</span>${icon('menu')}</button>`,
     [
-      ['Client', esc(pr.client)],
-      ['Status', STATUSES.find(([v]) => v === statusOf(pr))[1]],
-      ['Parts', s.q],
-      ['Delivery', pr.due && dayTextShort(pr.due)],
-      ['Reserved', pr.plan.length],
-      ['Created', dayTextShort(pr.date)],
+      [tr('Client'), esc(pr.client)],
+      [tr('Status'), STATUSES.find(([v]) => v === statusOf(pr))[1]],
+      [tr('Parts'), s.q],
+      [tr('Delivery'), pr.due && dayTextShort(pr.due)],
+      [tr('Reserved'), pr.plan.length],
+      [tr('Created'), dayTextShort(pr.date)],
     ],
     '',
     'even',
@@ -195,13 +201,13 @@ Object.assign(screens, {
   b_mat() {
     const { m } = state.find;
     return {
-      h: `${searchPills(4)}<h1>Which material to buy?</h1><div class="col2">${(m.length ? m : materialNames()).map((x) => actionButton('buymat', x, escNoBreak(x))).join('')}</div>`,
+      h: `${searchPills(4)}<h1>${tr('Which material to buy?')}</h1><div class="col2">${(m.length ? m : materialNames()).map((x) => actionButton('buymat', x, escNoBreak(x))).join('')}</div>`,
     };
   },
   b_thick() {
     const { m } = state.find.buy;
     return {
-      h: `${searchPills(4)}<h1>Which thickness to buy?</h1><p class="soft">${esc(m)}</p><div class="col3">${toBuyThicknesses(
+      h: `${searchPills(4)}<h1>${tr('Which thickness to buy?')}</h1><p class="soft">${esc(m)}</p><div class="col3">${toBuyThicknesses(
         m,
       )
         .map((t) => actionButton('buythick', t, `${t} mm`))
@@ -212,26 +218,26 @@ Object.assign(screens, {
     const active = activeProjects(),
       done = archivedProjects();
     return {
-      h: `<h1 class="vh">My projects</h1>${
+      h: `<h1 class="vh">${tr('My projects')}</h1>${
         active.length || done.length
           ? [
-              ['In progress', active.filter((pr) => pr.on)],
-              ['Planning', active.filter((pr) => !pr.on)],
-              ['Done', done.slice(0, DONE_SHOWN)],
+              [tr('In progress'), active.filter((pr) => pr.on)],
+              [tr('Planning'), active.filter((pr) => !pr.on)],
+              [tr('Done'), done.slice(0, DONE_SHOWN)],
             ]
               .filter(([, list]) => list.length)
               .map(([t, list]) => `<section class="field"><h2>${t}</h2>${listHtml(list.map(projectRow))}</section>`)
               .join('')
-          : '<h2>No projects yet.</h2>'
-      }${done.length > DONE_SHOWN ? actionButton('go', 'archive', `${icon('stock')}<span>Everything done<small>${projectsText(done.length)}</small></span>`, 'withicon entry') : ''}`,
-      b: '<button class="main" id="next" data-a="newproject">New project</button>',
+          : `<h2>${tr('No projects yet.')}</h2>`
+      }${done.length > DONE_SHOWN ? actionButton('go', 'archive', `${icon('stock')}<span>${tr('Everything done')}<small>${projectsText(done.length)}</small></span>`, 'withicon entry') : ''}`,
+      b: `<button class="main" id="next" data-a="newproject">${tr('New project')}</button>`,
     };
   },
   // every project that is done, by year
   archive() {
     const all = archivedProjects();
     return {
-      h: `<h1>Done</h1>${unique(all.map((pr) => pr.date.slice(0, 4)))
+      h: `<h1>${tr('Done')}</h1>${unique(all.map((pr) => pr.date.slice(0, 4)))
         .map(
           (y) =>
             `<section class="field"><h2>${y}</h2>${listHtml(all.filter((pr) => pr.date.startsWith(y)).map(projectRow))}</section>`,
@@ -243,15 +249,15 @@ Object.assign(screens, {
     const np = state.np,
       pic = state.pics[np.pic];
     return {
-      h: `<h1>${np.id ? 'Edit project' : 'New project'}</h1><div class="partin details">${projectField('name', 'Project title', np.name, 'nextdetail')}${projectField('client', 'Client (optional)', np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', `Letters on its cuts, as in ${esc(np.let) || 'AB'}1`, np.let, 'saveproject') : ''}</div>
-${np.id ? `<div class="lab">Status${statusSwitch(np, 'pickstatus', np.status || statusOf(projectById(np.id) || {}))}</div>` : ''}<label class="lab">Created<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
-<label class="lab">Delivery date (optional)<input type="date" id="n-np.due" data-in="np.due" value="${esc(np.due)}"></label>
+      h: `<h1>${np.id ? tr('Edit project') : tr('New project')}</h1><div class="partin details">${projectField('name', tr('Project title'), np.name, 'nextdetail')}${projectField('client', tr('Client (optional)'), np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', tr`Letters on its cuts, as in ${`${esc(np.let) || 'AB'}1`}`, np.let, 'saveproject') : ''}</div>
+${np.id ? `<div class="lab">${tr('Status')}${statusSwitch(np, 'pickstatus', np.status || statusOf(projectById(np.id) || {}))}</div>` : ''}<label class="lab">${tr('Created')}<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
+<label class="lab">${tr('Delivery date (optional)')}<input type="date" id="n-np.due" data-in="np.due" value="${esc(np.due)}"></label>
 ${
   pic
-    ? `<div class="pics"><div><img src="${esc(pic)}" alt="Picture of the project"><button data-a="nopicture">Remove picture</button></div></div>`
+    ? `<div class="pics"><div><img src="${esc(pic)}" alt="${tr('Picture of the project')}"><button data-a="nopicture">${tr('Remove picture')}</button></div></div>`
     : ''
-}<label class="pick">${icon('camera')}${pic ? 'Choose another picture' : 'Add a picture'}<input type="file" accept="image/*" id="picture"></label>`,
-      b: `<button class="main" id="next" data-a="saveproject">${np.id ? 'Save' : 'Next'}</button>`,
+}<label class="pick">${icon('camera')}${pic ? tr('Choose another picture') : tr('Add a picture')}<input type="file" accept="image/*" id="picture"></label>`,
+      b: `<button class="main" id="next" data-a="saveproject">${np.id ? tr('Save') : tr('Next')}</button>`,
     };
   },
   project() {
@@ -264,32 +270,32 @@ ${
         actionButton(
           'release',
           x.at,
-          x.times > 2 ? `Release all ${x.times}` : x.times > 1 ? 'Release both' : 'Release',
+          x.times > 2 ? tr`Release all ${x.times}` : x.times > 1 ? tr('Release both') : tr('Release'),
           'link',
         ),
       ready = s.q > 0 && s.cut + s.got === s.q, // nothing left to plan, buy or cut
       pic = state.pics[pr.pic];
     return {
-      h: `${projectCard(pr, s)}${pic ? `<button class="projectpic still" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}<div class="links still">${editLink('editproject', '')}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
+      h: `${projectCard(pr, s)}${pic ? `<button class="projectpic still" data-a="look" data-v="0" aria-label="${tr('Show the picture full screen')}"><img src="${esc(pic)}" alt="${tr('Picture of the project')}"></button>` : ''}<div class="links still">${editLink('editproject', '')}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
-          ? `<section class="field"><h2>Reserved cuts</h2>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>Mark several as cut</span>`, 'withicon entry') : ''}${planSwitch()}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : x.cuts.length > 1 ? `I cut these ${x.cuts.length}` : 'I cut this', 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, 'Only some of them', 'link') : '') + release(x))).join('')}</ul></section>`
+          ? `<section class="field"><h2>${tr('Reserved cuts')}</h2>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>${tr('Mark several as cut')}</span>`, 'withicon entry') : ''}${planSwitch()}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? tr('I cut one of these') : x.cuts.length > 1 ? tr`I cut these ${x.cuts.length}` : tr('I cut this'), 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, tr('Only some of them'), 'link') : '') + release(x))).join('')}</ul></section>`
           : ''
       }${
         held.length
-          ? `<section class="field"><h2>${plan.length ? 'Reserved whole' : 'Reserved'}</h2><ul class="list">${held.map((x) => sheetCard(pr, x, actionButton('useheld', x.at, x.times > 1 ? 'I used one of these' : 'I used it', 'main') + release(x))).join('')}</ul></section>`
+          ? `<section class="field"><h2>${plan.length ? tr('Reserved whole') : tr('Reserved')}</h2><ul class="list">${held.map((x) => sheetCard(pr, x, actionButton('useheld', x.at, x.times > 1 ? tr('I used one of these') : tr('I used it'), 'main') + release(x))).join('')}</ul></section>`
           : ''
       }${partsHtml(pr)}${
         pr.used.length
-          ? `<section class="field"><h2>Used from stock</h2>${listHtml(pr.used.map((x) => listItem({ title: bigSizeHtml(x), what: esc(pieceName(x)), amount: x.q })))}</section>`
+          ? `<section class="field"><h2>${tr('Used from stock')}</h2>${listHtml(pr.used.map((x) => listItem({ title: bigSizeHtml(x), what: esc(pieceName(x)), amount: x.q })))}</section>`
           : ''
       }
-${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}`,
+${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + `<span>${tr('Find a piece')}</span>`, 'withicon entry')}${actionButton('fromstock', '', icon('stock') + `<span>${tr('Reserve from my stock')}</span>`, 'withicon entry')}${actionButton('addparts', '', icon('add') + `<span>${tr('Add parts to cut')}</span>`, 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', tr('Check stock again'), 'link')}</div>` : ''}`,
       b: pr.done
         ? ''
         : ready
-          ? '<button class="main" id="next" data-a="projectdone">Done</button>'
+          ? `<button class="main" id="next" data-a="projectdone">${tr('Done')}</button>`
           : s.open
-            ? '<button class="main" id="next" data-a="check">Check my stock</button>'
+            ? `<button class="main" id="next" data-a="check">${tr('Check my stock')}</button>`
             : '',
     };
   },
@@ -302,37 +308,37 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
         return listItem({
           id: `p-${p.id}`,
           open: ['open', p.id],
-          tick: { a: 'hold', v: p.id, on: own, id: `hold-${p.id}`, off: !own && freeCount(p) <= 0, label: `Reserve ${p.no || ''} ${sizeText(p)}` }, // prettier-ignore
-          ...pieceText(p, '', { tags: own && p.q > 1 ? [`${own} reserved`] : [] }),
+          tick: { a: 'hold', v: p.id, on: own, id: `hold-${p.id}`, off: !own && freeCount(p) <= 0, label: tr`Reserve ${p.no || ''} ${sizeText(p)}` }, // prettier-ignore
+          ...pieceText(p, '', { tags: own && p.q > 1 ? [tr`${own} reserved`] : [] }),
           pic: miniDrawing(p),
         });
       };
     return {
-      h: `<div><h1>Reserve from my stock</h1><p class="soft">${projectHtml(pr)}</p></div>${
+      h: `<div><h1>${tr('Reserve from my stock')}</h1><p class="soft">${projectHtml(pr)}</p></div>${
         byKind(state.stock)
           .sort((a, b) => wanted.includes(kindOf(b[0])) - wanted.includes(kindOf(a[0])))
           .map(
             (a) =>
               `<section class="field"><h2>${esc(pieceName(a[0]))}</h2>${listHtml(a.sort((x, y) => area(y) - area(x)).map(row))}</section>`,
           )
-          .join('') || '<h2>No stock yet.</h2>'
+          .join('') || `<h2>${tr('No stock yet.')}</h2>`
       }`,
-      b: '<button class="main" id="next" data-a="held">Done</button>',
+      b: `<button class="main" id="next" data-a="held">${tr('Done')}</button>`,
     };
   },
   // after "I used it" or "Reserve for a project"; the project that has the piece reserved comes first
   p_mat() {
     return {
-      h: `<h1>Specify material</h1><div class="col2">${materialNames()
+      h: `<h1>${tr('Specify material')}</h1><div class="col2">${materialNames()
         .map((m) => actionButton('partmat', m, escNoBreak(m), state.part.m === m ? 'on' : ''))
-        .join('')}</div><div class="links">${actionButton('go', 'presets', 'Add or rename', 'link')}</div>`,
+        .join('')}</div><div class="links">${actionButton('go', 'presets', tr('Add or rename'), 'link')}</div>`,
     };
   },
   p_thick() {
     const x = state.part,
       a = sortedUnique([...(materialByName(x.m)?.t || []), ...state.stock.filter((p) => p.m === x.m).map((p) => p.t)]);
     return {
-      h: `${answerPills(x.m)}<h1>Specify thickness</h1><div class="col3">${a.map((t) => actionButton('partthick', t, t + ' mm', x.t === t ? 'on' : '')).join('')}</div><div class="links">${actionButton('mat', x.m, 'Add or remove', 'link')}</div>`,
+      h: `${answerPills(x.m)}<h1>${tr('Specify thickness')}</h1><div class="col3">${a.map((t) => actionButton('partthick', t, mmText(t), x.t === t ? 'on' : '')).join('')}</div><div class="links">${actionButton('mat', x.m, tr('Add or remove'), 'link')}</div>`,
     };
   },
   // one part after another: material and thickness stay, the cursor goes back to the length
@@ -340,9 +346,9 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
     const x = state.part,
       pr = currentProject();
     return {
-      h: `<h1>${esc(pieceName(x))}</h1><div class="chosen"><button data-a="go" data-v="p_mat" id="j-p_mat">Change material</button></div>
-<div class="partin"><div class="sizes">${partField('l', 'Length, mm', x.l, 'onward', 1)}${partField('w', 'Width, mm', x.w, 'onward', 1)}${partField('n', 'Pieces', x.n, 'onward', 1)}</div>${partField('name', 'Name (optional)', x.name, 'savepart')}<p class="limit" id="limit" role="status" hidden></p>${x.added ? `<p class="added" role="status">${icon('tick')}<span>${esc(x.added)}</span></p>` : ''}</div>${x.id ? actionButton('droppart', '', 'Remove this part', '') : partsHtml(pr)}`,
-      b: `<button class="main" id="next" data-a="savepart">${x.id ? 'Save' : 'Add part'}</button>`,
+      h: `<h1>${esc(pieceName(x))}</h1><div class="chosen"><button data-a="go" data-v="p_mat" id="j-p_mat">${tr('Change material')}</button></div>
+<div class="partin"><div class="sizes">${partField('l', tr('Length, mm'), x.l, 'onward', 1)}${partField('w', tr('Width, mm'), x.w, 'onward', 1)}${partField('n', tr('Pieces'), x.n, 'onward', 1)}</div>${partField('name', tr('Name (optional)'), x.name, 'savepart')}<p class="limit" id="limit" role="status" hidden></p>${x.added ? `<p class="added" role="status">${icon('tick')}<span>${esc(x.added)}</span></p>` : ''}</div>${x.id ? actionButton('droppart', '', tr('Remove this part'), '') : partsHtml(pr)}`,
+      b: `<button class="main" id="next" data-a="savepart">${x.id ? tr('Save') : tr('Add part')}</button>`,
     };
   },
   check() {
@@ -354,23 +360,23 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
     return {
       h: `${
         !have
-          ? `<h1>None of it is in stock</h1>`
+          ? `<h1>${tr('None of it is in stock')}</h1>`
           : buy
-            ? `<div class="short">${icon('warn')}<div><h1>${have} of ${all} from stock</h1><p>${buy} to buy</p></div></div>`
-            : `<h1>${all === 1 ? 'It is' : `All ${all} are`} in stock</h1>`
-      }${elsewhere ? `<p class="soft">${piecesText(elsewhere)} left out, reserved for another project</p>` : ''}${
+            ? `<div class="short">${icon('warn')}<div><h1>${tr`${have} of ${all} from stock`}</h1><p>${tr`${buy} to buy`}</p></div></div>`
+            : `<h1>${trN(all, 'It is in stock', 'All {0} are in stock')}</h1>`
+      }${elsewhere ? `<p class="soft">${tr`${piecesText(elsewhere)} left out, reserved for another project`}</p>` : ''}${
         pr.skip.length
-          ? `<div class="links"><p class="soft">${piecesText(pr.skip.length)} left out by you</p>${actionButton('unskip', '', 'Use again', 'link')}</div>`
+          ? `<div class="links"><p class="soft">${tr`${piecesText(pr.skip.length)} left out by you`}</p>${actionButton('unskip', '', tr('Use again'), 'link')}</div>`
           : ''
       }${
         have
           ? `${planSwitch()}<ul class="list">${groupSheets(sheets)
-              .map((s) => sheetCard(pr, s, actionButton('skippiece', s.p.id, 'Leave this one out', 'link')))
+              .map((s) => sheetCard(pr, s, actionButton('skippiece', s.p.id, tr('Leave this one out'), 'link')))
               .join('')}</ul>`
           : ''
       }${
         buy
-          ? `<h2>To buy</h2>${listHtml(
+          ? `<h2>${tr('To buy')}</h2>${listHtml(
               pr.parts
                 .filter((x) => missing[x.id])
                 .map((x) => {
@@ -381,7 +387,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
                     facts: [
                       esc(x.name),
                       near &&
-                        `You have ${sizeText(near)}${near.no ? ` (${near.no})` : ''}. Measure first, it might just fit.`,
+                        tr`You have ${sizeText(near)}${near.no ? ` (${near.no})` : ''}. Measure first, it might just fit.`,
                     ],
                     amount: missing[x.id],
                   });
@@ -389,7 +395,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             )}`
           : ''
       }`,
-      b: `<button class="main" id="next" data-a="plan">${have ? 'Reserve these pieces' : 'Put it on the shopping list'}</button>`,
+      b: `<button class="main" id="next" data-a="plan">${have ? tr('Reserve these pieces') : tr('Put it on the shopping list')}</button>`,
     };
   },
   // a plain list. What can be done with a line besides ticking it: shop.js
@@ -409,9 +415,9 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
         const full = g && asSheets(g),
           more = g
             ? [
-                e && !full && e.sheets && `Priced as ${plural(e.sheets, 'full sheet')}`,
-                e && !full && e.cheaper !== undefined && `Full sheets: ${aboutPrice(e.cheaper)}`,
-                !full && cutNumber(g) && `No. ${esc(cutNumber(g))}`,
+                e && !full && e.sheets && trN(e.sheets, 'Priced as 1 full sheet', 'Priced as {0} full sheets'),
+                e && !full && e.cheaper !== undefined && tr`Full sheets: ${aboutPrice(e.cheaper)}`,
+                !full && cutNumber(g) && tr`No. ${esc(cutNumber(g))}`,
               ].filter(Boolean)
             : [];
         return `<div class="group"><div class="grouphead"><h2>${esc(pieceName(kind))}</h2>${e ? `<b>${price(e.sum)}</b>` : ''}</div>${more.length ? `<p class="cost">${more.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}${g ? dotsButton('groupmenu', esc(groupKey(g)), esc(pieceName(g)), { id: `how-${esc(groupKey(g))}` }) : ''}</div>`;
@@ -419,7 +425,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       count = sum(scope, (pr) => projectStatus(pr).buy) + (others ? othersToBuy() : 0),
       total =
         open.length && costs.sum !== undefined
-          ? `<div class="total"><p>Wood, ${oneDecimal(costs.m2)} m²</p><span>${euroText(euros(costs.sum) - euros(costs.sawing))}</span>${costs.sawing ? `<p>Saw cuts, about ${Math.ceil(costs.metres)} m</p><span>${euroText(euros(costs.sawing))}</span>` : ''}<h2>Total</h2><b>${price(costs.sum)}</b><p class="small">Including ${VAT * 100}% VAT, ${euroText(euros(costs.sum / (1 + VAT)))} without</p><p class="small">Not included: delivery</p><p class="small">Prices from ${PRICES_FROM}, unless you typed your own</p></div>`
+          ? `<div class="total"><p>${tr`Wood, ${oneDecimal(costs.m2)} m²`}</p><span>${euroText(euros(costs.sum) - euros(costs.sawing))}</span>${costs.sawing ? `<p>${tr`Saw cuts, about ${Math.ceil(costs.metres)} m`}</p><span>${euroText(euros(costs.sawing))}</span>` : ''}<h2>${tr('Total')}</h2><b>${price(costs.sum)}</b><p class="small">${tr`Including ${VAT * 100}% VAT, ${euroText(euros(costs.sum / (1 + VAT)))} without`}</p><p class="small">${tr('Not included: delivery')}</p><p class="small">${tr`Prices from ${dayText(PRICES_FROM)}, unless you typed your own`}</p></div>`
           : '',
       // r = one size, f = the full sheets it takes, rows = the parts these are for
       row = (g, { r, f, rows = [r], n, no }, on, e, other) => {
@@ -437,8 +443,8 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             other && esc(pieceName(g)),
             e && price(e.sum),
             esc(unique(from.map(([, x]) => x.name).filter(Boolean)).join(', ')),
-            whole && 'Full sheet',
-            whole && (no || sheetNumber(g.m, g.t, size)) && `No. ${esc(no || sheetNumber(g.m, g.t, size))}`,
+            whole && tr('Full sheet'),
+            whole && (no || sheetNumber(g.m, g.t, size)) && tr`No. ${esc(no || sheetNumber(g.m, g.t, size))}`,
             ...(picked.length === 1 ? [] : unique(from.map(([y]) => y)).filter((y) => !y.loose).map((y) => projectHtml(y))), // prettier-ignore
           ],
           count: n,
@@ -489,27 +495,27 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             facts: [
               inPaint(s) && volumeText(s.ml),
               ralHtml(s.ral),
-              supplyTotal(s) ? `In stock: ${amountText(s)}` : amountText(s),
-              s.no && `No. ${esc(s.no)}`,
+              supplyTotal(s) ? tr`In stock: ${amountText(s)}` : amountText(s),
+              s.no && tr`No. ${esc(s.no)}`,
             ],
             count: wanted(s) || s.n || s.want || 1,
             dots: lineDots('supply', s.id, nameHtml(s), s.low ? 'buy' : 'got'),
           }),
         ),
       ],
-      name = (id) => (id ? projectById(id).name : 'No project');
+      name = (id) => (id ? projectById(id).name : tr('No project'));
     return {
-      h: `<h1 class="vh">Shopping list</h1>${
+      h: `<h1 class="vh">${tr('Shopping list')}</h1>${
         picked.length || shopSources().length > 1
-          ? filterChips([['shopfilter', '', 'Project', picked.length > 1 ? `${picked.length} projects` : picked.length ? escNoBreak(name(picked[0])) : '']]) // prettier-ignore
+          ? filterChips([['shopfilter', '', tr('Project'), picked.length > 1 ? tr`${picked.length} projects` : picked.length ? escNoBreak(name(picked[0])) : '']]) // prettier-ignore
           : ''
       }${
         withPrice.length || rest.length || picked.length
-          ? `<div class="group" id="listhead"><div class="grouphead"><p id="count">${count} to buy</p>${picked.length ? actionButton('shopall', '', 'Show all', 'link') : ''}</div>${withPrice.length || rest.length ? dotsButton('listmenu', '', 'the shopping list', { id: 'listopts' }) : ''}</div>`
+          ? `<div class="group" id="listhead"><div class="grouphead"><p id="count">${tr`${count} to buy`}</p>${picked.length ? actionButton('shopall', '', tr('Show all'), 'link') : ''}</div>${withPrice.length || rest.length ? dotsButton('listmenu', '', tr('the shopping list'), { id: 'listopts' }) : ''}</div>`
           : ''
-      }${withPrice.length || rest.length ? '' : '<p>Nothing left to buy.</p>'}${withPrice.join('')}${total}${
+      }${withPrice.length || rest.length ? '' : `<p>${tr('Nothing left to buy.')}</p>`}${withPrice.join('')}${total}${
         rest.length || others
-          ? `<section class="field others"><h2>Other items</h2>${others ? oneByOneField('extra.text', 'addextra') : ''}${rest.length ? listHtml(rest) : ''}</section>`
+          ? `<section class="field others"><h2>${tr('Other items')}</h2>${others ? oneByOneField('extra.text', 'addextra') : ''}${rest.length ? listHtml(rest) : ''}</section>`
           : ''
       }`,
     };
@@ -518,8 +524,8 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
   p_pick() {
     const x = state.part;
     return {
-      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>For which project?</h1>${projectChoice('pickproject')}`,
-      b: '<button class="main" id="next" data-a="noproject">No project</button>',
+      h: `${answerPills(pieceName(x), sizeText(x), piecesText(x.q))}<h1>${tr('For which project?')}</h1>${projectChoice('pickproject')}`,
+      b: `<button class="main" id="next" data-a="noproject">${tr('No project')}</button>`,
     };
   },
 });
