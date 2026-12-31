@@ -31,7 +31,8 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 
 - **The shopping list opens and still has lines.** It is a plain list to read from top to bottom and to share. A tap on a line leads back to where it came from: the project, the piece, the hardware or paint (`shop.js`). What came from nowhere, a typed item or a size without a project, opens to be changed. It is an order that is put together, not a to-do list: how many to buy stands in front of each line, and that number, “Mark as bought” and “Take it off the list” are behind its three dots (`shop-line.js`). The dots of a material ask how all of it is bought, those on top are for the whole list, with sharing. What has a price comes first, with the total right below; everything else is under “Other items”.
 - **No dots where a box asks something.** The box is the answer; a second menu beside it would offer the same thing twice.
-- **No dots on projects and parts.** One tap opens the screen where everything about them is changed. Pieces and cuts have dots because using and reserving them happens many times a day.
+- **No dots on parts.** One tap opens the screen where everything about them is changed.
+- **The dots of a project** offer what is done to it as a whole: its status, its details, deleting it. Finding, reserving and cutting need its parts in view, so they are only on its page.
 - **No drawing for cuts and parts.** Several cuts share one sheet; the sheet's page shows where they are.
 - **The amount** is a fact like the others, and only there for more than one: “2 pieces” beside the thickness on a card, a plain “2×” at the right of a line.
 - **The number is big at the right in "Write these on the offcuts".** It is what the screen is about.
@@ -43,7 +44,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 
 ## Deleting
 
-“Delete” is the last entry behind the three dots of wood, hardware and paint, in every list and on the page, with one question for all of them (`delete.js`). It is for what was entered by mistake: it leaves no trace in “Used” and the statistics, so the question also offers “I used it” or “It is used up”. Hardware and paint with none left go without a question. Swiping a row offers only Edit and Used, as deleting is rare. “Remove” is left for what only leaves a place: a photo, a reservation, or an item that is used up and not kept.
+“Delete” is the last entry behind the three dots of wood, hardware and paint, in every list and on the page, with one question for all of them (`delete.js`). It is for what was entered by mistake: it leaves no trace in “Used” and the statistics, so the question also offers “I used it” or “It is used up”. Hardware and paint with none left go without a question. A project asks the same way and offers “It is done” instead, unless there is nothing in it. Swiping a row offers only Edit and Used, as deleting is rare. “Remove” is left for what only leaves a place: a photo, a reservation, or an item that is used up and not kept.
 
 ## What stands on top of a list
 

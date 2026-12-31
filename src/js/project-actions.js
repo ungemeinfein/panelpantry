@@ -31,6 +31,27 @@ const looseProject = () => {
 // Only as long as nobody else can have taken those pieces: world = the stock and what the other projects have reserved.
 let finished = null;
 const world = (pr) => JSON.stringify([state.stock, state.projects.filter((x) => x !== pr).map((x) => [x.id, x.plan])]);
+// its reserved pieces are free again, and nothing of it is on the shopping list any more
+function finishProject(pr) {
+  const free = pr.plan.length;
+  rememberUndo(`Done: ${pr.name}.${free ? ` ${piecesText(free)} no longer reserved.` : ''}`);
+  finished = { id: pr.id, plan: pr.plan, buy: new Map(pr.parts.map((x) => [x.id, x.buy])), world: world(pr) };
+  pr.done = 1;
+  pr.plan = [];
+  for (const x of pr.parts) x.buy = 0;
+}
+// on: 0 planning, 1 in progress, also for one that was done
+function startProject(pr, on) {
+  if (pr.done && finished?.id === pr.id && finished.world === world(pr)) {
+    pr.plan = finished.plan;
+    for (const x of pr.parts) x.buy = finished.buy.get(x.id) || 0;
+  }
+  finished = null;
+  pr.done = 0;
+  pr.on = on;
+}
+// the list a project was changed in, where it was; without anything done left, there is no list of that
+const stayInProjects = () => (state.v === 'archive' && !archivedProjects().length ? actions.back() : render());
 const blankProject = () => ({
   id: newId(),
   name: '',
@@ -113,6 +134,11 @@ Object.assign(actions, {
       const pr = projectById(np.id);
       Object.assign(pr, details);
       setLetters(pr, letters); // emptied: they come from the name again
+      if (np.list) {
+        go(state.hist.pop() || 'projects', 1); // edited from its card
+        $('view').scrollTop = np.list.top;
+        return;
+      }
       return openProject(np.id);
     }
     const pr = { ...blankProject(), ...details },
@@ -122,37 +148,89 @@ Object.assign(actions, {
     if (state.take?.then) return actions.forproject({ v: id });
     openProject(id);
   },
-  // its reserved pieces are free again, and nothing of it is on the shopping list any more. The page stays open.
-  finishproject() {
-    const pr = currentProject(),
-      free = pr.plan.length;
-    rememberUndo(`Done: ${pr.name}.${free ? ` ${piecesText(free)} no longer reserved.` : ''}`);
-    finished = { id: pr.id, plan: pr.plan, buy: new Map(pr.parts.map((x) => [x.id, x.buy])), world: world(pr) };
-    pr.done = 1;
-    pr.plan = [];
-    for (const x of pr.parts) x.buy = 0;
-    render();
-  },
-  // 0 planning, 1 in progress, or done
+  // 0 planning, 1 in progress, or done. The page stays open
   setstatus(d) {
-    const pr = currentProject();
-    if (d.v === 'done') return pr.done || actions.finishproject();
-    dropUndo();
-    if (pr.done && finished?.id === pr.id && finished.world === world(pr)) {
-      pr.plan = finished.plan;
-      for (const x of pr.parts) x.buy = finished.buy.get(x.id) || 0;
+    const pr = currentProject(),
+      back = pr.done;
+    if (d.v === 'done') {
+      if (back) return;
+      finishProject(pr);
+      return render();
     }
-    finished = null;
-    const back = pr.done;
-    pr.done = 0;
-    pr.on = +d.v;
+    dropUndo();
+    startProject(pr, +d.v);
     back ? openProject(pr.id) : render();
   },
-  dropproject() {
-    const pr = currentProject();
+  // The three dots on a project's card, in My projects and among everything done: what is done to the project as a whole. The rest
+  // needs its parts and cuts in view, so it stays on its page. All of it leads back to where the menu was opened, and Undo takes it back.
+  // d.v = id of the project; the menu works on any screen
+  projectmenu(d) {
+    const pr = projectById(+d.v),
+      it = (go, i, t) =>
+        `<li><button data-a="${go}" data-v="${pr.id}" id="j-${go}">${icon(i)}<span>${t}</span></button></li>`;
+    openSheet(
+      `Options for ${esc(pr.name)}`,
+      `<p class="about"><b>${projectHtml(pr)}</b></p><div class="status">${statusSwitch(pr, 'cardstatus')}</div><ul>${it('cardedit', 'edit', 'Edit details')}${it('carddrop', 'bin', 'Delete project')}</ul>`,
+    );
+  },
+  // its card moves to another part of the list, so the message says where to
+  cardstatus(d) {
+    leaveOverlays();
+    const pr = projectById(+d.n);
+    if (!pr || d.v === statusOf(pr)) return;
+    if (d.v === 'done') finishProject(pr);
+    else {
+      rememberUndo(`${d.v === '1' ? 'In progress' : 'Planning'}: ${pr.name}.`);
+      startProject(pr, +d.v);
+    }
+    stayInProjects();
+  },
+  cardedit(d) {
+    leaveOverlays();
+    if (!projectById(+d.v)) return;
+    const top = $('view').scrollTop;
+    state.pr = +d.v;
+    const listed = state.v !== 'project';
+    actions.editproject();
+    if (listed) state.np.list = { top };
+    save();
+  },
+  // the same question as for everything in stock, see delete.js. With nothing in it yet there is nothing to ask
+  carddrop(d) {
+    leaveOverlays();
+    const pr = projectById(+d.v);
+    if (!pr) return render(); // another device was faster
+    if (!pr.parts.length && !pr.plan.length && !pr.used.length) return actions.surelydropproject(d);
+    const it = (go, i, t, v, n) =>
+        `<li><button data-a="${go}" data-v="${v}"${n ? ` data-n="${n}"` : ''} id="d-${go}">${icon(i)}<span>${t}</span></button></li>`,
+      { buy } = projectStatus(pr);
+    deleteQuestion(
+      projectHtml(pr),
+      [
+        [
+          pr.parts.length
+            ? `Its ${partsText(countPieces(pr.parts))} ${countPieces(pr.parts) === 1 ? 'is' : 'are'} deleted with it.`
+            : '',
+          pr.plan.length ? 'What is reserved for it is free again.' : '',
+          buy ? 'It also goes off the shopping list.' : '',
+          pr.done ? '' : 'If it is finished, mark it as done instead, so you can still look it up.',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      ],
+      it('surelydropproject', 'bin', 'Delete', pr.id) +
+        (pr.done ? '' : it('cardstatus', 'tick', 'It is done', 'done', pr.id)),
+    );
+  },
+  surelydropproject(d) {
+    leaveOverlays();
+    const pr = projectById(+d.v);
+    if (!pr) return render();
+    const onPage = state.v === 'project';
     rememberUndo(`Deleted ${pr.name}.`);
     state.projects = state.projects.filter((x) => x !== pr);
     forgetProject(pr.id);
+    if (!onPage) return stayInProjects();
     const inArchive = pr.done && archivedProjects().length && state.hist.includes('archive');
     state.hist = ['home', ...(inArchive ? ['projects'] : [])];
     go(inArchive ? 'archive' : 'projects', 1);

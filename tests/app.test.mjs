@@ -1586,6 +1586,62 @@ test('a project has a client, a date and a picture, and goes to the archive when
     assert.deepEqual([again.done, again.on], [0, 1]);
   }));
 
+test('the three dots of a project: status, details and deleting without leaving the list, each with Undo', () =>
+  phone(
+    async (page) => {
+      await page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem('sheet-stock'));
+        s.projects.find((pr) => !pr.done).plan = [{ p: s.stock[0].id, cuts: [], whole: 1 }];
+        addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+      });
+      await page.reload();
+      await openProjects(page);
+      const before = (await stored(page)).projects,
+        one = before.find((pr) => pr.plan.length),
+        now = async () => (await stored(page)).projects.find((pr) => pr.id === one.id),
+        menu = () => page.tap(`#more-project-${one.id}`),
+        section = () => page.locator('section', { has: page.locator(`#project-${one.id}`) }).locator('h2').innerText(), // prettier-ignore
+        list = async () => assert.equal((await stored(page)).v, 'projects');
+      assert.equal(await page.locator('.rows .more').count(), await page.locator('.rows .piece').count());
+      await menu();
+      assert.equal(await page.getAttribute(`#to-${one.on ? 1 : 0}`, 'aria-pressed'), 'true');
+      await page.tap('#to-done');
+      await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
+      assert.deepEqual([(await now()).done, (await now()).plan, await section()], [1, [], 'Done']);
+      await list();
+      // straight back to another status, the reserved pieces are there again
+      await menu();
+      await page.tap('#to-0');
+      assert.deepEqual([(await now()).done, (await now()).plan.length, await section()], [0, one.plan.length, 'Planning']); // prettier-ignore
+      await menu();
+      await page.tap('#to-1');
+      assert.equal(await section(), 'In progress');
+      await page.tap('#undoit');
+      assert.equal(await section(), 'Planning');
+      await menu();
+      await page.tap('#j-cardedit');
+      assert.equal(await title(page), 'Edit project');
+      await page.fill('[id="n-np.name"]', 'Another name');
+      await page.locator('[id="n-np.name"]').blur();
+      await page.waitForSelector('#phone:not(.typing) #next');
+      await page.tap('#next');
+      await list();
+      assert.equal((await now()).name, 'Another name');
+      await menu();
+      await page.tap('#j-carddrop');
+      assert.match(await page.locator('#sheet').innerText(), /Delete Another name[^]*free again[^]*It is done/);
+      await page.tap('#d-surelydropproject');
+      assert.equal(await now(), undefined);
+      await list();
+      await page.tap('#undoit');
+      assert.equal((await now()).plan.length, one.plan.length);
+      // Back leads home, not to a page that was never open
+      await page.tap('#back');
+      assert.equal((await stored(page)).v, 'home');
+    },
+    { has: 'all' },
+  ));
+
 test('reclaimed: a switch while adding, passed on to offcuts, kept apart, remembered when used, and undone', () =>
   phone(async (page) => {
     const before = (await stored(page)).stock;
@@ -1994,7 +2050,10 @@ test('delete: for mistakes, it leaves no trace in what was used, cancels what wa
     const some = (await stored(page)).stock.find((p) => p.q > 1);
     await page.locator(`.rows .more[data-v="${some.id}"]`).tap();
     await page.tap('#c-deletepiece');
-    assert.equal(await page.locator('#d-surelydelete').innerText(), some.q > 2 ? `Delete all ${some.q}` : 'Delete both');
+    assert.equal(
+      await page.locator('#d-surelydelete').innerText(),
+      some.q > 2 ? `Delete all ${some.q}` : 'Delete both',
+    );
     await page.tap('#d-ratheredit');
     assert.equal((await stored(page)).v, 'a_done');
   }));

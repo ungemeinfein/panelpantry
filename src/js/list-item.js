@@ -17,10 +17,10 @@
 // What a tap does is the same everywhere too:
 //   - It opens the item. Only the box ticks it.
 //   - Three dots, top right, are on everything that can be used, reserved or changed without opening it: pieces of the stock,
-//     reserved cuts, hardware and paint, in every list that shows them. What has no page of its own opens these options on a tap too.
+//     reserved cuts, hardware and paint, projects, in every list that shows them. What has no page of its own opens these options on a tap too.
 //   - On a screen that asks something ("Which did you cut?", "Reserve from my stock") the box is the answer, so there are no dots.
 //     Where nothing can be opened, the whole row ticks.
-//   - Projects and parts have no dots: one tap opens the very screen where all of that is done.
+//   - Parts of a project have no dots: one tap opens the very screen where all of that is done.
 //   - On the maintenance checklist the whole row ticks. What is ticked is struck through (kind: 'ticked'), as on the shopping list.
 //   - The shopping list is the one place where what opens is still a line (apart: 0): it is a plain list to read from top to bottom.
 //     How many to buy stands in front, and can be changed behind the three dots.

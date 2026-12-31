@@ -122,6 +122,19 @@ const projectChoice = (action, except) => {
       : ''
   }`;
 };
+const statusOf = (pr) => (pr.done ? 'done' : pr.on ? '1' : '0');
+// on its page and behind the three dots of its card
+const statusSwitch = (pr, action) =>
+  `<div class="seg three" role="group" aria-label="Status">${[
+    ['0', 'Planning'],
+    ['1', 'In progress'],
+    ['done', 'Done'],
+  ]
+    .map(([v, t]) => {
+      const now = v === statusOf(pr);
+      return `<button id="${action === 'setstatus' ? 'is' : 'to'}-${v}" data-a="${action}" data-v="${v}" data-n="${pr.id}" class="${now ? 'on' : ''}" aria-pressed="${now}">${t}</button>`;
+    })
+    .join('')}</div>`;
 // one project in a list, with its picture on the right
 const projectRow = (pr) => {
   const s = projectStatus(pr),
@@ -134,6 +147,7 @@ const projectRow = (pr) => {
     facts: [sideBySide(esc(pr.client), dayText(pr.date), dueText(pr)), s.q && partsText(s.q), reservedText(pr)],
     extra: pr.done ? '' : statusTags(s, s.q),
     pic: pic && `<img src="${esc(pic)}" alt="">`,
+    dots: dotsButton('projectmenu', pr.id, esc(pr.name), { id: `more-project-${pr.id}` }),
   });
 };
 const projectField = (k, label, value, go) =>
@@ -241,18 +255,7 @@ ${
       ready = s.q > 0 && s.cut + s.got === s.q, // nothing left to plan, buy or cut
       pic = state.pics[pr.pic];
     return {
-      h: `<div><h1>${projectHtml(pr)}</h1><p class="soft">${[esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q)].filter(Boolean).join('<br>')}</p></div><div class="seg three" role="group" aria-label="Status">${[
-        ['0', 'Planning', !pr.done && !pr.on],
-        ['1', 'In progress', !pr.done && pr.on],
-        ['done', 'Done', pr.done],
-      ]
-        .map(
-          ([v, t, now]) =>
-            `<button id="is-${v}" data-a="setstatus" data-v="${v}" class="${now ? 'on' : ''}" aria-pressed="${!!now}">${t}</button>`,
-        )
-        .join(
-          '',
-        )}</div>${pic ? `<button class="projectpic" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
+      h: `<div><h1>${projectHtml(pr)}</h1><p class="soft">${[esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q)].filter(Boolean).join('<br>')}</p></div>${statusSwitch(pr, 'setstatus')}${pic ? `<button class="projectpic" data-a="look" data-v="0" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt="Picture of the project"></button>` : ''}${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
           ? `<section class="field"><h2>Reserved cuts</h2>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>Mark several as cut</span>`, 'withicon entry') : ''}${planSwitch()}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? 'I cut one of these' : x.cuts.length > 1 ? `I cut these ${x.cuts.length}` : 'I cut this', 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, 'Only some of them', 'link') : '') + release(x))).join('')}</ul></section>`
           : ''
@@ -265,7 +268,7 @@ ${
           ? `<section class="field"><h2>Used from stock</h2>${listHtml(pr.used.map((x) => listItem({ title: bigSizeHtml(x), what: esc(pieceName(x)), amount: x.q })))}</section>`
           : ''
       }
-${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${actionButton('dropproject', '', 'Delete project', 'link')}</div>`,
+${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') + '<span>Find a piece</span>', 'withicon entry')}${actionButton('fromstock', '', icon('stock') + '<span>Reserve from my stock</span>', 'withicon entry')}${actionButton('addparts', '', icon('add') + '<span>Add parts to cut</span>', 'withicon entry')}</div>`}${!pr.done && (s.planned || s.buy) ? `<div class="links">${actionButton('check', '', 'Check stock again', 'link')}</div>` : ''}<div class="links">${actionButton('editproject', '', 'Edit details', 'link')}${actionButton('carddrop', pr.id, 'Delete project', 'link')}</div>`,
       b: pr.done
         ? ''
         : ready

@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.84',
+    '31 Dec 2026, 12:46',
+    [
+      'My projects: every project has three dots in the top right corner of its card, also on the page “Done”. They open the status (Planning, In progress, Done), “Edit details” and “Delete project”, without opening the project.',
+      '“Delete project” asks first, as for wood, hardware and paint, and offers “It is done” instead. A project with nothing in it goes without a question. The link at the bottom of a project’s page asks the same.',
+      'With another status, the card moves to that part of the list. The message at the bottom says where to, and Undo takes it back. “Done” releases reserved pieces, as it does on the project’s own page.',
+      'After “Edit details” from the dots, Save leads back to the list, where it was.',
+    ],
+  ],
+  [
     '0.83',
     '31 Dec 2026, 12:39',
     [
