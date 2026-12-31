@@ -804,6 +804,7 @@ const actions = {
     state.given = { ...d.given };
     for (const k in before.given) state.given[k] = Math.max(state.given[k] || 0, before.given[k]);
     removeSamples(); // older ones may have some
+    noteLocal();
     numberStock();
     state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere
     if (!save() || !(await savePhotos())) {

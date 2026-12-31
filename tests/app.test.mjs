@@ -55,7 +55,8 @@ const barsOf = (code) => {
 };
 
 // a fresh phone; any error on the page fails the test, blocked scripts included
-// has: what is on it. 'wood' = pieces only, 'all' = projects, hardware and paint too, 'nothing' = as it comes, 'samples' = left by 0.78
+// has: what is on it. 'wood' = pieces only, 'all' = projects, hardware and paint too, 'nothing' = in use, but empty,
+// 'samples' = left by 0.78, 'new' = as it comes, which only shows the page for visitors
 async function phone(run, { has = 'wood', ...options } = {}) {
   const context = await browser.newContext({
     viewport: { width: 360, height: 740 },
@@ -71,16 +72,20 @@ async function phone(run, { has = 'wood', ...options } = {}) {
   const unknownProduct = (m) => /^https:\/\/world\.open\w+facts\.org\//.test(m.location().url);
   page.on('console', (m) => m.type() === 'error' && !unknownProduct(m) && errors.push(m.text()));
   await page.goto(url);
-  await page.waitForSelector('#b-start-stock');
-  if (has !== 'nothing') {
+  await page.waitForSelector('.visitor');
+  if (has !== 'new') {
     const more =
-      has === 'samples' ? oldPhone() : { ...workshop(), ...(has === 'wood' && { projects: [], supplies: [] }) };
+      has === 'nothing'
+        ? { local: 1 }
+        : has === 'samples'
+          ? oldPhone()
+          : { ...workshop(), ...(has === 'wood' && { projects: [], supplies: [] }) };
     await page.evaluate((more) => {
       const s = { ...JSON.parse(localStorage.getItem('sheet-stock')), ...more };
       addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
     }, more);
     await page.reload();
-    await page.waitForSelector('#b-start-stock');
+    await page.waitForSelector(has === 'samples' ? '.visitor, #b-start-stock' : '#b-start-stock'); // nothing is left without the samples
   }
   await run(page, context);
   assert.deepEqual(errors, []);
@@ -158,6 +163,25 @@ const addFullSheet = async (page) => {
   await page.waitForSelector('#b-start-stock');
 };
 
+test('a new visitor sees one page with the way in, and a backup opens the whole app', () =>
+  phone(
+    async (page) => {
+      assert.equal(await page.locator('#opts, #b-start-add').count(), 0);
+      await page.tap('#b-page-sync');
+      await page.waitForSelector('#signin');
+      await give(page, backup());
+      await page.tap('#b-doload-');
+      await page.waitForSelector('#b-start-stock');
+      // it stays the whole app, also when nothing is left
+      await page.evaluate(() => {
+        const s = { ...JSON.parse(localStorage.getItem('sheet-stock')), stock: [] };
+        addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+      });
+      await page.reload();
+      await page.waitForSelector('#b-start-stock');
+    },
+    { has: 'new' },
+  ));
 test('add a full sheet, and it is still there after a restart', () =>
   phone(async (page) => {
     const before = (await stored(page)).stock.length;

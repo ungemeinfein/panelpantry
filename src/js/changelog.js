@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.80',
+    '31 Dec 2026, 12:14',
+    [
+      'Whoever opens the app for the first time sees a short page about it, with “Sign in”. A device with stock, projects or receipts of its own goes on as before, also without signing in; the menu then says that the stock is only on that device.',
+      'Signing in asks about everything that is on the device, also when it is only hardware, paint, the shopping list or the checklist. Until now these were put aside without a word.',
+      'Repaired: things that were added to the shared list no longer come back on the device after signing out, so signing in again can’t add them twice.',
+      'Signing out sends the last changes first. Without a connection you stay signed in, so the shared list can’t be out of reach in the workshop.',
+      'A backup can be loaded from the page for signing in, for a new phone.',
+    ],
+  ],
+  [
     '0.79',
     '31 Dec 2026, 12:15',
     [

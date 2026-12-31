@@ -66,7 +66,7 @@ function render() {
     first = !shownScreen;
   $('head').innerHTML = headerHtml(o.nobar);
   v.className = ['home', 'used'].includes(state.v) ? state.v : '';
-  $('phone').className = state.v === 'home' ? 'athome' : '';
+  $('phone').className = state.v === 'home' && !isVisitor() ? 'athome' : '';
   v.innerHTML = newsHtml() + (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';
   const u = $('undo');

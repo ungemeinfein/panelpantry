@@ -33,6 +33,7 @@
 //   ref      the thing that shows the scale on small drawings, a key of REFERENCES in reference.js; also set there
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   sync     while signed in: what this device and the server agreed on, see sync.js; kept = photos of shared pieces while signed out
+//   local 1  this device has been used without signing in, see visitor.js
 //   news     what happened on another device and he should know, until he taps OK
 //   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14
 //   r2..r10  which one-time conversions of older data are done; only r3 still counts

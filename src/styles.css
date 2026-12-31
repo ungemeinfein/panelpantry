@@ -440,6 +440,29 @@ textarea:focus-visible {
     display: none;
   }
 }
+/* the page for somebody who has nothing here yet, see visitor.js */
+.visitor {
+  display: grid;
+  gap: 20px;
+  padding-top: 28px;
+}
+.visitor h1 svg {
+  display: block;
+  width: 58%;
+  max-width: 250px;
+  margin: 0 auto 20px;
+}
+.visitor h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.visitor p {
+  margin: 0;
+}
+ul.plain {
+  margin: 12px 0;
+  padding-left: 20px;
+}
 /* the workshop photo behind the logo: src/home-workshop.jpg, built into the page. It runs up under the status bar and fades into the background beside the first button, gone at about half the screen */
 .athome {
   isolation: isolate;

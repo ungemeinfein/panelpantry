@@ -56,13 +56,16 @@ async function device(own = {}) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/Failed to load|ERR_/.test(m.text()) && errors.push(m.text()));
   await page.goto(url);
-  await page.waitForSelector('#b-start-stock');
-  await edit(page, (s) => Object.assign(s, own));
+  await page.waitForSelector('.visitor');
+  if (own !== 'new') await edit(page, (s) => Object.assign(s, { local: 1 }, own));
   return { page, context, errors };
 }
-const signIn = async ({ page }, email) => {
-  await page.tap('#opts');
-  await page.tap('#o-sync');
+const signIn = async (device, email) => {
+  await device.page.tap('#opts');
+  await device.page.tap('#o-sync');
+  await signInHere(device, email);
+};
+const signInHere = async ({ page }, email) => {
   await page.fill('#mail', email);
   await page.fill('#pass', PASSWORD);
   await page.tap('#signinnow');
@@ -203,7 +206,7 @@ test('samples that an older version left in the shared list go for good, on ever
       }, old);
       await b.page.tap('#b-signout-');
       await b.page.tap('#b-signoutnow-');
-      await b.page.waitForSelector('#b-start-stock');
+      await b.page.waitForSelector('.visitor');
       const after = await stored(b.page);
       assert.deepEqual([after.stock, after.projects, after.supplies], [[], [], []]);
     },
@@ -350,6 +353,75 @@ test('own pieces on the second device: left out they are back after signing out,
   );
 });
 
+test('once added to the shared list, own things are not there a second time after signing out and in again', async () => {
+  const own = { stock: [piece({ id: 1, l: 900, note: 'mine', no: 'M1', on: 1798700000000 })], lastNo: 1 },
+    first = { stock: [piece({ id: 1, note: 'shared', no: 'M1' })], lastNo: 1 };
+  await pair(
+    async (a, b, { y }) => {
+      const out = async () => {
+        await b.page.tap('#b-signout-');
+        await b.page.tap('#b-signoutnow-');
+        await b.page.waitForSelector('.visitor');
+        assert.deepEqual((await stored(b.page)).stock, []);
+      };
+      await b.page.tap('#b-joinwith-add');
+      await settled(b.page, 0);
+      await out();
+      await b.page.tap('#b-page-sync');
+      await signInHere(b, y.email); // no question this time
+      await b.page.waitForSelector('#syncstate');
+      await settled(b.page, 0);
+      // up to 0.79 it was not noted down what had become of them
+      await b.page.evaluate((stock) => {
+        const old = JSON.parse(localStorage.getItem('sheet-stock-before-sync'));
+        delete old.added;
+        localStorage.setItem('sheet-stock-before-sync', JSON.stringify({ ...old, stock }));
+      }, own.stock);
+      await out();
+      await compare(a);
+      assert.deepEqual((await stored(a.page)).stock.map((p) => p.note), ['shared', 'mine']); // prettier-ignore
+    },
+    first,
+    own,
+  );
+});
+test('signing in asks about paint and shopping alone, too', async () => {
+  await pair(
+    async (a, b) => {
+      assert.match(await b.page.innerText('ul.plain'), /1 item on the shopping list/);
+      await b.page.tap('#b-joinwith-add');
+      await settled(b.page, 0);
+      await rounds(b, a);
+      assert.deepEqual((await stored(a.page)).extras.map((x) => x.text), ['Glue']); // prettier-ignore
+    },
+    { stock: [piece({ id: 1, no: 'M1' })], lastNo: 1 },
+    { extras: [{ id: 5, text: 'Glue', on: 1 }] },
+  );
+});
+test('signing out: not without a connection, and what was changed before is sent first', async () => {
+  await pair(
+    async (a, b) => {
+      await settled(b.page, 0);
+      await b.context.route(/8085|9099/, (r) => r.abort());
+      await edit(b.page, (s) => (s.stock[0].note = 'last words'));
+      await b.page.tap('#b-signout-');
+      await b.page.tap('#b-signoutnow-');
+      await b.page.waitForSelector('.news');
+      const s = await stored(b.page);
+      assert.ok(s.sync.refresh && s.stock.length);
+      await b.page.tap('.news button');
+      await b.context.unroute(/8085|9099/);
+      await b.page.tap('#b-signout-');
+      await b.page.tap('#b-signoutnow-');
+      await b.page.waitForSelector('#b-start-stock');
+      assert.equal((await stored(b.page)).sync, undefined);
+      await compare(a);
+      assert.equal((await stored(a.page)).stock[0].note, 'last words');
+    },
+    { stock: [piece({ id: 1, no: 'M1' })], lastNo: 1 },
+    { receipts: [{ id: 'r1', on: 1, type: 'image/jpeg', name: '' }] },
+  );
+});
 test('a form that is open takes over what changed elsewhere; a lost phone stops when its sign-in is switched off', async () => {
   await pair(
     async (a, b, { ws, y }) => {

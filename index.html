@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IFMUQKSL7wHfDfR1fyM+cq0mIFon/hFE1ag8BpQ8Gu0=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FFS8/qEbXm9OgQnklO6R2uafcoi0tapKSdyYF2HsVLo=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -456,6 +456,29 @@ textarea:focus-visible {
   #phone #fact {
     display: none;
   }
+}
+/* the page for somebody who has nothing here yet, see visitor.js */
+.visitor {
+  display: grid;
+  gap: 20px;
+  padding-top: 28px;
+}
+.visitor h1 svg {
+  display: block;
+  width: 58%;
+  max-width: 250px;
+  margin: 0 auto 20px;
+}
+.visitor h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.visitor p {
+  margin: 0;
+}
+ul.plain {
+  margin: 12px 0;
+  padding-left: 20px;
 }
 /* the workshop photo behind the logo: src/home-workshop.jpg, built into the page. It runs up under the status bar and fades into the background beside the first button, gone at about half the screen */
 .athome {
@@ -4931,6 +4954,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //   ref      the thing that shows the scale on small drawings, a key of REFERENCES in reference.js; also set there
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   sync     while signed in: what this device and the server agreed on, see sync.js; kept = photos of shared pieces while signed out
+//   local 1  this device has been used without signing in, see visitor.js
 //   news     what happened on another device and he should know, until he taps OK
 //   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14
 //   r2..r10  which one-time conversions of older data are done; only r3 still counts
@@ -9805,6 +9829,17 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.80',
+    '31 Dec 2026, 12:14',
+    [
+      'Whoever opens the app for the first time sees a short page about it, with “Sign in”. A device with stock, projects or receipts of its own goes on as before, also without signing in; the menu then says that the stock is only on that device.',
+      'Signing in asks about everything that is on the device, also when it is only hardware, paint, the shopping list or the checklist. Until now these were put aside without a word.',
+      'Repaired: things that were added to the shared list no longer come back on the device after signing out, so signing in again can’t add them twice.',
+      'Signing out sends the last changes first. Without a connection you stay signed in, so the shared list can’t be out of reach in the workshop.',
+      'A backup can be loaded from the page for signing in, for a new phone.',
+    ],
+  ],
+  [
     '0.79',
     '31 Dec 2026, 12:15',
     [
@@ -12127,6 +12162,7 @@ const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irr
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
   home() {
+    if (isVisitor()) return visitorPage();
     return {
       h: `<div class="brand"><h1>${LOGO}</h1>${factOnHome()}</div><div class="big">${wheelHtml()}${pagesHtml()}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
@@ -12626,7 +12662,7 @@ const SECTIONS = {
   shopitem: 'Shopping list',
 };
 function headerHtml(stay) {
-  if (state.v === 'home') return cartButton() + menuButton();
+  if (state.v === 'home') return isVisitor() ? '' : cartButton() + menuButton();
   const a = state.v.startsWith('a_'),
     f = state.form,
     find = state.flow ? state.flow === 'find' : /^(f_|b_|results)/.test(state.v);
@@ -12673,6 +12709,7 @@ function headerHtml(stay) {
   return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of ${of}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
+  (isVisitor() && !VISITOR_SCREENS.includes(state.v)) ||
   (state.v === 'piece' && !pieceById(state.id)) ||
   (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
@@ -13403,7 +13440,7 @@ function render() {
     first = !shownScreen;
   $('head').innerHTML = headerHtml(o.nobar);
   v.className = ['home', 'used'].includes(state.v) ? state.v : '';
-  $('phone').className = state.v === 'home' ? 'athome' : '';
+  $('phone').className = state.v === 'home' && !isVisitor() ? 'athome' : '';
   v.innerHTML = newsHtml() + (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';
   const u = $('undo');
@@ -14365,6 +14402,7 @@ const actions = {
     state.given = { ...d.given };
     for (const k in before.given) state.given[k] = Math.max(state.given[k] || 0, before.given[k]);
     removeSamples(); // older ones may have some
+    noteLocal();
     numberStock();
     state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere
     if (!save() || !(await savePhotos())) {
@@ -17547,7 +17585,14 @@ const menuHtml = () => {
     SYNC
       ? s
         ? entry('sync', 'user', esc(s.name), s.stop ? 'Signed out' : 'Signed in', s.stop ? '' : ' class="signedin"')
-        : entry('sync', 'user', 'Sign in', 'Same stock on phone and computer')
+        : entry(
+            'sync',
+            'user',
+            'Sign in',
+            ...(ownThings().length
+              ? ['Your stock is only on this device', ' class="due"']
+              : ['Same stock on phone and computer']),
+          )
       : soon('user', 'Sign in')
   }</ul></nav>`;
 };
@@ -20258,7 +20303,7 @@ function startAtHome() {
 // The photo on the home screen settles into place when the app is opened, not on every way back to it: the class goes with the
 // animation, also when that is cut short by leaving the screen.
 function arrive() {
-  if (state.v !== 'home') return;
+  if (state.v !== 'home' || isVisitor()) return;
   const { classList } = document.documentElement,
     over = (e) => {
       if (e.animationName !== 'arrive') return;
@@ -20811,7 +20856,7 @@ const agoText = (ms) => {
 };
 const syncStatus = () => {
   const { last, trouble, stop } = state.sync,
-    n = changedItems().length + photosToSend().length,
+    n = waitingChanges(),
     waiting = n ? ` ${n === 1 ? 'One change is' : n + ' changes are'} waiting to be sent.` : '';
   if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting;
   if (stop === 'list') return 'You are no longer on the list for this workspace.' + waiting;
@@ -20832,7 +20877,7 @@ Object.assign(screens, {
     const s = state.sync;
     return {
       h: !s
-        ? `<h1 class="vh">Sign in</h1><p>With the same email on your phone and computer you see the same stock and projects on both. Receipts stay on each device.</p>${signInForm()}`
+        ? `<h1 class="vh">Sign in</h1><p>With the same email on your phone and computer you see the same stock and projects on both. Receipts stay on each device.</p>${signInForm()}${visitorBackup()}`
         : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are the same on all your devices. Receipts stay on this one.</p>${setCard(
             (s.stop === 'signin' ? '' : setRow('b-synctry-', 'synctry', '', 'Check for changes now')) +
               setRow('b-signout-', 'signout', '', 'Sign out'),
@@ -20841,10 +20886,12 @@ Object.assign(screens, {
   },
   // what is on this device and not in the shared list yet
   join() {
-    const { pieces, projects } = joining.own,
-      what = [pieces && piecesText(pieces), projects && projectsText(projects)].filter(Boolean).join(' and ');
     return {
-      h: `<div><h1>What about the ${what} on this device?</h1><p class="soft">A number that is already taken in the shared list will change.</p></div><div class="big">${actionButton('joinwith', 'add', '<span>Add them to the shared list</span>')}${actionButton('joinwith', '', '<span>Leave them out<small>They come back when you sign out</small></span>')}</div>`,
+      h: `<div><h1>What should happen to the things on this device?</h1><ul class="plain">${ownThings()
+        .map((x) => `<li>${x[0].toUpperCase() + x.slice(1)}</li>`)
+        .join(
+          '',
+        )}</ul><p class="soft">A number that is already taken in the shared list will change.</p></div><div class="big">${actionButton('joinwith', 'add', '<span>Add them to the shared list</span>')}${actionButton('joinwith', '', '<span>Leave them out<small>They come back when you sign out</small></span>')}</div>`,
       nobar: 1,
     };
   },
@@ -20904,20 +20951,19 @@ async function signIn(email, password) {
   joining = {
     who: { ...who, ...place },
     empty: !docs.some((x) => x.v !== null && x.key[0] !== 'c'),
-    own: {
-      pieces: countPieces(state.stock),
-      projects: state.projects.filter((pr) => !pr.loose).length,
-    },
   };
   // an empty workspace gets all there is; otherwise he decides
-  if (!joining.empty && (joining.own.pieces || joining.own.projects)) go('join', 1);
+  if (!joining.empty && ownThings().length) go('join', 1);
   else await joinNow(joining.empty);
 }
 async function joinNow(add) {
   const { who, empty } = joining;
   joining = null;
   try {
-    localStorage.setItem(BEFORE, JSON.stringify(Object.fromEntries(OWN_LISTS.map((k) => [k, state[k]]))));
+    localStorage.setItem(
+      BEFORE,
+      JSON.stringify({ ...Object.fromEntries(OWN_LISTS.map((k) => [k, state[k]])), added: add ? 1 : 0 }),
+    );
   } catch {
     return showError('This device has no room left for syncing.');
   }
@@ -20940,11 +20986,40 @@ async function joinNow(add) {
   await syncNow();
   if (state.v === 'sync') render();
 }
-function signOut() {
+// What this device had before comes back when he signs out, except when it went into the shared list: then it is there, and a second
+// copy would go in twice the next time he signs in. Up to 0.79 that was not noted down, but things keep the moment they were added.
+function wasAdded(old) {
+  if (old.added !== undefined) return !!old.added;
+  const same = (k, name) =>
+    old[k]?.some((x) => x.on > 1e12 && state[k].some((y) => y.on === x.on && y[name] === x[name]));
+  return same('stock', 'm') || same('supplies', 'name') || same('uses', 'm');
+}
+const whatWasHere = () => {
   let old = null;
   try {
     old = JSON.parse(localStorage.getItem(BEFORE));
   } catch {}
+  const { last, stop } = state.sync;
+  // never sent, or he can't get at the shared list any more: the copy here is all he has
+  return old && last && stop !== 'list' && wasAdded(old) ? null : old;
+};
+const waitingChanges = () => changedItems().length + photosToSend().length;
+// sends what is waiting; true when all of it is on the server
+async function sendTheRest() {
+  const who = state.sync,
+    since = Date.now();
+  for (let i = 0; i < 3; i++) {
+    await syncNow();
+    if (state.sync !== who || who.trouble) return false;
+    movePhotos();
+    while (movingPhotos && photosToSend().length) await new Promise((ok) => setTimeout(ok, 200));
+    if (state.sync !== who) return false;
+    if (who.last >= since && !waitingChanges()) return true;
+  }
+  return false;
+}
+function signOut() {
+  const old = whatWasHere();
   const fresh = freshState();
   for (const k of OWN_LISTS)
     if (k !== 'tasks') state[k] = old ? old[k] : fresh[k];
@@ -20953,6 +21028,8 @@ function signOut() {
   removeSamples(); // it may be from before 0.79
   forgetDay();
   delete state.sync;
+  delete state.local;
+  noteLocal();
   idToken = '';
   forgetScreens();
   state.v = 'home';
@@ -21010,17 +21087,38 @@ Object.assign(actions, {
     joinNow(!!d.v);
   },
   signout() {
-    const n = changedItems().length + photosToSend().length;
+    if (state.sync.stop) return askToSignOutAnyway();
+    const back = whatWasHere();
     openSheet(
       'Sign out',
-      `<div class="ask"><p>${n ? `${n === 1 ? 'One change has' : n + ' changes have'} not been sent yet and would be lost. ` : ''}The shared list leaves this device, and what it had before is back.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+      `<div class="ask"><p>The shared list leaves this device${back?.stock?.length ? ', and what it had before is back' : ''}. What was changed here is sent first.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
     );
   },
-  signoutnow() {
+  async signoutnow() {
+    leaveSheet();
+    const who = state.sync;
+    $('syncstate').textContent = 'Sending the last changes…';
+    const sent = await sendTheRest();
+    if (state.sync !== who || state.v !== 'sync') return; // he has gone on to something else
+    if (sent) return signOut();
+    if (who.trouble !== 'offline') return askToSignOutAnyway();
+    state.news =
+      'No connection, so you are still signed in. The shared list would be gone from this device, and signing in again needs a connection.';
+    render();
+  },
+  signoutanyway() {
     leaveSheet();
     signOut();
   },
 });
+// the server refuses to take anything from here, so waiting for it would never end
+function askToSignOutAnyway() {
+  const n = waitingChanges();
+  openSheet(
+    'Sign out',
+    `<div class="ask"><p>${n ? `${n === 1 ? 'One change' : n + ' changes'} couldn’t be sent and would be lost. ` : ''}The shared list leaves this device.</p>${actionButton('signoutanyway', '', 'Sign out anyway', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+  );
+}
 
 /* ==== sync-photos.js ==== */
 // Pictures while syncing. Each has one entry of its own on the server, which is never changed, so it travels only once: after the
@@ -21169,6 +21267,52 @@ async function movePhotos() {
   showSyncStatus();
 }
 
+/* ==== visitor.js ==== */
+// What somebody sees who has nothing here yet: not signed in, and nothing of his own on this device. One page that says what the app is
+// for, with the way in. Whoever has entered something without signing in keeps the whole app: his stock is never locked away.
+//
+//   state.local 1   this device has been used without signing in; it stays, even when the last piece is gone, until he signs out
+
+// What is on this device and would have to be brought into a shared list, in words, the most important first
+function ownThings() {
+  const { stock, projects, supplies, extras, uses, tasks, mats, locs } = state,
+    many = (n, one, more) => n && `${n} ${n === 1 ? one : more}`,
+    known = (now, start) => now.every((x) => start.some((y) => canon(x) === canon(y))),
+    loose = projects.filter((pr) => pr.loose).flatMap((pr) => pr.parts).length;
+  return [
+    stock.length && piecesText(countPieces(stock)),
+    many(supplies.length, 'item of hardware or paint', 'items of hardware or paint'),
+    projects.some((pr) => !pr.loose) && projectsText(projects.filter((pr) => !pr.loose).length),
+    many(extras.length + loose, 'item on the shopping list', 'items on the shopping list'),
+    many(
+      tasks.filter((x) => !STARTER_TASKS[x.id] || x.last).length,
+      'entry of the checklist',
+      'entries of the checklist',
+    ),
+    uses.length && 'list of used wood',
+    !(known(mats, startMaterials()) && known(locs, startLocations())) && 'materials and locations',
+  ].filter(Boolean);
+}
+const isVisitor = () => !!SYNC && !state.sync && !state.local;
+const VISITOR_SCREENS = ['home', 'sync', 'join', 'load', 'news'];
+// after anything that replaces what is on this device as a whole
+const noteLocal = () => {
+  if (!state.sync && (ownThings().length || state.receipts.length)) state.local = 1;
+};
+
+const visitorPage = () => ({
+  h: `<div class="visitor"><h1>${LOGO}</h1><div><h2>Know what wood you have, and where it is.</h2><p class="soft">Say which size you need, and see which offcut in your workshop it fits on.</p></div>${exampleDrawing(referenceKey(), 'Example of a board')}<p class="soft">Accounts are by invitation for now.</p></div>`,
+  b: actionButton('page', 'sync', 'Sign in', 'main'),
+});
+// on the page for signing in: somebody who moves to a new phone may only have a backup
+const visitorBackup = () =>
+  isVisitor()
+    ? setCard(
+        '<label class="setrow"><span>Load a backup<small>From a phone where nobody was signed in</small></span><input type="file" accept=".json,application/json" id="restore"></label>',
+        'No account?',
+      )
+    : '';
+
 /* ==== start.js ==== */
 // Loads what was saved, converts older data, and keeps the phone's back button in step.
 
@@ -21235,6 +21379,7 @@ const start = async (d) => {
     else photoDb = null;
   }
   removeSamples();
+  noteLocal();
   numberStock();
   if (!d && awayForLong()) startAtHome();
   if (!d && !opened && !SUPPLY_SCREENS.includes(state.v)) state.tab = 'wood';
@@ -21318,7 +21463,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-efc8e63e') {
+    if (all.length && all.at(-1) !== 'sheet-stock-68a65a35') {
       due = true;
       swap();
     }

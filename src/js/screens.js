@@ -10,6 +10,7 @@ const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irr
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
   home() {
+    if (isVisitor()) return visitorPage();
     return {
       h: `<div class="brand"><h1>${LOGO}</h1>${factOnHome()}</div><div class="big">${wheelHtml()}${pagesHtml()}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
@@ -509,7 +510,7 @@ const SECTIONS = {
   shopitem: 'Shopping list',
 };
 function headerHtml(stay) {
-  if (state.v === 'home') return cartButton() + menuButton();
+  if (state.v === 'home') return isVisitor() ? '' : cartButton() + menuButton();
   const a = state.v.startsWith('a_'),
     f = state.form,
     find = state.flow ? state.flow === 'find' : /^(f_|b_|results)/.test(state.v);
@@ -556,6 +557,7 @@ function headerHtml(stay) {
   return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of ${of}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
+  (isVisitor() && !VISITOR_SCREENS.includes(state.v)) ||
   (state.v === 'piece' && !pieceById(state.id)) ||
   (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||

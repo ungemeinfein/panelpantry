@@ -63,6 +63,7 @@ const start = async (d) => {
     else photoDb = null;
   }
   removeSamples();
+  noteLocal();
   numberStock();
   if (!d && awayForLong()) startAtHome();
   if (!d && !opened && !SUPPLY_SCREENS.includes(state.v)) state.tab = 'wood';

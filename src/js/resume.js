@@ -48,7 +48,7 @@ function startAtHome() {
 // The photo on the home screen settles into place when the app is opened, not on every way back to it: the class goes with the
 // animation, also when that is cut short by leaving the screen.
 function arrive() {
-  if (state.v !== 'home') return;
+  if (state.v !== 'home' || isVisitor()) return;
   const { classList } = document.documentElement,
     over = (e) => {
       if (e.animationName !== 'arrive') return;

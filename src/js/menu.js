@@ -15,7 +15,14 @@ const menuHtml = () => {
     SYNC
       ? s
         ? entry('sync', 'user', esc(s.name), s.stop ? 'Signed out' : 'Signed in', s.stop ? '' : ' class="signedin"')
-        : entry('sync', 'user', 'Sign in', 'Same stock on phone and computer')
+        : entry(
+            'sync',
+            'user',
+            'Sign in',
+            ...(ownThings().length
+              ? ['Your stock is only on this device', ' class="due"']
+              : ['Same stock on phone and computer']),
+          )
       : soon('user', 'Sign in')
   }</ul></nav>`;
 };

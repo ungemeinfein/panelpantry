@@ -520,7 +520,7 @@ const agoText = (ms) => {
 };
 const syncStatus = () => {
   const { last, trouble, stop } = state.sync,
-    n = changedItems().length + photosToSend().length,
+    n = waitingChanges(),
     waiting = n ? ` ${n === 1 ? 'One change is' : n + ' changes are'} waiting to be sent.` : '';
   if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting;
   if (stop === 'list') return 'You are no longer on the list for this workspace.' + waiting;
@@ -541,7 +541,7 @@ Object.assign(screens, {
     const s = state.sync;
     return {
       h: !s
-        ? `<h1 class="vh">Sign in</h1><p>With the same email on your phone and computer you see the same stock and projects on both. Receipts stay on each device.</p>${signInForm()}`
+        ? `<h1 class="vh">Sign in</h1><p>With the same email on your phone and computer you see the same stock and projects on both. Receipts stay on each device.</p>${signInForm()}${visitorBackup()}`
         : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are the same on all your devices. Receipts stay on this one.</p>${setCard(
             (s.stop === 'signin' ? '' : setRow('b-synctry-', 'synctry', '', 'Check for changes now')) +
               setRow('b-signout-', 'signout', '', 'Sign out'),
@@ -550,10 +550,12 @@ Object.assign(screens, {
   },
   // what is on this device and not in the shared list yet
   join() {
-    const { pieces, projects } = joining.own,
-      what = [pieces && piecesText(pieces), projects && projectsText(projects)].filter(Boolean).join(' and ');
     return {
-      h: `<div><h1>What about the ${what} on this device?</h1><p class="soft">A number that is already taken in the shared list will change.</p></div><div class="big">${actionButton('joinwith', 'add', '<span>Add them to the shared list</span>')}${actionButton('joinwith', '', '<span>Leave them out<small>They come back when you sign out</small></span>')}</div>`,
+      h: `<div><h1>What should happen to the things on this device?</h1><ul class="plain">${ownThings()
+        .map((x) => `<li>${x[0].toUpperCase() + x.slice(1)}</li>`)
+        .join(
+          '',
+        )}</ul><p class="soft">A number that is already taken in the shared list will change.</p></div><div class="big">${actionButton('joinwith', 'add', '<span>Add them to the shared list</span>')}${actionButton('joinwith', '', '<span>Leave them out<small>They come back when you sign out</small></span>')}</div>`,
       nobar: 1,
     };
   },
@@ -613,20 +615,19 @@ async function signIn(email, password) {
   joining = {
     who: { ...who, ...place },
     empty: !docs.some((x) => x.v !== null && x.key[0] !== 'c'),
-    own: {
-      pieces: countPieces(state.stock),
-      projects: state.projects.filter((pr) => !pr.loose).length,
-    },
   };
   // an empty workspace gets all there is; otherwise he decides
-  if (!joining.empty && (joining.own.pieces || joining.own.projects)) go('join', 1);
+  if (!joining.empty && ownThings().length) go('join', 1);
   else await joinNow(joining.empty);
 }
 async function joinNow(add) {
   const { who, empty } = joining;
   joining = null;
   try {
-    localStorage.setItem(BEFORE, JSON.stringify(Object.fromEntries(OWN_LISTS.map((k) => [k, state[k]]))));
+    localStorage.setItem(
+      BEFORE,
+      JSON.stringify({ ...Object.fromEntries(OWN_LISTS.map((k) => [k, state[k]])), added: add ? 1 : 0 }),
+    );
   } catch {
     return showError('This device has no room left for syncing.');
   }
@@ -649,11 +650,40 @@ async function joinNow(add) {
   await syncNow();
   if (state.v === 'sync') render();
 }
-function signOut() {
+// What this device had before comes back when he signs out, except when it went into the shared list: then it is there, and a second
+// copy would go in twice the next time he signs in. Up to 0.79 that was not noted down, but things keep the moment they were added.
+function wasAdded(old) {
+  if (old.added !== undefined) return !!old.added;
+  const same = (k, name) =>
+    old[k]?.some((x) => x.on > 1e12 && state[k].some((y) => y.on === x.on && y[name] === x[name]));
+  return same('stock', 'm') || same('supplies', 'name') || same('uses', 'm');
+}
+const whatWasHere = () => {
   let old = null;
   try {
     old = JSON.parse(localStorage.getItem(BEFORE));
   } catch {}
+  const { last, stop } = state.sync;
+  // never sent, or he can't get at the shared list any more: the copy here is all he has
+  return old && last && stop !== 'list' && wasAdded(old) ? null : old;
+};
+const waitingChanges = () => changedItems().length + photosToSend().length;
+// sends what is waiting; true when all of it is on the server
+async function sendTheRest() {
+  const who = state.sync,
+    since = Date.now();
+  for (let i = 0; i < 3; i++) {
+    await syncNow();
+    if (state.sync !== who || who.trouble) return false;
+    movePhotos();
+    while (movingPhotos && photosToSend().length) await new Promise((ok) => setTimeout(ok, 200));
+    if (state.sync !== who) return false;
+    if (who.last >= since && !waitingChanges()) return true;
+  }
+  return false;
+}
+function signOut() {
+  const old = whatWasHere();
   const fresh = freshState();
   for (const k of OWN_LISTS)
     if (k !== 'tasks') state[k] = old ? old[k] : fresh[k];
@@ -662,6 +692,8 @@ function signOut() {
   removeSamples(); // it may be from before 0.79
   forgetDay();
   delete state.sync;
+  delete state.local;
+  noteLocal();
   idToken = '';
   forgetScreens();
   state.v = 'home';
@@ -719,14 +751,35 @@ Object.assign(actions, {
     joinNow(!!d.v);
   },
   signout() {
-    const n = changedItems().length + photosToSend().length;
+    if (state.sync.stop) return askToSignOutAnyway();
+    const back = whatWasHere();
     openSheet(
       'Sign out',
-      `<div class="ask"><p>${n ? `${n === 1 ? 'One change has' : n + ' changes have'} not been sent yet and would be lost. ` : ''}The shared list leaves this device, and what it had before is back.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+      `<div class="ask"><p>The shared list leaves this device${back?.stock?.length ? ', and what it had before is back' : ''}. What was changed here is sent first.</p>${actionButton('signoutnow', '', 'Sign out', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
     );
   },
-  signoutnow() {
+  async signoutnow() {
+    leaveSheet();
+    const who = state.sync;
+    $('syncstate').textContent = 'Sending the last changes…';
+    const sent = await sendTheRest();
+    if (state.sync !== who || state.v !== 'sync') return; // he has gone on to something else
+    if (sent) return signOut();
+    if (who.trouble !== 'offline') return askToSignOutAnyway();
+    state.news =
+      'No connection, so you are still signed in. The shared list would be gone from this device, and signing in again needs a connection.';
+    render();
+  },
+  signoutanyway() {
     leaveSheet();
     signOut();
   },
 });
+// the server refuses to take anything from here, so waiting for it would never end
+function askToSignOutAnyway() {
+  const n = waitingChanges();
+  openSheet(
+    'Sign out',
+    `<div class="ask"><p>${n ? `${n === 1 ? 'One change' : n + ' changes'} couldn’t be sent and would be lost. ` : ''}The shared list leaves this device.</p>${actionButton('signoutanyway', '', 'Sign out anyway', 'main')}${actionButton('shutsheet', '', 'Stay signed in', 'link')}</div>`,
+  );
+}
