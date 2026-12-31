@@ -14,19 +14,65 @@ service cloud.firestore {
       function isMine(d) {
         return d.at == request.time && d.by == request.auth.uid;
       }
+      // somebody who was invited to look, see guests.js: reads the reduced copy and single pictures, and changes nothing
+      function isGuest() {
+        return request.auth != null
+          && exists(/databases/$(database)/documents/workspaces/$(workspace)/guests/$(request.auth.uid));
+      }
+      // removed things stay as an empty entry, so the other devices hear of it
+      function isProper(d) {
+        return d.keys().hasOnly(['v', 'gone', 'ops', 'at', 'by'])
+          && d.keys().hasAll(['v', 'gone', 'ops', 'at', 'by'])
+          && d.v is string && d.v.size() < 200000
+          && d.gone is bool
+          && d.ops is list && d.ops.size() < 9;
+      }
 
       // stock, projects and everything else in words and numbers
       match /shared/{item} {
-        // removed things stay as an empty entry, so the other devices hear of it
-        function isProper(d) {
-          return d.keys().hasOnly(['v', 'gone', 'ops', 'at', 'by'])
-            && d.keys().hasAll(['v', 'gone', 'ops', 'at', 'by'])
-            && d.v is string && d.v.size() < 200000
-            && d.gone is bool
-            && d.ops is list && d.ops.size() < 9;
-        }
         allow read: if isMember();
         allow create, update: if isMember() && isProper(request.resource.data) && isMine(request.resource.data);
+      }
+
+      // what guests see of it: written by the owner's app, without projects, names, notes, prices and locations
+      match /window/{item} {
+        allow read: if isMember() || isGuest();
+        allow create, update: if isMember() && isProper(request.resource.data) && isMine(request.resource.data);
+      }
+
+      // An invitation is good for one person and for a week. Nobody but the owner can read it or list any: whoever has the link knows its
+      // name, and can only do one thing with it, in one go: note it as used and enter himself as a guest, with that very invitation
+      match /invites/{code} {
+        allow read, delete: if isMember();
+        allow create: if isMember()
+          && request.resource.data.keys().hasOnly(['until', 'by', 'at', 'from'])
+          && request.resource.data.by == null
+          && request.resource.data.at == request.time
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.until is timestamp
+          && request.resource.data.until < request.time + duration.value(8, 'd');
+        allow update: if request.auth != null
+          && resource.data.by == null
+          && resource.data.until > request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['by'])
+          && request.resource.data.by == request.auth.uid
+          && getAfter(/databases/$(database)/documents/workspaces/$(workspace)/guests/$(request.auth.uid)).data.code == code;
+      }
+      match /guests/{uid} {
+        function invitation() {
+          return /databases/$(database)/documents/workspaces/$(workspace)/invites/$(request.resource.data.code);
+        }
+        allow read: if isMember() || (request.auth != null && request.auth.uid == uid);
+        allow delete: if isMember() || (request.auth != null && request.auth.uid == uid);
+        allow create: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'email', 'code', 'at'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() < 61
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.at == request.time
+          && request.resource.data.code is string
+          && get(invitation()).data.by == null
+          && getAfter(invitation()).data.by == uid;
       }
 
       // pictures; one is never changed, only added or erased
@@ -37,13 +83,63 @@ service cloud.firestore {
             && d.type in ['image/jpeg', 'image/png', 'image/webp']
             && d.d is bytes && d.d.size() < 1000000;
         }
-        allow read, delete: if isMember();
+        allow get: if isMember() || isGuest(); // a guest needs its name, which only what he may see tells him
+        allow list, delete: if isMember();
         allow create: if isMember() && isPicture(request.resource.data) && isMine(request.resource.data);
       }
 
       // where the shared things were up to version 0.52; devices with that version fetch the last of it from here
       match /items/{item} {
         allow read: if isMember();
+      }
+    }
+
+    // Receipts and invoices belong to one person: only that login gets at them, also when others are on the same member list or may
+    // look at the stock. Adding one takes a workspace whose member list the person is on (ws), so that nobody who merely made an
+    // account can fill the space.
+    match /people/{person} {
+      // where somebody is a guest, so another device finds it after signing in. It opens nothing: that is decided by the list of guests there
+      allow get: if request.auth != null && request.auth.uid == person;
+      allow create, update: if request.auth != null && request.auth.uid == person
+        && request.resource.data.keys().hasOnly(['guestOf'])
+        && request.resource.data.guestOf is list
+        && request.resource.data.guestOf.size() < 21
+        && request.resource.data.guestOf.join(' ').size() < 2000;
+
+      function isPerson() {
+        return request.auth != null && request.auth.uid == person;
+      }
+      function isOnList(ws) {
+        return ws is string && ws.size() > 0
+          && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(ws)).data.members;
+      }
+      match /receipts/{receipt} {
+        function isReceipt(d) {
+          return d.keys().hasOnly(['gone', 'on', 'type', 'name', 'thumb', 'n', 'b', 'ws', 'at'])
+            && d.keys().hasAll(['gone', 'on', 'type', 'name', 'thumb', 'n', 'b', 'ws', 'at'])
+            && d.gone is bool && d.at == request.time
+            && d.on is int && d.on > 0
+            && d.type in ['image/jpeg', 'application/pdf']
+            && d.name is string && d.name.size() <= 80
+            && d.thumb is bytes && d.thumb.size() < 300000
+            && d.n is int && d.n >= 0 && d.n <= 20
+            && d.b is int && d.b >= 0 && d.b < 20000000;
+        }
+        allow read: if isPerson();
+        allow create: if isPerson() && isReceipt(request.resource.data) && isOnList(request.resource.data.ws);
+        // never changed, only emptied; the empty entry stays, so the other devices hear of it
+        allow update: if isPerson() && isReceipt(request.resource.data) && request.resource.data.gone
+          && request.resource.data.name == '' && request.resource.data.thumb.size() == 0;
+      }
+      // the files in parts, as an entry holds 1 MiB
+      match /receiptfiles/{part} {
+        allow read, delete: if isPerson();
+        allow create: if isPerson()
+          && request.resource.data.keys().hasOnly(['d', 'ws', 'at'])
+          && request.resource.data.keys().hasAll(['d', 'ws', 'at'])
+          && request.resource.data.d is bytes && request.resource.data.d.size() < 1000000
+          && request.resource.data.at == request.time
+          && isOnList(request.resource.data.ws);
       }
     }
     // everything else is refused, as nothing else allows it
