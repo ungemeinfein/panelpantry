@@ -64,7 +64,9 @@ const sideBySide = (...facts) => {
 };
 const tickBox = (on) => `<i class="tickbox">${on ? icon('tick') : ''}</i>`;
 const dotsButton = (a, v, label, { n, id } = {}) =>
-  `<button class="more"${id ? ` id="${id}"` : ''} data-a="${a}" data-v="${v}"${n === undefined ? '' : ` data-n="${n}"`} aria-label="Options for ${label}">${icon('menu')}</button>`;
+  isGuest()
+    ? ''
+    : `<button class="more"${id ? ` id="${id}"` : ''} data-a="${a}" data-v="${v}"${n === undefined ? '' : ` data-n="${n}"`} aria-label="Options for ${label}">${icon('menu')}</button>`;
 
 // Besides the text:
 //   open  [action, v, n] of a tap on the item; without it and without a box it is only there to read

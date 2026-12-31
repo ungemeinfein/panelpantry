@@ -47,6 +47,18 @@ let state,
   openedFrom = null, // the list a piece, hardware or paint was opened from, and how far it was scrolled
   recogniser = null,
   micMessage = '';
+// Whose stock this page is about: this person's own, or, as a guest, somebody else's, which has a place of its own beside it with its
+// own database of pictures, see guest-view.js. LOOKING = its workspace. Decided once, when the page loads
+const LOOKING = (() => {
+    try {
+      return (SYNC && localStorage.getItem(STORAGE_KEY + '-looking')) || '';
+    } catch {
+      return ''; // no storage, no guest
+    }
+  })(),
+  SLOT = LOOKING ? `${STORAGE_KEY}-guest-${LOOKING}` : STORAGE_KEY;
+const isGuest = () => !!LOOKING;
+let stopSaving = 0; // the page is about to load again as something else
 const freshState = () => ({
   mm: 1,
   stock: [],
@@ -95,7 +107,7 @@ const openDb = () =>
   new Promise((ok) => {
     setTimeout(() => ok(null), 3000);
     try {
-      const q = indexedDB.open(STORAGE_KEY, 1);
+      const q = indexedDB.open(SLOT, 1);
       q.onupgradeneeded = () => q.result.createObjectStore('pics');
       q.onsuccess = () => ok(q.result);
       q.onerror = () => ok(null);
@@ -139,11 +151,12 @@ const savePhotos = () =>
     }
   });
 const save = () => {
+  if (stopSaving) return 1;
   noteDay();
   syncSoon();
   savePhotos().then((ok) => ok || warnNoRoom());
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(photoDb ? { ...state, pics: undefined } : state));
+    localStorage.setItem(SLOT, JSON.stringify(photoDb ? { ...state, pics: undefined } : state));
     return 1;
   } catch {
     return 0;

@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.83',
+    '31 Dec 2026, 12:39',
+    [
+      'Guests: menu, your account, “Guests”, “Invite a guest” makes a link for one person. It works once and for a week. Whoever opens it makes an account and can look at your stock, on the phone or the computer, without changing anything. This needs new settings on the server and says so until they are there.',
+      'Guests find and see wood, hardware and paint with sizes, numbers, pictures and how much is free. They don’t see projects, clients, notes, receipts, prices, the shopping list or where something is stored.',
+      '“Ask for this piece” on the page of a piece gives a guest a ready-made message to send.',
+      'The same page lists your guests and open invitations. A guest who is removed loses the stock the next time their app has a connection.',
+      'Whoever has a stock of their own can be a guest somewhere else as well: “Where you are a guest” in the account leads there and back, and the two never mix.',
+      '“Forgot your password?” when signing in sends an email with a link.',
+    ],
+  ],
+  [
     '0.82',
     '31 Dec 2026, 12:38',
     [

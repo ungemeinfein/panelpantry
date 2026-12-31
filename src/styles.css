@@ -440,6 +440,23 @@ textarea:focus-visible {
     display: none;
   }
 }
+/* as a guest: whose stock it is, below the logo and on the photo like the fact, see guest-view.js */
+#guestof {
+  grid-row: 3;
+  margin: 14px 0 0;
+  padding: 8px;
+  color: var(--photo-ink);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#guestof b,
+#guestof small {
+  display: block;
+}
+#guestof small {
+  font-size: 15px;
+  opacity: 0.85;
+}
 /* the page for somebody who has nothing here yet, see visitor.js */
 .visitor {
   display: grid;
@@ -460,6 +477,7 @@ textarea:focus-visible {
   margin: 0;
 }
 ul.plain {
+  list-style: disc;
   margin: 12px 0;
   padding-left: 20px;
 }
@@ -3587,11 +3605,14 @@ input[type='date'] {
 }
 
 /* syncing: signing in, and what happened on another device */
-#signin {
+#view p.sub {
+  margin-top: 10px;
+}
+:is(#signin, #invited) {
   display: grid;
   gap: 16px;
 }
-#signin input {
+:is(#signin, #invited) input {
   width: 100%;
   height: var(--tap);
   border: 1.5px solid var(--line);
@@ -3602,7 +3623,7 @@ input[type='date'] {
   font: inherit;
   font-size: 20px;
 }
-#signin input:focus-visible {
+:is(#signin, #invited) input:focus-visible {
   outline: 0;
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);

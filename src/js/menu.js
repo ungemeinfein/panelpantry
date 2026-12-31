@@ -3,6 +3,7 @@
 // The parts of the app come first and big, below them what is needed once in a while. Backup, samples, materials and the like are in
 // App settings; a new entry only belongs in here if it is a part of the app of its own.
 const menuHtml = () => {
+  if (isGuest()) return guestMenu();
   const active = activeProjects().length,
     due = backupIsTheAnswer(),
     entry = (v, pic, label, small = '', more = '') =>
@@ -33,6 +34,18 @@ const menuHtml = () => {
   }</ul></nav>`;
 };
 
+const guestMenu = () =>
+  `<div class="menuhead"><b aria-hidden="true">Menu</b><button id="shutmenu" data-a="shutsheet"><span class="vh">Close the menu</span>${icon('clear')}</button></div>
+<nav aria-label="Menu"><ul class="minor">${[
+    ['settings', 'tune', 'App settings', ''],
+    ['sync', 'user', esc(state.sync.name), 'You are a guest here'],
+  ]
+    .map(
+      ([v, pic, label, small]) =>
+        `<li><button data-a="pickopt" data-v="${v}" id="o-${v}">${icon(pic)}<span>${label}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
+    )
+    .join('')}</ul></nav>`;
+
 const sheet = $('sheet');
 // how: nothing = a menu; 'panel' = the main menu, over the whole screen; 'low' = a question in the same place, which is what anything picked from a menu goes on with; 'above' = the
 // question stands above the bar, so the switch in it stays in view, see ask.js
@@ -48,6 +61,7 @@ function openSheet(name, html, how) {
     else delete sheet.dataset[k];
   sheet.setAttribute('aria-label', name);
   sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}${how === 'panel' ? '' : '<button class="vh" data-a="shutsheet">Close</button>'}</div>`;
+  onlyForGuests(sheet);
   const f = $('phone').getBoundingClientRect();
   sheet.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px${how === 'panel' ? `;top:${f.top}px` : ''}`;
   sheet.showModal();

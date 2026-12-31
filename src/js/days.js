@@ -24,6 +24,7 @@ const ownLook = () => ({
   ]),
 });
 function noteDay() {
+  if (isGuest()) return;
   const now = ownLook(),
     was = dayBase;
   dayBase = now;

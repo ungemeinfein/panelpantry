@@ -61,10 +61,12 @@ const projectStatus = (pr) => {
 };
 // which projects a piece is reserved for, and how many of it
 const plannedFor = (id, except) =>
-  state.projects
-    .filter((pr) => pr.id !== except)
-    .map((pr) => ({ pr, n: pr.plan.filter((s) => s.p === id).length }))
-    .filter((x) => x.n);
+  isGuest()
+    ? plannedByOthers(pieceById(id))
+    : state.projects
+        .filter((pr) => pr.id !== except)
+        .map((pr) => ({ pr, n: pr.plan.filter((s) => s.p === id).length }))
+        .filter((x) => x.n);
 
 const overlap = ([a, b, l, w], [x, y, k, h]) =>
   a < x + k + sawWidth() - ROUNDING &&
@@ -200,12 +202,14 @@ function layOut(p, entries) {
   return sheets;
 }
 const sheetsOf = (p, except) =>
-  layOut(
-    p,
-    state.projects
-      .filter((pr) => pr.id !== except)
-      .flatMap((pr) => pr.plan.filter((s) => s.p === p.id).map((s) => ({ pr, s }))),
-  );
+  p.held
+    ? sheetsHeld(p)
+    : layOut(
+        p,
+        state.projects
+          .filter((pr) => pr.id !== except)
+          .flatMap((pr) => pr.plan.filter((s) => s.p === p.id).map((s) => ({ pr, s }))),
+      );
 // too little left to count as free: less than this share of the sheet, in one block
 const SCRAP = 0.05;
 const isUsable = (p, sheet) => !isWhole(sheet) && Math.max(...roomBeside(p, takenOn(sheet)).flat().map((r) => r[2] * r[3])) >= SCRAP * area(p); // prettier-ignore

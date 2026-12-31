@@ -57,6 +57,11 @@ const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
 Object.assign(screens, {
   // what changes results first, then what can be lost, then looks
   settings() {
+    const looks =
+      exampleDrawing(referenceKey(), `Example with ${reference().name.toLowerCase()}`) +
+      linkRow('sizereference', 'Size reference', { value: reference().name }) +
+      switchRow('real', 'real', state.real, 'Realistic thickness');
+    if (isGuest()) return { h: `<h1 class="vh">App settings</h1>${setCard(looks, 'Lists and drawings')}` };
     const waiting = stockIsShared() ? [] : backupWaiting();
     return {
       h: `<h1 class="vh">App settings</h1>${setCard(
@@ -74,10 +79,7 @@ Object.assign(screens, {
         }),
         'Your data',
       )}${setCard(
-        exampleDrawing(referenceKey(), `Example with ${reference().name.toLowerCase()}`) +
-          linkRow('sizereference', 'Size reference', { value: reference().name }) +
-          switchRow('real', 'real', state.real, 'Realistic thickness') +
-          switchRow('swipes', 'cards', state.swipes, 'Swipe for options', 'Instead of the three dots'),
+        looks + switchRow('swipes', 'cards', state.swipes, 'Swipe for options', 'Instead of the three dots'),
         'Lists and drawings',
       )}${setCard(switchRow('dailyfact', 'nofact', !state.nofact, 'Daily fun fact'), 'Home screen')}`,
     };

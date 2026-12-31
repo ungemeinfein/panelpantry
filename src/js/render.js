@@ -69,6 +69,7 @@ function render() {
   $('phone').className = state.v === 'home' && !isVisitor() ? 'athome' : '';
   v.innerHTML = newsHtml() + (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';
+  onlyForGuests($('head'), v, $('bar'));
   const u = $('undo');
   u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));
   const on =

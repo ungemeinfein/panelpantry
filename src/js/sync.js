@@ -224,8 +224,9 @@ const postJson = (url, body, token, patience) =>
     },
     patience,
   );
-async function signInWith(email, password) {
-  const d = await postJson(`${SYNC.signIn}/accounts:signInWithPassword?key=${SYNC.key}`, {
+// how = 'signUp' makes a new account
+async function signInWith(email, password, how = 'signInWithPassword') {
+  const d = await postJson(`${SYNC.signIn}/accounts:${how}?key=${SYNC.key}`, {
     email,
     password,
     returnSecureToken: true,
@@ -386,11 +387,12 @@ async function pull(place) {
   who.sure = last === at && Date.parse(now) - Date.parse(last) > 5000 ? 1 : 0;
   who.at = last;
   if (changes.length) {
-    takeIn(changes);
+    who.guest ? takeWindow(changes) : takeIn(changes);
     shownNews();
   }
 }
 const changedItems = () => {
+  if (state.sync.guest) return [];
   const { base } = state.sync,
     now = sharedItems(state),
     out = [];
@@ -441,21 +443,25 @@ async function round() {
   try {
     if (who.form !== 2) await moveOver();
     if (state.sync !== who) return;
-    for (let tries = 0; ; tries++) {
-      await pull();
-      if (state.sync !== who) return;
-      try {
-        await push();
-        break;
-      } catch (e) {
-        if (e.why !== 'again' || tries > 5) throw e;
+    if (who.guest) await pull('window');
+    else
+      for (let tries = 0; ; tries++) {
+        await pull();
+        if (state.sync !== who) return;
+        try {
+          await push();
+          break;
+        } catch (e) {
+          if (e.why !== 'again' || tries > 5) throw e;
+        }
       }
-    }
     who.last = Date.now();
     who.trouble = '';
   } catch (e) {
     if (e.why === 'list' && (await isStillMember(who))) e.why = 'other'; // it isn't him, the rules on the server are out of date
     if (state.sync !== who) return;
+    if (who.guest && e.why === 'list')
+      return forgetGuestView(who.ws, `You can no longer look at the stock of ${who.name}. Its owner has ended it.`);
     who.trouble = e.why || 'other';
     if (!e.why) console.error(e);
     if (['signin', 'list'].includes(e.why)) who.stop = e.why;
@@ -465,10 +471,13 @@ async function round() {
   save();
   who.stop && state.v === 'sync' ? redraw() : showSyncStatus(); // a stop brings other buttons
   planSync(!who.trouble && changedItems().length ? 1500 : undefined);
-  if (!who.trouble) movePhotos();
+  if (who.trouble) return;
+  movePhotos();
+  showToGuests().catch((e) => e.why || console.error(e)); // the next round tries again
 }
-const isStillMember = async ({ uid, ws }) => {
+const isStillMember = async ({ uid, ws, guest }) => {
   try {
+    if (guest) return await isGuestAt(ws, uid);
     return (await workspacesOf(uid)).some((x) => x.ws === ws);
   } catch {
     return true; // nobody knows, so he isn't told that he is off the list
@@ -477,7 +486,10 @@ const isStillMember = async ({ uid, ws }) => {
 function planSync(ms) {
   clearTimeout(syncTimer);
   if (!state?.sync || state.sync.stop || document.hidden) return;
-  const idle = Date.now() - lastTouch > 3e5 || state.sync.trouble === 'busy';
+  const idle =
+    state.sync.base[ABOUT_KEY] || // a guest who has got the stock; nobody else has that entry
+    Date.now() - lastTouch > 3e5 ||
+    state.sync.trouble === 'busy';
   syncTimer = setTimeout(syncNow, ms ?? (idle ? IDLE_MS : NEWS_MS));
 }
 // after each change that was saved
@@ -527,6 +539,8 @@ const syncStatus = () => {
   if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting;
   if (stop === 'list')
     return `This stock belongs to another account now.${n ? ` ${n === 1 ? 'One change' : n + ' changes'} made on this device couldn’t be sent. If you need them, save a backup before you go on.` : ''}`;
+  if (trouble === 'offline' && state.sync.guest)
+    return `No connection right now. You see the stock as it was${last ? ' ' + agoText(last) : ''}.`;
   if (trouble === 'offline') return `No connection right now. Everything works, and it catches up by itself.${waiting}`;
   if (trouble === 'busy') return `The free amount for today is used up. It goes on tomorrow.${waiting}`;
   if (trouble) return `That didn’t work. It tries again by itself.${waiting}`;
@@ -538,13 +552,15 @@ function showSyncStatus() {
   if ($('syncstate')) $('syncstate').textContent = syncStatus();
 }
 const signInForm = () =>
-  `<form id="signin"><label class="lab">Email<input type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}></label><label class="lab">Password<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">Sign in</button></form>`;
+  `<form id="signin"><label class="lab">Email<input type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}></label><label class="lab">Password<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">Sign in</button></form>${actionButton('forgot', '', 'Forgot your password?', 'link')}`;
 Object.assign(screens, {
   sync() {
     const s = state.sync;
+    if (isGuest()) return guestAccount();
+    const guestOf = guestRows();
     return {
       h: !s
-        ? `<h1 class="vh">Sign in</h1><p>Your stock and projects belong to your account. Sign in with the same email on your phone and computer, and you have them on both. Receipts stay on each device.</p>${signInForm()}${visitorBackup()}`
+        ? `<h1 class="vh">Sign in</h1><p>Your stock and projects belong to your account. Sign in with the same email on your phone and computer, and you have them on both. Receipts stay on each device.</p>${signInForm()}${guestOf && setCard(guestOf, 'Where you are a guest')}${visitorBackup()}`
         : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are the same on all your devices. Receipts stay on this one.</p>${setCard(
             (s.stop === 'signin'
               ? ''
@@ -552,7 +568,7 @@ Object.assign(screens, {
                 ? setRow('b-movenow-', 'movenow', '', 'Go to my own stock')
                 : setRow('b-synctry-', 'synctry', '', 'Check for changes now')) +
               setRow('b-signout-', 'signout', '', 'Sign out'),
-          )}`,
+          )}${s.stop ? '' : setCard(setRow('b-guests-', 'guests', '', 'Guests', { small: 'Let somebody look at your stock', end: icon('more') }))}${guestOf && setCard(guestOf, 'Where you are a guest')}`,
     };
   },
   // what is on this device and not in the account yet
@@ -618,9 +634,11 @@ async function signIn(email, password) {
     render();
     return syncNow();
   }
-  const [place] = await workspacesOf(who.uid, idToken);
+  const [place] = await workspacesOf(who.uid, idToken),
+    guestOf = await placesAsGuest(who.uid, idToken);
+  if (!place && guestOf.length) return openGuestView(guestOf.at(-1), who); // no stock of their own
   if (!place) throw new SyncError('list');
-  joining = { who: { ...who, ...place }, empty: await isEmptyStock(place.ws, idToken) };
+  joining = { who: { ...who, ...place, guestOf }, empty: await isEmptyStock(place.ws, idToken) };
   // Always his decision, also when there is nothing in the account yet: what is here may come from somebody else's
   if (ownThings().length) go('join', 1);
   else await joinNow(joining.empty);
@@ -725,6 +743,7 @@ async function sendTheRest() {
   return false;
 }
 function signOut() {
+  forgetGuestViews(state.sync.uid);
   const old = whatWasHere();
   const fresh = freshState();
   for (const k of OWN_LISTS)
@@ -764,19 +783,7 @@ document.addEventListener('submit', async (e) => {
     await signIn(mail, pass);
   } catch (e) {
     if (!e.why) console.error(e);
-    say(
-      e.why === 'offline'
-        ? 'No connection. Signing in needs one.'
-        : e.why === 'list'
-          ? 'This sign-in is right, but there is no stock for it yet.'
-          : /INVALID|EMAIL_NOT_FOUND|MISSING/.test(e.message)
-            ? 'That email and password don’t match.'
-            : /TOO_MANY/.test(e.message)
-              ? 'Too many tries. Wait a few minutes.'
-              : /DISABLED/.test(e.message)
-                ? 'This sign-in was switched off.'
-                : 'That didn’t work. Try again in a moment.',
-    );
+    say(e.why === 'list' ? 'This sign-in is right, but there is no stock for it yet.' : signInTrouble(e));
   }
 });
 Object.assign(actions, {

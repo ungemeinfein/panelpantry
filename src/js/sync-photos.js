@@ -35,7 +35,8 @@ const picturesShared = () =>
     ...state.supplies.flatMap((s) => s.pics || []),
     ...state.projects.map((pr) => pr.pic),
   ]).filter(Boolean);
-const photosToSend = () => picturesShared().filter((k) => state.pics[k] && !state.sync.up[sharedName(k)]);
+const photosToSend = () =>
+  state.sync.guest ? [] : picturesShared().filter((k) => state.pics[k] && !state.sync.up[sharedName(k)]);
 const photosToGet = () => picturesShared().filter((k) => !state.pics[k]);
 
 const PHOTO_PATIENCE_MS = 90000,
@@ -135,7 +136,7 @@ async function movePhotos() {
     for (let k; goesOn() && (k = photosToSend()[0]); save()) await sendPhoto(k);
     const due = (k) => !(Date.now() - (missedPhotos.get(sharedName(k)) ?? 0) < PHOTO_AGAIN_MS);
     for (let k; goesOn() && (k = photosToGet().find(due)); redraw()) await getPhoto(k);
-    if (goesOn()) for (const name of unusedPhotos()) await erasePhoto(name);
+    if (goesOn() && !who.guest) for (const name of unusedPhotos()) await erasePhoto(name);
     if (state.sync === who) save();
   } catch (e) {
     if (!e.why) console.error(e); // the next round tries again

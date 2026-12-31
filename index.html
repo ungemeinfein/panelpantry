@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oyJgwrtf3JpZGTng63hZCCYuRbUjFpvDOgsgoK5oaM0=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mD1+BCeKkEm6v16hhEmF3AIMqDGJvlDaq/1wvsut2Gw=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -457,6 +457,23 @@ textarea:focus-visible {
     display: none;
   }
 }
+/* as a guest: whose stock it is, below the logo and on the photo like the fact, see guest-view.js */
+#guestof {
+  grid-row: 3;
+  margin: 14px 0 0;
+  padding: 8px;
+  color: var(--photo-ink);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#guestof b,
+#guestof small {
+  display: block;
+}
+#guestof small {
+  font-size: 15px;
+  opacity: 0.85;
+}
 /* the page for somebody who has nothing here yet, see visitor.js */
 .visitor {
   display: grid;
@@ -477,6 +494,7 @@ textarea:focus-visible {
   margin: 0;
 }
 ul.plain {
+  list-style: disc;
   margin: 12px 0;
   padding-left: 20px;
 }
@@ -3604,11 +3622,14 @@ input[type='date'] {
 }
 
 /* syncing: signing in, and what happened on another device */
-#signin {
+#view p.sub {
+  margin-top: 10px;
+}
+:is(#signin, #invited) {
   display: grid;
   gap: 16px;
 }
-#signin input {
+:is(#signin, #invited) input {
   width: 100%;
   height: var(--tap);
   border: 1.5px solid var(--line);
@@ -3619,7 +3640,7 @@ input[type='date'] {
   font: inherit;
   font-size: 20px;
 }
-#signin input:focus-visible {
+:is(#signin, #invited) input:focus-visible {
   outline: 0;
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
@@ -4971,6 +4992,18 @@ let state,
   openedFrom = null, // the list a piece, hardware or paint was opened from, and how far it was scrolled
   recogniser = null,
   micMessage = '';
+// Whose stock this page is about: this person's own, or, as a guest, somebody else's, which has a place of its own beside it with its
+// own database of pictures, see guest-view.js. LOOKING = its workspace. Decided once, when the page loads
+const LOOKING = (() => {
+    try {
+      return (SYNC && localStorage.getItem(STORAGE_KEY + '-looking')) || '';
+    } catch {
+      return ''; // no storage, no guest
+    }
+  })(),
+  SLOT = LOOKING ? `${STORAGE_KEY}-guest-${LOOKING}` : STORAGE_KEY;
+const isGuest = () => !!LOOKING;
+let stopSaving = 0; // the page is about to load again as something else
 const freshState = () => ({
   mm: 1,
   stock: [],
@@ -5019,7 +5052,7 @@ const openDb = () =>
   new Promise((ok) => {
     setTimeout(() => ok(null), 3000);
     try {
-      const q = indexedDB.open(STORAGE_KEY, 1);
+      const q = indexedDB.open(SLOT, 1);
       q.onupgradeneeded = () => q.result.createObjectStore('pics');
       q.onsuccess = () => ok(q.result);
       q.onerror = () => ok(null);
@@ -5063,11 +5096,12 @@ const savePhotos = () =>
     }
   });
 const save = () => {
+  if (stopSaving) return 1;
   noteDay();
   syncSoon();
   savePhotos().then((ok) => ok || warnNoRoom());
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(photoDb ? { ...state, pics: undefined } : state));
+    localStorage.setItem(SLOT, JSON.stringify(photoDb ? { ...state, pics: undefined } : state));
     return 1;
   } catch {
     return 0;
@@ -5587,10 +5621,12 @@ const projectStatus = (pr) => {
 };
 // which projects a piece is reserved for, and how many of it
 const plannedFor = (id, except) =>
-  state.projects
-    .filter((pr) => pr.id !== except)
-    .map((pr) => ({ pr, n: pr.plan.filter((s) => s.p === id).length }))
-    .filter((x) => x.n);
+  isGuest()
+    ? plannedByOthers(pieceById(id))
+    : state.projects
+        .filter((pr) => pr.id !== except)
+        .map((pr) => ({ pr, n: pr.plan.filter((s) => s.p === id).length }))
+        .filter((x) => x.n);
 
 const overlap = ([a, b, l, w], [x, y, k, h]) =>
   a < x + k + sawWidth() - ROUNDING &&
@@ -5726,12 +5762,14 @@ function layOut(p, entries) {
   return sheets;
 }
 const sheetsOf = (p, except) =>
-  layOut(
-    p,
-    state.projects
-      .filter((pr) => pr.id !== except)
-      .flatMap((pr) => pr.plan.filter((s) => s.p === p.id).map((s) => ({ pr, s }))),
-  );
+  p.held
+    ? sheetsHeld(p)
+    : layOut(
+        p,
+        state.projects
+          .filter((pr) => pr.id !== except)
+          .flatMap((pr) => pr.plan.filter((s) => s.p === p.id).map((s) => ({ pr, s }))),
+      );
 // too little left to count as free: less than this share of the sheet, in one block
 const SCRAP = 0.05;
 const isUsable = (p, sheet) => !isWhole(sheet) && Math.max(...roomBeside(p, takenOn(sheet)).flat().map((r) => r[2] * r[3])) >= SCRAP * area(p); // prettier-ignore
@@ -7517,6 +7555,7 @@ const ownLook = () => ({
   ]),
 });
 function noteDay() {
+  if (isGuest()) return;
   const now = ownLook(),
     was = dayBase;
   dayBase = now;
@@ -9859,6 +9898,18 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.83',
+    '31 Dec 2026, 12:39',
+    [
+      'Guests: menu, your account, “Guests”, “Invite a guest” makes a link for one person. It works once and for a week. Whoever opens it makes an account and can look at your stock, on the phone or the computer, without changing anything. This needs new settings on the server and says so until they are there.',
+      'Guests find and see wood, hardware and paint with sizes, numbers, pictures and how much is free. They don’t see projects, clients, notes, receipts, prices, the shopping list or where something is stored.',
+      '“Ask for this piece” on the page of a piece gives a guest a ready-made message to send.',
+      'The same page lists your guests and open invitations. A guest who is removed loses the stock the next time their app has a connection.',
+      'Whoever has a stock of their own can be a guest somewhere else as well: “Where you are a guest” in the account leads there and back, and the two never mix.',
+      '“Forgot your password?” when signing in sends an email with a link.',
+    ],
+  ],
+  [
     '0.82',
     '31 Dec 2026, 12:38',
     [
@@ -11062,7 +11113,9 @@ const sideBySide = (...facts) => {
 };
 const tickBox = (on) => `<i class="tickbox">${on ? icon('tick') : ''}</i>`;
 const dotsButton = (a, v, label, { n, id } = {}) =>
-  `<button class="more"${id ? ` id="${id}"` : ''} data-a="${a}" data-v="${v}"${n === undefined ? '' : ` data-n="${n}"`} aria-label="Options for ${label}">${icon('menu')}</button>`;
+  isGuest()
+    ? ''
+    : `<button class="more"${id ? ` id="${id}"` : ''} data-a="${a}" data-v="${v}"${n === undefined ? '' : ` data-n="${n}"`} aria-label="Options for ${label}">${icon('menu')}</button>`;
 
 // Besides the text:
 //   open  [action, v, n] of a tap on the item; without it and without a box it is only there to read
@@ -11162,7 +11215,7 @@ const sorting = () => {
     supplies = state.v === 'supplies',
     sorts = supplies ? SUPPLY_SORTS : SORTS,
     at = inFind ? state.find : supplies ? supplyFilter() : state,
-    keys = Object.keys(sorts).filter((k) => k !== 'waste');
+    keys = Object.keys(sorts).filter((k) => k !== 'waste' && !(k === 'loc' && isGuest()));
   if (inFind && toNumber(state.find.l)) keys.unshift('waste');
   const by = keys.includes(at.by) ? at.by : keys[0],
     [, usual, , , value] = sorts[by],
@@ -11262,7 +11315,7 @@ const summaryHtml = (p, planned, used) =>
     [
       ['Material', esc(p.m)],
       ['Thickness', mmText(p.t)],
-      ['Location', esc(p.loc)],
+      ...(isGuest() ? [] : [['Location', esc(p.loc)]]),
       ['Quantity', used ? `${p.q - used} left` : p.q],
     ],
     planned ? plannedHtml(p, 1) : '',
@@ -11308,10 +11361,10 @@ const editLink = (a, v) => actionButton(a, v, icon('edit') + 'Edit', 'link withi
 const detailsHtml = (p) =>
   detailsCard(
     [
-      ['Note', esc((p.note || '').trim())],
+      !isGuest() && ['Note', esc((p.note || '').trim())],
       showsGrain(p.m) && ['Grain', upperFirst(grainHtml(p))],
       ['Origin', p.re && 'Reclaimed'],
-      ...datesOf(p),
+      ...(isGuest() ? [] : datesOf(p)),
     ],
     editLink('edit', ''),
   );
@@ -12219,6 +12272,7 @@ const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irr
 const screens = {
   home() {
     if (isVisitor()) return visitorPage();
+    if (isGuest()) return guestHome();
     return {
       h: `<div class="brand"><h1>${LOGO}</h1>${factOnHome()}</div><div class="big">${wheelHtml()}${pagesHtml()}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
@@ -12288,9 +12342,11 @@ const screens = {
       h: `${summaryHtml(p, cut)}
 ${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}${drawingTools(drawing)}
 ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(p)}`,
-      b: cut
-        ? `${reservable(p, c).can ? `<button id="reserve" data-a="reserve" class="main">${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`
-        : stateSwitch(p),
+      b: isGuest()
+        ? actionButton('askfor', '', icon('share') + '<span>Ask for this piece</span>', 'main withicon')
+        : cut
+          ? `${reservable(p, c).can ? `<button id="reserve" data-a="reserve" class="main">${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`
+          : stateSwitch(p),
     };
   },
   howmany() {
@@ -12516,7 +12572,12 @@ ${listTools(!state.stock.length || !there ? '' : any ? `${sum(found, statusCount
     const f = state.sf,
       n = { free: sum(state.stock, statusCount(['free'])), reserved: sum(state.stock, statusCount(['reserved'])), used: sum(state.uses, (u) => u.q) }; // prettier-ignore
     return {
-      h: `<h1>Filter by status</h1>${tickButtons('sf.pick', Object.keys(STATES), f.pick, (x) => `<span>${STATES[x]}<small>${piecesText(n[x])}</small></span>`)}<p class="soft">Without a pick you see all that is there, free and reserved.</p>`,
+      h: `<h1>Filter by status</h1>${tickButtons(
+        'sf.pick',
+        Object.keys(STATES).filter((x) => x !== 'used' || !isGuest()),
+        f.pick,
+        (x) => `<span>${STATES[x]}<small>${piecesText(n[x])}</small></span>`,
+      )}<p class="soft">Without a pick you see all that is there, free and reserved.</p>`,
       b: nextButton(f.pick.length ? 'Show pieces' : 'All pieces'),
     };
   },
@@ -12672,11 +12733,11 @@ const menuButton = () => {
 const homeButtons = (tab) => {
   if (tab === 'wood') {
     const n = countPieces(state.stock);
-    return `${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${n} ${n === 1 ? 'piece' : 'pieces'}</small></span>`)}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}`;
+    return `${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See ${isGuest() ? 'the' : 'my'} stock<small>${n} ${n === 1 ? 'piece' : 'pieces'}</small></span>`)}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}`;
   }
   const n = suppliesIn(tab).length,
     name = tab === 'paint' ? 'paint' : 'hardware';
-  return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}`;
+  return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See ${isGuest() ? 'the' : 'my'} ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}`;
 };
 // All of them are there at once, so that a swipe can fade the next ones in, see wheel.js. Only those on show can be used.
 const pagesHtml = () =>
@@ -12712,6 +12773,8 @@ const SECTIONS = {
   sizereference: 'Size reference',
   sync: 'Account',
   join: 'Account',
+  guests: 'Guests',
+  invited: 'Invitation',
   reserved: 'Reserved',
   shop: 'Shopping list',
   buysize: 'Buy more',
@@ -12757,6 +12820,7 @@ function headerHtml(stay) {
                     : find
                       ? 'Find a piece'
                       : 'My stock');
+  const title = isGuest() ? t.replace(/^My (.)/, (_, x) => x.toUpperCase()) : t;
   const [n, of = 5] = SUPPLY_STEPS.includes(state.v)
     ? supplyStep()
     : [a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v]];
@@ -12764,10 +12828,13 @@ function headerHtml(stay) {
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of ${of}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${title}${n ? `<small>Step ${n} of ${of}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (isVisitor() && !VISITOR_SCREENS.includes(state.v)) ||
+  (isGuest() && !GUEST_SCREENS.includes(state.v)) ||
+  (state.v === 'invited' && !inviteHere()) ||
+  (state.v === 'guests' && (!state.sync || state.sync.stop)) ||
   (state.v === 'piece' && !pieceById(state.id)) ||
   (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
@@ -12831,7 +12898,7 @@ const plannedHtml = (p, short) => {
           : full && partly
             ? `${full} reserved, ${partly} partly`
             : `${full || partly} of ${p.q} ${full ? '' : 'partly '}reserved`;
-  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span>${short ? '' : `<span>${by.map(({ pr }) => `<span class="who">${projectHtml(pr)}</span>`).join('')}</span>`}</span>`;
+  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span>${short || isGuest() ? '' : `<span>${by.map(({ pr }) => `<span class="who">${projectHtml(pr)}</span>`).join('')}</span>`}</span>`;
 };
 // what has become of parts, one label each; nothing for what is still open
 const statusTags = (s, q) => {
@@ -13311,7 +13378,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
 // Typing on a phone: makes room for the phone's keyboard.
 
 const touchScreen = matchMedia('(pointer:coarse)'),
-  TEXT_FIELDS = '#view input[type=text],#view textarea';
+  TEXT_FIELDS = '#view input[type=text]:not(#invited *),#view textarea';
 let scrollBeforeTyping = null;
 function startTyping(e) {
   if (!touchScreen.matches) return;
@@ -13501,6 +13568,7 @@ function render() {
   $('phone').className = state.v === 'home' && !isVisitor() ? 'athome' : '';
   v.innerHTML = newsHtml() + (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';
+  onlyForGuests($('head'), v, $('bar'));
   const u = $('undo');
   u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));
   const on =
@@ -13963,6 +14031,7 @@ const actions = {
     leaveSheet();
     if (['projects', 'receipts'].includes(d.v)) return actions.start(d);
     screens[d.v] ? go(d.v) : actions[d.v]();
+    if (d.v === 'sync' && state.sync && !isGuest()) refreshPlaces();
   },
   menu() {
     sortMenuOpen = !sortMenuOpen;
@@ -15612,20 +15681,27 @@ Object.assign(screens, {
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymore" data-v="${s.id}"><span class="vh">Options</span>${icon('menu')}</button>`,
         [
           ...(inPaint(s) ? [['Type', BASES[s.base]], ['Size', volumeText(s.ml)]] : []), // prettier-ignore
-          ['Location', esc(s.loc)],
+          ...(isGuest() ? [] : [['Location', esc(s.loc)]]),
           ['Quantity', amountText(s)],
           ...(inPaint(s) && s.ral ? [['Colour', colourButton(s.ral), 1]] : []),
-          ['Item no.', esc(s.no)],
-          ['Added', added + (edited ? `<small>Edited ${timeAgo(s.ed)}</small>` : '')],
+          ...(isGuest()
+            ? []
+            : [
+                ['Item no.', esc(s.no)],
+                ['Added', added + (edited ? `<small>Edited ${timeAgo(s.ed)}</small>` : '')],
+              ]),
           ...(s.eans?.length ? [['Barcode', s.eans.join('<br>'), 1]] : []),
         ],
-        s.low
-          ? `<div class="tolist two"><p>${icon('cart')}${wanted(s)} on the shopping list</p>${button('buysupply', 'Change')}${button('offlist', 'Take it off')}</div>`
-          : `<div class="tolist">${button('buysupply', 'Put on the shopping list', 'cart')}</div>`,
+        isGuest()
+          ? ''
+          : s.low
+            ? `<div class="tolist two"><p>${icon('cart')}${wanted(s)} on the shopping list</p>${button('buysupply', 'Change')}${button('offlist', 'Take it off')}</div>`
+            : `<div class="tolist">${button('buysupply', 'Put on the shopping list', 'cart')}</div>`,
       )}
-${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}
-<div class="links still">${editLink('editsupply', s.id)}</div>`,
-      b: `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? 'Open another' : openText(s)) : ''}${s.o ? button('emptied', both ? `${s.o > 1 ? 'An' : 'The'} open one is empty` : emptyText(s)) : ''}</div>` : ''}`,
+${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}${isGuest() ? '' : `\n<div class="links still">${editLink('editsupply', s.id)}</div>`}`,
+      b: isGuest()
+        ? ''
+        : `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? 'Open another' : openText(s)) : ''}${s.o ? button('emptied', both ? `${s.o > 1 ? 'An' : 'The'} open one is empty` : emptyText(s)) : ''}</div>` : ''}`,
     };
   },
 });
@@ -16714,7 +16790,9 @@ ${listTools(any ? `${list.length} of ${all.length}` : plural(all.length, 'item')
       { pick } = state.sf,
       list = suppliesIn(state.tab),
       count = (v) => list.filter((s) => of(s).includes(v)).length,
-      shown = Object.keys(values).filter((v) => (v !== 'none' && !some) || count(v) || pick.includes(v));
+      shown = Object.keys(values).filter(
+        (v) => (v !== 'none' && !some && !(v === 'low' && isGuest())) || count(v) || pick.includes(v),
+      );
     return {
       h: `<h1>${title}</h1>${tickButtons('sf.pick', shown, pick, (v) => `<span>${values[v]}<small>${mark ? mark(v) : ''}${plural(count(v), 'item')}</small></span>`)}`,
       b: nextButton(pick.length ? `Show ${state.tab === 'paint' ? 'paint' : 'hardware'}` : all),
@@ -17169,7 +17247,7 @@ document.addEventListener('click', (e) => {
     sortMenuOpen = 0;
     return render();
   } // a tap anywhere else only closes the sort menu
-  if (!b) return;
+  if (!b || (isGuest() && !guestMay(b.dataset))) return;
   // a tap on a photo that only peeks in brings it into view instead of opening the piece
   const w = e.target.closest('.swipe'),
     i = w ? [...w.children].findIndex((c) => c.contains(e.target)) : -1;
@@ -17622,6 +17700,7 @@ $('full').addEventListener('close', () => {
 // The parts of the app come first and big, below them what is needed once in a while. Backup, samples, materials and the like are in
 // App settings; a new entry only belongs in here if it is a part of the app of its own.
 const menuHtml = () => {
+  if (isGuest()) return guestMenu();
   const active = activeProjects().length,
     due = backupIsTheAnswer(),
     entry = (v, pic, label, small = '', more = '') =>
@@ -17652,6 +17731,18 @@ const menuHtml = () => {
   }</ul></nav>`;
 };
 
+const guestMenu = () =>
+  `<div class="menuhead"><b aria-hidden="true">Menu</b><button id="shutmenu" data-a="shutsheet"><span class="vh">Close the menu</span>${icon('clear')}</button></div>
+<nav aria-label="Menu"><ul class="minor">${[
+    ['settings', 'tune', 'App settings', ''],
+    ['sync', 'user', esc(state.sync.name), 'You are a guest here'],
+  ]
+    .map(
+      ([v, pic, label, small]) =>
+        `<li><button data-a="pickopt" data-v="${v}" id="o-${v}">${icon(pic)}<span>${label}${small ? `<small>${small}</small>` : ''}</span></button></li>`,
+    )
+    .join('')}</ul></nav>`;
+
 const sheet = $('sheet');
 // how: nothing = a menu; 'panel' = the main menu, over the whole screen; 'low' = a question in the same place, which is what anything picked from a menu goes on with; 'above' = the
 // question stands above the bar, so the switch in it stays in view, see ask.js
@@ -17667,6 +17758,7 @@ function openSheet(name, html, how) {
     else delete sheet.dataset[k];
   sheet.setAttribute('aria-label', name);
   sheet.innerHTML = `<div><h2 class="vh">${name}</h2>${html}${how === 'panel' ? '' : '<button class="vh" data-a="shutsheet">Close</button>'}</div>`;
+  onlyForGuests(sheet);
   const f = $('phone').getBoundingClientRect();
   sheet.style.cssText = `left:${f.left}px;width:${f.width}px;bottom:${Math.max(0, innerHeight - f.bottom)}px${how === 'panel' ? `;top:${f.top}px` : ''}`;
   sheet.showModal();
@@ -19152,7 +19244,7 @@ const FACT_AFTER = 1300,
   FACT_MS = 16000; // with both fades
 let homeFact = null; // { text, at }
 function greetWithFact() {
-  if (state.nofact || state.news || state.fact?.on === dayOf()) return;
+  if (isGuest() || state.nofact || state.news || state.fact?.on === dayOf()) return;
   const text = nextFact(62); // two lines, more would run into the buttons
   if (!text) return;
   state.fact.on = dayOf();
@@ -19425,6 +19517,11 @@ const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
 Object.assign(screens, {
   // what changes results first, then what can be lost, then looks
   settings() {
+    const looks =
+      exampleDrawing(referenceKey(), `Example with ${reference().name.toLowerCase()}`) +
+      linkRow('sizereference', 'Size reference', { value: reference().name }) +
+      switchRow('real', 'real', state.real, 'Realistic thickness');
+    if (isGuest()) return { h: `<h1 class="vh">App settings</h1>${setCard(looks, 'Lists and drawings')}` };
     const waiting = stockIsShared() ? [] : backupWaiting();
     return {
       h: `<h1 class="vh">App settings</h1>${setCard(
@@ -19442,10 +19539,7 @@ Object.assign(screens, {
         }),
         'Your data',
       )}${setCard(
-        exampleDrawing(referenceKey(), `Example with ${reference().name.toLowerCase()}`) +
-          linkRow('sizereference', 'Size reference', { value: reference().name }) +
-          switchRow('real', 'real', state.real, 'Realistic thickness') +
-          switchRow('swipes', 'cards', state.swipes, 'Swipe for options', 'Instead of the three dots'),
+        looks + switchRow('swipes', 'cards', state.swipes, 'Swipe for options', 'Instead of the three dots'),
         'Lists and drawings',
       )}${setCard(switchRow('dailyfact', 'nofact', !state.nofact, 'Daily fun fact'), 'Home screen')}`,
     };
@@ -20265,7 +20359,7 @@ document.addEventListener(
       quiet = Date.now();
     }
     row = null;
-    if (!state?.swipes || !['stock', 'results', 'piece'].includes(state.v) || e.button) return;
+    if (!state?.swipes || isGuest() || !['stock', 'results', 'piece'].includes(state.v) || e.button) return;
     if (e.target.closest('.swipe')) return; // photos beside the drawing: there a swipe goes through them
     const b = e.target.closest('.rows .piece, .list .piece');
     if (b?.dataset.a !== 'open' || e.clientX - $('phone').getBoundingClientRect().left < 24) return;
@@ -20712,8 +20806,9 @@ const postJson = (url, body, token, patience) =>
     },
     patience,
   );
-async function signInWith(email, password) {
-  const d = await postJson(`${SYNC.signIn}/accounts:signInWithPassword?key=${SYNC.key}`, {
+// how = 'signUp' makes a new account
+async function signInWith(email, password, how = 'signInWithPassword') {
+  const d = await postJson(`${SYNC.signIn}/accounts:${how}?key=${SYNC.key}`, {
     email,
     password,
     returnSecureToken: true,
@@ -20874,11 +20969,12 @@ async function pull(place) {
   who.sure = last === at && Date.parse(now) - Date.parse(last) > 5000 ? 1 : 0;
   who.at = last;
   if (changes.length) {
-    takeIn(changes);
+    who.guest ? takeWindow(changes) : takeIn(changes);
     shownNews();
   }
 }
 const changedItems = () => {
+  if (state.sync.guest) return [];
   const { base } = state.sync,
     now = sharedItems(state),
     out = [];
@@ -20929,21 +21025,25 @@ async function round() {
   try {
     if (who.form !== 2) await moveOver();
     if (state.sync !== who) return;
-    for (let tries = 0; ; tries++) {
-      await pull();
-      if (state.sync !== who) return;
-      try {
-        await push();
-        break;
-      } catch (e) {
-        if (e.why !== 'again' || tries > 5) throw e;
+    if (who.guest) await pull('window');
+    else
+      for (let tries = 0; ; tries++) {
+        await pull();
+        if (state.sync !== who) return;
+        try {
+          await push();
+          break;
+        } catch (e) {
+          if (e.why !== 'again' || tries > 5) throw e;
+        }
       }
-    }
     who.last = Date.now();
     who.trouble = '';
   } catch (e) {
     if (e.why === 'list' && (await isStillMember(who))) e.why = 'other'; // it isn't him, the rules on the server are out of date
     if (state.sync !== who) return;
+    if (who.guest && e.why === 'list')
+      return forgetGuestView(who.ws, `You can no longer look at the stock of ${who.name}. Its owner has ended it.`);
     who.trouble = e.why || 'other';
     if (!e.why) console.error(e);
     if (['signin', 'list'].includes(e.why)) who.stop = e.why;
@@ -20953,10 +21053,13 @@ async function round() {
   save();
   who.stop && state.v === 'sync' ? redraw() : showSyncStatus(); // a stop brings other buttons
   planSync(!who.trouble && changedItems().length ? 1500 : undefined);
-  if (!who.trouble) movePhotos();
+  if (who.trouble) return;
+  movePhotos();
+  showToGuests().catch((e) => e.why || console.error(e)); // the next round tries again
 }
-const isStillMember = async ({ uid, ws }) => {
+const isStillMember = async ({ uid, ws, guest }) => {
   try {
+    if (guest) return await isGuestAt(ws, uid);
     return (await workspacesOf(uid)).some((x) => x.ws === ws);
   } catch {
     return true; // nobody knows, so he isn't told that he is off the list
@@ -20965,7 +21068,10 @@ const isStillMember = async ({ uid, ws }) => {
 function planSync(ms) {
   clearTimeout(syncTimer);
   if (!state?.sync || state.sync.stop || document.hidden) return;
-  const idle = Date.now() - lastTouch > 3e5 || state.sync.trouble === 'busy';
+  const idle =
+    state.sync.base[ABOUT_KEY] || // a guest who has got the stock; nobody else has that entry
+    Date.now() - lastTouch > 3e5 ||
+    state.sync.trouble === 'busy';
   syncTimer = setTimeout(syncNow, ms ?? (idle ? IDLE_MS : NEWS_MS));
 }
 // after each change that was saved
@@ -21015,6 +21121,8 @@ const syncStatus = () => {
   if (stop === 'signin') return 'You were signed out. Sign in again to go on syncing.' + waiting;
   if (stop === 'list')
     return `This stock belongs to another account now.${n ? ` ${n === 1 ? 'One change' : n + ' changes'} made on this device couldn’t be sent. If you need them, save a backup before you go on.` : ''}`;
+  if (trouble === 'offline' && state.sync.guest)
+    return `No connection right now. You see the stock as it was${last ? ' ' + agoText(last) : ''}.`;
   if (trouble === 'offline') return `No connection right now. Everything works, and it catches up by itself.${waiting}`;
   if (trouble === 'busy') return `The free amount for today is used up. It goes on tomorrow.${waiting}`;
   if (trouble) return `That didn’t work. It tries again by itself.${waiting}`;
@@ -21026,13 +21134,15 @@ function showSyncStatus() {
   if ($('syncstate')) $('syncstate').textContent = syncStatus();
 }
 const signInForm = () =>
-  `<form id="signin"><label class="lab">Email<input type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}></label><label class="lab">Password<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">Sign in</button></form>`;
+  `<form id="signin"><label class="lab">Email<input type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}></label><label class="lab">Password<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">Sign in</button></form>${actionButton('forgot', '', 'Forgot your password?', 'link')}`;
 Object.assign(screens, {
   sync() {
     const s = state.sync;
+    if (isGuest()) return guestAccount();
+    const guestOf = guestRows();
     return {
       h: !s
-        ? `<h1 class="vh">Sign in</h1><p>Your stock and projects belong to your account. Sign in with the same email on your phone and computer, and you have them on both. Receipts stay on each device.</p>${signInForm()}${visitorBackup()}`
+        ? `<h1 class="vh">Sign in</h1><p>Your stock and projects belong to your account. Sign in with the same email on your phone and computer, and you have them on both. Receipts stay on each device.</p>${signInForm()}${guestOf && setCard(guestOf, 'Where you are a guest')}${visitorBackup()}`
         : `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p>${s.stop === 'signin' ? signInForm() : ''}<p class="soft">Stock, projects, pictures, the shopping list and the maintenance checklist are the same on all your devices. Receipts stay on this one.</p>${setCard(
             (s.stop === 'signin'
               ? ''
@@ -21040,7 +21150,7 @@ Object.assign(screens, {
                 ? setRow('b-movenow-', 'movenow', '', 'Go to my own stock')
                 : setRow('b-synctry-', 'synctry', '', 'Check for changes now')) +
               setRow('b-signout-', 'signout', '', 'Sign out'),
-          )}`,
+          )}${s.stop ? '' : setCard(setRow('b-guests-', 'guests', '', 'Guests', { small: 'Let somebody look at your stock', end: icon('more') }))}${guestOf && setCard(guestOf, 'Where you are a guest')}`,
     };
   },
   // what is on this device and not in the account yet
@@ -21106,9 +21216,11 @@ async function signIn(email, password) {
     render();
     return syncNow();
   }
-  const [place] = await workspacesOf(who.uid, idToken);
+  const [place] = await workspacesOf(who.uid, idToken),
+    guestOf = await placesAsGuest(who.uid, idToken);
+  if (!place && guestOf.length) return openGuestView(guestOf.at(-1), who); // no stock of their own
   if (!place) throw new SyncError('list');
-  joining = { who: { ...who, ...place }, empty: await isEmptyStock(place.ws, idToken) };
+  joining = { who: { ...who, ...place, guestOf }, empty: await isEmptyStock(place.ws, idToken) };
   // Always his decision, also when there is nothing in the account yet: what is here may come from somebody else's
   if (ownThings().length) go('join', 1);
   else await joinNow(joining.empty);
@@ -21213,6 +21325,7 @@ async function sendTheRest() {
   return false;
 }
 function signOut() {
+  forgetGuestViews(state.sync.uid);
   const old = whatWasHere();
   const fresh = freshState();
   for (const k of OWN_LISTS)
@@ -21252,19 +21365,7 @@ document.addEventListener('submit', async (e) => {
     await signIn(mail, pass);
   } catch (e) {
     if (!e.why) console.error(e);
-    say(
-      e.why === 'offline'
-        ? 'No connection. Signing in needs one.'
-        : e.why === 'list'
-          ? 'This sign-in is right, but there is no stock for it yet.'
-          : /INVALID|EMAIL_NOT_FOUND|MISSING/.test(e.message)
-            ? 'That email and password don’t match.'
-            : /TOO_MANY/.test(e.message)
-              ? 'Too many tries. Wait a few minutes.'
-              : /DISABLED/.test(e.message)
-                ? 'This sign-in was switched off.'
-                : 'That didn’t work. Try again in a moment.',
-    );
+    say(e.why === 'list' ? 'This sign-in is right, but there is no stock for it yet.' : signInTrouble(e));
   }
 });
 Object.assign(actions, {
@@ -21356,7 +21457,8 @@ const picturesShared = () =>
     ...state.supplies.flatMap((s) => s.pics || []),
     ...state.projects.map((pr) => pr.pic),
   ]).filter(Boolean);
-const photosToSend = () => picturesShared().filter((k) => state.pics[k] && !state.sync.up[sharedName(k)]);
+const photosToSend = () =>
+  state.sync.guest ? [] : picturesShared().filter((k) => state.pics[k] && !state.sync.up[sharedName(k)]);
 const photosToGet = () => picturesShared().filter((k) => !state.pics[k]);
 
 const PHOTO_PATIENCE_MS = 90000,
@@ -21456,7 +21558,7 @@ async function movePhotos() {
     for (let k; goesOn() && (k = photosToSend()[0]); save()) await sendPhoto(k);
     const due = (k) => !(Date.now() - (missedPhotos.get(sharedName(k)) ?? 0) < PHOTO_AGAIN_MS);
     for (let k; goesOn() && (k = photosToGet().find(due)); redraw()) await getPhoto(k);
-    if (goesOn()) for (const name of unusedPhotos()) await erasePhoto(name);
+    if (goesOn() && !who.guest) for (const name of unusedPhotos()) await erasePhoto(name);
     if (state.sync === who) save();
   } catch (e) {
     if (!e.why) console.error(e); // the next round tries again
@@ -21492,15 +21594,17 @@ function ownThings() {
   ].filter(Boolean);
 }
 const isVisitor = () => !!SYNC && !state.sync && !state.local;
-const VISITOR_SCREENS = ['home', 'sync', 'join', 'load', 'news'];
+const VISITOR_SCREENS = ['home', 'sync', 'join', 'load', 'news', 'invited'];
 // after anything that replaces what is on this device as a whole
 const noteLocal = () => {
   if (!state.sync && (ownThings().length || state.receipts.length)) state.local = 1;
 };
 
 const visitorPage = () => ({
-  h: `<div class="visitor"><h1>${LOGO}</h1><div><h2>Know what wood you have, and where it is.</h2><p class="soft">Say which size you need, and see which offcut in your workshop it fits on.</p></div>${exampleDrawing(referenceKey(), 'Example of a board')}<p class="soft">Accounts are by invitation for now.</p></div>`,
-  b: actionButton('page', 'sync', 'Sign in', 'main'),
+  h: `<div class="visitor"><h1>${LOGO}</h1><div><h2>Know what wood you have, and where it is.</h2><p class="soft">Say which size you need, and see which offcut in your workshop it fits on.</p></div>${exampleDrawing(referenceKey(), 'Example of a board')}<p class="soft">Accounts are by invitation for now.</p>${guestRows() && setCard(guestRows(), 'Where you are a guest')}</div>`,
+  b:
+    (inviteHere() ? actionButton('page', 'invited', 'Use my invitation') : '') +
+    actionButton('page', 'sync', 'Sign in', 'main'),
 });
 // on the page for signing in: somebody who moves to a new phone may only have a backup
 const visitorBackup = () =>
@@ -21510,6 +21614,658 @@ const visitorBackup = () =>
         'No account?',
       )
     : '';
+
+/* ==== guests.js ==== */
+// Guests: people who may look at somebody's stock and change nothing. This is the owner's side and the way in; what a guest sees and may
+// tap is in guest-view.js. Who may read what is decided by firestore.rules, never in here.
+//
+//   A guest never gets at the stock itself: `shared` on the server also holds projects, clients and notes. So as soon as the first
+//   invitation goes out (c:guests), the owner's devices keep a reduced copy up to date, `window`, and guests read that. What goes
+//   into it is listed in windowItems(): whatever is not named there stays private, new fields too.
+//
+//   On the server, below the workspace:
+//     window/<key>    s:<id> piece, u:<id> supply, c:about = the name of the workshop; as in `shared`
+//     invites/<code>  until, by = who used it. The code is only in the link. One person, one week
+//     guests/<uid>    name, email, code
+//   and people/<uid>  guestOf = the workspaces somebody was invited to, so the next device finds them
+
+const GUESTS_KEY = 'c:guests',
+  ABOUT_KEY = 'c:about',
+  INVITE_DAYS = 7;
+
+// ---- the reduced copy
+
+const only = (x, fields) => Object.fromEntries(fields.filter((k) => x[k]).map((k) => [k, x[k]]));
+// what is reserved on each sheet, without saying what for: 1 = all of it, or the places [x, y, length, width]
+const heldOn = (p) => {
+  const held = sheetsOf(p).map((k) => (isWhole(k) ? 1 : takenOn(k).map((c) => c.slice(0, 4))));
+  return held.some((x) => x === 1 || x.length) ? held : null;
+};
+function windowItems() {
+  const out = new Map([[ABOUT_KEY, canon({ name: state.sync.name })]]),
+    put = (key, x) => out.set(key, canon(withPictures(x, sharedName)));
+  for (const p of state.stock) {
+    const held = heldOn(p);
+    put('s:' + p.id, { ...only(p, ['id', 'no', 'm', 't', 'l', 'w', 'g', 'q', 're']), photos: p.photos, ...(held && { held }) }); // prettier-ignore
+  }
+  for (const s of state.supplies)
+    put('u:' + s.id, { ...only(s, ['id', 'k', 'name', 'q', 'o', 'ml', 'len', 'd', 'base', 'ral']), pics: s.pics });
+  return out;
+}
+// After each round, when everything here is on the server. All devices of the owner work out the same copy, so before writing one looks
+// what is there already. If two do write at once, the one with the older stock puts it right with its next round.
+async function showToGuests() {
+  const who = state.sync;
+  if (!who?.base[GUESTS_KEY]) return;
+  const win = (who.win ??= { at: '', v: {} }),
+    now = windowItems(),
+    changed = () => [
+      ...[...now].filter(([k, v]) => win.v[k] !== v),
+      ...Object.keys(win.v).filter((k) => win.v[k] !== null && !now.has(k)).map((k) => [k, null]), // prettier-ignore
+    ];
+  if (!changed().length) return;
+  const { docs } = await readChanges({ ws: who.ws, at: win.at, from: 'window' });
+  if (state.sync !== who) return;
+  for (const { key, v, at } of docs) {
+    win.v[key] = v;
+    win.at = at;
+  }
+  for (let items; (items = changed().slice(0, MOST_WRITES)).length;) {
+    await database(':commit', {
+      writes: items.map(([key, v]) => ({
+        update: {
+          name: `${DOCS()}/workspaces/${who.ws}/window/${encodeURIComponent(key)}`,
+          fields: {
+            v: { stringValue: v ?? '' },
+            gone: { booleanValue: v === null },
+            ops: { arrayValue: {} },
+            by: { stringValue: who.uid },
+          },
+        },
+        updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+      })),
+    });
+    if (state.sync !== who) return;
+    for (const [k, v] of items) win.v[k] = v;
+  }
+  save();
+}
+
+// ---- inviting
+
+let team = null; // while the page is open: { guests, invites } or { trouble }
+const fieldsOf = (d) =>
+  Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, v.stringValue ?? v.timestampValue ?? null]));
+const listAt = async (path) =>
+  ((await database(`/workspaces/${state.sync.ws}/${path}?pageSize=300`)).documents || []).map((d) => ({
+    id: d.name.split('/').pop(),
+    ...fieldsOf(d),
+  }));
+const eraseAt = (...paths) =>
+  database(':commit', { writes: paths.map((x) => ({ delete: `${DOCS()}/workspaces/${state.sync.ws}/${x}` })) });
+const guestTrouble = (e) => {
+  if (!e.why) console.error(e);
+  return e.why === 'offline'
+    ? 'No connection. Guests need one.'
+    : e.why === 'list'
+      ? 'Guests are not switched on yet.'
+      : e.why === 'busy'
+        ? 'The free amount for today is used up. It goes on tomorrow.'
+        : 'That didn’t work. Try again in a moment.';
+};
+async function loadTeam() {
+  try {
+    const [guests, invites] = await Promise.all([listAt('guests'), listAt('invites')]),
+      over = invites.filter((x) => !x.by && Date.parse(x.until) < Date.now());
+    team = { guests, invites: invites.filter((x) => !x.by && !over.includes(x)) };
+    if (over.length) eraseAt(...over.map((x) => 'invites/' + x.id)).catch(() => {});
+  } catch (e) {
+    team = { trouble: guestTrouble(e) };
+  }
+  if (state.v === 'guests') redraw();
+}
+const inviteLink = (code) =>
+  `${location.origin}${location.pathname}#invite=${state.sync.ws}.${code}.${encodeURIComponent(state.sync.name)}`;
+const untilText = (at) => dayText(dayOf(new Date(at))).replace(/ \d+$/, '');
+// The phone's share menu, or the text is copied. Straight after a tap, or phones refuse
+async function passOn(text) {
+  if (touchScreen.matches && navigator.share)
+    try {
+      await navigator.share({ text });
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  if (await copyText(text)) openSheet('Copied', '<p class="about"><b>Copied</b> Paste it into a message.</p>');
+}
+function openInvite({ id, until }) {
+  openSheet(
+    'Invitation',
+    `<div class="ask"><p>Send this link to one person. It works once, until ${untilText(until)}.</p>${actionButton('sendinvite', id, icon('share') + '<span>Send the link</span>', 'main withicon')}${actionButton('dropinvite', id, 'Withdraw it', 'link')}</div>`,
+  );
+}
+const nameList = (rows, title) => (rows ? setCard(rows, title) : '');
+Object.assign(screens, {
+  guests() {
+    const { guests = [], invites = [], trouble } = team || {};
+    return {
+      h: `<h1 class="vh">Guests</h1><p>Guests can look at your stock and change nothing. Each one gets a link from you and signs in with an account of their own.</p>${
+        !team ? '<p role="status">Loading…</p>' : trouble ? `<p class="err" role="alert">${trouble}</p>` : ''
+      }${nameList(
+        guests
+          .map((x) =>
+            setRow('guest-' + x.id, 'guest', x.id, esc(x.name || 'Guest'), {
+              small: esc(x.email || ''),
+              end: icon('more'),
+            }),
+          ) // prettier-ignore
+          .join(''),
+        'Your guests',
+      )}${nameList(
+        invites
+          .map((x) =>
+            setRow('invite-' + x.id, 'openinvite', x.id, 'Invitation not used yet', {
+              small: `Works until ${untilText(x.until)}`,
+              end: icon('more'),
+            }),
+          ) // prettier-ignore
+          .join(''),
+        'Invitations',
+      )}<section class="field"><h2>What guests see</h2><ul class="plain"><li>Wood, hardware and paint, with sizes, numbers and pictures</li><li>How much of it is free</li></ul><h2>What they don’t see</h2><ul class="plain"><li>Projects, clients, notes and receipts</li><li>Where things are stored, prices and your shopping list</li></ul></section>`,
+      b: team && !trouble ? actionButton('invite', '', 'Invite a guest', 'main') : '',
+    };
+  },
+});
+Object.assign(actions, {
+  guests() {
+    team = null;
+    go('guests');
+    loadTeam();
+  },
+  async invite() {
+    const b = $('b-invite-'),
+      who = state.sync;
+    b.disabled = true;
+    const id = [...crypto.getRandomValues(new Uint8Array(15))].map((x) => x.toString(16).padStart(2, '0')).join(''),
+      until = new Date(Date.now() + INVITE_DAYS * 864e5).toISOString();
+    try {
+      await database(':commit', {
+        writes: [
+          {
+            update: {
+              name: `${DOCS()}/workspaces/${who.ws}/invites/${id}`,
+              fields: { until: { timestampValue: until }, by: { nullValue: null }, from: { stringValue: who.uid } },
+            },
+            updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+          },
+        ],
+      });
+    } catch (e) {
+      b.disabled = false;
+      return showError(guestTrouble(e));
+    }
+    if (state.sync !== who) return;
+    // from now on the devices keep the reduced copy
+    who.base[GUESTS_KEY] ??= { v: canon({ on: 1 }), t: '', o: [] };
+    planSync(0);
+    team?.invites?.push({ id, until });
+    state.err = '';
+    render();
+    openInvite({ id, until });
+  },
+  openinvite({ v }) {
+    const x = team?.invites?.find((x) => x.id === v);
+    if (x) openInvite(x);
+  },
+  sendinvite({ v }) {
+    const { until } = team.invites.find((x) => x.id === v);
+    leaveOverlays();
+    passOn(`Have a look at my stock. This link works once, until ${untilText(until)}:\n${inviteLink(v)}`);
+  },
+  async dropinvite({ v }) {
+    leaveSheet();
+    await eraseAt('invites/' + v).catch((e) => showError(guestTrouble(e)));
+    loadTeam();
+  },
+  guest({ v }) {
+    const x = team?.guests?.find((x) => x.id === v);
+    if (!x) return;
+    openSheet(
+      'Guest',
+      `<div class="ask"><p>${esc(x.name)} can look at your stock.</p>${actionButton('dropguest', v, 'Remove this guest', 'main')}${actionButton('shutsheet', '', 'Cancel', 'link')}</div>`,
+    );
+  },
+  async dropguest({ v }) {
+    leaveSheet();
+    const x = team.guests.find((x) => x.id === v);
+    await eraseAt('guests/' + v, ...(x.code ? ['invites/' + x.code] : [])).catch((e) => showError(guestTrouble(e)));
+    loadTeam();
+  },
+});
+
+// ---- being invited
+
+const INVITE_KEY = STORAGE_KEY + '-invite';
+const inviteHere = () => {
+  try {
+    const [, ws, code, name] = /^([\w-]{1,100})\.([0-9a-f]{30})\.(.{0,200})$/.exec(localStorage.getItem(INVITE_KEY));
+    return { ws, code, name: decodeURIComponent(name).slice(0, 60) || 'Somebody' };
+  } catch {
+    return null;
+  }
+};
+// the link is taken out of the address right away, so reloading doesn't start it all over. True when there was one
+function takeInvite() {
+  const [, text] = /^#invite=(.+)$/.exec(location.hash) || [];
+  if (!SYNC || !text) return false;
+  history.replaceState(history.state, '', location.pathname + location.search);
+  localStorage.setItem(INVITE_KEY, text);
+  return !!inviteHere();
+}
+addEventListener('hashchange', () => {
+  if (!state || !takeInvite()) return;
+  if (LOOKING) return leaveGuestView();
+  go('invited');
+});
+// what the server answers when somebody signs in or makes an account, in words
+const signInTrouble = (e) =>
+  e.why === 'offline'
+    ? 'No connection. Signing in needs one.'
+    : /INVALID_EMAIL|MISSING_EMAIL/.test(e.message)
+      ? 'That is not an email address.'
+      : /INVALID|EMAIL_NOT_FOUND|MISSING/.test(e.message)
+        ? 'That email and password don’t match.'
+        : /TOO_MANY/.test(e.message)
+          ? 'Too many tries. Wait a few minutes.'
+          : /DISABLED/.test(e.message)
+            ? 'This sign-in was switched off.'
+            : /WEAK_PASSWORD/.test(e.message)
+              ? 'The password needs at least 6 characters.'
+              : /OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(e.message)
+                ? 'New accounts are not switched on yet.'
+                : 'That didn’t work. Try again in a moment.';
+async function newAccount(email, password) {
+  try {
+    return await signInWith(email, password, 'signUp');
+  } catch (e) {
+    if (!/EMAIL_EXISTS/.test(e.message)) throw e;
+  }
+  try {
+    return await signInWith(email, password);
+  } catch (e) {
+    if (/INVALID/.test(e.message)) e.why = 'known';
+    throw e;
+  }
+}
+const isGuestAt = async (ws, uid, token) => {
+  try {
+    await database(`/workspaces/${ws}/guests/${uid}`, null, token);
+    return true;
+  } catch (e) {
+    if (e.why === 'again') return false; // no such entry
+    throw e;
+  }
+};
+// in one go: the invitation is used up and the person is on the list, or neither
+async function useInvite({ ws, code }, { uid, email }, name, token) {
+  if (await isGuestAt(ws, uid, token)) return;
+  await database(
+    ':commit',
+    {
+      writes: [
+        {
+          update: {
+            name: `${DOCS()}/workspaces/${ws}/guests/${uid}`,
+            fields: { name: { stringValue: name }, email: { stringValue: email }, code: { stringValue: code } },
+          },
+          updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+        },
+        {
+          update: { name: `${DOCS()}/workspaces/${ws}/invites/${code}`, fields: { by: { stringValue: uid } } },
+          updateMask: { fieldPaths: ['by'] },
+        },
+        {
+          update: { name: `${DOCS()}/people/${uid}`, fields: {} },
+          updateMask: { fieldPaths: [] },
+          updateTransforms: [{ fieldPath: 'guestOf', appendMissingElements: { values: [{ stringValue: ws }] } }],
+        },
+      ],
+    },
+    token,
+  );
+}
+Object.assign(screens, {
+  invited() {
+    const { name } = inviteHere(),
+      s = state.sync;
+    return {
+      h: `<div><h1>${esc(name)} lets you look at their stock</h1><p class="sub">You can search it and see what is free. You can’t change anything.</p></div><form id="invited"><label class="lab">Your name<input type="text" id="guestname" autocomplete="name" maxlength="60" required></label>${
+        s
+          ? ''
+          : `<label class="lab">Email<input type="email" id="mail" autocomplete="username" autocapitalize="none" required></label><label class="lab">Password, at least 6 characters<input type="password" id="pass" autocomplete="new-password" minlength="6" required></label><p class="soft">Already have an account? Enter its email and password.</p>`
+      }<p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${s ? 'Look at the stock' : 'Create my account'}</button></form><p class="soft">${s ? `You are signed in as ${esc(s.email)}. Your own stock stays as it is.` : ownThings().length ? 'What is on this device stays as it is.' : ''} ${esc(name)} sees your name and email.</p>${actionButton('notnow', '', 'Not now', 'link')}`,
+    };
+  },
+});
+async function acceptInvite() {
+  const invite = inviteHere(),
+    name = $('guestname').value.trim(),
+    own = state.sync,
+    who = own || (await newAccount($('mail').value.trim(), $('pass').value)),
+    token = own ? await tokenNow() : idToken;
+  if (own?.ws === invite.ws || (await workspacesOf(who.uid, token)).some((x) => x.ws === invite.ws))
+    throw new SyncError('own');
+  try {
+    await useInvite(invite, who, name, token);
+  } catch (e) {
+    if (e.why === 'list' || e.why === 'again') e.why = 'used';
+    throw e;
+  }
+  localStorage.removeItem(INVITE_KEY);
+  openGuestView(invite, who);
+}
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'invited') return;
+  e.preventDefault();
+  const button = $('signinnow'),
+    text = button.textContent;
+  button.disabled = true;
+  button.textContent = 'One moment…';
+  $('signinerr').hidden = true;
+  try {
+    await acceptInvite();
+  } catch (e) {
+    if (!e.why) console.error(e);
+    const p = $('signinerr');
+    if (!p) return;
+    p.textContent =
+      e.why === 'used'
+        ? 'This invitation was used already or has run out. Ask for a new one.'
+        : e.why === 'own'
+          ? 'This is an invitation to your own stock. Send the link to the person who should see it.'
+          : e.why === 'known'
+            ? 'There is an account with this email already, and the password is another one.'
+            : signInTrouble(e);
+    p.hidden = false;
+    button.disabled = false;
+    button.textContent = text;
+  }
+});
+Object.assign(actions, {
+  notnow() {
+    localStorage.removeItem(INVITE_KEY);
+    state.hist = [];
+    go('home', 1);
+  },
+  async forgot() {
+    const p = $('signinerr'),
+      email = $('mail').value.trim();
+    p.hidden = false;
+    if (!email) return (p.textContent = 'Enter your email first, then tap this again.');
+    try {
+      await postJson(`${SYNC.signIn}/accounts:sendOobCode?key=${SYNC.key}`, { requestType: 'PASSWORD_RESET', email });
+      p.textContent = 'If there is an account with this email, a message with a link is on its way.';
+    } catch (e) {
+      p.textContent = /EMAIL_NOT_FOUND/.test(e.message)
+        ? 'If there is an account with this email, a message with a link is on its way.'
+        : signInTrouble(e);
+    }
+  },
+});
+
+/* ==== guest-view.js ==== */
+// What a guest sees: the same app on the reduced copy of somebody else's stock, see guests.js. It lives in a place of its own on the
+// device (SLOT in state.js), so whoever has a stock too keeps both apart: nothing of one can end up in the other. Going from one to the
+// other loads the page again.
+//
+// The rules on the server let a guest change nothing. In here that shows as buttons that aren't there: everything drawn goes through
+// onlyForGuests(), which takes away what is not on the list below. So a new button is hidden from guests until it is put there.
+
+const GUEST_SCREENS = [
+  ...['home', 'stock', 'piece', 'results', 'supplies', 'supply', 'settings', 'sizereference', 'sync', 'news'],
+  ...['s_mat', 's_thick', 's_state', 's_long', 's_wide', 'u_filter', 'f_mat', 'f_thick', 'f_len', 'f_wid', 'f_qty'],
+];
+const GUEST_ACTIONS = new Set([
+  ...['home', 'back', 'open', 'opensupply', 'pickkind', 'opts', 'shutsheet', 'shut', 'look', 'nextpic', 'changes'],
+  ...['tick', 'unpick', 'skip', 'spick', 'ssize', 'sany', 'filterSize', 'sall', 'menu', 'by', 'flip', 'search'],
+  ...[
+    'endsearch',
+    'bump',
+    'jump',
+    'swap',
+    'next',
+    'ask',
+    'mic',
+    'typed',
+    'showcolour',
+    'flat',
+    'fullflat',
+    'enlarge',
+    'real',
+    'ref',
+  ],
+  ...['newsread', 'synctry', 'askfor', 'leaveguest', 'stopguest'],
+]);
+const GUEST_STARTS = ['find', 'stock', 'supplies'];
+const guestMay = ({ a, v, k = '' }) =>
+  a === 'start'
+    ? GUEST_STARTS.includes(v)
+    : ['page', 'pickopt'].includes(a)
+      ? GUEST_SCREENS.includes(v)
+      : a === 'step'
+        ? !k.startsWith('supply-') // counting somebody else's screws
+        : GUEST_ACTIONS.has(a);
+function onlyForGuests(...places) {
+  if (!isGuest()) return;
+  for (const place of places)
+    for (const b of place.querySelectorAll('[data-a]')) if (!guestMay(b.dataset)) (b.closest('li:has(> :only-child)') || b).remove(); // prettier-ignore
+}
+
+// ---- what comes from the server
+
+// Somebody else wrote this, so only what the app knows is taken, with the right types
+function readWindowPiece(x) {
+  const size = (n) => Math.min(20000, toNumber(n)),
+    text = (t, most) => String(t ?? '').slice(0, most),
+    p = {
+      id: toNumber(x.id),
+      no: /^[A-Z]{1,3}\d{1,6}$/.test(x.no) ? x.no : '',
+      m: text(x.m, 80),
+      t: size(x.t),
+      l: size(x.l),
+      w: size(x.w),
+      g: x.g ? 1 : 0,
+      q: pieceCount(x.q),
+      re: x.re ? 1 : 0,
+      loc: '',
+      note: '',
+      photos: (Array.isArray(x.photos) ? x.photos : []).filter(isName).slice(0, MAXPICS),
+    };
+  if (Array.isArray(x.held))
+    p.held = Array.from({ length: p.q }, (_, i) =>
+      x.held[i] === 1 ? 1 : (Array.isArray(x.held[i]) ? x.held[i] : []).slice(0, 200).map((c) => [0, 1, 2, 3].map((k) => size(c?.[k]))),
+    ); // prettier-ignore
+  return p.id && p.m && p.t && p.l && p.w ? p : null;
+}
+function readWindowSupply(x) {
+  const pics = (Array.isArray(x.pics) ? x.pics : []).filter(isName),
+    [s] = readSupplies([x], Object.fromEntries(pics.map((k) => [k, 1])), []);
+  return s && toNumber(x.id) ? { ...s, id: toNumber(x.id) } : null;
+}
+function takeWindow(changes) {
+  for (const [key, , item] of changes)
+    if (key[0] === 's') putItem(state, key, item && readWindowPiece(item));
+    else if (key[0] === 'u') putItem(state, key, item && readWindowSupply(item));
+  inOrder(state);
+  state.mats = unique(state.stock.map((p) => p.m))
+    .sort((a, b) => a.localeCompare(b))
+    .map((n) => ({ n, t: sortedUnique(state.stock.filter((p) => p.m === n).map((p) => p.t)), full: [] }));
+  try {
+    state.sync.name = String(JSON.parse(state.sync.base[ABOUT_KEY].v).name).slice(0, 60) || state.sync.name;
+  } catch {}
+}
+// what is reserved on somebody else's piece, in the shape sheetsOf() gives; for whom is not known here
+const SOMEBODY = { id: 0, name: '', let: '', parts: [], plan: [] };
+const sheetsHeld = (p) =>
+  p.held.map((x) => ({
+    on:
+      x === 1
+        ? [{ pr: SOMEBODY, s: { whole: 1, cuts: [] }, cuts: [] }]
+        : x.length
+          ? [{ pr: SOMEBODY, s: { cuts: x }, cuts: x }]
+          : [],
+  }));
+
+const plannedByOthers = (p) => {
+  const n = p?.held ? p.held.filter((x) => x === 1 || x.length).length : 0;
+  return n ? [{ pr: SOMEBODY, n }] : [];
+};
+
+// ---- going there and back
+
+const LOOKING_KEY = STORAGE_KEY + '-looking',
+  guestSlot = (ws) => `${STORAGE_KEY}-guest-${ws}`;
+const readSlot = (key) => {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+};
+// the stocks this device has looked at already: [{ ws, name, uid }]
+const slotsHere = () =>
+  Object.keys(localStorage)
+    .filter((k) => k.startsWith(guestSlot('')))
+    .map((k) => readSlot(k)?.sync)
+    .filter(Boolean)
+    .map(({ ws, name, uid }) => ({ ws, name, uid }));
+// together with those that another device of the same person knows
+const guestPlaces = () => {
+  const all = [...slotsHere(), ...(state.sync?.guestOf || [])];
+  return all.filter((x, i) => all.findIndex((y) => y.ws === x.ws) === i);
+};
+const loadAgain = () => {
+  stopSaving = 1; // the page that goes away writes nothing more
+  location.reload();
+};
+function openGuestView({ ws, name }, who) {
+  const key = guestSlot(ws),
+    old = readSlot(key),
+    { uid, email, refresh } = who || old.sync,
+    same = old?.sync?.uid === uid && !old.sync.stop;
+  localStorage.setItem(
+    key,
+    JSON.stringify(
+      same
+        ? { ...old, v: 'home', hist: [], sync: { ...old.sync, refresh } }
+        : { ...freshState(), mats: [], locs: [''], lastLoc: '', sync: { ...freshSync({ uid, email, refresh, ws, name }), guest: 1 } }, // prettier-ignore
+    ),
+  );
+  Object.assign(state, { v: 'home', hist: [] }); // whoever comes back begins there
+  save();
+  localStorage.setItem(LOOKING_KEY, ws);
+  loadAgain();
+}
+function leaveGuestView() {
+  localStorage.removeItem(LOOKING_KEY);
+  loadAgain();
+}
+// the copy leaves this device; what is said about it then stands on the other side
+function forgetGuestView(ws, news) {
+  const key = guestSlot(ws);
+  if (LOOKING === ws) photoDb?.close();
+  localStorage.removeItem(key);
+  indexedDB.deleteDatabase(key);
+  if (news) localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...(readSlot(STORAGE_KEY) || freshState()), news }));
+  if (LOOKING === ws) leaveGuestView();
+}
+// signing out of an account takes along what it was a guest of
+const forgetGuestViews = (uid) => {
+  for (const x of slotsHere()) if (x.uid === uid) forgetGuestView(x.ws);
+};
+// where this person is a guest, from the server; the names are in what each lets guests see
+async function placesAsGuest(uid, token) {
+  let list = [];
+  try {
+    const d = await database(`/people/${uid}`, null, token);
+    list = (d.fields?.guestOf?.arrayValue?.values || []).map((x) => x.stringValue);
+  } catch (e) {
+    if (!['again', 'list'].includes(e.why)) throw e; // none, or the server doesn't know guests yet
+  }
+  const found = await Promise.all(
+    list.map(async (ws) => {
+      try {
+        if (!(await isGuestAt(ws, uid, token))) return null;
+        const d = await database(`/workspaces/${ws}/window/${encodeURIComponent(ABOUT_KEY)}`, null, token).catch(() => 0); // prettier-ignore
+        return { ws, name: d ? JSON.parse(d.fields.v.stringValue).name : 'Workshop' };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return found.filter(Boolean);
+}
+async function refreshPlaces() {
+  const who = state.sync;
+  try {
+    const list = await placesAsGuest(who.uid);
+    if (state.sync !== who || canon(list) === canon(who.guestOf || [])) return;
+    who.guestOf = list;
+    save();
+    if (state.v === 'sync') redraw();
+  } catch {} // the next time the page is opened
+}
+
+// ---- on the screen
+
+const guestHome = () => {
+  const { name, trouble, last } = state.sync;
+  return {
+    h: `<div class="brand"><h1>${LOGO}</h1><p id="guestof"><b>${esc(name)}</b><small>${!last ? 'Getting the stock…' : trouble === 'offline' ? `No connection, as it was ${agoText(last)}` : 'You are looking as a guest'}</small></p></div><div class="big">${wheelHtml()}${pagesHtml()}</div>`,
+  };
+};
+const guestAccount = () => {
+  const s = state.sync,
+    own = readSlot(STORAGE_KEY),
+    back = own?.sync || own?.local;
+  return {
+    h: `<div class="account">${icon('user')}<div><h1>${esc(s.name)}</h1><p>You are a guest here, as ${esc(s.email)}</p></div></div><p id="syncstate" role="status">${syncStatus()}</p><p class="soft">You can look at this stock and search it. Changing it is up to its owner.</p>${setCard(
+      setRow('b-synctry-', 'synctry', '', 'Check for changes now') +
+        (back
+          ? setRow(
+              'b-leaveguest-',
+              'leaveguest',
+              '',
+              own.sync ? 'Back to my own stock' : 'Back to what is on this device',
+            )
+          : '') + // prettier-ignore
+        (own?.sync ? '' : setRow('b-stopguest-', 'stopguest', '', 'Sign out')),
+    )}`,
+  };
+};
+// in the account page and on the page for new visitors
+const guestRows = () =>
+  guestPlaces()
+    .map((x) => setRow('look-' + x.ws, 'lookat', x.ws, esc(x.name), { end: icon('more') }))
+    .join('');
+Object.assign(actions, {
+  lookat({ v }) {
+    const x = guestPlaces().find((x) => x.ws === v),
+      { uid, email, refresh } = state.sync || {};
+    openGuestView(x, x.uid && x.uid !== uid ? null : uid ? { uid, email, refresh } : null);
+  },
+  leaveguest: () => leaveGuestView(),
+  stopguest: () => forgetGuestView(LOOKING),
+  // no message goes out by itself: the guest sends it, to whom and how is up to them
+  askfor() {
+    const p = pieceById(state.id),
+      n = neededSize(),
+      free = freeCount(p) || p.q;
+    passOn(
+      `Is ${p.q > 1 ? 'one of these pieces' : 'this piece'} still free? ${p.no ? p.no + ': ' : ''}${p.t} mm ${p.m}, ${sizeText(p)}${state.cut && n[1] ? `\nI need ${state.cut} × ${n[0]} × ${n[1]} mm.` : ''}\n${pieceLink(p, free)}`,
+    );
+  },
+});
 
 /* ==== start.js ==== */
 // Loads what was saved, converts older data, and keeps the phone's back button in step.
@@ -21524,13 +22280,14 @@ const start = async (d) => {
     raw = null;
   if (!o)
     try {
-      raw = localStorage.getItem(STORAGE_KEY);
+      raw = localStorage.getItem(SLOT);
       o = JSON.parse(raw);
     } catch {
       try {
-        if (raw) localStorage.setItem(STORAGE_KEY + '-damaged', raw);
+        if (raw) localStorage.setItem(SLOT + '-damaged', raw);
       } catch {}
     } // never overwrite what could still be rescued
+  if (LOOKING && !o?.sync?.guest) return leaveGuestView(); // nothing there any more
   if (!o && !raw && !seenVersion()) markVersionSeen(); // on a new phone nothing has changed yet
   if (o?.stock && !o.mm) toMillimetres(o);
   state = o && o.stock ? o : freshState();
@@ -21578,10 +22335,12 @@ const start = async (d) => {
   }
   removeSamples();
   noteLocal();
-  numberStock();
+  if (!isGuest()) numberStock();
   if (!d && awayForLong()) startAtHome();
   if (!d && !opened && !SUPPLY_SCREENS.includes(state.v)) state.tab = 'wood';
   if (!d && !opened) arrive();
+  if (!d && !opened && takeInvite() && isGuest()) return leaveGuestView(); // an invitation is answered on one's own side
+  if (!d && !opened && inviteHere() && !isGuest()) Object.assign(state, { v: 'invited', hist: ['home'] });
   opened = true;
   if (!SYNC) delete state.sync;
   if (state.sync?.stop === 'list') state.sync.stop = ''; // it asks once more each time: by now the account may have a stock of its own
@@ -21609,7 +22368,7 @@ const whatCounts = (text) => {
   }
 };
 addEventListener('storage', async (e) => {
-  if (e.key !== STORAGE_KEY) return;
+  if (e.key !== SLOT) return;
   changedElsewhere = 1;
   if (document.hidden || whatCounts(e.oldValue) === whatCounts(e.newValue)) return;
   await quietMoment();
@@ -21662,7 +22421,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-829b06dd') {
+    if (all.length && all.at(-1) !== 'sheet-stock-9470d004') {
       due = true;
       swap();
     }

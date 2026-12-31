@@ -40,7 +40,7 @@
       quiet = Date.now();
     }
     row = null;
-    if (!state?.swipes || !['stock', 'results', 'piece'].includes(state.v) || e.button) return;
+    if (!state?.swipes || isGuest() || !['stock', 'results', 'piece'].includes(state.v) || e.button) return;
     if (e.target.closest('.swipe')) return; // photos beside the drawing: there a swipe goes through them
     const b = e.target.closest('.rows .piece, .list .piece');
     if (b?.dataset.a !== 'open' || e.clientX - $('phone').getBoundingClientRect().left < 24) return;

@@ -11,6 +11,7 @@ const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>Irr
 const screens = {
   home() {
     if (isVisitor()) return visitorPage();
+    if (isGuest()) return guestHome();
     return {
       h: `<div class="brand"><h1>${LOGO}</h1>${factOnHome()}</div><div class="big">${wheelHtml()}${pagesHtml()}</div><footer>© Norris Bespoke<i aria-hidden="true">|</i><button id="version" data-a="changes"${versionIsNew() ? ' class="fresh"' : ''}>Version ${VERSION}${versionIsNew() ? '<span class="vh">, updated, see what changed</span>' : ''}</button></footer>`,
     };
@@ -80,9 +81,11 @@ const screens = {
       h: `${summaryHtml(p, cut)}
 ${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm</p>` : '') + sawNote(p, n, c))}${drawingTools(drawing)}
 ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(p)}`,
-      b: cut
-        ? `${reservable(p, c).can ? `<button id="reserve" data-a="reserve" class="main">${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`
-        : stateSwitch(p),
+      b: isGuest()
+        ? actionButton('askfor', '', icon('share') + '<span>Ask for this piece</span>', 'main withicon')
+        : cut
+          ? `${reservable(p, c).can ? `<button id="reserve" data-a="reserve" class="main">${icon('mark')}<span>Reserve for ${workProject() ? `<small>${esc(workProject().name)}</small>` : 'a project'}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>I used it</span></button>`
+          : stateSwitch(p),
     };
   },
   howmany() {
@@ -308,7 +311,12 @@ ${listTools(!state.stock.length || !there ? '' : any ? `${sum(found, statusCount
     const f = state.sf,
       n = { free: sum(state.stock, statusCount(['free'])), reserved: sum(state.stock, statusCount(['reserved'])), used: sum(state.uses, (u) => u.q) }; // prettier-ignore
     return {
-      h: `<h1>Filter by status</h1>${tickButtons('sf.pick', Object.keys(STATES), f.pick, (x) => `<span>${STATES[x]}<small>${piecesText(n[x])}</small></span>`)}<p class="soft">Without a pick you see all that is there, free and reserved.</p>`,
+      h: `<h1>Filter by status</h1>${tickButtons(
+        'sf.pick',
+        Object.keys(STATES).filter((x) => x !== 'used' || !isGuest()),
+        f.pick,
+        (x) => `<span>${STATES[x]}<small>${piecesText(n[x])}</small></span>`,
+      )}<p class="soft">Without a pick you see all that is there, free and reserved.</p>`,
       b: nextButton(f.pick.length ? 'Show pieces' : 'All pieces'),
     };
   },
@@ -464,11 +472,11 @@ const menuButton = () => {
 const homeButtons = (tab) => {
   if (tab === 'wood') {
     const n = countPieces(state.stock);
-    return `${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See my stock<small>${n} ${n === 1 ? 'piece' : 'pieces'}</small></span>`)}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}`;
+    return `${actionButton('start', 'find', icon('find') + '<span>Find a piece<small>I need material</small></span>')}${actionButton('start', 'stock', `${icon('stock')}<span>See ${isGuest() ? 'the' : 'my'} stock<small>${n} ${n === 1 ? 'piece' : 'pieces'}</small></span>`)}${actionButton('start', 'add', icon('add') + '<span>Add a piece<small>New sheet or offcut</small></span>')}`;
   }
   const n = suppliesIn(tab).length,
     name = tab === 'paint' ? 'paint' : 'hardware';
-  return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See my ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}`;
+  return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>See ${isGuest() ? 'the' : 'my'} ${name}<small>${n} ${n === 1 ? 'item' : 'items'}</small></span>`)}${actionButton('startsupply', '', `${icon('add')}<span>Add ${name}<small>${tab === 'paint' ? 'Varnish and stain too' : 'Hinges or screws'}</small></span>`)}`;
 };
 // All of them are there at once, so that a swipe can fade the next ones in, see wheel.js. Only those on show can be used.
 const pagesHtml = () =>
@@ -504,6 +512,8 @@ const SECTIONS = {
   sizereference: 'Size reference',
   sync: 'Account',
   join: 'Account',
+  guests: 'Guests',
+  invited: 'Invitation',
   reserved: 'Reserved',
   shop: 'Shopping list',
   buysize: 'Buy more',
@@ -549,6 +559,7 @@ function headerHtml(stay) {
                     : find
                       ? 'Find a piece'
                       : 'My stock');
+  const title = isGuest() ? t.replace(/^My (.)/, (_, x) => x.toUpperCase()) : t;
   const [n, of = 5] = SUPPLY_STEPS.includes(state.v)
     ? supplyStep()
     : [a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v]];
@@ -556,10 +567,13 @@ function headerHtml(stay) {
   const out = n > 1 ? 'Cancel' : state.v === 'results' ? 'Done' : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', 'Back')}<div id="where">${t}</div>${state.part.id ? '' : '<button id="home" data-a="partsdone">Done</button>'}`;
-  return `${nav('back', 'Back')}<div id="where">${t}${n ? `<small>Step ${n} of ${of}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', 'Back')}<div id="where">${title}${n ? `<small>Step ${n} of ${of}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="home">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (isVisitor() && !VISITOR_SCREENS.includes(state.v)) ||
+  (isGuest() && !GUEST_SCREENS.includes(state.v)) ||
+  (state.v === 'invited' && !inviteHere()) ||
+  (state.v === 'guests' && (!state.sync || state.sync.stop)) ||
   (state.v === 'piece' && !pieceById(state.id)) ||
   (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||

@@ -65,6 +65,11 @@ const signIn = async (device, email) => {
   await device.page.tap('#o-sync');
   await signInHere(device, email);
 };
+const typeSignIn = async (page, email) => {
+  await page.fill('#mail', email);
+  await page.fill('#pass', PASSWORD);
+  await page.tap('#signinnow');
+};
 const signInHere = async ({ page }, email) => {
   await page.fill('#mail', email);
   await page.fill('#pass', PASSWORD);
@@ -641,5 +646,224 @@ test('the record of the day adds up from both devices, also after Undo', async (
       );
     },
     { supplies: [jar(1), jar(2)] },
+  );
+});
+
+const jar = { id: 7, k: 'bucket', name: 'Hard wax oil', q: 2, o: 1, ml: 750, len: 0, d: 0, loc: 'Workshop', no: 'SECRET-NO', pics: [], low: 1, on: 1 }; // prettier-ignore
+// like edit(), for what a guest looks at
+const editGuest = async (page, ws, patch) => {
+  const s = await slot(page, ws);
+  patch(s);
+  await page.evaluate(([k, s]) => addEventListener('pagehide', () => localStorage.setItem(k, s)), [`sheet-stock-guest-${ws}`, JSON.stringify(s)]); // prettier-ignore
+  await page.reload();
+  await page.waitForSelector('#head');
+};
+const until = async (look, good) => {
+  for (let i = 0; ; i++) {
+    const x = await look();
+    if (good(x) || i > 40) return x;
+    await new Promise((ok) => setTimeout(ok, 100));
+  }
+};
+const guestShelf = {
+  stock: [
+    piece({ id: 1, q: 2, no: 'M1', note: 'for Ms Private', loc: 'Secret shed', photos: ['p1'], on: 1798700000000 }),
+    piece({ id: 2, no: 'O2', m: 'Oak panel', t: 27, l: 640, w: 420 }),
+  ],
+  locs: ['Workshop', 'Secret shed'],
+  pics: { p1: 'data:image/png;base64,iVBORw0KGgo=' },
+  picNo: 1,
+  lastNo: 2,
+  supplies: [jar],
+  projects: [project(1, 'Secret bed', { parts: [part()], plan: [{ p: 1, whole: 1, cuts: [[0, 0, 400, 300, 1]] }] })],
+};
+// the owner invites somebody; the link is what would be sent
+async function invitation(owner) {
+  const { page } = owner;
+  if (!(await page.$('#b-guests-'))) {
+    await page.tap('#opts');
+    await page.tap('#o-sync');
+  }
+  await page.tap('#b-guests-');
+  await page.tap('#b-invite-');
+  await page.waitForSelector('#sheet [data-a=sendinvite]');
+  await page.evaluate(() => {
+    navigator.share = ({ text }) => ((window.sent = text), Promise.resolve());
+    navigator.canShare = () => true;
+  });
+  await page.tap('#sheet [data-a=sendinvite]');
+  const text = await page.waitForFunction(() => window.sent).then((x) => x.jsonValue());
+  return text.match(/http\S+/)[0];
+}
+const slot = (page, ws) => page.evaluate((ws) => JSON.parse(localStorage.getItem(`sheet-stock-guest-${ws}`)), ws);
+const accept = async (page, link, email, password = PASSWORD) => {
+  await page.goto(link);
+  await page.waitForSelector('#invited');
+  await page.fill('#guestname', 'Kim');
+  if (email) {
+    await page.fill('#mail', email);
+    await page.fill('#pass', password);
+  }
+  await page.tap('#signinnow');
+};
+
+test('a guest: invited by link, sees what is free and nothing private, changes nothing, and is out when removed', async () => {
+  const a = await device(guestShelf),
+    ws = `guests${process.pid}`,
+    x = await newPerson(`owner-${ws}@example.com`);
+  await setWorkspace(ws, [x.localId]);
+  await signIn(a, x.email);
+  await a.page.tap('#b-joinwith-add');
+  await settled(a.page, 0);
+  assert.deepEqual(await itemsOf(ws, 'window'), [], 'no copy before somebody is invited');
+  const link = await invitation(a);
+  assert.match(link, new RegExp(`#invite=${ws}\\.[0-9a-f]{30}\\.Test%20workshop$`));
+  await compare(a);
+  const copy = await until(
+    () => itemsOf(ws, 'window'),
+    (x) => x.length > 3,
+  );
+  assert.equal(copy.length, 4);
+  assert.doesNotMatch(JSON.stringify(copy), /secret|private|note|loc|low|Side/i);
+
+  const g = await device('new'),
+    mail = `kim-${ws}@example.com`;
+  await accept(g.page, link, mail);
+  await g.page.waitForSelector('#guestof');
+  await g.page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).stock.length === 2, `sheet-stock-guest-${ws}`); // prettier-ignore
+  assert.match(await g.page.innerText('#guestof'), /Test workshop/);
+  assert.equal(new URL(g.page.url()).hash, '');
+  // the home screen: find and see, nothing to add, no shopping list
+  assert.equal(await g.page.$('#cart'), null);
+  assert.equal(await g.page.$('[data-a=start][data-v=add]'), null);
+  await g.page.tap('#b-start-stock');
+  const list = await g.page.innerText('#view');
+  assert.match(list, /1 of 2 reserved/i);
+  assert.doesNotMatch(list, /secret|private/i);
+  assert.equal(await g.page.$$eval('.more, #addhere', (l) => l.length), 0);
+  await g.page.tap('#view .piece');
+  await g.page.waitForSelector('#b-askfor-');
+  const allowed = await g.page.$$eval('[data-a]', (l) => l.map((b) => b.dataset.a));
+  for (const no of ['use', 'reserve', 'edit', 'cardmenu', 'free']) assert.ok(!allowed.includes(no), no);
+  // not even past the buttons
+  await g.page.evaluate(() => {
+    const b = document.createElement('button');
+    b.dataset.a = 'use';
+    document.querySelector('#view').append(b);
+    b.click();
+  });
+  assert.equal((await slot(g.page, ws)).v, 'piece');
+  await g.page.evaluate(() => (navigator.share = ({ text }) => ((window.sent = text), Promise.resolve())));
+  await g.page.tap('#b-askfor-');
+  assert.match(await g.page.evaluate(() => window.sent), /still free\? [MO]\d: .* mm/);
+  // find, with a size
+  await editGuest(g.page, ws, (s) => Object.assign(s, { v: 'results', find: { m: [], t: [], l: '300', w: '200', q: 1, got: 0 } })); // prettier-ignore
+  assert.equal((await g.page.$$eval('#view [data-a=open]', (l) => l.length)) > 1, true);
+  // paint: no counting, no shopping
+  await editGuest(g.page, ws, (s) =>
+    Object.assign(s, { v: 'supply', sid: s.supplies[0].id, tab: 'paint', hist: ['home'] }),
+  );
+  assert.doesNotMatch(await g.page.innerText('#view'), /shopping|SECRET|Workshop|Edit/);
+  assert.equal(await g.page.$('#bar button[data-a=step]'), null);
+
+  // what the owner does shows up; pictures too
+  await edit(a.page, (s) => (s.stock.find((p) => p.no === 'O2').l = 555));
+  await compare(a);
+  await until(
+    () => itemsOf(ws, 'window'),
+    (x) => JSON.stringify(x).includes('555'),
+  );
+  const since = Date.now();
+  await g.page.evaluate(() => dispatchEvent(new Event('online')));
+  await g.page.waitForFunction(([k, t]) => JSON.parse(localStorage.getItem(k)).sync.last > t, [`sheet-stock-guest-${ws}`, since]); // prettier-ignore
+  assert.ok((await slot(g.page, ws)).stock.some((p) => p.l === 555));
+  // without a connection it all stays
+  await g.context.route(/8085|9099/, (r) => r.abort());
+  await g.page.reload();
+  await g.page.waitForSelector('#head button');
+  assert.equal((await slot(g.page, ws)).stock.length, 2);
+  await g.context.unroute(/8085|9099/);
+
+  // the same invitation again, for somebody else
+  const h = await device('new');
+  await accept(h.page, link, `second-${ws}@example.com`);
+  await h.page.waitForSelector('#signinerr:not([hidden])');
+  assert.match(await h.page.innerText('#signinerr'), /used already/);
+  // the guest on another phone, with email and password only
+  await h.page.goto(url);
+  await h.page.reload();
+  await h.page.tap('#b-notnow-');
+  await h.page.tap('#b-page-sync');
+  await typeSignIn(h.page, mail);
+  await h.page.waitForSelector('#guestof');
+  await h.page.tap('#opts');
+  await h.page.tap('#o-sync');
+  await h.page.tap('#b-stopguest-');
+  await h.page.waitForSelector('.visitor');
+  assert.equal(await h.page.evaluate(() => Object.keys(localStorage).filter((k) => /guest|looking/.test(k)).length), 0);
+
+  // removed
+  await a.page.tap('#back');
+  await a.page.tap('#b-guests-');
+  await a.page.waitForSelector('[data-a=guest]');
+  assert.match(await a.page.innerText('#view'), new RegExp(`Kim\\s+${mail}`));
+  await a.page.tap('[data-a=guest]');
+  await a.page.tap('#sheet [data-a=dropguest]');
+  await a.page.waitForFunction(() => !document.querySelector('[data-a=guest]'));
+  await g.page.evaluate(() => dispatchEvent(new Event('online')));
+  await g.page.waitForSelector('.visitor');
+  assert.match(await g.page.innerText('.news'), /no longer look at the stock of Test workshop/);
+  assert.equal(await g.page.evaluate(() => Object.keys(localStorage).filter((k) => /guest|looking/.test(k)).length), 0);
+  assert.deepEqual([...a.errors, ...g.errors, ...h.errors], []);
+  await Promise.all([a, g, h].map((d) => d.context.close()));
+});
+
+test('somebody with a stock of their own looks at another one: both stay apart, also what is waiting to be sent', async () => {
+  await pair(
+    async (a, b, { ws, y }) => {
+      await setWorkspace(`${ws}b`, [y.localId]);
+      await setWorkspace(ws, [(await stored(a.page)).sync.uid]);
+      await b.page.reload();
+      await b.page.waitForFunction((ws) => JSON.parse(localStorage.getItem('sheet-stock')).sync.ws === ws, `${ws}b`);
+      await edit(b.page, (s) => s.stock.push(piece({ id: 77, no: 'M900', note: 'my own' })));
+      await compare(b);
+      const link = await invitation(a);
+      await until(
+        () => itemsOf(ws, 'window'),
+        (x) => x.length > 1,
+      );
+      // a change without a connection, before going over
+      await b.context.route(/8085|9099/, (r) => r.abort());
+      await edit(b.page, (s) => (s.stock[0].q = 4));
+      await b.context.unroute(/8085|9099/);
+      await b.page.goto('about:blank');
+      await accept(b.page, link);
+      await b.page.waitForSelector('#guestof');
+      await b.page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).stock.length === 1, `sheet-stock-guest-${ws}`); // prettier-ignore
+      assert.deepEqual((await stored(b.page)).stock.map((p) => [p.note, p.q]), [['my own', 4]]); // prettier-ignore
+      await b.page.tap('#opts');
+      await b.page.tap('#o-sync');
+      await b.page.tap('#b-leaveguest-');
+      await b.page.waitForSelector('#cart');
+      await compare(b);
+      assert.deepEqual((await itemsOf(`${ws}b`)).filter((x) => x.key[0] === 's').map((x) => x.v.q), [4]); // prettier-ignore
+      assert.deepEqual((await itemsOf(ws)).filter((x) => x.key[0] === 's').map((x) => x.v.note), ['theirs']); // prettier-ignore
+      // and over again from the account page; signing out takes both along
+      await b.page.tap('#opts');
+      await b.page.tap('#o-sync');
+      await b.page.tap('[data-a=lookat]');
+      await b.page.waitForSelector('#guestof');
+      await b.page.tap('#opts');
+      await b.page.tap('#o-sync');
+      await b.page.tap('#b-leaveguest-');
+      await b.page.waitForSelector('#cart');
+      await b.page.tap('#opts');
+      await b.page.tap('#o-sync');
+      await b.page.tap('#b-signout-');
+      await b.page.tap('#b-signoutnow-');
+      await b.page.waitForSelector('.visitor');
+      assert.equal(await b.page.evaluate(() => Object.keys(localStorage).filter((k) => /-guest-/.test(k)).length), 0);
+    },
+    { stock: [piece({ id: 1, no: 'M1', note: 'theirs', on: 1798700000000 })], lastNo: 1 },
   );
 });

@@ -142,7 +142,7 @@ const FACT_AFTER = 1300,
   FACT_MS = 16000; // with both fades
 let homeFact = null; // { text, at }
 function greetWithFact() {
-  if (state.nofact || state.news || state.fact?.on === dayOf()) return;
+  if (isGuest() || state.nofact || state.news || state.fact?.on === dayOf()) return;
   const text = nextFact(62); // two lines, more would run into the buttons
   if (!text) return;
   state.fact.on = dayOf();

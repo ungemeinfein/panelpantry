@@ -224,20 +224,27 @@ Object.assign(screens, {
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymore" data-v="${s.id}"><span class="vh">Options</span>${icon('menu')}</button>`,
         [
           ...(inPaint(s) ? [['Type', BASES[s.base]], ['Size', volumeText(s.ml)]] : []), // prettier-ignore
-          ['Location', esc(s.loc)],
+          ...(isGuest() ? [] : [['Location', esc(s.loc)]]),
           ['Quantity', amountText(s)],
           ...(inPaint(s) && s.ral ? [['Colour', colourButton(s.ral), 1]] : []),
-          ['Item no.', esc(s.no)],
-          ['Added', added + (edited ? `<small>Edited ${timeAgo(s.ed)}</small>` : '')],
+          ...(isGuest()
+            ? []
+            : [
+                ['Item no.', esc(s.no)],
+                ['Added', added + (edited ? `<small>Edited ${timeAgo(s.ed)}</small>` : '')],
+              ]),
           ...(s.eans?.length ? [['Barcode', s.eans.join('<br>'), 1]] : []),
         ],
-        s.low
-          ? `<div class="tolist two"><p>${icon('cart')}${wanted(s)} on the shopping list</p>${button('buysupply', 'Change')}${button('offlist', 'Take it off')}</div>`
-          : `<div class="tolist">${button('buysupply', 'Put on the shopping list', 'cart')}</div>`,
+        isGuest()
+          ? ''
+          : s.low
+            ? `<div class="tolist two"><p>${icon('cart')}${wanted(s)} on the shopping list</p>${button('buysupply', 'Change')}${button('offlist', 'Take it off')}</div>`
+            : `<div class="tolist">${button('buysupply', 'Put on the shopping list', 'cart')}</div>`,
       )}
-${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}
-<div class="links still">${editLink('editsupply', s.id)}</div>`,
-      b: `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? 'Open another' : openText(s)) : ''}${s.o ? button('emptied', both ? `${s.o > 1 ? 'An' : 'The'} open one is empty` : emptyText(s)) : ''}</div>` : ''}`,
+${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="Show picture ${i + 1} of ${pics.length} full screen"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}${isGuest() ? '' : `\n<div class="links still">${editLink('editsupply', s.id)}</div>`}`,
+      b: isGuest()
+        ? ''
+        : `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? 'Open another' : openText(s)) : ''}${s.o ? button('emptied', both ? `${s.o > 1 ? 'An' : 'The'} open one is empty` : emptyText(s)) : ''}</div>` : ''}`,
     };
   },
 });

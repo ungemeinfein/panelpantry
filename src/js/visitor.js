@@ -24,15 +24,17 @@ function ownThings() {
   ].filter(Boolean);
 }
 const isVisitor = () => !!SYNC && !state.sync && !state.local;
-const VISITOR_SCREENS = ['home', 'sync', 'join', 'load', 'news'];
+const VISITOR_SCREENS = ['home', 'sync', 'join', 'load', 'news', 'invited'];
 // after anything that replaces what is on this device as a whole
 const noteLocal = () => {
   if (!state.sync && (ownThings().length || state.receipts.length)) state.local = 1;
 };
 
 const visitorPage = () => ({
-  h: `<div class="visitor"><h1>${LOGO}</h1><div><h2>Know what wood you have, and where it is.</h2><p class="soft">Say which size you need, and see which offcut in your workshop it fits on.</p></div>${exampleDrawing(referenceKey(), 'Example of a board')}<p class="soft">Accounts are by invitation for now.</p></div>`,
-  b: actionButton('page', 'sync', 'Sign in', 'main'),
+  h: `<div class="visitor"><h1>${LOGO}</h1><div><h2>Know what wood you have, and where it is.</h2><p class="soft">Say which size you need, and see which offcut in your workshop it fits on.</p></div>${exampleDrawing(referenceKey(), 'Example of a board')}<p class="soft">Accounts are by invitation for now.</p>${guestRows() && setCard(guestRows(), 'Where you are a guest')}</div>`,
+  b:
+    (inviteHere() ? actionButton('page', 'invited', 'Use my invitation') : '') +
+    actionButton('page', 'sync', 'Sign in', 'main'),
 });
 // on the page for signing in: somebody who moves to a new phone may only have a backup
 const visitorBackup = () =>

@@ -72,7 +72,7 @@ const sorting = () => {
     supplies = state.v === 'supplies',
     sorts = supplies ? SUPPLY_SORTS : SORTS,
     at = inFind ? state.find : supplies ? supplyFilter() : state,
-    keys = Object.keys(sorts).filter((k) => k !== 'waste');
+    keys = Object.keys(sorts).filter((k) => k !== 'waste' && !(k === 'loc' && isGuest()));
   if (inFind && toNumber(state.find.l)) keys.unshift('waste');
   const by = keys.includes(at.by) ? at.by : keys[0],
     [, usual, , , value] = sorts[by],
@@ -172,7 +172,7 @@ const summaryHtml = (p, planned, used) =>
     [
       ['Material', esc(p.m)],
       ['Thickness', mmText(p.t)],
-      ['Location', esc(p.loc)],
+      ...(isGuest() ? [] : [['Location', esc(p.loc)]]),
       ['Quantity', used ? `${p.q - used} left` : p.q],
     ],
     planned ? plannedHtml(p, 1) : '',
@@ -218,10 +218,10 @@ const editLink = (a, v) => actionButton(a, v, icon('edit') + 'Edit', 'link withi
 const detailsHtml = (p) =>
   detailsCard(
     [
-      ['Note', esc((p.note || '').trim())],
+      !isGuest() && ['Note', esc((p.note || '').trim())],
       showsGrain(p.m) && ['Grain', upperFirst(grainHtml(p))],
       ['Origin', p.re && 'Reclaimed'],
-      ...datesOf(p),
+      ...(isGuest() ? [] : datesOf(p)),
     ],
     editLink('edit', ''),
   );

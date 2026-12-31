@@ -6,7 +6,7 @@ document.addEventListener('click', (e) => {
     sortMenuOpen = 0;
     return render();
   } // a tap anywhere else only closes the sort menu
-  if (!b) return;
+  if (!b || (isGuest() && !guestMay(b.dataset))) return;
   // a tap on a photo that only peeks in brings it into view instead of opening the piece
   const w = e.target.closest('.swipe'),
     i = w ? [...w.children].findIndex((c) => c.contains(e.target)) : -1;

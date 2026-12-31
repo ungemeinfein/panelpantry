@@ -307,6 +307,7 @@ const actions = {
     leaveSheet();
     if (['projects', 'receipts'].includes(d.v)) return actions.start(d);
     screens[d.v] ? go(d.v) : actions[d.v]();
+    if (d.v === 'sync' && state.sync && !isGuest()) refreshPlaces();
   },
   menu() {
     sortMenuOpen = !sortMenuOpen;

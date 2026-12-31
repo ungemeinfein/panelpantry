@@ -106,7 +106,9 @@ ${listTools(any ? `${list.length} of ${all.length}` : plural(all.length, 'item')
       { pick } = state.sf,
       list = suppliesIn(state.tab),
       count = (v) => list.filter((s) => of(s).includes(v)).length,
-      shown = Object.keys(values).filter((v) => (v !== 'none' && !some) || count(v) || pick.includes(v));
+      shown = Object.keys(values).filter(
+        (v) => (v !== 'none' && !some && !(v === 'low' && isGuest())) || count(v) || pick.includes(v),
+      );
     return {
       h: `<h1>${title}</h1>${tickButtons('sf.pick', shown, pick, (v) => `<span>${values[v]}<small>${mark ? mark(v) : ''}${plural(count(v), 'item')}</small></span>`)}`,
       b: nextButton(pick.length ? `Show ${state.tab === 'paint' ? 'paint' : 'hardware'}` : all),

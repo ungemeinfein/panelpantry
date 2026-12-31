@@ -30,7 +30,7 @@ const plannedHtml = (p, short) => {
           : full && partly
             ? `${full} reserved, ${partly} partly`
             : `${full || partly} of ${p.q} ${full ? '' : 'partly '}reserved`;
-  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span>${short ? '' : `<span>${by.map(({ pr }) => `<span class="who">${projectHtml(pr)}</span>`).join('')}</span>`}</span>`;
+  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span>${short || isGuest() ? '' : `<span>${by.map(({ pr }) => `<span class="who">${projectHtml(pr)}</span>`).join('')}</span>`}</span>`;
 };
 // what has become of parts, one label each; nothing for what is still open
 const statusTags = (s, q) => {

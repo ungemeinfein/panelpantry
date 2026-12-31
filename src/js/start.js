@@ -10,13 +10,14 @@ const start = async (d) => {
     raw = null;
   if (!o)
     try {
-      raw = localStorage.getItem(STORAGE_KEY);
+      raw = localStorage.getItem(SLOT);
       o = JSON.parse(raw);
     } catch {
       try {
-        if (raw) localStorage.setItem(STORAGE_KEY + '-damaged', raw);
+        if (raw) localStorage.setItem(SLOT + '-damaged', raw);
       } catch {}
     } // never overwrite what could still be rescued
+  if (LOOKING && !o?.sync?.guest) return leaveGuestView(); // nothing there any more
   if (!o && !raw && !seenVersion()) markVersionSeen(); // on a new phone nothing has changed yet
   if (o?.stock && !o.mm) toMillimetres(o);
   state = o && o.stock ? o : freshState();
@@ -64,10 +65,12 @@ const start = async (d) => {
   }
   removeSamples();
   noteLocal();
-  numberStock();
+  if (!isGuest()) numberStock();
   if (!d && awayForLong()) startAtHome();
   if (!d && !opened && !SUPPLY_SCREENS.includes(state.v)) state.tab = 'wood';
   if (!d && !opened) arrive();
+  if (!d && !opened && takeInvite() && isGuest()) return leaveGuestView(); // an invitation is answered on one's own side
+  if (!d && !opened && inviteHere() && !isGuest()) Object.assign(state, { v: 'invited', hist: ['home'] });
   opened = true;
   if (!SYNC) delete state.sync;
   if (state.sync?.stop === 'list') state.sync.stop = ''; // it asks once more each time: by now the account may have a stock of its own
@@ -95,7 +98,7 @@ const whatCounts = (text) => {
   }
 };
 addEventListener('storage', async (e) => {
-  if (e.key !== STORAGE_KEY) return;
+  if (e.key !== SLOT) return;
   changedElsewhere = 1;
   if (document.hidden || whatCounts(e.oldValue) === whatCounts(e.newValue)) return;
   await quietMoment();
