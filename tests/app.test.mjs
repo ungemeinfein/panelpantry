@@ -559,6 +559,17 @@ test('opened again soon it is where it was, later it starts at home and keeps a 
     assert.equal(await title(page), where);
   }));
 
+test('cancelled while adding, it still opens again', () =>
+  phone(async (page) => {
+    await page.tap('#b-start-stock');
+    await page.tap('#addhere');
+    await page.locator('#view .col1 button, #view .col2 button').first().tap();
+    await page.tap('#home');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('sheet-stock')).undo?.draft);
+    await page.reload();
+    await page.waitForSelector('#b-start-stock, #addhere');
+  }));
+
 test('coming back after a while closes the menu and shows the home screen', () =>
   phone(async (page) => {
     await page.tap('#b-start-stock');
@@ -1561,7 +1572,10 @@ test('a project has a client, a date and a picture, and goes to the archive when
     await page.setInputFiles('#picture', new URL('../icon-192.png', import.meta.url).pathname);
     await page.waitForSelector('.pics img');
     await page.tap('#next');
-    assert.match(await page.locator('#view').innerText(), /Client\s+Ms <i>Oak\s+Status\s+Planning\s+Parts\s+1\s+Delivery\s+5 Apr 2025\s+Reserved\s+1\s+Created\s+4 Mar 2025/);
+    assert.match(
+      await page.locator('#view').innerText(),
+      /Client\s+Ms <i>Oak\s+Status\s+Planning\s+Parts\s+1\s+Delivery\s+5 Apr 2025\s+Reserved\s+1\s+Created\s+4 Mar 2025/,
+    );
     await page.tap('.projectpic');
     await page.tap('#shut');
     await setStatus(page, 'done');

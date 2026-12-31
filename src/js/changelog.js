@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.88.1',
+    '31 Dec 2026, 18:48',
+    [
+      'Repaired: whoever tapped “Cancel” while adding a piece, hardware or paint and then opened the app again soon saw an empty page from then on. Nothing was lost; with this version the app opens as usual.',
+    ],
+  ],
+  [
     '0.88',
     '31 Dec 2026, 18:29',
     [

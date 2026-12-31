@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CVh+jKFG8u/xIh5vcSDaN/jDsrC1IOEtye/8Djgk6gA=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AslVgAsDer7gLcXcp+A2K9y3hMNOlI0p0FM7CVEyCuQ=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -5207,7 +5207,8 @@ function migratePhotos() {
   state.stock.forEach(fix);
   fix(state.form);
   fix(state.used);
-  if (state.undo) {
+  // after Cancel there is only a draft in it
+  if (state.undo?.data) {
     const d = JSON.parse(state.undo.data);
     d[0].forEach(fix);
     state.undo.data = JSON.stringify(d);
@@ -9942,6 +9943,13 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.88.1',
+    '31 Dec 2026, 18:48',
+    [
+      'Repaired: whoever tapped “Cancel” while adding a piece, hardware or paint and then opened the app again soon saw an empty page from then on. Nothing was lost; with this version the app opens as usual.',
+    ],
+  ],
   [
     '0.88',
     '31 Dec 2026, 18:29',
@@ -23568,7 +23576,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-8c801ecb') {
+    if (all.length && all.at(-1) !== 'sheet-stock-e3cf6d06') {
       due = true;
       swap();
     }

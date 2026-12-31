@@ -220,7 +220,8 @@ function migratePhotos() {
   state.stock.forEach(fix);
   fix(state.form);
   fix(state.used);
-  if (state.undo) {
+  // after Cancel there is only a draft in it
+  if (state.undo?.data) {
     const d = JSON.parse(state.undo.data);
     d[0].forEach(fix);
     state.undo.data = JSON.stringify(d);
