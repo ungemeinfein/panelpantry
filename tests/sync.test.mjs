@@ -8,7 +8,19 @@ import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 import { build } from '../build.mjs';
 import { oldPhone } from './data.mjs';
-import { PASSWORD, SYNC, switchOff, clearAll, itemsOf, newPerson, photosOf, request, setWorkspace } from './server.mjs';
+import {
+  PASSWORD,
+  SYNC,
+  confirmEmail,
+  switchOff,
+  clearAll,
+  itemsOf,
+  newPerson,
+  photosOf,
+  request,
+  setMayInvite,
+  setWorkspace,
+} from './server.mjs';
 
 let server, browser, url;
 const people = {};
@@ -1135,4 +1147,76 @@ test('receipts of a backup, loaded before signing in, are not in the account twi
   assert.deepEqual(await receiptList(d), ['account.pdf', 'removed.pdf']);
   assert.deepEqual(d.errors, []);
   await d.context.close();
+});
+
+test('invited to a stock of their own: only that email, only once it is confirmed, and both stay apart', async () => {
+  const ws = `own${process.pid}`,
+    x = await newPerson(`host-${ws}@example.com`),
+    mail = `new-${ws}@example.com`;
+  await setWorkspace(ws, [x.localId]);
+  const a = await device({ stock: [piece({ id: 1, no: 1, note: 'the host’s' })] });
+  await signIn(a, x.email);
+  await a.page.tap('#b-joinwith-add');
+  await settled(a.page, 0);
+  assert.equal(await a.page.$('#b-ownstocks-'), null, 'nobody invites who isn’t marked');
+  await setMayInvite(ws);
+  await a.page.tap('#back');
+  await a.page.tap('#opts');
+  await a.page.tap('#o-sync');
+  await a.page.tap('#b-ownstocks-');
+  await a.page.fill('#newmail', mail.toUpperCase());
+  await a.page.tap('#newinvite');
+  await a.page.waitForSelector('[id^=b-sendown-]');
+  const code = (await a.page.getAttribute('[id^=b-sendown-]', 'data-v')).toString(),
+    link = `${url}#stock=${ws}.${code}.${encodeURIComponent(mail)}`;
+
+  const b = await device({ stock: [piece({ id: 1, no: 1, m: 'Oak', note: 'the guest’s' })] });
+  await b.page.goto(link);
+  await b.page.waitForSelector('#stockname');
+  assert.equal(await b.page.inputValue('#mail'), mail);
+  assert.equal(new URL(b.page.url()).hash, '');
+  await b.page.fill('#stockname', 'Kim’s shed');
+  await b.page.fill('#pass', PASSWORD);
+  await b.page.tap('#signinnow');
+  await b.page.waitForSelector('#b-mailagain-');
+  await b.page.tap('#signinnow');
+  await b.page.waitForSelector('#signinerr:not([hidden])');
+  assert.match(await b.page.innerText('#signinerr'), /isn’t confirmed/);
+  // phones forget the page while he reads his mail
+  await b.page.reload();
+  await b.page.waitForSelector('#b-mailagain-');
+  await b.page.tap('#b-mailagain-');
+  await b.page.waitForFunction(() => /Another message/.test(document.querySelector('#signinerr').textContent));
+  assert.equal((await confirmEmail(mail)).status, 200);
+  await b.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await b.page.tap('#b-joinwith-add');
+  await settled(b.page, 0);
+  assert.match(await b.page.innerText('.account'), /Kim’s shed/);
+  assert.equal(await b.page.$('#b-ownstocks-'), null);
+  const s = await stored(b.page);
+  assert.notEqual(s.sync.ws, ws);
+  assert.equal(s.stock.length, 1);
+  assert.doesNotMatch(JSON.stringify(await itemsOf(s.sync.ws)), /host/);
+  assert.doesNotMatch(JSON.stringify(await itemsOf(ws)), /guest/);
+  // a second device just signs in
+  const c = await device('new');
+  await c.page.tap('#b-page-sync');
+  await signInHere(c, mail);
+  await settled(c.page, 0);
+  assert.equal((await stored(c.page)).stock[0].m, 'Oak');
+  // used up, and the host sees that it was
+  const d = await device('new');
+  await d.page.goto(link.replace('new-', 'other-'));
+  await d.page.fill('#stockname', 'X');
+  await d.page.fill('#pass', PASSWORD);
+  await d.page.tap('#signinnow');
+  await d.page.waitForSelector('#b-mailagain-');
+  await until(() => confirmEmail(mail.replace('new-', 'other-')).catch(() => ({})), (r) => r.status === 200); // prettier-ignore
+  await d.page.tap('#signinnow');
+  await d.page.waitForSelector('#signinerr:not([hidden])');
+  assert.match(await d.page.innerText('#signinerr'), /used already/);
+  await a.page.reload();
+  await a.page.waitForFunction((mail) => document.querySelector('.plain li')?.textContent === mail, mail);
+  if (process.env.SHOTS) for (const [n, p] of Object.entries({ a, b, c, d })) await p.page.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); // prettier-ignore
+  assert.deepEqual([...a.errors, ...b.errors, ...c.errors, ...d.errors], []);
 });

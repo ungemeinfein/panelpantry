@@ -236,13 +236,17 @@ async function signInWith(email, password, how = 'signInWithPassword') {
   return { uid: d.localId, email: d.email || email, refresh: d.refreshToken };
 }
 async function tokenNow() {
-  if (idToken && Date.now() < idTokenEnds - 3e5) return idToken;
+  if (!idToken || Date.now() >= idTokenEnds - 3e5) state.sync.refresh = await renewToken(state.sync.refresh);
+  return idToken;
+}
+// gets a new idToken and gives back what to ask with the next time
+async function renewToken(refresh) {
   let d;
   try {
     d = await ask(`${SYNC.token}/token?key=${SYNC.key}`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: state.sync.refresh }).toString(),
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh }).toString(),
     });
   } catch (e) {
     // the password was changed, or the sign-in switched off
@@ -251,8 +255,7 @@ async function tokenNow() {
   }
   idToken = d.id_token;
   idTokenEnds = Date.now() + d.expires_in * 1000;
-  state.sync.refresh = d.refresh_token;
-  return idToken;
+  return d.refresh_token;
 }
 const DOCS = () => `projects/${SYNC.project}/databases/(default)/documents`;
 async function database(path, body, token, patience) {
@@ -269,7 +272,7 @@ async function database(path, body, token, patience) {
     throw e;
   }
 }
-// the workspaces this person is a member of. One for now; with accounts later, everybody has at least their own
+// The workspaces this person is a member of: one, as a rule. may = invites people who get a stock of their own, see own-stock.js
 async function workspacesOf(uid, token) {
   const d = await database(
     ':runQuery',
@@ -284,7 +287,11 @@ async function workspacesOf(uid, token) {
   );
   return d
     .filter((x) => x.document)
-    .map(({ document: x }) => ({ ws: x.name.split('/').pop(), name: x.fields.name?.stringValue || 'Workshop' }));
+    .map(({ document: x }) => ({
+      ws: x.name.split('/').pop(),
+      name: x.fields.name?.stringValue || 'Workshop',
+      may: x.fields.mayInvite?.booleanValue ? 1 : 0,
+    }));
 }
 const docName = (ws, key) => `${DOCS()}/workspaces/${ws}/shared/${encodeURIComponent(key)}`;
 const PAGE = 300;
@@ -590,7 +597,7 @@ Object.assign(screens, {
               : s.stop === 'list'
                 ? setRow('b-movenow-', 'movenow', '', 'Go to my own stock')
                 : tryAgainRow()) + setRow('b-signout-', 'signout', '', 'Sign out'),
-          )}${s.stop ? '' : setCard(setRow('b-guests-', 'guests', '', 'Guests', { small: 'Let somebody look at your stock', end: icon('more') }))}${guestOf && setCard(guestOf, 'Where you are a guest')}`,
+          )}${s.stop ? '' : setCard(setRow('b-guests-', 'guests', '', 'Guests', { small: 'Let somebody look at your stock', end: icon('more') }) + (s.may ? setRow('b-ownstocks-', 'ownstocks', '', 'Invite a person', { small: 'They get a stock of their own', end: icon('more') }) : ''))}${guestOf && setCard(guestOf, 'Where you are a guest')}`,
     };
   },
   // what is on this device and not in the account yet

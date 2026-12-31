@@ -27,6 +27,17 @@ export const signIn = async (email) =>
 // the test server, unlike the real one, doesn't sign anybody out for a new password, so this stands for both
 export const switchOff = (uid) =>
   call(`${SYNC.signIn}/projects/${PROJECT}/accounts:update`, 'POST', { localId: uid, disableUser: true }, 'owner');
+// opens the link in the last message to this address, as the person would
+export const confirmEmail = async (email) => {
+  const { oobCodes } = await (await fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/oobCodes`)).json(),
+    { oobCode } = oobCodes.filter((x) => x.email === email && x.requestType === 'VERIFY_EMAIL').at(-1);
+  return call(`${SYNC.signIn}/accounts:update?key=test`, 'POST', { oobCode });
+};
+export const askToConfirm = (idToken) =>
+  call(`${SYNC.signIn}/accounts:sendOobCode?key=test`, 'POST', { requestType: 'VERIFY_EMAIL', idToken });
+// may invite people to a stock of their own: a field that is only ever set in the console
+export const setMayInvite = (ws) =>
+  request('PATCH', `/workspaces/${ws}?updateMask.fieldPaths=mayInvite`, { fields: { mayInvite: { booleanValue: true } } }, 'owner'); // prettier-ignore
 export const setWorkspace = (ws, members) =>
   request('PATCH', `/workspaces/${ws}`, { fields: { name: { stringValue: 'Test workshop' }, members: { arrayValue: { values: members.map((x) => ({ stringValue: x })) } } } }, 'owner'); // prettier-ignore
 export const itemsOf = async (ws, place = 'shared') => {

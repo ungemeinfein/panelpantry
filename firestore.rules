@@ -1,11 +1,25 @@
 rules_version = '2';
 // Who may see what on the server. Pasted into the Firebase console (Firestore > Rules); tests/access.test.mjs checks every line of it.
 // Nobody gets in without signing in, and signing in alone opens nothing: a person has to be on the member list of a workspace.
-// That list can only be changed in the Firebase console, never by the app.
+// That list can only be changed in the Firebase console, never by the app. The app can make a new stock in one case only: for the person
+// whom an invitation names, see newstocks.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /workspaces/{workspace} {
       allow read: if request.auth != null && request.auth.uid in resource.data.members;
+
+      // A stock of one's own, for whoever was invited to one. Its name is the person's id, so an account gets one at most. It has to use
+      // up the invitation in the same go, and that is only possible for the right address, see newstocks. mayInvite can't be in it
+      allow create: if request.auth != null && request.auth.uid == workspace
+        && request.resource.data.keys().hasOnly(['name', 'members', 'via', 'code', 'at'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() < 61
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.at == request.time
+        && request.resource.data.via is string && request.resource.data.via.matches('[^/]+')
+        && request.resource.data.code is string && request.resource.data.code.matches('[^/]+')
+        && get(/databases/$(database)/documents/workspaces/$(request.resource.data.via)/newstocks/$(request.resource.data.code)).data.by == null
+        && getAfter(/databases/$(database)/documents/workspaces/$(request.resource.data.via)/newstocks/$(request.resource.data.code)).data.by == request.auth.uid;
 
       function isMember() {
         return request.auth != null
@@ -57,6 +71,33 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['by'])
           && request.resource.data.by == request.auth.uid
           && getAfter(/databases/$(database)/documents/workspaces/$(workspace)/guests/$(request.auth.uid)).data.code == code;
+      }
+      // Invitations for people who get a stock of their own. Only a workspace marked with mayInvite in the console can send any. One is
+      // for a single email address, which has to be confirmed: an account alone can be made with anybody's address
+      match /newstocks/{code} {
+        allow read: if isMember();
+        allow delete: if isMember() && resource.data.by == null;
+        allow create: if isMember()
+          && get(/databases/$(database)/documents/workspaces/$(workspace)).data.get('mayInvite', false) == true
+          && request.resource.data.keys().hasOnly(['email', 'until', 'by', 'at', 'from'])
+          && request.resource.data.email is string
+          && request.resource.data.email.size() < 201
+          && request.resource.data.email.matches('[^@ ]+@[^@ ]+')
+          && request.resource.data.email == request.resource.data.email.lower()
+          && request.resource.data.by == null
+          && request.resource.data.at == request.time
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.until is timestamp
+          && request.resource.data.until < request.time + duration.value(8, 'd');
+        allow update: if request.auth != null
+          && request.auth.token.email_verified == true
+          && request.auth.token.email.lower() == resource.data.email
+          && resource.data.by == null
+          && resource.data.until > request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['by'])
+          && request.resource.data.by == request.auth.uid
+          && getAfter(/databases/$(database)/documents/workspaces/$(request.auth.uid)).data.code == code
+          && getAfter(/databases/$(database)/documents/workspaces/$(request.auth.uid)).data.via == workspace;
       }
       match /guests/{uid} {
         function invitation() {

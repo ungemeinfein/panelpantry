@@ -514,6 +514,7 @@ const SECTIONS = {
   join: 'Account',
   guests: 'Guests',
   invited: 'Invitation',
+  ownstocks: 'Invite a person',
   reserved: 'Reserved',
   shop: 'Shopping list',
   buysize: 'Buy more',
@@ -574,6 +575,7 @@ const screenIsStale = () =>
   (isGuest() && !GUEST_SCREENS.includes(state.v)) ||
   (state.v === 'invited' && !inviteHere()) ||
   (state.v === 'guests' && (!state.sync || state.sync.stop)) ||
+  (state.v === 'ownstocks' && (!state.sync?.may || state.sync.stop)) ||
   (state.v === 'piece' && !pieceById(state.id)) ||
   (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||

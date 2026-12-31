@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sJQgoxk/1k5AqQWxYeIM1XdbyrEBsWQszOj06wr8uNI=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Y/NCaPOA6WuomyUR9osErt1syNfoIxNWZ/ef31vgnNQ=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3629,11 +3629,11 @@ input[type='date'] {
 #view p.sub {
   margin-top: 10px;
 }
-:is(#signin, #invited) {
+:is(#signin, #invited, #newstock) {
   display: grid;
   gap: 16px;
 }
-:is(#signin, #invited) input {
+:is(#signin, #invited, #newstock) input {
   width: 100%;
   height: var(--tap);
   border: 1.5px solid var(--line);
@@ -3644,7 +3644,7 @@ input[type='date'] {
   font: inherit;
   font-size: 20px;
 }
-:is(#signin, #invited) input:focus-visible {
+:is(#signin, #invited, #newstock) input:focus-visible {
   outline: 0;
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
@@ -9926,6 +9926,15 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.87',
+    '31 Dec 2026, 18:23',
+    [
+      'Whoever runs the app can invite people to a stock of their own: menu, your account, “Invite a person”, enter their email, send the link. The row only shows for an account that is marked for it on the server, and needs new settings there.',
+      'The invitation works once, for a week, and only with that email. The invited person makes an account, opens the link in a message to confirm the email, and starts with an empty stock. What was entered on the phone before can come along.',
+      'The pages “Guests” and “Invite a person” no longer stay at “Loading…” when the app is opened again on them.',
+    ],
+  ],
+  [
     '0.86',
     '31 Dec 2026, 12:58',
     [
@@ -12841,6 +12850,7 @@ const SECTIONS = {
   join: 'Account',
   guests: 'Guests',
   invited: 'Invitation',
+  ownstocks: 'Invite a person',
   reserved: 'Reserved',
   shop: 'Shopping list',
   buysize: 'Buy more',
@@ -12901,6 +12911,7 @@ const screenIsStale = () =>
   (isGuest() && !GUEST_SCREENS.includes(state.v)) ||
   (state.v === 'invited' && !inviteHere()) ||
   (state.v === 'guests' && (!state.sync || state.sync.stop)) ||
+  (state.v === 'ownstocks' && (!state.sync?.may || state.sync.stop)) ||
   (state.v === 'piece' && !pieceById(state.id)) ||
   (state.v === 'howmany' && !(state.take && pieceById(state.id))) ||
   (state.v === 'used' && !state.used) ||
@@ -21004,13 +21015,17 @@ async function signInWith(email, password, how = 'signInWithPassword') {
   return { uid: d.localId, email: d.email || email, refresh: d.refreshToken };
 }
 async function tokenNow() {
-  if (idToken && Date.now() < idTokenEnds - 3e5) return idToken;
+  if (!idToken || Date.now() >= idTokenEnds - 3e5) state.sync.refresh = await renewToken(state.sync.refresh);
+  return idToken;
+}
+// gets a new idToken and gives back what to ask with the next time
+async function renewToken(refresh) {
   let d;
   try {
     d = await ask(`${SYNC.token}/token?key=${SYNC.key}`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: state.sync.refresh }).toString(),
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh }).toString(),
     });
   } catch (e) {
     // the password was changed, or the sign-in switched off
@@ -21019,8 +21034,7 @@ async function tokenNow() {
   }
   idToken = d.id_token;
   idTokenEnds = Date.now() + d.expires_in * 1000;
-  state.sync.refresh = d.refresh_token;
-  return idToken;
+  return d.refresh_token;
 }
 const DOCS = () => `projects/${SYNC.project}/databases/(default)/documents`;
 async function database(path, body, token, patience) {
@@ -21037,7 +21051,7 @@ async function database(path, body, token, patience) {
     throw e;
   }
 }
-// the workspaces this person is a member of. One for now; with accounts later, everybody has at least their own
+// The workspaces this person is a member of: one, as a rule. may = invites people who get a stock of their own, see own-stock.js
 async function workspacesOf(uid, token) {
   const d = await database(
     ':runQuery',
@@ -21052,7 +21066,11 @@ async function workspacesOf(uid, token) {
   );
   return d
     .filter((x) => x.document)
-    .map(({ document: x }) => ({ ws: x.name.split('/').pop(), name: x.fields.name?.stringValue || 'Workshop' }));
+    .map(({ document: x }) => ({
+      ws: x.name.split('/').pop(),
+      name: x.fields.name?.stringValue || 'Workshop',
+      may: x.fields.mayInvite?.booleanValue ? 1 : 0,
+    }));
 }
 const docName = (ws, key) => `${DOCS()}/workspaces/${ws}/shared/${encodeURIComponent(key)}`;
 const PAGE = 300;
@@ -21358,7 +21376,7 @@ Object.assign(screens, {
               : s.stop === 'list'
                 ? setRow('b-movenow-', 'movenow', '', 'Go to my own stock')
                 : tryAgainRow()) + setRow('b-signout-', 'signout', '', 'Sign out'),
-          )}${s.stop ? '' : setCard(setRow('b-guests-', 'guests', '', 'Guests', { small: 'Let somebody look at your stock', end: icon('more') }))}${guestOf && setCard(guestOf, 'Where you are a guest')}`,
+          )}${s.stop ? '' : setCard(setRow('b-guests-', 'guests', '', 'Guests', { small: 'Let somebody look at your stock', end: icon('more') }) + (s.may ? setRow('b-ownstocks-', 'ownstocks', '', 'Invite a person', { small: 'They get a stock of their own', end: icon('more') }) : ''))}${guestOf && setCard(guestOf, 'Where you are a guest')}`,
     };
   },
   // what is on this device and not in the account yet
@@ -22230,6 +22248,9 @@ async function showToGuests() {
 
 // ---- inviting
 
+const newCode = () =>
+  [...crypto.getRandomValues(new Uint8Array(15))].map((x) => x.toString(16).padStart(2, '0')).join('');
+const inAWeek = () => new Date(Date.now() + INVITE_DAYS * 864e5).toISOString();
 let team = null; // while the page is open: { guests, invites } or { trouble }
 const fieldsOf = (d) =>
   Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, v.stringValue ?? v.timestampValue ?? null]));
@@ -22240,12 +22261,12 @@ const listAt = async (path) =>
   }));
 const eraseAt = (...paths) =>
   database(':commit', { writes: paths.map((x) => ({ delete: `${DOCS()}/workspaces/${state.sync.ws}/${x}` })) });
-const guestTrouble = (e) => {
+const guestTrouble = (e, off = 'Guests are not switched on yet.') => {
   if (!e.why) console.error(e);
   return e.why === 'offline'
-    ? 'No connection. Guests need one.'
+    ? 'No connection. This needs one.'
     : e.why === 'list'
-      ? 'Guests are not switched on yet.'
+      ? off
       : e.why === 'busy'
         ? 'The free amount for today is used up. It goes on tomorrow.'
         : 'That didn’t work. Try again in a moment.';
@@ -22323,8 +22344,8 @@ Object.assign(actions, {
     const b = $('b-invite-'),
       who = state.sync;
     b.disabled = true;
-    const id = [...crypto.getRandomValues(new Uint8Array(15))].map((x) => x.toString(16).padStart(2, '0')).join(''),
-      until = new Date(Date.now() + INVITE_DAYS * 864e5).toISOString();
+    const id = newCode(),
+      until = inAWeek();
     try {
       await database(':commit', {
         writes: [
@@ -22383,8 +22404,12 @@ Object.assign(actions, {
 // ---- being invited
 
 const INVITE_KEY = STORAGE_KEY + '-invite';
+// own = for a stock of one's own (own-stock.js), or else to look at somebody's
 const inviteHere = () => {
   try {
+    const [, place, key, email] =
+      /^stock=([\w-]{1,100})\.([0-9a-f]{30})\.(.{3,600})$/.exec(localStorage.getItem(INVITE_KEY)) || [];
+    if (place) return { own: 1, ws: place, code: key, email: decodeURIComponent(email) };
     const [, ws, code, name] = /^([\w-]{1,100})\.([0-9a-f]{30})\.(.{0,200})$/.exec(localStorage.getItem(INVITE_KEY));
     return { ws, code, name: decodeURIComponent(name).slice(0, 60) || 'Somebody' };
   } catch {
@@ -22393,7 +22418,7 @@ const inviteHere = () => {
 };
 // the link is taken out of the address right away, so reloading doesn't start it all over. True when there was one
 function takeInvite() {
-  const [, text] = /^#invite=(.+)$/.exec(location.hash) || [];
+  const [, text] = /^#(?:invite=(?=.)|(?=stock=.))(.+)$/.exec(location.hash) || [];
   if (!SYNC || !text) return false;
   history.replaceState(history.state, '', location.pathname + location.search);
   localStorage.setItem(INVITE_KEY, text);
@@ -22473,6 +22498,7 @@ async function useInvite({ ws, code }, { uid, email }, name, token) {
 }
 Object.assign(screens, {
   invited() {
+    if (inviteHere().own) return ownInvited();
     const { name } = inviteHere(),
       s = state.sync;
     return {
@@ -22510,7 +22536,7 @@ document.addEventListener('submit', async (e) => {
   button.textContent = 'One moment…';
   $('signinerr').hidden = true;
   try {
-    await acceptInvite();
+    await (inviteHere().own ? takeOwnStock() : acceptInvite());
   } catch (e) {
     if (!e.why) console.error(e);
     const p = $('signinerr');
@@ -22522,7 +22548,9 @@ document.addEventListener('submit', async (e) => {
           ? 'This is an invitation to your own stock. Send the link to the person who should see it.'
           : e.why === 'known'
             ? 'There is an account with this email already, and the password is another one.'
-            : signInTrouble(e);
+            : e.why === 'unconfirmed'
+              ? 'Your email isn’t confirmed yet. Open the link in the message first.'
+              : signInTrouble(e);
     p.hidden = false;
     button.disabled = false;
     button.textContent = text;
@@ -22530,7 +22558,7 @@ document.addEventListener('submit', async (e) => {
 });
 Object.assign(actions, {
   notnow() {
-    localStorage.removeItem(INVITE_KEY);
+    forgetInvite();
     state.hist = [];
     go('home', 1);
   },
@@ -22547,6 +22575,256 @@ Object.assign(actions, {
         ? 'If there is an account with this email, a message with a link is on its way.'
         : signInTrouble(e);
     }
+  },
+});
+
+/* ==== own-stock.js ==== */
+// Invitations for people who get a stock of their own. Only whoever runs the app can send them: the workspace needs `mayInvite`, which
+// can only be set in the Firebase console. Both sides are in here; who may do what is decided by firestore.rules.
+//
+//   workspaces/<ws>/newstocks/<code>   email, until, by = who used it. For one address, once, for a week
+//   workspaces/<user id>               what comes of it, made by the invited person's own app in the same step that uses the invitation
+//
+//   Anybody can make an account with anybody's address, so the server only accepts it once that person has opened the link in a message
+//   Firebase sends there. Until then the device remembers how far it got (NEWCOMER_KEY), as phones forget the page over that.
+
+const invitesHtml = (list) =>
+  list.map((x) => setRow('own-' + x.id, 'openown', x.id, esc(x.email), { small: `Not used yet, works until ${untilText(x.until)}`, end: icon('more') })).join(''); // prettier-ignore
+let newcomers = null; // while the page is open: { list } or { trouble }
+async function loadNewcomers() {
+  try {
+    const list = await listAt('newstocks'),
+      over = list.filter((x) => !x.by && Date.parse(x.until) < Date.now());
+    newcomers = { list: list.filter((x) => !over.includes(x)) };
+    if (over.length) eraseAt(...over.map((x) => 'newstocks/' + x.id)).catch(() => {});
+  } catch (e) {
+    newcomers = { trouble: guestTrouble(e, 'Invitations are not switched on yet.') };
+  }
+  if (state.v === 'ownstocks') redraw();
+}
+const ownInviteLink = ({ id, email }) =>
+  `${location.origin}${location.pathname}#stock=${state.sync.ws}.${id}.${encodeURIComponent(email)}`;
+function openOwnInvite({ id, email, until }) {
+  openSheet(
+    'Invitation',
+    `<div class="ask"><p>Send this link to <b>${esc(email)}</b>. It works once, only with that email, until ${untilText(until)}.</p>${actionButton('sendown', id, icon('share') + '<span>Send the link</span>', 'main withicon')}${actionButton('dropown', id, 'Withdraw it', 'link')}</div>`,
+  );
+}
+Object.assign(screens, {
+  ownstocks() {
+    const { list = [], trouble } = newcomers || {},
+      joined = list.filter((x) => x.by);
+    return {
+      h: `<h1 class="vh">Invite a person</h1><p>They get an account with an empty stock of their own. In the app you don’t see theirs, and they don’t see yours.</p>${
+        trouble
+          ? `<p class="err" role="alert">${trouble}</p>`
+          : `<form id="newstock"><label class="lab">Their email<input type="email" id="newmail" autocomplete="off" autocapitalize="none" maxlength="200" required></label><p class="err" id="newerr" role="alert" hidden></p><button class="main" id="newinvite">Make an invitation</button></form>${newcomers ? '' : '<p role="status">Loading…</p>'}`
+      }${nameList(invitesHtml(list.filter((x) => !x.by)), 'Invitations')}${
+        joined.length
+          ? `<section class="field"><h2>Have a stock of their own</h2><ul class="plain">${joined.map((x) => `<li>${esc(x.email)}</li>`).join('')}</ul></section>`
+          : ''
+      }`,
+    };
+  },
+});
+async function inviteToOwnStock() {
+  const button = $('newinvite'),
+    who = state.sync,
+    x = { id: newCode(), email: $('newmail').value.trim().toLowerCase(), until: inAWeek() };
+  button.disabled = true;
+  $('newerr').hidden = true;
+  try {
+    await database(':commit', {
+      writes: [
+        {
+          update: {
+            name: `${DOCS()}/workspaces/${who.ws}/newstocks/${x.id}`,
+            fields: {
+              email: { stringValue: x.email },
+              until: { timestampValue: x.until },
+              by: { nullValue: null },
+              from: { stringValue: who.uid },
+            },
+          },
+          updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+        },
+      ],
+    });
+  } catch (e) {
+    if (!$('newerr')) return;
+    $('newerr').textContent = guestTrouble(e, 'Invitations are not switched on yet.');
+    $('newerr').hidden = false;
+    button.disabled = false;
+    return;
+  }
+  if (state.sync !== who || state.v !== 'ownstocks') return;
+  newcomers = { list: [...(newcomers?.list || []), x] };
+  render();
+  openOwnInvite(x);
+}
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'newstock') return;
+  e.preventDefault();
+  document.activeElement?.blur();
+  inviteToOwnStock();
+});
+const ownInvite = (id) => newcomers?.list?.find((x) => x.id === id);
+Object.assign(actions, {
+  ownstocks() {
+    newcomers = null;
+    go('ownstocks');
+    loadNewcomers();
+  },
+  openown({ v }) {
+    if (ownInvite(v)) openOwnInvite(ownInvite(v));
+  },
+  sendown({ v }) {
+    const x = ownInvite(v);
+    leaveOverlays();
+    passOn(
+      `Here is your invitation to Panel Pantry, an app that knows which wood you have and where it is. It is for ${x.email} and works once, until ${untilText(x.until)}:\n${ownInviteLink(x)}`,
+    );
+  },
+  async dropown({ v }) {
+    leaveSheet();
+    await eraseAt('newstocks/' + v).catch((e) => showError(guestTrouble(e)));
+    loadNewcomers();
+  },
+});
+
+// ---- being invited
+
+const NEWCOMER_KEY = STORAGE_KEY + '-newcomer';
+// the account is there, its address not confirmed yet: { uid, email, refresh, name, code }
+const newcomerHere = () => {
+  try {
+    const x = JSON.parse(localStorage.getItem(NEWCOMER_KEY));
+    return x?.code === inviteHere()?.code ? x : null;
+  } catch {
+    return null;
+  }
+};
+const forgetInvite = () => {
+  localStorage.removeItem(INVITE_KEY);
+  localStorage.removeItem(NEWCOMER_KEY);
+};
+const errorHtml = '<p class="err" id="signinerr" role="alert" hidden></p>';
+function ownInvited() {
+  const { email } = inviteHere(),
+    n = newcomerHere(),
+    later = actionButton('notnow', '', 'Not now', 'link');
+  if (state.sync)
+    return {
+      h: `<div><h1>An invitation to a stock of your own</h1><p class="sub">It is for ${esc(email)}. This device is signed in as ${esc(state.sync.email)}, and each account has one stock. To use the invitation here, sign out first.</p></div>${actionButton('page', 'sync', 'Go to my account', 'main')}${later}`,
+    };
+  if (n)
+    return {
+      h: `<div><h1>Confirm your email</h1><p class="sub">A message is on its way to <b>${esc(n.email)}</b>. Open the link in it, then come back here. It can take a few minutes, and it may be in the spam folder.</p></div><form id="invited">${errorHtml}<button class="main" id="signinnow">I have opened the link</button></form>${actionButton('mailagain', '', 'Send the message again', 'link')}${later}`,
+    };
+  return {
+    h: `<div><h1>You get a stock of your own</h1><p class="sub">Your wood, projects and receipts, on your phone and computer. Only your account opens them.</p></div><form id="invited"><label class="lab">Your name, or your workshop’s<input type="text" id="stockname" autocomplete="organization" maxlength="60" required></label><label class="lab">Email<input type="email" id="mail" autocomplete="username" value="${esc(email)}" readonly></label><label class="lab">Password, at least 6 characters<input type="password" id="pass" autocomplete="new-password" minlength="6" required></label><p class="soft">Already have an account with this email? Enter its password.</p>${errorHtml}<button class="main" id="signinnow">Create my account</button></form>${actionButton('forgot', '', 'Forgot your password?', 'link')}${later}`,
+  };
+}
+const sendConfirmation = () =>
+  postJson(`${SYNC.signIn}/accounts:sendOobCode?key=${SYNC.key}`, { requestType: 'VERIFY_EMAIL', idToken });
+const isConfirmed = () => {
+  const [, claims] = idToken.split('.');
+  return JSON.parse(atob(claims.replace(/-/g, '+').replace(/_/g, '/'))).email_verified === true;
+};
+// what the button on that page does, in both of its steps
+async function takeOwnStock() {
+  if (newcomerHere()) {
+    if (!(await finishNewcomer())) throw new SyncError('unconfirmed');
+    return;
+  }
+  const { code, email } = inviteHere(),
+    name = $('stockname').value.trim() || 'My workshop',
+    who = await newAccount(email, $('pass').value);
+  localStorage.setItem(NEWCOMER_KEY, JSON.stringify({ ...who, name, code }));
+  if (await finishNewcomer()) return;
+  render();
+  await sendConfirmation();
+}
+// true when everything is done. One at a time: coming back to the page and tapping the button may happen together
+let finishing = null;
+const finishNewcomer = () => (finishing ??= finishNow().finally(() => (finishing = null)));
+async function finishNow() {
+  const { ws, code } = inviteHere(),
+    { name, ...n } = newcomerHere();
+  delete n.code;
+  try {
+    n.refresh = await renewToken(n.refresh); // the old one doesn't know yet that the address is confirmed
+  } catch (e) {
+    if (e.why === 'signin') {
+      localStorage.removeItem(NEWCOMER_KEY); // the password was changed meanwhile, so it is asked for again
+      if (state.v === 'invited') render();
+    }
+    throw e;
+  }
+  if (!isConfirmed()) return false;
+  let [place] = await workspacesOf(n.uid, idToken); // there already if the last answer got lost
+  if (!place) {
+    try {
+      await makeOwnStock({ ws, code }, n.uid, name);
+    } catch (e) {
+      if (e.why === 'list' || e.why === 'again') e.why = 'used';
+      throw e;
+    }
+    place = { ws: n.uid, name };
+  }
+  const who = { ...n, ...place, guestOf: await placesAsGuest(n.uid, idToken) },
+    empty = await isEmptyStock(place.ws, idToken);
+  forgetInvite();
+  joining = { who, empty };
+  if (ownThings().length) {
+    state.hist = ['home'];
+    go('join', 1);
+  } else await joinNow(empty);
+  return true;
+}
+// in one go: the invitation is used up and the stock is there, or neither
+const makeOwnStock = ({ ws, code }, uid, name) =>
+  database(
+    ':commit',
+    {
+      writes: [
+        {
+          update: {
+            name: `${DOCS()}/workspaces/${uid}`,
+            fields: {
+              name: { stringValue: name },
+              members: { arrayValue: { values: [{ stringValue: uid }] } },
+              via: { stringValue: ws },
+              code: { stringValue: code },
+            },
+          },
+          updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+          currentDocument: { exists: false },
+        },
+        {
+          update: { name: `${DOCS()}/workspaces/${ws}/newstocks/${code}`, fields: { by: { stringValue: uid } } },
+          updateMask: { fieldPaths: ['by'] },
+        },
+      ],
+    },
+    idToken,
+  );
+// back from the mail: it goes on by itself when the address is confirmed
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || state?.v !== 'invited' || state.sync || !newcomerHere()) return;
+  finishNewcomer().catch(() => {}); // the button is still there and says what is wrong
+});
+Object.assign(actions, {
+  async mailagain() {
+    const p = $('signinerr');
+    try {
+      await renewToken(newcomerHere().refresh);
+      await sendConfirmation();
+      p.textContent = 'Another message is on its way. Only the link in the newest one works.';
+    } catch (e) {
+      p.textContent = signInTrouble(e);
+    }
+    p.hidden = false;
   },
 });
 
@@ -22745,9 +23023,10 @@ async function placesAsGuest(uid, token) {
 async function refreshPlaces() {
   const who = state.sync;
   try {
-    const list = await placesAsGuest(who.uid);
-    if (state.sync !== who || canon(list) === canon(who.guestOf || [])) return;
-    who.guestOf = list;
+    const [list, places] = await Promise.all([placesAsGuest(who.uid), workspacesOf(who.uid)]),
+      may = places.find((x) => x.ws === who.ws)?.may || 0;
+    if (state.sync !== who || (canon(list) === canon(who.guestOf || []) && may === (who.may || 0))) return;
+    Object.assign(who, { guestOf: list, may });
     save();
     if (state.v === 'sync') redraw();
   } catch {} // the next time the page is opened
@@ -22884,6 +23163,8 @@ const start = async (d) => {
   delete state.kept; // photos of shared pieces, from when they were not shared
   if (state.sync && state.sync.form !== 2) Object.assign(state.sync, { stop: '', names: {}, up: {}, unused: {} });
   render();
+  if (state.v === 'guests') loadTeam(); // what these pages show is never saved
+  if (state.v === 'ownstocks') loadNewcomers();
   planSync(300);
 };
 // the same app open twice: the older window catches up when it is looked at again
@@ -22958,7 +23239,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-3fef4a2d') {
+    if (all.length && all.at(-1) !== 'sheet-stock-2556d1f0') {
       due = true;
       swap();
     }

@@ -192,9 +192,10 @@ async function placesAsGuest(uid, token) {
 async function refreshPlaces() {
   const who = state.sync;
   try {
-    const list = await placesAsGuest(who.uid);
-    if (state.sync !== who || canon(list) === canon(who.guestOf || [])) return;
-    who.guestOf = list;
+    const [list, places] = await Promise.all([placesAsGuest(who.uid), workspacesOf(who.uid)]),
+      may = places.find((x) => x.ws === who.ws)?.may || 0;
+    if (state.sync !== who || (canon(list) === canon(who.guestOf || []) && may === (who.may || 0))) return;
+    Object.assign(who, { guestOf: list, may });
     save();
     if (state.v === 'sync') redraw();
   } catch {} // the next time the page is opened

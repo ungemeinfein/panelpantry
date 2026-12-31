@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.87',
+    '31 Dec 2026, 18:23',
+    [
+      'Whoever runs the app can invite people to a stock of their own: menu, your account, “Invite a person”, enter their email, send the link. The row only shows for an account that is marked for it on the server, and needs new settings there.',
+      'The invitation works once, for a week, and only with that email. The invited person makes an account, opens the link in a message to confirm the email, and starts with an empty stock. What was entered on the phone before can come along.',
+      'The pages “Guests” and “Invite a person” no longer stay at “Loading…” when the app is opened again on them.',
+    ],
+  ],
+  [
     '0.86',
     '31 Dec 2026, 12:58',
     [

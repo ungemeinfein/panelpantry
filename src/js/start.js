@@ -77,6 +77,8 @@ const start = async (d) => {
   delete state.kept; // photos of shared pieces, from when they were not shared
   if (state.sync && state.sync.form !== 2) Object.assign(state.sync, { stop: '', names: {}, up: {}, unused: {} });
   render();
+  if (state.v === 'guests') loadTeam(); // what these pages show is never saved
+  if (state.v === 'ownstocks') loadNewcomers();
   planSync(300);
 };
 // the same app open twice: the older window catches up when it is looked at again

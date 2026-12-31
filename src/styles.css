@@ -3612,11 +3612,11 @@ input[type='date'] {
 #view p.sub {
   margin-top: 10px;
 }
-:is(#signin, #invited) {
+:is(#signin, #invited, #newstock) {
   display: grid;
   gap: 16px;
 }
-:is(#signin, #invited) input {
+:is(#signin, #invited, #newstock) input {
   width: 100%;
   height: var(--tap);
   border: 1.5px solid var(--line);
@@ -3627,7 +3627,7 @@ input[type='date'] {
   font: inherit;
   font-size: 20px;
 }
-:is(#signin, #invited) input:focus-visible {
+:is(#signin, #invited, #newstock) input:focus-visible {
   outline: 0;
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);

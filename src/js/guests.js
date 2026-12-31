@@ -75,6 +75,9 @@ async function showToGuests() {
 
 // ---- inviting
 
+const newCode = () =>
+  [...crypto.getRandomValues(new Uint8Array(15))].map((x) => x.toString(16).padStart(2, '0')).join('');
+const inAWeek = () => new Date(Date.now() + INVITE_DAYS * 864e5).toISOString();
 let team = null; // while the page is open: { guests, invites } or { trouble }
 const fieldsOf = (d) =>
   Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, v.stringValue ?? v.timestampValue ?? null]));
@@ -85,12 +88,12 @@ const listAt = async (path) =>
   }));
 const eraseAt = (...paths) =>
   database(':commit', { writes: paths.map((x) => ({ delete: `${DOCS()}/workspaces/${state.sync.ws}/${x}` })) });
-const guestTrouble = (e) => {
+const guestTrouble = (e, off = 'Guests are not switched on yet.') => {
   if (!e.why) console.error(e);
   return e.why === 'offline'
-    ? 'No connection. Guests need one.'
+    ? 'No connection. This needs one.'
     : e.why === 'list'
-      ? 'Guests are not switched on yet.'
+      ? off
       : e.why === 'busy'
         ? 'The free amount for today is used up. It goes on tomorrow.'
         : 'That didn’t work. Try again in a moment.';
@@ -168,8 +171,8 @@ Object.assign(actions, {
     const b = $('b-invite-'),
       who = state.sync;
     b.disabled = true;
-    const id = [...crypto.getRandomValues(new Uint8Array(15))].map((x) => x.toString(16).padStart(2, '0')).join(''),
-      until = new Date(Date.now() + INVITE_DAYS * 864e5).toISOString();
+    const id = newCode(),
+      until = inAWeek();
     try {
       await database(':commit', {
         writes: [
@@ -228,8 +231,12 @@ Object.assign(actions, {
 // ---- being invited
 
 const INVITE_KEY = STORAGE_KEY + '-invite';
+// own = for a stock of one's own (own-stock.js), or else to look at somebody's
 const inviteHere = () => {
   try {
+    const [, place, key, email] =
+      /^stock=([\w-]{1,100})\.([0-9a-f]{30})\.(.{3,600})$/.exec(localStorage.getItem(INVITE_KEY)) || [];
+    if (place) return { own: 1, ws: place, code: key, email: decodeURIComponent(email) };
     const [, ws, code, name] = /^([\w-]{1,100})\.([0-9a-f]{30})\.(.{0,200})$/.exec(localStorage.getItem(INVITE_KEY));
     return { ws, code, name: decodeURIComponent(name).slice(0, 60) || 'Somebody' };
   } catch {
@@ -238,7 +245,7 @@ const inviteHere = () => {
 };
 // the link is taken out of the address right away, so reloading doesn't start it all over. True when there was one
 function takeInvite() {
-  const [, text] = /^#invite=(.+)$/.exec(location.hash) || [];
+  const [, text] = /^#(?:invite=(?=.)|(?=stock=.))(.+)$/.exec(location.hash) || [];
   if (!SYNC || !text) return false;
   history.replaceState(history.state, '', location.pathname + location.search);
   localStorage.setItem(INVITE_KEY, text);
@@ -318,6 +325,7 @@ async function useInvite({ ws, code }, { uid, email }, name, token) {
 }
 Object.assign(screens, {
   invited() {
+    if (inviteHere().own) return ownInvited();
     const { name } = inviteHere(),
       s = state.sync;
     return {
@@ -355,7 +363,7 @@ document.addEventListener('submit', async (e) => {
   button.textContent = 'One moment…';
   $('signinerr').hidden = true;
   try {
-    await acceptInvite();
+    await (inviteHere().own ? takeOwnStock() : acceptInvite());
   } catch (e) {
     if (!e.why) console.error(e);
     const p = $('signinerr');
@@ -367,7 +375,9 @@ document.addEventListener('submit', async (e) => {
           ? 'This is an invitation to your own stock. Send the link to the person who should see it.'
           : e.why === 'known'
             ? 'There is an account with this email already, and the password is another one.'
-            : signInTrouble(e);
+            : e.why === 'unconfirmed'
+              ? 'Your email isn’t confirmed yet. Open the link in the message first.'
+              : signInTrouble(e);
     p.hidden = false;
     button.disabled = false;
     button.textContent = text;
@@ -375,7 +385,7 @@ document.addEventListener('submit', async (e) => {
 });
 Object.assign(actions, {
   notnow() {
-    localStorage.removeItem(INVITE_KEY);
+    forgetInvite();
     state.hist = [];
     go('home', 1);
   },
