@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rIs0IFbTdycZcp6QGw1UZSsT+ZmjeXbslB+s8f/GDZU=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IFMUQKSL7wHfDfR1fyM+cq0mIFon/hFE1ag8BpQ8Gu0=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4416,9 +4416,6 @@ button small > .ral {
   min-height: 1.4em;
   font-size: 18px;
 }
-.madeup {
-  font-size: 16px;
-}
 /* ---- App settings and the other pages behind the menu: rows in cards, see settings.js and docs/settings.md ----
    Seldom used and never in a hurry, so rows are 56 px high here, not the 76 of the buttons in the workshop */
 .setgroup {
@@ -4696,12 +4693,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 /* ==== platform.js ==== */
 // Everything that depends on where the app runs. Another edition can bring its own version of this file.
 
-// Installed from its own address: starts with a small sample stock, keeps the phone's back button in step.
+// Installed from its own address: keeps the phone's back button in step.
 const HOSTED = true;
 // The storage name and the backup's app id keep the old working name, so nothing already saved is lost. Never change it.
 const STORAGE_KEY = 'sheet-stock';
-// Placeholder photos for the sample pieces, by piece number. None here.
-const DEMO_PHOTOS = {};
 
 // Gives a file to the person: the phone's share sheet or a download. text = what goes along where it is shared.
 // 'shared' or 'saved', false when it was called off.
@@ -4814,168 +4809,7 @@ const startMaterials = () => [
   { n: 'Spruce 3-ply', t: [19, 22, 27], full: [[5000, 2050]] },
   { n: 'Oak panel', t: [19, 26, 27, 38], full: [] },
 ];
-const startLocations = () => ['Rack 1', 'Rack 2', 'Storage across town'];
-const sampleRows = () =>
-  [
-    ['MDF', 6, 2070, 1400, 1, 'Rack 2'],
-    ['MDF', 6, 2800, 2070, 2, 'Rack 1'],
-    ['MDF', 6, 1990, 1020, 1, 'Rack 1'],
-    ['MDF', 6, 1200, 600, 3, 'Rack 2'],
-    ['MDF', 12, 1400, 1000, 1, 'Rack 2'],
-    ['MDF', 19, 2800, 2070, 1, 'Rack 1'],
-    ['MDF', 19, 900, 450, 2, 'Storage across town'],
-    ['Birch ply', 18, 2500, 1250, 1, 'Rack 1'],
-    ['Birch ply', 18, 1250, 800, 1, 'Rack 2'],
-    ['Birch ply', 12, 1600, 1250, 1, 'Rack 2'],
-    ['Birch ply', 6.5, 1250, 600, 2, 'Storage across town'],
-    ['White chipboard', 19, 2800, 600, 2, 'Rack 1'],
-    ['Spruce 3-ply', 19, 1800, 1250, 1, 'Rack 2'],
-    ['Oak panel', 27, 1100, 620, 1, 'Storage across town'],
-  ].map((a, i) => ({ id: i + 1, m: a[0], t: a[1], l: a[2], w: a[3], q: a[4], loc: a[5], photo: '' }));
-const addLookalike = (S) => {
-  const a = S.stock.find((p) => p.id === 1);
-  if (a) {
-    a.note ??= 'One corner is missing';
-  }
-  S.stock.push({
-    id: Math.max(0, ...S.stock.map((p) => p.id)) + 1,
-    m: 'MDF',
-    t: 6,
-    l: 2100,
-    w: 1320,
-    q: 1,
-    loc: 'Rack 2',
-    photo: '',
-  });
-  S.r2 = 1;
-  return S;
-};
-// Sample pieces carry s, with the note they came with. Once someone edits one or changes its note, it counts as their own.
-const samplePieces = () => {
-  const a = addLookalike({ stock: sampleRows() }).stock;
-  for (const p of a) {
-    p.s = [p.note || ''];
-    if (HOSTED) p.loc = p.loc.startsWith('Rack') ? 'Workshop' : 'Storage shed';
-  }
-  return a;
-};
-const isSample = (p) => !!p.s && p.s[0] === (p.note || '');
-// Sample projects: a title and a few made-up parts, [name, material, thickness, length, width, pieces]
-const sampleProjects = () =>
-  [
-    ['Murphy bed wall', 1, ['Side panel', 'Birch ply', 18, 2200, 400, 2], ['Shelf', 'Birch ply', 18, 860, 380, 4], ['Bed front', 'Birch ply', 18, 2050, 700, 2], ['Back panel', 'MDF', 6, 1100, 900, 2]], // prettier-ignore
-    ['Exhibition stands', 0, ['Plinth side', 'MDF', 19, 900, 400, 8], ['Plinth top', 'MDF', 19, 400, 400, 2], ['Sign', 'MDF', 12, 1200, 300, 3]], // prettier-ignore
-    ['Oak kitchen cupboard', 0, ['Door', 'Oak panel', 19, 720, 450, 2], ['Worktop', 'Oak panel', 27, 1000, 600, 1], ['Side', 'White chipboard', 19, 720, 560, 2], ['Shelf', 'White chipboard', 19, 860, 520, 2]], // prettier-ignore
-    ['Startup bits and pieces', 1, ['Desk top', 'Birch ply', 18, 1200, 700, 1], ['Monitor stand', 'Birch ply', 12, 600, 250, 4], ['Shelf', 'Spruce 3-ply', 19, 800, 300, 3]], // prettier-ignore
-  ].map(([name, on, ...parts]) => ({
-    name,
-    on,
-    parts: parts.map(([name, m, t, l, w, q], i) => ({ id: i + 1, name, m, t, l, w, q, cut: 0, got: 0, buy: 0 })),
-  }));
-// Made up as well, until there are real names. Every filter finds some, and a few have no picture, place or type, as in real life.
-// place = the first or second location there is; pic = which drawing in which colours, see sample-pictures.js
-const sampleSupplies = () =>
-  [
-    { k: 'piece', name: 'Concealed hinge 35 mm', q: 14, place: 0, no: '10-235', pic: ['concealed'] },
-    { k: 'piece', name: 'Piano hinge, brass', q: 2, place: 1, pic: ['piano', BRASS] },
-    { k: 'piece', name: 'Butt hinge 60 mm', q: 6, place: 0, no: '10-060', pic: ['butt', STEEL] },
-    { k: 'piece', name: 'Drawer runner 450 mm', q: 3, place: 1, no: '22-450', pic: ['runner'] },
-    { k: 'piece', name: 'Shelf pin 5 mm', q: 40, place: 0, pic: ['pins', BRASS] },
-    { k: 'piece', name: 'Handle, black', q: 5, pic: ['handle', ['#5a5557', '#2a2527']] },
-    { k: 'piece', name: 'Magnetic catch', q: 8, place: 0 },
-    { k: 'piece', name: 'Furniture leg 100 mm', q: 0, low: 2 },
-    { k: 'box', name: 'Screws', q: 4, d: 4, len: 50, place: 0, no: '30-450', pic: ['box', STEEL] },
-    { k: 'box', name: 'Screws', q: 0, o: 1, d: 3.5, len: 30, low: 1, place: 0, pic: ['box', STEEL] },
-    { k: 'box', name: 'Screws', q: 2, o: 1, d: 5, len: 80, place: 1, pic: ['box', STEEL] },
-    { k: 'box', name: 'Brass screws', q: 0, o: 1, d: 3, len: 20, pic: ['box', BRASS] },
-    {
-      k: 'bucket',
-      name: 'White paint',
-      ral: '9010',
-      q: 2,
-      ml: 10000,
-      base: 'water',
-      place: 1,
-      no: '50-010',
-      pic: ['bucket', '#f6f5ef'],
-    },
-    {
-      k: 'bucket',
-      name: 'Grey primer',
-      ral: '7001',
-      q: 1,
-      ml: 5000,
-      base: 'water',
-      place: 1,
-      pic: ['bucket', '#8d9496'],
-    },
-    {
-      k: 'bucket',
-      name: 'Clear varnish',
-      ral: 'clear',
-      q: 1,
-      o: 1,
-      ml: 2500,
-      base: 'water',
-      place: 0,
-      no: '51-025',
-      pic: ['tin', '#e9c98f'],
-    },
-    { k: 'bucket', name: 'Oak stain', q: 1, ml: 750, base: 'water', place: 0, pic: ['tin', '#a86b32'] },
-    {
-      k: 'bucket',
-      name: 'Hard wax oil',
-      ral: 'clear',
-      q: 1,
-      o: 1,
-      ml: 2500,
-      base: 'solvent',
-      place: 0,
-      pic: ['tin', '#d3a03f'],
-    },
-    {
-      k: 'bucket',
-      name: 'Black lacquer',
-      ral: '9005',
-      q: 0,
-      o: 1,
-      ml: 750,
-      base: 'solvent',
-      low: 1,
-      place: 0,
-      pic: ['tin', '#262325'],
-    },
-    {
-      k: 'bucket',
-      name: 'White spirit',
-      q: 0,
-      o: 1,
-      ml: 1000,
-      base: 'solvent',
-      place: 1,
-      pic: ['canister', '#4d7fa8'],
-    },
-    { k: 'bucket', name: 'Blue paint', ral: '5010', q: 0, o: 1, ml: 375, base: 'water' },
-    {
-      k: 'bucket',
-      name: 'Capacryl PU-Satin',
-      ral: '1016',
-      q: 0,
-      o: 1,
-      ml: 750,
-      base: 'water',
-      place: 0,
-      pic: ['tin', '#f1dd38'],
-    },
-    { k: 'bucket', name: 'Linseed oil', ral: 'clear', q: 2, ml: 1000 },
-  ].map((s) => ({ o: 0, ml: 0, len: 0, d: 0, no: '', low: 0, ...s }));
-// They carry s, what they looked like. With other details or parts, or once own pieces went into it, a project counts as their own.
-const projectLook = (pr) =>
-  JSON.stringify([pr.name, pr.client, pr.due, pr.pic, pr.parts.map((x) => [x.name, x.m, x.t, x.l, x.w, x.q])]);
-const isSampleProject = (pr) =>
-  !!pr.s && pr.s === projectLook(pr) && !pr.used.length && pr.plan.every((s) => isSample(pieceById(s.p) || {}));
-// how many of these came with the samples; own ones can have been added to them, see addToTwin()
-const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
+const startLocations = () => ['Workshop', 'Storage shed'];
 
 /* ==== prices.js ==== */
 // The supplier's price list: what the app estimates with until someone types a price of their own.
@@ -5066,7 +4900,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //
 //   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in mm, q how many,
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
-//            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js,
+//            no = the number written on the wood, see numbers.js,
 //            re 1 = reclaimed, off 1 = an offcut, see usage.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
 //            as = the name it came with, when renamed; cut = own price per cut metre in €; buy = own prices, which come before those in prices.js: per thickness and sheet size (see buyKey): m2 price per m² in €, no = the supplier's product number; the key 12|cut is for parts cut to size
@@ -5088,7 +4922,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //   tasks    the maintenance checklist, see tasks.js; task = the item being typed in
 //   undo     what the undo bar brings back
 //   given    the last number of a cut for each pair of letters, see "Labels" in projects.js
-//   lastNo   the last number given to a piece; ownNo 1 = not only to samples
+//   lastNo   the last number given to a piece; ownNo 1 (up to 0.78) = not only to samples, see samples.js, which also says what s, sq and smp are
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
@@ -5099,7 +4933,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //   sync     while signed in: what this device and the server agreed on, see sync.js; kept = photos of shared pieces while signed out
 //   news     what happened on another device and he should know, until he taps OK
 //   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14
-//   r2..r5   which one-time conversions of older data are done
+//   r2..r10  which one-time conversions of older data are done; only r3 still counts
 //
 // These short names are in saved data and backup files, so they have to stay.
 
@@ -5111,10 +4945,8 @@ let state,
   recogniser = null,
   micMessage = '';
 const freshState = () => ({
-  r2: 1,
-  r5: 1,
   mm: 1,
-  stock: samplePieces(),
+  stock: [],
   mats: startMaterials(),
   projects: [],
   work: 0,
@@ -5125,9 +4957,8 @@ const freshState = () => ({
   given: {},
   extra: { text: '' },
   receipts: [],
-  ...(HOSTED
-    ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
-    : { locs: startLocations(), lastLoc: 'Rack 2' }),
+  locs: startLocations(),
+  lastLoc: startLocations()[0],
   ...freshNavigation(),
 });
 // m and t hold every material and thickness that will do; empty means it doesn't matter
@@ -5279,88 +5110,6 @@ function migratePhotos() {
     state.undo.data = JSON.stringify(d);
   }
 }
-// They also take the place of the grey drawings that earlier versions used. Photos someone took themselves stay.
-function addDemoPhotos() {
-  if (HOSTED || state.r4) return;
-  state.r4 = 1;
-  const old = Object.keys(state.pics).filter((k) => state.pics[k].startsWith('data:image/svg')),
-    tidy = (p) => {
-      if (p?.photos) p.photos = p.photos.filter((k) => !old.includes(k));
-    };
-  state.stock.forEach(tidy);
-  tidy(state.form);
-  tidy(state.used);
-  old.forEach((k) => delete state.pics[k]);
-  for (const p of state.stock)
-    if (
-      DEMO_PHOTOS[p.id] &&
-      !p.photos.length &&
-      (p.id === 15
-        ? p.l === 2100
-        : sampleRows().some((q) => q.id === p.id && q.m === p.m && q.t === p.t && q.l === p.l && q.w === p.w))
-    )
-      p.photos = DEMO_PHOTOS[p.id].map(addPic);
-}
-function addSamples() {
-  const new_ = { locs: [], mats: [] };
-  for (const p of samplePieces()) {
-    p.photos = (DEMO_PHOTOS[p.id] || []).map(addPic);
-    delete p.photo;
-    p.id = newId();
-    if (!state.locs.includes(p.loc)) {
-      state.locs.push(p.loc);
-      new_.locs.push(p.loc);
-    }
-    if (!materialByName(p.m)) new_.mats.push(p.m);
-    learnPresets(p);
-    state.stock.push(p);
-  }
-  state.smp = new_;
-  numberStock();
-}
-function addSampleProjects() {
-  for (const x of sampleProjects()) {
-    const pr = { ...blankProject(), ...x };
-    pr.s = projectLook(pr);
-    if (!state.projects.some((y) => y.s === pr.s && isSampleProject(y))) state.projects.push(pr);
-  }
-}
-const hasSamples = () =>
-  state.stock.some(isSample) || state.projects.some(isSampleProject) || state.supplies.some(isSampleSupply);
-// Once per phone. Hosted copies from the first hour started empty: they get the samples next to whatever is there, unless someone already loaded or removed them.
-// Elsewhere the samples were there, but not marked yet.
-function markSamplesOnce() {
-  if (!state.r6) addSampleProjects();
-  state.r6 = 1;
-  // whoever has removed the samples doesn't get new ones
-  // r7 was the first eight for hardware and paint, r8 the ones with pictures, r9 the times in the maintenance checklist, r10 the RAL codes
-  if (!state.r8 && hasSamples()) addSampleSupplies();
-  state.r7 = state.r8 = 1;
-  if (!state.r9 && hasSamples()) addSampleTimes();
-  state.r9 = 1;
-  if (!state.r10) addSampleColours();
-  state.r10 = 1;
-  if (state.r5) return;
-  state.r5 = 1;
-  if (HOSTED) {
-    if (!('smp' in state) && !state.stock.some(isSample)) addSamples();
-    return;
-  }
-  const a = samplePieces();
-  for (const p of state.stock)
-    if (
-      a.some(
-        (q) =>
-          q.id === p.id &&
-          q.m === p.m &&
-          q.t === p.t &&
-          q.l === p.l &&
-          q.w === p.w &&
-          (q.note || '') === (p.note || ''),
-      )
-    )
-      p.s = [p.note || ''];
-}
 
 /* ==== stock.js ==== */
 // Questions about the stock and its presets.
@@ -5380,14 +5129,13 @@ const longSide = (p) => Math.max(p.l, p.w),
   shortSide = (p) => Math.min(p.l, p.w);
 // identical pieces share one entry, with their number in q
 const countPieces = (list) => list.reduce((n, p) => n + p.q, 0);
-// Own pieces added or edited since the last backup: what a lost phone would take with it. Samples don't count.
+// Own pieces added or edited since the last backup: what a lost phone would take with it.
 const notBackedUp = () => {
   const last = state.backedAt || Date.parse(state.backed) || 0;
-  return state.stock.filter((p) => !isSample(p) && (!last || Math.max(p.on || 0, p.ed || 0) > last));
+  return state.stock.filter((p) => !last || Math.max(p.on || 0, p.ed || 0) > last);
 };
 const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0));
-const suppliesNotBackedUp = () =>
-  state.supplies.filter((s) => !isSampleSupply(s) && Math.max(s.on || 0, s.ed || 0) > (state.backedAt || 0));
+const suppliesNotBackedUp = () => state.supplies.filter((s) => Math.max(s.on || 0, s.ed || 0) > (state.backedAt || 0));
 // a few pieces, supplies and receipts, or one that has waited for a week, are worth a dot on the menu icon
 const backupIsDue = (list = [...notBackedUp(), ...suppliesNotBackedUp(), ...receiptsNotBackedUp()]) =>
   list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
@@ -5430,11 +5178,6 @@ const twinOf = (p) =>
           x.id !== p.id,
       );
 function addToTwin(x, p) {
-  if (!(isSample(x) && isSample(p))) {
-    const n = samplesIn(x) + samplesIn(p);
-    delete x.s;
-    if (n) x.sq = n;
-  }
   if (p.off) passDay(x, p.q);
   mergeOrigin(x, p);
   x.q += p.q;
@@ -5515,15 +5258,6 @@ const similarPieces = (p) => {
 
 // Hardware and paint, see supplies.js: how many there are, opened ones included
 const supplyTotal = (s) => s.q + s.o;
-// what came later is only added where there is some, so the samples on a phone are still recognised
-const supplyLook = (s) =>
-  JSON.stringify([
-    ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
-    ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
-    ...(s.base ? [s.base] : []),
-    ...(s.ral ? [s.ral] : []),
-  ]);
-const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);
 
 /* ==== blocks.js ==== */
 // Numbers for labels while syncing (state.sync, see sync.js). Two devices without a connection must never give out the same one, so each takes a block of them in advance
@@ -5588,7 +5322,7 @@ const newNumber = (m) => {
   const round = ROUNDS[Math.floor((n - 1) / MOST_NUMBER)];
   return (LETTERS[woodKind(m)] || 'X') + (round === undefined ? n : round + (((n - 1) % MOST_NUMBER) + 1));
 };
-// for samples, stock saved before there were numbers, backups, and what was added while there were none left. Returns how many were given
+// for stock saved before there were numbers, backups, and what was added while there were none left. Returns how many were given
 function numberStock() {
   const taken = new Set();
   let given = 0;
@@ -5693,7 +5427,7 @@ function planCuts(pool, n, want) {
 //   state.uses  one entry per "I used it" or cut sheet: on = when, in ms, m, t, l, w, q as for pieces, pr = id of the project, if any,
 //               re, off and no (its number) as they were on the piece, back = mm² that came back into the stock as offcuts.
 //
-// What was really used is l * w * q - back; an offcut has an entry of its own once it is used too. Samples are left out.
+// What was really used is l * w * q - back; an offcut has an entry of its own once it is used too.
 // A piece's re: 1 = reclaimed, 0 = not, missing = never asked, as on everything from before 0.24. Missing never counts as new.
 // off 1 = an offcut that this app saw being cut. It keeps the re of its sheet, so an offcut of new material is not reclaimed.
 
@@ -5701,11 +5435,9 @@ const originOf = (p) => ({ ...(p.re !== undefined && { re: p.re }), ...(p.off &&
 // call it before the stock changes; returns what logOffcut() needs to find the entry again
 function logUse(p, n, pr) {
   passDay(p, -n);
-  const own = Math.min(n, p.q - samplesIn(p));
-  if (own < 1) return 0;
   const { m, t, l, w } = p,
     on = Math.max(Date.now(), (state.uses.at(-1)?.on || 0) + 1);
-  state.uses.push({ on, m, t, l, w, q: own, ...originOf(p), ...(p.no && { no: p.no }), ...(pr && { pr: pr.id }) });
+  state.uses.push({ on, m, t, l, w, q: n, ...originOf(p), ...(p.no && { no: p.no }), ...(pr && { pr: pr.id }) });
   return on;
 }
 function logOffcut(on, p) {
@@ -5759,14 +5491,14 @@ const usedRow = (u) =>
     amount: u.q,
   });
 const usedHtml = (list) =>
-  `<section class="field" id="usedup"><h2>Used</h2>${list.length ? listHtml([...list].reverse().slice(0, USED_SHOWN).map(usedRow)) : '<p class="soft">Nothing like that was used yet.</p>'}${list.length > USED_SHOWN ? `<p class="soft">The newest ${USED_SHOWN} of ${list.length}.</p>` : ''}${state.stock.some(isSample) ? '<p class="soft">Used sample pieces are not kept here.</p>' : ''}</section>`;
+  `<section class="field" id="usedup"><h2>Used</h2>${list.length ? listHtml([...list].reverse().slice(0, USED_SHOWN).map(usedRow)) : '<p class="soft">Nothing like that was used yet.</p>'}${list.length > USED_SHOWN ? `<p class="soft">The newest ${USED_SHOWN} of ${list.length}.</p>` : ''}</section>`;
 
 /* ==== projects.js ==== */
 // Projects: the parts one build needs, which sheets they are cut from, and what has to be bought.
 //
 //   state.projects  id, name, client, date as 2026-12-31 (the day it was created, until someone changes it), pic = key of its picture in
 //                   state.pics, due = promised delivery, a day or empty, on 1 = in progress, 0 = planning, done 1 = done and in the archive,
-//                   s = still a sample, see presets.js, parts, plan,
+//                   parts, plan,
 //                   used = what was taken from the stock for it, skip = ids of pieces he doesn't want to use for it
 //                   let = the letters its cuts are labelled with, see "Labels" below
 //                   loose 1 = no project at all: it only holds what is on the shopping list for nothing in particular
@@ -6601,6 +6333,125 @@ function readProjects(list, ids, pics, own = []) {
       skip: (pr.skip || []).map((id) => ids.get(id)).filter(Boolean),
     };
   });
+}
+
+/* ==== samples.js ==== */
+// Up to version 0.78 the app came with made-up stock, projects, hardware, paint and dates in the checklist. New ones are never made any
+// more; this takes away what is left of them, wherever it turns up: on this device, in the shared list, in an old backup, in what comes
+// back when he signs out, or through Undo. Own things have to stay, so whatever somebody has edited or put something of his own into
+// counts as his own. Can go once no device and no backup from before 0.79 is around.
+//
+// How they are marked in saved data:
+//   pieces    s = [the note they came with]; editing one took the mark off. sq = how many of several are samples, the rest was added.
+//             An offcut of a sample is marked too
+//   supplies  s = what they looked like, see supplyLook()
+//   projects  s = the same, see projectLook()
+//   tasks     s = the made-up time in last or was
+// state.smp = the locations and materials that came along with them
+
+// an offcut with a photo or a note of its own was a real piece of wood, whatever it was cut from
+const SAMPLE_NOTE = 'One corner is missing';
+const isSample = (p) =>
+  !!p.s && p.s[0] === (p.note || '') && !(p.off && (p.photos?.length || (p.note && p.note !== SAMPLE_NOTE)));
+const samplesIn = (p) => (isSample(p) ? p.q : Math.min(p.sq || 0, p.q));
+
+const supplyLook = (s) =>
+  JSON.stringify([
+    ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
+    ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
+    ...(s.base ? [s.base] : []),
+    ...(s.ral ? [s.ral] : []),
+  ]);
+const lookOf = (x) => {
+  try {
+    return JSON.parse(x.s);
+  } catch {
+    return [];
+  }
+};
+// Renaming a location changed how they look, too, and then the name of the picture was that on another device. Only editing or
+// counting one leaves the time of it in ed. With a barcode it stands for something real
+const isSampleSupply = (s) => {
+  if (!s.s || s.eans?.length) return false;
+  if (s.s === supplyLook(s)) return true;
+  const rough = (look) => JSON.stringify(look.map((x, i) => (i === 3 ? '' : i === 5 ? !!x : x)));
+  return !s.ed && rough(lookOf(s)) === rough(JSON.parse(supplyLook(s)));
+};
+
+const projectLook = (pr) =>
+  JSON.stringify([pr.name, pr.client, pr.due, pr.pic, pr.parts.map((x) => [x.name, x.m, x.t, x.l, x.w, x.q])]);
+// without the materials, as renaming one changed them here as well
+const looksLikeSample = (pr) => {
+  const rough = ([name, client, due, pic, parts = []]) =>
+    JSON.stringify([name, client, due, pic, parts.map(([part, , ...sizes]) => [part, ...sizes])]);
+  return !!pr.s && rough(lookOf(pr)) === rough(JSON.parse(projectLook(pr)));
+};
+// own wood that is reserved for it or was used for it makes a project his own; what was used of samples is not in state.uses
+const isSampleProject = (pr) =>
+  looksLikeSample(pr) &&
+  !state.uses.some((u) => u.pr === pr.id) &&
+  !pr.plan.some((s) => {
+    const p = pieceById(s.p);
+    return p && samplesIn(p) < p.q;
+  });
+
+// One shared entry without what is made up in it, null if nothing is left. For merge.js: two devices take the samples out of the same
+// entry at the same time, and that must not count twice. What stays loses its mark, so it can't be taken for a sample later on. A project needs the rest of the stock to tell, so it stays as it is
+function withoutSample(kind, x) {
+  if (!x) return x;
+  if (kind === 's' && (x.s || x.sq)) {
+    const { s, sq, ...own } = x,
+      q = x.q - samplesIn(x);
+    return q > 0 ? { ...own, q } : null;
+  }
+  if (kind === 'u' && x.s) {
+    const { s, ...own } = x;
+    return isSampleSupply(x) ? null : own;
+  }
+  if (kind === 't' && x.s) {
+    const { s, ...own } = x,
+      real = (ms) => (ms === s ? 0 : ms);
+    return { ...own, last: real(x.last), was: real(x.was) };
+  }
+  return x;
+}
+
+// takes them all out of state. Nothing happens where there are none
+function removeSamples() {
+  const { stock, projects, supplies } = state;
+  state.projects = projects.filter((pr) => !isSampleProject(pr)); // first, while its pieces are still known
+  for (const pr of state.projects) delete pr.s;
+  // a real project that counted on made-up wood has to find other wood, and he should know
+  const gone = new Map(stock.filter((p) => samplesIn(p) === p.q).map((p) => [p.id, p])),
+    lost = unique(
+      state.projects.flatMap((pr) =>
+        pr.plan
+          .filter((s) => gone.has(s.p))
+          .map((s) => {
+            const p = gone.get(s.p);
+            return `${pieceName(p)}${p.no ? ` (${p.no})` : ''} for ${pr.name}`;
+          }),
+      ),
+    );
+  if (lost.length)
+    state.news = `The sample pieces are gone for good. No longer reserved, as it was one of them: ${lost.join('; ')}.`;
+  const clean = (kind, list) => list.map((x) => withoutSample(kind, x)).filter(Boolean);
+  state.stock = clean('s', stock);
+  state.supplies = clean('u', supplies);
+  state.tasks = clean('t', state.tasks);
+  if (state.used && isSample(state.used)) Object.assign(state, freshNavigation()); // its offcuts were being added
+  // nobody wrote those numbers on anything, so the first real piece gets number 1
+  if (gone.size && !state.stock.length && !state.ownNo && !state.sync) state.lastNo = 0;
+  if (state.smp) {
+    const { locs, mats } = state.smp,
+      usedAt = (l) => [...state.stock, ...state.supplies].some((p) => p.loc === l),
+      left = state.locs.filter((l) => !locs.includes(l) || usedAt(l)),
+      wood = [...state.stock, ...state.projects.flatMap((pr) => pr.parts)];
+    if (left.length) state.locs = left;
+    if (!state.locs.includes(state.lastLoc)) state.lastLoc = state.locs[0];
+    state.mats = state.mats.filter((m) => !mats.includes(m.n) || wood.some((p) => p.m === m.n));
+  }
+  delete state.smp;
 }
 
 /* ==== sentence.js ==== */
@@ -7590,9 +7441,11 @@ const onePlaceEach = (plan) => {
     }))
     .filter((s, i) => s.cuts.length || s.whole || !plan[i].cuts.length);
 };
-const tickedLast = (x) => (x.last === x.s ? 0 : x.last);
 // one item, or null where it doesn't exist (any more). kind = the letter its key starts with, see sync.js
 function mergeItem(kind, base, mine, theirs) {
+  [base, mine, theirs] = [base, mine, theirs].map((x) => withoutSample(kind, x)); // see samples.js
+  // a sample project taken away here, and there somebody has made it his own meanwhile
+  if (kind === 'p' && base && (!mine || !theirs) && looksLikeSample(base)) return mine || theirs;
   if (alike(mine, base)) return theirs;
   if (alike(theirs, base)) return mine;
   if (!base && alike(mine, theirs)) return mine;
@@ -7601,8 +7454,8 @@ function mergeItem(kind, base, mine, theirs) {
     const x = mine || theirs;
     return base && kind === 's' && x.q > base.q ? { ...x, q: x.q - base.q } : base ? null : x;
   }
-  // a task that is ready-made on both: the later tick counts, and a made-up one from the samples counts least
-  if (kind === 't' && !base) return tickedLast(mine) > tickedLast(theirs) ? mine : theirs;
+  // a task that is ready-made on both: the later tick counts
+  if (kind === 't' && !base) return mine.last > theirs.last ? mine : theirs;
   const out = mergeFields(base || {}, mine, theirs, kind !== 'm');
   return kind === 's' && !out.q ? null : out;
 }
@@ -7618,7 +7471,7 @@ function mergeItem(kind, base, mine, theirs) {
 // Nobody calls this when something changes. noteDay() compares with what was there the last time the app saved, so no way of adding or
 // using something can be forgotten, and a slip that is put right the same day leaves nothing behind. It must not see what comes from
 // elsewhere, as another device has noted that already: forgetDay() after anything that replaces the stock.
-// All numbers, so what two devices noted on the same day is simply added up, see mergeDay(). Samples are left out.
+// All numbers, so what two devices noted on the same day is simply added up, see mergeDay().
 
 let dayBase = null;
 const forgetDay = () => (dayBase = null);
@@ -7626,10 +7479,10 @@ const ownLook = () => ({
   w: new Map(state.stock.map((p) => [p.id, area(p) * p.q])),
   s: new Map(state.supplies.map((s) => [s.id, supplyTotal(s)])),
   l: new Map([
-    ...state.supplies.filter((s) => s.low && !isSampleSupply(s)).map((s) => ['u' + s.id, s.want || 1]),
+    ...state.supplies.filter((s) => s.low).map((s) => ['u' + s.id, s.want || 1]),
     ...state.extras.map((x) => ['x' + x.id, x.at ? 0 : 1]),
     ...state.projects
-      .filter((pr) => !isSampleProject(pr) && pr.parts.some((x) => x.buy || x.got))
+      .filter((pr) => pr.parts.some((x) => x.buy || x.got))
       .map((pr) => ['p' + pr.id, pr.parts.map((x) => [x.buy || 0, x.got || 0]).join()]),
   ]),
 });
@@ -7641,11 +7494,11 @@ function noteDay() {
   const day = { w: {}, s: {}, l: {} };
   for (const p of state.stock) {
     const known = was.w.has(p.id);
-    if (!known && (p.off || isSample(p))) continue; // an offcut was here all along
+    if (!known && p.off) continue; // an offcut was here all along
     if (now.w.get(p.id) !== was.w.get(p.id)) day.w[p.id] = now.w.get(p.id) - (was.w.get(p.id) || 0);
   }
   for (const s of state.supplies)
-    if (now.s.get(s.id) !== (was.s.get(s.id) || 0) && !isSampleSupply(s))
+    if (now.s.get(s.id) !== (was.s.get(s.id) || 0))
       day.s[`${s.id}|${s.ml || s.k}`] = now.s.get(s.id) - (was.s.get(s.id) || 0);
   for (const k of new Set([...now.l.keys(), ...was.l.keys()])) if (now.l.get(k) !== was.l.get(k)) day.l[k] = 1;
   if (!['w', 's', 'l'].some((k) => Object.keys(day[k]).length)) return;
@@ -7693,42 +7546,6 @@ const dayNo = (d) => Math.round(Date.parse(d) / DAY_MS),
   dayFrom = (n) => new Date(n * DAY_MS).toISOString().slice(0, 10),
   weekdayOf = (n) => (n + 3) % 7; // 0 = Monday
 
-// Half a year of made-up history, so that the statistics have something to show while the app is tried out. It is worked out here and
-// never saved, sent or backed up, so it can't get mixed up with real days, and it is there only as long as the samples are:
-// "Remove samples" takes it away. Always the same, as the numbers come from a fixed start.
-const MADE_UP = ['2026-07-01', '2026-12-28'];
-let madeUp = null;
-function madeUpDays() {
-  if (madeUp) return madeUp;
-  let seed = 20261230,
-    store = 46e6; // mm² in the made-up rack, which decides when wood is delivered
-  const chance = () => {
-      seed = (seed * 48271) % 2147483647;
-      return seed / 2147483647;
-    },
-    [from, to] = MADE_UP.map(dayNo),
-    // how busy he was: holidays in August, a big kitchen in autumn, everything has to be done before Christmas
-    mood = (d) =>
-      d >= '2026-12-23' ? 0 : d >= '2026-11-30' ? 1.5 : d >= '2026-10-01' && d < '2026-10-24' ? 1.35 : d >= '2026-08-08' && d < '2026-08-24' ? 0 : 0.8; // prettier-ignore
-  madeUp = new Map();
-  for (let n = from; n <= to; n++) {
-    const d = dayFrom(n),
-      week = [0.9, 1, 0.75, 1, 1.15, 0.45, 0][weekdayOf(n)],
-      busy = mood(d) * week * (0.25 + 1.2 * chance());
-    if (busy < 0.32) continue;
-    const day = { n: Math.round(1 + busy * 5), in: 0, out: Math.round(busy * (0.5 + chance()) * 17) * 1e5, mlOut: 0 };
-    day.out = Math.min(day.out, store);
-    store -= day.out;
-    if (store < 30e6 && weekdayOf(n) < 5) {
-      day.in = [3125000, 5796000, 4500000][n % 3] * 5;
-      day.n += 3;
-      store += day.in;
-    }
-    if (chance() < 0.3) day.mlOut = [375, 750, 750, 1000, 2500][Math.floor(chance() * 5)];
-    madeUp.set(n, { ...day, net: day.in - day.out });
-  }
-  return madeUp;
-}
 // Everything known, by day number: n = how many different things changed, in and out = wood in mm², net = what that did to the stock,
 // mlOut = liquids used up. from = since when it can be told how much wood there was
 function workshopDays() {
@@ -7741,13 +7558,13 @@ function workshopDays() {
     since = state.days.map((x) => x.d).sort()[0] || '9999',
     added = (x) => x.on > 0 && dayOf(new Date(x.on)) < since; // before there was a record: only what is still there is known
   for (const p of state.stock)
-    if (added(p) && !p.off && !isSample(p)) {
+    if (added(p) && !p.off) {
       const x = at(dayOf(new Date(p.on)));
       x.n++;
       x.in += area(p) * p.q;
       x.net += area(p) * p.q;
     }
-  for (const s of state.supplies) if (added(s) && !isSampleSupply(s)) at(dayOf(new Date(s.on))).n++;
+  for (const s of state.supplies) if (added(s)) at(dayOf(new Date(s.on))).n++;
   for (const { d, w, s, l } of state.days) {
     const wood = Object.values(w),
       things = wood.length + Object.keys(s).length + Object.keys(l).length;
@@ -7765,13 +7582,7 @@ function workshopDays() {
     x.out += a;
     x.net -= a;
   }
-  const samples = hasSamples();
-  if (samples)
-    for (const [n, day] of madeUpDays()) {
-      const x = at(dayFrom(n));
-      for (const k in day) x[k] += day[k];
-    }
-  return { days, from: samples ? dayNo(MADE_UP[0]) : since === '9999' ? dayNo(dayOf()) : dayNo(since), samples };
+  return { days, from: since === '9999' ? dayNo(dayOf()) : dayNo(since) };
 }
 
 /* ==== similar.js ==== */
@@ -9993,6 +9804,17 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.79',
+    '31 Dec 2026, 12:15',
+    [
+      'There are no samples any more: no made-up wood, hardware, paint, projects, maintenance dates or statistics. “Load samples” and “Remove samples” in App settings are gone too. A new phone starts empty.',
+      'Samples that are still on a device or in the shared stock disappear by themselves the first time each device opens this version. They don’t come back after signing out, from an old backup or with Undo.',
+      'Your own things stay. That includes samples you have edited, and your own pieces that were added to a sample: then only the made-up ones are taken off the count.',
+      'If one of your projects had a sample piece reserved, a message says which one. The part is open again.',
+      'Repaired: with the app open in two windows side by side, one could bring back what was removed or used in the other.',
+    ],
+  ],
   [
     '0.78',
     '31 Dec 2026, 10:33',
@@ -13015,11 +12837,7 @@ const projectRow = (pr) => {
     open: ['openproject', pr.id],
     name: 1,
     title: projectHtml(pr),
-    facts: [
-      sideBySide(isSampleProject(pr) && 'Sample', esc(pr.client), dayText(pr.date), dueText(pr)),
-      s.q && partsText(s.q),
-      reservedText(pr),
-    ],
+    facts: [sideBySide(esc(pr.client), dayText(pr.date), dueText(pr)), s.q && partsText(s.q), reservedText(pr)],
     extra: pr.done ? '' : statusTags(s, s.q),
     pic: pic && `<img src="${esc(pic)}" alt="">`,
   });
@@ -13129,7 +12947,7 @@ ${
       ready = s.q > 0 && s.cut + s.got === s.q, // nothing left to plan, buy or cut
       pic = state.pics[pr.pic];
     return {
-      h: `<div><h1>${projectHtml(pr)}</h1><p class="soft">${[isSampleProject(pr) && 'Sample', esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q)].filter(Boolean).join('<br>')}</p></div><div class="seg three" role="group" aria-label="Status">${[
+      h: `<div><h1>${projectHtml(pr)}</h1><p class="soft">${[esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q)].filter(Boolean).join('<br>')}</p></div><div class="seg three" role="group" aria-label="Status">${[
         ['0', 'Planning', !pr.done && !pr.on],
         ['1', 'In progress', !pr.done && pr.on],
         ['done', 'Done', pr.done],
@@ -14322,7 +14140,6 @@ const actions = {
         ...originOf({ re: f.re, off: f.left || f.off }),
         ...(f.id ? { ...(f.on && { on: f.on }), ed: Date.now() } : { on: Date.now() }),
       };
-    if (f.left && state.used?.s) p.s = [p.note]; // what is left of a sample is a sample too
     const twin = !f.id && !f.apart && twinOf(p);
     if (twin && !f.join) return go('a_twin');
     rememberUndo(
@@ -14338,7 +14155,6 @@ const actions = {
     else if (at >= 0) state.stock[at] = p;
     else state.stock.push(p);
     state.lastLoc = p.loc;
-    if (!p.s) state.ownNo = 1;
     if (at >= 0) return f.list ? actions.finish() : backToPiece(p);
     const left = !!(f.left && state.used),
       id = (twin || p).id;
@@ -14463,6 +14279,7 @@ const actions = {
     if (days) restoreDays(days);
     forgetDay();
     state.find.got = g || 0;
+    removeSamples();
     numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
       state.used = JSON.parse(u.used);
@@ -14488,42 +14305,6 @@ const actions = {
     state.used = null;
     render();
     if (top !== null) $('view').scrollTop = top;
-  },
-  samples() {
-    rememberUndo('Samples added.');
-    addSamples();
-    addSampleProjects();
-    addSampleSupplies();
-    addSampleTimes();
-    forgetDay();
-    render();
-  },
-  // takes out only what the samples brought: own and edited pieces stay, and so does every material and location in use
-  nosamples() {
-    rememberUndo('Samples removed.');
-    removeSampleTimes();
-    state.projects = state.projects.filter((pr) => !isSampleProject(pr)); // first, while its pieces are still known
-    state.supplies = state.supplies.filter((s) => !isSampleSupply(s));
-    state.stock = state.stock.filter((p) => samplesIn(p) < p.q);
-    for (const p of state.stock) {
-      p.q -= samplesIn(p);
-      delete p.sq;
-    }
-    if (!state.ownNo) state.lastNo = 0; // nobody wrote those on anything, so the first real piece gets number 1
-    const x = state.smp || { locs: [], mats: [] };
-    state.smp = null;
-    forgetDay();
-    homeFact = null; // it may have been about them
-    const locs = state.locs.filter(
-      (l) => !x.locs.includes(l) || [...state.stock, ...state.supplies].some((p) => p.loc === l),
-    );
-    if (locs.length) state.locs = locs;
-    if (!state.locs.includes(state.lastLoc)) state.lastLoc = state.locs[0];
-    state.mats = state.mats.filter(
-      (m) =>
-        !x.mats.includes(m.n) || [state, ...state.projects].some((x) => (x.stock || x.parts).some((p) => p.m === m.n)),
-    );
-    render();
   },
   async backup() {
     const at = Date.now(); // what changes while the file is being saved is not in it
@@ -14583,7 +14364,7 @@ const actions = {
     state.lastNo = Math.max(before.lastNo || 0, d.lastNo);
     state.given = { ...d.given };
     for (const k in before.given) state.given[k] = Math.max(state.given[k] || 0, before.given[k]);
-    state.ownNo = 1;
+    removeSamples(); // older ones may have some
     numberStock();
     state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere
     if (!save() || !(await savePhotos())) {
@@ -14761,7 +14542,6 @@ const actions = {
     deleteReceiptFiles(state.receipts.map((r) => r.id));
     state = freshState();
     migratePhotos();
-    addDemoPhotos();
     document.body.classList.remove('shownotes');
     shownScreen = '';
     render();
@@ -15518,7 +15298,7 @@ Object.assign(actions, {
 //                   ml = size of a bucket in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
-//                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces, s = still a sample, see presets.js
+//                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces
 //                   eans = the barcodes on its packaging, missing = none, see scan.js
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
 //   state.sid       the one whose page is open
@@ -15604,41 +15384,6 @@ const supplyChanged = (s, before) => {
 const suppliesToBuy = (list) =>
   list.map((s) => (wanted(s) ? `${wanted(s)}x  ` : '') + supplyName(s) + (s.no ? `  (${s.no})` : '')).join('\n');
 
-// A sample that is there already keeps its counts and only gets what it lacks: samples had no pictures, types or places up to 0.47
-function addSampleSupplies() {
-  for (const { pic, place, ...x } of sampleSupplies()) {
-    const there = state.supplies.find(
-      (y) => isSampleSupply(y) && ['k', 'name', 'ml', 'len', 'd'].every((f) => y[f] === x[f]),
-    );
-    if (there?.pics.length) continue;
-    const s = there || { ...x, id: newId(), on: Date.now() };
-    s.loc ||= state.locs[place] || '';
-    s.no ||= x.no;
-    if (x.base) s.base ??= x.base;
-    s.pics = pic ? [addPic(drawSample(pic))] : [];
-    s.s = supplyLook(s);
-    if (!there) state.supplies.push(s);
-  }
-}
-// This one came with the RAL codes. Two devices that share their stock both add it, so it has the same id on both and stays one
-const NEW_SAMPLE = { name: 'Capacryl PU-Satin', id: 1798640000000000 };
-function addNewSample({ pic, place, ...x }) {
-  if (supplyById(NEW_SAMPLE.id)) return;
-  const s = { ...x, id: NEW_SAMPLE.id, on: Date.now(), loc: state.locs[place] || '', pics: [addPic(drawSample(pic))] };
-  s.s = supplyLook(s);
-  state.supplies.push(s);
-}
-// up to 0.60 there were no RAL codes: samples nobody has changed get theirs
-function addSampleColours() {
-  if (!hasSamples()) return;
-  for (const x of sampleSupplies().filter((x) => x.ral)) {
-    const s = state.supplies.find((y) => isSampleSupply(y) && y.k === x.k && y.name === x.name && y.ml === x.ml);
-    if (!s && x.name === NEW_SAMPLE.name) addNewSample(x);
-    if (!s || s.ral) continue;
-    s.ral = x.ral;
-    s.s = supplyLook(s);
-  }
-}
 // Up to 0.33 each had one picture, and the size of screws was part of the name
 function migrateSupplies() {
   for (const s of [...state.supplies, state.sup]) {
@@ -15710,7 +15455,7 @@ const supplyItem = (s, { place = true } = {}) => ({
   facts: [
     sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
     esc(ralText(s.ral)),
-    sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
+    sideBySide(place && s.loc && factHtml('place', esc(s.loc))),
   ],
   extra: s.low ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : 'To buy'], 'tobuy') : '',
   pic: supplyPicture(s),
@@ -15872,154 +15617,6 @@ Object.assign(actions, {
     render();
   },
 });
-
-/* ==== sample-pictures.js ==== */
-// Simple drawings for the samples of hardware and paint, so that nobody's photos are needed. Painted here once and then kept
-// as pictures like any other, because the backup only takes real pictures.
-//
-// Each takes the canvas, 600 × 600, and the colour or colours of the sample.
-
-const INK = '#33191c';
-const STEEL = ['#eef1f0', '#a9b2b1'];
-const BRASS = ['#f0d894', '#b98f3c'];
-const DRAWINGS = {
-  // a big plastic bucket with a handle
-  bucket(c, paint) {
-    shade(c, 'M150 190 L450 190 L418 500 Q300 530 182 500 Z', ['#ffffff', '#c9cfcd']);
-    shade(c, 'M165 300 L435 300 L423 425 Q300 445 177 425 Z', [paint, paint]);
-    line(c, 'M152 215 Q300 420 448 215', 9, '#7d8785');
-    shade(c, 'M135 160 Q300 130 465 160 L465 196 Q300 222 135 196 Z', ['#ffffff', '#b9c1bf']);
-    dot(c, 152, 215, 13, '#7d8785');
-    dot(c, 448, 215, 13, '#7d8785');
-  },
-  // a metal tin, its lid closed
-  tin(c, paint) {
-    shade(c, 'M165 185 L435 185 L435 480 Q300 520 165 480 Z', STEEL);
-    shade(c, 'M165 245 Q300 280 435 245 L435 430 Q300 468 165 430 Z', [paint, paint]);
-    shade(c, oval(300, 185, 145, 42), ['#f7f9f8', '#8f9998']);
-    shade(c, oval(300, 183, 108, 27), ['#c5cccb', '#eef1f0']);
-  },
-  // a square canister with a screw cap
-  canister(c, paint) {
-    shade(
-      c,
-      'M170 205 Q170 180 195 180 L405 180 Q430 180 430 205 L430 490 Q430 510 410 510 L190 510 Q170 510 170 490 Z',
-      STEEL,
-    );
-    shade(c, 'M170 270 L430 270 L430 440 L170 440 Z', [paint, paint]);
-    shade(c, 'M215 110 L285 110 L285 180 L215 180 Z', [INK, INK]);
-    line(c, 'M320 178 Q320 135 360 135 Q400 135 400 178', 14, '#7d8785');
-  },
-  // a box of screws with one of them on the label
-  box(c, metal) {
-    shade(c, 'M110 250 L300 320 L300 520 L110 440 Z', ['#c79b69', '#b58755']);
-    shade(c, 'M300 320 L490 250 L490 440 L300 520 Z', ['#dbb486', '#cda374']);
-    shade(c, 'M110 250 L300 185 L490 250 L300 320 Z', ['#ecccA3', '#dfb98b']);
-    c.save();
-    c.translate(300, 150);
-    c.rotate(-0.35);
-    screw(c, metal);
-    c.restore();
-  },
-  // for kitchen doors: the cup on the left, the arm on the right
-  concealed(c) {
-    shade(c, 'M250 255 L470 255 Q490 255 490 275 L490 325 Q490 345 470 345 L250 345 Z', STEEL);
-    shade(
-      c,
-      'M120 200 Q120 180 140 180 L260 180 Q280 180 280 200 L280 400 Q280 420 260 420 L140 420 Q120 420 120 400 Z',
-      STEEL,
-    );
-    shade(c, oval(200, 300, 62, 62), ['#8f9998', '#d8dddc']);
-    for (const [x, y] of [[200, 208], [200, 392], [350, 300], [440, 300]]) hole(c, x, y); // prettier-ignore
-  },
-  // two leaves and the pin between them
-  butt(c, metal) {
-    leaves(c, metal, 150, 450, 140, 460);
-    for (const y of [190, 300, 410]) for (const x of [205, 395]) hole(c, x, y);
-  },
-  // the same, long and narrow
-  piano(c, metal) {
-    c.translate(300, 300);
-    c.rotate(0.6);
-    c.translate(-300, -300);
-    leaves(c, metal, 235, 365, 45, 555);
-    for (let y = 85; y < 540; y += 72) for (const x of [260, 340]) hole(c, x, y, 7);
-  },
-  // two rails, pulled apart
-  runner(c) {
-    c.translate(300, 300);
-    c.rotate(-0.3);
-    c.translate(-300, -300);
-    shade(c, 'M60 250 L390 250 L390 350 L60 350 Z', STEEL);
-    shade(c, 'M230 272 L550 272 L550 328 L230 328 Z', ['#ffffff', '#8f9998']);
-    for (const x of [105, 175, 480, 520]) hole(c, x, 300, 10);
-  },
-  // for shelves: three of them
-  pins(c, metal) {
-    for (const [x, y] of [
-      [190, 235],
-      [340, 300],
-      [215, 400],
-    ]) {
-      shade(c, `M${x} ${y - 17} L${x + 135} ${y - 17} L${x + 135} ${y + 17} L${x} ${y + 17} Z`, metal);
-      shade(c, `M${x - 22} ${y - 42} L${x + 8} ${y - 42} L${x + 8} ${y + 42} L${x - 22} ${y + 42} Z`, metal);
-    }
-  },
-  handle(c, colour) {
-    shade(c, 'M130 300 L175 300 L175 390 L130 390 Z', colour);
-    shade(c, 'M425 300 L470 300 L470 390 L425 390 Z', colour);
-    shade(
-      c,
-      'M110 250 Q110 235 125 235 L475 235 Q490 235 490 250 L490 285 Q490 300 475 300 L125 300 Q110 300 110 285 Z',
-      colour,
-    );
-  },
-};
-const oval = (x, y, a, b) => `M${x - a} ${y} A${a} ${b} 0 1 0 ${x + a} ${y} A${a} ${b} 0 1 0 ${x - a} ${y} Z`;
-// lighter on the left, darker on the right, with an outline
-function shade(c, path, [light, dark]) {
-  const p = new Path2D(path),
-    g = c.createLinearGradient(110, 0, 490, 0);
-  g.addColorStop(0, light);
-  g.addColorStop(1, dark);
-  c.fillStyle = g;
-  c.fill(p);
-  c.lineWidth = 6;
-  c.strokeStyle = INK;
-  c.stroke(p);
-}
-function line(c, path, width, colour) {
-  c.lineWidth = width;
-  c.strokeStyle = colour;
-  c.stroke(new Path2D(path));
-}
-function dot(c, x, y, r, colour) {
-  c.fillStyle = colour;
-  c.fill(new Path2D(oval(x, y, r, r)));
-}
-const hole = (c, x, y, r = 14) => dot(c, x, y, r, INK);
-function leaves(c, metal, left, right, top, bottom) {
-  shade(c, `M${left} ${top} L${right} ${top} L${right} ${bottom} L${left} ${bottom} Z`, metal);
-  shade(c, `M282 ${top - 12} L318 ${top - 12} L318 ${bottom + 12} L282 ${bottom + 12} Z`, metal);
-  for (let k = 1; k < 5; k++)
-    line(c, `M282 ${top + ((bottom - top) * k) / 5} L318 ${top + ((bottom - top) * k) / 5}`, 5, INK);
-}
-function screw(c, metal) {
-  shade(c, 'M-110 -13 L120 -13 L165 0 L120 13 L-110 13 Z', metal);
-  for (let x = -45; x < 125; x += 21) line(c, `M${x} -20 L${x + 11} 20`, 6, INK);
-  shade(c, 'M-155 -38 L-140 -38 L-105 -13 L-105 13 L-140 38 L-155 38 Z', metal);
-}
-// [drawing, colours], see sampleSupplies()
-function drawSample([name, colours]) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 600;
-  const c = canvas.getContext('2d');
-  c.fillStyle = '#dcebe3';
-  c.fillRect(0, 0, 600, 600);
-  c.lineJoin = c.lineCap = 'round';
-  DRAWINGS[name](c, colours);
-  return canvas.toDataURL('image/png');
-}
 
 /* ==== supply-form.js ==== */
 // Adding hardware or paint, one question after the other as for a piece of wood, with "Check and save" at the end. Editing starts there:
@@ -16434,7 +16031,6 @@ function addToSupply(s, x, id) {
   s.pics = [...new Set([...s.pics, ...x.pics])].slice(0, MAXPICS);
   if (x.eans) s.eans = readEans([...(s.eans || []), ...x.eans]);
   if (s.loc && !state.locs.includes(s.loc)) state.locs.push(s.loc);
-  delete s.s; // his own is in it now, so it doesn't leave with the samples
   if (old) {
     forgetDay(); // nothing new came in
     if (old.low && !s.low) Object.assign(s, { low: old.low, ...(old.want && { want: old.want }) });
@@ -17220,7 +16816,7 @@ Object.assign(actions, {
 // made, so every day starts with a fresh list, and when it was last done stays. Nothing is ever due and nothing reminds.
 //
 //   state.tasks  id, text, done 1 = ticked on the day of last, last = when it was ticked last, in ms, was = the last time before that day,
-//                for a tick by mistake, s = the made-up time that came with the samples; a real tick takes its place
+//                for a tick by mistake
 //   state.task   the one being typed in
 //
 // Ids are the same on every device for the ready-made ones and random for his own, so that lists can be brought together later.
@@ -17235,19 +16831,6 @@ const STARTER_TASKS = {
   safety: 'Check first aid kit and fire extinguisher',
 };
 const starterTasks = () => Object.entries(STARTER_TASKS).map(([id, text]) => ({ id, text, done: 0, last: 0, was: 0 }));
-// Made-up times for the ready-made ones, in days ago, to show what the list looks like after a year. One is left at "Not done yet".
-const SAMPLE_DAYS = { compressor: 24, blades: 95, extractor: 4, filters: 160, chisels: 65, safety: 400 };
-const isSampleTime = (x) => !!x.s && x.last === x.s;
-function addSampleTimes() {
-  for (const x of state.tasks) if (SAMPLE_DAYS[x.id] && !x.last) x.last = x.s = Date.now() - SAMPLE_DAYS[x.id] * 864e5;
-}
-function removeSampleTimes() {
-  for (const x of state.tasks) {
-    if (isSampleTime(x)) x.last = 0;
-    if (x.was === x.s) x.was = 0;
-    delete x.s;
-  }
-}
 const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
 const isTicked = (x) => !!x.done && isToday(x.last);
 const doneTasks = () => state.tasks.filter(isTicked).length;
@@ -19320,7 +18903,7 @@ function funFacts() {
   const small = state.stock.reduce((a, b) => (a && area(a) <= area(b) ? a : b), null);
   if (small && state.stock.length > 2)
     say('smallest', `Your smallest piece is ${sizeText(small)}. ${area(small) < A4 ? 'That is less than a sheet of A4. You never know.' : `That is ${about(area(small) / A4)} sheets of A4.`}`); // prettier-ignore
-  const old = state.stock.filter((p) => p.on > 0 && !isSample(p)).sort((a, b) => a.on - b.on)[0],
+  const old = state.stock.filter((p) => p.on > 0).sort((a, b) => a.on - b.on)[0],
     waits = old && Math.floor((Date.now() - old.on) / DAY_MS);
   if (waits >= 60)
     say('oldest', `${old.no ? `Piece ${old.no}` : `A piece of ${old.m}`} has been waiting for ${daysText(waits)}. It would like a purpose.`); // prettier-ignore
@@ -19544,7 +19127,7 @@ Object.assign(screens, {
       period = 'days';
       pageFact = homeFact?.text || nextFact();
     }
-    const { days, from, samples } = workshopDays(),
+    const { days, from } = workshopDays(),
       today = dayNo(dayOf()),
       hardware = suppliesIn('hardware'),
       paint = suppliesIn('paint'),
@@ -19556,7 +19139,7 @@ Object.assign(screens, {
       h: `<h1 class="vh">Statistics</h1>${pageFact ? `<section class="didyou"><h2>Did you know?</h2><p role="status">${esc(pageFact)}</p>${actionButton('otherfact', '', 'Tell me another', 'quiet')}</section>` : ''}
 <section class="field"><h2>In stock</h2>${pieces ? woodPie() : ''}<dl class="tiles">${tile(pieces, pieces === 1 ? 'piece of wood' : 'pieces of wood')}${paint.length ? tile(about(litres(liquidMl())), 'litres of paint, if every bucket is full') : ''}${boxes ? tile(boxes, boxes === 1 ? 'box of screws' : 'boxes of screws') : ''}${single ? tile(single, 'hinges and other hardware') : ''}</dl></section>
 <section class="field"><h2>Busy and quiet times</h2>${settingSwitch('period', 'Busy and quiet times', period, [['days', 'Days'], ['weeks', 'Weeks'], ['months', 'Months']]).replace('class="seg"', 'class="seg thirds"')}${PERIODS[period](days, today)}</section>
-${stockChart(days, from, today)}${samples ? '<p class="soft madeup">The history from July to December 2026 is made up. It goes with “Remove samples” in App settings.</p>' : ''}`, // prettier-ignore
+${stockChart(days, from, today)}`, // prettier-ignore
     };
   },
 });
@@ -19639,23 +19222,6 @@ const backupWaiting = () => {
     receipts && receiptsText(receipts),
   ].filter(Boolean);
 };
-const samplesRow = () => {
-  const pieces = state.stock.reduce((s, p) => s + samplesIn(p), 0),
-    projects = state.projects.filter(isSampleProject).length,
-    supplies = state.supplies.filter(isSampleSupply).length,
-    dates = state.tasks.filter(isSampleTime).length,
-    all = [
-      pieces && piecesText(pieces),
-      projects && projectsText(projects),
-      supplies && suppliesText(supplies),
-      (pieces || projects || supplies) && 'made-up statistics',
-      dates && (dates === 1 ? '1 maintenance date' : `${dates} maintenance dates`),
-    ].filter(Boolean);
-  return all.length
-    ? setRow('s-nosamples', 'nosamples', '', 'Remove samples', { small: all.join(', ') })
-    : setRow('s-samples', 'samples', '', 'Load samples', { small: 'Made-up stock and projects to try things out' });
-};
-
 // widths of common saw blades, and the cautious one that counts as long as nothing is set
 const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
 
@@ -19676,7 +19242,7 @@ Object.assign(screens, {
             : state.backed
               ? `Last saved ${esc(state.backed)}`
               : '',
-        }) + samplesRow(),
+        }),
         'Your data',
       )}${setCard(
         exampleDrawing(referenceKey(), `Example with ${reference().name.toLowerCase()}`) +
@@ -20877,6 +20443,7 @@ function takeIn(changes) {
     putItem(state, key, mergeKey(key, base, sharedItem(state, key), theirs));
   }
   inOrder(state);
+  removeSamples();
   // one side removed a material or location that the other side has just used
   for (const p of state.stock) {
     if (!materialByName(p.m)) state.mats.push({ n: p.m, t: [p.t], full: [] });
@@ -21338,11 +20905,11 @@ async function signIn(email, password) {
     who: { ...who, ...place },
     empty: !docs.some((x) => x.v !== null && x.key[0] !== 'c'),
     own: {
-      pieces: countPieces(state.stock.filter((p) => !isSample(p))),
-      projects: state.projects.filter((pr) => !pr.loose && !isSampleProject(pr)).length,
+      pieces: countPieces(state.stock),
+      projects: state.projects.filter((pr) => !pr.loose).length,
     },
   };
-  // an empty workspace gets all there is, samples included; otherwise samples stay out and he decides about the rest
+  // an empty workspace gets all there is; otherwise he decides
   if (!joining.empty && (joining.own.pieces || joining.own.projects)) go('join', 1);
   else await joinNow(joining.empty);
 }
@@ -21355,13 +20922,8 @@ async function joinNow(add) {
     return showError('This device has no room left for syncing.');
   }
   if (add) {
-    if (!empty) {
-      state.projects = state.projects.filter((pr) => !isSampleProject(pr));
-      state.supplies = state.supplies.filter((s) => !isSampleSupply(s));
-      state.stock = state.stock.filter((p) => !isSample(p));
-      // the ready-made tasks are there already, or somebody has removed them
-      state.tasks = state.tasks.filter((x) => !STARTER_TASKS[x.id] || (x.last && !isSampleTime(x)));
-    }
+    // the ready-made tasks are there already, or somebody has removed them
+    if (!empty) state.tasks = state.tasks.filter((x) => !STARTER_TASKS[x.id] || x.last);
     freshIds();
   } else {
     for (const k of [...SHARED_LISTS, 'days']) state[k] = [];
@@ -21388,6 +20950,7 @@ function signOut() {
     if (k !== 'tasks') state[k] = old ? old[k] : fresh[k];
     else if (!old || old.tasks) state.tasks = old?.tasks || starterTasks(); // up to 0.52 they were not shared, so they stay
   state.days ??= [];
+  removeSamples(); // it may be from before 0.79
   forgetDay();
   delete state.sync;
   idToken = '';
@@ -21628,7 +21191,7 @@ const start = async (d) => {
     } // never overwrite what could still be rescued
   if (!o && !raw && !seenVersion()) markVersionSeen(); // on a new phone nothing has changed yet
   if (o?.stock && !o.mm) toMillimetres(o);
-  state = o && o.stock ? (o.r2 ? o : addLookalike(o)) : freshState();
+  state = o && o.stock ? o : freshState();
   if (!state.mats) {
     state.mats = startMaterials();
     state.locs = startLocations();
@@ -21671,9 +21234,7 @@ const start = async (d) => {
     } // photos from earlier versions move over first, and only then leave localStorage
     else photoDb = null;
   }
-  addDemoPhotos();
-  markSamplesOnce();
-  if (state.stock.some((p) => !isSample(p))) state.ownNo = 1;
+  removeSamples();
   numberStock();
   if (!d && awayForLong()) startAtHome();
   if (!d && !opened && !SUPPLY_SCREENS.includes(state.v)) state.tab = 'wood';
@@ -21687,16 +21248,30 @@ const start = async (d) => {
 };
 // the same app open twice: the older window catches up when it is looked at again
 let changedElsewhere = 0;
-addEventListener('storage', (e) => {
-  if (e.key === STORAGE_KEY) changedElsewhere = 1;
-});
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && changedElsewhere) {
-    changedElsewhere = 0;
-    shownScreen = '';
-    start();
+const catchUp = () => {
+  if (document.hidden || !changedElsewhere) return;
+  changedElsewhere = 0;
+  shownScreen = '';
+  start();
+};
+// Side by side both are in view, and whatever the older one saves next would bring back what is gone. So it catches up right away, but
+// only when it is about the stock and the like: how syncing goes is saved all the time, and the two would keep waking each other
+const whatCounts = (text) => {
+  try {
+    const s = JSON.parse(text);
+    return JSON.stringify([...OWN_LISTS, 'receipts', 'saw'].map((k) => s[k]));
+  } catch {
+    return '';
   }
+};
+addEventListener('storage', async (e) => {
+  if (e.key !== STORAGE_KEY) return;
+  changedElsewhere = 1;
+  if (document.hidden || whatCounts(e.oldValue) === whatCounts(e.newValue)) return;
+  await quietMoment();
+  catchUp();
 });
+document.addEventListener('visibilitychange', catchUp);
 // In the installed app, the phone's own back button goes one screen back instead of closing the app.
 let ignorePops = 0;
 function syncHistory() {
@@ -21743,7 +21318,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-db0a381a') {
+    if (all.length && all.at(-1) !== 'sheet-stock-efc8e63e') {
       due = true;
       swap();
     }

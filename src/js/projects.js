@@ -2,7 +2,7 @@
 //
 //   state.projects  id, name, client, date as 2026-12-31 (the day it was created, until someone changes it), pic = key of its picture in
 //                   state.pics, due = promised delivery, a day or empty, on 1 = in progress, 0 = planning, done 1 = done and in the archive,
-//                   s = still a sample, see presets.js, parts, plan,
+//                   parts, plan,
 //                   used = what was taken from the stock for it, skip = ids of pieces he doesn't want to use for it
 //                   let = the letters its cuts are labelled with, see "Labels" below
 //                   loose 1 = no project at all: it only holds what is on the shopping list for nothing in particular

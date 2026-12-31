@@ -27,7 +27,7 @@ const newNumber = (m) => {
   const round = ROUNDS[Math.floor((n - 1) / MOST_NUMBER)];
   return (LETTERS[woodKind(m)] || 'X') + (round === undefined ? n : round + (((n - 1) % MOST_NUMBER) + 1));
 };
-// for samples, stock saved before there were numbers, backups, and what was added while there were none left. Returns how many were given
+// for stock saved before there were numbers, backups, and what was added while there were none left. Returns how many were given
 function numberStock() {
   const taken = new Set();
   let given = 0;

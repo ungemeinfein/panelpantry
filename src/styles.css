@@ -4399,9 +4399,6 @@ button small > .ral {
   min-height: 1.4em;
   font-size: 18px;
 }
-.madeup {
-  font-size: 16px;
-}
 /* ---- App settings and the other pages behind the menu: rows in cards, see settings.js and docs/settings.md ----
    Seldom used and never in a hurry, so rows are 56 px high here, not the 76 of the buttons in the workshop */
 .setgroup {

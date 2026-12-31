@@ -2,7 +2,7 @@
 //
 //   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in mm, q how many,
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
-//            s = still a sample piece, sq = how many of them are samples when own ones were added, no = the number written on the wood, see numbers.js,
+//            no = the number written on the wood, see numbers.js,
 //            re 1 = reclaimed, off 1 = an offcut, see usage.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
 //            as = the name it came with, when renamed; cut = own price per cut metre in €; buy = own prices, which come before those in prices.js: per thickness and sheet size (see buyKey): m2 price per m² in €, no = the supplier's product number; the key 12|cut is for parts cut to size
@@ -24,7 +24,7 @@
 //   tasks    the maintenance checklist, see tasks.js; task = the item being typed in
 //   undo     what the undo bar brings back
 //   given    the last number of a cut for each pair of letters, see "Labels" in projects.js
-//   lastNo   the last number given to a piece; ownNo 1 = not only to samples
+//   lastNo   the last number given to a piece; ownNo 1 (up to 0.78) = not only to samples, see samples.js, which also says what s, sq and smp are
 //   label    the new piece whose number is on show, to be written on it: id, n = how many are new, left = an offcut, old = number of the piece it came from
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
@@ -35,7 +35,7 @@
 //   sync     while signed in: what this device and the server agreed on, see sync.js; kept = photos of shared pieces while signed out
 //   news     what happened on another device and he should know, until he taps OK
 //   mm 1     sizes are in mm; without it they are in cm, as up to version 0.14
-//   r2..r5   which one-time conversions of older data are done
+//   r2..r10  which one-time conversions of older data are done; only r3 still counts
 //
 // These short names are in saved data and backup files, so they have to stay.
 
@@ -47,10 +47,8 @@ let state,
   recogniser = null,
   micMessage = '';
 const freshState = () => ({
-  r2: 1,
-  r5: 1,
   mm: 1,
-  stock: samplePieces(),
+  stock: [],
   mats: startMaterials(),
   projects: [],
   work: 0,
@@ -61,9 +59,8 @@ const freshState = () => ({
   given: {},
   extra: { text: '' },
   receipts: [],
-  ...(HOSTED
-    ? { locs: ['Workshop', 'Storage shed'], lastLoc: 'Workshop' }
-    : { locs: startLocations(), lastLoc: 'Rack 2' }),
+  locs: startLocations(),
+  lastLoc: startLocations()[0],
   ...freshNavigation(),
 });
 // m and t hold every material and thickness that will do; empty means it doesn't matter
@@ -214,86 +211,4 @@ function migratePhotos() {
     d[0].forEach(fix);
     state.undo.data = JSON.stringify(d);
   }
-}
-// They also take the place of the grey drawings that earlier versions used. Photos someone took themselves stay.
-function addDemoPhotos() {
-  if (HOSTED || state.r4) return;
-  state.r4 = 1;
-  const old = Object.keys(state.pics).filter((k) => state.pics[k].startsWith('data:image/svg')),
-    tidy = (p) => {
-      if (p?.photos) p.photos = p.photos.filter((k) => !old.includes(k));
-    };
-  state.stock.forEach(tidy);
-  tidy(state.form);
-  tidy(state.used);
-  old.forEach((k) => delete state.pics[k]);
-  for (const p of state.stock)
-    if (
-      DEMO_PHOTOS[p.id] &&
-      !p.photos.length &&
-      (p.id === 15
-        ? p.l === 2100
-        : sampleRows().some((q) => q.id === p.id && q.m === p.m && q.t === p.t && q.l === p.l && q.w === p.w))
-    )
-      p.photos = DEMO_PHOTOS[p.id].map(addPic);
-}
-function addSamples() {
-  const new_ = { locs: [], mats: [] };
-  for (const p of samplePieces()) {
-    p.photos = (DEMO_PHOTOS[p.id] || []).map(addPic);
-    delete p.photo;
-    p.id = newId();
-    if (!state.locs.includes(p.loc)) {
-      state.locs.push(p.loc);
-      new_.locs.push(p.loc);
-    }
-    if (!materialByName(p.m)) new_.mats.push(p.m);
-    learnPresets(p);
-    state.stock.push(p);
-  }
-  state.smp = new_;
-  numberStock();
-}
-function addSampleProjects() {
-  for (const x of sampleProjects()) {
-    const pr = { ...blankProject(), ...x };
-    pr.s = projectLook(pr);
-    if (!state.projects.some((y) => y.s === pr.s && isSampleProject(y))) state.projects.push(pr);
-  }
-}
-const hasSamples = () =>
-  state.stock.some(isSample) || state.projects.some(isSampleProject) || state.supplies.some(isSampleSupply);
-// Once per phone. Hosted copies from the first hour started empty: they get the samples next to whatever is there, unless someone already loaded or removed them.
-// Elsewhere the samples were there, but not marked yet.
-function markSamplesOnce() {
-  if (!state.r6) addSampleProjects();
-  state.r6 = 1;
-  // whoever has removed the samples doesn't get new ones
-  // r7 was the first eight for hardware and paint, r8 the ones with pictures, r9 the times in the maintenance checklist, r10 the RAL codes
-  if (!state.r8 && hasSamples()) addSampleSupplies();
-  state.r7 = state.r8 = 1;
-  if (!state.r9 && hasSamples()) addSampleTimes();
-  state.r9 = 1;
-  if (!state.r10) addSampleColours();
-  state.r10 = 1;
-  if (state.r5) return;
-  state.r5 = 1;
-  if (HOSTED) {
-    if (!('smp' in state) && !state.stock.some(isSample)) addSamples();
-    return;
-  }
-  const a = samplePieces();
-  for (const p of state.stock)
-    if (
-      a.some(
-        (q) =>
-          q.id === p.id &&
-          q.m === p.m &&
-          q.t === p.t &&
-          q.l === p.l &&
-          q.w === p.w &&
-          (q.note || '') === (p.note || ''),
-      )
-    )
-      p.s = [p.note || ''];
 }

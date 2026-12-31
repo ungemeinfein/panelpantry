@@ -48,23 +48,6 @@ const backupWaiting = () => {
     receipts && receiptsText(receipts),
   ].filter(Boolean);
 };
-const samplesRow = () => {
-  const pieces = state.stock.reduce((s, p) => s + samplesIn(p), 0),
-    projects = state.projects.filter(isSampleProject).length,
-    supplies = state.supplies.filter(isSampleSupply).length,
-    dates = state.tasks.filter(isSampleTime).length,
-    all = [
-      pieces && piecesText(pieces),
-      projects && projectsText(projects),
-      supplies && suppliesText(supplies),
-      (pieces || projects || supplies) && 'made-up statistics',
-      dates && (dates === 1 ? '1 maintenance date' : `${dates} maintenance dates`),
-    ].filter(Boolean);
-  return all.length
-    ? setRow('s-nosamples', 'nosamples', '', 'Remove samples', { small: all.join(', ') })
-    : setRow('s-samples', 'samples', '', 'Load samples', { small: 'Made-up stock and projects to try things out' });
-};
-
 // widths of common saw blades, and the cautious one that counts as long as nothing is set
 const SAW_WIDTHS = [2.2, 3.2, 4, KERF];
 
@@ -85,7 +68,7 @@ Object.assign(screens, {
             : state.backed
               ? `Last saved ${esc(state.backed)}`
               : '',
-        }) + samplesRow(),
+        }),
         'Your data',
       )}${setCard(
         exampleDrawing(referenceKey(), `Example with ${reference().name.toLowerCase()}`) +

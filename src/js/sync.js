@@ -152,6 +152,7 @@ function takeIn(changes) {
     putItem(state, key, mergeKey(key, base, sharedItem(state, key), theirs));
   }
   inOrder(state);
+  removeSamples();
   // one side removed a material or location that the other side has just used
   for (const p of state.stock) {
     if (!materialByName(p.m)) state.mats.push({ n: p.m, t: [p.t], full: [] });
@@ -613,11 +614,11 @@ async function signIn(email, password) {
     who: { ...who, ...place },
     empty: !docs.some((x) => x.v !== null && x.key[0] !== 'c'),
     own: {
-      pieces: countPieces(state.stock.filter((p) => !isSample(p))),
-      projects: state.projects.filter((pr) => !pr.loose && !isSampleProject(pr)).length,
+      pieces: countPieces(state.stock),
+      projects: state.projects.filter((pr) => !pr.loose).length,
     },
   };
-  // an empty workspace gets all there is, samples included; otherwise samples stay out and he decides about the rest
+  // an empty workspace gets all there is; otherwise he decides
   if (!joining.empty && (joining.own.pieces || joining.own.projects)) go('join', 1);
   else await joinNow(joining.empty);
 }
@@ -630,13 +631,8 @@ async function joinNow(add) {
     return showError('This device has no room left for syncing.');
   }
   if (add) {
-    if (!empty) {
-      state.projects = state.projects.filter((pr) => !isSampleProject(pr));
-      state.supplies = state.supplies.filter((s) => !isSampleSupply(s));
-      state.stock = state.stock.filter((p) => !isSample(p));
-      // the ready-made tasks are there already, or somebody has removed them
-      state.tasks = state.tasks.filter((x) => !STARTER_TASKS[x.id] || (x.last && !isSampleTime(x)));
-    }
+    // the ready-made tasks are there already, or somebody has removed them
+    if (!empty) state.tasks = state.tasks.filter((x) => !STARTER_TASKS[x.id] || x.last);
     freshIds();
   } else {
     for (const k of [...SHARED_LISTS, 'days']) state[k] = [];
@@ -663,6 +659,7 @@ function signOut() {
     if (k !== 'tasks') state[k] = old ? old[k] : fresh[k];
     else if (!old || old.tasks) state.tasks = old?.tasks || starterTasks(); // up to 0.52 they were not shared, so they stay
   state.days ??= [];
+  removeSamples(); // it may be from before 0.79
   forgetDay();
   delete state.sync;
   idToken = '';

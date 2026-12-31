@@ -19,7 +19,7 @@ const start = async (d) => {
     } // never overwrite what could still be rescued
   if (!o && !raw && !seenVersion()) markVersionSeen(); // on a new phone nothing has changed yet
   if (o?.stock && !o.mm) toMillimetres(o);
-  state = o && o.stock ? (o.r2 ? o : addLookalike(o)) : freshState();
+  state = o && o.stock ? o : freshState();
   if (!state.mats) {
     state.mats = startMaterials();
     state.locs = startLocations();
@@ -62,9 +62,7 @@ const start = async (d) => {
     } // photos from earlier versions move over first, and only then leave localStorage
     else photoDb = null;
   }
-  addDemoPhotos();
-  markSamplesOnce();
-  if (state.stock.some((p) => !isSample(p))) state.ownNo = 1;
+  removeSamples();
   numberStock();
   if (!d && awayForLong()) startAtHome();
   if (!d && !opened && !SUPPLY_SCREENS.includes(state.v)) state.tab = 'wood';
@@ -78,16 +76,30 @@ const start = async (d) => {
 };
 // the same app open twice: the older window catches up when it is looked at again
 let changedElsewhere = 0;
-addEventListener('storage', (e) => {
-  if (e.key === STORAGE_KEY) changedElsewhere = 1;
-});
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && changedElsewhere) {
-    changedElsewhere = 0;
-    shownScreen = '';
-    start();
+const catchUp = () => {
+  if (document.hidden || !changedElsewhere) return;
+  changedElsewhere = 0;
+  shownScreen = '';
+  start();
+};
+// Side by side both are in view, and whatever the older one saves next would bring back what is gone. So it catches up right away, but
+// only when it is about the stock and the like: how syncing goes is saved all the time, and the two would keep waking each other
+const whatCounts = (text) => {
+  try {
+    const s = JSON.parse(text);
+    return JSON.stringify([...OWN_LISTS, 'receipts', 'saw'].map((k) => s[k]));
+  } catch {
+    return '';
   }
+};
+addEventListener('storage', async (e) => {
+  if (e.key !== STORAGE_KEY) return;
+  changedElsewhere = 1;
+  if (document.hidden || whatCounts(e.oldValue) === whatCounts(e.newValue)) return;
+  await quietMoment();
+  catchUp();
 });
+document.addEventListener('visibilitychange', catchUp);
 // In the installed app, the phone's own back button goes one screen back instead of closing the app.
 let ignorePops = 0;
 function syncHistory() {

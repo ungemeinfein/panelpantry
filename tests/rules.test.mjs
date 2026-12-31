@@ -17,6 +17,7 @@ const files = [
   'cutting',
   'usage',
   'projects',
+  'samples',
   'sentence',
   'merge',
   'days',
@@ -28,7 +29,7 @@ const files = [
   'barcode',
 ];
 const names =
-  'toNumber esc startMaterials samplePieces freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin samplesIn KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays madeUpDays';
+  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays';
 const app = new Function(
   'document',
   `'use strict';${files.map((f) => read(`../src/js/${f}.js`)).join('\n')}
@@ -177,15 +178,15 @@ test('every piece gets a number of its own, and none is given twice', () => {
   assert.deepEqual(app.now().stock.map((p) => p.no), ['M5', 'M4'], 'given numbers stay, a full sheet gets the next one');
 }); // prettier-ignore
 
-test('only the very same piece counts as a twin, and samples can still be told apart', () => {
+test('only the very same piece counts as a twin', () => {
   const add = (o) => ({ ...piece(9, 'Birch ply', 18, 900, 450), loc: 'A', g: 0, photos: [], note: '', q: 1, ...o });
-  const there = { ...add(), id: 1, q: 2, s: [''], note: '' };
+  const there = { ...add(), id: 1, q: 2, note: '' };
   fresh([there]);
   assert.equal(app.twinOf(add()), there);
   for (const o of [{ m: 'MDF' }, { t: 12 }, { l: 901 }, { loc: 'B' }, { g: 1 }, { note: 'x' }, { photos: ['p1'] }, { q: 199 }])
     assert.equal(app.twinOf(add(o)), undefined);
   app.addToTwin(there, add());
-  assert.deepEqual([there.q, there.s, app.samplesIn(there)], [3, undefined, 2]);
+  assert.deepEqual([there.q, there.sq], [3, undefined]);
 }); // prettier-ignore
 
 test('reclaimed and new stay apart, and two alike only keep what is true of both', () => {
@@ -203,15 +204,14 @@ test('reclaimed and new stay apart, and two alike only keep what is true of both
   assert.deepEqual([cut.q, cut.re, cut.off], [2, 1, undefined]);
 });
 
-test('what was used is remembered without samples, less its offcuts, and survives a backup', () => {
+test('what was used is remembered, less its offcuts, and survives a backup', () => {
   const own = { ...piece(1, 'MDF', 19, 1000, 500, 3), re: 1, off: 1, no: 'M5' },
-    mixed = { ...piece(2, 'MDF', 6, 1000, 500, 3), sq: 2 };
-  fresh([own, mixed]);
+    other = piece(2, 'MDF', 6, 1000, 500, 3);
+  fresh([own, other]);
   const on = app.logUse(own, 2, { id: 7 });
   app.logOffcut(on, piece(3, 'MDF', 19, 400, 500));
   app.logOffcut(on, piece(4, 'MDF', 19, 100, 100, 2));
-  app.logUse(mixed, 3);
-  assert.equal(app.logUse({ ...mixed, sq: 3 }, 1), 0);
+  app.logUse(other, 1);
   app.logOffcut(0, own);
   const { uses } = app.now(),
     size = { l: 1000, w: 500 };
@@ -285,7 +285,7 @@ test('the backup reminder counts own pieces that are in no backup', () => {
       app.use({ ...app.freshState(), stock, ...more });
       return app.backupIsDue(app.notBackedUp());
     };
-  assert.equal(due(app.samplePieces()), false);
+  assert.equal(due([]), false);
   assert.equal(due([own(1, 0)]), false);
   assert.equal(due([own(1, 8)]), true);
   assert.equal(due([1, 2, 3, 4, 5].map((id) => own(id, 0))), true);
@@ -859,7 +859,7 @@ test('hardware and paint: similar names are worth a question, real differences a
   );
 });
 
-test('the record of each day: what was added and used, slips and samples left out, two devices added up', () => {
+test('the record of each day: what was added and used, slips left out, two devices added up', () => {
   const own = (id, more) => ({ ...piece(id, 'MDF', 6, 1000, 500), on: 1, ...more }),
     bucket = { id: 9, k: 'bucket', name: 'Oil', q: 2, o: 1, ml: 750, len: 0, d: 0, loc: '', no: '', pics: [], low: 0 },
     s = fresh([own(1, { q: 3 })]);
@@ -877,8 +877,8 @@ test('the record of each day: what was added and used, slips and samples left ou
   app.addToTwin(s.stock[0], own(3, { off: 1 }));
   app.noteDay();
   assert.deepEqual(s.days, []);
-  // new wood, a bucket used up, a slip put right, a sample
-  s.stock.push(own(4), { ...app.samplePieces()[0], id: 5 });
+  // new wood, a bucket used up, a slip put right
+  s.stock.push(own(4));
   bucket.q = 0;
   app.noteDay();
   bucket.q = 1;
@@ -893,10 +893,8 @@ test('the record of each day: what was added and used, slips and samples left ou
   app.noteDay();
   assert.deepEqual(s.days[0].w, { 4: 5e5 });
 
-  s.stock = s.stock.filter((p) => p.id !== 5);
-  const { days, samples } = app.workshopDays(),
+  const { days } = app.workshopDays(),
     today = [...days.values()].at(-1);
-  assert.equal(samples, false);
   assert.deepEqual([today.n, today.in, today.out, today.net, today.mlOut], [4, 5e5, 1e6, -5e5, 750]);
 
   const day = (w) => ({ d: '2026-12-30', w, s: {}, l: {} });
@@ -911,11 +909,22 @@ test('the record of each day: what was added and used, slips and samples left ou
   assert.deepEqual(app.readDays(undefined), []);
 });
 
-test('the made-up history covers half a year, never runs out of wood, and is not saved', () => {
-  const days = [...app.madeUpDays().values()];
-  assert.ok(days.length > 90);
-  let store = 46e6;
-  for (const x of days) assert.ok((store += x.net) >= 0);
-  fresh([]);
-  assert.deepEqual(app.now().days, []);
+test('two devices take the samples out of the same entry at the same time: nothing of his own goes with them', () => {
+  const both = { ...piece(1, 'MDF', 6, 1200, 600, 5), note: '', sq: 3 },
+    { sq, ...own } = { ...both, q: 2 },
+    sample = { ...piece(2, 'MDF', 6, 1400, 1000), note: '', s: [''] },
+    merge = (...x) => app.mergeItem('s', ...x);
+  assert.equal(sq, 3);
+  assert.deepEqual(merge(both, own, own), own);
+  assert.deepEqual(merge(both, { ...own, q: 1 }, { ...both, q: 4 }), null, 'one used on each side: none left'); // prettier-ignore
+  assert.deepEqual(merge(both, own, { ...both, q: 4 }), { ...own, q: 1 }, 'an older version used one');
+  // gone here, and there two real ones were added to it, or it was edited
+  assert.equal(merge(sample, null, { ...sample, s: undefined, sq: 1, q: 3 }).q, 2);
+  assert.equal(merge(sample, null, sample), null);
+  assert.equal(merge(null, null, sample), null, 'nor does it come in with the shared list');
+  assert.equal(merge(sample, null, { ...sample, s: undefined, l: 1390 }).l, 1390);
+  const time = 5e11,
+    task = { id: 'blades', text: 'Blades', done: 0, last: time, was: 0, s: time },
+    ticked = { ...task, done: 1, last: 9e11, was: time };
+  assert.deepEqual(app.mergeItem('t', task, { id: 'blades', text: 'Blades', done: 0, last: 0, was: 0 }, ticked), { id: 'blades', text: 'Blades', done: 1, last: 9e11, was: 0 }); // prettier-ignore
 });

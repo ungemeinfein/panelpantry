@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.79',
+    '31 Dec 2026, 12:15',
+    [
+      'There are no samples any more: no made-up wood, hardware, paint, projects, maintenance dates or statistics. “Load samples” and “Remove samples” in App settings are gone too. A new phone starts empty.',
+      'Samples that are still on a device or in the shared stock disappear by themselves the first time each device opens this version. They don’t come back after signing out, from an old backup or with Undo.',
+      'Your own things stay. That includes samples you have edited, and your own pieces that were added to a sample: then only the made-up ones are taken off the count.',
+      'If one of your projects had a sample piece reserved, a message says which one. The part is open again.',
+      'Repaired: with the app open in two windows side by side, one could bring back what was removed or used in the other.',
+    ],
+  ],
+  [
     '0.78',
     '31 Dec 2026, 10:33',
     [

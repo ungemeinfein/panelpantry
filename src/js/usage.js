@@ -3,7 +3,7 @@
 //   state.uses  one entry per "I used it" or cut sheet: on = when, in ms, m, t, l, w, q as for pieces, pr = id of the project, if any,
 //               re, off and no (its number) as they were on the piece, back = mm² that came back into the stock as offcuts.
 //
-// What was really used is l * w * q - back; an offcut has an entry of its own once it is used too. Samples are left out.
+// What was really used is l * w * q - back; an offcut has an entry of its own once it is used too.
 // A piece's re: 1 = reclaimed, 0 = not, missing = never asked, as on everything from before 0.24. Missing never counts as new.
 // off 1 = an offcut that this app saw being cut. It keeps the re of its sheet, so an offcut of new material is not reclaimed.
 
@@ -11,11 +11,9 @@ const originOf = (p) => ({ ...(p.re !== undefined && { re: p.re }), ...(p.off &&
 // call it before the stock changes; returns what logOffcut() needs to find the entry again
 function logUse(p, n, pr) {
   passDay(p, -n);
-  const own = Math.min(n, p.q - samplesIn(p));
-  if (own < 1) return 0;
   const { m, t, l, w } = p,
     on = Math.max(Date.now(), (state.uses.at(-1)?.on || 0) + 1);
-  state.uses.push({ on, m, t, l, w, q: own, ...originOf(p), ...(p.no && { no: p.no }), ...(pr && { pr: pr.id }) });
+  state.uses.push({ on, m, t, l, w, q: n, ...originOf(p), ...(p.no && { no: p.no }), ...(pr && { pr: pr.id }) });
   return on;
 }
 function logOffcut(on, p) {
@@ -69,4 +67,4 @@ const usedRow = (u) =>
     amount: u.q,
   });
 const usedHtml = (list) =>
-  `<section class="field" id="usedup"><h2>Used</h2>${list.length ? listHtml([...list].reverse().slice(0, USED_SHOWN).map(usedRow)) : '<p class="soft">Nothing like that was used yet.</p>'}${list.length > USED_SHOWN ? `<p class="soft">The newest ${USED_SHOWN} of ${list.length}.</p>` : ''}${state.stock.some(isSample) ? '<p class="soft">Used sample pieces are not kept here.</p>' : ''}</section>`;
+  `<section class="field" id="usedup"><h2>Used</h2>${list.length ? listHtml([...list].reverse().slice(0, USED_SHOWN).map(usedRow)) : '<p class="soft">Nothing like that was used yet.</p>'}${list.length > USED_SHOWN ? `<p class="soft">The newest ${USED_SHOWN} of ${list.length}.</p>` : ''}</section>`;

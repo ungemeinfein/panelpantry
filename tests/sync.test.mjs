@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 import { build } from '../build.mjs';
+import { oldPhone } from './data.mjs';
 import { PASSWORD, SYNC, switchOff, clearAll, itemsOf, newPerson, photosOf, request, setWorkspace } from './server.mjs';
 
 let server, browser, url;
@@ -46,7 +47,7 @@ const edit = async (page, patch) => {
   await page.reload();
   await page.waitForSelector('#head');
 };
-// a device of its own; it starts without samples unless told otherwise
+// a device of its own, with this on it
 async function device(own = {}) {
   const context = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }),
     page = await context.newPage(),
@@ -56,7 +57,7 @@ async function device(own = {}) {
   page.on('console', (m) => m.type() === 'error' && !/Failed to load|ERR_/.test(m.text()) && errors.push(m.text()));
   await page.goto(url);
   await page.waitForSelector('#b-start-stock');
-  if (own !== 'samples') await edit(page, (s) => Object.assign(s, { stock: [], projects: [], supplies: [], ...own }));
+  await edit(page, (s) => Object.assign(s, own));
   return { page, context, errors };
 }
 const signIn = async ({ page }, email) => {
@@ -175,29 +176,39 @@ test(
   },
 );
 
-test('all the samples: both devices agree and leave it at that', async () => {
-  await pair(async (a, b, { ws }) => {
-    await settled(b.page, 0);
-    await rounds(a, b);
-    const drawn = Object.keys(await pictures(a.page)).length;
-    assert.ok(drawn > 5);
-    await arrived(b.page, drawn);
-    await same(a, b);
-    assert.ok((await stored(b.page)).stock.length > 10);
-    const before = await itemsOf(ws);
-    await rounds(a, b);
-    assert.deepEqual(await itemsOf(ws), before);
-    // the second device knows them as samples, although it calls their pictures by other names
-    await b.page.tap('#back');
-    await b.page.tap('#opts');
-    await b.page.tap('#o-settings');
-    await b.page.tap('#s-nosamples');
-    await rounds(b, a);
-    for (const d of [a, b]) {
-      const s = await stored(d.page);
-      assert.deepEqual([s.stock.length, s.projects.length, s.supplies.length], [0, 0, 0]);
-    }
-  }, 'samples');
+test('samples that an older version left in the shared list go for good, on every device, and own pieces among them stay', async () => {
+  await pair(
+    async (a, b, { ws, x }) => {
+      await settled(b.page, 0);
+      await rounds(a, b);
+      // what a device with 0.78 would have sent, one entry with two of his own among three samples
+      const mixed = piece({ id: 5001, l: 1200, w: 600, q: 5, sq: 3, no: 'M900' }),
+        old = oldPhone();
+      const sent = [...old.stock.map((p) => ['s', p]), ...old.projects.map((p) => ['p', p]), ...old.supplies.map((p) => ['u', p]), ['s', mixed]]; // prettier-ignore
+      await Promise.all(sent.map(([kind, v]) => request('PATCH', `/workspaces/${ws}/shared/${encodeURIComponent(encodeURIComponent(`${kind}:${v.id}`))}`, { fields: { v: { stringValue: JSON.stringify(v) }, gone: { booleanValue: false }, ops: { arrayValue: {} }, at: { timestampValue: new Date().toISOString() }, by: { stringValue: x.localId } } }, 'owner'))); // prettier-ignore
+      const left = [[1000, 1], [1200, 2]]; // prettier-ignore
+      await Promise.all([a, b].map(compare)); // both at the same time
+      await rounds(a, b);
+      await same(a, b);
+      const s = await stored(b.page),
+        items = await itemsOf(ws);
+      assert.deepEqual([s.stock.map((p) => [p.l, p.q]).sort(), s.projects, s.supplies], [left, [], []]);
+      assert.deepEqual(items.filter((i) => !i.gone && 'spu'.includes(i.key[0])).map((i) => [i.v.l, i.v.q]).sort(), left); // prettier-ignore
+      await rounds(a, b);
+      assert.deepEqual(await itemsOf(ws), items, 'and that is the end of it');
+      // signing out brings back what this device had before, but not the samples
+      await b.page.evaluate((old) => {
+        const k = 'sheet-stock-before-sync';
+        localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), ...old }));
+      }, old);
+      await b.page.tap('#b-signout-');
+      await b.page.tap('#b-signoutnow-');
+      await b.page.waitForSelector('#b-start-stock');
+      const after = await stored(b.page);
+      assert.deepEqual([after.stock, after.projects, after.supplies], [[], [], []]);
+    },
+    { stock: [piece({ id: 1, no: 'M1' })], lastNo: 1 },
+  );
 });
 
 test('both without a connection: uses add up, details of both stay, and no number is given twice', async () => {

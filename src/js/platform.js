@@ -1,11 +1,9 @@
 // Everything that depends on where the app runs. Another edition can bring its own version of this file.
 
-// Installed from its own address: starts with a small sample stock, keeps the phone's back button in step.
+// Installed from its own address: keeps the phone's back button in step.
 const HOSTED = true;
 // The storage name and the backup's app id keep the old working name, so nothing already saved is lost. Never change it.
 const STORAGE_KEY = 'sheet-stock';
-// Placeholder photos for the sample pieces, by piece number. None here.
-const DEMO_PHOTOS = {};
 
 // Gives a file to the person: the phone's share sheet or a download. text = what goes along where it is shared.
 // 'shared' or 'saved', false when it was called off.

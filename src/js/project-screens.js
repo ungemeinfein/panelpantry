@@ -131,11 +131,7 @@ const projectRow = (pr) => {
     open: ['openproject', pr.id],
     name: 1,
     title: projectHtml(pr),
-    facts: [
-      sideBySide(isSampleProject(pr) && 'Sample', esc(pr.client), dayText(pr.date), dueText(pr)),
-      s.q && partsText(s.q),
-      reservedText(pr),
-    ],
+    facts: [sideBySide(esc(pr.client), dayText(pr.date), dueText(pr)), s.q && partsText(s.q), reservedText(pr)],
     extra: pr.done ? '' : statusTags(s, s.q),
     pic: pic && `<img src="${esc(pic)}" alt="">`,
   });
@@ -245,7 +241,7 @@ ${
       ready = s.q > 0 && s.cut + s.got === s.q, // nothing left to plan, buy or cut
       pic = state.pics[pr.pic];
     return {
-      h: `<div><h1>${projectHtml(pr)}</h1><p class="soft">${[isSampleProject(pr) && 'Sample', esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q)].filter(Boolean).join('<br>')}</p></div><div class="seg three" role="group" aria-label="Status">${[
+      h: `<div><h1>${projectHtml(pr)}</h1><p class="soft">${[esc(pr.client), dayText(pr.date), dueText(pr), s.q && partsText(s.q)].filter(Boolean).join('<br>')}</p></div><div class="seg three" role="group" aria-label="Status">${[
         ['0', 'Planning', !pr.done && !pr.on],
         ['1', 'In progress', !pr.done && pr.on],
         ['done', 'Done', pr.done],

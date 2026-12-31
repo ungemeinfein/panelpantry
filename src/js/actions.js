@@ -579,7 +579,6 @@ const actions = {
         ...originOf({ re: f.re, off: f.left || f.off }),
         ...(f.id ? { ...(f.on && { on: f.on }), ed: Date.now() } : { on: Date.now() }),
       };
-    if (f.left && state.used?.s) p.s = [p.note]; // what is left of a sample is a sample too
     const twin = !f.id && !f.apart && twinOf(p);
     if (twin && !f.join) return go('a_twin');
     rememberUndo(
@@ -595,7 +594,6 @@ const actions = {
     else if (at >= 0) state.stock[at] = p;
     else state.stock.push(p);
     state.lastLoc = p.loc;
-    if (!p.s) state.ownNo = 1;
     if (at >= 0) return f.list ? actions.finish() : backToPiece(p);
     const left = !!(f.left && state.used),
       id = (twin || p).id;
@@ -720,6 +718,7 @@ const actions = {
     if (days) restoreDays(days);
     forgetDay();
     state.find.got = g || 0;
+    removeSamples();
     numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
       state.used = JSON.parse(u.used);
@@ -745,42 +744,6 @@ const actions = {
     state.used = null;
     render();
     if (top !== null) $('view').scrollTop = top;
-  },
-  samples() {
-    rememberUndo('Samples added.');
-    addSamples();
-    addSampleProjects();
-    addSampleSupplies();
-    addSampleTimes();
-    forgetDay();
-    render();
-  },
-  // takes out only what the samples brought: own and edited pieces stay, and so does every material and location in use
-  nosamples() {
-    rememberUndo('Samples removed.');
-    removeSampleTimes();
-    state.projects = state.projects.filter((pr) => !isSampleProject(pr)); // first, while its pieces are still known
-    state.supplies = state.supplies.filter((s) => !isSampleSupply(s));
-    state.stock = state.stock.filter((p) => samplesIn(p) < p.q);
-    for (const p of state.stock) {
-      p.q -= samplesIn(p);
-      delete p.sq;
-    }
-    if (!state.ownNo) state.lastNo = 0; // nobody wrote those on anything, so the first real piece gets number 1
-    const x = state.smp || { locs: [], mats: [] };
-    state.smp = null;
-    forgetDay();
-    homeFact = null; // it may have been about them
-    const locs = state.locs.filter(
-      (l) => !x.locs.includes(l) || [...state.stock, ...state.supplies].some((p) => p.loc === l),
-    );
-    if (locs.length) state.locs = locs;
-    if (!state.locs.includes(state.lastLoc)) state.lastLoc = state.locs[0];
-    state.mats = state.mats.filter(
-      (m) =>
-        !x.mats.includes(m.n) || [state, ...state.projects].some((x) => (x.stock || x.parts).some((p) => p.m === m.n)),
-    );
-    render();
   },
   async backup() {
     const at = Date.now(); // what changes while the file is being saved is not in it
@@ -840,7 +803,7 @@ const actions = {
     state.lastNo = Math.max(before.lastNo || 0, d.lastNo);
     state.given = { ...d.given };
     for (const k in before.given) state.given[k] = Math.max(state.given[k] || 0, before.given[k]);
-    state.ownNo = 1;
+    removeSamples(); // older ones may have some
     numberStock();
     state.stock.forEach((p) => learnPresets(p)); // a piece in an unlisted material or location would not show up anywhere
     if (!save() || !(await savePhotos())) {
@@ -1018,7 +981,6 @@ const actions = {
     deleteReceiptFiles(state.receipts.map((r) => r.id));
     state = freshState();
     migratePhotos();
-    addDemoPhotos();
     document.body.classList.remove('shownotes');
     shownScreen = '';
     render();

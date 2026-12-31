@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
+import { oldPhone, workshop } from './data.mjs';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.wasm': 'application/wasm' };
 let server, browser, url;
@@ -54,8 +55,8 @@ const barsOf = (code) => {
 };
 
 // a fresh phone; any error on the page fails the test, blocked scripts included
-// samples: keep the sample projects, which most tests do without
-async function phone(run, { samples, ...options } = {}) {
+// has: what is on it. 'wood' = pieces only, 'all' = projects, hardware and paint too, 'nothing' = as it comes, 'samples' = left by 0.78
+async function phone(run, { has = 'wood', ...options } = {}) {
   const context = await browser.newContext({
     viewport: { width: 360, height: 740 },
     hasTouch: true,
@@ -71,11 +72,13 @@ async function phone(run, { samples, ...options } = {}) {
   page.on('console', (m) => m.type() === 'error' && !unknownProduct(m) && errors.push(m.text()));
   await page.goto(url);
   await page.waitForSelector('#b-start-stock');
-  if (!samples) {
-    await page.evaluate(() => {
-      const s = { ...JSON.parse(localStorage.getItem('sheet-stock')), projects: [], supplies: [] };
+  if (has !== 'nothing') {
+    const more =
+      has === 'samples' ? oldPhone() : { ...workshop(), ...(has === 'wood' && { projects: [], supplies: [] }) };
+    await page.evaluate((more) => {
+      const s = { ...JSON.parse(localStorage.getItem('sheet-stock')), ...more };
       addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
-    });
+    }, more);
     await page.reload();
     await page.waitForSelector('#b-start-stock');
   }
@@ -758,7 +761,7 @@ test('a hostile backup file runs nothing', () =>
       page,
       backup({
         at: bad,
-        stock: [{ m: bad, t: 6, l: 1000, w: 500, q: bad, loc: bad, note: bad, photos: ['p1'], s: [bad] }],
+        stock: [{ m: bad, t: 6, l: 1000, w: 500, q: bad, loc: bad, note: bad, photos: ['p1'], s: [bad + 1] }],
         mats: [{ n: bad, t: [6, bad], full: [[bad, 1]] }],
         locs: [bad],
         lastLoc: bad,
@@ -1141,7 +1144,7 @@ test('the lists can be searched for a number, a material, a size or a note', () 
       await page.fill('#n-search', 'lacquer');
       assert.equal(await page.locator('#hits .piece').count(), paint.filter((s) => /lacquer/i.test(s.name)).length);
     },
-    { samples: true },
+    { has: 'all' },
   ));
 
 test('nothing fits and the thickness was left open: it is asked before it goes on the shopping list', () =>
@@ -1162,16 +1165,15 @@ test('nothing fits and the thickness was left open: it is asked before it goes o
   }));
 
 test('an empty list has a button to add the first one', () =>
-  phone(async (page) => {
-    await page.tap('#opts');
-    await page.tap('#o-settings');
-    await page.tap('#s-nosamples');
-    await page.tap('#back');
-    await page.tap('#b-start-stock');
-    assert.equal(await page.locator('#search').count(), 0);
-    await page.getByText('Add your first piece').tap();
-    assert.equal(await title(page), 'Specify material');
-  }));
+  phone(
+    async (page) => {
+      await page.tap('#b-start-stock');
+      assert.equal(await page.locator('#search').count(), 0);
+      await page.getByText('Add your first piece').tap();
+      assert.equal(await title(page), 'Specify material');
+    },
+    { has: 'nothing' },
+  ));
 
 test('pulling past the end stretches every screen and lets go again', () =>
   phone(async (page) => {
@@ -1190,6 +1192,31 @@ test('pulling past the end stretches every screen and lets go again', () =>
     await page.tap('#b-start-stock');
     await pull();
   }));
+
+test('two windows side by side: what one removes is not brought back by the other, and they leave each other in peace', () =>
+  phone(
+    async (page, context) => {
+      const other = await context.newPage();
+      await other.goto(url);
+      await other.waitForSelector('#b-start-stock');
+      await page.evaluate(() => (window.draws = 0));
+      await page.evaluate(() => new MutationObserver(() => window.draws++).observe(document.querySelector('#head'), { childList: true })); // prettier-ignore
+      await other.tap('#b-start-stock');
+      await other.locator('[data-a=open]').first().tap();
+      const id = (await stored(other)).id;
+      await other.tap('[data-a=use]');
+      if (await other.locator('#askgo').count()) await other.tap('#askgo');
+      const there = (s) => s.stock.find((p) => p.id === id)?.q || 0;
+      const left = there(await stored(other));
+      await page.waitForFunction(() => window.draws > 0);
+      await page.waitForTimeout(300);
+      const { draws } = await page.evaluate(() => ({ draws: window.draws }));
+      assert.ok(draws <= 3, String(draws));
+      await page.tap('#back');
+      assert.equal(there(await stored(page)), left);
+    },
+    { has: 'wood' },
+  ));
 
 test('works without a connection', () =>
   phone(async (page, context) => {
@@ -2326,45 +2353,52 @@ test('receipts are in the backup, come back on another phone, and count as not b
   });
 });
 
-test('sample projects come once, go with the sample stock, and stay once they are his own', () =>
+test('what is left of the samples goes at the first start, whatever has something own in it stays, and none come back', () =>
   phone(
     async (page) => {
-      // a phone from before there were any
-      await page.evaluate(() => {
-        const s = JSON.parse(localStorage.getItem('sheet-stock'));
-        delete s.r6;
-        s.projects = [];
-        addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
-      });
-      await page.reload();
-      await openProjects(page);
-      assert.equal(await page.locator('[data-a=openproject]').count(), 4);
-      await page.locator('[data-a=openproject]', { hasText: 'Exhibition stands' }).tap();
-      assert.equal(await page.getAttribute('#is-0', 'aria-pressed'), 'true');
-      await page.tap('#is-1');
-      assert.match(await page.locator('#view').innerText(), /Sample/);
-      await page.tap('#b-editproject-');
-      await page.fill('[id="n-np.client"]', 'Mr Ash');
-      await page.tap('#next');
-      assert.doesNotMatch(await page.locator('#view').innerText(), /Sample/);
-      await page.tap('#back');
-      await page.tap('#back');
-      await page.tap('#opts');
-      await page.tap('#o-settings');
-      assert.match(await page.locator('#s-nosamples').innerText(), /3 projects/);
-      await page.tap('#s-nosamples');
-      const left = (await stored(page)).projects;
-      assert.deepEqual(left.map((pr) => [pr.name, pr.on]), [['Exhibition stands', 1]]); // prettier-ignore
-      await page.tap('#back');
-      await page.reload();
-      await page.waitForSelector('#b-start-stock');
-      assert.equal((await stored(page)).projects.length, 1, 'removed ones stay away');
-      await page.tap('#opts');
-      await page.tap('#o-settings');
-      await page.tap('#s-samples');
-      assert.equal((await stored(page)).projects.length, 5);
+      const empty = (s) => [s.stock.length, s.projects.length, s.supplies.length, s.tasks.filter((x) => x.last).length];
+      assert.deepEqual(empty(await stored(page)), [0, 0, 0, 0]);
+      assert.equal((await stored(page)).lastNo, 0, 'the first real piece gets number 1');
+      assert.doesNotMatch(await page.locator('body').innerText(), /sample/i);
+      // the same phone, had he already worked with them
+      const old = oldPhone(),
+        [corner, two, , three] = old.stock,
+        [bed, stands, kitchen] = old.projects,
+        named = (name) => old.supplies.find((x) => x.name === name),
+        real = (id, more) => ({ id, m: 'MDF', t: 6, l: 3000, w: 2000, q: 1, loc: 'Workshop', note: '', photos: [], no: `M${id}`, on: 1, ...more }); // prettier-ignore
+      corner.note = 'Mine'; // edited
+      delete corner.s;
+      Object.assign(three, { q: 5, sq: 3 }); // two of his own added to three
+      delete three.s;
+      old.stock.push(
+        real(31),
+        real(32, { off: 1, s: [''], note: '' }), // an offcut of a sample
+        real(33, { off: 1, s: ['Oily'], note: 'Oily' }), // also, but with a note of its own
+      );
+      Object.assign(stands, { client: 'Mr Ash' });
+      kitchen.plan.push({ p: 31, cuts: [], whole: 1 }); // own wood reserved for a made-up project
+      old.projects.push({ ...bed, id: 9, name: 'Real shelf', let: 'RS', s: undefined, plan: [{ p: two.id, cuts: [], whole: 1 }] }); // prettier-ignore
+      Object.assign(named('White paint'), { q: 7, ed: Date.now() }); // counted: still the made-up one
+      Object.assign(named('Oak stain'), { eans: ['4003530158407'] }); // a real tin was scanned
+      named('Grey primer').loc = 'Shed'; // as renaming the location left it
+      Object.assign(named('Blue paint'), { name: 'My blue', ed: Date.now() });
+      Object.assign(old.tasks[1], { was: old.tasks[1].s, last: Date.now(), done: 1 });
+      await page.evaluate((s) => addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify({ ...JSON.parse(localStorage.getItem('sheet-stock')), ...s }))), old); // prettier-ignore
+      for (let k = 0; k < 2; k++) {
+        await page.reload();
+        await page.waitForSelector('#b-start-stock');
+        const s = await stored(page);
+        assert.deepEqual(s.stock.map((p) => [p.id, p.q]), [[1, 1], [4, 2], [31, 1], [33, 1]]); // prettier-ignore
+        assert.deepEqual(s.projects.map((pr) => pr.name), ['Exhibition stands', 'Oak kitchen cupboard', 'Real shelf']); // prettier-ignore
+        assert.deepEqual(s.supplies.map((x) => x.name), ['Oak stain', 'My blue']); // prettier-ignore
+        assert.deepEqual([s.projects[2].parts.length, s.projects[2].plan], [4, []]);
+        assert.ok(s.lastNo >= 15, 'numbers go on where they were');
+        assert.deepEqual(s.tasks.filter((x) => x.last).map((x) => [x.id, x.was]), [['blades', 0]]); // prettier-ignore
+        assert.ok([...s.stock, ...s.projects, ...s.supplies, ...s.tasks].every((x) => !('s' in x || 'sq' in x)));
+        assert.match(s.news, /gone for good.*\(M2\) for Real shelf\.$/);
+      }
     },
-    { samples: 1 },
+    { has: 'samples' },
   ));
 
 test('a project that is done can still be picked, and is in progress again', () =>
@@ -2599,7 +2633,7 @@ test('a piece reserved as a whole shows the letters of the project once, beside 
       assert.equal(await page.locator('.whose .mark').count(), 1);
       assert.equal(await page.locator('.line .mark').count(), 0);
     },
-    { samples: true },
+    { has: 'all' },
   ));
 
 test('a piece is the same item in every list: number and size first, a tap opens it, the dots everywhere but where a box asks', () =>
@@ -3464,81 +3498,23 @@ test('adding something very similar offers to count it to the one that is there'
     assert.equal((await all()).length, 2);
   }));
 
-test('supplies saved by earlier versions keep their picture, and the screws among the samples get their sizes', () =>
+test('supplies saved by earlier versions keep their picture, and the screws among the samples are still known as such', () =>
   phone(
     async (page) => {
       await page.evaluate(() => {
         const s = JSON.parse(localStorage.getItem('sheet-stock')),
-          old = (x) => {
-            delete x.pics;
-            delete x.len;
-            delete x.d;
-            return { ...x, pic: '' };
-          },
-          look = (x) => JSON.stringify([x.k, x.name, x.ml, x.loc, x.no, x.pic]);
+          old = ({ pics, len, d, ...x }) => ({ ...x, pic: '' });
         const sample = old({ ...s.supplies.find((x) => x.len === 50), name: 'Screws 4 × 50 mm' });
-        const own = { ...old({ ...sample, id: 99, name: 'Mine 4 × 50 mm' }), pic: 'p1' };
-        sample.s = look(sample);
-        delete own.s;
-        s.supplies = [sample, own];
+        sample.s = JSON.stringify([sample.k, sample.name, sample.ml, sample.loc, sample.no, sample.pic]);
+        s.supplies = [sample, { ...old(s.supplies[0]), id: 99, name: 'Mine 4 × 50 mm', pic: 'p1' }];
         localStorage.setItem('sheet-stock', JSON.stringify(s));
       });
       await page.reload();
       await page.waitForSelector('#wheel .on');
-      await lookAt(page, 'hardware');
-      await page.tap('#b-start-supplies');
-      const [mine, sample] = [await supply(page, 'Mine 4 × 50 mm'), await supply(page, 'Screws')];
-      assert.deepEqual([mine.pics, mine.len], [['p1'], 0], 'own ones are left as they are');
-      assert.deepEqual([sample.len, sample.d], [50, 4]);
-      assert.equal(await page.locator('.supply', { hasText: 'Sample' }).count(), 1);
+      const { supplies } = await stored(page);
+      assert.deepEqual(supplies.map((x) => [x.name, x.pics, x.len]), [['Mine 4 × 50 mm', ['p1'], 0]]); // prettier-ignore
     },
-    { samples: 1 },
-  ));
-
-test('phones with the first samples get the new ones once, with pictures, and keep their counts and own entries', () =>
-  phone(
-    async (page) => {
-      // as it was up to 0.48: bare samples, one of them counted down, one renamed and so his own
-      const before = (keep) =>
-        page.evaluate((keep) => {
-          const s = JSON.parse(localStorage.getItem('sheet-stock')),
-            bare = (x) => {
-              const { base, ral, ...y } = { ...x, loc: '', no: '', pics: [] };
-              y.s = JSON.stringify([y.k, y.name, y.ml, '', '', '', ...(y.len ? [y.len, y.d, []] : [])]);
-              return y;
-            };
-          s.supplies = s.supplies.filter((x) => ['White paint', 'Oak stain'].includes(x.name)).map(bare);
-          s.supplies[0].q = 1;
-          s.supplies[1].name = 'My stain';
-          if (!keep) Object.assign(s, { supplies: [s.supplies[1]], stock: [], projects: [] });
-          delete s.r8;
-          delete s.r10;
-          localStorage.setItem('sheet-stock', JSON.stringify(s));
-        }, keep);
-      await before(true);
-      for (let k = 0; k < 2; k++) {
-        await page.reload();
-        await page.waitForSelector('#wheel .on');
-        const { supplies } = await stored(page),
-          white = supplies.filter((x) => x.name === 'White paint'),
-          [mine] = supplies.filter((x) => x.name === 'My stain');
-        assert.equal(supplies.length, 23);
-        assert.deepEqual([white.length, white[0].q, white[0].base, white[0].pics.length], [1, 1, 'water', 1]);
-        assert.deepEqual([mine.pics, mine.loc], [[], '']);
-      }
-      await lookAt(page, 'paint');
-      await page.tap('#b-start-supplies');
-      const drawn = page.locator('.supply img');
-      assert.equal(await drawn.count(), 8);
-      assert.ok(await drawn.evaluateAll((all) => all.every((x) => x.naturalWidth === 600)));
-      await page.goBack();
-      await page.waitForSelector('#wheel .on');
-      await before(false);
-      await page.reload();
-      await page.waitForSelector('#wheel .on');
-      assert.equal((await stored(page)).supplies.length, 1, 'whoever removed the samples gets none');
-    },
-    { samples: 1 },
+    { has: 'all' },
   ));
 
 test('paint has a RAL colour, found by number or name, with a sample in the list, on its page and on the shopping list', () =>
@@ -3665,37 +3641,6 @@ test('paint is filtered by colour: red reaches from pink to purple, varnish is t
     assert.deepEqual(await names(), ['Varnish']);
   }));
 
-test('samples from before the RAL codes get theirs once, with the new one, and own entries stay as they are', () =>
-  phone(
-    async (page) => {
-      const older = () =>
-        page.evaluate(() => {
-          const s = JSON.parse(localStorage.getItem('sheet-stock'));
-          s.supplies = s.supplies.filter((x) => !/^Capacryl/.test(x.name));
-          for (const x of s.supplies.filter((x) => x.ral)) {
-            x.s = JSON.stringify(JSON.parse(x.s).filter((y) => y !== x.ral));
-            delete x.ral;
-          }
-          s.supplies.find((x) => x.name === 'Blue paint').name = 'My blue';
-          delete s.r10;
-          localStorage.setItem('sheet-stock', JSON.stringify(s));
-        });
-      await older();
-      for (let k = 0; k < 2; k++) {
-        await page.reload();
-        await page.waitForSelector('#wheel .on');
-        const { supplies } = await stored(page),
-          ral = (name) => supplies.find((x) => x.name === name).ral;
-        assert.equal(supplies.length, 22);
-        assert.deepEqual(['White paint', 'Capacryl PU-Satin', 'My blue'].map(ral), ['9010', '1016', undefined]);
-      }
-      await page.tap('#opts');
-      await page.tap('#o-settings');
-      assert.match(await page.locator('#s-nosamples').innerText(), /21 supplies/, 'all but the own one');
-    },
-    { samples: 1 },
-  ));
-
 test('holding −1 on the last ones stops at none and asks what to do with it, once let go', () =>
   phone(async (page) => {
     await lookAt(page, 'hardware');
@@ -3729,19 +3674,9 @@ test('holding −1 on the last ones stops at none and asks what to do with it, o
     assert.equal((await supply(page, 'Hinge')).q, 0);
   }));
 
-test('supplies come back from a backup, nothing malformed gets through, and samples go together', () =>
+test('supplies come back from a backup, nothing malformed gets through', () =>
   phone(
     async (page) => {
-      assert.equal((await stored(page)).supplies.length, 22);
-      await page.tap('#opts');
-      await page.tap('#o-settings');
-      assert.match(await page.locator('#s-nosamples').innerText(), /22 supplies/);
-      await page.tap('#s-nosamples');
-      assert.equal((await stored(page)).supplies.length, 0);
-      await page.tap('#back');
-      await page.reload();
-      await page.waitForSelector('#wheel .on');
-      assert.equal((await stored(page)).supplies.length, 0, 'removed ones stay away');
       await openFiles(page);
       const good = {
         k: 'bucket',
@@ -3766,7 +3701,7 @@ test('supplies come back from a backup, nothing malformed gets through, and samp
       await page.tap('#b-start-supplies');
       assert.match(await page.locator('.supply').innerText(), /<img src=x/);
     },
-    { samples: 1 },
+    { has: 'wood' },
   ));
 
 test('swiping the big buttons turns the pills along and opens nothing, adding is always the last button', () =>
@@ -4000,35 +3935,19 @@ test('the bar at the top names the open part of the app, and the page does not r
     }
   }));
 
-test('the maintenance checklist has made-up dates while the samples are there, and a real tick replaces them', () =>
+test('the maintenance checklist starts without dates, and a tick by mistake leaves none', () =>
   phone(
     async (page) => {
-      const open = async () => {
-          await page.tap('#opts');
-          await page.tap('#o-tasks');
-        },
-        text = (id) => page.locator(`#task-${id}`).innerText();
-      await open();
-      assert.match(await text('blades'), /Last done 3 months ago/);
-      assert.match(await text('tables'), /Not done yet/);
-      await page.tap('#task-blades');
-      assert.match(await text('blades'), /Done today/);
-      await page.tap('#back');
       await page.tap('#opts');
-      await page.tap('#o-settings');
-      assert.match(await page.locator('#s-nosamples').innerText(), /5 maintenance dates/);
-      await page.tap('#s-nosamples');
-      await page.tap('#back');
-      await open();
-      assert.match(await text('compressor'), /Not done yet/);
-      assert.match(await text('blades'), /Done today/, 'his own tick stays');
+      await page.tap('#o-tasks');
+      const text = () => page.locator('#task-blades').innerText();
+      assert.equal(await page.getByText('Not done yet').count(), 7);
       await page.tap('#task-blades');
-      assert.match(await text('blades'), /Not done yet/, 'the made-up one does not come back');
-      await page.reload();
-      await page.waitForSelector('#task-compressor');
-      assert.match(await text('compressor'), /Not done yet/);
+      assert.match(await text(), /Done today/);
+      await page.tap('#task-blades');
+      assert.match(await text(), /Not done yet/);
     },
-    { samples: true },
+    { has: 'nothing' },
   ));
 
 test('a ticked item at the bottom stays in view when the button appears', () =>
@@ -4223,7 +4142,7 @@ test('share: a piece and a bucket of paint go to the phone as one picture each',
       await page.locator('.piece').first().tap();
       assert.equal((await share('#pieceopts', '#u-sharesupply')).files[0][0], bucket.files[0][0]);
     },
-    { samples: true },
+    { has: 'all' },
   ));
 
 test('share: the page behind it shows the piece alone, whatever the link says', () =>
@@ -4470,7 +4389,7 @@ test('without the camera: a photo or the number itself, and a wrong number is re
     assert.match(await page.locator('.found').innerText(), /4003530158407/);
   }));
 
-test('statistics: pie, charts and facts, with a made-up history that goes with the samples', () =>
+test('statistics: pie, charts and facts, and nothing made up without any stock', () =>
   phone(
     async (page) => {
       // once a day below the logo, and it moves nothing
@@ -4489,29 +4408,29 @@ test('statistics: pie, charts and facts, with a made-up history that goes with t
       await page.locator('[data-a=otherfact]').tap();
       assert.notEqual(await fact(), first);
       const said = () => page.locator('.readout').first().innerText();
-      assert.match(await said(), /^Busiest: /);
+      assert.match(await said(), /^Busiest: .*22 changes$/i, 'the hardware and paint, all entered on one day');
       await page.locator('.plot').first().locator('g').nth(3).tap();
       assert.match(await said(), /day \d+ \w+, /);
       for (const v of ['weeks', 'months']) {
         await page.tap(`#period-${v}`);
         assert.match(await said(), /^Busiest: /);
       }
-      assert.equal(await page.locator('.chart').count(), 2);
+      assert.equal(await page.locator('.chart').count(), 1);
       assert.deepEqual((await stored(page)).days, []);
       await page.tap('#back');
 
-      await page.tap('#opts');
-      await page.tap('#o-settings');
-      await page.tap('#s-nosamples');
-      await page.tap('#back');
+      await page.evaluate(() => {
+        const s = { ...JSON.parse(localStorage.getItem('sheet-stock')), stock: [], supplies: [], projects: [] };
+        addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+      });
+      await page.reload();
       await page.tap('#opts');
       await page.tap('#o-statistics');
-      assert.equal(await page.locator('.madeup').count(), 0);
       assert.equal(await page.locator('.pie').count(), 0);
       assert.equal(await said(), 'Nothing changed so far');
       assert.equal(await page.locator('.chart').count(), 1);
     },
-    { samples: 1 },
+    { has: 'all' },
   ));
 
 test('what is used is noted for the day, and Undo takes it back', () =>
@@ -4590,9 +4509,4 @@ test('App settings show their pictures without any stock, and each control does 
     await page.tap('#dailyfact');
     assert.equal(await page.locator('#dailyfact').getAttribute('aria-checked'), 'false');
     assert.equal((await stored(page)).nofact, 1);
-    await page.tap('#s-nosamples'); // the made-up maintenance dates
-    await page.tap('#s-samples');
-    assert.ok((await stored(page)).stock.length > 10);
-    await page.tap('#undoit');
-    assert.equal((await stored(page)).stock.length, 0);
   }));

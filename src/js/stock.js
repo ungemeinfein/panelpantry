@@ -15,14 +15,13 @@ const longSide = (p) => Math.max(p.l, p.w),
   shortSide = (p) => Math.min(p.l, p.w);
 // identical pieces share one entry, with their number in q
 const countPieces = (list) => list.reduce((n, p) => n + p.q, 0);
-// Own pieces added or edited since the last backup: what a lost phone would take with it. Samples don't count.
+// Own pieces added or edited since the last backup: what a lost phone would take with it.
 const notBackedUp = () => {
   const last = state.backedAt || Date.parse(state.backed) || 0;
-  return state.stock.filter((p) => !isSample(p) && (!last || Math.max(p.on || 0, p.ed || 0) > last));
+  return state.stock.filter((p) => !last || Math.max(p.on || 0, p.ed || 0) > last);
 };
 const receiptsNotBackedUp = () => state.receipts.filter((r) => r.on > (state.backedAt || 0));
-const suppliesNotBackedUp = () =>
-  state.supplies.filter((s) => !isSampleSupply(s) && Math.max(s.on || 0, s.ed || 0) > (state.backedAt || 0));
+const suppliesNotBackedUp = () => state.supplies.filter((s) => Math.max(s.on || 0, s.ed || 0) > (state.backedAt || 0));
 // a few pieces, supplies and receipts, or one that has waited for a week, are worth a dot on the menu icon
 const backupIsDue = (list = [...notBackedUp(), ...suppliesNotBackedUp(), ...receiptsNotBackedUp()]) =>
   list.length >= 5 || list.some((p) => Date.now() - Math.max(p.on || 0, p.ed || 0) > 7 * 864e5);
@@ -65,11 +64,6 @@ const twinOf = (p) =>
           x.id !== p.id,
       );
 function addToTwin(x, p) {
-  if (!(isSample(x) && isSample(p))) {
-    const n = samplesIn(x) + samplesIn(p);
-    delete x.s;
-    if (n) x.sq = n;
-  }
   if (p.off) passDay(x, p.q);
   mergeOrigin(x, p);
   x.q += p.q;
@@ -150,12 +144,3 @@ const similarPieces = (p) => {
 
 // Hardware and paint, see supplies.js: how many there are, opened ones included
 const supplyTotal = (s) => s.q + s.o;
-// what came later is only added where there is some, so the samples on a phone are still recognised
-const supplyLook = (s) =>
-  JSON.stringify([
-    ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
-    ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
-    ...(s.base ? [s.base] : []),
-    ...(s.ral ? [s.ral] : []),
-  ]);
-const isSampleSupply = (s) => !!s.s && s.s === supplyLook(s);

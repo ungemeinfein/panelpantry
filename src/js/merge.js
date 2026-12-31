@@ -73,9 +73,11 @@ const onePlaceEach = (plan) => {
     }))
     .filter((s, i) => s.cuts.length || s.whole || !plan[i].cuts.length);
 };
-const tickedLast = (x) => (x.last === x.s ? 0 : x.last);
 // one item, or null where it doesn't exist (any more). kind = the letter its key starts with, see sync.js
 function mergeItem(kind, base, mine, theirs) {
+  [base, mine, theirs] = [base, mine, theirs].map((x) => withoutSample(kind, x)); // see samples.js
+  // a sample project taken away here, and there somebody has made it his own meanwhile
+  if (kind === 'p' && base && (!mine || !theirs) && looksLikeSample(base)) return mine || theirs;
   if (alike(mine, base)) return theirs;
   if (alike(theirs, base)) return mine;
   if (!base && alike(mine, theirs)) return mine;
@@ -84,8 +86,8 @@ function mergeItem(kind, base, mine, theirs) {
     const x = mine || theirs;
     return base && kind === 's' && x.q > base.q ? { ...x, q: x.q - base.q } : base ? null : x;
   }
-  // a task that is ready-made on both: the later tick counts, and a made-up one from the samples counts least
-  if (kind === 't' && !base) return tickedLast(mine) > tickedLast(theirs) ? mine : theirs;
+  // a task that is ready-made on both: the later tick counts
+  if (kind === 't' && !base) return mine.last > theirs.last ? mine : theirs;
   const out = mergeFields(base || {}, mine, theirs, kind !== 'm');
   return kind === 's' && !out.q ? null : out;
 }

@@ -6,7 +6,7 @@
 //                   ml = size of a bucket in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
-//                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces, s = still a sample, see presets.js
+//                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces
 //                   eans = the barcodes on its packaging, missing = none, see scan.js
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
 //   state.sid       the one whose page is open
@@ -92,41 +92,6 @@ const supplyChanged = (s, before) => {
 const suppliesToBuy = (list) =>
   list.map((s) => (wanted(s) ? `${wanted(s)}x  ` : '') + supplyName(s) + (s.no ? `  (${s.no})` : '')).join('\n');
 
-// A sample that is there already keeps its counts and only gets what it lacks: samples had no pictures, types or places up to 0.47
-function addSampleSupplies() {
-  for (const { pic, place, ...x } of sampleSupplies()) {
-    const there = state.supplies.find(
-      (y) => isSampleSupply(y) && ['k', 'name', 'ml', 'len', 'd'].every((f) => y[f] === x[f]),
-    );
-    if (there?.pics.length) continue;
-    const s = there || { ...x, id: newId(), on: Date.now() };
-    s.loc ||= state.locs[place] || '';
-    s.no ||= x.no;
-    if (x.base) s.base ??= x.base;
-    s.pics = pic ? [addPic(drawSample(pic))] : [];
-    s.s = supplyLook(s);
-    if (!there) state.supplies.push(s);
-  }
-}
-// This one came with the RAL codes. Two devices that share their stock both add it, so it has the same id on both and stays one
-const NEW_SAMPLE = { name: 'Capacryl PU-Satin', id: 1798640000000000 };
-function addNewSample({ pic, place, ...x }) {
-  if (supplyById(NEW_SAMPLE.id)) return;
-  const s = { ...x, id: NEW_SAMPLE.id, on: Date.now(), loc: state.locs[place] || '', pics: [addPic(drawSample(pic))] };
-  s.s = supplyLook(s);
-  state.supplies.push(s);
-}
-// up to 0.60 there were no RAL codes: samples nobody has changed get theirs
-function addSampleColours() {
-  if (!hasSamples()) return;
-  for (const x of sampleSupplies().filter((x) => x.ral)) {
-    const s = state.supplies.find((y) => isSampleSupply(y) && y.k === x.k && y.name === x.name && y.ml === x.ml);
-    if (!s && x.name === NEW_SAMPLE.name) addNewSample(x);
-    if (!s || s.ral) continue;
-    s.ral = x.ral;
-    s.s = supplyLook(s);
-  }
-}
 // Up to 0.33 each had one picture, and the size of screws was part of the name
 function migrateSupplies() {
   for (const s of [...state.supplies, state.sup]) {
@@ -198,7 +163,7 @@ const supplyItem = (s, { place = true } = {}) => ({
   facts: [
     sideBySide(inPaint(s) && volumeText(s.ml), BASES[s.base]),
     esc(ralText(s.ral)),
-    sideBySide(place && s.loc && factHtml('place', esc(s.loc)), isSampleSupply(s) && 'Sample'),
+    sideBySide(place && s.loc && factHtml('place', esc(s.loc))),
   ],
   extra: s.low ? tagsHtml([wanted(s) ? `${wanted(s)} to buy` : 'To buy'], 'tobuy') : '',
   pic: supplyPicture(s),

@@ -8,7 +8,7 @@
 // Nobody calls this when something changes. noteDay() compares with what was there the last time the app saved, so no way of adding or
 // using something can be forgotten, and a slip that is put right the same day leaves nothing behind. It must not see what comes from
 // elsewhere, as another device has noted that already: forgetDay() after anything that replaces the stock.
-// All numbers, so what two devices noted on the same day is simply added up, see mergeDay(). Samples are left out.
+// All numbers, so what two devices noted on the same day is simply added up, see mergeDay().
 
 let dayBase = null;
 const forgetDay = () => (dayBase = null);
@@ -16,10 +16,10 @@ const ownLook = () => ({
   w: new Map(state.stock.map((p) => [p.id, area(p) * p.q])),
   s: new Map(state.supplies.map((s) => [s.id, supplyTotal(s)])),
   l: new Map([
-    ...state.supplies.filter((s) => s.low && !isSampleSupply(s)).map((s) => ['u' + s.id, s.want || 1]),
+    ...state.supplies.filter((s) => s.low).map((s) => ['u' + s.id, s.want || 1]),
     ...state.extras.map((x) => ['x' + x.id, x.at ? 0 : 1]),
     ...state.projects
-      .filter((pr) => !isSampleProject(pr) && pr.parts.some((x) => x.buy || x.got))
+      .filter((pr) => pr.parts.some((x) => x.buy || x.got))
       .map((pr) => ['p' + pr.id, pr.parts.map((x) => [x.buy || 0, x.got || 0]).join()]),
   ]),
 });
@@ -31,11 +31,11 @@ function noteDay() {
   const day = { w: {}, s: {}, l: {} };
   for (const p of state.stock) {
     const known = was.w.has(p.id);
-    if (!known && (p.off || isSample(p))) continue; // an offcut was here all along
+    if (!known && p.off) continue; // an offcut was here all along
     if (now.w.get(p.id) !== was.w.get(p.id)) day.w[p.id] = now.w.get(p.id) - (was.w.get(p.id) || 0);
   }
   for (const s of state.supplies)
-    if (now.s.get(s.id) !== (was.s.get(s.id) || 0) && !isSampleSupply(s))
+    if (now.s.get(s.id) !== (was.s.get(s.id) || 0))
       day.s[`${s.id}|${s.ml || s.k}`] = now.s.get(s.id) - (was.s.get(s.id) || 0);
   for (const k of new Set([...now.l.keys(), ...was.l.keys()])) if (now.l.get(k) !== was.l.get(k)) day.l[k] = 1;
   if (!['w', 's', 'l'].some((k) => Object.keys(day[k]).length)) return;
@@ -83,42 +83,6 @@ const dayNo = (d) => Math.round(Date.parse(d) / DAY_MS),
   dayFrom = (n) => new Date(n * DAY_MS).toISOString().slice(0, 10),
   weekdayOf = (n) => (n + 3) % 7; // 0 = Monday
 
-// Half a year of made-up history, so that the statistics have something to show while the app is tried out. It is worked out here and
-// never saved, sent or backed up, so it can't get mixed up with real days, and it is there only as long as the samples are:
-// "Remove samples" takes it away. Always the same, as the numbers come from a fixed start.
-const MADE_UP = ['2026-07-01', '2026-12-28'];
-let madeUp = null;
-function madeUpDays() {
-  if (madeUp) return madeUp;
-  let seed = 20261230,
-    store = 46e6; // mm² in the made-up rack, which decides when wood is delivered
-  const chance = () => {
-      seed = (seed * 48271) % 2147483647;
-      return seed / 2147483647;
-    },
-    [from, to] = MADE_UP.map(dayNo),
-    // how busy he was: holidays in August, a big kitchen in autumn, everything has to be done before Christmas
-    mood = (d) =>
-      d >= '2026-12-23' ? 0 : d >= '2026-11-30' ? 1.5 : d >= '2026-10-01' && d < '2026-10-24' ? 1.35 : d >= '2026-08-08' && d < '2026-08-24' ? 0 : 0.8; // prettier-ignore
-  madeUp = new Map();
-  for (let n = from; n <= to; n++) {
-    const d = dayFrom(n),
-      week = [0.9, 1, 0.75, 1, 1.15, 0.45, 0][weekdayOf(n)],
-      busy = mood(d) * week * (0.25 + 1.2 * chance());
-    if (busy < 0.32) continue;
-    const day = { n: Math.round(1 + busy * 5), in: 0, out: Math.round(busy * (0.5 + chance()) * 17) * 1e5, mlOut: 0 };
-    day.out = Math.min(day.out, store);
-    store -= day.out;
-    if (store < 30e6 && weekdayOf(n) < 5) {
-      day.in = [3125000, 5796000, 4500000][n % 3] * 5;
-      day.n += 3;
-      store += day.in;
-    }
-    if (chance() < 0.3) day.mlOut = [375, 750, 750, 1000, 2500][Math.floor(chance() * 5)];
-    madeUp.set(n, { ...day, net: day.in - day.out });
-  }
-  return madeUp;
-}
 // Everything known, by day number: n = how many different things changed, in and out = wood in mm², net = what that did to the stock,
 // mlOut = liquids used up. from = since when it can be told how much wood there was
 function workshopDays() {
@@ -131,13 +95,13 @@ function workshopDays() {
     since = state.days.map((x) => x.d).sort()[0] || '9999',
     added = (x) => x.on > 0 && dayOf(new Date(x.on)) < since; // before there was a record: only what is still there is known
   for (const p of state.stock)
-    if (added(p) && !p.off && !isSample(p)) {
+    if (added(p) && !p.off) {
       const x = at(dayOf(new Date(p.on)));
       x.n++;
       x.in += area(p) * p.q;
       x.net += area(p) * p.q;
     }
-  for (const s of state.supplies) if (added(s) && !isSampleSupply(s)) at(dayOf(new Date(s.on))).n++;
+  for (const s of state.supplies) if (added(s)) at(dayOf(new Date(s.on))).n++;
   for (const { d, w, s, l } of state.days) {
     const wood = Object.values(w),
       things = wood.length + Object.keys(s).length + Object.keys(l).length;
@@ -155,11 +119,5 @@ function workshopDays() {
     x.out += a;
     x.net -= a;
   }
-  const samples = hasSamples();
-  if (samples)
-    for (const [n, day] of madeUpDays()) {
-      const x = at(dayFrom(n));
-      for (const k in day) x[k] += day[k];
-    }
-  return { days, from: samples ? dayNo(MADE_UP[0]) : since === '9999' ? dayNo(dayOf()) : dayNo(since), samples };
+  return { days, from: since === '9999' ? dayNo(dayOf()) : dayNo(since) };
 }
