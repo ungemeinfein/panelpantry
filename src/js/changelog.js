@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.92',
+    '1 Jan 2027, 09:47',
+    [
+      'My stock as a stack looks more like real wood: every sheet shows its edges, the one in front too, and casts shadows on the floor and on the sheet behind it.',
+      'All sheets lean the same way, like in a rack. So the number stays in the top right corner while swiping.',
+      'The number is written on the wood, as on all other drawings, and stands in its frame beside the size below.',
+      'Several alike stand on the floor one behind the other, up to three, instead of floating up to the right.',
+      '“Realistic” thickness in App settings counts here too.',
+    ],
+  ],
+  [
     '0.91',
     '1 Jan 2027, 09:34',
     [

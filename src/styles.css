@@ -4798,65 +4798,60 @@ button small > .ral {
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
-  background: radial-gradient(60% 34px at 50% calc(100% - 20px), rgba(224, 237, 228, 0.09), transparent);
+  background: radial-gradient(75% 46px at 50% calc(100% - 46px), rgba(224, 237, 228, 0.15), transparent);
 }
 #phone .sheet {
   position: absolute;
   left: 50%;
-  bottom: 20px;
+  bottom: 36px;
+  transform-origin: 50% 100%;
   transform-style: preserve-3d;
   cursor: pointer;
   touch-action: pan-y;
-  will-change: transform;
 }
-.sheet canvas,
-.sheet i {
+.sheet :is(canvas, .face, .shade, i) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  filter: brightness(var(--light, 1));
 }
-.sheet .face {
-  box-shadow: 0 0 0 0.5px rgba(39, 20, 19, 0.7);
+.sheet .slab {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
 }
-/* the edge that looks towards the viewer, as thick as in the other drawings */
+/* between several alike it is dark */
+.sheet i {
+  background: #3a2a20;
+}
+/* the first one has its face there */
+.sheet .ground + .slab i {
+  display: none;
+}
+/* its edges, which go back from the face */
 .sheet .side {
-  inset: 0 auto 0 100%;
+  left: 100%;
   transform-origin: 0 50%;
   transform: rotateY(90deg);
-  filter: brightness(calc(var(--light, 1) * 1.08));
 }
-.sheet.left .side {
-  left: 0;
+.sheet .upper {
+  transform-origin: 50% 0;
+  transform: rotateX(-90deg);
 }
-/* several alike: one or two more behind it */
-.sheet i {
-  background: #a98d68;
-  box-shadow: inset 0 0 0 1px rgba(39, 20, 19, 0.55);
-  transform: translate3d(5px, -5px, -6px);
+/* see paintShade() */
+.sheet .shade {
+  opacity: var(--side, 0);
 }
-.sheet i + i {
-  transform: translate3d(10px, -10px, -12px);
-}
-.sheet .plate {
+/* on the floor: dark where it stands, softer towards the back */
+.sheet .ground {
   position: absolute;
-  top: 7px;
-  left: calc(7px + (100% - 14px) * var(--corner, 1));
-  transform: translate3d(calc(-100% * var(--corner, 1)), 0, 1px);
-  border-color: transparent;
-  background: var(--bg);
-}
-.sheet.tiny .plate {
-  top: -36px;
-  left: 50%;
-  transform: translate3d(-50%, 0, 1px);
-}
-/* small offcuts are still easy to hit */
-.sheet.tiny::before {
-  content: '';
-  position: absolute;
-  inset: -36px -14px -18px;
+  left: -14%;
+  top: 100%;
+  width: 136%;
+  height: calc(var(--ground) + 34px);
+  transform-origin: 50% 0;
+  transform: translateZ(34px) rotateX(-90deg) skewX(-14deg);
+  background: radial-gradient(closest-side, rgba(6, 2, 2, 0.95), rgba(6, 2, 2, 0.6) 45%, transparent);
 }
 #phone #deckcard {
   display: grid;
@@ -4878,11 +4873,13 @@ button small > .ral {
 #deckcard b {
   display: flex;
   align-items: center;
-  padding-left: 22px; /* as much as the arrow, so the size stays in the middle */
   color: var(--ink);
   font-size: 24px;
   font-weight: 650;
   white-space: pre;
+}
+#deckcard .plate {
+  margin-right: 10px;
 }
 #deckcard b .ic {
   width: 22px;

@@ -279,6 +279,19 @@ test('My stock as a stack: the switch, pushing through it, opening, and back to 
     const { stock } = await stored(page);
     assert.equal(await page.locator('.sheet').count(), stock.length);
     await at(1);
+    // in the rack every sheet stands in front of the one to its right, so the corner with the number is never covered
+    const rack = await page
+      .locator('.sheet')
+      .evaluateAll((all) => all.filter((e) => e.style.display !== 'none').map((e) => +e.style.zIndex));
+    assert.deepEqual(
+      rack,
+      [...rack].sort((a, b) => b - a),
+    );
+    // of several alike up to three are drawn
+    const slabs = await page
+      .locator('.sheet')
+      .evaluateAll((all) => all.map((e) => [e.dataset.v, e.querySelectorAll('.slab').length]));
+    for (const [id, n] of slabs) assert.equal(n, Math.min(3, stock.find((p) => p.id === +id).q));
     await swipe(150);
     await at(1); // it has a beginning
     await swipe(-100);
