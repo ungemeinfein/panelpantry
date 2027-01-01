@@ -23,15 +23,15 @@ Never put an action into a row of a card that looks like the facts beside it. Th
 
 The bar at the bottom never scrolls away. It holds only what the screen is for:
 
-| Screen                        | At the bottom                                                                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| The page of anything in stock | What is in stock. Wood: free, reserved, used. Hardware and paint: how many in all, open a new one, the open one is empty |
-| The end of a search in Find   | One button that says where it leads, below the message with Undo, which stays there. After “I used it” also the offcut   |
-| A question, or a form         | Next or Save, and the way past it                                                                                        |
-| A project                     | Its next step: check my stock, done                                                                                      |
+| Screen                        | At the bottom                                                                                                          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| The page of anything in stock | Wood: free, reserved, used. Hardware and paint: nothing                                                                |
+| The end of a search in Find   | One button that says where it leads, below the message with Undo, which stays there. After “I used it” also the offcut |
+| A question, or a form         | Next or Save, and the way past it                                                                                      |
+| A project                     | Its next step: check my stock, done                                                                                    |
 
 Once something is saved, there is never a second thing to confirm, and only one way on. At the end of a longer way, a search or adding wood, nothing at the top leads out as well, and the phone's back button does what the button at the bottom does, never back into the questions (`found.js`). Hardware, paint and the shopping list need no such button: saving leads to the list or project by itself, where the new thing is in view. Neither does changing the state of a piece from My stock: he is one step from his list, and the switch shows the new state.
 
-What something is stands on the card at the top of its page. Whether its state can be changed right there depends on how often that happens: a piece is reserved or used all the time, so its switch is at the bottom. A project changes its status once or twice in months, so the card only names it, and it is changed under Edit or behind the three dots.
+What something is stands on the card at the top of its page. Whether its state can be changed right there depends on how often that happens: a piece is reserved or used all the time, so its switch is at the bottom. A project changes its status once or twice in months, so the card only names it, and it is changed under Edit or behind the three dots. The same goes for hardware and paint: nobody opens a bucket every day, so how many there are is counted behind the three dots, the same menu as in the list, or under Edit.
 
 Everything else is in the page and scrolls with it. So putting something on the shopping list is not at the bottom, as it changes nothing in the stock: hardware and paint have it as a button on their card. Wood has "Buy more" behind the three dots only, as an offcut is hardly ever bought again.

@@ -27,13 +27,13 @@ function placePaintPage(turnsIn) {
   cancelAnimationFrame(pageTurn);
   const box = $('paintbox'),
     was = pageThing;
-  if (was?.card) dropPicture(was.card);
+  if (was) dropCard(was);
   pageThing = null;
   if (!box) return;
   if (!getScene() || !paintShop()) return box.remove();
   const p = supplyById(state.sid);
   pageThing = { p, x: 0, z: 0, a: 0, yaw: !turnsIn && was?.p.id === p.id ? was.yaw : 0 };
-  pileUp([pageThing], box.clientWidth * 0.5, box.clientHeight - PAGE_FLOOR - 14);
+  pileUp([pageThing], box.clientWidth * 0.6, box.clientHeight - PAGE_FLOOR - 14);
   paintCard(pageThing);
   if (!turnsIn || reducedMotion()) return paintPage(pageThing.yaw);
   let began;
@@ -140,7 +140,7 @@ function paintTakeOff(start) {
     v.classList.remove('flying', 'landing', 'returning');
     $('bar').classList.remove('flying');
     if (there) {
-      for (const e of row) dropPicture(e.card);
+      for (const e of row) dropCard(e);
       return paintPage(0);
     }
     if (!$('deck')) return;

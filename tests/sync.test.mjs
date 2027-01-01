@@ -667,7 +667,9 @@ test('the record of the day adds up from both devices, also after Undo', async (
         const s = await stored(d.page),
           { id } = s.supplies.find((x) => x.name === name);
         await edit(d.page, (s) => Object.assign(s, { v: 'supply', sid: id, tab: 'paint', hist: ['home'] }));
-        await d.page.tap('#bar [data-a=step][data-v="-1"]');
+        await d.page.tap('#pieceopts');
+        await d.page.tap('#sheet [data-a=step][data-v="-1"]');
+        await d.page.evaluate(() => document.querySelector('#sheet [data-a=shutsheet]').click());
       };
       await fewer(a, 'Oil 1');
       await fewer(b, 'Oil 1');
@@ -681,7 +683,8 @@ test('the record of the day adds up from both devices, also after Undo', async (
         [[-1, -2]],
       );
       // opened and undone, with a change from the other device in between
-      await b.page.tap('#u-openone');
+      await b.page.tap('#pieceopts');
+      await b.page.tap('#sheet #u-openone');
       await fewer(a, 'Oil 2');
       await compare(a);
       await compare(b);

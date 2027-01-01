@@ -4078,17 +4078,13 @@ dl.details dd {
   min-width: calc(100% - 40px);
 }
 /* what to buy, a button on the card itself */
-.tolist,
-.opened {
+.tolist {
   display: grid;
   gap: 10px;
-}
-.tolist {
   padding: 12px;
   border-top: 1px solid var(--hair);
 }
-.tolist.two,
-.opened.two {
+.tolist.two {
   grid-template-columns: 1fr 1fr;
 }
 .tolist p {
@@ -4103,12 +4099,9 @@ dl.details dd {
   width: 24px;
   height: 24px;
 }
-#phone :is(.tolist, .opened) .quiet.withicon {
+#phone .tolist .quiet.withicon {
   min-height: 56px;
   text-align: center;
-}
-.opened {
-  margin-top: 10px;
 }
 .summary dd small {
   display: block;

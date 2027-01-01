@@ -29,9 +29,9 @@ float mirrored(vec3 p, vec3 r, float shine){
   return e;
 }`;
 const PAINT_PLACE = `
-in vec3 q; in vec3 n; in vec2 uv; uniform vec4 at; uniform float scale, up; // at: x, z, cos and sin of its angle
+in vec3 q; in vec3 n; in vec2 uv; uniform vec4 at; uniform float scale; // at: x, z, cos and sin of its angle
 vec3 turned(vec3 a){ return vec3(a.x*at.z+a.z*at.w, a.y, a.z*at.z-a.x*at.w); }
-vec3 placed(){ return turned(q*scale) + vec3(at.x,up,at.y); }`;
+vec3 placed(){ return turned(q*scale) + vec3(at.x,0,at.y); }`;
 const PAINT_PROGRAMS = {
   depth: [
     `#version 300 es
@@ -48,15 +48,17 @@ void main(){ p = placed(); nn = turned(n); t = uv; gl_Position = eye*vec4(p,1); 
     `#version 300 es
 ${SCENE_LIGHT}${PAINT_MIRROR}
 in vec3 p; in vec3 nn; in vec2 t; out vec4 o;
-uniform vec3 colour, cam; uniform float metal, gloss; uniform sampler2D print; uniform vec4 card; // where on the front it sticks
+uniform vec3 colour, cam; uniform float metal, gloss, light0; // light0 = how much of the light gets to it
+ uniform sampler2D print; uniform vec4 card; // where on the front it sticks
 void main(){
   vec3 n = normalize(nn), v = normalize(cam-p);
   if(dot(n,v)<0.) n = -n;
   vec3 c = pow(colour, vec3(2.2)); float m = metal, g = gloss;
   if(card.z>0.){
     vec2 s = (t-card.xy)/card.zw, soft = fwidth(s), edge = smoothstep(vec2(0),soft,s)*smoothstep(vec2(0),soft,1.-s);
-    float on = t.x>0. ? edge.x*edge.y : 0.;
-    c = mix(c, pow(texture(print, vec2(s.x,1.-s.y)).rgb, vec3(2.2)), on); m *= 1.-on; g *= 1.-.75*on;
+    vec4 ink = texture(print, vec2(s.x,1.-s.y));
+    float on = t.x>0. ? edge.x*edge.y*ink.a : 0.;
+    c = mix(c, pow(ink.rgb/max(ink.a,.01), vec3(2.2)), on); m *= 1.-on; g *= 1.-.75*on;
   }
   // little light gets down to the floor
   float open = 1.-.5*exp(-p.y/14.), sun = max(dot(n,toLamp),0.), here = sun>0. ? lit(p + n*.6, n, 18., 260.) : 0.;
@@ -65,7 +67,7 @@ void main(){
   float e = mirrored(p, reflect(-v,n), mix(1.,g,metal))*open, rim = .04+.96*pow(1.-max(dot(n,v),0.),5.), glint = max(dot(n,h),0.);
   vec3 plain = c*light + vec3(1,.96,.9)*g*(rim*e*.9 + .35*pow(glint,90.)*here + .05*e),
     steel = c*(e*1.12 + .16*light + .5*mix(.3,1.,g)*pow(glint,mix(14.,60.,g))*here);
-  o = vec4(pow(mix(plain,steel,m), vec3(1./2.2)),1);
+  o = vec4(pow(mix(plain,steel,m)*light0, vec3(1./2.2)),1);
 }`,
   ],
 };
@@ -220,7 +222,71 @@ function cardPlace(k, ml, [from, to]) {
     [wide, high] = LABEL.map((v) => v * fits),
     round = (Math.PI * w) / 2, // along the front
     spare = 1 - high / (to - from);
-  return { wide, high, at: [0.5 - wide / round / 2, spare / 2, wide / round, high / (to - from)] };
+  const [x, y, w1, h1] = [0.5 - wide / round / 2, spare / 2, wide / round, high / (to - from)],
+    { side, top } = NOTE;
+  // for one that is open, with room for the strip with the note, which is wider than the label and reaches over its upper edge
+  return { wide, high, at: [x, y, w1, h1], open: [x - side * w1, y, w1 * (1 + 2 * side), h1 * (1 + top)] };
+}
+// One that is open says so the way it is done in a workshop: a strip of masking tape across the top of the label, and “open” on it by
+// hand with a thick marker. The letters are lines of its own, as no phone has the same handwriting. Shares of the label
+const NOTE = { side: 0.14, top: 0.1 };
+// each letter as strokes of [x, y, …] through which a soft line goes, in a box as high as a small letter; then how wide it is
+const HAND = {
+  o: [[[0.62, 0.1, 0.3, 0.02, 0.04, 0.42, 0.14, 0.9, 0.48, 1, 0.8, 0.66, 0.74, 0.22, 0.5, 0.04]], 0.98],
+  p: [[[0.1, 0.06, 0.13, 0.7, 0.08, 1.62], [0.1, 0.36, 0.36, 0.02, 0.7, 0.14, 0.72, 0.62, 0.44, 0.96, 0.12, 0.82]], 0.94],
+  e: [[[0.08, 0.56, 0.42, 0.52, 0.7, 0.36, 0.52, 0.04, 0.2, 0.16, 0.06, 0.6, 0.3, 0.98, 0.76, 0.84]], 0.92],
+  n: [[[0.1, 0.08, 0.13, 0.55, 0.1, 1], [0.12, 0.44, 0.38, 0.06, 0.64, 0.16, 0.68, 0.6, 0.74, 1.02]], 0.9],
+  f: [[[0.72, -0.56, 0.44, -0.68, 0.3, -0.3, 0.3, 0.4, 0.24, 1.04], [0.02, 0.16, 0.34, 0.1, 0.66, 0.08]], 0.66],
+}; // prettier-ignore
+function openCard(card) {
+  const W = card.width,
+    side = W * NOTE.side,
+    top = card.height * NOTE.top,
+    c = document.createElement('canvas'),
+    g = c.getContext('2d');
+  c.width = Math.round(W + 2 * side);
+  c.height = Math.round(card.height + top);
+  g.drawImage(card, side, top);
+  // the tape: a little see-through and askew, torn off at both ends
+  const wide = W * 1.14,
+    high = W * 0.3;
+  g.translate(c.width / 2, top + high * 0.36);
+  g.rotate(-0.035);
+  g.beginPath();
+  for (let i = 0; i <= 8; i++) g.lineTo(-wide / 2 + [0, 7, 2, 9, 3, 8, 1, 6, 2][i], -high / 2 + (i / 8) * high);
+  for (let i = 8; i >= 0; i--) g.lineTo(wide / 2 - [5, 0, 8, 2, 7, 1, 9, 3, 6][i], -high / 2 + (i / 8) * high);
+  g.closePath();
+  g.fillStyle = '#eadfb9';
+  g.globalAlpha = 0.97;
+  g.fill();
+  g.globalAlpha = 1;
+  // the writing
+  const said = tr('open|written'),
+    word = Array.from(said)
+      .map((x) => HAND[x])
+      .filter(Boolean),
+    size = high * 0.42,
+    all = word.reduce((n, [, w]) => n + w * size, 0);
+  let x = -all / 2;
+  g.strokeStyle = '#1d1b22';
+  g.lineWidth = high * 0.115;
+  g.lineCap = g.lineJoin = 'round';
+  word.forEach(([strokes, w], i) => {
+    const y = -size * 0.56 + [0, 0.05, -0.04, 0.03, -0.02][i % 5] * size;
+    for (const s of strokes) {
+      const at = (n) => [x + s[n * 2] * size, y + s[n * 2 + 1] * size],
+        last = s.length / 2 - 1;
+      g.beginPath();
+      g.moveTo(...at(0));
+      for (let n = 1; n < last; n++) {
+        const [a, b] = [at(n), at(n + 1)];
+        g.quadraticCurveTo(...a, ...(n + 1 === last ? b : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]));
+      }
+      g.stroke();
+    }
+    x += w * size;
+  });
+  return c;
 }
 // ral: a code, CLEAR or nothing. Returns a canvas
 function containerCard({ ml, ral }, { wide, high }, font) {
@@ -231,23 +297,22 @@ function containerCard({ ml, ral }, { wide, high }, font) {
     m = W * 0.06,
     hair = W * 0.0055,
     inner = W - 2 * m,
-    field = H - m - W * 0.6, // what the text leaves free
+    field = H - m - W * 0.62, // what the text leaves free
     known = isRal(ral),
     ink = '#1b1817',
-    line = (y, wide) => {
-      g.lineWidth = wide;
+    line = (y) => {
+      g.lineWidth = hair;
       g.beginPath();
       g.moveTo(m, y);
       g.lineTo(W - m, y);
       g.stroke();
     },
-    text = (words, size, weight, y, { x = m, right, most = inner } = {}) => {
+    text = (words, size, weight, y) => {
       const set = (px) => (g.font = `${weight} ${px}px ${font}`);
       set(size);
       const long = g.measureText(words).width;
-      if (long > most) set((size * most) / long);
-      g.textAlign = right ? 'right' : 'left';
-      g.fillText(words, right ? W - m : x, y);
+      if (long > inner) set((size * inner) / long);
+      g.fillText(words, m, y);
     };
   c.width = W;
   c.height = H;
@@ -279,21 +344,12 @@ function containerCard({ ml, ral }, { wide, high }, font) {
   const title = known ? `RAL ${ral}` : ral === CLEAR ? tr('Transparent') : tr('No colour'),
     name = known ? ralName(ral) : ral === CLEAR ? '' : tr('Not entered'),
     size = ml < 1000 ? `${ml} ml` : `${decimal(ml / 1000)} l`;
-  let y = m + field;
-  y += W * 0.145;
-  text(title, W * 0.12, 700, y, { most: inner * 0.66 });
-  text(size, W * 0.12, 700, y, { right: 1, most: inner * 0.32 });
-  y += W * 0.09;
-  text(name, W * 0.066, 400, y);
-  y += W * 0.04;
-  line(y, hair);
-  const values = known ? colourValues(ral) : [['HEX'], ['RGB'], ['CMYK']],
-    row = W * 0.092;
-  values.slice(0, 3).forEach(([what, value = '–'], i) => {
-    text(what, W * 0.06, 400, y + row * (i + 0.74));
-    text(value, W * 0.06, 500, y + row * (i + 0.74), { x: m + inner * 0.34, most: inner * 0.66 });
-    if (i < 2) line(y + row * (i + 1), hair * 0.6);
-  });
+  // RAL is what paint is ordered by. HEX, RGB or CMYK are for screens and printers and have no place on a tin
+  const y = m + field;
+  text(title, W * 0.168, 700, y + W * 0.185);
+  text(name, W * 0.088, 400, y + W * 0.3);
+  line(y + W * 0.355);
+  text(size, W * 0.145, 700, y + W * 0.52);
   return c;
 }
 
@@ -338,7 +394,8 @@ const partsKept = (shop, k, ml) => {
   return shop.parts.get(key);
 };
 // things: { k, ml, scale = px for a mm, each = where those of it stand (containerPile), high = of all of them, x, z, a = its angle,
-// card = its canvas }, in px
+// card = its canvas, note = the one for those that are
+// open, light = how much of it falls on it, 1 if nothing is said }, in px
 // alone: only they, without the room around them
 function drawContainers(camera, things, sharp, alone) {
   const { cv, gl } = scene,
@@ -348,13 +405,13 @@ function drawContainers(camera, things, sharp, alone) {
   if (!shop) return;
   if (cv.width !== pw) cv.width = pw;
   if (cv.height !== ph) cv.height = ph;
-  // every one by itself, and those that stand on the floor, which are what the others mirror and what darkens the floor
+  // every one by itself: they mirror each other, and darken the floor
   const all = things.flatMap((e) => {
       const [c, s] = [Math.cos(e.a), Math.sin(e.a)],
         { w, d } = containerSize(e.k, e.ml);
-      return e.each.map(([x, up, z, turn]) => ({
+      return e.each.map(([x, z, turn, open]) => ({
         e,
-        up: up * e.scale,
+        open,
         x: e.x + (x * c + z * s) * e.scale,
         z: e.z + (z * c - x * s) * e.scale,
         a: e.a + turn,
@@ -362,9 +419,8 @@ function drawContainers(camera, things, sharp, alone) {
         d: d * e.scale,
       }));
     }),
-    posts = all.filter((one) => !one.up),
     nearest = (one) =>
-      posts
+      all
         .filter((o) => Math.hypot(o.x - one.x, o.z - one.z) > 1)
         .sort((p, q) => Math.hypot(p.x - one.x, p.z - one.z) - p.w / 2 - Math.hypot(q.x - one.x, q.z - one.z) + q.w / 2)
         .slice(0, PAINT_NEAR);
@@ -374,10 +430,9 @@ function drawContainers(camera, things, sharp, alone) {
       for (const one of all) {
         gl.uniform4f(at.at, one.x, one.z, Math.cos(one.a), Math.sin(one.a));
         gl.uniform1f(at.scale, one.e.scale);
-        gl.uniform1f(at.up, one.up);
         start?.(one);
         for (const part of partsKept(shop, one.e.k, one.e.ml)) {
-          look?.(one.e, part);
+          look?.(one, part);
           gl.bindVertexArray(part.mesh.all);
           gl.drawArrays(gl.TRIANGLES, 0, part.mesh.many);
         }
@@ -392,23 +447,24 @@ function drawContainers(camera, things, sharp, alone) {
   draw(
     at,
     (one) => {
+      gl.uniform1f(at.light0, one.e.light ?? 1);
       const beside = one.e.k === 'bucket' ? [] : nearest(one); // plastic mirrors nothing worth the work
       gl.uniform1i(at.many, beside.length);
       if (!beside.length) return;
       gl.uniform4fv(at.near, beside.flatMap((o) => [o.x, o.z, (o.w + o.d) / 4, o.e.high])); // prettier-ignore
       gl.uniform1fv(at.nearTone, beside.map((o) => ({ bucket: 1.15, can: 0.5, tin: 0.42 })[o.e.k])); // prettier-ignore
     },
-    (e, { colour, metal, gloss, place }) => {
+    ({ e, open }, { colour, metal, gloss, place }) => {
       gl.uniform3fv(at.colour, colour);
       gl.uniform1f(at.metal, metal);
       gl.uniform1f(at.gloss, gloss);
-      gl.uniform4fv(at.card, place && e.card ? place.at : [0, 0, 0, 0]);
-      if (place && e.card) gl.bindTexture(gl.TEXTURE_2D, scenePicture(e.card));
+      gl.uniform4fv(at.card, place && e.card ? (open ? place.open : place.at) : [0, 0, 0, 0]);
+      if (place && e.card) gl.bindTexture(gl.TEXTURE_2D, scenePicture(open ? e.note : e.card));
     },
   );
   gl.bindVertexArray(null);
   // what touches the floor is a little smaller than the lid
-  const feet = posts.map((one) => {
+  const feet = all.map((one) => {
     const [w, d] = [one.w * 0.92, one.d * 0.92],
       [c, s] = [Math.cos(one.a), -Math.sin(one.a)];
     return [

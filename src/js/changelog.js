@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.105',
+    '1 Jan 2027, 14:23',
+    [
+      'My paint as a row: more room around the one in front, and the light is on it. The others stand in the shade, all still true to scale.',
+      'Buckets, tins and spray cans that are open have a strip of tape across their label that says “open”, written by hand. Of several, the open ones are in front.',
+      'Several of the same paint stand beside each other as a group instead of on top of each other, so everything in the row can be larger. The one in front looks straight ahead, the others are turned a little. There is more space between the groups.',
+      'The label on a container has the RAL number, the name and the size, in larger letters. HEX, RGB and CMYK are gone from it, as they are for screens and printing.',
+      'The page of paint and hardware: the bar with −1, +1 and “Open a new one” at the bottom is gone, and so is Edit below the card. Counting, opening and editing are behind the three dots, as in the list, and the numbers can be changed under Edit too.',
+    ],
+  ],
+  [
     '0.104',
     '1 Jan 2027, 14:07',
     [

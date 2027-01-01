@@ -3,25 +3,39 @@
 // stands is in paint-row.js, how it looks in paint-scene.js. Hardware has no such view: it has no size or colour to recognise it by.
 //
 // Like in a shelf that runs back at both sides: the one in front is seen in full, each of the others stands behind the one before. All
-// are true to scale with each other. Several alike are one pile, see containerPile().
+// are true to scale with each other. Several alike are one group, see containerPile().
 
 const PAINT_FLOOR = 84; // px from the lower edge of the picture to the front of the row
 
+const PAINT_DIM = 0.42; // what is left of the light for the others. They are things, so they never get see-through
 const inPaintView = (x, wide, W) => Math.abs(x) < W / 2 + wide / 2 + 60;
 // What the scene has to know about some items, all in the same scale: what there is room for, wide and high, in px. Of several alike up to
 // three are drawn, but only two big buckets, or all the others would have to be tiny. It is the same number on the page of each
 function pileUp(items, wide, high) {
-  const piles = items.map(({ p }) => containerPile(p.k, p.ml, Math.max(1, Math.min(p.k === 'bucket' ? 2 : 3, supplyTotal(p))))), // prettier-ignore
-    scale = Math.min(...piles.map(({ w, h }) => Math.min(wide / w, high / h)));
+  const piles = items.map(({ p }) => containerPile(p.k, p.ml, Math.max(1, Math.min(p.k === 'bucket' ? 2 : 3, supplyTotal(p))), p.id)), // prettier-ignore
+    scale = Math.min(
+      ...piles.map(({ w, h, span, each }) => Math.min((each.length > 1 ? wide * 1.3 : wide) / span, high / h)),
+    );
   items.forEach((e, i) => {
-    const { w, d, h, ears, each } = piles[i],
-      { k, ml, ral } = e.p;
-    Object.assign(e, { k, ml, ral, scale, each, wide: w * scale, deep: d * scale, high: h * scale });
-    e.foot = { w: e.wide, d: e.deep, ears: ears * scale };
+    const { w, d, h, span, ears, each } = piles[i],
+      { k, ml, ral, o } = e.p,
+      // the open ones are in front; as long as there are others too, one of those is among those drawn
+      open = supplyTotal(e.p) > o ? Math.min(o, each.length - 1) : supplyTotal(e.p);
+    Object.assign(e, {
+      k,
+      ml,
+      ral,
+      scale,
+      each: each.map((spot, n) => [...spot, n < open]),
+      wide: span * scale,
+      deep: d * scale,
+      high: h * scale,
+    });
+    e.foot = { w: w * scale, d: d * scale, ears: ears * scale };
   });
 }
 function measureContainers(W, H) {
-  pileUp(deckRow, W * 0.56, H - PAINT_FLOOR - 34);
+  pileUp(deckRow, W * 0.66, H - PAINT_FLOOR - 34);
   // the wall stands still, so it is behind all that will ever be in view
   const round = W * 1.15,
     feet = deckRow.map((e) => e.foot);
@@ -38,7 +52,10 @@ function paintCard(e) {
   if (e.card) return;
   const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
   e.card = containerCard(e, part.place, getComputedStyle($('phone')).fontFamily);
-  e.face = [e.card]; // as for a sheet, so forgetSheet() lets go of it
+  e.note = e.each.some((one) => one[3]) ? openCard(e.card) : null;
+}
+function dropCard(e) {
+  for (const c of [e.card, e.note]) if (c) dropPicture(c);
 }
 function drawContainerRow(at, over, sharp) {
   if (!paintShop()) return;
@@ -47,10 +64,11 @@ function drawContainerRow(at, over, sharp) {
   deckRow.forEach((e, i) => {
     e.spot = null;
     if (!spots[i]) {
-      if (e.card) forgetSheet(e);
-      return (e.card = null);
+      dropCard(e);
+      return (e.card = e.note = null);
     }
     [e.x, e.z, e.a] = spots[i];
+    e.light = PAINT_DIM + (1 - PAINT_DIM) * smooth(Math.max(0, 1 - Math.abs(i - at))); // the light is on the one in front
     e.x += over * 80 + (1 - deckSpread) * (i - at) * 34;
     if (!inPaintView(e.x, e.wide, deckCamera.width)) return;
     e.spot = [e.x, e.z];

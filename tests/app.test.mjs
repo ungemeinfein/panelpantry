@@ -689,6 +689,7 @@ test('no number changes without a word', () =>
     assert.equal(await limit.innerText(), '200 pieces is the most');
     assert.equal(await limit.isVisible(), true, 'also while the keyboard is open');
     await input.blur();
+    await page.waitForSelector('#phone:not(.typing)'); // or the tap hits what just moved there
     assert.equal(await page.locator('#plus').isDisabled(), true);
     await page.tap('#less');
     assert.equal(await page.locator('#plus').isDisabled(), false);
@@ -3424,6 +3425,12 @@ test('the pills on the home screen switch to hardware and paint, and the row sta
     assert.match(await page.locator('#wheel .on').innerText(), /Sheet wood/, 'opened again it starts on wood');
   }));
 
+// on the page of hardware or paint: what is behind its three dots
+const onPage = async (page, what) => {
+  await page.tap('#pieceopts');
+  await page.waitForSelector('#sheet #less');
+  await page.tap('#sheet ' + what);
+};
 const closeOptions = (page) => page.evaluate(() => document.querySelector('#sheet [data-a=shutsheet]').click());
 
 test('hinges by the piece, paint by the bucket: open one, empty it, buy more from the shopping list', () =>
@@ -3495,23 +3502,29 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     // a tap opens its page, and what is done there is done
     await page.tap(await nth(page, '#supply-2'));
     assert.match(await page.locator('.summary').innerText(), /White[^]*2\.5 litres[^]*1 bucket/);
-    await page.tap('#u-openone');
+    assert.equal(
+      await page.locator('#bar .tally, #bar button, #view [id^=b-edit]').count(),
+      0,
+      'counting and editing are behind the dots',
+    );
+    await onPage(page, '#u-openone');
     const now = async () => {
       const { q, o, low } = await supply(page, 'White');
       return [q, o, low];
     };
     assert.deepEqual(await now(), [0, 1, 0]);
     assert.match(await page.locator('.summary').innerText(), /1 bucket, open/);
-    // the number at the bottom is the one on the card, open ones included
-    const tally = () => page.locator('#bar .tally').innerText();
-    assert.match(await tally(), /1\s+bucket, open/);
-    await page.tap('#plus');
+    // the number behind the dots is the one on the card, open ones included
+    const tally = () => page.locator('#sheet .tally').innerText();
+    await onPage(page, '#plus');
+    assert.match(await tally(), /2\s+buckets, 1 open/);
     await page.tap('#plus');
     assert.deepEqual(await now(), [2, 1, 0]);
     assert.match(await page.locator('.summary').innerText(), /3 buckets, 1 open/);
     assert.match(await tally(), /3\s+buckets, 1 open/);
+    await closeOptions(page);
     // editing counts the same way, and there are never more open ones than there are
-    await page.tap('[id^=b-editsupply-]');
+    await onPage(page, '#u-editsupply');
     assert.equal(await page.locator('[id="n-sup.q"]').inputValue(), '3');
     assert.equal(await page.locator('[id="n-sup.o"]').inputValue(), '1');
     await page.fill('[id="n-sup.o"]', '9');
@@ -3519,18 +3532,19 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.waitForSelector('#phone:not(.typing)');
     await page.tap('#next');
     assert.deepEqual(await now(), [0, 3, 0]);
-    assert.match(await tally(), /3\s+buckets, all open/);
-    await page.tap('[id^=b-editsupply-]');
+    assert.match(await page.locator('.summary').innerText(), /3 buckets, all open/);
+    await onPage(page, '#u-editsupply');
     await page.fill('[id="n-sup.o"]', '1');
     await page.locator('[id="n-sup.o"]').blur();
     await page.waitForSelector('#phone:not(.typing)');
     await page.tap('#next');
     assert.deepEqual(await now(), [2, 1, 0]);
     // −1 leaves the open one alone as long as there is another
-    await page.tap('#less');
+    await onPage(page, '#less');
     await page.tap('#less');
     assert.deepEqual(await now(), [0, 1, 0]);
     assert.equal(await page.locator('#less').isDisabled(), false);
+    await closeOptions(page);
     await page.tap('#back');
     assert.match(await page.locator('.supply').innerText(), /1 bucket, open/);
     await page.tap(await nth(page, '#more-2'));
@@ -3553,8 +3567,6 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     assert.deepEqual(await now(), [0, 1, 0]);
     await page.tap(await nth(page, '#supply-2'));
     assert.match(await page.locator('.summary').innerText(), /Put on the shopping list/);
-    assert.equal(await page.locator('#bar #u-emptied').count(), 1, 'the stock is changed at the bottom');
-    assert.equal(await page.locator('#bar #u-buysupply').count(), 0, 'what to buy is not');
     await page.tap('#u-buysupply');
     await page.tap('#askgo');
     assert.match(await page.locator('.tolist').innerText(), /1 on the shopping list\s+Change\s+Take it off/);
@@ -3764,16 +3776,18 @@ test('paint in a spray can: added, counted, filtered, bought, and changed into a
     await page.tap('#next');
     assert.equal(await page.locator('.supply').count(), 1);
     await can.tap();
-    await page.tap('#u-openone');
-    assert.match(await page.locator('#bar').innerText(), /3\s+spray cans, 2 open/);
-    await page.tap('#u-emptied');
-    await page.tap('#u-openone');
-    assert.match(await page.locator('#bar').innerText(), /2\s+spray cans, both open\s[^]*An open spray can is empty/);
+    await onPage(page, '#u-openone');
+    assert.match(await page.locator('.summary').innerText(), /3 spray cans, 2 open/);
+    await onPage(page, '#u-emptied');
+    await onPage(page, '#u-openone');
+    await page.tap('#pieceopts');
+    assert.match(await page.locator('#sheet').innerText(), /2\s+spray cans, both open\s[^]*An open spray can is empty/);
+    await closeOptions(page);
     await page.tap('#u-buysupply');
     assert.match(await page.locator('#sheet').innerText(), /Black, spray can 500\sml, RAL\s9005/);
     await page.keyboard.press('Escape');
     // entered as a spray can by mistake
-    await page.tap('#b-editsupply-' + (await stored(page)).supplies[1].id);
+    await onPage(page, '#u-editsupply');
     assert.match(await page.locator('.check').innerText(), /Spray can 500 ml/);
     await page.tap('#r-u_size');
     await page.tap('#is-bucket');
@@ -3782,7 +3796,7 @@ test('paint in a spray can: added, counted, filtered, bought, and changed into a
     await page.tap('#next');
     assert.equal((await stored(page)).supplies[1].k, 'bucket');
     // and into a tin
-    await page.tap('#b-editsupply-' + (await stored(page)).supplies[1].id);
+    await onPage(page, '#u-editsupply');
     await page.tap('#r-u_size');
     await page.tap('#is-tin');
     await page.tap('#next');
@@ -3912,10 +3926,12 @@ test('My paint as a row of containers: the switch, the card, opening, holding, t
     await page.waitForTimeout(1500); // it runs out slowly
     const after = await looks();
     assert.ok(!before.equals(after), 'a finger turns it');
-    await page.tap('#plus'); // counting leaves it as it is
+    await onPage(page, '#plus'); // counting leaves it as it is
+    await closeOptions(page);
     assert.equal(await page.locator('#paintbox canvas').count(), 1);
     assert.ok(!before.equals(await looks()), 'and it stays turned');
-    await page.tap('#less');
+    await onPage(page, '#less');
+    await closeOptions(page);
     assert.ok(
       await page.evaluate(() => (document.querySelector('#back').click(), !!document.querySelector('.flight'))),
     );
@@ -4056,7 +4072,7 @@ test('hardware and paint are filtered and sorted like the stock, each list on it
     // back from its page the filter is still there, and the type can be changed
     await page.tap('.supply');
     assert.match(await page.locator('.summary').innerText(), /Solvent-based/);
-    await page.tap('#b-editsupply-901');
+    await onPage(page, '#u-editsupply');
     await page.tap('#r-u_type');
     await page.tap('#b-base-water');
     await page.tap('#next');
@@ -4210,10 +4226,10 @@ test('adding something very similar offers to count it to the one that is there'
     assert.equal((await supply(page, 'White wall paint')).q, 2);
     // two that are there already become one when one gets the other's name; without a change nothing is asked
     await page.locator('.supply', { hasText: 'White wall paint' }).tap();
-    await page.tap('[id^=b-editsupply-]');
+    await onPage(page, '#u-editsupply');
     await page.tap('#next');
     assert.equal(await page.locator('.summary').count(), 1);
-    await page.tap('[id^=b-editsupply-]');
+    await onPage(page, '#u-editsupply');
     await page.tap('#r-u_name');
     await type('name', 'White paint');
     await page.tap('#next');
@@ -4265,7 +4281,7 @@ test('paint has a RAL colour, found by number or name, with a sample in the list
     // what isn't clear or isn't there leads no further
     await page.tap('.supply');
     assert.match(await page.locator('.summary').innerText(), /Colour\s+RAL.7016 Anthracite grey/);
-    await page.tap('[id^=b-editsupply-]');
+    await onPage(page, '#u-editsupply');
     await page.tap('#r-u_ral');
     await field.fill('7099');
     await quiet();
@@ -4361,7 +4377,7 @@ test('the colour of a paint fills the screen, with its values, or with nothing b
     assert.equal(await open(), false);
     assert.match(await page.locator('.summary').innerText(), /Tin/);
     // while entering one, too
-    await page.tap('[id^=b-editsupply-]');
+    await onPage(page, '#u-editsupply');
     await page.tap('#r-u_ral');
     await page.tap('#ralnow #showcolour');
     assert.equal(await open(), true);
@@ -4423,11 +4439,11 @@ test('holding −1 on the last ones stops at none and asks what to do with it, o
     assert.deepEqual([q, low], [0, 0]);
     // on its page: counted up again at once there is no question, and Remove leads back to the list
     await page.tap(await nth(page, '#supply-1'));
-    await page.tap('#plus');
+    await onPage(page, '#plus');
     await page.tap('#less');
     await page.tap('#plus');
     await page.waitForTimeout(900);
-    assert.equal(await page.locator('#sheet').isVisible(), false);
+    assert.equal(await page.locator('#u-removesupply').count(), 0);
     await page.tap('#less');
     await page.tap('#u-removesupply');
     assert.equal((await stored(page)).v, 'supplies');
@@ -5204,10 +5220,8 @@ test('what is used is noted for the day, and Undo takes it back', () =>
     Object.assign(s, { stock: [own], supplies: [jar], sid: 7, tab: 'paint', v: 'supply', hist: ['home'] });
     await page.evaluate((s) => addEventListener('pagehide', () => localStorage.setItem('sheet-stock', s)), JSON.stringify(s)); // prettier-ignore
     await page.reload();
-    await page.waitForSelector('#u-emptied, #opts');
-    await page.evaluate(() => 0);
-    if (!(await page.locator('#u-emptied').count())) assert.fail('not on its page');
-    await page.tap('#u-emptied');
+    await page.waitForSelector('#pieceopts');
+    await onPage(page, '#u-emptied');
     const day = async () => (await stored(page)).days.map((x) => x.s);
     assert.deepEqual(await day(), [{ '7|750': -1 }]);
     // the message lies on top of the card, whatever reaches down to it

@@ -989,24 +989,40 @@ test('paint in a row: no container ever touches another, and none jumps', () => 
         spots.forEach((p, i) => {
           if (!p || !before[i] || Math.abs(p[0]) > 260) return;
           const far = Math.hypot(p[0] - before[i][0], p[1] - before[i][1]);
-          assert.ok(far < 12, `${i} moves ${far} px at ${n / 50}`);
+          assert.ok(far < 20, `${i} moves ${far} px at ${n / 50}`);
         });
       before = spots;
     }
   }
   assert.deepEqual(app.containerRow(sizes.slice(0, 1), 0).length, 1);
-  // several alike: on top of each other, and spray cans side by side without touching, within what they say they take up
-  assert.ok(app.containerPile('tin', 750, 3).h > 2.9 * app.containerSize('tin', 750).h);
-  for (const many of [2, 3]) {
-    const { each, w, h } = app.containerPile('can', 400, many),
-      one = app.containerSize('can', 400);
-    assert.equal(each.length, many);
-    assert.equal(h, one.h);
-    each.forEach(([x, , z], i) => {
-      assert.ok(Math.hypot(x, z) + one.w / 2 <= w / 2 + 0.1);
-      for (const [X, , Z] of each.slice(i + 1)) assert.ok(Math.hypot(X - x, Z - z) > one.w);
-    });
-  }
+  // several alike: a group, the one in front looks straight ahead, none touches another, all within what they say they take up
+  for (const [k, ml] of all)
+    for (const many of [2, 3])
+      for (const seed of [1, 2, 9, 1767268800000]) {
+        const { each, w, d, h, span } = app.containerPile(k, ml, many, seed),
+          one = app.containerSize(k, ml),
+          lean = { ...one, ears: 0 };
+        assert.equal(each.length, many);
+        assert.equal(h, one.h);
+        assert.ok(span <= w + 0.1 && each[0][2] === 0 && each.every(([, z]) => z <= each[0][1]));
+        each.forEach(([x, z, a], i) => {
+          for (const [X, Z] of ways)
+            assert.ok(
+              x * X + z * Z + app.ovalReach(lean, a, X, Z) <= app.ovalReach({ w, d }, 0, X, Z) + 0.5,
+              `${k} ${many}`,
+            );
+          for (const [x2, z2, b] of each.slice(i + 1))
+            assert.ok(
+              Math.max(
+                ...ways.map(
+                  ([X, Z]) => (x2 - x) * X + (z2 - z) * Z - app.ovalReach(lean, a, X, Z) - app.ovalReach(lean, b, X, Z),
+                ),
+              ) > 0,
+              `${k} ${ml} ${many} ${seed}`,
+            );
+        });
+        assert.deepEqual(app.containerPile(k, ml, many, seed).each, each, 'always the same');
+      }
 });
 
 test('the record of each day: what was added and used, slips left out, two devices added up', () => {

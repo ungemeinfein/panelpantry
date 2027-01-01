@@ -220,20 +220,10 @@ const emptyText = (s) =>
     tin: [tr('The open tin is empty'), tr('An open tin is empty')],
     bucket: [tr('The open bucket is empty'), tr('An open bucket is empty')],
   })[s.k][+(s.o > 1)];
-// the same on two buttons side by side, where there is no room for what it is. In German a bucket needs other words than the rest
-const openShort = (s) => (s.k === 'bucket' ? tr('Open another') : tr('Open another|box'));
-const emptyShort = (s) =>
-  s.k === 'bucket'
-    ? s.o > 1
-      ? tr('An open one is empty')
-      : tr('The open one is empty')
-    : s.o > 1
-      ? tr('An open one is empty|box')
-      : tr('The open one is empty|box');
 const picturesIn = (s) => s.pics.map((k) => state.pics[k]).filter(Boolean);
 const optionHtml = (s, go, i, t, small) =>
   `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
-// the same in both menus. On its page the shopping list has a button of its own as well
+// on its page the shopping list has a button of its own as well
 const buyOptions = (s) =>
   optionHtml(
     s,
@@ -242,11 +232,11 @@ const buyOptions = (s) =>
     tr('Buy more'),
     wanted(s) ? tr`${wanted(s)} on the shopping list` : s.low ? tr('On the shopping list') : '',
   ) + (s.low ? optionHtml(s, 'offlist', 'clear', tr('Take it off the shopping list')) : '');
-// The options in a list: counting on top, as that is what he comes for, and it stays open for it. Anything else closes it.
+// The options, the same in a list and on its page: counting on top, and it stays open for it. Anything else closes it.
 const supplyOptions = (s) =>
   `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
 ${supplyCounter(s)}
-<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', inPaint(s) ? s.k : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? tr`Show ${picturesIn(s).length} pictures` : tr('Show the picture')) : ''}${optionHtml(s, 'editsupply', 'edit', tr('Edit'))}${optionHtml(s, 'sharesupply', 'share', tr('Share'))}${optionHtml(s, 'dropsupply', 'bin', tr('Delete'))}</ul>`;
+<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', inPaint(s) ? s.k : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length && state.v !== 'supply' ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? tr`Show ${picturesIn(s).length} pictures` : tr('Show the picture')) : ''}${optionHtml(s, 'editsupply', 'edit', tr('Edit'))}${optionHtml(s, 'sharesupply', 'share', tr('Share'))}${optionHtml(s, 'dropsupply', 'bin', tr('Delete'))}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -256,19 +246,17 @@ const refreshSupplyOptions = () => {
 
 Object.assign(screens, {
   // The page of one: all that is known on one card, as it is short, with the pictures below. Above it stands a paint's container, where
-  // the row has it too, and because the card is so long that below it nobody would see it. What to buy is on the card, what is in
-  // stock at the bottom, where a piece has its switch: see docs/buttons.md
+  // the row has it too, and because the card is so long that below it nobody would see it. What to buy is on the card. How many
+  // there are changes now and then only, so it is counted behind the three dots or under Edit: see docs/buttons.md
   supply() {
     const s = supplyById(state.sid),
       pics = picturesIn(s),
       [[, added], edited] = datesOf(s),
       button = (a, t, i = '') =>
-        `<button id="u-${a}" class="quiet withicon" data-a="${a}" data-v="${s.id}">${i && icon(i)}<span>${t}</span></button>`,
-      toOpen = s.k !== 'piece' && s.q,
-      both = toOpen && s.o;
+        `<button id="u-${a}" class="quiet withicon" data-a="${a}" data-v="${s.id}">${i && icon(i)}<span>${t}</span></button>`;
     return {
       h: `${inPaint(s) && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
-        `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymore" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
+        `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymenu" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
           ...(inPaint(s) ? [[tr('Type'), BASES[s.base]], [tr('Size'), sizeBeside(s)]] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
@@ -288,10 +276,7 @@ Object.assign(screens, {
             ? `<div class="tolist two"><p>${icon('cart')}${tr`${wanted(s)} on the shopping list`}</p>${button('buysupply', tr('Change'))}${button('offlist', tr('Take it off'))}</div>`
             : `<div class="tolist">${button('buysupply', tr('Put on the shopping list'), 'cart')}</div>`,
       )}
-${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="${tr`Show picture ${i + 1} of ${pics.length} full screen`}"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}${isGuest() ? '' : `\n<div class="links still">${editLink('editsupply', s.id)}</div>`}`,
-      b: isGuest()
-        ? ''
-        : `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? openShort(s) : openText(s)) : ''}${s.o ? button('emptied', both ? emptyShort(s) : emptyText(s)) : ''}</div>` : ''}`,
+${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="${tr`Show picture ${i + 1} of ${pics.length} full screen`}"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}`,
     };
   },
 });
@@ -308,12 +293,6 @@ Object.assign(actions, {
     openedFrom = { v: state.v, top: $('view').scrollTop };
     state.sid = +d.v;
     go('supply');
-  },
-  // the three dots on its page: what isn't on the page itself
-  supplymore(d) {
-    const s = supplyById(+d.v);
-    openSheet(tr`Options for ${nameHtml(s)}`, `<ul>${buyOptions(s)}${optionHtml(s, 'editsupply', 'edit', tr('Edit'))}${optionHtml(s, 'sharesupply', 'share', tr('Share'))}${optionHtml(s, 'dropsupply', 'bin', tr('Delete'))}</ul>`); // prettier-ignore
-    prepareShare('supply', s.id);
   },
   supplypics(d) {
     leaveOverlays();

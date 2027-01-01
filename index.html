@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lIShP9H3jMMnnjmNILMQ19h8m2fMy6ooUbSwNDjVSAo=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zktdMdxQmDxbCTWtZY8dO/BHPehda4UeMG5NOP/7fT4=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4095,17 +4095,13 @@ dl.details dd {
   min-width: calc(100% - 40px);
 }
 /* what to buy, a button on the card itself */
-.tolist,
-.opened {
+.tolist {
   display: grid;
   gap: 10px;
-}
-.tolist {
   padding: 12px;
   border-top: 1px solid var(--hair);
 }
-.tolist.two,
-.opened.two {
+.tolist.two {
   grid-template-columns: 1fr 1fr;
 }
 .tolist p {
@@ -4120,12 +4116,9 @@ dl.details dd {
   width: 24px;
   height: 24px;
 }
-#phone :is(.tolist, .opened) .quiet.withicon {
+#phone .tolist .quiet.withicon {
   min-height: 56px;
   text-align: center;
-}
-.opened {
-  margin-top: 10px;
 }
 .summary dd small {
   display: block;
@@ -6571,6 +6564,7 @@ const DE = {
   '{0} full sheets': '{0} ganze Platten',
   Screws: 'Schrauben',
   ', {0} open': ', {0} offen',
+  'open|written': 'offen',
   ', all open': ', alle offen',
   ', both open': ', beide offen',
   ', open': ', offen',
@@ -6602,12 +6596,6 @@ const DE = {
   Change: 'Ändern',
   'Take it off': 'Wegnehmen',
   'Show picture {0} of {1} full screen': 'Bild {0} von {1} in voller Größe zeigen',
-  'Open another': 'Noch einen öffnen',
-  'An open one is empty': 'Ein offener ist leer',
-  'The open one is empty': 'Der offene ist leer',
-  'Open another|box': 'Noch eine öffnen',
-  'An open one is empty|box': 'Eine offene ist leer',
-  'The open one is empty|box': 'Die offene ist leer',
   'Opened: {0}.': 'Geöffnet: {0}.',
   'Empty: {0}.': 'Leer: {0}.',
   'Bought: {0}× {1}, added to your stock.': 'Gekauft: {0}× {1}, im Lager ergänzt.',
@@ -12694,6 +12682,17 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.105',
+    '1 Jan 2027, 14:23',
+    [
+      'My paint as a row: more room around the one in front, and the light is on it. The others stand in the shade, all still true to scale.',
+      'Buckets, tins and spray cans that are open have a strip of tape across their label that says “open”, written by hand. Of several, the open ones are in front.',
+      'Several of the same paint stand beside each other as a group instead of on top of each other, so everything in the row can be larger. The one in front looks straight ahead, the others are turned a little. There is more space between the groups.',
+      'The label on a container has the RAL number, the name and the size, in larger letters. HEX, RGB and CMYK are gone from it, as they are for screens and printing.',
+      'The page of paint and hardware: the bar with −1, +1 and “Open a new one” at the bottom is gone, and so is Edit below the card. Counting, opening and editing are behind the three dots, as in the list, and the numbers can be changed under Edit too.',
+    ],
+  ],
   [
     '0.104',
     '1 Jan 2027, 14:07',
@@ -19221,20 +19220,10 @@ const emptyText = (s) =>
     tin: [tr('The open tin is empty'), tr('An open tin is empty')],
     bucket: [tr('The open bucket is empty'), tr('An open bucket is empty')],
   })[s.k][+(s.o > 1)];
-// the same on two buttons side by side, where there is no room for what it is. In German a bucket needs other words than the rest
-const openShort = (s) => (s.k === 'bucket' ? tr('Open another') : tr('Open another|box'));
-const emptyShort = (s) =>
-  s.k === 'bucket'
-    ? s.o > 1
-      ? tr('An open one is empty')
-      : tr('The open one is empty')
-    : s.o > 1
-      ? tr('An open one is empty|box')
-      : tr('The open one is empty|box');
 const picturesIn = (s) => s.pics.map((k) => state.pics[k]).filter(Boolean);
 const optionHtml = (s, go, i, t, small) =>
   `<li><button data-a="${go}" data-v="${s.id}" id="u-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
-// the same in both menus. On its page the shopping list has a button of its own as well
+// on its page the shopping list has a button of its own as well
 const buyOptions = (s) =>
   optionHtml(
     s,
@@ -19243,11 +19232,11 @@ const buyOptions = (s) =>
     tr('Buy more'),
     wanted(s) ? tr`${wanted(s)} on the shopping list` : s.low ? tr('On the shopping list') : '',
   ) + (s.low ? optionHtml(s, 'offlist', 'clear', tr('Take it off the shopping list')) : '');
-// The options in a list: counting on top, as that is what he comes for, and it stays open for it. Anything else closes it.
+// The options, the same in a list and on its page: counting on top, and it stays open for it. Anything else closes it.
 const supplyOptions = (s) =>
   `<p class="about"><b>${nameHtml(s)}</b> ${amountText(s)}</p>
 ${supplyCounter(s)}
-<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', inPaint(s) ? s.k : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? tr`Show ${picturesIn(s).length} pictures` : tr('Show the picture')) : ''}${optionHtml(s, 'editsupply', 'edit', tr('Edit'))}${optionHtml(s, 'sharesupply', 'share', tr('Share'))}${optionHtml(s, 'dropsupply', 'bin', tr('Delete'))}</ul>`;
+<ul>${s.k !== 'piece' && s.q ? optionHtml(s, 'openone', inPaint(s) ? s.k : 'stock', openText(s)) : ''}${s.o ? optionHtml(s, 'emptied', 'clear', emptyText(s)) : ''}${buyOptions(s)}${picturesIn(s).length && state.v !== 'supply' ? optionHtml(s, 'supplypics', 'camera', picturesIn(s).length > 1 ? tr`Show ${picturesIn(s).length} pictures` : tr('Show the picture')) : ''}${optionHtml(s, 'editsupply', 'edit', tr('Edit'))}${optionHtml(s, 'sharesupply', 'share', tr('Share'))}${optionHtml(s, 'dropsupply', 'bin', tr('Delete'))}</ul>`;
 // after a count, by render(): the numbers in it are out of date
 const refreshSupplyOptions = () => {
   const box = sheet.open && sheet.querySelector('[data-supply]'),
@@ -19257,19 +19246,17 @@ const refreshSupplyOptions = () => {
 
 Object.assign(screens, {
   // The page of one: all that is known on one card, as it is short, with the pictures below. Above it stands a paint's container, where
-  // the row has it too, and because the card is so long that below it nobody would see it. What to buy is on the card, what is in
-  // stock at the bottom, where a piece has its switch: see docs/buttons.md
+  // the row has it too, and because the card is so long that below it nobody would see it. What to buy is on the card. How many
+  // there are changes now and then only, so it is counted behind the three dots or under Edit: see docs/buttons.md
   supply() {
     const s = supplyById(state.sid),
       pics = picturesIn(s),
       [[, added], edited] = datesOf(s),
       button = (a, t, i = '') =>
-        `<button id="u-${a}" class="quiet withicon" data-a="${a}" data-v="${s.id}">${i && icon(i)}<span>${t}</span></button>`,
-      toOpen = s.k !== 'piece' && s.q,
-      both = toOpen && s.o;
+        `<button id="u-${a}" class="quiet withicon" data-a="${a}" data-v="${s.id}">${i && icon(i)}<span>${t}</span></button>`;
     return {
       h: `${inPaint(s) && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
-        `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymore" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
+        `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymenu" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
           ...(inPaint(s) ? [[tr('Type'), BASES[s.base]], [tr('Size'), sizeBeside(s)]] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
@@ -19289,10 +19276,7 @@ Object.assign(screens, {
             ? `<div class="tolist two"><p>${icon('cart')}${tr`${wanted(s)} on the shopping list`}</p>${button('buysupply', tr('Change'))}${button('offlist', tr('Take it off'))}</div>`
             : `<div class="tolist">${button('buysupply', tr('Put on the shopping list'), 'cart')}</div>`,
       )}
-${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="${tr`Show picture ${i + 1} of ${pics.length} full screen`}"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}${isGuest() ? '' : `\n<div class="links still">${editLink('editsupply', s.id)}</div>`}`,
-      b: isGuest()
-        ? ''
-        : `${supplyCounter(s)}${toOpen || s.o ? `<div class="opened${both ? ' two' : ''}">${toOpen ? button('openone', both ? openShort(s) : openText(s)) : ''}${s.o ? button('emptied', both ? emptyShort(s) : emptyText(s)) : ''}</div>` : ''}`,
+${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="${tr`Show picture ${i + 1} of ${pics.length} full screen`}"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}`,
     };
   },
 });
@@ -19309,12 +19293,6 @@ Object.assign(actions, {
     openedFrom = { v: state.v, top: $('view').scrollTop };
     state.sid = +d.v;
     go('supply');
-  },
-  // the three dots on its page: what isn't on the page itself
-  supplymore(d) {
-    const s = supplyById(+d.v);
-    openSheet(tr`Options for ${nameHtml(s)}`, `<ul>${buyOptions(s)}${optionHtml(s, 'editsupply', 'edit', tr('Edit'))}${optionHtml(s, 'sharesupply', 'share', tr('Share'))}${optionHtml(s, 'dropsupply', 'bin', tr('Delete'))}</ul>`); // prettier-ignore
-    prepareShare('supply', s.id);
   },
   supplypics(d) {
     leaveOverlays();
@@ -22359,24 +22337,41 @@ function containerSize(k, volume) {
     d = Math.cbrt((ml * 1120 * 4) / Math.PI / ratio);
   return { w: d, d, h: d * ratio, ears: big ? 3.5 : 0 };
 }
-// Several alike: buckets and tins stand on top of each other, spray cans close together, as nobody can stack those. many = how many are
-// drawn. Returns what they take up together, and where each one stands in it: [aside, up, to the front, turned a little], in mm
-function containerPile(k, volume, many) {
+// Several alike stand close together as a group: one in front, looking straight ahead, the others behind it, a little turned and not quite in
+// line, as nobody puts them down like soldiers. Never on top of each other: a tower would make everything else in the row tiny.
+// many = how many are drawn, seed = a number that makes the disorder of this one, always the same. Returns each = where they stand:
+// [aside, to the front, turned], in mm, span = how wide they are together, and w and d of an oval around all of them
+function containerPile(k, volume, many, seed = 1) {
   const size = containerSize(k, volume),
-    { w, h } = size;
-  if (many < 2) return { ...size, each: [[0, 0, 0, 0]] };
-  if (k === 'can') {
-    const r = w / 2 + 1,
-      each = many < 3 ? [[-0.55, 0.835], [0.55, -0.835]] : [[0, 1.155], [-1, -0.577], [1, -0.577]], // prettier-ignore
-      all = 2 * (w / 2 + r * (many < 3 ? 1 : 1.155));
-    return { ...size, w: all, d: all, each: each.map(([x, z]) => [x * r, 0, z * r, 0]) };
+    { w, d, ears } = size;
+  if (many < 2) return { ...size, span: w, each: [[0, 0, 0]] };
+  const chance = (n) => (((seed * 7 + n) * 0.61803) % 1) * 2 - 1, // from −1 to 1
+    beside = many > 2 ? 0.56 : chance(1) > 0 ? 0.44 : -0.44,
+    each = [[0, 0, 0]];
+  for (let n = 1; n < many; n++) {
+    const x = (n > 1 ? -beside : beside) + chance(n + 2) * 0.03,
+      turn = (chance(n + 4) < 0 ? -1 : 1) * (0.1 + 0.14 * Math.abs(chance(n + 6))) * (k === 'bucket' ? 0.8 : 1.8);
+    each.push([x * w, -d * (Math.sqrt(1 - x * x) + 0.1 + 0.05 * Math.abs(chance(n + 8))) - ears, turn]);
   }
-  const step = h * (k === 'bucket' ? 0.985 : 0.99); // the foot of one stands within the rim of the one below
-  return { ...size, h: h + (many - 1) * step, each: Array.from({ length: many }, (_, i) => [0, i * step, 0, [0, 0.07, -0.05][i]]) }; // prettier-ignore
+  // around the middle of them all
+  const reach = (n, half) => [Math.min(...each.map((e) => e[n])) - half, Math.max(...each.map((e) => e[n])) + half],
+    [left, right] = reach(0, w / 2),
+    [back, front] = reach(1, d / 2),
+    spots = each.map(([x, z, turn]) => [x - (left + right) / 2, z - (back + front) / 2, turn]);
+  let round = 1;
+  for (const [x, z, turn] of spots)
+    for (let i = 0; i < 48; i++) {
+      const [c, s] = [(Math.cos((i / 24) * Math.PI) * w) / 2, (Math.sin((i / 24) * Math.PI) * d) / 2],
+        at = [x + c * Math.cos(turn) + s * Math.sin(turn), z + s * Math.cos(turn) - c * Math.sin(turn)];
+      round = Math.max(round, Math.hypot((at[0] * 2) / (right - left), (at[1] * 2) / (front - back)));
+    }
+  return { ...size, w: (right - left) * round, d: (front - back) * round, span: right - left, each: spots };
 }
 
 const ROW_SIDE = 0.56, // how far those at the sides are turned, so that the card looks out of what is seen of them
   ROW_AIR = 9, // px between two at least
+  ROW_GAP = 16, // px more between two
+  ROW_STAGE = 30, // px more beside the one in front, so it stands by itself
   ROW_FRONT = 78, // how far forward the one in front reaches
   ROW_NEAR = 12, // so many at each side are worked out
   ROW_WAYS = Array.from({ length: 45 }, (_, i) => [
@@ -22461,6 +22456,11 @@ function placeContainers(all, at) {
       }
       out[i] = [x * dir, z, dir * ROW_SIDE];
     }
+  // and some more room between all of them, most of it around the one in front, so that each group is one by itself. All the others only move farther out, so they stay apart
+  out.forEach(
+    (spot, i) =>
+      (spot[0] += ROW_GAP * (i - low - t) + ROW_STAGE * (i < low ? -1 : i > high ? 1 : i === low ? -t : 1 - t)),
+  );
   return out;
 }
 
@@ -22496,9 +22496,9 @@ float mirrored(vec3 p, vec3 r, float shine){
   return e;
 }`;
 const PAINT_PLACE = `
-in vec3 q; in vec3 n; in vec2 uv; uniform vec4 at; uniform float scale, up; // at: x, z, cos and sin of its angle
+in vec3 q; in vec3 n; in vec2 uv; uniform vec4 at; uniform float scale; // at: x, z, cos and sin of its angle
 vec3 turned(vec3 a){ return vec3(a.x*at.z+a.z*at.w, a.y, a.z*at.z-a.x*at.w); }
-vec3 placed(){ return turned(q*scale) + vec3(at.x,up,at.y); }`;
+vec3 placed(){ return turned(q*scale) + vec3(at.x,0,at.y); }`;
 const PAINT_PROGRAMS = {
   depth: [
     `#version 300 es
@@ -22515,15 +22515,17 @@ void main(){ p = placed(); nn = turned(n); t = uv; gl_Position = eye*vec4(p,1); 
     `#version 300 es
 ${SCENE_LIGHT}${PAINT_MIRROR}
 in vec3 p; in vec3 nn; in vec2 t; out vec4 o;
-uniform vec3 colour, cam; uniform float metal, gloss; uniform sampler2D print; uniform vec4 card; // where on the front it sticks
+uniform vec3 colour, cam; uniform float metal, gloss, light0; // light0 = how much of the light gets to it
+ uniform sampler2D print; uniform vec4 card; // where on the front it sticks
 void main(){
   vec3 n = normalize(nn), v = normalize(cam-p);
   if(dot(n,v)<0.) n = -n;
   vec3 c = pow(colour, vec3(2.2)); float m = metal, g = gloss;
   if(card.z>0.){
     vec2 s = (t-card.xy)/card.zw, soft = fwidth(s), edge = smoothstep(vec2(0),soft,s)*smoothstep(vec2(0),soft,1.-s);
-    float on = t.x>0. ? edge.x*edge.y : 0.;
-    c = mix(c, pow(texture(print, vec2(s.x,1.-s.y)).rgb, vec3(2.2)), on); m *= 1.-on; g *= 1.-.75*on;
+    vec4 ink = texture(print, vec2(s.x,1.-s.y));
+    float on = t.x>0. ? edge.x*edge.y*ink.a : 0.;
+    c = mix(c, pow(ink.rgb/max(ink.a,.01), vec3(2.2)), on); m *= 1.-on; g *= 1.-.75*on;
   }
   // little light gets down to the floor
   float open = 1.-.5*exp(-p.y/14.), sun = max(dot(n,toLamp),0.), here = sun>0. ? lit(p + n*.6, n, 18., 260.) : 0.;
@@ -22532,7 +22534,7 @@ void main(){
   float e = mirrored(p, reflect(-v,n), mix(1.,g,metal))*open, rim = .04+.96*pow(1.-max(dot(n,v),0.),5.), glint = max(dot(n,h),0.);
   vec3 plain = c*light + vec3(1,.96,.9)*g*(rim*e*.9 + .35*pow(glint,90.)*here + .05*e),
     steel = c*(e*1.12 + .16*light + .5*mix(.3,1.,g)*pow(glint,mix(14.,60.,g))*here);
-  o = vec4(pow(mix(plain,steel,m), vec3(1./2.2)),1);
+  o = vec4(pow(mix(plain,steel,m)*light0, vec3(1./2.2)),1);
 }`,
   ],
 };
@@ -22687,7 +22689,71 @@ function cardPlace(k, ml, [from, to]) {
     [wide, high] = LABEL.map((v) => v * fits),
     round = (Math.PI * w) / 2, // along the front
     spare = 1 - high / (to - from);
-  return { wide, high, at: [0.5 - wide / round / 2, spare / 2, wide / round, high / (to - from)] };
+  const [x, y, w1, h1] = [0.5 - wide / round / 2, spare / 2, wide / round, high / (to - from)],
+    { side, top } = NOTE;
+  // for one that is open, with room for the strip with the note, which is wider than the label and reaches over its upper edge
+  return { wide, high, at: [x, y, w1, h1], open: [x - side * w1, y, w1 * (1 + 2 * side), h1 * (1 + top)] };
+}
+// One that is open says so the way it is done in a workshop: a strip of masking tape across the top of the label, and “open” on it by
+// hand with a thick marker. The letters are lines of its own, as no phone has the same handwriting. Shares of the label
+const NOTE = { side: 0.14, top: 0.1 };
+// each letter as strokes of [x, y, …] through which a soft line goes, in a box as high as a small letter; then how wide it is
+const HAND = {
+  o: [[[0.62, 0.1, 0.3, 0.02, 0.04, 0.42, 0.14, 0.9, 0.48, 1, 0.8, 0.66, 0.74, 0.22, 0.5, 0.04]], 0.98],
+  p: [[[0.1, 0.06, 0.13, 0.7, 0.08, 1.62], [0.1, 0.36, 0.36, 0.02, 0.7, 0.14, 0.72, 0.62, 0.44, 0.96, 0.12, 0.82]], 0.94],
+  e: [[[0.08, 0.56, 0.42, 0.52, 0.7, 0.36, 0.52, 0.04, 0.2, 0.16, 0.06, 0.6, 0.3, 0.98, 0.76, 0.84]], 0.92],
+  n: [[[0.1, 0.08, 0.13, 0.55, 0.1, 1], [0.12, 0.44, 0.38, 0.06, 0.64, 0.16, 0.68, 0.6, 0.74, 1.02]], 0.9],
+  f: [[[0.72, -0.56, 0.44, -0.68, 0.3, -0.3, 0.3, 0.4, 0.24, 1.04], [0.02, 0.16, 0.34, 0.1, 0.66, 0.08]], 0.66],
+}; // prettier-ignore
+function openCard(card) {
+  const W = card.width,
+    side = W * NOTE.side,
+    top = card.height * NOTE.top,
+    c = document.createElement('canvas'),
+    g = c.getContext('2d');
+  c.width = Math.round(W + 2 * side);
+  c.height = Math.round(card.height + top);
+  g.drawImage(card, side, top);
+  // the tape: a little see-through and askew, torn off at both ends
+  const wide = W * 1.14,
+    high = W * 0.3;
+  g.translate(c.width / 2, top + high * 0.36);
+  g.rotate(-0.035);
+  g.beginPath();
+  for (let i = 0; i <= 8; i++) g.lineTo(-wide / 2 + [0, 7, 2, 9, 3, 8, 1, 6, 2][i], -high / 2 + (i / 8) * high);
+  for (let i = 8; i >= 0; i--) g.lineTo(wide / 2 - [5, 0, 8, 2, 7, 1, 9, 3, 6][i], -high / 2 + (i / 8) * high);
+  g.closePath();
+  g.fillStyle = '#eadfb9';
+  g.globalAlpha = 0.97;
+  g.fill();
+  g.globalAlpha = 1;
+  // the writing
+  const said = tr('open|written'),
+    word = Array.from(said)
+      .map((x) => HAND[x])
+      .filter(Boolean),
+    size = high * 0.42,
+    all = word.reduce((n, [, w]) => n + w * size, 0);
+  let x = -all / 2;
+  g.strokeStyle = '#1d1b22';
+  g.lineWidth = high * 0.115;
+  g.lineCap = g.lineJoin = 'round';
+  word.forEach(([strokes, w], i) => {
+    const y = -size * 0.56 + [0, 0.05, -0.04, 0.03, -0.02][i % 5] * size;
+    for (const s of strokes) {
+      const at = (n) => [x + s[n * 2] * size, y + s[n * 2 + 1] * size],
+        last = s.length / 2 - 1;
+      g.beginPath();
+      g.moveTo(...at(0));
+      for (let n = 1; n < last; n++) {
+        const [a, b] = [at(n), at(n + 1)];
+        g.quadraticCurveTo(...a, ...(n + 1 === last ? b : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]));
+      }
+      g.stroke();
+    }
+    x += w * size;
+  });
+  return c;
 }
 // ral: a code, CLEAR or nothing. Returns a canvas
 function containerCard({ ml, ral }, { wide, high }, font) {
@@ -22698,23 +22764,22 @@ function containerCard({ ml, ral }, { wide, high }, font) {
     m = W * 0.06,
     hair = W * 0.0055,
     inner = W - 2 * m,
-    field = H - m - W * 0.6, // what the text leaves free
+    field = H - m - W * 0.62, // what the text leaves free
     known = isRal(ral),
     ink = '#1b1817',
-    line = (y, wide) => {
-      g.lineWidth = wide;
+    line = (y) => {
+      g.lineWidth = hair;
       g.beginPath();
       g.moveTo(m, y);
       g.lineTo(W - m, y);
       g.stroke();
     },
-    text = (words, size, weight, y, { x = m, right, most = inner } = {}) => {
+    text = (words, size, weight, y) => {
       const set = (px) => (g.font = `${weight} ${px}px ${font}`);
       set(size);
       const long = g.measureText(words).width;
-      if (long > most) set((size * most) / long);
-      g.textAlign = right ? 'right' : 'left';
-      g.fillText(words, right ? W - m : x, y);
+      if (long > inner) set((size * inner) / long);
+      g.fillText(words, m, y);
     };
   c.width = W;
   c.height = H;
@@ -22746,21 +22811,12 @@ function containerCard({ ml, ral }, { wide, high }, font) {
   const title = known ? `RAL ${ral}` : ral === CLEAR ? tr('Transparent') : tr('No colour'),
     name = known ? ralName(ral) : ral === CLEAR ? '' : tr('Not entered'),
     size = ml < 1000 ? `${ml} ml` : `${decimal(ml / 1000)} l`;
-  let y = m + field;
-  y += W * 0.145;
-  text(title, W * 0.12, 700, y, { most: inner * 0.66 });
-  text(size, W * 0.12, 700, y, { right: 1, most: inner * 0.32 });
-  y += W * 0.09;
-  text(name, W * 0.066, 400, y);
-  y += W * 0.04;
-  line(y, hair);
-  const values = known ? colourValues(ral) : [['HEX'], ['RGB'], ['CMYK']],
-    row = W * 0.092;
-  values.slice(0, 3).forEach(([what, value = '–'], i) => {
-    text(what, W * 0.06, 400, y + row * (i + 0.74));
-    text(value, W * 0.06, 500, y + row * (i + 0.74), { x: m + inner * 0.34, most: inner * 0.66 });
-    if (i < 2) line(y + row * (i + 1), hair * 0.6);
-  });
+  // RAL is what paint is ordered by. HEX, RGB or CMYK are for screens and printers and have no place on a tin
+  const y = m + field;
+  text(title, W * 0.168, 700, y + W * 0.185);
+  text(name, W * 0.088, 400, y + W * 0.3);
+  line(y + W * 0.355);
+  text(size, W * 0.145, 700, y + W * 0.52);
   return c;
 }
 
@@ -22805,7 +22861,8 @@ const partsKept = (shop, k, ml) => {
   return shop.parts.get(key);
 };
 // things: { k, ml, scale = px for a mm, each = where those of it stand (containerPile), high = of all of them, x, z, a = its angle,
-// card = its canvas }, in px
+// card = its canvas, note = the one for those that are
+// open, light = how much of it falls on it, 1 if nothing is said }, in px
 // alone: only they, without the room around them
 function drawContainers(camera, things, sharp, alone) {
   const { cv, gl } = scene,
@@ -22815,13 +22872,13 @@ function drawContainers(camera, things, sharp, alone) {
   if (!shop) return;
   if (cv.width !== pw) cv.width = pw;
   if (cv.height !== ph) cv.height = ph;
-  // every one by itself, and those that stand on the floor, which are what the others mirror and what darkens the floor
+  // every one by itself: they mirror each other, and darken the floor
   const all = things.flatMap((e) => {
       const [c, s] = [Math.cos(e.a), Math.sin(e.a)],
         { w, d } = containerSize(e.k, e.ml);
-      return e.each.map(([x, up, z, turn]) => ({
+      return e.each.map(([x, z, turn, open]) => ({
         e,
-        up: up * e.scale,
+        open,
         x: e.x + (x * c + z * s) * e.scale,
         z: e.z + (z * c - x * s) * e.scale,
         a: e.a + turn,
@@ -22829,9 +22886,8 @@ function drawContainers(camera, things, sharp, alone) {
         d: d * e.scale,
       }));
     }),
-    posts = all.filter((one) => !one.up),
     nearest = (one) =>
-      posts
+      all
         .filter((o) => Math.hypot(o.x - one.x, o.z - one.z) > 1)
         .sort((p, q) => Math.hypot(p.x - one.x, p.z - one.z) - p.w / 2 - Math.hypot(q.x - one.x, q.z - one.z) + q.w / 2)
         .slice(0, PAINT_NEAR);
@@ -22841,10 +22897,9 @@ function drawContainers(camera, things, sharp, alone) {
       for (const one of all) {
         gl.uniform4f(at.at, one.x, one.z, Math.cos(one.a), Math.sin(one.a));
         gl.uniform1f(at.scale, one.e.scale);
-        gl.uniform1f(at.up, one.up);
         start?.(one);
         for (const part of partsKept(shop, one.e.k, one.e.ml)) {
-          look?.(one.e, part);
+          look?.(one, part);
           gl.bindVertexArray(part.mesh.all);
           gl.drawArrays(gl.TRIANGLES, 0, part.mesh.many);
         }
@@ -22859,23 +22914,24 @@ function drawContainers(camera, things, sharp, alone) {
   draw(
     at,
     (one) => {
+      gl.uniform1f(at.light0, one.e.light ?? 1);
       const beside = one.e.k === 'bucket' ? [] : nearest(one); // plastic mirrors nothing worth the work
       gl.uniform1i(at.many, beside.length);
       if (!beside.length) return;
       gl.uniform4fv(at.near, beside.flatMap((o) => [o.x, o.z, (o.w + o.d) / 4, o.e.high])); // prettier-ignore
       gl.uniform1fv(at.nearTone, beside.map((o) => ({ bucket: 1.15, can: 0.5, tin: 0.42 })[o.e.k])); // prettier-ignore
     },
-    (e, { colour, metal, gloss, place }) => {
+    ({ e, open }, { colour, metal, gloss, place }) => {
       gl.uniform3fv(at.colour, colour);
       gl.uniform1f(at.metal, metal);
       gl.uniform1f(at.gloss, gloss);
-      gl.uniform4fv(at.card, place && e.card ? place.at : [0, 0, 0, 0]);
-      if (place && e.card) gl.bindTexture(gl.TEXTURE_2D, scenePicture(e.card));
+      gl.uniform4fv(at.card, place && e.card ? (open ? place.open : place.at) : [0, 0, 0, 0]);
+      if (place && e.card) gl.bindTexture(gl.TEXTURE_2D, scenePicture(open ? e.note : e.card));
     },
   );
   gl.bindVertexArray(null);
   // what touches the floor is a little smaller than the lid
-  const feet = posts.map((one) => {
+  const feet = all.map((one) => {
     const [w, d] = [one.w * 0.92, one.d * 0.92],
       [c, s] = [Math.cos(one.a), -Math.sin(one.a)];
     return [
@@ -22892,25 +22948,39 @@ function drawContainers(camera, things, sharp, alone) {
 // stands is in paint-row.js, how it looks in paint-scene.js. Hardware has no such view: it has no size or colour to recognise it by.
 //
 // Like in a shelf that runs back at both sides: the one in front is seen in full, each of the others stands behind the one before. All
-// are true to scale with each other. Several alike are one pile, see containerPile().
+// are true to scale with each other. Several alike are one group, see containerPile().
 
 const PAINT_FLOOR = 84; // px from the lower edge of the picture to the front of the row
 
+const PAINT_DIM = 0.42; // what is left of the light for the others. They are things, so they never get see-through
 const inPaintView = (x, wide, W) => Math.abs(x) < W / 2 + wide / 2 + 60;
 // What the scene has to know about some items, all in the same scale: what there is room for, wide and high, in px. Of several alike up to
 // three are drawn, but only two big buckets, or all the others would have to be tiny. It is the same number on the page of each
 function pileUp(items, wide, high) {
-  const piles = items.map(({ p }) => containerPile(p.k, p.ml, Math.max(1, Math.min(p.k === 'bucket' ? 2 : 3, supplyTotal(p))))), // prettier-ignore
-    scale = Math.min(...piles.map(({ w, h }) => Math.min(wide / w, high / h)));
+  const piles = items.map(({ p }) => containerPile(p.k, p.ml, Math.max(1, Math.min(p.k === 'bucket' ? 2 : 3, supplyTotal(p))), p.id)), // prettier-ignore
+    scale = Math.min(
+      ...piles.map(({ w, h, span, each }) => Math.min((each.length > 1 ? wide * 1.3 : wide) / span, high / h)),
+    );
   items.forEach((e, i) => {
-    const { w, d, h, ears, each } = piles[i],
-      { k, ml, ral } = e.p;
-    Object.assign(e, { k, ml, ral, scale, each, wide: w * scale, deep: d * scale, high: h * scale });
-    e.foot = { w: e.wide, d: e.deep, ears: ears * scale };
+    const { w, d, h, span, ears, each } = piles[i],
+      { k, ml, ral, o } = e.p,
+      // the open ones are in front; as long as there are others too, one of those is among those drawn
+      open = supplyTotal(e.p) > o ? Math.min(o, each.length - 1) : supplyTotal(e.p);
+    Object.assign(e, {
+      k,
+      ml,
+      ral,
+      scale,
+      each: each.map((spot, n) => [...spot, n < open]),
+      wide: span * scale,
+      deep: d * scale,
+      high: h * scale,
+    });
+    e.foot = { w: w * scale, d: d * scale, ears: ears * scale };
   });
 }
 function measureContainers(W, H) {
-  pileUp(deckRow, W * 0.56, H - PAINT_FLOOR - 34);
+  pileUp(deckRow, W * 0.66, H - PAINT_FLOOR - 34);
   // the wall stands still, so it is behind all that will ever be in view
   const round = W * 1.15,
     feet = deckRow.map((e) => e.foot);
@@ -22927,7 +22997,10 @@ function paintCard(e) {
   if (e.card) return;
   const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
   e.card = containerCard(e, part.place, getComputedStyle($('phone')).fontFamily);
-  e.face = [e.card]; // as for a sheet, so forgetSheet() lets go of it
+  e.note = e.each.some((one) => one[3]) ? openCard(e.card) : null;
+}
+function dropCard(e) {
+  for (const c of [e.card, e.note]) if (c) dropPicture(c);
 }
 function drawContainerRow(at, over, sharp) {
   if (!paintShop()) return;
@@ -22936,10 +23009,11 @@ function drawContainerRow(at, over, sharp) {
   deckRow.forEach((e, i) => {
     e.spot = null;
     if (!spots[i]) {
-      if (e.card) forgetSheet(e);
-      return (e.card = null);
+      dropCard(e);
+      return (e.card = e.note = null);
     }
     [e.x, e.z, e.a] = spots[i];
+    e.light = PAINT_DIM + (1 - PAINT_DIM) * smooth(Math.max(0, 1 - Math.abs(i - at))); // the light is on the one in front
     e.x += over * 80 + (1 - deckSpread) * (i - at) * 34;
     if (!inPaintView(e.x, e.wide, deckCamera.width)) return;
     e.spot = [e.x, e.z];
@@ -23021,13 +23095,13 @@ function placePaintPage(turnsIn) {
   cancelAnimationFrame(pageTurn);
   const box = $('paintbox'),
     was = pageThing;
-  if (was?.card) dropPicture(was.card);
+  if (was) dropCard(was);
   pageThing = null;
   if (!box) return;
   if (!getScene() || !paintShop()) return box.remove();
   const p = supplyById(state.sid);
   pageThing = { p, x: 0, z: 0, a: 0, yaw: !turnsIn && was?.p.id === p.id ? was.yaw : 0 };
-  pileUp([pageThing], box.clientWidth * 0.5, box.clientHeight - PAGE_FLOOR - 14);
+  pileUp([pageThing], box.clientWidth * 0.6, box.clientHeight - PAGE_FLOOR - 14);
   paintCard(pageThing);
   if (!turnsIn || reducedMotion()) return paintPage(pageThing.yaw);
   let began;
@@ -23134,7 +23208,7 @@ function paintTakeOff(start) {
     v.classList.remove('flying', 'landing', 'returning');
     $('bar').classList.remove('flying');
     if (there) {
-      for (const e of row) dropPicture(e.card);
+      for (const e of row) dropCard(e);
       return paintPage(0);
     }
     if (!$('deck')) return;
@@ -29708,7 +29782,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-12423f78') {
+    if (all.length && all.at(-1) !== 'sheet-stock-679af314') {
       due = true;
       swap();
     }

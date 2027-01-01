@@ -23,24 +23,41 @@ function containerSize(k, volume) {
     d = Math.cbrt((ml * 1120 * 4) / Math.PI / ratio);
   return { w: d, d, h: d * ratio, ears: big ? 3.5 : 0 };
 }
-// Several alike: buckets and tins stand on top of each other, spray cans close together, as nobody can stack those. many = how many are
-// drawn. Returns what they take up together, and where each one stands in it: [aside, up, to the front, turned a little], in mm
-function containerPile(k, volume, many) {
+// Several alike stand close together as a group: one in front, looking straight ahead, the others behind it, a little turned and not quite in
+// line, as nobody puts them down like soldiers. Never on top of each other: a tower would make everything else in the row tiny.
+// many = how many are drawn, seed = a number that makes the disorder of this one, always the same. Returns each = where they stand:
+// [aside, to the front, turned], in mm, span = how wide they are together, and w and d of an oval around all of them
+function containerPile(k, volume, many, seed = 1) {
   const size = containerSize(k, volume),
-    { w, h } = size;
-  if (many < 2) return { ...size, each: [[0, 0, 0, 0]] };
-  if (k === 'can') {
-    const r = w / 2 + 1,
-      each = many < 3 ? [[-0.55, 0.835], [0.55, -0.835]] : [[0, 1.155], [-1, -0.577], [1, -0.577]], // prettier-ignore
-      all = 2 * (w / 2 + r * (many < 3 ? 1 : 1.155));
-    return { ...size, w: all, d: all, each: each.map(([x, z]) => [x * r, 0, z * r, 0]) };
+    { w, d, ears } = size;
+  if (many < 2) return { ...size, span: w, each: [[0, 0, 0]] };
+  const chance = (n) => (((seed * 7 + n) * 0.61803) % 1) * 2 - 1, // from −1 to 1
+    beside = many > 2 ? 0.56 : chance(1) > 0 ? 0.44 : -0.44,
+    each = [[0, 0, 0]];
+  for (let n = 1; n < many; n++) {
+    const x = (n > 1 ? -beside : beside) + chance(n + 2) * 0.03,
+      turn = (chance(n + 4) < 0 ? -1 : 1) * (0.1 + 0.14 * Math.abs(chance(n + 6))) * (k === 'bucket' ? 0.8 : 1.8);
+    each.push([x * w, -d * (Math.sqrt(1 - x * x) + 0.1 + 0.05 * Math.abs(chance(n + 8))) - ears, turn]);
   }
-  const step = h * (k === 'bucket' ? 0.985 : 0.99); // the foot of one stands within the rim of the one below
-  return { ...size, h: h + (many - 1) * step, each: Array.from({ length: many }, (_, i) => [0, i * step, 0, [0, 0.07, -0.05][i]]) }; // prettier-ignore
+  // around the middle of them all
+  const reach = (n, half) => [Math.min(...each.map((e) => e[n])) - half, Math.max(...each.map((e) => e[n])) + half],
+    [left, right] = reach(0, w / 2),
+    [back, front] = reach(1, d / 2),
+    spots = each.map(([x, z, turn]) => [x - (left + right) / 2, z - (back + front) / 2, turn]);
+  let round = 1;
+  for (const [x, z, turn] of spots)
+    for (let i = 0; i < 48; i++) {
+      const [c, s] = [(Math.cos((i / 24) * Math.PI) * w) / 2, (Math.sin((i / 24) * Math.PI) * d) / 2],
+        at = [x + c * Math.cos(turn) + s * Math.sin(turn), z + s * Math.cos(turn) - c * Math.sin(turn)];
+      round = Math.max(round, Math.hypot((at[0] * 2) / (right - left), (at[1] * 2) / (front - back)));
+    }
+  return { ...size, w: (right - left) * round, d: (front - back) * round, span: right - left, each: spots };
 }
 
 const ROW_SIDE = 0.56, // how far those at the sides are turned, so that the card looks out of what is seen of them
   ROW_AIR = 9, // px between two at least
+  ROW_GAP = 16, // px more between two
+  ROW_STAGE = 30, // px more beside the one in front, so it stands by itself
   ROW_FRONT = 78, // how far forward the one in front reaches
   ROW_NEAR = 12, // so many at each side are worked out
   ROW_WAYS = Array.from({ length: 45 }, (_, i) => [
@@ -125,5 +142,10 @@ function placeContainers(all, at) {
       }
       out[i] = [x * dir, z, dir * ROW_SIDE];
     }
+  // and some more room between all of them, most of it around the one in front, so that each group is one by itself. All the others only move farther out, so they stay apart
+  out.forEach(
+    (spot, i) =>
+      (spot[0] += ROW_GAP * (i - low - t) + ROW_STAGE * (i < low ? -1 : i > high ? 1 : i === low ? -t : 1 - t)),
+  );
   return out;
 }
