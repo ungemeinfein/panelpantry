@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.117.2',
+    '1 Jan 2027, 16:18',
+    [
+      'On the tins, buckets and cans in 3D, the light on a glossy colour is a real reflection now. Turn the container on its page, and the label moves through the light, which stays in its place as on the metal. It moves in the row of My paint too.',
+      'High gloss mirrors the window sharply, semi-gloss blurred, satin only as a soft glow. Matt has no light, only its fine grain.',
+    ],
+  ],
+  [
     '0.117.1',
     '1 Jan 2027, 16:11',
     [

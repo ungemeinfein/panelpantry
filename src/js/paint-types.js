@@ -108,13 +108,9 @@ const toneStyle = (k) => {
   return ` style="background-color:${TONES[k][1]}"`;
 };
 // A hint of how it dries on every sample of its colour: fine specks for matt, a soft glow for satin, and a strip of light that gets
-// sharper the glossier it is. Never on a colour in full screen, which is there to be judged, nor where a colour is picked. SHINE is the same for
-// the printed labels, as [where on the way across, how white]; the samples on the screen have theirs in styles.css
-const SHINE = {
-  satin: [[0, 0.02], [0.35, 0.22], [0.75, 0]],
-  semi: [[0.14, 0], [0.34, 0.5], [0.54, 0]],
-  high: [[0.24, 0], [0.26, 0.62], [0.4, 0.62], [0.42, 0], [0.47, 0], [0.49, 0.38], [0.53, 0.38], [0.55, 0]],
-}; // prettier-ignore
+// sharper the glossier it is. Never on a colour in full screen, which is there to be judged, nor where a colour is picked. The round
+// samples have theirs in styles.css. On the label of a container only the specks are printed, the light is worked out as it moves, see
+// PAINT_COAT in paint-scene.js
 let speckPicture = null;
 function paintSpecks() {
   if (speckPicture) return speckPicture;
@@ -137,24 +133,13 @@ const sheenLook = (s) => {
   if (s.sheen === 'matt') paintSpecks();
   return ` shine ${s.sheen}`;
 };
-// the same on a label: x, y, w, h = the field with the colour
-function shineOn(g, s, x, y, w, h) {
-  if (!sheenName(s)) return;
+// the specks on a label: x, y, w, h = the field with the colour
+function specksOn(g, x, y, w, h) {
   g.save();
-  g.beginPath();
-  g.rect(x, y, w, h);
-  g.clip();
-  if (s.sheen === 'matt') {
-    g.fillStyle = g.createPattern(paintSpecks(), 'repeat');
-    g.translate(x, y);
-    g.scale(2, 2); // or nothing is left of it at the size of a label
-    g.fillRect(0, 0, w / 2, h / 2);
-  } else {
-    const fill = g.createLinearGradient(x, y, x + w, y + h * 0.5);
-    for (const [at, white] of SHINE[s.sheen]) fill.addColorStop(at, `rgba(255,255,255,${white})`);
-    g.fillStyle = fill;
-    g.fillRect(x, y, w, h);
-  }
+  g.translate(x, y);
+  g.scale(2, 2); // or nothing is left of it at the size of a label
+  g.fillStyle = g.createPattern(paintSpecks(), 'repeat');
+  g.fillRect(0, 0, w / 2, h / 2);
   g.restore();
 }
 // the round sample of whatever colour a paint has, see ralDot()

@@ -4363,7 +4363,7 @@ dl.details dd {
 .ral.clear {
   background: repeating-conic-gradient(var(--ink) 0 25%, var(--line) 0 50%) 50% / 12px 12px;
 }
-/* how it dries, see SHINE in paint-types.js. The shade beside the light is for white, where light alone would not show */
+/* how it dries, see sheenLook() in paint-types.js. The shade beside the light is for white, where light alone would not show */
 .shine {
   position: relative;
   overflow: hidden;

@@ -28,6 +28,9 @@ float mirrored(vec3 p, vec3 r, float shine){
   }
   return e;
 }`;
+// The light on the colour of a label, as [how strong, how blurred], see sheenLook(). It stays where the window is while the container
+// turns below it or passes by, as on the tin around it. Matt has none
+const PAINT_COAT = { satin: [0.16, 1], semi: [0.3, 0.38], high: [0.62, 0] };
 const PAINT_PLACE = `
 in vec3 q; in vec3 n; in vec2 uv; uniform vec4 at; uniform float scale; // at: x, z, cos and sin of its angle
 vec3 turned(vec3 a){ return vec3(a.x*at.z+a.z*at.w, a.y, a.z*at.z-a.x*at.w); }
@@ -48,16 +51,23 @@ void main(){ p = placed(); nn = turned(n); t = uv; gl_Position = eye*vec4(p,1); 
     `#version 300 es
 ${SCENE_LIGHT}${PAINT_MIRROR}
 in vec3 p; in vec3 nn; in vec2 t; out vec4 o;
-uniform vec3 colour, cam; uniform float metal, gloss, light0; // light0 = how much of the light gets to it
+uniform vec3 colour, cam; uniform float metal, gloss, light0, bend; uniform vec2 coat; // light0 = how much of the light gets to it
  uniform sampler2D print; uniform vec4 card; // where on the front it sticks
+// the window at the left with its bar, and the strip at the right. bend = how much the front is bent, so that it fits on a wide bucket too
+float window(vec3 r){
+  float a = atan(r.x, r.z)/bend, s = mix(.07,.5,coat.y);
+  return smoothstep(-1.02-s,-1.02+s,a)*smoothstep(-.5+s,-.5-s,a) + (1.-coat.y)*(.28*smoothstep(-.34-s,-.34+s,a)*smoothstep(-.2+s,-.2-s,a)
+    + .5*smoothstep(1.3-s,1.3+s,a)*smoothstep(1.6+s,1.6-s,a));
+}
 void main(){
   vec3 n = normalize(nn), v = normalize(cam-p);
   if(dot(n,v)<0.) n = -n;
-  vec3 c = pow(colour, vec3(2.2)); float m = metal, g = gloss;
+  vec3 c = pow(colour, vec3(2.2)); float m = metal, g = gloss, shines = 0.;
   if(card.z>0.){
     vec2 s = (t-card.xy)/card.zw, soft = fwidth(s), edge = smoothstep(vec2(0),soft,s)*smoothstep(vec2(0),soft,1.-s);
     vec4 ink = texture(print, vec2(s.x,1.-s.y));
-    float on = t.x>0. ? edge.x*edge.y*ink.a : 0.;
+    float on = t.x>0. ? edge.x*edge.y*min(1.,ink.a*1.12) : 0.;
+    shines = on*smoothstep(.8,.87,ink.a)*smoothstep(.97,.92,ink.a)*mix(.3,1.,smoothstep(.42,.95,s.y)); // less of it farther down
     c = mix(c, pow(ink.rgb/max(ink.a,.01), vec3(2.2)), on); m *= 1.-on; g *= 1.-.75*on;
   }
   // little light gets down to the floor
@@ -65,7 +75,7 @@ void main(){
   vec3 light = vec3(.40,.37,.36)*open*(.8+.2*n.y) + vec3(1.14,1.08,.99)*sun*here*.9,
     h = normalize(toLamp+v);
   float e = mirrored(p, reflect(-v,n), mix(1.,g,metal))*open, rim = .04+.96*pow(1.-max(dot(n,v),0.),5.), glint = max(dot(n,h),0.);
-  vec3 plain = c*light + vec3(1,.96,.9)*g*(rim*e*.9 + .35*pow(glint,90.)*here + .05*e),
+  vec3 plain = c*light + vec3(1,.96,.9)*g*(rim*e*.9 + .35*pow(glint,90.)*here + .05*e) + vec3(1,.98,.95)*shines*coat.x*window(reflect(-v,n)),
     steel = c*(e*1.12 + .16*light + .5*mix(.3,1.,g)*pow(glint,mix(14.,60.,g))*here);
   o = vec4(pow(mix(plain,steel,m)*light0, vec3(1./2.2)),1);
 }`,
@@ -423,7 +433,16 @@ function containerCard(p, { wide, high }, font) {
       for (let n = 0; n * box < field; n++)
         if ((i + n) % 2) g.fillRect(m + i * box, m + n * box, box, Math.min(box, field - n * box));
   }
-  if (known || tone || ral === CLEAR) shineOn(g, p, m, m, inner, field);
+  if ((known || tone || ral === CLEAR) && sheenName(p)) {
+    if (p.sheen === 'matt') specksOn(g, m, m, inner, field);
+    else {
+      // a little see-through, which tells the scene where it shines. Nothing of that is seen, and the tape on it covers it
+      g.globalCompositeOperation = 'destination-out';
+      g.globalAlpha = 0.1;
+      g.fillRect(m, m, inner, field);
+      g.globalCompositeOperation = 'source-over';
+    }
+  }
   // an edge where the field would not end otherwise
   g.globalAlpha = known || tone ? 0.3 : 1;
   g.lineWidth = hair;
@@ -544,6 +563,9 @@ function drawContainers(camera, things, sharp, alone) {
     at,
     (one) => {
       gl.uniform1f(at.light0, one.e.light ?? 1);
+      const { w, d } = containerSize(one.e.k, one.e.ml);
+      gl.uniform2fv(at.coat, PAINT_COAT[one.e.p.sheen] || [0, 0]);
+      gl.uniform1f(at.bend, Math.min(1, (LABEL[0] * d) / w ** 2 / 0.58));
       const beside = one.e.k === 'bucket' ? [] : nearest(one); // plastic mirrors nothing worth the work
       gl.uniform1i(at.many, beside.length);
       if (!beside.length) return;
