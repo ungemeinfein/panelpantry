@@ -1,7 +1,7 @@
 // A RAL colour filling the screen, like the card of a paint shop: the colour, and below it, on white, what it is called. To hold the phone
 // next to a tin or lean it against something. A tap on the colour hides the rest, another brings it back. Nothing lies on the colour itself,
 // where it would distract from it.
-// From the colour fan it is one of many: whole cards in a row, which the finger moves from anywhere on them, with a gap in between, so that
+// It is always one of many, in the order of the colour fan, wherever it was opened from: whole cards in a row, which the finger moves from anywhere on them, with a gap in between, so that
 // it shows even where two colours are almost the same. No buttons for that, a line explains it until it was done once. Keys work too.
 //
 //   state.fan.swiped 1, bared 1   he has found out how to swipe, and how to get back from nothing but the colour, on this device
@@ -73,29 +73,21 @@ const colourButton = (code) =>
 
 let swatches = null; // while it is open: codes = what a swipe goes through, at = the one on show
 
-// The one thing there is to do with it, if any: to the paint he has in this colour, or from a paint to the place in the fan
+// to the paint he has in this colour, or all of them. Only from the fan: elsewhere it is opened to look, and closing leads back there
 function colourLink(v) {
-  const own = paintsIn(v),
-    link = (a, i, t, more) =>
-      `<button data-a="${a}" data-v="${v}">${icon(i)}<span>${t}</span><span class="vh">${more}</span></button>`;
-  if (state.v === 'supply') return link('infan', 'fan', tr('See in the fan'), '');
-  if (state.v === 'fan' && own.length)
-    return link(
-      'colourstock',
-      'tick',
-      tr('In stock'),
-      `: ${own.length > 1 ? plural(own.length, 'item') : nameHtml(own[0])}`,
-    );
-  return '';
+  const own = paintsIn(v);
+  return state.v === 'fan' && own.length
+    ? `<button data-a="colourstock" data-v="${v}">${icon('tick')}<span>${tr('In stock')}</span><span class="vh">: ${own.length > 1 ? plural(own.length, 'item') : nameHtml(own[0])}</span></button>`
+    : '';
 }
-const cardHtml = (v, { hint, note }) =>
+const cardHtml = (v, hint) =>
   `<article data-v="${v}" inert><div data-a="barecolour" style="background:${ralColour(v)};color:${inkOn(v)}"></div><section><div class="two">${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
     v,
   )
     .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
     .join(
       '',
-    )}</dl>${colourLink(v)}</div>${note ? `<small>${tr('Close, not exact. Judge it with the screen bright and night mode off.')}</small>` : ''}${hint ? `<p class="swipehint">${icon('along')}<span>${tr('Swipe to move between colours')}</span></p>` : ''}</section></article>`;
+    )}</dl>${colourLink(v)}</div>${hint ? `<p class="swipehint">${icon('along')}<span>${tr('Swipe to move between colours')}</span></p>` : ''}</section></article>`;
 const cardAt = (i) => $('swatches').children[i];
 // how far it is from one card to the next
 const cardStep = () => (swatches.codes.length > 1 ? cardAt(1).offsetLeft - cardAt(0).offsetLeft : 1);
@@ -131,7 +123,7 @@ function openColours(codes, v) {
   swatches = { codes, at: codes.indexOf(v) };
   $('full').className = 'colour';
   $('full').innerHTML =
-    `<div id="swatches"${hint ? ' class="first"' : ''}>${codes.map((c) => cardHtml(c, { hint, note: !many })).join('')}</div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
+    `<div id="swatches"${hint ? ' class="first"' : ''}>${codes.map((c) => cardHtml(c, hint)).join('')}</div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
   $('full').showModal();
   toSwatch(swatches.at);
   useCard(swatches.at);
@@ -161,9 +153,9 @@ Object.assign(actions, {
   nextcolour(d) {
     toSwatch(Math.max(0, Math.min(swatches.codes.length - 1, swatches.at + +d.v)), 1);
   },
-  // just this one, from the page of a paint or while adding one
+  // from the page of a paint or while adding one: as in the fan, with its neighbours to swipe to
   showcolour({ v }) {
-    if (isRal(v)) openColours([v], v);
+    if (isRal(v)) openColours(fanOrder, v);
   },
   barecolour() {
     if (justPulled()) return;

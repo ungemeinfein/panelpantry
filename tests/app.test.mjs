@@ -4624,18 +4624,23 @@ test('the colour fan: every RAL colour to turn or as tiles, one by one in full s
     await shows('7016');
   }));
 
-test('from the colour of a paint to its place in the colour fan, and back to the paint', () =>
+test('the colour of a paint opens among its neighbours, and closing it leads back to the paint', () =>
   phone(async (page) => {
     await lookAt(page, 'paint');
     await newSupply(page, { name: 'Gate', size: '1', ral: '5010' });
     await page.tap('#next');
     await page.tap('.supply');
-    await page.tap('#showcolour');
-    await page.tap('#full .now [data-a=infan]');
-    assert.match(await page.locator('.strip.front').innerText(), /5010/);
-    assert.equal(await page.locator('.strip.front .sought').getAttribute('id'), 'fan-5010');
-    await page.goBack();
-    assert.match(await page.locator('.summary').innerText(), /Gate/);
+    const now = () => page.locator('#full .now h2').innerText();
+    for (const close of [() => page.tap('#shut'), () => page.goBack()]) {
+      await page.tap('#showcolour');
+      assert.equal(await now(), 'RAL 5010');
+      assert.equal(await page.locator('#full article').count(), 216);
+      // the next one on the same strip, the darkest blue
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction(() => document.querySelector('#full .now h2').innerText === 'RAL 5011');
+      await close();
+      assert.match(await page.locator('.summary').innerText(), /Gate[^]*5010/);
+    }
   }));
 
 test('the colour fan stays in the middle when a colour far away or beside the chosen one is left', () =>
@@ -4689,7 +4694,10 @@ test('colours are saved from full screen, and shown together in the colour fan',
     assert.equal(await pressed(), 'false');
     await page.tap('#savecolour');
     assert.equal(await pressed(), 'true');
-    await page.tap('#full .now [data-a=infan]');
+    await page.tap('#shut');
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#b-start-fan');
     assert.equal(await page.locator('#fan-5010 .have').count(), 2); // in stock, and saved
     // and one from the fan. The button follows the swipe
     await page.tap('#fanswitch');

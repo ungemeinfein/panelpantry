@@ -4571,7 +4571,7 @@ button small > .ral {
   margin: 10px 0 14px;
   font-size: 20px;
 }
-#swatches :is(p span, dt, small) {
+#swatches :is(p span, dt) {
   color: #5c5c5c;
 }
 #swatches dl {
@@ -4586,11 +4586,6 @@ button small > .ral {
   font-size: 19px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-#swatches small {
-  display: block;
-  margin-top: 14px;
-  font-size: 15px;
 }
 /* saving and closing, beside the number: plain icons as in the bar at the top of the app, only dark on white. The last one is in line with
    the edge of the button below */
@@ -5575,12 +5570,6 @@ button small > .ral {
   background: var(--accent) padding-box;
   color: var(--on-accent);
 }
-.roughly {
-  margin: 0;
-  color: var(--soft);
-  font-size: 16px;
-  text-align: center;
-}
 #view:has(#fan) {
   display: flex;
   flex-direction: column;
@@ -5664,12 +5653,6 @@ button small > .ral {
 }
 #phone .strip button:last-child {
   border-radius: 4px 4px var(--radius) var(--radius);
-}
-#phone .strip button.sought {
-  z-index: 1;
-  box-shadow:
-    inset 0 0 0 3px #fff,
-    inset 0 0 0 4px #0009;
 }
 .strip :is(span, .marks) {
   transition: opacity 0.15s;

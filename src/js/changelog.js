@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.115',
+    '1 Jan 2027, 16:00',
+    [
+      'The colour of a paint opens as it does in the colour fan: a swipe leads to the neighbouring colours. Closing it, or going back, leads to where you came from. So the button “See in the fan” is gone.',
+      'The lines about colours not being exact are gone, in full screen and below the colour fan.',
+    ],
+  ],
+  [
     '0.114',
     '1 Jan 2027, 15:55',
     [

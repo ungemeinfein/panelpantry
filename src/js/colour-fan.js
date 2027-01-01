@@ -8,7 +8,7 @@
 // In both a tap opens the colour full screen, where a swipe leads to the next one, see colour-card.js. What he has in stock has a tick.
 //
 //   state.fan   list 1 = as tiles (stays as it is), g = the group that is picked, txt = what is searched for, see search.js,
-//               only 1 = the saved ones, see saved-colours.js, sid = the paint he came from, if he did
+//               only 1 = the saved ones, see saved-colours.js
 
 const fanState = () => (state.fan ??= { g: '', txt: null });
 const onlySaved = () => !!fanState().only && !!state.saved.length && typeof fanState().txt !== 'string';
@@ -58,7 +58,7 @@ const inkOn = (code) => (lightStrongHue(ralColour(code))[0] > 58 ? '#1d1d1d' : '
 const fanHtml = () => {
   const middle = fanStrips.map((s) => ralColour(s[Math.floor(s.length / 2)])),
     swatch = (c) =>
-      `<button id="fan-${c}"${c === fanSought ? ' class="sought"' : ''} data-a="fancolour" data-v="${c}" style="background:${ralColour(c)};color:${inkOn(c)}"><span>${c}</span><span class="vh"> ${ralName(c)}</span>${swatchMarks(c)}</button>`;
+      `<button id="fan-${c}" data-a="fancolour" data-v="${c}" style="background:${ralColour(c)};color:${inkOn(c)}"><span>${c}</span><span class="vh"> ${ralName(c)}</span>${swatchMarks(c)}</button>`;
   return `<div id="fan"><div id="fanstage">${fanStrips.map((s) => `<div class="strip">${s.map(swatch).join('')}</div>`).join('')}<i id="fandot"></i></div><div id="fansteps">${fanStrips.map(() => '<i></i>').join('')}</div></div>
 <input type="range" id="fanslide" min="0" max="${fanStrips.length - 1}" step="1" aria-label="${tr('Turn the fan')}" style="--rainbow:${middle.join()}">`;
 };
@@ -91,7 +91,7 @@ Object.assign(screens, {
             )
           : ''
       }${listTools(coloursText(codes.length), 0, 0, typeof txt === 'string' ? '' : savedSwitch() + (onlySaved() ? '' : fanSwitch()))}
-<div id="hits">${tiles ? tilesHtml(codes) : fanHtml()}</div><p class="roughly">${tr('Real colours look a little different.')}</p>`,
+<div id="hits">${tiles ? tilesHtml(codes) : fanHtml()}</div>`,
     };
   },
 });
@@ -99,8 +99,7 @@ Object.assign(screens, {
 // ---- turning it
 
 const FAN_STEP = 72; // how far the finger goes from one strip to the next, in pixels
-let fanSought = '', // the colour he came for from the page of a paint, framed until the fan is opened anew
-  fanAt = 0, // the strip in front; in between while it turns
+let fanAt = 0, // the strip in front; in between while it turns
   pulledAt = 0;
 // They turn around a point far below the picture, as far apart as it takes for the lower ends to lie beside each other. So each keeps its
 // shape, and the crowded middle of a real fan is never in sight
@@ -191,14 +190,6 @@ Object.assign(actions, {
   fancolour(d) {
     if (justPulled()) return;
     openColours(fanCodes(), d.v);
-  },
-  // from the full-screen colour of a paint he has: where it is in the fan, among its neighbours. Back leads to the paint
-  infan(d) {
-    leaveOverlays();
-    fanSought = d.v;
-    fanAt = fanStrips.findIndex((s) => s.includes(d.v));
-    Object.assign(fanState(), { list: 0, g: '', txt: null, only: 0, sid: state.sid });
-    go('fan');
   },
   // from full screen: the paint he has in this colour, or all of them
   colourstock(d) {

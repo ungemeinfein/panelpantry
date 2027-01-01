@@ -103,11 +103,9 @@ const DE = {
   'Colour fan': 'Farbfächer',
   'All RAL colours': 'Alle RAL-Farbtöne',
   'Turn the fan': 'Fächer drehen',
-  'See in the fan': 'Im Fächer zeigen',
   'Show as a fan': 'Als Fächer zeigen',
   'Show as tiles': 'Als Kacheln zeigen',
   ', in stock': ', im Lager',
-  'Real colours look a little different.': 'Echte Farbtöne sehen etwas anders aus.',
   // saved-colours.js
   ', saved|colour': ', gemerkt',
   'Saved|colour': 'Gemerkt',
@@ -122,8 +120,6 @@ const DE = {
   'Next colour': 'Nächster Farbton',
   ', show full screen': ', in voller Größe zeigen',
   'Show only the colour': 'Nur die Farbe zeigen',
-  'Close, not exact. Judge it with the screen bright and night mode off.':
-    'Annähernd, nicht exakt. Beurteile sie bei hellem Bildschirm und ohne Nachtmodus.',
   // corner.js
   'Write {0} in the top right corner, with the long side upright, and again on the edge beside it':
     'Schreib {0} oben rechts in die Ecke, mit der langen Seite senkrecht, und noch einmal auf die Kante daneben',

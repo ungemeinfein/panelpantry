@@ -90,7 +90,6 @@ const actions = {
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     for (const f of Object.values(state.uf || {})) Object.assign(f, blankSupplyFilter()); // the sorting stays, as in My stock
     if (state.fan) Object.assign(state.fan, { g: '', txt: null, only: 0 });
-    fanSought = '';
     state.job = 0;
     state.find.got = 0;
     state.hist = [];
@@ -150,7 +149,6 @@ const actions = {
       }
     const was = state.v;
     state.v = state.hist.pop() || 'home';
-    if (was === 'fan' && state.v === 'supply') state.sid = state.fan.sid; // other paints may have been opened from there
     if (was === 'piece' && state.v === 'piece') {
       const x = state.trail?.pop();
       if (x) {
