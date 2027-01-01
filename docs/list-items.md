@@ -37,6 +37,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 - **The dots of a project** offer what is done to it as a whole: its status, its details, deleting it. Finding, reserving and cutting need its parts in view, so they are only on its page.
 - **No drawing for cuts and parts.** Several cuts share one sheet; the sheet's page shows where they are.
 - **The amount** is a fact like the others, and only there for more than one: “2 pieces” beside the thickness on a card, a plain “2×” at the right of a line.
+- **Several alike show the number they share** (M33) and how many there are. The ending (M33-2) is only there where a line is about one of them: what is reserved, used, or the last one left.
 - **The number is big at the right in "Write these on the offcuts".** It is what the screen is about.
 - **Hardware and paint** say how many there are in words ("2 buckets, 1 open"), as it is what the list is about. Their facts stand side by side, as no drawing needs the room. Paint with a RAL code has a round sample of the colour beside its picture, or alone and bigger without one (`ral.js`); wood and hardware have none, as only paint is told apart by its colour.
 - **Big cards** in Find (`resultCard`) and in a project (`sheetCard`) show where to cut, so the drawing is big. The text above it is `itemText()` too. A project's cards have buttons of their own instead of dots.

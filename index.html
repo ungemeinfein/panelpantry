@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ChjZii4l3dLoigTv31TDq5SbXdUISJM5RKzak2LglpY=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-e6/C2Us27/yLsq6NORtWBhTm6kKYuuj2Z6s+lDHwMl4=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -580,6 +580,15 @@ ul.plain {
   border-radius: 18px;
   color: var(--ink);
   font: var(--title-weight) min(92px, 11.8vh) / 1.05 var(--font-title);
+}
+/* with an ending, or several at once: in one line on the narrowest phone */
+.write .number.ended {
+  font-size: min(64px, 15vw, 11.8vh);
+  white-space: nowrap;
+}
+.write .number.several {
+  font-size: min(44px, 9vw);
+  text-align: center;
 }
 /* the close-up takes what is left, from edge to edge */
 .corner {
@@ -2356,6 +2365,39 @@ button.stage {
   font-size: 19px;
   font-weight: 600;
 }
+/* which of several alike: about two lines and a half at most, more of them scroll */
+.boards {
+  flex: 0 4 auto; /* on a short phone this gives way first */
+  min-height: 80px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 158px;
+  overflow-y: auto;
+  margin: 4px 0;
+}
+.boards button {
+  flex: none;
+  width: auto;
+  min-width: 68px;
+  min-height: 56px;
+  padding: 4px 6px;
+  text-align: center;
+}
+.boards button .plate {
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.boards button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.boards small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
 .howmany.spread {
   justify-content: space-between;
 }
@@ -3152,7 +3194,7 @@ input[type='date'] {
 }
 /* a line with nothing but a name needs no more room */
 .rows .piece.boxed {
-  min-height: 62px;
+  min-height: 80px;
 }
 .total .small {
   grid-column: 1 / -1;
@@ -5904,6 +5946,11 @@ const DE = {
   'Possling product number': 'Possling-Artikelnummer',
   'Cut to size': 'Zuschnitt nach Maß',
   'Remove this thickness': 'Diese Dicke entfernen',
+  Labels: 'Nummern',
+  '{0} to {1}': '{0} bis {1}',
+  'Which ones': 'Welche',
+  'New: {0}.': 'Neu: {0}.',
+  'The one you had is {0} now.': 'Das vorhandene ist jetzt {0}.',
   'Write this on the new one': 'Schreib das auf das neue',
   'Write this on the offcut': 'Schreib das auf das Reststück',
   'Write this on the piece': 'Schreib das auf das Stück',
@@ -6749,6 +6796,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in mm, q how many,
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
 //            no = the number written on the wood, see numbers.js,
+//            gone = endings that are used up, see endings.js,
 //            re 1 = reclaimed, off 1 = an offcut, see usage.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
 //            as = the name it came with, when renamed; cut = own price per cut metre in €; buy = own prices, which come before those in prices.js: per thickness and sheet size (see buyKey): m2 price per m² in €, no = the supplier's product number; the key 12|cut is for parts cut to size
@@ -7167,7 +7215,7 @@ function blocksToTake() {
 //         An offcut gets a new one. This is the number to write on the wood.
 //   MB2   a cut that is reserved, with the letters of its project, see "Labels" in projects.js.
 // So the number alone is enough to tell two pieces apart, and the letter keeps it from looking like a measurement.
-// Several alike in one entry share one.
+//   M33-2 the second of several alike in one entry, which share the number in front, see endings.js.
 // A piece keeps its number for good, even when its material is corrected later, because that is what stands on the wood.
 // state.lastNo remembers the last number given, through removing a piece, undo and loading a backup.
 // After 999 comes a second letter: the thousandth is MX1 or PX1, the next thousand MZ1. Projects never get such a pair, see sheetPair().
@@ -7203,7 +7251,83 @@ function numberStock() {
   }
   return given;
 }
-const plateHtml = (p) => (p.no ? `<span class="plate"><span class="vh">${tr('Number')} </span>${p.no}</span>` : '');
+const plateHtml = (p) =>
+  p.no ? `<span class="plate"><span class="vh">${tr('Number')} </span>${shortLabel(p)}</span>` : '';
+
+/* ==== endings.js ==== */
+// Several alike in one entry share a number, M33, and each has an ending of its own: M33-1, M33-2 and so on. They still count as one
+// entry with a quantity; the ending only says which board is meant. No screen involved.
+//
+//   gone   on a piece: the endings that are used up. The entry has the first q numbers that are not in it, so M33-3 stays M33-3 when
+//          M33-2 is used, and no ending is ever given twice. Nothing else is saved, and entries from before 0.94 need no conversion.
+//   e      on an entry of a project's plan: which board is reserved. Missing or used up = the first one that nobody else has.
+//   ends   on a copy of a piece and in state.uses: the boards it is about, when it isn't the whole entry
+//
+// A piece that always was the only one has no ending. If more are added later, it counts as -1, whether or not that is written on it.
+// Boards of an entry are interchangeable. So where somebody takes another one than the app would, they only swap places, see giveEnds():
+// what is reserved stays reserved, on a board that is still there.
+
+const endsOf = (p) => {
+  if (p.ends) return [...p.ends];
+  const out = [];
+  for (let n = 1; out.length < p.q; n++) if (!p.gone?.includes(n)) out.push(n);
+  return out;
+};
+const hasEnds = (p) => !!p.no && (p.ends ? p.ends.length > 0 : p.q > 1 || !!p.gone?.length);
+const endLabel = (p, e) => (hasEnds(p) ? `${p.no}-${e}` : p.no || '');
+// the same piece, but only about these boards of it
+const withEnds = (p, ends) => (hasEnds(p) ? { ...p, ends } : p);
+// for a tag in a list: the number that all of them share, or the whole label where it is about one
+const shortLabel = (p) => (hasEnds(p) && endsOf(p).length === 1 ? endLabel(p, endsOf(p)[0]) : p.no || '');
+// all of them: "M33-1 to M33-3, M33-5"
+const endsText = (p) => {
+  if (!hasEnds(p)) return p.no || '';
+  const rows = [];
+  for (const e of endsOf(p)) rows.at(-1)?.at(-1) === e - 1 ? rows.at(-1).push(e) : rows.push([e]);
+  return rows
+    .flatMap((r) => (r.length > 2 ? [tr`${endLabel(p, r[0])} to ${endLabel(p, r.at(-1))}`] : r.map((e) => endLabel(p, e))))
+    .join(', '); // prettier-ignore
+};
+// the n that were added last: a new one always gets a higher number than those before
+const newestEnds = (p, n) => withEnds(p, endsOf(p).slice(-n));
+// These boards leave the entry; with none left it is up to the caller to take it out of the stock
+function takeEnds(p, ends) {
+  p.gone = sortedUnique([...(p.gone || []), ...ends]);
+  p.q -= ends.length;
+}
+// Says for each sheet of sheetsOf() which board it is: e, as reserved, and the others in order
+function nameSheets(p, sheets) {
+  const free = endsOf(p);
+  for (const k of sheets) {
+    const at = free.indexOf(k.on.map((o) => o.s.e).find((e) => free.includes(e)));
+    if (at >= 0) [k.e] = free.splice(at, 1);
+  }
+  for (const k of sheets) k.e ??= free.shift();
+  return sheets;
+}
+// What is reserved remembers its board from now on. Only as part of something he does, never while tidying up: two devices that both
+// note it on their own would look as if each had reserved one more.
+function keepEnds(p, sheets = sheetsOf(p)) {
+  if (hasEnds(p)) for (const k of sheets) for (const o of k.on) o.s.e = k.e;
+}
+// mine, some of all the sheets of a piece, are to be these boards: they swap with whoever had them
+function giveEnds(p, all, mine, ends) {
+  const wanted = ends.filter((e) => !mine.some((k) => k.e === e));
+  for (const k of mine.filter((k) => !ends.includes(k.e))) {
+    const other = all.find((o) => o.e === wanted[0]);
+    if (!other) break;
+    wanted.shift();
+    [k.e, other.e] = [other.e, k.e];
+  }
+  keepEnds(p, all);
+}
+// The quantity was corrected by hand: the last ones that nobody has reserved are not there any more
+function endsToDrop(p, n) {
+  const sheets = sheetsOf(p).sort((a, b) => !!a.on.length - !!b.on.length || b.e - a.e);
+  return sheets.slice(0, n).map((k) => k.e);
+}
+const readEnds = (list) =>
+  Array.isArray(list) ? sortedUnique(list.filter((e) => Number.isInteger(e) && e > 0 && e < 1e5)).slice(0, 2000) : [];
 
 /* ==== cutting.js ==== */
 // How many identical pieces come out of a sheet, and which sheets to take.
@@ -7293,6 +7417,7 @@ function planCuts(pool, n, want) {
 // What was taken from the stock and when, so that a year can later be summed up: how much of the wood was reclaimed.
 //
 //   state.uses  one entry per "I used it" or cut sheet: on = when, in ms, m, t, l, w, q as for pieces, pr = id of the project, if any,
+//               ends = which of several alike, see endings.js,
 //               re, off and no (its number) as they were on the piece, back = mm² that came back into the stock as offcuts.
 //
 // What was really used is l * w * q - back; an offcut has an entry of its own once it is used too.
@@ -7301,11 +7426,12 @@ function planCuts(pool, n, want) {
 
 const originOf = (p) => ({ ...(p.re !== undefined && { re: p.re }), ...(p.off && { off: 1 }) });
 // call it before the stock changes; returns what logOffcut() needs to find the entry again
-function logUse(p, n, pr) {
+// ends = which of several alike
+function logUse(p, n, pr, ends) {
   passDay(p, -n);
   const { m, t, l, w } = p,
     on = Math.max(Date.now(), (state.uses.at(-1)?.on || 0) + 1);
-  state.uses.push({ on, m, t, l, w, q: n, ...originOf(p), ...(p.no && { no: p.no }), ...(pr && { pr: pr.id }) });
+  state.uses.push({ on, m, t, l, w, q: n, ...originOf(p), ...(p.no && { no: p.no }), ...(ends && hasEnds(p) && { ends }), ...(pr && { pr: pr.id }) }); // prettier-ignore
   return on;
 }
 function logOffcut(on, p) {
@@ -7336,6 +7462,7 @@ function readUses(list, projectIds) {
         ...size,
         ...readOrigin(u),
         ...(/^[A-Z]{1,2}\d{1,3}$/.test(u.no) && { no: u.no }),
+        ...(readEnds(u.ends).length && { ends: readEnds(u.ends) }),
         ...(projectIds.has(u.pr) && { pr: projectIds.get(u.pr) }),
         ...(back && { back }),
       };
@@ -7352,6 +7479,7 @@ const usedRow = (u) =>
     title: bigSizeHtml(u),
     what: `${esc(pieceName(u))}`,
     facts: [
+      u.ends?.length > 1 && endsText(u),
       tr`Used ${dayText(dayOf(new Date(u.on)))}`,
       projectById(u.pr) && `<span class="for">${tr`For ${projectHtml(projectById(u.pr))}`}</span>`,
       reclaimedHtml(u),
@@ -7566,11 +7694,11 @@ function layOut(p, entries) {
     if (s.whole && open.length) put(empty || open[0], []);
   }
   for (const { on } of sheets) if (on.length === 1 && on[0].cuts.length) on[0].cuts = toOrigin(on[0].cuts);
-  return sheets;
+  return nameSheets(p, sheets);
 }
 const sheetsOf = (p, except) =>
   p.held
-    ? sheetsHeld(p)
+    ? nameSheets(p, sheetsHeld(p))
     : layOut(
         p,
         state.projects
@@ -7624,16 +7752,29 @@ function roomsOf(p, n) {
   return out.sort((a, b) => a.tier - b.tier);
 }
 const heldCount = (pr, id) => pr.plan.filter((s) => s.p === id).length;
-function reservePiece(pr, p, n) {
+// ends = which boards, if he said so
+function reservePiece(pr, p, n, ends = []) {
+  const mine = [];
+  keepEnds(p);
   for (let i = 0; i < n; i++) {
     // untouched ones first; if there are cuts for this very project on the last one, it now has the rest as well
     const free = sheetsOf(p).filter((k) => isUsable(p, k)),
       own = free.every((k) => k.on.some((o) => o.pr === pr)) && free[0]?.on.find((o) => o.pr === pr).s;
     if (own) own.whole = 1;
     else pr.plan.push({ p: p.id, cuts: [], whole: 1 });
+    mine.push(own || pr.plan.at(-1));
   }
+  chooseEnds(p, mine, ends);
   pr.skip = pr.skip.filter((id) => id !== p.id);
 }
+// These entries of the plan are on exactly these boards, or without any given they stay where they are
+function chooseEnds(p, entries, ends = []) {
+  const all = sheetsOf(p),
+    mine = all.filter((k) => k.on.some((o) => entries.includes(o.s)));
+  giveEnds(p, all, mine, ends.length === mine.length ? ends : mine.map((k) => k.e));
+}
+// which board an entry of the plan is on
+const endOf = (p, s) => sheetsOf(p).find((k) => k.on.some((o) => o.s === s))?.e;
 // the part of a project that n more cuts of this size on p belong to: one it has and still needs, or else a new one
 function partFor(pr, p, [l, w], n) {
   let part = pr.parts.find((x) => kindOf(x) === kindOf(p) && x.l === l && x.w === w);
@@ -7646,6 +7787,7 @@ function partFor(pr, p, [l, w], n) {
 // Returns whether it may be tight.
 function reserveCuts(pr, p, [l, w], c, q) {
   const part = partFor(pr, p, [l, w], c * q);
+  keepEnds(p);
   let tight = false;
   for (let i = 0; i < q; i++) {
     const place = placeWanted(p, [l, w], c, pr);
@@ -7658,6 +7800,7 @@ function reserveCuts(pr, p, [l, w], c, q) {
       for (const o of place.sheet.on) o.s.tight = 1; // or the others would find no place any more and be dropped
     }
   }
+  keepEnds(p);
   pr.skip = pr.skip.filter((id) => id !== p.id);
   return tight;
 }
@@ -7673,14 +7816,14 @@ function noteUsed(pr, { m, t, l, w }, n) {
   else pr.used.push({ m, t, l, w, q: n });
 }
 // Which n sheets of a piece are gone when he used some: those the project had reserved, then untouched ones, then those of others
-const sheetsToUse = (p, n, pr) => {
+const sheetsToUse = (p, n, pr, all = sheetsOf(p)) => {
   const rank = ({ on }) => {
     const own = on.find((o) => o.pr === pr);
     return own ? [0, own.cuts.length] : [!on.length ? 1 : on.some((o) => o.s.whole) ? 3 : 2, 0];
   };
-  return sheetsOf(p)
+  return all
     .map((k) => ({ k, r: rank(k) }))
-    .sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1])
+    .sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.k.e - b.k.e)
     .slice(0, n)
     .map((x) => x.k);
 };
@@ -8024,7 +8167,7 @@ const nearFit = (pr, x) =>
 const planSheets = (pr) =>
   pr.plan.map((s) => {
     const k = sheetsOf(pieceById(s.p)).find((k) => k.on.some((o) => o.s === s));
-    return { ...s, taken: k ? takenOn({ on: k.on.filter((o) => o.s !== s) }) : [] };
+    return { ...s, e: k?.e, taken: k ? takenOn({ on: k.on.filter((o) => o.s !== s) }) : [] };
   });
 const sheetKey = (s) =>
   [s.p.id ?? s.p, JSON.stringify(s.cuts.map((c) => c.slice(0, 5))), JSON.stringify(s.taken || []), s.whole || ''].join(
@@ -8036,8 +8179,10 @@ const groupSheets = (sheets) => {
   sheets.forEach((s, at) => {
     const key = sheetKey(s),
       same = out.find((o) => o.key === key);
-    if (same) same.times++;
-    else out.push({ ...s, at, key, times: 1 });
+    if (same) {
+      same.times++;
+      same.ends.push(s.e);
+    } else out.push({ ...s, at, key, times: 1, ends: [s.e] });
   });
   return out;
 };
@@ -8204,6 +8349,7 @@ function readProjects(list, ids, pics, own = []) {
           ),
           ...(s.whole && { whole: 1 }),
           ...(s.tight && { tight: 1 }),
+          ...(readEnds([s.e]).length && { e: s.e }),
         })),
       skip: (pr.skip || []).map((id) => ids.get(id)).filter(Boolean),
     };
@@ -9567,7 +9713,7 @@ function mergeList(name, base, mine, theirs, counts) {
     },
     out = without(theirs, without(base, mine));
   for (const x of without(mine, base)) if (name === 'plan' || !out.some((y) => alike(x, y))) out.push(x);
-  if (name === 't') out.sort((a, b) => a - b);
+  if (name === 't' || name === 'gone') out.sort((a, b) => a - b);
   return name === 'plan' ? onePlaceEach(out) : out;
 }
 // Both sides put a cut on the same sheet: the cuts that were there before would now be in the plan twice. The label tells.
@@ -9596,7 +9742,10 @@ function mergeItem(kind, base, mine, theirs) {
   if (!mine || !theirs) {
     // one side used the last of it, the other added some: those are still there
     const x = mine || theirs;
-    return base && kind === 's' && x.q > base.q ? { ...x, q: x.q - base.q } : base ? null : x;
+    if (!base) return x;
+    return kind === 's' && x.q > base.q
+      ? { ...x, q: x.q - base.q, gone: sortedUnique([...(x.gone || []), ...endsOf(base)]) }
+      : null;
   }
   // a task that is ready-made on both: the later tick counts
   if (kind === 't' && !base) return mine.last > theirs.last ? mine : theirs;
@@ -11688,9 +11837,10 @@ function paintBox(cv) {
   }
   // The number, where it belongs on the wood: with the long side upright like a book, in the top right corner. Like
   // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
-  if (!live && p.no) {
+  const no = (!mini && cv.dataset.no) || (p.no ? shortLabel(p) : ''); // in a list, several alike show what they share
+  if (!live && no) {
     g.font = font(100, 650);
-    const wide = g.measureText(p.no).width / 100,
+    const wide = g.measureText(no).width / 100,
       high = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),
       m = Math.min(high * 0.55, W * 0.12),
       box = [L - m - high * 0.75, m, L - m, m + wide * high], // x and y from, x and y to
@@ -11703,7 +11853,7 @@ function paintBox(cv) {
         return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
       });
     if (high * k >= 10 && !crossed)
-      writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], high, penFor(p));
+      writeOnTop(no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], high, penFor(p));
   }
   // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
   const tags = [];
@@ -11865,11 +12015,13 @@ document.addEventListener('pointerdown', (e) => {
 addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
 // What to grey out, and where the cuts go beside it. Of several alike it is the sheet that the cuts would come from,
 // or else the first that is reserved in part; a whole one only when nothing else is left.
+// no = what is written on that one
 const drawnAreas = (p, n, count) => {
   const place = count && n?.[1] ? placeWanted(p, n, count, workProject()) : null,
     all = place ? [] : sheetsOf(p),
     sheet = place?.sheet || all.find((k) => k.on.length && !isWhole(k)) || (all.every(isWhole) && all[0]) || { on: [] },
     whole = sheet.on.find((o) => o.s.whole),
+    free = sheet.e ?? all.find((k) => !k.on.length)?.e,
     held = [
       ...(whole
         ? [[0, 0, longSide(p), shortSide(p), whole.pr.let || '', `${whole.pr.id}-w${whole.pr.plan.indexOf(whole.s)}`]]
@@ -11877,9 +12029,15 @@ const drawnAreas = (p, n, count) => {
       ...takenOn(sheet),
     ];
   if (whole) held.whole = 1; // nothing to explain
-  return { held, at: held.length && place ? place.cuts : null, tight: place?.tight };
+  return {
+    held,
+    at: held.length && place ? place.cuts : null,
+    tight: place?.tight,
+    no: p.held ? shortLabel(p) : endLabel(p, p.ends?.[0] ?? free),
+  }; // held: a guest isn't told which
 };
-const areaData = ({ held, at }) =>
+const areaData = ({ held, at, no }) =>
+  (no ? ` data-no="${no}"` : '') +
   (held?.length ? ` data-held="${esc(JSON.stringify(held))}"` : '') +
   (at ? ` data-at="${esc(JSON.stringify(at))}"` : '');
 // Class, shape and mark of a drawing that shows cuts or reserved areas: there he can switch to the cutting plan, see plan.js.
@@ -11893,8 +12051,8 @@ const drawingHtml = (p, n, count, big) => {
     marked = (count && n?.[1]) || (areas.held.length && !areas.held.whole);
   return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(count ? tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick`)}"></canvas>`;
 };
-const cutsDrawing = (p, cuts, held) =>
-  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held })} data-cuts="${esc(JSON.stringify(cuts))}" role="img" aria-label="${esc(tr`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
+const cutsDrawing = (p, cuts, held, no) =>
+  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held, no })} data-cuts="${esc(JSON.stringify(cuts))}" role="img" aria-label="${esc(tr`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');
@@ -11916,11 +12074,12 @@ paintAhead.done = new Set();
 /* ==== corner.js ==== */
 // Where to write the number: a close-up of the piece's top right corner, standing upright, in its own wood. The number is on the
 // face and again on the edge beside it. Always the same shape and thickness, because this is about the place, not the size.
-const cornerHtml = (p) =>
-  `<div class="corner"><canvas class="box" data-corner="1" data-p="${p.id}" role="img" aria-label="${tr`Write ${p.no} in the top right corner, with the long side upright, and again on the edge beside it`}"></canvas></div>`;
+const cornerHtml = (p, no) =>
+  `<div class="corner"><canvas class="box" data-corner="1" data-p="${p.id}" data-no="${no}" role="img" aria-label="${tr`Write ${no} in the top right corner, with the long side upright, and again on the edge beside it`}"></canvas></div>`;
 // away: 1 = seen almost from the front and still invisible, 0 = turned into place, with the edge in view
 function paintCorner(cv, away = 0) {
   const p = pieceById(+cv.dataset.p),
+    { no } = cv.dataset,
     w = cv.clientWidth,
     h = cv.clientHeight,
     d = Math.min(devicePixelRatio || 1, 2.5);
@@ -11965,16 +12124,16 @@ function paintCorner(cv, away = 0) {
     g.stroke();
   }
   g.font = LETTERING;
-  const wide = g.measureText(p.no).width / 100,
+  const wide = g.measureText(no).width / 100,
     big = Math.min(96, 235 / wide),
     small = Math.min(64, 235 / wide, ((h - oy) / k - 44) / wide),
     pen = penFor(p);
   const X = -30 - (big * wide) / 2,
     Y = -34 - big * 0.36,
     up = -30 - (small * wide) / 2;
-  writeLetters(g, p.no, (u, v) => at(X + (u * big) / 100, Y + (v * big) / 100, 0), pen);
+  writeLetters(g, no, (u, v) => at(X + (u * big) / 100, Y + (v * big) / 100, 0), pen);
   // from bottom to top, as on the spine of a book
-  writeLetters(g, p.no, (u, v) => at(0, up + (u * small) / 100, B / 2 + (v * small) / 100), pen);
+  writeLetters(g, no, (u, v) => at(0, up + (u * small) / 100, B / 2 + (v * small) / 100), pen);
 }
 
 /* ==== changelog.js ==== */
@@ -11984,6 +12143,19 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.94',
+    '1 Jan 2027, 10:07',
+    [
+      'Several alike: each piece has a label of its own now, M33-1, M33-2 and so on. They are still one entry with a quantity, and its page lists all labels under the quantity.',
+      'What already stands on wood stays right: M33 is the same number as before, only the ending can be added. A piece that is the only one keeps its label without an ending.',
+      '“Used” and “Reserved” show the labels below the quantity. The first ones are picked already; tap others if it was those. What is reserved for a project says so.',
+      'If you take one that is reserved and others are left, the reservation moves to another one instead of getting lost.',
+      'An ending is never given again: when M33-2 is used, M33-3 stays M33-3, and the next one added after M33-5 is M33-6.',
+      'After adding several, or one more of something, the app says exactly which labels to write.',
+      'Search finds a single one too, such as “M33-4”. Labels also show on reserved cuts, under “Used” and in the exported table.',
+    ],
+  ],
   [
     '0.93',
     '1 Jan 2027, 10:03',
@@ -13525,6 +13697,7 @@ const summaryHtml = (p, planned, used) =>
       [tr('Thickness'), mmText(p.t)],
       ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(p.loc))]]),
       [tr('Quantity'), used ? tr`${p.q - used} left` : p.q],
+      ...(hasEnds(p) && endsOf(p).length > 1 ? [[used ? tr('Used') : tr('Labels'), endsText(p), 1]] : []),
     ],
     planned ? plannedHtml(p, 1) : '',
   );
@@ -14611,9 +14784,11 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
   label() {
     const p = pieceById(state.label.id),
       { left, old, n = p.q } = state.label,
-      more = p.q > n;
+      more = p.q > n,
+      fresh = newestEnds(p, n),
+      first = more && p.q - n === 1 && !p.gone?.length; // until now it was the only one and had no ending
     return {
-      h: `<div class="write"><h1>${writeOn(n, more, left)}</h1><p class="number">${p.no}</p>${old ? `<p>${tr`Cross out ${old} if it’s still there.`}</p>` : ''}${cornerHtml(p)}</div>`,
+      h: `<div class="write"><h1>${writeOn(n, more, left)}</h1><p class="number${n > 1 ? ' several' : hasEnds(p) ? ' ended' : ''}">${endsText(fresh)}</p>${first ? `<p>${tr`The one you had is ${endLabel(p, 1)} now.`}</p>` : ''}${old ? `<p>${tr`Cross out ${old} if it’s still there.`}</p>` : ''}${cornerHtml(p, endLabel(p, endsOf(fresh)[0]))}</div>`,
       b: `${left ? '' : actionButton('another', '', `<span>${tr('Add another')}<small>${escNoBreak(nameShown(p.m))}, ${mmText(p.t)}</small></span>`, 'quiet')}<button class="main" id="next" data-a="written">${tr('Done')}</button>`,
       nobar: 1,
     };
@@ -15219,7 +15394,8 @@ const partsHtml = (pr) =>
     .join('');
 // one sheet with all its cuts; links = what can be done with it
 const sheetCard = (pr, s, links) => {
-  const p = typeof s.p === 'object' ? s.p : pieceById(s.p),
+  const own = typeof s.p === 'object' ? s.p : pieceById(s.p),
+    p = s.ends?.every(Boolean) ? withEnds(own, s.ends) : own, // not reserved yet: any of them
     parts = unique(s.cuts.map((c) => c[4])).map((id) => pr.parts.find((x) => x.id === id)),
     count = (x) => s.cuts.filter((c) => c[4] === x.id).length,
     label = (c) => (c[5] && s.times < 2 ? cutLabel(pr, c) : ''), // of several alike each has labels of its own
@@ -15228,6 +15404,7 @@ const sheetCard = (pr, s, links) => {
     p,
     s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
     s.taken,
+    s.ends?.[0] && endLabel(p, s.ends[0]),
   )}${s.tight || crowded(s.cuts) ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">${sawText()}</span>` : ''}<div class="cardlinks">${s.cuts.length ? actionButton('enlarge', '', icon('enlarge') + tr('Full screen'), 'link withicon') : ''}${links}</div></div></li>`;
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];
@@ -16620,7 +16797,14 @@ const actions = {
     );
     learnPresets(p, f.own === p.t);
     if (f.rem && !hasFullSheet(materialByName(p.m), l, w)) materialByName(p.m).full.push([p.l, p.w]);
-    if (!twin) p.no = pieceById(f.id)?.no || newNumber(p.m);
+    const was = pieceById(f.id);
+    if (!twin) p.no = was?.no || newNumber(p.m);
+    if (was) {
+      const fewer = Math.max(0, was.q - p.q),
+        gone = [...(was.gone || []), ...(fewer ? endsToDrop(was, fewer) : [])];
+      if (gone.length) p.gone = sortedUnique(gone);
+      if (p.q > was.q && p.no) state.undo.text += ` ${tr`New: ${endsText(newestEnds(p, p.q - was.q))}.`}`;
+    }
     const at = state.stock.findIndex((s) => s.id === f.id);
     if (twin) addToTwin(twin, p);
     else if (at >= 0) state.stock[at] = p;
@@ -16637,7 +16821,7 @@ const actions = {
       if (moved.length) state.undo.text += tr` Reserved for ${andList(moved)}.`;
       state.hist = state.job ? ['home'] : [];
     }
-    state.label = { id, n: p.q, left, old: left ? state.used.no : '' };
+    state.label = { id, n: p.q, left, old: left ? endsText(state.used) : '' };
     state.form = f.list ? { id: 0, list: 1, at: id } : null; // all that finish() still needs to know
     if (!(twin || p).no) return actions.written(); // no number left until the next connection
     go('label', 1);
@@ -16685,6 +16869,7 @@ const actions = {
   take(n, pr) {
     const p = pieceById(state.id),
       top = state.take?.top,
+      ends = state.take?.ends || [], // those he picked himself
       // where it goes on: the page of the piece or the results, also by way of a new project. Jobs, projects and My stock have their own ways
       at = state.hist.lastIndexOf('piece'),
       job = state.cut && state.find.q > 1,
@@ -16702,13 +16887,17 @@ const actions = {
     const need = neededSize(),
       cuts = state.cut && need[1] ? cutPlaces(cutLayout(p, need), state.cut) : [],
       was = { ...p },
-      { cut, lost, waiting, taken } = useSheets(p, sheetsToUse(p, n, pr), pr);
+      all = sheetsOf(p),
+      sheets = sheetsToUse(p, n, pr, all);
+    giveEnds(p, all, sheets, [...ends, ...sheets.map((k) => k.e).filter((e) => !ends.includes(e))].slice(0, n));
+    const took = sheets.map((k) => k.e).sort((a, b) => a - b),
+      { cut, lost, waiting, taken } = useSheets(p, sheets, pr);
     if (lost.length) state.undo.text += tr` It was reserved for ${andList(lost)}.`;
     if (cut) state.undo.text += tr` ${partsText(cut)} marked as cut.`;
     state.used = {
-      ...p,
+      ...withEnds(p, took),
       n,
-      log: logUse(p, n, pr),
+      log: logUse(p, n, pr, took),
       waiting,
       ...(cuts.length && { rest: restsBeside(was, taken, cuts, waiting) }),
       ...(top !== undefined && { list: 1, top }),
@@ -16719,7 +16908,7 @@ const actions = {
       if (!state.find.got) state.find.lock = { m: p.m, t: p.t };
       state.find.got = Math.min(state.find.q, state.find.got + state.cut * n); // the last sheet may give more than needed
     }
-    if (p.q > n) p.q -= n;
+    if (p.q > n) takeEnds(p, took);
     else state.stock.splice(state.stock.indexOf(p), 1);
     if (back) state.used.back = { ...back, gone: !pieceById(p.id) };
     state.hist = state.job ? ['home'] : [];
@@ -17379,7 +17568,13 @@ Object.assign(actions, {
       old = old.filter((o) => !out.some((c) => c[4] === o[4] && c[5] === o[5]));
       return out;
     };
+    const before = planSheets(pr); // and a board that was reserved stays the one
     pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: labelled(s.cuts), ...(s.whole && { whole: 1 }) })).concat(kept); // prettier-ignore
+    for (const s of pr.plan) {
+      const at = before.findIndex((b) => b.p === s.p && b.e);
+      if (at >= 0) s.e = before.splice(at, 1)[0].e;
+    }
+    for (const id of unique(pr.plan.map((s) => s.p))) keepEnds(pieceById(id));
     for (const x of pr.parts) x.buy = missing[x.id] || 0;
     openProject(pr.id);
   },
@@ -17428,7 +17623,7 @@ Object.assign(actions, {
   },
   // the project was picked, 0 = none
   forproject(d) {
-    const { q, then, cuts, pr: given, top } = state.take;
+    const { q, then, cuts, pr: given, top, ends } = state.take;
     if (then === 'move') return actions.moveto2(projectById(+d.v));
     if (then !== 'reserve') return actions.take(q, projectById(+d.v));
     const pr = projectById(+d.v),
@@ -17445,7 +17640,7 @@ Object.assign(actions, {
     rememberUndo(tr`${what} reserved for ${pr.name}.${pr.done ? ` ${tr('It is in progress again.')}` : ''}`);
     reopen(pr);
     if (!given) state.work = pr.id; // it stays picked until he picks another one
-    if (!cuts) reservePiece(pr, p, q);
+    if (!cuts) reservePiece(pr, p, q, ends);
     else if (reserveCuts(pr, p, cuts.size, cuts.n, q)) state.undo.text += ` ${tr('It may be tight.')}`;
     state.cut = 0; // the drawing shows it as reserved now
     state.take = null;
@@ -17478,8 +17673,10 @@ Object.assign(actions, {
     render();
   },
   useheld(d) {
-    const pr = currentProject();
-    state.id = pr.plan[+d.v].p;
+    const pr = currentProject(),
+      s = pr.plan[+d.v];
+    state.id = s.p;
+    state.take = { ends: [endOf(pieceById(s.p), s)] };
     state.cut = 0;
     state.flow = 'projects';
     actions.take(1, pr);
@@ -19310,11 +19507,13 @@ const wordsIn = (text) =>
     .replace(/(\d),(\d)/g, '$1.$2')
     .replace(/(\d)\s*(?:[x×*]|by|mal)\s*(?=\d)/g, '$1 ')
     .replace(/(\d)\s*(mm|ml|l)\b/g, '$1')
+    .replace(/(^|\s)([a-z]{1,2} ?\d{1,3}) ?- ?(\d+)/g, '$1$2.$3') // M33-2 stays one word
     .replace(/(^|\s)([a-z]{1,2}) (?=\d{1,3}(\s|$))/g, '$1$2') // "P 10" is the number P10
     .split(/[^\p{L}\p{N}.]+/u)
     .map((w) => w.replace(/^\.+|\.+$/g, ''))
     .filter(Boolean);
-const isLabel = (w) => /^[a-z]{1,2}\d{1,3}$/.test(w);
+const isNumberWord = (w) => /^[a-z]{1,2}\d{1,3}$/.test(w),
+  isLabel = (w) => /^[a-z]{1,2}\d{1,3}(\.\d+)?$/.test(w);
 // A short number has to be the whole one, or 12 would also find 1250. Of a word the beginning will do.
 const hasWord = (all, w) =>
   /^\d/.test(w) ? all.some((x) => x === w || (w.length > 2 && x.startsWith(w))) : all.some((x) => x.startsWith(w));
@@ -19325,7 +19524,8 @@ function searchIn(list, textOf, text) {
   // a number and nothing else, 10, can also be the one of P10
   const alone = /^\s*\d{1,3}\s*$/.test(text) && wanted[0],
     fits = (all) =>
-      wanted.every((w) => hasWord(all, w)) || (alone && all.some((x) => isLabel(x) && x.replace(/\D/g, '') === alone));
+      wanted.every((w) => hasWord(all, w)) ||
+      (alone && all.some((x) => isNumberWord(x) && x.replace(/\D/g, '') === alone));
   let hits = list.map((x) => [x, wordsIn(textOf(x))]).filter(([, all]) => fits(all));
   // P1 means P1 and not P10, as soon as there is one
   for (const w of wanted.filter(isLabel)) {
@@ -19336,7 +19536,16 @@ function searchIn(list, textOf, text) {
 }
 const pieceWords = (p) =>
   [
-    ...[p.no, p.m, nameShown(p.m), /^ply/.test(woodKind(p.m)) && 'plywood', p.t, p.l, p.w],
+    ...[
+      p.no,
+      ...endsOf(p).map((e) => p.no && `${p.no}-${e}`),
+      p.m,
+      nameShown(p.m),
+      /^ply/.test(woodKind(p.m)) && 'plywood',
+      p.t,
+      p.l,
+      p.w,
+    ],
     ...[p.loc, nameShown(p.loc), p.note, p.re && `reclaimed ${tr('Reclaimed')}`, p.off && `offcut ${tr('Offcut')}`],
   ]
     .filter(Boolean)
@@ -19847,7 +20056,7 @@ function measureDeck() {
     e.deep = state.real ? Math.max(FINE_LINE, p.t * k) : 3 + p.t * 0.7;
     const slabs = [...e.querySelectorAll('.slab')];
     e.depth = slabs.length * (e.deep + SLAB_GAP) - SLAB_GAP;
-    e.number = deckNumber(e, p.no);
+    e.number = deckNumber(e, drawnAreas(p, neededSize(), +e.dataset.n).no);
     e.strip = Math.max(DECK_STRIP, (e.number.room + e.number.m + 7) * Math.cos((DECK_TURN * Math.PI) / 180));
     e.painted = 0;
     e.style.width = `${e.wide}px`;
@@ -19909,7 +20118,7 @@ function paintSheet(e) {
   const k = face.height / L,
     n = neededSize(),
     count = +e.dataset.n,
-    { held, at } = drawnAreas(p, n, count);
+    { held, at, no } = drawnAreas(p, n, count);
   for (const [x, y, l, b] of held) {
     g.fillStyle = 'rgba(39,20,19,.55)';
     g.fillRect(y * k, x * k, b * k, l * k);
@@ -19934,10 +20143,10 @@ function paintSheet(e) {
   g.fillStyle = 'rgba(255,250,240,.3)';
   g.fillRect(0, 0, face.width, d / 2);
   // the number, written on the wood in the top right corner as on every other drawing, and left out where it can't be read
-  if (!p.no) return;
+  if (!no) return;
   const { high, room, m } = e.number;
   if (high)
-    writeLetters(g, p.no, (u, v) => [(e.wide - m - room / 2 + (u * high) / 100) * d, (m + high * 0.4 - (v * high) / 100) * d], penFor(p)); // prettier-ignore
+    writeLetters(g, no, (u, v) => [(e.wide - m - room / 2 + (u * high) / 100) * d, (m + high * 0.4 - (v * high) / 100) * d], penFor(p)); // prettier-ignore
 }
 const forgetSheet = (e) => {
   if (!e.painted) return;
@@ -20030,7 +20239,7 @@ function describeDeck(e, i, of) {
   card.innerHTML = `<b>${plateHtml(p)}${bigSizeHtml(p)}${icon('more')}</b><span>${esc(pieceName(p))}</span><span class="facts">${[tag && `<span class="fact tag">${esc(tag)}</span>`, extra && `<span class="fact">${esc(extra)}</span>`, p.q > 1 && `<span class="fact">${piecesText(p.q)}</span>`, p.loc && factHtml('place', esc(nameShown(p.loc))), plannedFor(p.id).length && plannedHtml(p, 1)].filter(Boolean).join('')}</span>`;
   bar.setAttribute('aria-valuemax', of);
   bar.setAttribute('aria-valuenow', i + 1);
-  bar.setAttribute('aria-valuetext', [p.no, pieceName(p), sizeText(p)].filter(Boolean).join(', '));
+  bar.setAttribute('aria-valuetext', [shortLabel(p), pieceName(p), sizeText(p)].filter(Boolean).join(', '));
 }
 // after every change of the screen; was = the screen before
 function placeDeck(was = state.v) {
@@ -20326,7 +20535,7 @@ function stockCsv() {
         tr('Note'),
       ],
       ...state.stock.map((p) => [
-        p.no || '',
+        q(endsText(p)),
         q(nameShown(p.m)),
         n(p.t),
         n(p.l),
@@ -20426,6 +20635,7 @@ async function readBackup(file) {
           ...readOrigin(p),
           note: String(p.note || '').slice(0, 300),
           ...(isNumber(p.no) && { no: p.no }),
+          ...(readEnds(p.gone).length && { gone: readEnds(p.gone) }),
           ...(toNumber(p.on) > 0 && { on: toNumber(p.on) }),
           ...(toNumber(p.ed) > 0 && { ed: toNumber(p.ed) }),
           photos: (p.photos || []).filter((k) => pics[k]),
@@ -20774,7 +20984,8 @@ sheet.addEventListener('click', (e) => {
     dy = 0,
     moved = 0;
   sheet.addEventListener('pointerdown', (e) => {
-    if (e.target === sheet || (sheet.dataset.kind && !sheet.dataset.low) || e.target.closest('.choices')) return;
+    if (e.target === sheet || (sheet.dataset.kind && !sheet.dataset.low) || e.target.closest('.choices, .boards'))
+      return;
     if (e.target.closest('ul')?.scrollTop > 0) return; // that is scrolling back up
     y0 = e.clientY;
     dy = 0;
@@ -20832,7 +21043,7 @@ sheet.addEventListener('click', (e) => {
 //   Asked by a menu behind three dots, it stays in the sheet where the menu was, over the bar. The same goes for "Buy more".
 //
 // All of it is in state.take: then = 'reserve', 'use' or 'move', q = how many, pick = the project that is ticked (0 = none),
-// cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
+// ends = which of several alike he picked himself, cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
 
 const asking = () => (sheet.open && state.take?.ask ? state.take.then : '');
 const askProjects = () => activeProjects().filter((pr) => !pr.loose);
@@ -20884,9 +21095,11 @@ function paintAsk() {
   if (!asking()) return;
   const { then, step, q, pick, count, key } = state.take,
     p = pieceById(state.id),
+    along = sheet.querySelector('.boards')?.scrollTop || 0,
     list = sheet.querySelector('.choices')?.scrollTop, // missing while the dialog opens
     focused = sheet.contains(document.activeElement) && document.activeElement.id,
     size = neededSize();
+  const boards = boardsHtml();
   let main;
   if (step === 'cuts') {
     const all = onPiece(p.id).filter((x) => x.c),
@@ -20901,16 +21114,43 @@ function paintAsk() {
       projects = active.filter((pr) => pr !== from), // always in the order of My projects: a tap only moves the tick
       done = then === 'use' ? [] : archivedProjects().filter((pr) => pr !== from).slice(0, 5), // prettier-ignore
       most = mostOf('take.q');
-    main = `${count ? `<div class="howmany"><span>${tr('How many')}<small>${then === 'reserve' && most < p.q ? tr`${most} of ${p.q} are free` : tr`of ${p.q}`}</small></span><button id="asklessq" data-a="askq" data-v="-1" aria-label="${tr('One fewer')}"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="askq" data-v="1" aria-label="${tr('One more')}"${q >= most ? ' disabled' : ''}>+</button></div>` : ''}<div class="choices" role="radiogroup" aria-label="${tr('Project')}">${then === 'use' && active.length ? choice(0, tr('No project')) : ''}${projects.map((pr) => choice(pr.id, projectHtml(pr))).join('')}${done.map((pr) => choice(pr.id, projectHtml(pr), tr('Goes back to in progress'))).join('')}<button id="asknew" data-a="asknew">${icon('add')}<span>${tr('New project')}</span></button></div><button class="main" id="askgo" data-a="askgo"${then !== 'use' && !ticked ? ' disabled' : ''}>${{ reserve: tr('Reserve'), use: tr('Mark as used'), move: tr('Move') }[then]}</button>`;
+    main = `${count ? `<div class="howmany"><span>${tr('How many')}<small>${then === 'reserve' && most < p.q ? tr`${most} of ${p.q} are free` : tr`of ${p.q}`}</small></span><button id="asklessq" data-a="askq" data-v="-1" aria-label="${tr('One fewer')}"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="askq" data-v="1" aria-label="${tr('One more')}"${q >= most ? ' disabled' : ''}>+</button></div>${boards}` : ''}<div class="choices" role="radiogroup" aria-label="${tr('Project')}">${then === 'use' && active.length ? choice(0, tr('No project')) : ''}${projects.map((pr) => choice(pr.id, projectHtml(pr))).join('')}${done.map((pr) => choice(pr.id, projectHtml(pr), tr('Goes back to in progress'))).join('')}<button id="asknew" data-a="asknew">${icon('add')}<span>${tr('New project')}</span></button></div><button class="main" id="askgo" data-a="askgo"${then !== 'use' && !ticked ? ' disabled' : ''}>${{ reserve: tr('Reserve'), use: tr('Mark as used'), move: tr('Move') }[then]}</button>`;
   }
   sheet.setAttribute('aria-label', askTitle());
   sheet.innerHTML = `<div><h2>${askTitle()}</h2>${main}<button class="vh" data-a="shutsheet">${tr('Close')}</button></div>`;
   const choices = sheet.querySelector('.choices');
+  if (boards) sheet.querySelector('.boards').scrollTop = along;
   const on = choices.querySelector('[role=radio][aria-checked=true]'),
     below = on && on.offsetTop + on.offsetHeight - choices.offsetTop - choices.clientHeight;
   choices.scrollTop = list ?? (below > 0 ? below + on.offsetHeight / 2 : 0); // what is ticked at the start is in view
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
+// Which of several alike: the app suggests the first ones, and whoever doesn't care leaves it at that
+const boardsToAsk = () => {
+  const { then, pick } = state.take,
+    p = pieceById(state.id),
+    all = sheetsOf(p);
+  return then === 'use'
+    ? sheetsToUse(p, p.q, projectById(pick), all)
+    : all.filter((k) => isUsable(p, k)).sort((a, b) => a.on.length - b.on.length || a.e - b.e);
+};
+const pickedBoards = () => {
+  const { q, ends = [] } = state.take;
+  return unique([...ends, ...boardsToAsk().map((k) => k.e)]).slice(0, q);
+};
+const boardsHtml = () => {
+  const p = pieceById(state.id),
+    { count, cuts, then } = state.take;
+  if (!count || cuts || then === 'move' || !hasEnds(p)) return '';
+  const now = pickedBoards();
+  return `<div class="boards" role="group" aria-label="${tr('Which ones')}">${boardsToAsk()
+    .sort((a, b) => a.e - b.e)
+    .map(
+      (k) =>
+        `<button id="board-${k.e}" data-a="askboard" data-v="${k.e}" aria-pressed="${now.includes(k.e)}"><span class="plate">${endLabel(p, k.e)}</span>${k.on.length ? `<small>${tr('Reserved')}</small>` : ''}</button>`,
+    )
+    .join('')}</div>`;
+};
 // answered: the dialog goes, and state.take stays for what comes next
 const askDone = () => {
   state.take.ask = 0;
@@ -20930,6 +21170,18 @@ Object.assign(actions, {
   },
   askq(d) {
     state.take.q = Math.max(1, Math.min(mostOf('take.q'), state.take.q + +d.v));
+    state.take.ends = state.take.ends?.slice(0, state.take.q);
+    paintAsk();
+  },
+  // another board: it takes the place of one the app had suggested, and one more than asked for counts up
+  askboard(d) {
+    const t = state.take,
+      now = pickedBoards(),
+      e = +d.v;
+    if (!now.includes(e)) t.ends = [...(t.ends || []), e];
+    else if (now.length > 1) t.ends = now.filter((x) => x !== e);
+    else return;
+    t.q = now.includes(e) ? t.ends.length : Math.max(t.q, t.ends.length);
     paintAsk();
   },
   asknew() {
@@ -21824,7 +22076,7 @@ const pieceLink = (p, q) => {
     l: longSide(p),
     w: shortSide(p),
     q,
-    no: p.no,
+    no: shortLabel(p),
     g: p.g ? 1 : '',
     re: p.re ? 1 : '',
     d: dayOf(),
@@ -21845,7 +22097,8 @@ const readPieceLink = (hash) => {
       l: size('l', 20000),
       w: size('w', 20000),
       q: Math.floor(size('q', MOST)) || 1,
-      no: /^[A-Z]{1,3}\d{1,6}$/i.test(said.get('no')) ? said.get('no') : '',
+      no: /^[A-Z]{1,3}\d{1,6}(-\d{1,5})?$/i.test(said.get('no')) ? said.get('no') : '',
+      ends: [], // the number is shown just as it came
       day: /^\d{4}-\d\d-\d\d$/.test(said.get('d')) && Date.parse(said.get('d')) ? said.get('d') : '',
     };
   if (said.get('g') === '1') p.g = 1;
@@ -21988,7 +22241,7 @@ const sharePiece = async (p) => {
   const [first] = photosOf(p),
     n = freeCount(p) || p.q;
   return paintShare({
-    label: p.no,
+    label: shortLabel(p),
     title: `${longSide(p)} × ${shortSide(p)}`,
     unit: 'mm',
     middle: shareDrawing(p, 880, 430),
@@ -22914,6 +23167,8 @@ const projectHtml = (pr, lines = []) => {
   const [, start, end] = pr.name.match(/^(.*?)(\S{0,14})$/s); // the end of the name keeps the letters company
   return `${esc(start)}<span class="letters">${esc(end)} <span class="mark">${pr.let}</span></span>`;
 };
+// the piece it is on, and which of several alike
+const boardOf = (x) => withEnds(x.p, [endOf(x.p, x.s)]);
 const nameOfPart = (x) => x.c && x.pr.parts.find((y) => y.id === x.c[4])?.name;
 const wholeText = (x) => (isFullSheet(x.p) ? tr('Whole sheet') : tr('Whole piece'));
 // One reserved cut in a list. The label in front of the size is its own; the number of the sheet it is on is one of the facts.
@@ -22927,6 +23182,7 @@ const lineRow = (x, where) => {
     tick = { a: 'pickline', v: x.key, on: state.picked?.includes(x.key), id: `tick-${x.key}`, label: tr`Pick ${called}` }, // prettier-ignore
     dots = dotsButton('cutmenu', x.key, called),
     head = { id: `line-${x.key}`, kind: 'line', labels: markHtml(x.label), title: bigSizeHtml(size) },
+    board = hasEnds(x.p) && where !== 'all' ? [plateHtml(boardOf(x))] : [], // which of them, or there is nothing to tell apart
     part = x.c ? esc(name || '') : wholeText(x);
   if (where === 'all')
     return listItem({
@@ -22934,11 +23190,11 @@ const lineRow = (x, where) => {
       open: ['open', x.p.id],
       tick,
       what: esc(pieceName(x.p)),
-      facts: [`<span class="from">${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>`, part],
+      facts: [`<span class="from">${plateHtml(boardOf(x))}${factHtml('place', esc(x.p.loc))}</span>`, part],
       dots,
     });
-  if (where === 'ask') return listItem({ ...head, tick, what: part, facts: [projectHtml(x.pr, [x])] });
-  return listItem({ ...head, open: ['cutmenu', x.key], what: part, dots, apart: false });
+  if (where === 'ask') return listItem({ ...head, tick, what: part, facts: [...board, projectHtml(x.pr, [x])] });
+  return listItem({ ...head, open: ['cutmenu', x.key], what: part, facts: board, dots, apart: false });
 };
 // one card on the page of a piece, by project; held = what is grey in the drawing above it
 const linesHtml = (p, held) => {
@@ -23036,15 +23292,16 @@ function useLines(keys) {
     from = jobs.length > 1 ? piecesText(jobs.length) : `${pieceName(first)}, ${sizeText(first)}`;
   state.used = state.form = null;
   rememberUndo(cuts ? tr`Cut: ${partsText(cuts)} from ${from}.` : tr`Used: ${from}.`);
+  for (const p of unique(jobs.map((j) => j.p))) keepEnds(p);
   const list = jobs.map(({ p, k, mine }) => {
     const owners = unique(mine.map((x) => x.pr)),
       took = (o, c) => mine.some((x) => x.s === o.s && (!c || !x.c || x.key === cutKeyOf(o.pr, c))),
-      was = { ...p, n: 1 },
+      was = { ...withEnds(p, [k.e]), n: 1 },
       { taken, waiting, lost } = useSheets(p, [k], owners[0], took);
     for (const pr of owners.slice(1)) noteUsed(pr, p, 1);
     if (lost.length) state.undo.text += tr` It was reserved for ${andList(lost)}.`;
-    const log = logUse(p, 1, owners[0]);
-    if (p.q > 1) p.q--;
+    const log = logUse(p, 1, owners[0], [k.e]);
+    if (p.q > 1) takeEnds(p, [k.e]);
     else state.stock.splice(state.stock.indexOf(p), 1);
     return { ...was, log, waiting, rest: restsOf(was, taken, waiting), made: mine.map((x) => x.label) };
   });
@@ -23132,7 +23389,7 @@ Object.assign(screens, {
       h: `<div><h1>${tr('What is left?')}</h1><p class="soft">${tr('Calculated sizes')}</p></div>${state.rests.list
         .map((u, i) =>
           u.rest.length
-            ? `<section class="field"><h2>${tr`From ${(u.no ? u.no + ', ' : '') + esc(pieceName(u))}`}</h2>${listHtml(
+            ? `<section class="field"><h2>${tr`From ${(u.no ? shortLabel(u) + ', ' : '') + esc(pieceName(u))}`}</h2>${listHtml(
                 u.rest.map(([l, w], j) =>
                   listItem({
                     id: `rest-${i}-${j}`,
@@ -23158,7 +23415,7 @@ Object.assign(screens, {
             listItem({
               title: bigSizeHtml(p),
               what: `${esc(pieceName(p))}${n > 1 ? `, ${piecesText(n)}` : ''}`,
-              side: `<strong>${p.no}</strong>`,
+              side: `<strong>${endsText(newestEnds(p, n))}</strong>`,
             }),
           ),
       )}`,
@@ -23208,7 +23465,7 @@ Object.assign(actions, {
         `<li><button data-a="${go}" data-v="${x.key}" id="x-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
     openSheet(
       tr`Options for ${x.label || wholeText(x)}, ${sizeText(size)}`,
-      `<div class="about cut"><p class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></p><p>${tr`For ${projectHtml(x.pr, [x]) + (name ? `, ${esc(name)}` : '')}`}</p><p>${x.c ? tr`On ${esc(pieceName(x.p))}` : `${wholeText(x)}, ${esc(pieceName(x.p))}`} ${plateHtml(x.p)}</p></div><ul>${it('useline', 'tick', x.c ? tr('I cut this') : tr('I used it'))}${x.c ? it('recut', 'edit', tr('Change size')) : ''}${it('moveline', 'list', tr('Move to another project'))}${it('dropline', 'clear', tr('Remove reservation'), x.c ? tr('Free again, and off the project’s list') : tr('Free again for other projects'))}</ul>`,
+      `<div class="about cut"><p class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></p><p>${tr`For ${projectHtml(x.pr, [x]) + (name ? `, ${esc(name)}` : '')}`}</p><p>${x.c ? tr`On ${esc(pieceName(x.p))}` : `${wholeText(x)}, ${esc(pieceName(x.p))}`} ${plateHtml(boardOf(x))}</p></div><ul>${it('useline', 'tick', x.c ? tr('I cut this') : tr('I used it'))}${x.c ? it('recut', 'edit', tr('Change size')) : ''}${it('moveline', 'list', tr('Move to another project'))}${it('dropline', 'clear', tr('Remove reservation'), x.c ? tr('Free again, and off the project’s list') : tr('Free again for other projects'))}</ul>`,
     );
   },
   useline(d) {
@@ -23261,9 +23518,12 @@ Object.assign(actions, {
     if (was.l !== l || was.w !== w) {
       const name = nameOfPart(x);
       rememberUndo(tr`${sizeText({ l, w })} instead of ${sizeText(was)}.`);
+      const e = endOf(x.p, x.s);
       dropLine(x);
       const known = new Set(x.pr.parts);
       if (reserveCuts(x.pr, x.p, [l, w], 1, 1)) state.undo.text += ` ${tr('It may be tight.')}`;
+      const fresh0 = x.pr.plan.find((s) => s.p === x.p.id && s.cuts.some((c) => !c[5]));
+      if (fresh0?.cuts.length === 1) chooseEnds(x.p, [fresh0], [e]); // on the same board as before
       const fresh = x.pr.parts.find((y) => !known.has(y));
       if (fresh && name) fresh.name = name;
       cutsOf(x.pr)
@@ -23288,6 +23548,8 @@ Object.assign(actions, {
       size = sizeOfLine(x);
     rememberUndo(tr`Reserved for ${pr.name} now, not for ${x.pr.name}.`);
     reopen(pr);
+    keepEnds(x.p);
+    const { e } = x.s;
     if (x.c) {
       // the same place on the same sheet
       const own = sheetsOf(x.p).find((k) => k.on.some((o) => o.s === x.s))?.on.find((o) => o.pr === pr)?.s; // prettier-ignore
@@ -23297,11 +23559,13 @@ Object.assign(actions, {
         part = partFor(pr, x.p, [size.l, size.w], 1),
         cut = [...x.c.slice(0, 4), part.id];
       if (!known.has(part) && name) part.name = name;
-      own ? own.cuts.push(cut) : pr.plan.push({ p: x.p.id, cuts: [cut], ...(x.s.tight && { tight: 1 }) });
+      own
+        ? own.cuts.push(cut)
+        : pr.plan.push({ p: x.p.id, cuts: [cut], ...(x.s.tight && { tight: 1 }), ...(e && { e }) });
       pr.skip = pr.skip.filter((id) => id !== x.p.id);
     } else {
       dropLine(x);
-      reservePiece(pr, x.p, 1);
+      reservePiece(pr, x.p, 1, e ? [e] : []);
     }
     state.take = null;
     state.v === 'p_name' ? actions.back() : render();
@@ -25115,7 +25379,7 @@ function windowItems() {
     put = (key, x) => out.set(key, canon(withPictures(x, sharedName)));
   for (const p of state.stock) {
     const held = heldOn(p);
-    put('s:' + p.id, { ...only(p, ['id', 'no', 'm', 't', 'l', 'w', 'g', 'q', 're']), photos: p.photos, ...(held && { held }) }); // prettier-ignore
+    put('s:' + p.id, { ...only(p, ['id', 'no', 'm', 't', 'l', 'w', 'g', 'q', 're', 'gone']), photos: p.photos, ...(held && { held }) }); // prettier-ignore
   }
   for (const s of state.supplies)
     put('u:' + s.id, { ...only(s, ['id', 'k', 'name', 'q', 'o', 'ml', 'len', 'd', 'base', 'ral']), pics: s.pics });
@@ -25816,6 +26080,7 @@ function readWindowPiece(x) {
     p = {
       id: toNumber(x.id),
       no: /^[A-Z]{1,3}\d{1,6}$/.test(x.no) ? x.no : '',
+      ...(readEnds(x.gone).length && { gone: readEnds(x.gone) }),
       m: text(x.m, 80),
       t: size(x.t),
       l: size(x.l),
@@ -26010,7 +26275,7 @@ Object.assign(actions, {
       free = freeCount(p) || p.q;
     passOn(
       [
-        `${p.q > 1 ? tr('Is one of these pieces still free?') : tr('Is this piece still free?')} ${p.no ? p.no + ': ' : ''}${mmText(p.t)} ${nameShown(p.m)}, ${sizeText(p)}`,
+        `${p.q > 1 ? tr('Is one of these pieces still free?') : tr('Is this piece still free?')} ${p.no ? shortLabel(p) + ': ' : ''}${mmText(p.t)} ${nameShown(p.m)}, ${sizeText(p)}`,
         state.cut && n[1] && tr`I need ${state.cut} × ${n[0]} × ${n[1]} mm.`,
         pieceLink(p, free),
       ]
@@ -26491,7 +26756,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-01ce8f46') {
+    if (all.length && all.at(-1) !== 'sheet-stock-1fa65326') {
       due = true;
       swap();
     }

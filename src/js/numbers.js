@@ -4,7 +4,7 @@
 //         An offcut gets a new one. This is the number to write on the wood.
 //   MB2   a cut that is reserved, with the letters of its project, see "Labels" in projects.js.
 // So the number alone is enough to tell two pieces apart, and the letter keeps it from looking like a measurement.
-// Several alike in one entry share one.
+//   M33-2 the second of several alike in one entry, which share the number in front, see endings.js.
 // A piece keeps its number for good, even when its material is corrected later, because that is what stands on the wood.
 // state.lastNo remembers the last number given, through removing a piece, undo and loading a backup.
 // After 999 comes a second letter: the thousandth is MX1 or PX1, the next thousand MZ1. Projects never get such a pair, see sheetPair().
@@ -40,4 +40,5 @@ function numberStock() {
   }
   return given;
 }
-const plateHtml = (p) => (p.no ? `<span class="plate"><span class="vh">${tr('Number')} </span>${p.no}</span>` : '');
+const plateHtml = (p) =>
+  p.no ? `<span class="plate"><span class="vh">${tr('Number')} </span>${shortLabel(p)}</span>` : '';

@@ -71,6 +71,7 @@ function readWindowPiece(x) {
     p = {
       id: toNumber(x.id),
       no: /^[A-Z]{1,3}\d{1,6}$/.test(x.no) ? x.no : '',
+      ...(readEnds(x.gone).length && { gone: readEnds(x.gone) }),
       m: text(x.m, 80),
       t: size(x.t),
       l: size(x.l),
@@ -265,7 +266,7 @@ Object.assign(actions, {
       free = freeCount(p) || p.q;
     passOn(
       [
-        `${p.q > 1 ? tr('Is one of these pieces still free?') : tr('Is this piece still free?')} ${p.no ? p.no + ': ' : ''}${mmText(p.t)} ${nameShown(p.m)}, ${sizeText(p)}`,
+        `${p.q > 1 ? tr('Is one of these pieces still free?') : tr('Is this piece still free?')} ${p.no ? shortLabel(p) + ': ' : ''}${mmText(p.t)} ${nameShown(p.m)}, ${sizeText(p)}`,
         state.cut && n[1] && tr`I need ${state.cut} × ${n[0]} × ${n[1]} mm.`,
         pieceLink(p, free),
       ]

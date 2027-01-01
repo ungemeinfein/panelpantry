@@ -1,10 +1,11 @@
 // Where to write the number: a close-up of the piece's top right corner, standing upright, in its own wood. The number is on the
 // face and again on the edge beside it. Always the same shape and thickness, because this is about the place, not the size.
-const cornerHtml = (p) =>
-  `<div class="corner"><canvas class="box" data-corner="1" data-p="${p.id}" role="img" aria-label="${tr`Write ${p.no} in the top right corner, with the long side upright, and again on the edge beside it`}"></canvas></div>`;
+const cornerHtml = (p, no) =>
+  `<div class="corner"><canvas class="box" data-corner="1" data-p="${p.id}" data-no="${no}" role="img" aria-label="${tr`Write ${no} in the top right corner, with the long side upright, and again on the edge beside it`}"></canvas></div>`;
 // away: 1 = seen almost from the front and still invisible, 0 = turned into place, with the edge in view
 function paintCorner(cv, away = 0) {
   const p = pieceById(+cv.dataset.p),
+    { no } = cv.dataset,
     w = cv.clientWidth,
     h = cv.clientHeight,
     d = Math.min(devicePixelRatio || 1, 2.5);
@@ -49,14 +50,14 @@ function paintCorner(cv, away = 0) {
     g.stroke();
   }
   g.font = LETTERING;
-  const wide = g.measureText(p.no).width / 100,
+  const wide = g.measureText(no).width / 100,
     big = Math.min(96, 235 / wide),
     small = Math.min(64, 235 / wide, ((h - oy) / k - 44) / wide),
     pen = penFor(p);
   const X = -30 - (big * wide) / 2,
     Y = -34 - big * 0.36,
     up = -30 - (small * wide) / 2;
-  writeLetters(g, p.no, (u, v) => at(X + (u * big) / 100, Y + (v * big) / 100, 0), pen);
+  writeLetters(g, no, (u, v) => at(X + (u * big) / 100, Y + (v * big) / 100, 0), pen);
   // from bottom to top, as on the spine of a book
-  writeLetters(g, p.no, (u, v) => at(0, up + (u * small) / 100, B / 2 + (v * small) / 100), pen);
+  writeLetters(g, no, (u, v) => at(0, up + (u * small) / 100, B / 2 + (v * small) / 100), pen);
 }

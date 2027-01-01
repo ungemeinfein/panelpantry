@@ -67,7 +67,8 @@ const partsHtml = (pr) =>
     .join('');
 // one sheet with all its cuts; links = what can be done with it
 const sheetCard = (pr, s, links) => {
-  const p = typeof s.p === 'object' ? s.p : pieceById(s.p),
+  const own = typeof s.p === 'object' ? s.p : pieceById(s.p),
+    p = s.ends?.every(Boolean) ? withEnds(own, s.ends) : own, // not reserved yet: any of them
     parts = unique(s.cuts.map((c) => c[4])).map((id) => pr.parts.find((x) => x.id === id)),
     count = (x) => s.cuts.filter((c) => c[4] === x.id).length,
     label = (c) => (c[5] && s.times < 2 ? cutLabel(pr, c) : ''), // of several alike each has labels of its own
@@ -76,6 +77,7 @@ const sheetCard = (pr, s, links) => {
     p,
     s.cuts.map((c) => [...c.slice(0, 4), label(c)]),
     s.taken,
+    s.ends?.[0] && endLabel(p, s.ends[0]),
   )}${s.tight || crowded(s.cuts) ? tightNote() : ''}${heldNote(s.taken)}${parts.length ? `<ul class="cutlist">${parts.map((x) => `<li>${marks(x) || `<b>${count(x)}×</b>`} <span class="nowrap">${escNoBreak(sizeText(x))}</span>${x.name ? `, ${esc(x.name)}` : ''}</li>`).join('')}</ul><span class="saw">${sawText()}</span>` : ''}<div class="cardlinks">${s.cuts.length ? actionButton('enlarge', '', icon('enlarge') + tr('Full screen'), 'link withicon') : ''}${links}</div></div></li>`;
 };
 const everyList = () => [...activeProjects(), ...state.projects.filter((pr) => pr.loose)];

@@ -587,7 +587,14 @@ const actions = {
     );
     learnPresets(p, f.own === p.t);
     if (f.rem && !hasFullSheet(materialByName(p.m), l, w)) materialByName(p.m).full.push([p.l, p.w]);
-    if (!twin) p.no = pieceById(f.id)?.no || newNumber(p.m);
+    const was = pieceById(f.id);
+    if (!twin) p.no = was?.no || newNumber(p.m);
+    if (was) {
+      const fewer = Math.max(0, was.q - p.q),
+        gone = [...(was.gone || []), ...(fewer ? endsToDrop(was, fewer) : [])];
+      if (gone.length) p.gone = sortedUnique(gone);
+      if (p.q > was.q && p.no) state.undo.text += ` ${tr`New: ${endsText(newestEnds(p, p.q - was.q))}.`}`;
+    }
     const at = state.stock.findIndex((s) => s.id === f.id);
     if (twin) addToTwin(twin, p);
     else if (at >= 0) state.stock[at] = p;
@@ -604,7 +611,7 @@ const actions = {
       if (moved.length) state.undo.text += tr` Reserved for ${andList(moved)}.`;
       state.hist = state.job ? ['home'] : [];
     }
-    state.label = { id, n: p.q, left, old: left ? state.used.no : '' };
+    state.label = { id, n: p.q, left, old: left ? endsText(state.used) : '' };
     state.form = f.list ? { id: 0, list: 1, at: id } : null; // all that finish() still needs to know
     if (!(twin || p).no) return actions.written(); // no number left until the next connection
     go('label', 1);
@@ -652,6 +659,7 @@ const actions = {
   take(n, pr) {
     const p = pieceById(state.id),
       top = state.take?.top,
+      ends = state.take?.ends || [], // those he picked himself
       // where it goes on: the page of the piece or the results, also by way of a new project. Jobs, projects and My stock have their own ways
       at = state.hist.lastIndexOf('piece'),
       job = state.cut && state.find.q > 1,
@@ -669,13 +677,17 @@ const actions = {
     const need = neededSize(),
       cuts = state.cut && need[1] ? cutPlaces(cutLayout(p, need), state.cut) : [],
       was = { ...p },
-      { cut, lost, waiting, taken } = useSheets(p, sheetsToUse(p, n, pr), pr);
+      all = sheetsOf(p),
+      sheets = sheetsToUse(p, n, pr, all);
+    giveEnds(p, all, sheets, [...ends, ...sheets.map((k) => k.e).filter((e) => !ends.includes(e))].slice(0, n));
+    const took = sheets.map((k) => k.e).sort((a, b) => a - b),
+      { cut, lost, waiting, taken } = useSheets(p, sheets, pr);
     if (lost.length) state.undo.text += tr` It was reserved for ${andList(lost)}.`;
     if (cut) state.undo.text += tr` ${partsText(cut)} marked as cut.`;
     state.used = {
-      ...p,
+      ...withEnds(p, took),
       n,
-      log: logUse(p, n, pr),
+      log: logUse(p, n, pr, took),
       waiting,
       ...(cuts.length && { rest: restsBeside(was, taken, cuts, waiting) }),
       ...(top !== undefined && { list: 1, top }),
@@ -686,7 +698,7 @@ const actions = {
       if (!state.find.got) state.find.lock = { m: p.m, t: p.t };
       state.find.got = Math.min(state.find.q, state.find.got + state.cut * n); // the last sheet may give more than needed
     }
-    if (p.q > n) p.q -= n;
+    if (p.q > n) takeEnds(p, took);
     else state.stock.splice(state.stock.indexOf(p), 1);
     if (back) state.used.back = { ...back, gone: !pieceById(p.id) };
     state.hist = state.job ? ['home'] : [];

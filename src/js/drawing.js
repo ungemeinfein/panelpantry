@@ -633,9 +633,10 @@ function paintBox(cv) {
   }
   // The number, where it belongs on the wood: with the long side upright like a book, in the top right corner. Like
   // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
-  if (!live && p.no) {
+  const no = (!mini && cv.dataset.no) || (p.no ? shortLabel(p) : ''); // in a list, several alike show what they share
+  if (!live && no) {
     g.font = font(100, 650);
-    const wide = g.measureText(p.no).width / 100,
+    const wide = g.measureText(no).width / 100,
       high = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),
       m = Math.min(high * 0.55, W * 0.12),
       box = [L - m - high * 0.75, m, L - m, m + wide * high], // x and y from, x and y to
@@ -648,7 +649,7 @@ function paintBox(cv) {
         return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
       });
     if (high * k >= 10 && !crossed)
-      writeOnTop(p.no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], high, penFor(p));
+      writeOnTop(no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], high, penFor(p));
   }
   // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
   const tags = [];
@@ -810,11 +811,13 @@ document.addEventListener('pointerdown', (e) => {
 addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
 // What to grey out, and where the cuts go beside it. Of several alike it is the sheet that the cuts would come from,
 // or else the first that is reserved in part; a whole one only when nothing else is left.
+// no = what is written on that one
 const drawnAreas = (p, n, count) => {
   const place = count && n?.[1] ? placeWanted(p, n, count, workProject()) : null,
     all = place ? [] : sheetsOf(p),
     sheet = place?.sheet || all.find((k) => k.on.length && !isWhole(k)) || (all.every(isWhole) && all[0]) || { on: [] },
     whole = sheet.on.find((o) => o.s.whole),
+    free = sheet.e ?? all.find((k) => !k.on.length)?.e,
     held = [
       ...(whole
         ? [[0, 0, longSide(p), shortSide(p), whole.pr.let || '', `${whole.pr.id}-w${whole.pr.plan.indexOf(whole.s)}`]]
@@ -822,9 +825,15 @@ const drawnAreas = (p, n, count) => {
       ...takenOn(sheet),
     ];
   if (whole) held.whole = 1; // nothing to explain
-  return { held, at: held.length && place ? place.cuts : null, tight: place?.tight };
+  return {
+    held,
+    at: held.length && place ? place.cuts : null,
+    tight: place?.tight,
+    no: p.held ? shortLabel(p) : endLabel(p, p.ends?.[0] ?? free),
+  }; // held: a guest isn't told which
 };
-const areaData = ({ held, at }) =>
+const areaData = ({ held, at, no }) =>
+  (no ? ` data-no="${no}"` : '') +
   (held?.length ? ` data-held="${esc(JSON.stringify(held))}"` : '') +
   (at ? ` data-at="${esc(JSON.stringify(at))}"` : '');
 // Class, shape and mark of a drawing that shows cuts or reserved areas: there he can switch to the cutting plan, see plan.js.
@@ -838,8 +847,8 @@ const drawingHtml = (p, n, count, big) => {
     marked = (count && n?.[1]) || (areas.held.length && !areas.held.whole);
   return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(count ? tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick`)}"></canvas>`;
 };
-const cutsDrawing = (p, cuts, held) =>
-  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held })} data-cuts="${esc(JSON.stringify(cuts))}" role="img" aria-label="${esc(tr`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
+const cutsDrawing = (p, cuts, held, no) =>
+  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held, no })} data-cuts="${esc(JSON.stringify(cuts))}" role="img" aria-label="${esc(tr`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');

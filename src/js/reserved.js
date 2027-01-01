@@ -26,6 +26,8 @@ const projectHtml = (pr, lines = []) => {
   const [, start, end] = pr.name.match(/^(.*?)(\S{0,14})$/s); // the end of the name keeps the letters company
   return `${esc(start)}<span class="letters">${esc(end)} <span class="mark">${pr.let}</span></span>`;
 };
+// the piece it is on, and which of several alike
+const boardOf = (x) => withEnds(x.p, [endOf(x.p, x.s)]);
 const nameOfPart = (x) => x.c && x.pr.parts.find((y) => y.id === x.c[4])?.name;
 const wholeText = (x) => (isFullSheet(x.p) ? tr('Whole sheet') : tr('Whole piece'));
 // One reserved cut in a list. The label in front of the size is its own; the number of the sheet it is on is one of the facts.
@@ -39,6 +41,7 @@ const lineRow = (x, where) => {
     tick = { a: 'pickline', v: x.key, on: state.picked?.includes(x.key), id: `tick-${x.key}`, label: tr`Pick ${called}` }, // prettier-ignore
     dots = dotsButton('cutmenu', x.key, called),
     head = { id: `line-${x.key}`, kind: 'line', labels: markHtml(x.label), title: bigSizeHtml(size) },
+    board = hasEnds(x.p) && where !== 'all' ? [plateHtml(boardOf(x))] : [], // which of them, or there is nothing to tell apart
     part = x.c ? esc(name || '') : wholeText(x);
   if (where === 'all')
     return listItem({
@@ -46,11 +49,11 @@ const lineRow = (x, where) => {
       open: ['open', x.p.id],
       tick,
       what: esc(pieceName(x.p)),
-      facts: [`<span class="from">${plateHtml(x.p)}${factHtml('place', esc(x.p.loc))}</span>`, part],
+      facts: [`<span class="from">${plateHtml(boardOf(x))}${factHtml('place', esc(x.p.loc))}</span>`, part],
       dots,
     });
-  if (where === 'ask') return listItem({ ...head, tick, what: part, facts: [projectHtml(x.pr, [x])] });
-  return listItem({ ...head, open: ['cutmenu', x.key], what: part, dots, apart: false });
+  if (where === 'ask') return listItem({ ...head, tick, what: part, facts: [...board, projectHtml(x.pr, [x])] });
+  return listItem({ ...head, open: ['cutmenu', x.key], what: part, facts: board, dots, apart: false });
 };
 // one card on the page of a piece, by project; held = what is grey in the drawing above it
 const linesHtml = (p, held) => {
@@ -148,15 +151,16 @@ function useLines(keys) {
     from = jobs.length > 1 ? piecesText(jobs.length) : `${pieceName(first)}, ${sizeText(first)}`;
   state.used = state.form = null;
   rememberUndo(cuts ? tr`Cut: ${partsText(cuts)} from ${from}.` : tr`Used: ${from}.`);
+  for (const p of unique(jobs.map((j) => j.p))) keepEnds(p);
   const list = jobs.map(({ p, k, mine }) => {
     const owners = unique(mine.map((x) => x.pr)),
       took = (o, c) => mine.some((x) => x.s === o.s && (!c || !x.c || x.key === cutKeyOf(o.pr, c))),
-      was = { ...p, n: 1 },
+      was = { ...withEnds(p, [k.e]), n: 1 },
       { taken, waiting, lost } = useSheets(p, [k], owners[0], took);
     for (const pr of owners.slice(1)) noteUsed(pr, p, 1);
     if (lost.length) state.undo.text += tr` It was reserved for ${andList(lost)}.`;
-    const log = logUse(p, 1, owners[0]);
-    if (p.q > 1) p.q--;
+    const log = logUse(p, 1, owners[0], [k.e]);
+    if (p.q > 1) takeEnds(p, [k.e]);
     else state.stock.splice(state.stock.indexOf(p), 1);
     return { ...was, log, waiting, rest: restsOf(was, taken, waiting), made: mine.map((x) => x.label) };
   });
@@ -244,7 +248,7 @@ Object.assign(screens, {
       h: `<div><h1>${tr('What is left?')}</h1><p class="soft">${tr('Calculated sizes')}</p></div>${state.rests.list
         .map((u, i) =>
           u.rest.length
-            ? `<section class="field"><h2>${tr`From ${(u.no ? u.no + ', ' : '') + esc(pieceName(u))}`}</h2>${listHtml(
+            ? `<section class="field"><h2>${tr`From ${(u.no ? shortLabel(u) + ', ' : '') + esc(pieceName(u))}`}</h2>${listHtml(
                 u.rest.map(([l, w], j) =>
                   listItem({
                     id: `rest-${i}-${j}`,
@@ -270,7 +274,7 @@ Object.assign(screens, {
             listItem({
               title: bigSizeHtml(p),
               what: `${esc(pieceName(p))}${n > 1 ? `, ${piecesText(n)}` : ''}`,
-              side: `<strong>${p.no}</strong>`,
+              side: `<strong>${endsText(newestEnds(p, n))}</strong>`,
             }),
           ),
       )}`,
@@ -320,7 +324,7 @@ Object.assign(actions, {
         `<li><button data-a="${go}" data-v="${x.key}" id="x-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
     openSheet(
       tr`Options for ${x.label || wholeText(x)}, ${sizeText(size)}`,
-      `<div class="about cut"><p class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></p><p>${tr`For ${projectHtml(x.pr, [x]) + (name ? `, ${esc(name)}` : '')}`}</p><p>${x.c ? tr`On ${esc(pieceName(x.p))}` : `${wholeText(x)}, ${esc(pieceName(x.p))}`} ${plateHtml(x.p)}</p></div><ul>${it('useline', 'tick', x.c ? tr('I cut this') : tr('I used it'))}${x.c ? it('recut', 'edit', tr('Change size')) : ''}${it('moveline', 'list', tr('Move to another project'))}${it('dropline', 'clear', tr('Remove reservation'), x.c ? tr('Free again, and off the project’s list') : tr('Free again for other projects'))}</ul>`,
+      `<div class="about cut"><p class="lead">${markHtml(x.label)}<b>${bigSizeHtml(size)}</b></p><p>${tr`For ${projectHtml(x.pr, [x]) + (name ? `, ${esc(name)}` : '')}`}</p><p>${x.c ? tr`On ${esc(pieceName(x.p))}` : `${wholeText(x)}, ${esc(pieceName(x.p))}`} ${plateHtml(boardOf(x))}</p></div><ul>${it('useline', 'tick', x.c ? tr('I cut this') : tr('I used it'))}${x.c ? it('recut', 'edit', tr('Change size')) : ''}${it('moveline', 'list', tr('Move to another project'))}${it('dropline', 'clear', tr('Remove reservation'), x.c ? tr('Free again, and off the project’s list') : tr('Free again for other projects'))}</ul>`,
     );
   },
   useline(d) {
@@ -373,9 +377,12 @@ Object.assign(actions, {
     if (was.l !== l || was.w !== w) {
       const name = nameOfPart(x);
       rememberUndo(tr`${sizeText({ l, w })} instead of ${sizeText(was)}.`);
+      const e = endOf(x.p, x.s);
       dropLine(x);
       const known = new Set(x.pr.parts);
       if (reserveCuts(x.pr, x.p, [l, w], 1, 1)) state.undo.text += ` ${tr('It may be tight.')}`;
+      const fresh0 = x.pr.plan.find((s) => s.p === x.p.id && s.cuts.some((c) => !c[5]));
+      if (fresh0?.cuts.length === 1) chooseEnds(x.p, [fresh0], [e]); // on the same board as before
       const fresh = x.pr.parts.find((y) => !known.has(y));
       if (fresh && name) fresh.name = name;
       cutsOf(x.pr)
@@ -400,6 +407,8 @@ Object.assign(actions, {
       size = sizeOfLine(x);
     rememberUndo(tr`Reserved for ${pr.name} now, not for ${x.pr.name}.`);
     reopen(pr);
+    keepEnds(x.p);
+    const { e } = x.s;
     if (x.c) {
       // the same place on the same sheet
       const own = sheetsOf(x.p).find((k) => k.on.some((o) => o.s === x.s))?.on.find((o) => o.pr === pr)?.s; // prettier-ignore
@@ -409,11 +418,13 @@ Object.assign(actions, {
         part = partFor(pr, x.p, [size.l, size.w], 1),
         cut = [...x.c.slice(0, 4), part.id];
       if (!known.has(part) && name) part.name = name;
-      own ? own.cuts.push(cut) : pr.plan.push({ p: x.p.id, cuts: [cut], ...(x.s.tight && { tight: 1 }) });
+      own
+        ? own.cuts.push(cut)
+        : pr.plan.push({ p: x.p.id, cuts: [cut], ...(x.s.tight && { tight: 1 }), ...(e && { e }) });
       pr.skip = pr.skip.filter((id) => id !== x.p.id);
     } else {
       dropLine(x);
-      reservePiece(pr, x.p, 1);
+      reservePiece(pr, x.p, 1, e ? [e] : []);
     }
     state.take = null;
     state.v === 'p_name' ? actions.back() : render();

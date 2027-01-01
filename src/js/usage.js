@@ -1,6 +1,7 @@
 // What was taken from the stock and when, so that a year can later be summed up: how much of the wood was reclaimed.
 //
 //   state.uses  one entry per "I used it" or cut sheet: on = when, in ms, m, t, l, w, q as for pieces, pr = id of the project, if any,
+//               ends = which of several alike, see endings.js,
 //               re, off and no (its number) as they were on the piece, back = mm² that came back into the stock as offcuts.
 //
 // What was really used is l * w * q - back; an offcut has an entry of its own once it is used too.
@@ -9,11 +10,12 @@
 
 const originOf = (p) => ({ ...(p.re !== undefined && { re: p.re }), ...(p.off && { off: 1 }) });
 // call it before the stock changes; returns what logOffcut() needs to find the entry again
-function logUse(p, n, pr) {
+// ends = which of several alike
+function logUse(p, n, pr, ends) {
   passDay(p, -n);
   const { m, t, l, w } = p,
     on = Math.max(Date.now(), (state.uses.at(-1)?.on || 0) + 1);
-  state.uses.push({ on, m, t, l, w, q: n, ...originOf(p), ...(p.no && { no: p.no }), ...(pr && { pr: pr.id }) });
+  state.uses.push({ on, m, t, l, w, q: n, ...originOf(p), ...(p.no && { no: p.no }), ...(ends && hasEnds(p) && { ends }), ...(pr && { pr: pr.id }) }); // prettier-ignore
   return on;
 }
 function logOffcut(on, p) {
@@ -44,6 +46,7 @@ function readUses(list, projectIds) {
         ...size,
         ...readOrigin(u),
         ...(/^[A-Z]{1,2}\d{1,3}$/.test(u.no) && { no: u.no }),
+        ...(readEnds(u.ends).length && { ends: readEnds(u.ends) }),
         ...(projectIds.has(u.pr) && { pr: projectIds.get(u.pr) }),
         ...(back && { back }),
       };
@@ -60,6 +63,7 @@ const usedRow = (u) =>
     title: bigSizeHtml(u),
     what: `${esc(pieceName(u))}`,
     facts: [
+      u.ends?.length > 1 && endsText(u),
       tr`Used ${dayText(dayOf(new Date(u.on)))}`,
       projectById(u.pr) && `<span class="for">${tr`For ${projectHtml(projectById(u.pr))}`}</span>`,
       reclaimedHtml(u),

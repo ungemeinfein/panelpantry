@@ -102,7 +102,8 @@ sheet.addEventListener('click', (e) => {
     dy = 0,
     moved = 0;
   sheet.addEventListener('pointerdown', (e) => {
-    if (e.target === sheet || (sheet.dataset.kind && !sheet.dataset.low) || e.target.closest('.choices')) return;
+    if (e.target === sheet || (sheet.dataset.kind && !sheet.dataset.low) || e.target.closest('.choices, .boards'))
+      return;
     if (e.target.closest('ul')?.scrollTop > 0) return; // that is scrolling back up
     y0 = e.clientY;
     dy = 0;

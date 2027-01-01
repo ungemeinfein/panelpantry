@@ -55,7 +55,7 @@ function mergeList(name, base, mine, theirs, counts) {
     },
     out = without(theirs, without(base, mine));
   for (const x of without(mine, base)) if (name === 'plan' || !out.some((y) => alike(x, y))) out.push(x);
-  if (name === 't') out.sort((a, b) => a - b);
+  if (name === 't' || name === 'gone') out.sort((a, b) => a - b);
   return name === 'plan' ? onePlaceEach(out) : out;
 }
 // Both sides put a cut on the same sheet: the cuts that were there before would now be in the plan twice. The label tells.
@@ -84,7 +84,10 @@ function mergeItem(kind, base, mine, theirs) {
   if (!mine || !theirs) {
     // one side used the last of it, the other added some: those are still there
     const x = mine || theirs;
-    return base && kind === 's' && x.q > base.q ? { ...x, q: x.q - base.q } : base ? null : x;
+    if (!base) return x;
+    return kind === 's' && x.q > base.q
+      ? { ...x, q: x.q - base.q, gone: sortedUnique([...(x.gone || []), ...endsOf(base)]) }
+      : null;
   }
   // a task that is ready-made on both: the later tick counts
   if (kind === 't' && !base) return mine.last > theirs.last ? mine : theirs;

@@ -3,6 +3,7 @@
 //   stock    pieces: id, m material, t thickness in mm, l and w longer and shorter side in mm, q how many,
 //            loc place, note, photos (keys into pics), g 1 = grain across, on and ed when added and edited,
 //            no = the number written on the wood, see numbers.js,
+//            gone = endings that are used up, see endings.js,
 //            re 1 = reclaimed, off 1 = an offcut, see usage.js
 //   mats     materials: n name, t thicknesses, full sheet sizes, odd thicknesses typed once so far
 //            as = the name it came with, when renamed; cut = own price per cut metre in €; buy = own prices, which come before those in prices.js: per thickness and sheet size (see buyKey): m2 price per m² in €, no = the supplier's product number; the key 12|cut is for parts cut to size

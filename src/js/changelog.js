@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.94',
+    '1 Jan 2027, 10:07',
+    [
+      'Several alike: each piece has a label of its own now, M33-1, M33-2 and so on. They are still one entry with a quantity, and its page lists all labels under the quantity.',
+      'What already stands on wood stays right: M33 is the same number as before, only the ending can be added. A piece that is the only one keeps its label without an ending.',
+      '“Used” and “Reserved” show the labels below the quantity. The first ones are picked already; tap others if it was those. What is reserved for a project says so.',
+      'If you take one that is reserved and others are left, the reservation moves to another one instead of getting lost.',
+      'An ending is never given again: when M33-2 is used, M33-3 stays M33-3, and the next one added after M33-5 is M33-6.',
+      'After adding several, or one more of something, the app says exactly which labels to write.',
+      'Search finds a single one too, such as “M33-4”. Labels also show on reserved cuts, under “Used” and in the exported table.',
+    ],
+  ],
+  [
     '0.93',
     '1 Jan 2027, 10:03',
     [

@@ -132,7 +132,7 @@ const sharePiece = async (p) => {
   const [first] = photosOf(p),
     n = freeCount(p) || p.q;
   return paintShare({
-    label: p.no,
+    label: shortLabel(p),
     title: `${longSide(p)} × ${shortSide(p)}`,
     unit: 'mm',
     middle: shareDrawing(p, 880, 430),

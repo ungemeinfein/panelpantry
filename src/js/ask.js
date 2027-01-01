@@ -5,7 +5,7 @@
 //   Asked by a menu behind three dots, it stays in the sheet where the menu was, over the bar. The same goes for "Buy more".
 //
 // All of it is in state.take: then = 'reserve', 'use' or 'move', q = how many, pick = the project that is ticked (0 = none),
-// cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
+// ends = which of several alike he picked himself, cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
 
 const asking = () => (sheet.open && state.take?.ask ? state.take.then : '');
 const askProjects = () => activeProjects().filter((pr) => !pr.loose);
@@ -57,9 +57,11 @@ function paintAsk() {
   if (!asking()) return;
   const { then, step, q, pick, count, key } = state.take,
     p = pieceById(state.id),
+    along = sheet.querySelector('.boards')?.scrollTop || 0,
     list = sheet.querySelector('.choices')?.scrollTop, // missing while the dialog opens
     focused = sheet.contains(document.activeElement) && document.activeElement.id,
     size = neededSize();
+  const boards = boardsHtml();
   let main;
   if (step === 'cuts') {
     const all = onPiece(p.id).filter((x) => x.c),
@@ -74,16 +76,43 @@ function paintAsk() {
       projects = active.filter((pr) => pr !== from), // always in the order of My projects: a tap only moves the tick
       done = then === 'use' ? [] : archivedProjects().filter((pr) => pr !== from).slice(0, 5), // prettier-ignore
       most = mostOf('take.q');
-    main = `${count ? `<div class="howmany"><span>${tr('How many')}<small>${then === 'reserve' && most < p.q ? tr`${most} of ${p.q} are free` : tr`of ${p.q}`}</small></span><button id="asklessq" data-a="askq" data-v="-1" aria-label="${tr('One fewer')}"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="askq" data-v="1" aria-label="${tr('One more')}"${q >= most ? ' disabled' : ''}>+</button></div>` : ''}<div class="choices" role="radiogroup" aria-label="${tr('Project')}">${then === 'use' && active.length ? choice(0, tr('No project')) : ''}${projects.map((pr) => choice(pr.id, projectHtml(pr))).join('')}${done.map((pr) => choice(pr.id, projectHtml(pr), tr('Goes back to in progress'))).join('')}<button id="asknew" data-a="asknew">${icon('add')}<span>${tr('New project')}</span></button></div><button class="main" id="askgo" data-a="askgo"${then !== 'use' && !ticked ? ' disabled' : ''}>${{ reserve: tr('Reserve'), use: tr('Mark as used'), move: tr('Move') }[then]}</button>`;
+    main = `${count ? `<div class="howmany"><span>${tr('How many')}<small>${then === 'reserve' && most < p.q ? tr`${most} of ${p.q} are free` : tr`of ${p.q}`}</small></span><button id="asklessq" data-a="askq" data-v="-1" aria-label="${tr('One fewer')}"${q < 2 ? ' disabled' : ''}>−</button><output id="askcount">${q}</output><button id="askmoreq" data-a="askq" data-v="1" aria-label="${tr('One more')}"${q >= most ? ' disabled' : ''}>+</button></div>${boards}` : ''}<div class="choices" role="radiogroup" aria-label="${tr('Project')}">${then === 'use' && active.length ? choice(0, tr('No project')) : ''}${projects.map((pr) => choice(pr.id, projectHtml(pr))).join('')}${done.map((pr) => choice(pr.id, projectHtml(pr), tr('Goes back to in progress'))).join('')}<button id="asknew" data-a="asknew">${icon('add')}<span>${tr('New project')}</span></button></div><button class="main" id="askgo" data-a="askgo"${then !== 'use' && !ticked ? ' disabled' : ''}>${{ reserve: tr('Reserve'), use: tr('Mark as used'), move: tr('Move') }[then]}</button>`;
   }
   sheet.setAttribute('aria-label', askTitle());
   sheet.innerHTML = `<div><h2>${askTitle()}</h2>${main}<button class="vh" data-a="shutsheet">${tr('Close')}</button></div>`;
   const choices = sheet.querySelector('.choices');
+  if (boards) sheet.querySelector('.boards').scrollTop = along;
   const on = choices.querySelector('[role=radio][aria-checked=true]'),
     below = on && on.offsetTop + on.offsetHeight - choices.offsetTop - choices.clientHeight;
   choices.scrollTop = list ?? (below > 0 ? below + on.offsetHeight / 2 : 0); // what is ticked at the start is in view
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
+// Which of several alike: the app suggests the first ones, and whoever doesn't care leaves it at that
+const boardsToAsk = () => {
+  const { then, pick } = state.take,
+    p = pieceById(state.id),
+    all = sheetsOf(p);
+  return then === 'use'
+    ? sheetsToUse(p, p.q, projectById(pick), all)
+    : all.filter((k) => isUsable(p, k)).sort((a, b) => a.on.length - b.on.length || a.e - b.e);
+};
+const pickedBoards = () => {
+  const { q, ends = [] } = state.take;
+  return unique([...ends, ...boardsToAsk().map((k) => k.e)]).slice(0, q);
+};
+const boardsHtml = () => {
+  const p = pieceById(state.id),
+    { count, cuts, then } = state.take;
+  if (!count || cuts || then === 'move' || !hasEnds(p)) return '';
+  const now = pickedBoards();
+  return `<div class="boards" role="group" aria-label="${tr('Which ones')}">${boardsToAsk()
+    .sort((a, b) => a.e - b.e)
+    .map(
+      (k) =>
+        `<button id="board-${k.e}" data-a="askboard" data-v="${k.e}" aria-pressed="${now.includes(k.e)}"><span class="plate">${endLabel(p, k.e)}</span>${k.on.length ? `<small>${tr('Reserved')}</small>` : ''}</button>`,
+    )
+    .join('')}</div>`;
+};
 // answered: the dialog goes, and state.take stays for what comes next
 const askDone = () => {
   state.take.ask = 0;
@@ -103,6 +132,18 @@ Object.assign(actions, {
   },
   askq(d) {
     state.take.q = Math.max(1, Math.min(mostOf('take.q'), state.take.q + +d.v));
+    state.take.ends = state.take.ends?.slice(0, state.take.q);
+    paintAsk();
+  },
+  // another board: it takes the place of one the app had suggested, and one more than asked for counts up
+  askboard(d) {
+    const t = state.take,
+      now = pickedBoards(),
+      e = +d.v;
+    if (!now.includes(e)) t.ends = [...(t.ends || []), e];
+    else if (now.length > 1) t.ends = now.filter((x) => x !== e);
+    else return;
+    t.q = now.includes(e) ? t.ends.length : Math.max(t.q, t.ends.length);
     paintAsk();
   },
   asknew() {

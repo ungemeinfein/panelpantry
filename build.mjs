@@ -30,7 +30,7 @@ const addressOnlyHere = (name, text, times) => {
 // prettier-ignore
 export const SCRIPTS = [
   // no screen involved
-  'platform', 'language-choice', 'de', 'language', 'helpers', 'presets', 'prices', 'state', 'stock', 'blocks', 'numbers', 'cutting', 'usage', 'projects', 'samples', 'sentence', 'sentence-de', 'merge', 'days', 'similar', 'ral', 'barcode',
+  'platform', 'language-choice', 'de', 'language', 'helpers', 'presets', 'prices', 'state', 'stock', 'blocks', 'numbers', 'endings', 'cutting', 'usage', 'projects', 'samples', 'sentence', 'sentence-de', 'merge', 'days', 'similar', 'ral', 'barcode',
   // pieces of screen
   'icons', 'textures', 'reference', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
@@ -42,7 +42,17 @@ export const SCRIPTS = [
 
 // The page behind a shared link takes the drawing from the app, so there is only one. None of these may start anything or read what is
 // saved: src/piece/piece.js, which comes last, has a state of its own.
-const PIECE_SCRIPTS = ['language', 'helpers', 'presets', 'stock', 'cutting', 'textures', 'drawing', 'share-link'];
+const PIECE_SCRIPTS = [
+  'language',
+  'helpers',
+  'presets',
+  'stock',
+  'endings',
+  'cutting',
+  'textures',
+  'drawing',
+  'share-link',
+];
 
 const hash = (text, how, as) => createHash(how).update(text).digest(as);
 

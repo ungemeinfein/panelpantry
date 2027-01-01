@@ -8,7 +8,7 @@ const pieceLink = (p, q) => {
     l: longSide(p),
     w: shortSide(p),
     q,
-    no: p.no,
+    no: shortLabel(p),
     g: p.g ? 1 : '',
     re: p.re ? 1 : '',
     d: dayOf(),
@@ -29,7 +29,8 @@ const readPieceLink = (hash) => {
       l: size('l', 20000),
       w: size('w', 20000),
       q: Math.floor(size('q', MOST)) || 1,
-      no: /^[A-Z]{1,3}\d{1,6}$/i.test(said.get('no')) ? said.get('no') : '',
+      no: /^[A-Z]{1,3}\d{1,6}(-\d{1,5})?$/i.test(said.get('no')) ? said.get('no') : '',
+      ends: [], // the number is shown just as it came
       day: /^\d{4}-\d\d-\d\d$/.test(said.get('d')) && Date.parse(said.get('d')) ? said.get('d') : '',
     };
   if (said.get('g') === '1') p.g = 1;

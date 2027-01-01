@@ -18,6 +18,7 @@ const files = [
   'stock',
   'blocks',
   'numbers',
+  'endings',
   'cutting',
   'usage',
   'projects',
@@ -34,7 +35,7 @@ const files = [
   'barcode',
 ];
 const names =
-  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply';
+  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
 const load = (language) =>
   new Function(
     'document',
@@ -197,6 +198,61 @@ test('every piece gets a number of its own, and none is given twice', () => {
   app.numberStock();
   assert.deepEqual(app.now().stock.map((p) => p.no), ['M5', 'M4'], 'given numbers stay, a full sheet gets the next one');
 }); // prettier-ignore
+
+test('several alike: each has an ending, which stays with it and is never given again', () => {
+  const p = { ...piece(1, 'MDF', 19, 1000, 500, 5), no: 'M33' },
+    one = { ...piece(2, 'MDF', 6, 1000, 500), no: 'M4' };
+  fresh([p, one]);
+  assert.equal(app.endsText(one), 'M4', 'the only one has none');
+  assert.equal(app.endsText(p), 'M33-1 to M33-5');
+  app.takeEnds(p, [2]);
+  assert.deepEqual([p.q, app.endsText(p)], [4, 'M33-1, M33-3 to M33-5']);
+  app.takeEnds(p, [5]);
+  p.q++;
+  assert.deepEqual(app.endsOf(p), [1, 3, 4, 6], 'the last one was used, and its ending is not given again');
+  assert.equal(app.endsText(app.newestEnds(p, 1)), 'M33-6');
+  app.takeEnds(p, [1, 3, 6]);
+  assert.equal(app.shortLabel(p), 'M33-4', 'the last one left keeps its ending');
+  one.q++;
+  assert.equal(app.endsText(one), 'M4-1, M4-2', 'one more: it is the first now');
+});
+
+test('several alike: what is reserved stays on its board, and taking a reserved one only swaps', () => {
+  const p = { ...piece(1, 'MDF', 19, 1000, 500, 4), no: 'M33' };
+  fresh([p]);
+  const project = (id) => ({ id, name: 'P' + id, let: 'P' + id, parts: [], plan: [], skip: [], used: [], date: '2026-12-30' }),
+    [a, b] = [project(7), project(8)];
+  app.now().projects = [a, b];
+  app.reservePiece(a, p, 1, [3]);
+  app.reservePiece(b, p, 1);
+  const at = (pr) => pr.plan.map((s) => app.endOf(p, s));
+  assert.deepEqual([at(a), at(b)], [[3], [1]]);
+  a.plan = [];
+  assert.deepEqual(at(b), [1]);
+  app.reservePiece(a, p, 1, [3]);
+  // he takes M33-1, although it is reserved for b
+  const all = app.sheetsOf(p),
+    sheets = app.sheetsToUse(p, 1, undefined, all);
+  assert.equal(sheets[0].e, 2);
+  app.giveEnds(p, all, sheets, [1]);
+  app.useSheets(p, sheets);
+  app.takeEnds(p, [1]);
+  assert.deepEqual([at(a), at(b), app.endsOf(p)], [[3], [2], [2, 3, 4]]);
+  assert.equal(app.freeCount(p), 1);
+  assert.deepEqual(app.endsToDrop(p, 1), [4], 'corrected by hand: a free one goes');
+  // a backup keeps all of it
+  const [back] = app.readProjects([a], new Map([[1, 5]]), {}, [[7, 9]]);
+  assert.equal(back.plan[0].e, 3);
+}); // prettier-ignore
+
+test('two devices use different ones of several alike, or the last ones while another is added', () => {
+  const base = { ...piece(1, 'MDF', 19, 1000, 500, 5), no: 'M33' },
+    used = (...ends) => { const p = { ...base }; app.takeEnds(p, ends); return p; }; // prettier-ignore
+  const both = app.mergeItem('s', base, used(3), used(2));
+  assert.deepEqual([both.q, app.endsOf(both)], [3, [1, 4, 5]]);
+  const added = app.mergeItem('s', base, null, { ...base, q: 6 });
+  assert.equal(app.endsText(added), 'M33-6');
+});
 
 test('only the very same piece counts as a twin', () => {
   const add = (o) => ({ ...piece(9, 'Birch ply', 18, 900, 450), loc: 'A', g: 0, photos: [], note: '', q: 1, ...o });

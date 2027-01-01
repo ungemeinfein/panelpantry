@@ -564,6 +564,15 @@ ul.plain {
   color: var(--ink);
   font: var(--title-weight) min(92px, 11.8vh) / 1.05 var(--font-title);
 }
+/* with an ending, or several at once: in one line on the narrowest phone */
+.write .number.ended {
+  font-size: min(64px, 15vw, 11.8vh);
+  white-space: nowrap;
+}
+.write .number.several {
+  font-size: min(44px, 9vw);
+  text-align: center;
+}
 /* the close-up takes what is left, from edge to edge */
 .corner {
   position: relative;
@@ -2339,6 +2348,39 @@ button.stage {
   font-size: 19px;
   font-weight: 600;
 }
+/* which of several alike: about two lines and a half at most, more of them scroll */
+.boards {
+  flex: 0 4 auto; /* on a short phone this gives way first */
+  min-height: 80px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 158px;
+  overflow-y: auto;
+  margin: 4px 0;
+}
+.boards button {
+  flex: none;
+  width: auto;
+  min-width: 68px;
+  min-height: 56px;
+  padding: 4px 6px;
+  text-align: center;
+}
+.boards button .plate {
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.boards button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.boards small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
 .howmany.spread {
   justify-content: space-between;
 }
@@ -3135,7 +3177,7 @@ input[type='date'] {
 }
 /* a line with nothing but a name needs no more room */
 .rows .piece.boxed {
-  min-height: 62px;
+  min-height: 80px;
 }
 .total .small {
   grid-column: 1 / -1;

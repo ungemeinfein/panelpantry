@@ -106,9 +106,11 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
   label() {
     const p = pieceById(state.label.id),
       { left, old, n = p.q } = state.label,
-      more = p.q > n;
+      more = p.q > n,
+      fresh = newestEnds(p, n),
+      first = more && p.q - n === 1 && !p.gone?.length; // until now it was the only one and had no ending
     return {
-      h: `<div class="write"><h1>${writeOn(n, more, left)}</h1><p class="number">${p.no}</p>${old ? `<p>${tr`Cross out ${old} if it’s still there.`}</p>` : ''}${cornerHtml(p)}</div>`,
+      h: `<div class="write"><h1>${writeOn(n, more, left)}</h1><p class="number${n > 1 ? ' several' : hasEnds(p) ? ' ended' : ''}">${endsText(fresh)}</p>${first ? `<p>${tr`The one you had is ${endLabel(p, 1)} now.`}</p>` : ''}${old ? `<p>${tr`Cross out ${old} if it’s still there.`}</p>` : ''}${cornerHtml(p, endLabel(p, endsOf(fresh)[0]))}</div>`,
       b: `${left ? '' : actionButton('another', '', `<span>${tr('Add another')}<small>${escNoBreak(nameShown(p.m))}, ${mmText(p.t)}</small></span>`, 'quiet')}<button class="main" id="next" data-a="written">${tr('Done')}</button>`,
       nobar: 1,
     };

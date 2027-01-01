@@ -202,11 +202,11 @@ function layOut(p, entries) {
     if (s.whole && open.length) put(empty || open[0], []);
   }
   for (const { on } of sheets) if (on.length === 1 && on[0].cuts.length) on[0].cuts = toOrigin(on[0].cuts);
-  return sheets;
+  return nameSheets(p, sheets);
 }
 const sheetsOf = (p, except) =>
   p.held
-    ? sheetsHeld(p)
+    ? nameSheets(p, sheetsHeld(p))
     : layOut(
         p,
         state.projects
@@ -260,16 +260,29 @@ function roomsOf(p, n) {
   return out.sort((a, b) => a.tier - b.tier);
 }
 const heldCount = (pr, id) => pr.plan.filter((s) => s.p === id).length;
-function reservePiece(pr, p, n) {
+// ends = which boards, if he said so
+function reservePiece(pr, p, n, ends = []) {
+  const mine = [];
+  keepEnds(p);
   for (let i = 0; i < n; i++) {
     // untouched ones first; if there are cuts for this very project on the last one, it now has the rest as well
     const free = sheetsOf(p).filter((k) => isUsable(p, k)),
       own = free.every((k) => k.on.some((o) => o.pr === pr)) && free[0]?.on.find((o) => o.pr === pr).s;
     if (own) own.whole = 1;
     else pr.plan.push({ p: p.id, cuts: [], whole: 1 });
+    mine.push(own || pr.plan.at(-1));
   }
+  chooseEnds(p, mine, ends);
   pr.skip = pr.skip.filter((id) => id !== p.id);
 }
+// These entries of the plan are on exactly these boards, or without any given they stay where they are
+function chooseEnds(p, entries, ends = []) {
+  const all = sheetsOf(p),
+    mine = all.filter((k) => k.on.some((o) => entries.includes(o.s)));
+  giveEnds(p, all, mine, ends.length === mine.length ? ends : mine.map((k) => k.e));
+}
+// which board an entry of the plan is on
+const endOf = (p, s) => sheetsOf(p).find((k) => k.on.some((o) => o.s === s))?.e;
 // the part of a project that n more cuts of this size on p belong to: one it has and still needs, or else a new one
 function partFor(pr, p, [l, w], n) {
   let part = pr.parts.find((x) => kindOf(x) === kindOf(p) && x.l === l && x.w === w);
@@ -282,6 +295,7 @@ function partFor(pr, p, [l, w], n) {
 // Returns whether it may be tight.
 function reserveCuts(pr, p, [l, w], c, q) {
   const part = partFor(pr, p, [l, w], c * q);
+  keepEnds(p);
   let tight = false;
   for (let i = 0; i < q; i++) {
     const place = placeWanted(p, [l, w], c, pr);
@@ -294,6 +308,7 @@ function reserveCuts(pr, p, [l, w], c, q) {
       for (const o of place.sheet.on) o.s.tight = 1; // or the others would find no place any more and be dropped
     }
   }
+  keepEnds(p);
   pr.skip = pr.skip.filter((id) => id !== p.id);
   return tight;
 }
@@ -309,14 +324,14 @@ function noteUsed(pr, { m, t, l, w }, n) {
   else pr.used.push({ m, t, l, w, q: n });
 }
 // Which n sheets of a piece are gone when he used some: those the project had reserved, then untouched ones, then those of others
-const sheetsToUse = (p, n, pr) => {
+const sheetsToUse = (p, n, pr, all = sheetsOf(p)) => {
   const rank = ({ on }) => {
     const own = on.find((o) => o.pr === pr);
     return own ? [0, own.cuts.length] : [!on.length ? 1 : on.some((o) => o.s.whole) ? 3 : 2, 0];
   };
-  return sheetsOf(p)
+  return all
     .map((k) => ({ k, r: rank(k) }))
-    .sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1])
+    .sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.k.e - b.k.e)
     .slice(0, n)
     .map((x) => x.k);
 };
@@ -660,7 +675,7 @@ const nearFit = (pr, x) =>
 const planSheets = (pr) =>
   pr.plan.map((s) => {
     const k = sheetsOf(pieceById(s.p)).find((k) => k.on.some((o) => o.s === s));
-    return { ...s, taken: k ? takenOn({ on: k.on.filter((o) => o.s !== s) }) : [] };
+    return { ...s, e: k?.e, taken: k ? takenOn({ on: k.on.filter((o) => o.s !== s) }) : [] };
   });
 const sheetKey = (s) =>
   [s.p.id ?? s.p, JSON.stringify(s.cuts.map((c) => c.slice(0, 5))), JSON.stringify(s.taken || []), s.whole || ''].join(
@@ -672,8 +687,10 @@ const groupSheets = (sheets) => {
   sheets.forEach((s, at) => {
     const key = sheetKey(s),
       same = out.find((o) => o.key === key);
-    if (same) same.times++;
-    else out.push({ ...s, at, key, times: 1 });
+    if (same) {
+      same.times++;
+      same.ends.push(s.e);
+    } else out.push({ ...s, at, key, times: 1, ends: [s.e] });
   });
   return out;
 };
@@ -840,6 +857,7 @@ function readProjects(list, ids, pics, own = []) {
           ),
           ...(s.whole && { whole: 1 }),
           ...(s.tight && { tight: 1 }),
+          ...(readEnds([s.e]).length && { e: s.e }),
         })),
       skip: (pr.skip || []).map((id) => ids.get(id)).filter(Boolean),
     };

@@ -110,7 +110,7 @@ function measureDeck() {
     e.deep = state.real ? Math.max(FINE_LINE, p.t * k) : 3 + p.t * 0.7;
     const slabs = [...e.querySelectorAll('.slab')];
     e.depth = slabs.length * (e.deep + SLAB_GAP) - SLAB_GAP;
-    e.number = deckNumber(e, p.no);
+    e.number = deckNumber(e, drawnAreas(p, neededSize(), +e.dataset.n).no);
     e.strip = Math.max(DECK_STRIP, (e.number.room + e.number.m + 7) * Math.cos((DECK_TURN * Math.PI) / 180));
     e.painted = 0;
     e.style.width = `${e.wide}px`;
@@ -172,7 +172,7 @@ function paintSheet(e) {
   const k = face.height / L,
     n = neededSize(),
     count = +e.dataset.n,
-    { held, at } = drawnAreas(p, n, count);
+    { held, at, no } = drawnAreas(p, n, count);
   for (const [x, y, l, b] of held) {
     g.fillStyle = 'rgba(39,20,19,.55)';
     g.fillRect(y * k, x * k, b * k, l * k);
@@ -197,10 +197,10 @@ function paintSheet(e) {
   g.fillStyle = 'rgba(255,250,240,.3)';
   g.fillRect(0, 0, face.width, d / 2);
   // the number, written on the wood in the top right corner as on every other drawing, and left out where it can't be read
-  if (!p.no) return;
+  if (!no) return;
   const { high, room, m } = e.number;
   if (high)
-    writeLetters(g, p.no, (u, v) => [(e.wide - m - room / 2 + (u * high) / 100) * d, (m + high * 0.4 - (v * high) / 100) * d], penFor(p)); // prettier-ignore
+    writeLetters(g, no, (u, v) => [(e.wide - m - room / 2 + (u * high) / 100) * d, (m + high * 0.4 - (v * high) / 100) * d], penFor(p)); // prettier-ignore
 }
 const forgetSheet = (e) => {
   if (!e.painted) return;
@@ -293,7 +293,7 @@ function describeDeck(e, i, of) {
   card.innerHTML = `<b>${plateHtml(p)}${bigSizeHtml(p)}${icon('more')}</b><span>${esc(pieceName(p))}</span><span class="facts">${[tag && `<span class="fact tag">${esc(tag)}</span>`, extra && `<span class="fact">${esc(extra)}</span>`, p.q > 1 && `<span class="fact">${piecesText(p.q)}</span>`, p.loc && factHtml('place', esc(nameShown(p.loc))), plannedFor(p.id).length && plannedHtml(p, 1)].filter(Boolean).join('')}</span>`;
   bar.setAttribute('aria-valuemax', of);
   bar.setAttribute('aria-valuenow', i + 1);
-  bar.setAttribute('aria-valuetext', [p.no, pieceName(p), sizeText(p)].filter(Boolean).join(', '));
+  bar.setAttribute('aria-valuetext', [shortLabel(p), pieceName(p), sizeText(p)].filter(Boolean).join(', '));
 }
 // after every change of the screen; was = the screen before
 function placeDeck(was = state.v) {

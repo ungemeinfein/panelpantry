@@ -27,7 +27,7 @@ function stockCsv() {
         tr('Note'),
       ],
       ...state.stock.map((p) => [
-        p.no || '',
+        q(endsText(p)),
         q(nameShown(p.m)),
         n(p.t),
         n(p.l),
@@ -127,6 +127,7 @@ async function readBackup(file) {
           ...readOrigin(p),
           note: String(p.note || '').slice(0, 300),
           ...(isNumber(p.no) && { no: p.no }),
+          ...(readEnds(p.gone).length && { gone: readEnds(p.gone) }),
           ...(toNumber(p.on) > 0 && { on: toNumber(p.on) }),
           ...(toNumber(p.ed) > 0 && { ed: toNumber(p.ed) }),
           photos: (p.photos || []).filter((k) => pics[k]),

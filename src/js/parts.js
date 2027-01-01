@@ -177,6 +177,7 @@ const summaryHtml = (p, planned, used) =>
       [tr('Thickness'), mmText(p.t)],
       ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(p.loc))]]),
       [tr('Quantity'), used ? tr`${p.q - used} left` : p.q],
+      ...(hasEnds(p) && endsOf(p).length > 1 ? [[used ? tr('Used') : tr('Labels'), endsText(p), 1]] : []),
     ],
     planned ? plannedHtml(p, 1) : '',
   );

@@ -340,7 +340,13 @@ Object.assign(actions, {
       old = old.filter((o) => !out.some((c) => c[4] === o[4] && c[5] === o[5]));
       return out;
     };
+    const before = planSheets(pr); // and a board that was reserved stays the one
     pr.plan = sheets.map((s) => ({ p: s.p.id, cuts: labelled(s.cuts), ...(s.whole && { whole: 1 }) })).concat(kept); // prettier-ignore
+    for (const s of pr.plan) {
+      const at = before.findIndex((b) => b.p === s.p && b.e);
+      if (at >= 0) s.e = before.splice(at, 1)[0].e;
+    }
+    for (const id of unique(pr.plan.map((s) => s.p))) keepEnds(pieceById(id));
     for (const x of pr.parts) x.buy = missing[x.id] || 0;
     openProject(pr.id);
   },
@@ -389,7 +395,7 @@ Object.assign(actions, {
   },
   // the project was picked, 0 = none
   forproject(d) {
-    const { q, then, cuts, pr: given, top } = state.take;
+    const { q, then, cuts, pr: given, top, ends } = state.take;
     if (then === 'move') return actions.moveto2(projectById(+d.v));
     if (then !== 'reserve') return actions.take(q, projectById(+d.v));
     const pr = projectById(+d.v),
@@ -406,7 +412,7 @@ Object.assign(actions, {
     rememberUndo(tr`${what} reserved for ${pr.name}.${pr.done ? ` ${tr('It is in progress again.')}` : ''}`);
     reopen(pr);
     if (!given) state.work = pr.id; // it stays picked until he picks another one
-    if (!cuts) reservePiece(pr, p, q);
+    if (!cuts) reservePiece(pr, p, q, ends);
     else if (reserveCuts(pr, p, cuts.size, cuts.n, q)) state.undo.text += ` ${tr('It may be tight.')}`;
     state.cut = 0; // the drawing shows it as reserved now
     state.take = null;
@@ -439,8 +445,10 @@ Object.assign(actions, {
     render();
   },
   useheld(d) {
-    const pr = currentProject();
-    state.id = pr.plan[+d.v].p;
+    const pr = currentProject(),
+      s = pr.plan[+d.v];
+    state.id = s.p;
+    state.take = { ends: [endOf(pieceById(s.p), s)] };
     state.cut = 0;
     state.flow = 'projects';
     actions.take(1, pr);

@@ -13,11 +13,13 @@ const wordsIn = (text) =>
     .replace(/(\d),(\d)/g, '$1.$2')
     .replace(/(\d)\s*(?:[x×*]|by|mal)\s*(?=\d)/g, '$1 ')
     .replace(/(\d)\s*(mm|ml|l)\b/g, '$1')
+    .replace(/(^|\s)([a-z]{1,2} ?\d{1,3}) ?- ?(\d+)/g, '$1$2.$3') // M33-2 stays one word
     .replace(/(^|\s)([a-z]{1,2}) (?=\d{1,3}(\s|$))/g, '$1$2') // "P 10" is the number P10
     .split(/[^\p{L}\p{N}.]+/u)
     .map((w) => w.replace(/^\.+|\.+$/g, ''))
     .filter(Boolean);
-const isLabel = (w) => /^[a-z]{1,2}\d{1,3}$/.test(w);
+const isNumberWord = (w) => /^[a-z]{1,2}\d{1,3}$/.test(w),
+  isLabel = (w) => /^[a-z]{1,2}\d{1,3}(\.\d+)?$/.test(w);
 // A short number has to be the whole one, or 12 would also find 1250. Of a word the beginning will do.
 const hasWord = (all, w) =>
   /^\d/.test(w) ? all.some((x) => x === w || (w.length > 2 && x.startsWith(w))) : all.some((x) => x.startsWith(w));
@@ -28,7 +30,8 @@ function searchIn(list, textOf, text) {
   // a number and nothing else, 10, can also be the one of P10
   const alone = /^\s*\d{1,3}\s*$/.test(text) && wanted[0],
     fits = (all) =>
-      wanted.every((w) => hasWord(all, w)) || (alone && all.some((x) => isLabel(x) && x.replace(/\D/g, '') === alone));
+      wanted.every((w) => hasWord(all, w)) ||
+      (alone && all.some((x) => isNumberWord(x) && x.replace(/\D/g, '') === alone));
   let hits = list.map((x) => [x, wordsIn(textOf(x))]).filter(([, all]) => fits(all));
   // P1 means P1 and not P10, as soon as there is one
   for (const w of wanted.filter(isLabel)) {
@@ -39,7 +42,16 @@ function searchIn(list, textOf, text) {
 }
 const pieceWords = (p) =>
   [
-    ...[p.no, p.m, nameShown(p.m), /^ply/.test(woodKind(p.m)) && 'plywood', p.t, p.l, p.w],
+    ...[
+      p.no,
+      ...endsOf(p).map((e) => p.no && `${p.no}-${e}`),
+      p.m,
+      nameShown(p.m),
+      /^ply/.test(woodKind(p.m)) && 'plywood',
+      p.t,
+      p.l,
+      p.w,
+    ],
     ...[p.loc, nameShown(p.loc), p.note, p.re && `reclaimed ${tr('Reclaimed')}`, p.off && `offcut ${tr('Offcut')}`],
   ]
     .filter(Boolean)

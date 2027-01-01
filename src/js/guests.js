@@ -28,7 +28,7 @@ function windowItems() {
     put = (key, x) => out.set(key, canon(withPictures(x, sharedName)));
   for (const p of state.stock) {
     const held = heldOn(p);
-    put('s:' + p.id, { ...only(p, ['id', 'no', 'm', 't', 'l', 'w', 'g', 'q', 're']), photos: p.photos, ...(held && { held }) }); // prettier-ignore
+    put('s:' + p.id, { ...only(p, ['id', 'no', 'm', 't', 'l', 'w', 'g', 'q', 're', 'gone']), photos: p.photos, ...(held && { held }) }); // prettier-ignore
   }
   for (const s of state.supplies)
     put('u:' + s.id, { ...only(s, ['id', 'k', 'name', 'q', 'o', 'ml', 'len', 'd', 'base', 'ral']), pics: s.pics });

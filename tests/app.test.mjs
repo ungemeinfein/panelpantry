@@ -1151,7 +1151,7 @@ test('a piece just like one that is there can be counted with it, and Undo takes
     assert.match(await page.locator('h1').innerText(), /already\s+have 2 of these/);
     await page.tap('#next');
     assert.match(await page.locator('h1').innerText(), /new one/);
-    assert.equal(await page.locator('.number').innerText(), twin.no);
+    assert.equal(await page.locator('.number').innerText(), `${twin.no}-3`);
     await page.tap('#next');
     let { stock } = await stored(page);
     assert.equal(stock.length, before.length);
@@ -1966,7 +1966,10 @@ test('reserve a piece, use it for a project, and no question without projects', 
     assert.match(await page.locator('#view').innerText(), /Reserved[\s\S]+Bed/);
     assert.match(await page.locator('#bar .on').innerText(), /Reserved\s+2 of 3/);
     let s = await stored(page);
-    assert.deepEqual(s.projects[0].plan, Array(2).fill({ p: many.id, cuts: [], whole: 1 }));
+    assert.deepEqual(
+      s.projects[0].plan,
+      [1, 2].map((e) => ({ p: many.id, cuts: [], whole: 1, e })),
+    );
     assert.deepEqual(s.stock, start);
     await page.tap('#undoit');
     assert.deepEqual((await stored(page)).projects[0].plan, []);
@@ -4922,3 +4925,95 @@ test('a new phone follows its own language, and the first page has a link to the
     },
     { has: 'new', locale: 'de-DE' },
   ));
+
+test('several alike: each has a label of its own, and he says which one is used or reserved', () =>
+  phone(
+    async (page) => {
+      const shot = (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }),
+        five = {
+          id: 501,
+          m: 'MDF',
+          t: 19,
+          l: 900,
+          w: 400,
+          q: 5,
+          loc: 'Workshop',
+          note: '',
+          photos: [],
+          no: 'M33',
+          on: 1,
+        };
+      await setState(page, (s) => {
+        s.stock = [{ id: 501, m: 'MDF', t: 19, l: 900, w: 400, q: 5, loc: 'Workshop', note: '', photos: [], no: 'M33', on: 1 }]; // prettier-ignore
+        s.projects = s.projects.slice(0, 1).map((pr) => ({ ...pr, done: 0, parts: [], plan: [] }));
+      });
+      const now = async () => (await stored(page)).stock.find((p) => p.id === five.id),
+        pressed = async () =>
+          (await page.locator('.boards [aria-pressed=true] .plate').allInnerTexts()).map((t) => t.trim());
+      await page.tap('#b-start-stock');
+      assert.match(await page.locator('#p-501 .plate').innerText(), /M33$/, 'in the list they stay one entry');
+      await page.tap('#p-501');
+      assert.match(await page.locator('.summary').innerText(), /M33-1 to M33-5/);
+      await shot('1-page');
+      // one is reserved: the third
+      await page.tap('#reserve');
+      assert.deepEqual(await pressed(), ['M33-1']);
+      await page.tap('#board-3');
+      assert.deepEqual(await pressed(), ['M33-3'], 'it takes the place of the one suggested');
+      await shot('2-reserve');
+      await page.tap('#askgo');
+      assert.equal((await stored(page)).projects[0].plan[0].e, 3);
+      assert.match(await page.locator('.rows', { has: page.locator('[id^=line-]') }).innerText(), /M33-3/);
+      await shot('3-reserved');
+      // two are used: the suggested one and the fifth
+      await page.tap('#use');
+      await page.tap('#ask-0');
+      assert.deepEqual(await pressed(), ['M33-1']);
+      await page.tap('#askmoreq');
+      assert.deepEqual(await pressed(), ['M33-1', 'M33-2']);
+      await page.tap('#board-5');
+      assert.deepEqual(await pressed(), ['M33-1', 'M33-5']);
+      await shot('4-use');
+      await page.tap('#askgo');
+      assert.match(await page.locator('.summary').innerText(), /M33-1, M33-5/);
+      await shot('5-used');
+      assert.deepEqual([(await now()).q, (await now()).gone], [3, [1, 5]]);
+      assert.deepEqual((await stored(page)).uses.at(-1).ends, [1, 5]);
+      await page.tap('#b-finish-');
+      // a number read off the wood
+      while ((await stored(page)).v !== 'stock') await page.tap('#back');
+      await page.tap('#search');
+      for (const [text, hits] of [['M33-4', 1], ['m33 - 4', 1], ['M33-5', 0], ['M33', 1], ['33', 1]]) {
+        await page.fill('#n-search', text);
+        assert.equal(await page.locator('#hits [id="p-501"]').count(), hits, text);
+      } // prettier-ignore
+      await page.fill('#n-search', '');
+      // one more by editing: a number that was never there
+      await page.tap('#p-501');
+      await page.locator('[data-a=edit]').first().tap();
+      await setState(page, (s) => (s.form.q = 4));
+      await page.tap('#next');
+      assert.match(await page.locator('#undo').innerText(), /New: M33-6/);
+      assert.match(await page.locator('.summary').innerText(), /M33-2 to M33-4, M33-6/);
+      assert.equal((await stored(page)).projects[0].plan[0].e, 3);
+    },
+    { has: 'all' },
+  ));
+
+test('one more of a piece that was the only one: the new one is the second', () =>
+  phone(async (page) => {
+    await setState(page, (s) => (s.stock = []));
+    await addFullSheet(page);
+    await page.tap('#b-start-add');
+    await page.tap('#b-am-MDF');
+    await page.tap('#b-at-6');
+    await page.locator('[data-a=full]').first().tap();
+    await page.locator('[data-a=al]').first().tap();
+    await page.tap('#next');
+    await page.tap('#next');
+    await page.waitForSelector('.write');
+    const text = await page.locator('.write').innerText();
+    assert.match(text, /M\d+-2/);
+    assert.match(text, /The one you had is M\d+-1 now/);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/6-added.png` });
+  }));
