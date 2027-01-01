@@ -1202,7 +1202,7 @@ canvas.box[data-corner] {
 #phone #sort {
   display: flex;
   align-items: center;
-  padding: 0 10px 0 14px;
+  padding: 0 13px 0 14px;
   border-right: 0;
   border-left: 0;
   border-radius: 10px 0 0 10px / 15px 0 0 15px;
@@ -1218,9 +1218,19 @@ canvas.box[data-corner] {
   padding: 0;
 }
 #phone #flip {
-  width: 44px;
+  position: relative;
+  width: 47px;
   border-left: 0;
   border-radius: 0 15px 15px 0;
+}
+/* two buttons in one shape: the line says where the one ends */
+#flip::before {
+  content: '';
+  position: absolute;
+  inset: 9px auto 9px 0;
+  width: 1px;
+  background: var(--soft);
+  opacity: 0.5;
 }
 #phone #deckswitch {
   margin-left: -5px;

@@ -11,7 +11,7 @@ What looks like a button, and what stays at the bottom of the screen. A new acti
 | Filled bright (`.main`)                 | The one next step of the screen. Never more than one at the bottom                               |
 | Underlined words (`.link`)              | Rarely needed: edit, delete, skip a question                                                     |
 
-A button with only an icon is filled too. Two that belong together share one filled shape, like what a list is sorted by and the arrow that turns it around. What is about something else stands beside it in a shape of its own, like cards or stack.
+A button with only an icon is filled too. Two that belong together share one filled shape, like what a list is sorted by and the arrow that turns it around, with a thin line between them, as each can be tapped by itself. What is about something else stands beside it in a shape of its own, like cards or stack.
 
 Never put an action into a row of a card that looks like the facts beside it. The two exceptions are screens that consist of nothing but choices: the answers to a question, and "Check and save", where every line leads to its question.
 

@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.96.2',
+    '1 Jan 2027, 11:55',
+    [
+      'In every list, a thin line separates what it is sorted by from the arrow that turns it around: one shape, two buttons.',
+    ],
+  ],
+  [
     '0.96.1',
     '1 Jan 2027, 11:37',
     [

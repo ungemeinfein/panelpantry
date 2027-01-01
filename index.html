@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6tzTVK0TxYEIy6VOJt3wSwFgH8OvKxK2d7lmKuxChEU=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4NP0rSlb1sEvysnXW+87f90bC6VQg/EidquLWRNZyVY=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1219,7 +1219,7 @@ canvas.box[data-corner] {
 #phone #sort {
   display: flex;
   align-items: center;
-  padding: 0 10px 0 14px;
+  padding: 0 13px 0 14px;
   border-right: 0;
   border-left: 0;
   border-radius: 10px 0 0 10px / 15px 0 0 15px;
@@ -1235,9 +1235,19 @@ canvas.box[data-corner] {
   padding: 0;
 }
 #phone #flip {
-  width: 44px;
+  position: relative;
+  width: 47px;
   border-left: 0;
   border-radius: 0 15px 15px 0;
+}
+/* two buttons in one shape: the line says where the one ends */
+#flip::before {
+  content: '';
+  position: absolute;
+  inset: 9px auto 9px 0;
+  width: 1px;
+  background: var(--soft);
+  opacity: 0.5;
 }
 #phone #deckswitch {
   margin-left: -5px;
@@ -12183,6 +12193,13 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.96.2',
+    '1 Jan 2027, 11:55',
+    [
+      'In every list, a thin line separates what it is sorted by from the arrow that turns it around: one shape, two buttons.',
+    ],
+  ],
   [
     '0.96.1',
     '1 Jan 2027, 11:37',
@@ -27547,7 +27564,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-81577daf') {
+    if (all.length && all.at(-1) !== 'sheet-stock-0264baee') {
       due = true;
       swap();
     }
