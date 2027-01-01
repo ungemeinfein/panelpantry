@@ -12,7 +12,9 @@ const SCENE_TILT = (15 * Math.PI) / 180, // how far the camera looks down
   // the same direction, so that they go on where those on the floor end
   SCENE_LOW = [-0.36, 0.3, 0.57],
   SCENE_MOST = 20, // sheets in view
-  SCENE_BENDS = 24; // flat strips the curved wall is made of
+  SCENE_BENDS = 24, // flat strips the bent wall is made of
+  SCENE_CURVE = 150, // radius of the curve between floor and wall
+  SCENE_RISE = 14; // strips it is made of
 let scene; // undefined = not tried yet, 0 = this browser can't
 
 const SCENE_BOX = `
@@ -27,7 +29,7 @@ uniform sampler2DShadow dark; uniform sampler2D depths;
 const float TURN = 2.39996323;
 // 1 = the lamp shines here, less = something stands in between. Close behind it the shadow is clear, farther away it is softer and
 // fainter, as light comes from all around. softest: px that its edge is wide at most, each way; reach: px after which a third is left of it
-float lit(vec3 p, vec3 n, float softest, float reach){
+float litBy(mat4 lamp, vec3 lampSize, sampler2DShadow dark, sampler2D depths, vec3 p, vec3 n, float softest, float reach){
   vec3 q = (lamp*vec4(p + n*1.3, 1)).xyz*.5+.5;
   float spin = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))))*6.2831853, sum = 0., found = 0.;
   for(int i=0;i<10;i++){
@@ -41,7 +43,8 @@ float lit(vec3 p, vec3 n, float softest, float reach){
     light += textureLod(dark, vec3(q.xy + r*vec2(cos(a),sin(a))/lampSize.xy, q.z-.0006-r*.00002), 0.);
   }
   return 1.-(1.-light/18.)*.85*exp(-gap/reach);
-}`;
+}
+float lit(vec3 p, vec3 n, float softest, float reach){ return litBy(lamp, lampSize, dark, depths, p, n, softest, reach); }`;
 const SCENE_PROGRAMS = {
   // how far the lamp can see
   depth: [
@@ -83,47 +86,44 @@ void main(){
   o = vec4(pow(c, vec3(1./2.2)),1);
 }`,
   ],
-  floor: [
+  // what it all stands in, like the backdrop of a photo studio: one piece, the floor goes over into the wall in a wide curve, without
+  // an edge anywhere, and the wall itself is bent around the sheets
+  stage: [
     `#version 300 es
-in vec3 q; uniform mat4 eye; uniform vec2 room; out vec3 p;
-void main(){ p = vec3((q.x*2.-1.)*room.x, 0, mix(-room.y, 260., q.z)); gl_Position = eye*vec4(p,1); }`,
+in vec3 q; uniform mat4 eye; uniform vec2 room; uniform vec2 wall; uniform float top; out vec3 p; out vec3 n; out float along;
+void main(){
+  float x = ((float(gl_InstanceID%${SCENE_BENDS})+q.x)/${SCENE_BENDS}.*2.-1.)*room.x, back = sqrt(wall.y*wall.y-x*x), foot = wall.x+wall.y-back+${SCENE_CURVE}.;
+  // from the front edge of the floor to the top of the wall: one strip, then those of the curve, then one again
+  float v = float(gl_InstanceID/${SCENE_BENDS})+q.z, t = clamp((v-1.)/${SCENE_RISE}., 0., 1.)*1.5707963, high = max(top, ${SCENE_CURVE + 1}.), up = max(v-${SCENE_RISE + 1}., 0.)*(high-${SCENE_CURVE}.);
+  p = vec3(x, ${SCENE_CURVE}.*(1.-cos(t))+up, mix(260., foot, min(v, 1.))-${SCENE_CURVE}.*sin(t));
+  n = vec3(-x/wall.y*sin(t), cos(t), back/wall.y*sin(t));
+  along = (20.-mix(260., foot, min(v, 1.))+${SCENE_CURVE}.*t+up)/(20.-foot+${SCENE_CURVE}.*.5707963+high); // 0 = below the front sheet, 1 = top
+  gl_Position = eye*vec4(p,1);
+  gl_Position.z = gl_Position.w*.9999; // behind every sheet, also where a wide one reaches into the curve
+}`,
     `#version 300 es
 ${SCENE_LIGHT}
-in vec3 p; out vec4 o; uniform vec2 room; uniform vec2 wall; uniform int many; uniform vec4 feet[${SCENE_MOST}]; uniform vec3 feetSize[${SCENE_MOST}];
+in vec3 p; in vec3 n; in float along; out vec4 o; uniform vec2 room; uniform float top; uniform int many; uniform vec4 feet[${SCENE_MOST}]; uniform vec3 feetSize[${SCENE_MOST}];
+uniform mat4 low; uniform vec3 lowSize; uniform sampler2DShadow lowDark; uniform sampler2D lowDepths; // the lamp for the wall
 void main(){
-  if(wall.y>0. && p.z < wall.x+wall.y-sqrt(wall.y*wall.y-p.x*p.x)) discard; // behind the wall
+  float side = p.x/(room.x*.95), pool = exp(-2.6*side*side)*smoothstep(1.,.75,abs(p.x)/room.x);
+  pool *= p.z>20. ? exp(-2.6*pow((p.z-20.)/190., 2.))*smoothstep(185.,60.,p.z) : exp(-1.1*along*along)*smoothstep(top,top*.4,p.y);
+  if(pool<.004) discard;
   float open = 1.;
   for(int i=0;i<many;i++){
     vec2 d = p.xz-feet[i].xy, u = feet[i].zw, m = .5*feetSize[i].xy;
     vec2 e = abs(vec2(dot(d,u)+m.x, dot(d,vec2(u.y,-u.x))-m.y))-m;
-    float far = length(max(e,0.)), high = feetSize[i].z;
+    float far = length(vec3(max(e,0.),p.y)), high = feetSize[i].z;
     open *= 1.-.5*exp(-far/(3.+min(high,150.)*.07));
   }
-  float sun = lit(p, vec3(0,1,0), 18., 260.), light = .36*open+.64*sun;
-  vec2 g = vec2(p.x/(room.x*.95), (p.z-20.)/(p.z>20. ? 190. : 330.));
-  float pool = exp(-2.6*dot(g,g))*smoothstep(1.,.75,abs(p.x)/room.x)*smoothstep(185.,60.,p.z);
-  float glow = .36*pool*light, shade = (1.-light)*.62*min(1.,pool*2.2);
-  o = vec4(vec3(1.,.886,.839)*glow, 1.-(1.-glow)*(1.-shade));
-}`,
-  ],
-  // a wall behind it all, bent like the back of a stage: as good as not there, but the lamp reaches it and so do the shadows
-  wall: [
-    `#version 300 es
-in vec3 q; uniform mat4 eye; uniform vec2 room; uniform vec2 wall; uniform float top; out vec3 p; out vec3 n;
-void main(){
-  float x = ((float(gl_InstanceID)+q.x)/${SCENE_BENDS}.*2.-1.)*room.x, back = sqrt(wall.y*wall.y-x*x);
-  p = vec3(x, q.z*top, wall.x+wall.y-back); n = vec3(-x,0,back)/wall.y; gl_Position = eye*vec4(p,1);
-}`,
-    `#version 300 es
-${SCENE_LIGHT}
-in vec3 p; in vec3 n; out vec4 o; uniform vec2 room; uniform float top;
-void main(){
-  float side = p.x/(room.x*.95), pool = exp(-2.6*side*side)*smoothstep(1.,.75,abs(p.x)/room.x)*exp(-1.6*p.y/top)*smoothstep(1.,.5,p.y/top);
-  if(pool<.01) discard;
-  // it begins as bright as the floor in front of it ends
-  float foot = (p.z-20.)/330., bright = mix(.36*exp(-2.6*foot*foot), .11, smoothstep(0., 70., p.y));
-  float light = .36+.64*lit(p, normalize(n), 26., 900.), glow = bright*pool*light, shade = (1.-light)*.6*min(1.,pool*2.2);
-  o = vec4(vec3(1.,.886,.839)*glow, 1.-(1.-glow)*(1.-shade));
+  vec3 up = normalize(n);
+  float rise = 1.-up.y, sun = 0.; // one lamp takes over from the other along the curve
+  if(rise<1.) sun += (1.-rise)*lit(p, up, 18., 260.);
+  if(rise>0.) sun += rise*litBy(low, lowSize, lowDark, lowDepths, p, up, 26., 900.);
+  float light = .36*open+.64*sun, glow = .32*pool*light, shade = (1.-light)*.62*min(1.,pool*2.2);
+  // a grain too fine to be seen, or there would be rings where so dark a colour goes over into the next
+  float grain = (fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))))-.5)/255.;
+  o = vec4(vec3(1.,.886,.839)*glow+grain, 1.-(1.-glow)*(1.-shade));
 }`,
   ],
 };
@@ -249,7 +249,7 @@ const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b
   dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
   unit = (a) => a.map((v) => v / Math.hypot(...a));
 // Where the camera stands. width, height: of the picture; floor: px from its lower edge to the front of the rack
-// wall, if there is one: [how far back its middle is, radius of its curve]
+// wall: [how far back its middle is, radius of its curve]
 const sceneCamera = (width, height, floor) => ({ width, height, floor, far: Math.max(1250, height * 3.6) });
 // where a point of the room lands in the picture, in px from its upper left corner
 const sceneSpot = ({ width, height, floor, far }, [x, y, z]) => {
@@ -263,7 +263,7 @@ const sceneSpot = ({ width, height, floor, far }, [x, y, z]) => {
 // absent: one of them that casts its shadow but isn't drawn, as it is on its way somewhere else
 function drawScene(camera, sheets, sharp, absent) {
   const { cv, gl, programs, maps } = scene,
-    { width, height, floor, far, wall = [0, 0] } = camera,
+    { width, height, floor, far, wall = [-320, width * 1.15] } = camera,
     c = Math.cos(SCENE_TILT),
     s = Math.sin(SCENE_TILT),
     pw = Math.round(width * sharp),
@@ -310,7 +310,7 @@ function drawScene(camera, sheets, sharp, absent) {
         ]),
       };
     },
-    lamps = (wall[1] ? [SCENE_LAMP, SCENE_LOW] : [SCENE_LAMP]).map(shine);
+    lamps = [SCENE_LAMP, SCENE_LOW].map(shine);
   const use = (name, which = 0) => {
     const { pr, at } = programs[name];
     gl.useProgram(pr);
@@ -374,20 +374,22 @@ function drawScene(camera, sheets, sharp, absent) {
   });
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  at = use('floor');
+  gl.disable(gl.CULL_FACE);
+  at = use('stage');
+  gl.uniformMatrix4fv(at.low, false, lamps[1].lamp);
+  gl.uniform3fv(at.lowSize, lamps[1].size);
+  gl.uniform1i(at.lowDark, maps[1].first);
+  gl.uniform1i(at.lowDepths, maps[1].first + 1);
+  // the height at which the wall leaves the picture; until there its light has faded
+  const over = height - floor;
+  gl.uniform1f(at.top, ((over * (far - wall[0] * c)) / far + wall[0] * s) / (c + (over * s) / far));
   const feet = sheets.slice(0, SCENE_MOST);
   gl.uniform1i(at.many, feet.length);
   if (feet.length) {
     gl.uniform4fv(at.feet, feet.flatMap((e) => [e.x, e.z, Math.cos(e.a), Math.sin(e.a)])); // prettier-ignore
     gl.uniform3fv(at.feetSize, feet.flatMap((e) => [e.wide, e.slabs.at(-1) + e.deep, e.high])); // prettier-ignore
   }
-  gl.drawArrays(gl.TRIANGLES, 30, 6);
-  if (wall[1]) {
-    gl.disable(gl.CULL_FACE);
-    at = use('wall', 1);
-    gl.uniform1f(at.top, height);
-    gl.drawArraysInstanced(gl.TRIANGLES, 30, 6, SCENE_BENDS);
-  }
+  gl.drawArraysInstanced(gl.TRIANGLES, 30, 6, SCENE_BENDS * (SCENE_RISE + 2));
   // pictures nobody needs any more
   for (const canvas of [...scene.pictures.keys()].slice(0, Math.max(0, scene.pictures.size - 90))) dropPicture(canvas);
 }

@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.99.3',
+    '1 Jan 2027, 13:15',
+    [
+      'The stack: behind the pieces, the floor goes over into the wall in one wide, smooth curve, as in a photo studio, and the wall is about as bright as the floor.',
+    ],
+  ],
+  [
     '0.99.2',
     '1 Jan 2027, 13:06',
     [
