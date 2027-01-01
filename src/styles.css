@@ -5651,6 +5651,103 @@ button small > .ral {
   width: 100%;
   height: 100%;
 }
+/* lies on the lower corner of the picture of the box, see real-size.js */
+#phone #realsize {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  min-height: 48px;
+  margin: -44px 0 10px auto;
+  padding: 0 16px 0 12px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+}
+/* One screw in real size, on a light ground, where its outline is clear. Two fingers must not change the size */
+#full.real,
+#full.real::backdrop {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+#full.real {
+  touch-action: pan-y;
+  padding-top: env(safe-area-inset-top);
+}
+#full.real .foot button {
+  flex: 1;
+  min-height: 64px;
+  margin: 0;
+  border: 0;
+  background: var(--on-accent);
+  color: var(--accent);
+}
+#full.real .foot .quiet {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--on-accent);
+  color: var(--on-accent);
+}
+#full.real .foot :is(#cardless, #cardmore) {
+  flex: 0 0 72px;
+  font-size: 30px;
+}
+.paperroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.paperroll canvas {
+  display: block;
+  width: 100%;
+}
+.cardroom {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cardwords {
+  padding: 18px 20px 16px;
+}
+.cardwords h1 {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+.cardwords p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+}
+#bankcard {
+  position: relative;
+  flex: 1;
+  box-sizing: border-box;
+  margin-left: 4px;
+  border: solid var(--on-accent);
+  border-width: 2px 2px 0;
+  background: #2a06060f;
+}
+#bankcard .ic {
+  width: 26px;
+  height: 26px;
+}
+#bankcard > i {
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px 0 0 12px;
+  background: var(--on-accent);
+  color: var(--accent);
+}
 /* the sheet on its way between the stack and its page, see flight.js. It passes behind the card at the top, as the drawing does */
 #view.flying {
   position: relative;

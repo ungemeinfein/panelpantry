@@ -289,7 +289,7 @@ Object.assign(screens, {
       button = (a, t, i = '') =>
         `<button id="u-${a}" class="quiet withicon" data-a="${a}" data-v="${s.id}">${i && icon(i)}<span>${t}</span></button>`;
     return {
-      h: `${(inPaint(s) || s.k === 'box') && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
+      h: `${(inPaint(s) || s.k === 'box') && deckCan() ? paintPageHtml(s) : ''}${realButton(s)}${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymenu" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
           ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : [[tr('Kind'), kindName(s)]]), // prettier-ignore

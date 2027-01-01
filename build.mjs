@@ -30,11 +30,11 @@ const addressOnlyHere = (name, text, times) => {
 // prettier-ignore
 export const SCRIPTS = [
   // no screen involved
-  'platform', 'language-choice', 'de', 'language', 'helpers', 'presets', 'prices', 'state', 'stock', 'blocks', 'numbers', 'endings', 'cutting', 'usage', 'projects', 'samples', 'sentence', 'sentence-de', 'merge', 'days', 'similar', 'ral', 'paint-types', 'hardware-kinds', 'barcode',
+  'platform', 'language-choice', 'de', 'language', 'helpers', 'presets', 'prices', 'state', 'stock', 'blocks', 'numbers', 'endings', 'cutting', 'usage', 'projects', 'samples', 'sentence', 'sentence-de', 'merge', 'days', 'similar', 'ral', 'paint-types', 'hardware-kinds', 'barcode', 'screen-scale',
   // pieces of screen
   'icons', 'textures', 'reference', 'pencil', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
-  'keyboard', 'bars', 'render', 'undo', 'actions', 'found', 'project-actions', 'receipts', 'supplies', 'supply-form', 'supply-twin', 'colour-card', 'scan', 'supply-list', 'colour-fan', 'saved-colours', 'search', 'extras', 'tasks', 'wheel', 'deck-scene', 'deck', 'flight', 'paint-row', 'paint-scene', 'screw-box', 'screw-head', 'paint-deck', 'paint-page', 'paint-thumb', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'buy-more', 'shop',
+  'keyboard', 'bars', 'render', 'undo', 'actions', 'found', 'project-actions', 'receipts', 'supplies', 'supply-form', 'supply-twin', 'colour-card', 'scan', 'supply-list', 'colour-fan', 'saved-colours', 'search', 'extras', 'tasks', 'wheel', 'deck-scene', 'deck', 'flight', 'paint-row', 'paint-scene', 'screw-box', 'screw-head', 'paint-deck', 'paint-page', 'paint-thumb', 'real-size', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'buy-more', 'shop',
   'shop-line', 'ran-out', 'delete', 'card-menu', 'share-link', 'share', 'statistics', 'settings', 'plan', 'pile', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos', 'sync-receipts', 'visitor', 'guests', 'own-stock', 'guest-view', 'delete-account', 'privacy',
   // last, as start.js sets everything going
   'start', 'update',

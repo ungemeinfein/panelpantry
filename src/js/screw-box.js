@@ -10,7 +10,7 @@ const BOX_BROWN = '#b3895c',
 const boxPaper = (s) => (/\bspax\b/i.test(s.name || '') ? BOX_GREEN : BOX_BROWN);
 // all that changes how it looks, for the small pictures
 const boxLook = (s) =>
-  JSON.stringify({ k: 'box', kind: hardwareKind(s), name: boxPaper(s) === BOX_GREEN ? 'Spax' : '', len: s.len, d: s.d, per: perBox(s), head: s.head, drive: s.drive }); // prettier-ignore
+  JSON.stringify({ k: 'box', kind: hardwareKind(s), name: `${boxPaper(s) === BOX_GREEN ? 'Spax ' : ''}${METALS[metalOf(s)][1]}`, len: s.len, d: s.d, per: perBox(s), head: s.head, drive: s.drive }); // prettier-ignore
 
 // A box with edges that are a little round, as light catches them. print = where on the front the picture is: 1 = all of it
 function boxMesh(w, h, d, round, print) {
@@ -99,25 +99,23 @@ function boxParts(size, open) {
 
 // ---- what is printed on the front
 
-// Outlines of heads from the top of the screw down: [how far along, half as wide], in thicknesses of the screw. The last one is the shank
-const HEAD_SHAPES = {
-  sunk: [[0, 1], [0.12, 1], [0.8, 0.45]],
-  raised: [[0, 0.3], [0.1, 0.7], [0.3, 1], [0.42, 1], [1.1, 0.45]],
-  round: [[0, 0.35], [0.1, 0.75], [0.35, 1], [0.65, 1], [0.66, 0.45]],
-  washer: [[0, 0.5], [0.12, 0.9], [0.4, 1.3], [0.6, 1.35], [0.64, 0.75], [1.15, 0.45]],
-  hex: [[0, 0.85], [0.06, 0.95], [0.75, 0.95], [0.76, 0.45]],
-  cylinder: [[0, 0.72], [0.06, 0.78], [0.85, 0.78], [0.86, 0.45]],
-  nail: [[0, 1.05], [0.16, 1.05], [0.4, 0.45]],
-}; // prettier-ignore
+// The outline of a head from its top down: [how far along, half as wide], in thicknesses of the screw. The same ones as in the close-up
+const headShape = (shape) =>
+  shape === 'nail'
+    ? [[0, 1.05], [0.16, 1.05], [0.4, 0.5]]
+    : shape === 'hex'
+      ? [[0, 0.88], [0.06, 0.95], [0.77, 0.95], [0.78, 0.42]]
+      : CLOSE_HEADS[shape][0].map(([wide, down]) => [down, wide]); // prettier-ignore
 // one lying from x, y to the right, turned by a. len and d in px
-function drawFastener(g, x, y, a, len, d, shape, light = 1) {
-  const head = HEAD_SHAPES[shape],
+function drawFastener(g, x, y, a, len, d, shape, metal, light = 1) {
+  const head = headShape(shape),
     nail = shape === 'nail',
-    tone = (v) => `rgb(${[v, v * 0.985, v * 0.95].map((c) => Math.round(Math.min(255, c * light))).join()})`,
+    core = nail ? 0.5 : 0.38, // half as thick; what a screw is called by is its thread
+    tone = (v) => `rgb(${METALS[metal][0].map((c) => Math.round(Math.min(255, v * c * light))).join()})`,
     shade = g.createLinearGradient(0, -d, 0, d),
     from = head.at(-1)[0] * d,
     tip = len - d * (nail ? 1.1 : 1.7),
-    at = [...head.map(([p, r]) => [p * d, r * d]), [tip, 0.45 * d], [len, 0]];
+    at = [...head.map(([p, r]) => [p * d, r * d]), [tip, core * d], [len, 0]];
   for (const [p, v] of [
     [0, 120],
     [0.3, 222],
@@ -135,11 +133,19 @@ function drawFastener(g, x, y, a, len, d, shape, light = 1) {
   g.closePath();
   g.fillStyle = shade;
   g.fill();
+  // the shank is a round bar of its own, darker towards its edges
+  const bar = g.createLinearGradient(0, -core * d, 0, core * d);
+  for (const [p, v] of [[0, 96], [0.3, 205], [0.45, 246], [0.7, 150], [1, 70]]) bar.addColorStop(p, tone(v)); // prettier-ignore
+  g.save();
+  g.clip();
+  g.fillStyle = bar;
+  g.fillRect(from, -d / 2, len - from, d);
+  g.restore();
   if (!nail) {
     // the thread: it stands out a little at both edges
     g.lineWidth = Math.max(0.8, d * 0.13);
     for (let p = from + d * 0.5; p < len - d * 0.4; p += d * 0.5) {
-      const r = (p < tip ? 0.56 : 0.56 * (1 - (p - tip) / (len - tip))) * d;
+      const r = (p < tip ? 0.5 : 0.5 * (1 - (p - tip) / (len - tip))) * d;
       for (const [off, v] of [
         [0, 78],
         [d * 0.13, 236],
@@ -183,7 +189,17 @@ function boxFront(s, font, open) {
   for (let i = 0; i < many; i++) {
     const a = (R(2) > 1 ? Math.PI : 0) + (R(2) - 1) * 0.75,
       [mx, my] = [x0 + R(x1 - x0), y0 + R(y1 - y0)];
-    drawFastener(g, mx - (Math.cos(a) * l) / 2, my - (Math.sin(a) * l) / 2, a, l, t, shape, 0.42 + (0.6 * i) / many);
+    drawFastener(
+      g,
+      mx - (Math.cos(a) * l) / 2,
+      my - (Math.sin(a) * l) / 2,
+      a,
+      l,
+      t,
+      shape,
+      metalOf(s),
+      0.42 + (0.6 * i) / many,
+    );
   }
   // the film over it
   const film = g.createLinearGradient(x0, y0, x1, y1);
@@ -217,7 +233,7 @@ function boxFront(s, font, open) {
   g.fillStyle = '#fbfaf8';
   g.fill();
   const thick = Math.min(high * 0.13, Math.max(high * 0.055, (inner * d) / len));
-  drawFastener(g, a + m, top + high * 0.19, 0, inner, thick, shape);
+  drawFastener(g, a + m, top + high * 0.19, 0, inner, thick, shape, metalOf(s));
   g.fillStyle = ink;
   const size = screwText(s).replace(/ mm$/, '');
   text(size || kindName(s), high * 0.34, 700, top + high * 0.63);

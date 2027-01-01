@@ -36,9 +36,10 @@ const files = [
   'backup',
   'barcode',
   'paint-row',
+  'screen-scale',
 ];
 const names =
-  'readHardware hardwareInName kindBeside toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize boxSize perBox containerPile containerRow ovalReach newId canon timeAgo readRal readSaved readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace TONES toneOf readPaintType setPaintType lostWithType readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
+  'readHardware hardwareInName kindBeside toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize boxSize perBox screenWide metalOf containerPile containerRow ovalReach newId canon timeAgo readRal readSaved readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace TONES toneOf readPaintType setPaintType lostWithType readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
 const load = (language) =>
   new Function(
     'document',
@@ -1108,6 +1109,40 @@ test('boxes of screws: three sizes by how much room the screws take, and several
           corners.slice(i + 1).forEach((b) => assert.ok(apart(a, b), `${volume} ${many} ${seed}`)),
         );
       }
+});
+
+test('the metal of a screw is read from its name, and without a word it is yellow for screws and steel for nails', () => {
+  const metal = (name, more) => app.metalOf({ k: 'box', name, ...more });
+  for (const [name, is] of [
+    ['Spax', 'yellow'],
+    ['Spanplattenschrauben gelb verzinkt', 'yellow'],
+    ['Terrassenschrauben Edelstahl A2', 'stainless'],
+    ['Deck screws V4A', 'stainless'],
+    ['Spax WIROX', 'zinc'],
+    ['Messing Linsenkopf', 'brass'],
+    ['Copper', 'copper'],
+    ['Schnellbauschrauben schwarz', 'black'],
+  ])
+    assert.equal(metal(name), is, name);
+  assert.equal(metal('Nails', { kind: 'nails' }), 'steel');
+  assert.equal(metal('Nägel verzinkt', { kind: 'nails' }), 'zinc');
+});
+
+test('how wide the screen of a phone is: by its model on Android, by the size it reports on an iPhone, and never a guess', () => {
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)',
+    wide = (...args) => Math.round(app.screenWide(...args) * 10) / 10;
+  assert.equal(wide('Pixel 9a', 'Android 10; K', [412, 924], 3), 65);
+  assert.equal(wide('SM-S921B', 'Android 10; K', [360, 780], 3), 65.9);
+  assert.equal(wide('', iphone, [402, 874], 3), 66.6);
+  assert.equal(wide('', iphone, [414, 896], 2), 64.5, 'an iPhone 11');
+  assert.equal(wide('', iphone, [414, 896], 3), 68.9, 'an iPhone 11 Pro Max');
+  for (const unknown of [
+    ['', iphone, [375, 812], 3], // a mini, an X, or a Pro Max set to larger text
+    ['Pixel 99', 'Android 10; K', [412, 924], 3],
+    ['', 'Android 10; K', [402, 874], 3],
+    ['', 'Windows NT 10.0', [1080, 1920], 1],
+  ])
+    assert.equal(wide(...unknown), 0);
 });
 
 test('the record of each day: what was added and used, slips left out, two devices added up', () => {

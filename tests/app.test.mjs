@@ -6485,3 +6485,64 @@ test('hardware has a kind, screws have a head and a drive, and nails have neithe
     s = await supply(page, 'Nails');
     assert.deepEqual([s.kind, s.head, s.drive, s.len, s.per], ['nails', undefined, undefined, 50, 250]);
   }));
+test('a screw in real size: right away on a phone that is known, after a bank card on others, which is asked once', () => {
+  const look = async (page) => {
+      await lookAt(page, 'hardware');
+      await page.tap('#b-start-supplies');
+      await page.tap('.supply:has-text("Long")');
+      await page.tap('#realsize');
+    },
+    long = { id: 901, k: 'box', name: 'Long', len: 200, d: 6, q: 1, o: 0, ml: 0, loc: '', no: '', pics: [], low: 0, on: 1, drive: 'torx' }, // prettier-ignore
+    // as high as it is drawn: 200 mm and the room above and below
+    scale = async (page) => ((await page.locator('#realscrew').boundingBox()).height - 64) / 200,
+    start = async (page, model) => {
+      await page.addInitScript((model) => Object.defineProperty(navigator, 'userAgentData', { value: { getHighEntropyValues: async () => ({ model }) } }), model); // prettier-ignore
+      await page.evaluate((long) => {
+        const s = { ...JSON.parse(localStorage.getItem('sheet-stock')), supplies: [long, { ...long, id: 902, name: 'Short', d: 0 }] }; // prettier-ignore
+        addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+      }, long);
+      await page.reload();
+      await page.waitForSelector('#b-start-stock');
+      await look(page);
+    };
+  return Promise.all([
+    phone(
+      async (page) => {
+        await start(page, 'Pixel 9a');
+        await page.waitForSelector('#realscrew');
+        const wide = (1080 / 422) * 25.4;
+        assert.ok(Math.abs((await scale(page)) - 412 / wide) < 0.01, 'by the width of its screen');
+        await page.goBack();
+        await page.waitForSelector('dialog[open]', { state: 'detached' });
+        await page.tap('#back');
+        await page.tap('.supply:has-text("Short")');
+        await page.waitForSelector('#paintbox canvas');
+        assert.equal(await page.locator('#realsize').count(), 0, 'not without a thickness');
+      },
+      { viewport: { width: 412, height: 924 } },
+    ),
+    phone(async (page) => {
+      await start(page, 'Nobody knows');
+      const card = page.locator('#bankcard'),
+        wide = async () => (await card.boundingBox()).width,
+        before = await wide();
+      assert.ok(Math.abs(before - 53.98 * 6) < 1);
+      await page.tap('#cardmore');
+      await page.mouse.move(300, 400);
+      await page.mouse.down();
+      await page.mouse.move(280, 400, { steps: 3 });
+      await page.mouse.up();
+      const fits = await wide();
+      assert.ok(Math.abs(fits - (before - 19.5)) < 0.6, 'a button for fine steps, a finger for the rest');
+      await page.tap('#cardfits');
+      assert.ok(Math.abs((await scale(page)) - fits / 53.98) < 0.02);
+      await page.tap('#shut');
+      await page.reload(); // it opens where it was
+      await page.tap('#realsize');
+      await page.waitForSelector('#realscrew'); // it knows from now on
+      assert.ok(Math.abs((await scale(page)) - fits / 53.98) < 0.02);
+      await page.tap('#checksize');
+      await card.waitFor();
+    }),
+  ]);
+});

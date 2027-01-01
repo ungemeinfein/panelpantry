@@ -43,7 +43,7 @@ function placePaintPage(turnsIn) {
     room = Math.min(W, 460); // on a wide screen the two stay together
   if (hasCloseUp(p) && p.k === 'box') {
     const radius = Math.min(room * 0.165, H * 0.3);
-    pageThing.close = [W / 2 + room / 2 - radius - 14, H * 0.5, radius];
+    pageThing.close = [W / 2 + room / 2 - radius - 14, H * 0.43, radius];
     pageThing.x = -room * 0.155;
   }
   pileUp(

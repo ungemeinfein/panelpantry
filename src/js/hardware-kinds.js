@@ -71,6 +71,21 @@ const boxSize = (s) => {
   const room = perBox(s) * (toNumber(s.len) || 40) * (toNumber(s.d) || 4) ** 2;
   return !room ? 2 : room < 90000 ? 1 : room < 300000 ? 2 : 3;
 };
+// What they are made of is not asked, only seen in the drawings where the name says it, as it is printed on many boxes. Most wood screws are
+// yellow zinc-plated, so that is what one without a word is; nails are bare steel. [colour as shares of red, green and blue, how it is called,
+// what is read as it], the first that fits counts: “gelb verzinkt” is yellow
+const METALS = {
+  yellow: [[1.2, 0.87, 0.48], 'yellow', /gelb|yellow|\bgold/i],
+  copper: [[1.02, 0.6, 0.42], 'copper', /kupfer|copper/i],
+  brass: [[1.15, 1.0, 0.5], 'brass', /messing|brass/i],
+  black: [[0.3, 0.3, 0.32], 'black', /schwarz|black|phosphat|br(ü|ue)niert/i],
+  stainless: [[1.1, 1.09, 1.07], 'stainless', /edelstahl|stainless|rostfrei|inox|nirosta|\b[av][24]a?\b/i],
+  zinc: [[1.0, 1.02, 1.05], 'zinc', /verzinkt|galvani[sz]ed|zinc|wirox|silber|silver/i],
+  steel: [[0.9, 0.89, 0.87], '', null],
+};
+const metalOf = (s) =>
+  Object.keys(METALS).find((k) => METALS[k][2]?.test(s.name || '')) ||
+  (hardwareKind(s) === 'nails' ? 'steel' : 'yellow');
 // what is saved of these
 const readHardware = (x) => {
   const kind = hardwareKind(x);

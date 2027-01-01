@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.123',
+    '1 Jan 2027, 17:29',
+    [
+      '“Real size” below the picture of a box of screws or nails fills the screen with one of them, as large as it really is, with a ruler beside it and its head from above. Hold one against it to compare. It is there as soon as length and thickness are entered.',
+      'Common phones are recognised, so it fits right away. On others it asks once to lay a bank card on the screen and to move a line until it fits. “Size off?” leads there too.',
+      'Screws are golden in all drawings, as most wood screws are. Where the name says so, they look like stainless steel (also A2 and A4), zinc-plated, brass, copper or black. Nails are plain steel.',
+      'A screw that is longer than the screen is moved up and down. Length and thickness are exact, the width of the head is the usual one for that thickness.',
+    ],
+  ],
+  [
     '0.122',
     '1 Jan 2027, 17:13',
     [

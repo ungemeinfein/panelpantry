@@ -1301,6 +1301,19 @@ const DE = {
   'All heads': 'Alle Köpfe',
   'Filter by drive': 'Nach Antrieb filtern',
   'All drives': 'Alle Antriebe',
+  // real-size.js
+  'Real size': 'Echte Größe',
+  '{0} in real size': '{0} in echter Größe',
+  'Size off?': 'Passt nicht?',
+  'Check the size': 'Größe prüfen',
+  'Lay a bank card here': 'Bankkarte hier auflegen',
+  'This screen’s size isn’t known yet. It only takes this once.':
+    'Die Größe dieses Bildschirms ist noch nicht bekannt. Das ist nur einmal nötig.',
+  'Put its left edge on the left line, then move the right line until the card fits.':
+    'Die linke Kante an die linke Linie legen, dann die rechte Linie schieben, bis die Karte passt.',
+  Narrower: 'Schmaler',
+  Wider: 'Breiter',
+  'It fits': 'Passt',
   // screw-box.js, and how many are in a box
   'How many in one box (optional)': 'Wie viele pro Packung (optional)',
   '9999 in one box is the most.': 'Mehr als 9999 pro Packung geht nicht.',

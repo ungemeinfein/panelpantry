@@ -27,7 +27,7 @@ const CLOSE_PROGRAM = [
 in vec3 q; void main(){ gl_Position = vec4(gl_VertexID==1 ? 3. : -1., gl_VertexID==2 ? 3. : -1., 0., 1.); }`,
   `#version 300 es
 precision highp float;
-out vec4 o; uniform vec4 spot; uniform vec2 outline[${HEAD_POINTS}]; uniform int many, drive; uniform bool hex; uniform float wide, turn, rise, lean;
+out vec4 o; uniform vec4 spot; uniform vec3 metal; uniform vec2 outline[${HEAD_POINTS}]; uniform int many, drive; uniform bool hex, bare; uniform float wide, turn, rise, lean;
 float box(vec2 p, vec2 b){ vec2 d = abs(p)-b; return length(max(d,0.))+min(max(d.x,d.y),0.); }
 float six(vec2 p, float r){ p = abs(p); return max(p.x*.866+p.y*.5, p.y)-r; }
 // the outline as a shape of its own, mirrored at the axis
@@ -105,8 +105,11 @@ void main(){
     seen.xy = by(-lean)*seen.xy; // the light leans with nothing
     vec3 mirror = reflect(vec3(0,0,-1), seen);
     float light = .62*room(mirror)+.38*(.2+.8*max(0.,dot(seen,normalize(vec3(-.4,.7,.6)))));
-    tone = mix(back, pow(min(vec3(1.),light*open*vec3(1.16,1.135,1.09)),vec3(.8)), hit);
+    vec3 steel = pow(min(vec3(1.),light*open*metal),vec3(.8));
+    if(bare){ o = vec4(min(vec3(1.),steel*1.45),1.)*hit; return; }
+    tone = mix(back, steel, hit);
   }
+  if(bare) discard;
   float ring = smoothstep(1.-3.2*dot1*spot.z/60.,1.-2.*dot1*spot.z/60.,far);
   tone = mix(tone, vec3(.70,.60,.59), ring);
   o = vec4(tone,1.)*in1;
@@ -114,8 +117,9 @@ void main(){
 ];
 
 const hasCloseUp = (s) => !!(headName(s) || driveName(s));
-// after the box, in the same picture. at = its middle from the top left corner and its radius, in px, turn = how far the finger turned it
-function drawCloseUp(s, [x, y, radius], camera, sharp, turn) {
+// after the box, in the same picture. at = its middle from the top left corner and its radius, in px, turn = how far the finger turned it.
+// thick = only the screw, straight from above, and so many px thick
+function drawCloseUp(s, [x, y, radius], camera, sharp, turn, thick) {
   const { gl, cv } = scene;
   scene.close ??= sceneProgram(gl, CLOSE_PROGRAM) || 0;
   if (!scene.close || !hasCloseUp(s)) return false; // the phone can't, or nothing is known
@@ -132,17 +136,38 @@ function drawCloseUp(s, [x, y, radius], camera, sharp, turn) {
   gl.disable(gl.CULL_FACE);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.uniform4f(at.spot, cx, cy, r, (head === 'washer' ? 1.66 : 1.42) / size);
+  gl.uniform4f(at.spot, cx, cy, r, thick ? radius / thick : (head === 'washer' ? 1.66 : 1.42) / size);
+  gl.uniform1i(at.bare, thick ? 1 : 0);
+  gl.uniform3fv(at.metal, METALS[metalOf(s)][0]);
   gl.uniform2fv(at.outline, outline.flat());
   gl.uniform1i(at.many, outline.length);
   gl.uniform1i(at.drive, drive);
   gl.uniform1i(at.hex, head === 'hex' ? 1 : 0);
   gl.uniform1f(at.wide, wide);
-  gl.uniform1f(at.turn, turn + 0.3);
-  gl.uniform1f(at.rise, !head ? Math.PI / 2 : drive ? 0.8 : 0.3);
-  gl.uniform1f(at.lean, head ? 0.3 : 0);
+  gl.uniform1f(at.turn, thick ? 0 : turn + 0.3);
+  gl.uniform1f(at.rise, !head || thick ? Math.PI / 2 : drive ? 0.8 : 0.3);
+  gl.uniform1f(at.lean, head && !thick ? 0.3 : 0);
   gl.bindVertexArray(null);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.disable(gl.BLEND);
   return true;
+}
+// The same one by itself, straight from above, for a screw that is so many px thick: a canvas with side = its size and air = what is free
+// around the head, in px. Nothing if the phone can't
+function headFromAbove(s, thick) {
+  if (!getScene()) return null;
+  const { cv, gl } = scene,
+    radius = Math.ceil(thick * 1.5) + 2,
+    side = 2 * radius,
+    sharp = Math.min(devicePixelRatio || 1, 3),
+    c = document.createElement('canvas'),
+    wide = { hex: 0.97, cylinder: 0.8, washer: 1.39 }[headName(s) ? s.head : ''] || 1.03;
+  c.width = c.height = cv.width = cv.height = Math.round(side * sharp);
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const drawn = drawCloseUp(s, [radius, radius, radius], null, sharp, 0, thick);
+  if (drawn) c.getContext('2d').drawImage(cv, 0, 0);
+  if (pageThing) paintPage(pageThing.yaw); // the page behind it is drawn by the same scene
+  return drawn ? Object.assign(c, { side, air: radius - wide * thick }) : null;
 }
