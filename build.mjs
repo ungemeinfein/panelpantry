@@ -32,7 +32,7 @@ export const SCRIPTS = [
   // no screen involved
   'platform', 'language-choice', 'de', 'language', 'helpers', 'presets', 'prices', 'state', 'stock', 'blocks', 'numbers', 'endings', 'cutting', 'usage', 'projects', 'samples', 'sentence', 'sentence-de', 'merge', 'days', 'similar', 'ral', 'barcode',
   // pieces of screen
-  'icons', 'textures', 'reference', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
+  'icons', 'textures', 'reference', 'pencil', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
   'keyboard', 'render', 'undo', 'actions', 'project-actions', 'receipts', 'supplies', 'supply-form', 'supply-twin', 'colour-card', 'scan', 'supply-list', 'search', 'extras', 'tasks', 'wheel', 'deck-scene', 'deck', 'flight', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'buy-more', 'shop',
   'shop-line', 'ran-out', 'delete', 'card-menu', 'share-link', 'share', 'statistics', 'settings', 'plan', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos', 'sync-receipts', 'visitor', 'guests', 'own-stock', 'guest-view', 'delete-account', 'privacy',

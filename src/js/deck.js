@@ -145,30 +145,9 @@ function paintSheet(e, number = e.number, fine = 1) {
     // measured from the lower right corner, so they lie to the number as on the other drawings
     area = ([x, y, l, b]) => [face.width - (y + b) * k, face.height - (x + l) * k, b * k, l * k],
     outline = ([x, y, w, h]) => g.strokeRect(x + d, y + d, w - 2 * d, h - 2 * d);
-  // what is reserved, grey and hatched as on every other drawing
-  for (const held of areas.held) {
-    const [x, y, w, h] = area(held);
-    g.save();
-    g.beginPath();
-    g.rect(x, y, w, h);
-    g.clip();
-    g.fillStyle = 'rgba(66,62,62,.66)';
-    g.fillRect(x, y, w, h);
-    g.strokeStyle = 'rgba(255,255,255,.3)';
-    g.lineWidth = 1.2 * d;
-    g.beginPath();
-    for (let i = 0; i < w + h; i += 11 * d) {
-      g.moveTo(x + i, y);
-      g.lineTo(x + i - h, y + h);
-    }
-    g.stroke();
-    g.restore();
-    g.strokeStyle = '#fff';
-    g.lineWidth = 1.5 * d;
-    g.setLineDash([6 * d, 4 * d]);
-    outline([x, y, w, h]);
-    g.setLineDash([]);
-  }
+  // what is reserved, in pencil as on every other drawing
+  for (const held of areas.held)
+    pencilArea(g, held, (u, v) => [face.width - v * k, face.height - u * k], { size: longSide(p), dark: isDarkWood(p), d: d / fine }); // prettier-ignore
   // what Find would cut from it, red as everywhere
   const red = getComputedStyle($('phone')).getPropertyValue('--cut');
   for (const cut of e.cuts) {

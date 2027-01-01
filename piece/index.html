@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AldgVeFyw694cf8IFGtNYSHRHjFQQHvjSGYymixAmbA='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Pr4+vHuQrSMxhloeVw/aM6H1NnZhXaeVcm8GAuPO8MA='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -1157,13 +1157,14 @@ function numberOnWood(no, W, L, k, most) {
 const onNumber = ({ box, m }, [x1, y1, x2, y2]) =>
   x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2;
 const aroundNumber = ({ box }, [x, y, l, b]) => x <= box[0] && y <= box[1] && x + l >= box[2] && y + b >= box[3];
-// a dark pen, or chalk where the wood itself is dark
-const penFor = (p) => {
+const isDarkWood = (p) => {
   const [r, g, b] = paintTexture(p.m, p.t, 'top', 100, 100)
     .avg.match(/[\d.]+/g)
     .map(Number);
-  return 0.299 * r + 0.587 * g + 0.114 * b > 110 ? '#2b211b' : '#fff';
+  return 0.299 * r + 0.587 * g + 0.114 * b <= 110;
 };
+// a dark pen, or chalk where the wood itself is dark
+const penFor = (p) => (isDarkWood(p) ? '#fff' : '#2b211b');
 // On its page the big drawing floats behind the card at the top: while the page scrolls it slips under that card a little faster than
 // the page moves, and tips flatter, as if one looked past it. In full screen it stays as it is.
 const scrollTip = (cv) =>
@@ -1420,35 +1421,16 @@ function paintBox(cv, way) {
     red = css.getPropertyValue('--cut'),
     ink = css.getPropertyValue('--ink'),
     bg = css.getPropertyValue('--card');
-  // what is reserved: greyed out and hatched, with a dashed edge, as it is only an example of where
+  // what is reserved, in pencil on the wood
   if (big && !way) cv.areas = [];
   for (const [x, y, l, b, , key] of way?.sizes ? [] : held) {
     const top = [at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)];
-    for (const q of [top, ...(y === 0 ? [side(x, 0, x + l, 0)] : []), ...(x === 0 ? [side(0, y + b, 0, y)] : [])]) {
-      if (!seen(q)) continue;
-      path(q);
-      g.fillStyle = 'rgba(66,62,62,.66)';
-      g.fill();
-    }
     if (big && !way) cv.areas.unshift({ q: top, key });
     g.save();
-    path(top);
+    path([at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)]);
     g.clip();
-    g.strokeStyle = 'rgba(255,255,255,.3)';
-    g.lineWidth = mini ? 1 : 1.5;
-    g.beginPath();
-    for (let d = 0, step = Math.max(L, W) / (mini ? 11 : 26); d < l + b; d += step) {
-      g.moveTo(...at(x + d, T, y).slice(0, 2));
-      g.lineTo(...at(x + d - b, T, y + b).slice(0, 2));
-    }
-    g.stroke();
+    pencilArea(g, [x, y, l, b], (u, v) => at(u, T, v), { size: Math.max(L, W), small: !big, dark: isDarkWood(p) });
     g.restore();
-    path(top);
-    g.strokeStyle = '#fff';
-    g.lineWidth = mini ? 1 : 1.5;
-    g.setLineDash(mini ? [3, 2] : [6, 4]);
-    g.stroke();
-    g.setLineDash([]);
   }
   for (const [x, y, l, b] of way?.sizes ? [] : P)
     for (const [q, o] of [

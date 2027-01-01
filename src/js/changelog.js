@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.96.4',
+    '1 Jan 2027, 12:06',
+    [
+      'What is reserved is marked on the wood by hand, with a pencil outline and loose diagonal lines, and in chalk on dark wood. In all lists, on the page of a piece and in the stack; the cutting plan stays a technical drawing.',
+    ],
+  ],
+  [
     '0.96.3',
     '1 Jan 2027, 12:01',
     [

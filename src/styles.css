@@ -2067,9 +2067,13 @@ button.stage,
   width: 18px;
   height: 13px;
   margin-right: 8px;
+  border: 1.5px solid #3a3436;
+  background: repeating-linear-gradient(-45deg, #665a50 0 1px, #d9c29b 1px 4px); /* pencil on wood, see pencil.js */
+  vertical-align: -1px;
+}
+#view:has(canvas.flat) .saw.key i {
   border: 1.5px dashed var(--ink);
   background: rgba(66, 62, 62, 0.66);
-  vertical-align: -1px;
 }
 .saw .ic {
   width: 21px;
