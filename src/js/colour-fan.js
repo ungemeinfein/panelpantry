@@ -2,7 +2,7 @@
 // its own on the home screen beside My paint. Two ways to look at it, and the button that changes between them is the one of the lists:
 //
 //   the fan   after the paper one of a paint shop, but only the idea of it: plain strips side by side, none on top of another, and the
-//             chosen one lifts out a little. They are in the order of the rainbow, so what is alike lies side by side. Browns are with the yellows and reds they are made of, greys, white and black are at the end
+//             chosen one stands upright with a dot below, while the numbers on the others are dimmed. They are in the order of the rainbow, so what is alike lies side by side. Browns are with the yellows and reds they are made of, greys, white and black are at the end
 //   the tiles two beside each other, by number, with a chip for each group of colours. Searching always shows these
 //
 // In both a tap opens the colour full screen, where a swipe leads to the next one, see colour-card.js. What he has in stock has a tick.
@@ -59,7 +59,7 @@ const fanHtml = () => {
   const middle = fanStrips.map((s) => ralColour(s[Math.floor(s.length / 2)])),
     swatch = (c) =>
       `<button id="fan-${c}"${c === fanSought ? ' class="sought"' : ''} data-a="fancolour" data-v="${c}" style="background:${ralColour(c)};color:${inkOn(c)}"><span>${c}</span><span class="vh"> ${ralName(c)}</span>${swatchMarks(c)}</button>`;
-  return `<div id="fan"><div id="fanstage">${fanStrips.map((s) => `<div class="strip">${s.map(swatch).join('')}</div>`).join('')}</div><div id="fansteps">${fanStrips.map(() => '<i></i>').join('')}</div></div>
+  return `<div id="fan"><div id="fanstage">${fanStrips.map((s) => `<div class="strip">${s.map(swatch).join('')}</div>`).join('')}<i id="fandot"></i></div><div id="fansteps">${fanStrips.map(() => '<i></i>').join('')}</div></div>
 <input type="range" id="fanslide" min="0" max="${fanStrips.length - 1}" step="1" aria-label="${tr('Turn the fan')}" style="--rainbow:${middle.join()}">`;
 };
 const tilesHtml = (codes) =>
@@ -118,7 +118,7 @@ function paintFan() {
     for (const b of s.children) b.tabIndex = i === front ? 0 : -1;
     s.style.visibility = far > 5 ? 'hidden' : '';
     if (far > 5) return;
-    s.style.transform = `rotate(${(d * apart).toFixed(2)}deg) translateY(${(-6 * Math.max(0, 1 - far)).toFixed(2)}cqh)`;
+    s.style.transform = `rotate(${(d * apart).toFixed(2)}deg)`;
   });
   const slide = $('fanslide');
   slide.value = front;

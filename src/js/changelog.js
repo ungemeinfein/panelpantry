@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.112.1',
+    '1 Jan 2027, 15:25',
+    [
+      'In the colour fan, the chosen strip stays in line with the others instead of moving up. The numbers on the strips at the side are dimmed, the colours are not, and a small dot marks the chosen strip.',
+    ],
+  ],
+  [
     '0.112',
     '1 Jan 2027, 15:15',
     [
