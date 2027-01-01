@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4rofvPc7LFTq9tw5I+/KZEeHbcYoxE+JuViKULQuOYU=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UuAC3u0EO7YnmoIkKaDHFO88LKPsnq2JOOskVfGOefE=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4523,6 +4523,7 @@ button small > .ral {
   transform: none;
 }
 #full.colour section {
+  position: relative;
   flex: none;
   padding: 20px var(--side) max(16px, env(safe-area-inset-bottom));
   background: #fff;
@@ -4534,6 +4535,7 @@ button small > .ral {
 }
 #full.colour h2 {
   margin: 0;
+  padding-right: 64px;
   font-size: 34px;
   line-height: 1.1;
 }
@@ -4570,45 +4572,43 @@ button small > .ral {
   display: block;
   font-size: 15px;
 }
-/* on the colour itself. White with a rim of its own, so they stand out from every one of the 216 */
-#full.colour .above {
+#full.colour section #shut {
   position: absolute;
-  z-index: 1;
-  top: max(12px, env(safe-area-inset-top));
-  left: var(--side);
+  z-index: 1; /* above the values, which come later */
+  top: 10px;
   right: var(--side);
+  display: grid;
+  place-items: center;
+  width: 52px;
+  min-height: 52px;
+  margin: 0;
+  padding: 0;
+}
+#full.colour :is(#shut, #savecolour) .ic {
+  width: 26px;
+  height: 26px;
+}
+#lastrow {
   display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  pointer-events: none;
+  gap: 8px;
+  margin-top: 14px;
 }
-#full.colour:has(section[hidden]) .above {
-  display: none;
-}
-#full.colour .above button {
+#savecolour {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-width: 56px;
-  min-height: 56px;
-  margin: 0;
+  gap: 10px;
+  min-height: 64px;
+}
+/* beside another button the bookmark says enough */
+#savecolour:not(:only-child) {
+  flex: 0 0 64px;
   padding: 0;
-  border: 0;
-  border-radius: 28px;
-  background: #fff;
-  color: #1d1d1d;
-  box-shadow:
-    0 0 0 1px #0003,
-    0 2px 10px #0004;
-  pointer-events: auto;
 }
-#full.colour .above #savecolour {
-  padding: 0 20px 0 16px;
-}
-#full.colour .above .ic {
-  width: 26px;
-  height: 26px;
+#savecolour:not(:only-child) span {
+  position: absolute;
+  clip-path: inset(50%);
 }
 /* one of many, from the colour fan: a row of colours to swipe through above the card, which keeps its height */
 #swatches {
@@ -4628,31 +4628,36 @@ button small > .ral {
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
-#full.colour:has(#swatches) section {
-  position: relative;
-}
 /* the fan has said already that a screen isn't exact, and here the colour needs the room */
 #full.colour:has(#swatches) small {
   display: none;
 }
-#full.colour:has(#swatches) h2 {
-  padding: 8px 130px 8px 0;
-}
 #full.colour:has(#swatches) p span {
   flex-basis: 100%;
 }
+#full.colour:has(#swatches) dl {
+  margin: 0;
+}
+/* beside the values */
+.values {
+  position: relative;
+}
+.values dl {
+  align-content: center;
+  min-height: 56px;
+}
 #full.colour .turn {
   position: absolute;
-  top: 16px;
-  right: var(--side);
+  right: 0;
+  bottom: 0;
   display: flex;
   gap: 8px;
 }
 #full.colour .turn button {
   display: grid;
   place-items: center;
-  width: 60px;
-  min-height: 60px;
+  width: 64px;
+  min-height: 56px;
   padding: 0;
 }
 #full.colour .turn button:disabled {
@@ -4667,9 +4672,11 @@ button small > .ral {
   color: #1d1d1d;
 }
 #full.colour section .withicon {
-  width: 100%;
+  flex: 1;
+  gap: 8px;
+  padding-inline: 10px;
+  min-width: 0;
   min-height: 64px;
-  margin-top: 14px;
 }
 #full.colour section .withicon span {
   overflow: hidden;
@@ -4677,14 +4684,9 @@ button small > .ral {
   white-space: nowrap;
 }
 @media (max-width: 345px) {
-  #full.colour:has(#swatches) h2 {
-    font-size: 27px;
+  #full.colour h2 {
+    font-size: 30px;
     white-space: nowrap;
-  }
-}
-@media (max-height: 619px) {
-  #full.colour:has(#swatches) dl {
-    display: none;
   }
 }
 /* the phone lying on its side: the card stands beside the colour */
@@ -4696,9 +4698,6 @@ button small > .ral {
     width: 320px;
     overflow-y: auto;
     border: 0;
-  }
-  #full.colour .above {
-    right: calc(320px + 16px);
   }
 }
 
@@ -5955,7 +5954,7 @@ const DE = {
   'Colour fan': 'Farbfächer',
   'All RAL colours': 'Alle RAL-Farbtöne',
   'Turn the fan': 'Fächer drehen',
-  'Show in the colour fan': 'Im Farbfächer zeigen',
+  'Show in the fan': 'Im Fächer zeigen',
   'Show as a fan': 'Als Fächer zeigen',
   'Show as tiles': 'Als Kacheln zeigen',
   ', in stock': ', im Lager',
@@ -13170,6 +13169,13 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.112.3',
+    '1 Jan 2027, 15:40',
+    [
+      'Nothing lies on a colour in full screen any more: the cross is in the white part, beside the RAL number, and the bookmark for saving is in the bottom row. In the colour fan, the arrows to the previous and next colour are beside the values.',
+    ],
+  ],
   [
     '0.112.2',
     '1 Jan 2027, 15:30',
@@ -20637,10 +20643,10 @@ const fillWith = (v) => {
   $('full').style.setProperty('--colour', ralColour(v));
   $('full').setAttribute('aria-label', ralText(v));
 };
-// the two buttons lie on the colour, so that it gets all the room
-function showFull(v, html) {
+// Nothing lies on the colour itself, where it would distract from it: closing is beside the number, saving in the last row
+function showFull(html, card) {
   $('full').innerHTML =
-    `<div class="above">${saveColourButton(v)}<button id="shut" data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div>${html}</section>`;
+    `${html}<section><button id="shut" data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button>${card}</section>`;
   $('full').showModal();
   $('shut').focus({ preventScroll: true });
   historyForOverlay();
@@ -20662,8 +20668,8 @@ function paintSwatch() {
   const { codes, at } = swatches,
     v = codes[at];
   fillWith(v);
-  if ($('savecolour')) $('savecolour').outerHTML = saveColourButton(v);
-  $('swatch').innerHTML = colourHtml(v) + colourInStock(v);
+  $('swatch').innerHTML = colourHtml(v);
+  $('lastrow').innerHTML = saveColourButton(v) + colourInStock(v);
   $('prevcolour').disabled = !at;
   $('nextcolour').disabled = at === codes.length - 1;
 }
@@ -20676,8 +20682,8 @@ function openColours(codes, v) {
   swatches = { codes, at: codes.indexOf(v) };
   fillWith(v);
   showFull(
-    v,
-    `<div id="swatches" data-a="barecolour">${codes.map((c) => `<i style="background:${ralColour(c)}"></i>`).join('')}</div><section><button id="bare" class="vh" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><div id="swatch" aria-live="polite"></div><div class="turn"><button id="prevcolour" data-a="nextcolour" data-v="-1" aria-label="${tr('Previous colour')}">${icon('more')}</button><button id="nextcolour" data-a="nextcolour" data-v="1" aria-label="${tr('Next colour')}">${icon('more')}</button></div>`,
+    `<div id="swatches" data-a="barecolour">${codes.map((c) => `<i style="background:${ralColour(c)}"></i>`).join('')}</div>`,
+    `<button id="bare" class="vh" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><div class="values"><div id="swatch" aria-live="polite"></div><div class="turn"><button id="prevcolour" data-a="nextcolour" data-v="-1" aria-label="${tr('Previous colour')}">${icon('more')}</button><button id="nextcolour" data-a="nextcolour" data-v="1" aria-label="${tr('Next colour')}">${icon('more')}</button></div></div><div id="lastrow"></div>`,
   );
   paintSwatch();
   toSwatch(swatches.at);
@@ -20713,8 +20719,8 @@ Object.assign(actions, {
     if (!isRal(v) || $('full').open) return;
     fillWith(v);
     showFull(
-      v,
-      `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button><section>${colourHtml(v)}${state.v === 'supply' ? `<button id="c-infan" class="withicon" data-a="infan" data-v="${v}">${icon('fan')}<span>${tr('Show in the colour fan')}</span></button>` : ''}`,
+      `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button>`,
+      `${colourHtml(v)}<div id="lastrow">${saveColourButton(v)}${state.v === 'supply' ? `<button id="c-infan" class="withicon" data-a="infan" data-v="${v}">${icon('fan')}<span>${tr('Show in the fan')}</span></button>` : ''}</div>`,
     );
   },
   barecolour() {
@@ -30941,7 +30947,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-65902216') {
+    if (all.length && all.at(-1) !== 'sheet-stock-29b7133f') {
       due = true;
       swap();
     }

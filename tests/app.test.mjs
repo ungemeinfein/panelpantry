@@ -4568,7 +4568,7 @@ test('the colour fan: every RAL colour to turn or as tiles, one by one in full s
     await page.locator('#fanslide').fill('20');
     await atRest(20);
     await page.locator('.strip.front button').first().tap();
-    assert.match(await page.locator('#full').innerText(), /Save\s[^]*RAL \d{4}[^]*Add paint$/);
+    assert.match(await page.locator('#full').innerText(), /RAL \d{4}[^]*Add paint$/);
     // the colour that full screen was left with is the one in front
     for (let i = 0; i < 7; i++) {
       const was = await page.locator('#swatch h2').innerText();
@@ -4635,13 +4635,13 @@ test('colours are saved from full screen, and shown together in the colour fan',
     await newSupply(page, { name: 'Gate', size: '1', ral: '5010' });
     await page.tap('#next');
     await page.tap('.supply');
-    const label = () => page.locator('#savecolour').innerText(),
+    const pressed = () => page.locator('#savecolour').getAttribute('aria-pressed'),
       saved = async () => (await stored(page)).saved.map((x) => x.c);
     // the colour of a paint
     await page.tap('#showcolour');
-    assert.equal(await label(), 'Save');
+    assert.equal(await pressed(), 'false');
     await page.tap('#savecolour');
-    assert.equal(await label(), 'Saved');
+    assert.equal(await pressed(), 'true');
     await page.tap('#c-infan');
     assert.equal(await page.locator('#fan-5010 .have').count(), 2); // in stock, and saved
     // and one from the fan. The button follows the swipe
@@ -4649,7 +4649,7 @@ test('colours are saved from full screen, and shown together in the colour fan',
     await page.tap('#fan-3003');
     await page.tap('#savecolour');
     await page.tap('#nextcolour');
-    await page.waitForFunction(() => document.querySelector('#savecolour').innerText === 'Save');
+    await page.waitForFunction(() => document.querySelector('#savecolour').ariaPressed === 'false');
     await page.tap('#shut');
     // together, in the order they were saved, with nothing else to swipe to
     await page.tap('#savedcolours');
@@ -4660,7 +4660,7 @@ test('colours are saved from full screen, and shown together in the colour fan',
     await page.waitForFunction(() => document.querySelector('#swatch h2').innerText === 'RAL 3003');
     assert.equal(await page.locator('#nextcolour').isDisabled(), true);
     await page.tap('#savecolour');
-    assert.equal(await label(), 'Save');
+    assert.equal(await pressed(), 'false');
     await page.tap('#shut');
     await page.waitForFunction(() => document.querySelectorAll('.fan button').length === 1);
     assert.deepEqual(await saved(), ['5010']);

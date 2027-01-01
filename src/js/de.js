@@ -103,7 +103,7 @@ const DE = {
   'Colour fan': 'Farbfächer',
   'All RAL colours': 'Alle RAL-Farbtöne',
   'Turn the fan': 'Fächer drehen',
-  'Show in the colour fan': 'Im Farbfächer zeigen',
+  'Show in the fan': 'Im Fächer zeigen',
   'Show as a fan': 'Als Fächer zeigen',
   'Show as tiles': 'Als Kacheln zeigen',
   ', in stock': ', im Lager',

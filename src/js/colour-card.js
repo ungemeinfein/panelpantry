@@ -38,10 +38,10 @@ const fillWith = (v) => {
   $('full').style.setProperty('--colour', ralColour(v));
   $('full').setAttribute('aria-label', ralText(v));
 };
-// the two buttons lie on the colour, so that it gets all the room
-function showFull(v, html) {
+// Nothing lies on the colour itself, where it would distract from it: closing is beside the number, saving in the last row
+function showFull(html, card) {
   $('full').innerHTML =
-    `<div class="above">${saveColourButton(v)}<button id="shut" data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div>${html}</section>`;
+    `${html}<section><button id="shut" data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button>${card}</section>`;
   $('full').showModal();
   $('shut').focus({ preventScroll: true });
   historyForOverlay();
@@ -63,8 +63,8 @@ function paintSwatch() {
   const { codes, at } = swatches,
     v = codes[at];
   fillWith(v);
-  if ($('savecolour')) $('savecolour').outerHTML = saveColourButton(v);
-  $('swatch').innerHTML = colourHtml(v) + colourInStock(v);
+  $('swatch').innerHTML = colourHtml(v);
+  $('lastrow').innerHTML = saveColourButton(v) + colourInStock(v);
   $('prevcolour').disabled = !at;
   $('nextcolour').disabled = at === codes.length - 1;
 }
@@ -77,8 +77,8 @@ function openColours(codes, v) {
   swatches = { codes, at: codes.indexOf(v) };
   fillWith(v);
   showFull(
-    v,
-    `<div id="swatches" data-a="barecolour">${codes.map((c) => `<i style="background:${ralColour(c)}"></i>`).join('')}</div><section><button id="bare" class="vh" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><div id="swatch" aria-live="polite"></div><div class="turn"><button id="prevcolour" data-a="nextcolour" data-v="-1" aria-label="${tr('Previous colour')}">${icon('more')}</button><button id="nextcolour" data-a="nextcolour" data-v="1" aria-label="${tr('Next colour')}">${icon('more')}</button></div>`,
+    `<div id="swatches" data-a="barecolour">${codes.map((c) => `<i style="background:${ralColour(c)}"></i>`).join('')}</div>`,
+    `<button id="bare" class="vh" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><div class="values"><div id="swatch" aria-live="polite"></div><div class="turn"><button id="prevcolour" data-a="nextcolour" data-v="-1" aria-label="${tr('Previous colour')}">${icon('more')}</button><button id="nextcolour" data-a="nextcolour" data-v="1" aria-label="${tr('Next colour')}">${icon('more')}</button></div></div><div id="lastrow"></div>`,
   );
   paintSwatch();
   toSwatch(swatches.at);
@@ -114,8 +114,8 @@ Object.assign(actions, {
     if (!isRal(v) || $('full').open) return;
     fillWith(v);
     showFull(
-      v,
-      `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button><section>${colourHtml(v)}${state.v === 'supply' ? `<button id="c-infan" class="withicon" data-a="infan" data-v="${v}">${icon('fan')}<span>${tr('Show in the colour fan')}</span></button>` : ''}`,
+      `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button>`,
+      `${colourHtml(v)}<div id="lastrow">${saveColourButton(v)}${state.v === 'supply' ? `<button id="c-infan" class="withicon" data-a="infan" data-v="${v}">${icon('fan')}<span>${tr('Show in the fan')}</span></button>` : ''}</div>`,
     );
   },
   barecolour() {

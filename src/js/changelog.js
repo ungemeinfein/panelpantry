@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.112.3',
+    '1 Jan 2027, 15:40',
+    [
+      'Nothing lies on a colour in full screen any more: the cross is in the white part, beside the RAL number, and the bookmark for saving is in the bottom row. In the colour fan, the arrows to the previous and next colour are beside the values.',
+    ],
+  ],
+  [
     '0.112.2',
     '1 Jan 2027, 15:30',
     ['The icon of the colour fan is simpler: three plain strips and a knob, as heavy as the other icons.'],

@@ -4506,6 +4506,7 @@ button small > .ral {
   transform: none;
 }
 #full.colour section {
+  position: relative;
   flex: none;
   padding: 20px var(--side) max(16px, env(safe-area-inset-bottom));
   background: #fff;
@@ -4517,6 +4518,7 @@ button small > .ral {
 }
 #full.colour h2 {
   margin: 0;
+  padding-right: 64px;
   font-size: 34px;
   line-height: 1.1;
 }
@@ -4553,45 +4555,43 @@ button small > .ral {
   display: block;
   font-size: 15px;
 }
-/* on the colour itself. White with a rim of its own, so they stand out from every one of the 216 */
-#full.colour .above {
+#full.colour section #shut {
   position: absolute;
-  z-index: 1;
-  top: max(12px, env(safe-area-inset-top));
-  left: var(--side);
+  z-index: 1; /* above the values, which come later */
+  top: 10px;
   right: var(--side);
+  display: grid;
+  place-items: center;
+  width: 52px;
+  min-height: 52px;
+  margin: 0;
+  padding: 0;
+}
+#full.colour :is(#shut, #savecolour) .ic {
+  width: 26px;
+  height: 26px;
+}
+#lastrow {
   display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  pointer-events: none;
+  gap: 8px;
+  margin-top: 14px;
 }
-#full.colour:has(section[hidden]) .above {
-  display: none;
-}
-#full.colour .above button {
+#savecolour {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-width: 56px;
-  min-height: 56px;
-  margin: 0;
+  gap: 10px;
+  min-height: 64px;
+}
+/* beside another button the bookmark says enough */
+#savecolour:not(:only-child) {
+  flex: 0 0 64px;
   padding: 0;
-  border: 0;
-  border-radius: 28px;
-  background: #fff;
-  color: #1d1d1d;
-  box-shadow:
-    0 0 0 1px #0003,
-    0 2px 10px #0004;
-  pointer-events: auto;
 }
-#full.colour .above #savecolour {
-  padding: 0 20px 0 16px;
-}
-#full.colour .above .ic {
-  width: 26px;
-  height: 26px;
+#savecolour:not(:only-child) span {
+  position: absolute;
+  clip-path: inset(50%);
 }
 /* one of many, from the colour fan: a row of colours to swipe through above the card, which keeps its height */
 #swatches {
@@ -4611,31 +4611,36 @@ button small > .ral {
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
-#full.colour:has(#swatches) section {
-  position: relative;
-}
 /* the fan has said already that a screen isn't exact, and here the colour needs the room */
 #full.colour:has(#swatches) small {
   display: none;
 }
-#full.colour:has(#swatches) h2 {
-  padding: 8px 130px 8px 0;
-}
 #full.colour:has(#swatches) p span {
   flex-basis: 100%;
 }
+#full.colour:has(#swatches) dl {
+  margin: 0;
+}
+/* beside the values */
+.values {
+  position: relative;
+}
+.values dl {
+  align-content: center;
+  min-height: 56px;
+}
 #full.colour .turn {
   position: absolute;
-  top: 16px;
-  right: var(--side);
+  right: 0;
+  bottom: 0;
   display: flex;
   gap: 8px;
 }
 #full.colour .turn button {
   display: grid;
   place-items: center;
-  width: 60px;
-  min-height: 60px;
+  width: 64px;
+  min-height: 56px;
   padding: 0;
 }
 #full.colour .turn button:disabled {
@@ -4650,9 +4655,11 @@ button small > .ral {
   color: #1d1d1d;
 }
 #full.colour section .withicon {
-  width: 100%;
+  flex: 1;
+  gap: 8px;
+  padding-inline: 10px;
+  min-width: 0;
   min-height: 64px;
-  margin-top: 14px;
 }
 #full.colour section .withicon span {
   overflow: hidden;
@@ -4660,14 +4667,9 @@ button small > .ral {
   white-space: nowrap;
 }
 @media (max-width: 345px) {
-  #full.colour:has(#swatches) h2 {
-    font-size: 27px;
+  #full.colour h2 {
+    font-size: 30px;
     white-space: nowrap;
-  }
-}
-@media (max-height: 619px) {
-  #full.colour:has(#swatches) dl {
-    display: none;
   }
 }
 /* the phone lying on its side: the card stands beside the colour */
@@ -4679,9 +4681,6 @@ button small > .ral {
     width: 320px;
     overflow-y: auto;
     border: 0;
-  }
-  #full.colour .above {
-    right: calc(320px + 16px);
   }
 }
 
