@@ -21,7 +21,8 @@ const reclaimedHtml = (p) => (p.re ? factHtml('reclaimed', tr('Reclaimed')) : ''
 const remarkHtml = (p) =>
   p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
 const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> mm</span>`;
-// sorting the stock: label, usual direction (1 up, -1 down), its two names, and what is compared
+// sorting the stock: label, usual direction (1 up, -1 down), its two names, and what is compared (it gets the
+// direction too, for what has to stay at the end either way)
 const SORTS = {
   m: [tr('Material'), 1, tr('A to Z'), tr('Z to A'), (p) => p.m],
   loc: [tr('Location'), 1, tr('A to Z'), tr('Z to A'), (p) => p.loc],
@@ -88,13 +89,15 @@ const sorting = () => {
     supplies = state.v === 'supplies',
     sorts = supplies ? SUPPLY_SORTS : SORTS,
     at = inFind ? state.find : supplies ? supplyFilter() : state,
-    keys = Object.keys(sorts).filter((k) => k !== 'waste' && !(k === 'loc' && isGuest()));
+    keys = (supplies ? supplySortKeys() : Object.keys(sorts)).filter(
+      (k) => k !== 'waste' && !(k === 'loc' && isGuest()),
+    );
   if (inFind && toNumber(state.find.l)) keys.unshift('waste');
   const by = keys.includes(at.by) ? at.by : keys[0],
     [, usual, , , value] = sorts[by],
     dir = usual * (at.rev ? -1 : 1),
     cmp = (a, b) => dir * (typeof a === 'string' ? a.localeCompare(b) : a - b);
-  return { at, sorts, keys, by, dir, cmp, compare: (p, q) => cmp(value(p), value(q)) };
+  return { at, sorts, keys, by, dir, cmp, compare: (p, q) => cmp(value(p, dir), value(q, dir)) };
 };
 // one button picks what to sort by, the arrow turns the order around; short: where space is tight
 const sortButtons = (short) => {

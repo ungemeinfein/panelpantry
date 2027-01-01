@@ -1213,6 +1213,8 @@ const DE = {
   'All of them': 'Alle',
   Unopened: 'Ungeöffnet',
   'Open|buckets': 'Offen',
+  'Rainbow, red first': 'Regenbogen, Rot zuerst',
+  'Rainbow, black first': 'Regenbogen, Schwarz zuerst',
   'Amount left': 'Restmenge',
   'Least first': 'Wenigste zuerst',
   'Most first': 'Meiste zuerst',

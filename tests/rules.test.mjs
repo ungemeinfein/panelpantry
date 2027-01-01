@@ -36,7 +36,7 @@ const files = [
   'paint-row',
 ];
 const names =
-  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
+  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
 const load = (language) =>
   new Function(
     'document',
@@ -885,6 +885,26 @@ test('a colour in words falls into the groups it names, in both languages', () =
     [undefined],
   ])
     assert.deepEqual([...app.wordGroups(text)], groups, text);
+});
+
+test('the rainbow has every colour once, in bands from red to black, without jumps from light to dark', () => {
+  const { RAINBOW, rainbowBand, RAL } = app,
+    bands = RAINBOW.map(rainbowBand);
+  assert.deepEqual([...RAINBOW].sort(), Object.keys(RAL).sort());
+  assert.deepEqual(
+    bands.filter((b, i) => b !== bands[i - 1]),
+    ['red', 'orange', 'yellow', 'green', 'turquoise', 'blue', 'violet', 'pink', 'brown', 'grey'],
+  );
+  // traffic colours, as everybody knows them, then a brown, white, a grey and black
+  const known = ['3020', '2009', '1023', '6024', '5018', '5017', '4008', '4010', '8017', '9010', '7016', '9005'];
+  assert.deepEqual([...known].sort((a, b) => RAINBOW.indexOf(a) - RAINBOW.indexOf(b)), known); // prettier-ignore
+  assert.equal(RAINBOW.at(-1), '9005');
+  // in his own words it stands with those it is like, and what is no colour comes last
+  const sorted = [{ ral: '3020' }, { col: 'dark green' }, { col: 'dunkelblau' }, { col: 'rötlich braun' }, { ral: '9010' }, { col: 'schwarz' }, { ral: 'clear' }, { col: 'like the door' }]; // prettier-ignore
+  assert.deepEqual(
+    [...sorted].reverse().sort((a, b) => app.colourPlace(a) - app.colourPlace(b)),
+    sorted,
+  );
 });
 
 test('a RAL colour in the other systems', () => {

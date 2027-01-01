@@ -382,6 +382,40 @@ function ralsIn(group) {
     row = (c) => all.filter((x) => x[0] === c[0]).length;
   return group === 'all' ? all : all.sort((a, b) => row(b) - row(a) || a - b);
 }
+// ---- the order of a rainbow, for sorting. Neither RAL's numbers nor the place on the colour wheel alone give one: both put pale, dark and
+// strong colours next to each other at random. So each colour is in exactly one band, and the bands run from red to pink, then the browns,
+// then white to black. Within a band lightness decides, one from dark to light and the next one back, so there is no jump where they meet.
+// The colour fan has another order, as a strip of it can go from light to dark by itself, see fanStrips in colour-fan.js.
+const RAINBOW_BANDS = ['red', 'orange', 'yellow', 'green', 'turquoise', 'blue', 'violet', 'pink', 'brown', 'grey'];
+function rainbowBand(code) {
+  const [light, strong, hue] = lightStrongHue(ralColour(code));
+  if (strong < 11 || (light < 20 && strong < 14) || ('79'.includes(code[0]) && strong < 16)) return 'grey'; // white and black too
+  if (hue > 25 && hue < 105 && (strong < 36 || (hue > 35 && light < 46 && strong < 46))) return 'brown'; // and beige
+  if (hue >= 340 || hue < 12) return hue < 350 || light > 42 ? 'pink' : 'red';
+  return hue < 41 ? 'red' : hue < 66 ? 'orange' : hue < 112 ? 'yellow' : hue < 172 ? 'green' : hue < 222 ? 'turquoise' : hue < 291 ? 'blue' : 'violet'; // prettier-ignore
+}
+const RAINBOW = Object.keys(RAL)
+  .map((code) => {
+    const band = RAINBOW_BANDS.indexOf(rainbowBand(code)),
+      [light] = lightStrongHue(ralColour(code));
+    return { code, band, at: band % 2 || band > 7 ? -light : light };
+  })
+  .sort((a, b) => a.band - b.band || a.at - b.at)
+  .map(({ code }) => code);
+const rainbowPlace = Object.fromEntries(RAINBOW.map((code, i) => [code, i]));
+// A colour in his own words stands right behind a typical one of its group. Of two groups the later one says more: "reddish brown" is a brown
+const TYPICAL = { white: '9010', beige: '1014', yellow: '1023', orange: '2009', red: '3020', pink: '4003', violet: '4008', blue: '5017', green: '6024', brown: '8017', grey: '7042', black: '9005' }; // prettier-ignore
+const typicalOf = (s) =>
+  TYPICAL[
+    wordGroups(s.col)
+      .filter((k) => k !== CLEAR)
+      .at(-1)
+  ];
+const isClear = (s) => s.ral === CLEAR || (!isRal(s.ral) && !typicalOf(s) && wordGroups(s.col).includes(CLEAR));
+const paintBand = (s) => (isRal(s.ral) ? rainbowBand(s.ral) : typicalOf(s) ? rainbowBand(typicalOf(s)) : isClear(s) ? CLEAR : ''); // prettier-ignore
+// Where a paint stands. What has no colour that is known comes after all others, transparent first, also with the order turned around (dir −1)
+const colourPlace = (s, dir = 1) =>
+  isRal(s.ral) ? rainbowPlace[s.ral] : typicalOf(s) ? rainbowPlace[typicalOf(s)] + 0.5 : dir * (isClear(s) ? 1e4 : 1e5);
 const groupDot = (k) =>
   !COLOUR_GROUPS[k]
     ? ''

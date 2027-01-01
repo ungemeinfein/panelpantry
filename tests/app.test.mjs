@@ -3952,6 +3952,35 @@ test('paint in a tin: picked by the size until he says otherwise, and older smal
     assert.deepEqual([await size.inputValue(), await pressed('#is-ml')], ['750', 'true']);
   }));
 
+test('paint sorted by colour is a rainbow, also as a row, with what has no colour last both ways; amount left is only for hardware', () =>
+  phone(async (page) => {
+    const one = (id, k, ral) => ({ id, k, name: `Paint ${id}`, q: 1, o: 0, ml: 750, len: 0, d: 0, loc: '', no: '', pics: [], low: 0, on: Date.now(), ral }); // prettier-ignore
+    await setState(
+      page,
+      `(s) => { s.uf = { paint: { by: 'left', rev: true } }; s.supplies = ${JSON.stringify([one(1, 'tin', '9005'), one(2, 'tin'), one(3, 'tin', '5017'), one(4, 'tin', 'clear'), one(5, 'tin', '3020'), one(6, 'tin', '9010'), one(7, 'tin', '1023'), one(8, 'piece'), one(9, 'piece')])}; }`,
+    );
+    const ids = () => page.locator('[id^="supply-"]').evaluateAll((all) => all.map((e) => +e.id.slice(7)));
+    await lookAt(page, 'paint');
+    await page.tap('#b-start-supplies');
+    assert.deepEqual(await ids(), [1, 2, 3, 4, 5, 6, 7], 'an old sorting by amount is back to the names');
+    await page.tap('#sort');
+    assert.equal(await page.locator('#by-left').count(), 0);
+    await page.tap('#by-c');
+    assert.deepEqual(await ids(), [5, 7, 3, 6, 1, 4, 2]);
+    await page.tap('#flip');
+    assert.deepEqual(await ids(), [1, 6, 3, 7, 5, 4, 2]);
+    await page.tap('#flip');
+    await page.tap('#deckswitch');
+    await page.waitForFunction(() => document.querySelector('#deckcard').dataset.v === '5');
+    // red, yellow, blue, white to black, transparent, no colour
+    assert.equal(await page.locator('#deckbar i').count(), 6);
+    await page.tap('#back');
+    await lookAt(page, 'hardware');
+    await page.tap('#b-start-supplies');
+    await page.tap('#sort');
+    assert.deepEqual([await page.locator('#by-left').count(), await page.locator('#by-c').count()], [1, 0]);
+  }));
+
 test('My paint as a row of containers: the switch, the card, opening, holding, the keyboard, search, and nothing for hardware', () =>
   phone(async (page) => {
     const one = (id, k, name, ml, more) => ({ id, k, name, q: 1, o: 0, ml, len: 0, d: 0, loc: 'Workshop', no: '', pics: [], low: 0, on: Date.now(), ...more }); // prettier-ignore

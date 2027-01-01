@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.111',
+    '1 Jan 2027, 15:01',
+    [
+      'My paint can be sorted by colour, for the cards and for the row of containers: in the order of a rainbow from red to pink, then browns, then white to black. A colour in your own words, such as dark green, stands with the greens. Transparent and paint without a colour come last.',
+      '“Amount left” is gone from the sorting of My paint, as a bucket is only new or open. My hardware still has it.',
+    ],
+  ],
+  [
     '0.110',
     '1 Jan 2027, 14:59',
     [

@@ -61,6 +61,7 @@ const supplyFilter = () => {
   const f = (state.uf[tab] ??= blankSupplyFilter());
   f.c ??= []; // since 0.61
   f.p ??= []; // since 0.90
+  if (tab === 'paint' && f.by === 'left') f.by = f.rev = undefined; // gone for paint since 0.111
   return f;
 };
 const suitsSupplyFilter = (f) => (s) =>
@@ -75,15 +76,18 @@ const filterNames = (x, picked) =>
   );
 const SUPPLY_SORTS = {
   name: [tr('Name'), 1, tr('A to Z'), tr('Z to A'), (s) => s.name],
+  c: [tr('Colour'), 1, tr('Rainbow, red first'), tr('Rainbow, black first'), colourPlace], // only paint
+  // only hardware: a bucket is new or open, so nobody knows how much paint is left
   left: [tr('Amount left'), 1, tr('Least first'), tr('Most first'), (s) => supplyTotal(s)],
   size: [tr('Size'), -1, tr('Biggest first'), tr('Smallest first'), (s) => s.ml || s.len || 0],
   loc: [tr('Location'), 1, tr('A to Z'), tr('Z to A'), (s) => s.loc],
   id: [tr('Recently added'), -1, tr('Newest first'), tr('Oldest first'), (s) => s.id],
 };
+const supplySortKeys = () => Object.keys(SUPPLY_SORTS).filter((k) => k !== (state.tab === 'paint' ? 'left' : 'c'));
 
-// for the line below the row of containers: one piece of it for each size or place, if it is sorted by that
+// for the line below the row of containers: one piece of it for each size, place or band of the rainbow, if it is sorted by that
 const supplyGroups = (list, by) => {
-  const key = { size: (s) => s.ml, loc: (s) => s.loc }[by];
+  const key = { size: (s) => s.ml, loc: (s) => s.loc, c: paintBand }[by];
   return key ? unique(list.map(key)).map((x) => list.filter((s) => key(s) === x)) : [list];
 };
 

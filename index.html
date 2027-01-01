@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YaFAXIhLRedfi3TtVUBNqjl+Q234ebR4vcxKIpCAUOA=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Rg0L+4XNt4jLtTmYgD78a3QqZoZw7DuvwpZcduBQc58=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -6968,6 +6968,8 @@ const DE = {
   'All of them': 'Alle',
   Unopened: 'Ungeöffnet',
   'Open|buckets': 'Offen',
+  'Rainbow, red first': 'Regenbogen, Rot zuerst',
+  'Rainbow, black first': 'Regenbogen, Schwarz zuerst',
   'Amount left': 'Restmenge',
   'Least first': 'Wenigste zuerst',
   'Most first': 'Meiste zuerst',
@@ -11051,6 +11053,40 @@ function ralsIn(group) {
     row = (c) => all.filter((x) => x[0] === c[0]).length;
   return group === 'all' ? all : all.sort((a, b) => row(b) - row(a) || a - b);
 }
+// ---- the order of a rainbow, for sorting. Neither RAL's numbers nor the place on the colour wheel alone give one: both put pale, dark and
+// strong colours next to each other at random. So each colour is in exactly one band, and the bands run from red to pink, then the browns,
+// then white to black. Within a band lightness decides, one from dark to light and the next one back, so there is no jump where they meet.
+// The colour fan has another order, as a strip of it can go from light to dark by itself, see fanStrips in colour-fan.js.
+const RAINBOW_BANDS = ['red', 'orange', 'yellow', 'green', 'turquoise', 'blue', 'violet', 'pink', 'brown', 'grey'];
+function rainbowBand(code) {
+  const [light, strong, hue] = lightStrongHue(ralColour(code));
+  if (strong < 11 || (light < 20 && strong < 14) || ('79'.includes(code[0]) && strong < 16)) return 'grey'; // white and black too
+  if (hue > 25 && hue < 105 && (strong < 36 || (hue > 35 && light < 46 && strong < 46))) return 'brown'; // and beige
+  if (hue >= 340 || hue < 12) return hue < 350 || light > 42 ? 'pink' : 'red';
+  return hue < 41 ? 'red' : hue < 66 ? 'orange' : hue < 112 ? 'yellow' : hue < 172 ? 'green' : hue < 222 ? 'turquoise' : hue < 291 ? 'blue' : 'violet'; // prettier-ignore
+}
+const RAINBOW = Object.keys(RAL)
+  .map((code) => {
+    const band = RAINBOW_BANDS.indexOf(rainbowBand(code)),
+      [light] = lightStrongHue(ralColour(code));
+    return { code, band, at: band % 2 || band > 7 ? -light : light };
+  })
+  .sort((a, b) => a.band - b.band || a.at - b.at)
+  .map(({ code }) => code);
+const rainbowPlace = Object.fromEntries(RAINBOW.map((code, i) => [code, i]));
+// A colour in his own words stands right behind a typical one of its group. Of two groups the later one says more: "reddish brown" is a brown
+const TYPICAL = { white: '9010', beige: '1014', yellow: '1023', orange: '2009', red: '3020', pink: '4003', violet: '4008', blue: '5017', green: '6024', brown: '8017', grey: '7042', black: '9005' }; // prettier-ignore
+const typicalOf = (s) =>
+  TYPICAL[
+    wordGroups(s.col)
+      .filter((k) => k !== CLEAR)
+      .at(-1)
+  ];
+const isClear = (s) => s.ral === CLEAR || (!isRal(s.ral) && !typicalOf(s) && wordGroups(s.col).includes(CLEAR));
+const paintBand = (s) => (isRal(s.ral) ? rainbowBand(s.ral) : typicalOf(s) ? rainbowBand(typicalOf(s)) : isClear(s) ? CLEAR : ''); // prettier-ignore
+// Where a paint stands. What has no colour that is known comes after all others, transparent first, also with the order turned around (dir −1)
+const colourPlace = (s, dir = 1) =>
+  isRal(s.ral) ? rainbowPlace[s.ral] : typicalOf(s) ? rainbowPlace[typicalOf(s)] + 0.5 : dir * (isClear(s) ? 1e4 : 1e5);
 const groupDot = (k) =>
   !COLOUR_GROUPS[k]
     ? ''
@@ -13015,6 +13051,14 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.111',
+    '1 Jan 2027, 15:01',
+    [
+      'My paint can be sorted by colour, for the cards and for the row of containers: in the order of a rainbow from red to pink, then browns, then white to black. A colour in your own words, such as dark green, stands with the greens. Transparent and paint without a colour come last.',
+      '“Amount left” is gone from the sorting of My paint, as a bucket is only new or open. My hardware still has it.',
+    ],
+  ],
+  [
     '0.110',
     '1 Jan 2027, 14:59',
     [
@@ -14713,7 +14757,8 @@ const reclaimedHtml = (p) => (p.re ? factHtml('reclaimed', tr('Reclaimed')) : ''
 const remarkHtml = (p) =>
   p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
 const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> mm</span>`;
-// sorting the stock: label, usual direction (1 up, -1 down), its two names, and what is compared
+// sorting the stock: label, usual direction (1 up, -1 down), its two names, and what is compared (it gets the
+// direction too, for what has to stay at the end either way)
 const SORTS = {
   m: [tr('Material'), 1, tr('A to Z'), tr('Z to A'), (p) => p.m],
   loc: [tr('Location'), 1, tr('A to Z'), tr('Z to A'), (p) => p.loc],
@@ -14780,13 +14825,15 @@ const sorting = () => {
     supplies = state.v === 'supplies',
     sorts = supplies ? SUPPLY_SORTS : SORTS,
     at = inFind ? state.find : supplies ? supplyFilter() : state,
-    keys = Object.keys(sorts).filter((k) => k !== 'waste' && !(k === 'loc' && isGuest()));
+    keys = (supplies ? supplySortKeys() : Object.keys(sorts)).filter(
+      (k) => k !== 'waste' && !(k === 'loc' && isGuest()),
+    );
   if (inFind && toNumber(state.find.l)) keys.unshift('waste');
   const by = keys.includes(at.by) ? at.by : keys[0],
     [, usual, , , value] = sorts[by],
     dir = usual * (at.rev ? -1 : 1),
     cmp = (a, b) => dir * (typeof a === 'string' ? a.localeCompare(b) : a - b);
-  return { at, sorts, keys, by, dir, cmp, compare: (p, q) => cmp(value(p), value(q)) };
+  return { at, sorts, keys, by, dir, cmp, compare: (p, q) => cmp(value(p, dir), value(q, dir)) };
 };
 // one button picks what to sort by, the arrow turns the order around; short: where space is tight
 const sortButtons = (short) => {
@@ -20948,6 +20995,7 @@ const supplyFilter = () => {
   const f = (state.uf[tab] ??= blankSupplyFilter());
   f.c ??= []; // since 0.61
   f.p ??= []; // since 0.90
+  if (tab === 'paint' && f.by === 'left') f.by = f.rev = undefined; // gone for paint since 0.111
   return f;
 };
 const suitsSupplyFilter = (f) => (s) =>
@@ -20962,15 +21010,18 @@ const filterNames = (x, picked) =>
   );
 const SUPPLY_SORTS = {
   name: [tr('Name'), 1, tr('A to Z'), tr('Z to A'), (s) => s.name],
+  c: [tr('Colour'), 1, tr('Rainbow, red first'), tr('Rainbow, black first'), colourPlace], // only paint
+  // only hardware: a bucket is new or open, so nobody knows how much paint is left
   left: [tr('Amount left'), 1, tr('Least first'), tr('Most first'), (s) => supplyTotal(s)],
   size: [tr('Size'), -1, tr('Biggest first'), tr('Smallest first'), (s) => s.ml || s.len || 0],
   loc: [tr('Location'), 1, tr('A to Z'), tr('Z to A'), (s) => s.loc],
   id: [tr('Recently added'), -1, tr('Newest first'), tr('Oldest first'), (s) => s.id],
 };
+const supplySortKeys = () => Object.keys(SUPPLY_SORTS).filter((k) => k !== (state.tab === 'paint' ? 'left' : 'c'));
 
-// for the line below the row of containers: one piece of it for each size or place, if it is sorted by that
+// for the line below the row of containers: one piece of it for each size, place or band of the rainbow, if it is sorted by that
 const supplyGroups = (list, by) => {
-  const key = { size: (s) => s.ml, loc: (s) => s.loc }[by];
+  const key = { size: (s) => s.ml, loc: (s) => s.loc, c: paintBand }[by];
   return key ? unique(list.map(key)).map((x) => list.filter((s) => key(s) === x)) : [list];
 };
 
@@ -30660,7 +30711,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-17ff84ba') {
+    if (all.length && all.at(-1) !== 'sheet-stock-a18f4461') {
       due = true;
       swap();
     }
