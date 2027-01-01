@@ -113,6 +113,7 @@ const supplyFilter = () => {
   f.d ??= [];
   f.k = f.k.filter((k) => k === 'none' || Object.hasOwn(HARDWARE, k));
   if (tab === 'paint' && f.by === 'left') f.by = f.rev = undefined; // gone for paint since 0.111
+  if (tab === 'hardware' && f.by === 'size') f.by = 'len'; // it always was the length, and is called so since 0.124
   return f;
 };
 const suitsSupplyFilter = (f) => (s) =>
@@ -125,16 +126,28 @@ const filterNames = (x, picked) =>
       .filter((v) => picked.includes(v))
       .map((v) => SUPPLY_FILTERS[x].values[v]),
   );
+// for screws of the same length the thickness decides, and the other way round. What has neither, such as hinges, stays last both ways
+const byMeasure = (main, other) => (s, dir) => (s[main] ? s[main] + (s[other] || 0) / 1e5 : dir * 1e6);
 const SUPPLY_SORTS = {
   name: [tr('Name'), 1, tr('A to Z'), tr('Z to A'), (s) => s.name],
   c: [tr('Colour'), 1, tr('Rainbow, red first'), tr('Rainbow, black first'), colourPlace], // only paint
   // only hardware: a bucket is new or open, so nobody knows how much paint is left
   left: [tr('Amount left'), 1, tr('Least first'), tr('Most first'), (s) => supplyTotal(s)],
-  size: [tr('Size'), -1, tr('Biggest first'), tr('Smallest first'), (s) => s.ml || s.len || 0],
+  size: [tr('Size'), -1, tr('Biggest first'), tr('Smallest first'), (s) => s.ml], // only paint, where it can only mean one thing
+  len: [tr('Length'), -1, tr('Longest first'), tr('Shortest first'), byMeasure('len', 'd')],
+  d: [tr('Thickness'), -1, tr('Thickest first'), tr('Thinnest first'), byMeasure('d', 'len')],
   loc: [tr('Location'), 1, tr('A to Z'), tr('Z to A'), (s) => s.loc],
   id: [tr('Recently added'), -1, tr('Newest first'), tr('Oldest first'), (s) => s.id],
 };
-const supplySortKeys = () => Object.keys(SUPPLY_SORTS).filter((k) => k !== (state.tab === 'paint' ? 'left' : 'c'));
+// length and thickness are only offered once something on the list has one
+const supplySortKeys = () =>
+  Object.keys(SUPPLY_SORTS).filter((k) =>
+    state.tab === 'paint'
+      ? !['left', 'len', 'd'].includes(k)
+      : ['len', 'd'].includes(k)
+        ? suppliesIn('hardware').some((s) => s[k])
+        : !['c', 'size'].includes(k),
+  );
 
 // for the line below the row of containers: one piece of it for each size, place or band of the rainbow, if it is sorted by that
 const supplyGroups = (list, by) => {

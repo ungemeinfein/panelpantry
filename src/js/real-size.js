@@ -78,7 +78,7 @@ function showReal() {
   realAbove = driveName(s) ? headFromAbove(s, toNumber(s.d) * realScale) : null;
   f.className = 'real';
   f.setAttribute('aria-label', tr`${nameHtml(s)} in real size`);
-  f.innerHTML = `<div class="paperroll"><canvas id="realscrew" role="img" aria-label="${tr`${nameHtml(s)} in real size`}"></canvas></div><div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button><button id="checksize" class="quiet" data-a="checksize">${tr('Size off?')}</button></div>`;
+  f.innerHTML = `<div class="paperroll"><canvas id="realscrew" role="img" aria-label="${tr`${nameHtml(s)} in real size`}"></canvas></div><div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button><button id="checksize" data-a="checksize">${tr('Size off?')}</button></div>`;
   paintReal();
 }
 
@@ -102,7 +102,8 @@ function showCardCheck(first) {
   f.setAttribute('aria-label', tr('Check the size'));
   // near to what most phones and monitors have
   cardScale = realScale || (matchMedia('(pointer: coarse)').matches ? 6 : 3.8);
-  f.innerHTML = `<div class="cardroom"><div class="cardwords"><h1>${tr('Lay a bank card here')}</h1><p>${first ? tr('This screen’s size isn’t known yet. It only takes this once.') : ''} ${tr('Put its left edge on the left line, then move the right line until the card fits.')}</p></div><div id="bankcard"><i aria-hidden="true">${icon('along')}</i></div></div><div class="foot"><button id="cardless" class="quiet" data-a="cardedge" data-v="-1" aria-label="${tr('Narrower')}">−</button><button id="cardmore" class="quiet" data-a="cardedge" data-v="1" aria-label="${tr('Wider')}">+</button><button id="cardfits" data-a="cardfits">${tr('It fits')}</button></div>`;
+  // all there is to tap stands above the card, or it would lie on it
+  f.innerHTML = `<div class="cardroom"><div class="cardwords"><h1>${tr('Lay a bank card here')}</h1><p>${first ? `${tr('This screen’s size isn’t known yet. It only takes this once.')} ` : ''}${tr('Put its left edge on the left line, then move the right line until the card fits.')}</p></div><div class="foot"><button id="cardless" class="quiet" data-a="cardedge" data-v="-1" aria-label="${tr('Narrower')}">−</button><button id="cardmore" class="quiet" data-a="cardedge" data-v="1" aria-label="${tr('Wider')}">+</button><button id="cardfits" data-a="cardfits">${tr('It fits')}</button></div><div id="bankcard"><i aria-hidden="true">${icon('along')}</i></div></div>`;
   moveCardEdge(0);
 }
 $('full').addEventListener('pointerdown', (e) => {

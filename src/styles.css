@@ -5690,6 +5690,29 @@ button small > .ral {
   flex: 0 0 72px;
   font-size: 30px;
 }
+/* hardly ever needed, so only a small link below the button */
+#full.real > .foot {
+  flex-direction: column;
+  gap: 0;
+  margin-bottom: max(4px, env(safe-area-inset-bottom));
+}
+#full.real > .foot #shut {
+  flex: none;
+  width: 100%;
+}
+#full.real > .foot #checksize {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  background: none;
+  box-shadow: none;
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .paperroll {
   flex: 1;
   min-height: 0;
@@ -5727,26 +5750,27 @@ button small > .ral {
   position: relative;
   flex: 1;
   box-sizing: border-box;
-  margin-left: 4px;
+  margin: 52px 0 0 4px;
   border: solid var(--on-accent);
   border-width: 2px 2px 0;
   background: #2a06060f;
 }
-#bankcard .ic {
-  width: 26px;
-  height: 26px;
-}
+/* the handle of the right line stands above the card, where the card doesn't cover it */
 #bankcard > i {
   position: absolute;
-  top: 50%;
+  bottom: 100%;
   right: -2px;
-  width: 44px;
-  height: 44px;
+  width: 64px;
+  height: 52px;
   display: grid;
   place-items: center;
-  border-radius: 12px 0 0 12px;
+  border-radius: 12px 12px 0 12px;
   background: var(--on-accent);
   color: var(--accent);
+}
+#bankcard .ic {
+  width: 28px;
+  height: 28px;
 }
 /* the sheet on its way between the stack and its page, see flight.js. It passes behind the card at the top, as the drawing does */
 #view.flying {

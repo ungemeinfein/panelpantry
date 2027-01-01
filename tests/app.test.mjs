@@ -6528,9 +6528,15 @@ test('a screw in real size: right away on a phone that is known, after a bank ca
         before = await wide();
       assert.ok(Math.abs(before - 53.98 * 6) < 1);
       await page.tap('#cardmore');
-      await page.mouse.move(300, 400);
+      const edge = await card.boundingBox(),
+        grip = await card.locator('i').boundingBox();
+      for (const at of ['#bankcard > i', '#cardless', '#cardmore', '#cardfits']) {
+        const b = await page.locator(at).boundingBox();
+        assert.ok(b.y > 0 && b.y + b.height <= edge.y + 3 && b.x >= 0 && b.x + b.width <= 360, `${at} above the card and in view`); // prettier-ignore
+      }
+      await page.mouse.move(grip.x + 30, grip.y + 20);
       await page.mouse.down();
-      await page.mouse.move(280, 400, { steps: 3 });
+      await page.mouse.move(grip.x + 10, grip.y + 20, { steps: 3 });
       await page.mouse.up();
       const fits = await wide();
       assert.ok(Math.abs(fits - (before - 19.5)) < 0.6, 'a button for fine steps, a finger for the rest');
@@ -6546,3 +6552,32 @@ test('a screw in real size: right away on a phone that is known, after a bank ca
     }),
   ]);
 });
+
+test('hardware is sorted by length or by thickness, with what has neither last both ways', () =>
+  phone(async (page) => {
+    const box = (id, name, len, d) => ({ id, k: 'box', name, len, d, q: 1, o: 0, ml: 0, loc: '', no: '', pics: [], low: 0, on: 1 }); // prettier-ignore
+    await page.evaluate(
+      (supplies) => {
+        // as it was saved before: sorted by size, which was the length
+        const s = { ...JSON.parse(localStorage.getItem('sheet-stock')), supplies, uf: { hardware: { k: [], st: [], by: 'size' } } }; // prettier-ignore
+        addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+      },
+      [box(901, 'A', 50, 4), box(902, 'B', 30, 6), box(903, 'C', 50, 5), box(904, 'D', 0, 0), { ...box(905, 'Hinge', 0, 0), k: 'piece' }], // prettier-ignore
+    );
+    await page.reload();
+    await page.waitForSelector('#b-start-stock');
+    await lookAt(page, 'hardware');
+    await page.tap('#b-start-supplies');
+    const order = async () =>
+      (await page.locator('.supply').evaluateAll((all) => all.map((x) => /[ABCD](?![a-z])|Hinge/.exec(x.innerText)[0]))).join(' '); // prettier-ignore
+    assert.match(await page.locator('#sort').innerText(), /length/i);
+    assert.equal(await order(), 'C A B D Hinge');
+    await page.tap('#flip');
+    assert.equal(await order(), 'B A C D Hinge');
+    await page.tap('#sort');
+    assert.equal(await page.locator('#by-size').count(), 0);
+    await page.tap('#by-d');
+    assert.equal(await order(), 'B C A D Hinge');
+    await page.tap('#flip');
+    assert.equal(await order(), 'A C B D Hinge');
+  }));

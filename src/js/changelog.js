@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.124',
+    '1 Jan 2027, 17:40',
+    [
+      'My hardware is sorted by “Length” or by “Thickness” now, instead of by “Size”, which was the length all along. Screws of the same length are in order of their thickness, and the other way round. Hinges and other things without a length come last, whichever way round.',
+      'Checking the size of the screen with a bank card: the handle and all buttons are above the card now, so it doesn’t cover them. The way there, “Size off?”, is only a small link below “Close”.',
+    ],
+  ],
+  [
     '0.123.1',
     '1 Jan 2027, 17:35',
     [

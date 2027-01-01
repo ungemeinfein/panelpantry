@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sWLMU5mTXJ6jJlIaljV7X2rNa8akfAJkJmObmaWSVwo=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q9/3vhJjY9q+2aZD0xslvv5wlAFip3szuoIt2aBRXvY=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -5707,6 +5707,29 @@ button small > .ral {
   flex: 0 0 72px;
   font-size: 30px;
 }
+/* hardly ever needed, so only a small link below the button */
+#full.real > .foot {
+  flex-direction: column;
+  gap: 0;
+  margin-bottom: max(4px, env(safe-area-inset-bottom));
+}
+#full.real > .foot #shut {
+  flex: none;
+  width: 100%;
+}
+#full.real > .foot #checksize {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  background: none;
+  box-shadow: none;
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .paperroll {
   flex: 1;
   min-height: 0;
@@ -5744,26 +5767,27 @@ button small > .ral {
   position: relative;
   flex: 1;
   box-sizing: border-box;
-  margin-left: 4px;
+  margin: 52px 0 0 4px;
   border: solid var(--on-accent);
   border-width: 2px 2px 0;
   background: #2a06060f;
 }
-#bankcard .ic {
-  width: 26px;
-  height: 26px;
-}
+/* the handle of the right line stands above the card, where the card doesn't cover it */
 #bankcard > i {
   position: absolute;
-  top: 50%;
+  bottom: 100%;
   right: -2px;
-  width: 44px;
-  height: 44px;
+  width: 64px;
+  height: 52px;
   display: grid;
   place-items: center;
-  border-radius: 12px 0 0 12px;
+  border-radius: 12px 12px 0 12px;
   background: var(--on-accent);
   color: var(--accent);
+}
+#bankcard .ic {
+  width: 28px;
+  height: 28px;
 }
 /* the sheet on its way between the stack and its page, see flight.js. It passes behind the card at the top, as the drawing does */
 #view.flying {
@@ -13921,6 +13945,14 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.124',
+    '1 Jan 2027, 17:40',
+    [
+      'My hardware is sorted by “Length” or by “Thickness” now, instead of by “Size”, which was the length all along. Screws of the same length are in order of their thickness, and the other way round. Hinges and other things without a length come last, whichever way round.',
+      'Checking the size of the screen with a bank card: the handle and all buttons are above the card now, so it doesn’t cover them. The way there, “Size off?”, is only a small link below “Close”.',
+    ],
+  ],
   [
     '0.123.1',
     '1 Jan 2027, 17:35',
@@ -22409,6 +22441,7 @@ const supplyFilter = () => {
   f.d ??= [];
   f.k = f.k.filter((k) => k === 'none' || Object.hasOwn(HARDWARE, k));
   if (tab === 'paint' && f.by === 'left') f.by = f.rev = undefined; // gone for paint since 0.111
+  if (tab === 'hardware' && f.by === 'size') f.by = 'len'; // it always was the length, and is called so since 0.124
   return f;
 };
 const suitsSupplyFilter = (f) => (s) =>
@@ -22421,16 +22454,28 @@ const filterNames = (x, picked) =>
       .filter((v) => picked.includes(v))
       .map((v) => SUPPLY_FILTERS[x].values[v]),
   );
+// for screws of the same length the thickness decides, and the other way round. What has neither, such as hinges, stays last both ways
+const byMeasure = (main, other) => (s, dir) => (s[main] ? s[main] + (s[other] || 0) / 1e5 : dir * 1e6);
 const SUPPLY_SORTS = {
   name: [tr('Name'), 1, tr('A to Z'), tr('Z to A'), (s) => s.name],
   c: [tr('Colour'), 1, tr('Rainbow, red first'), tr('Rainbow, black first'), colourPlace], // only paint
   // only hardware: a bucket is new or open, so nobody knows how much paint is left
   left: [tr('Amount left'), 1, tr('Least first'), tr('Most first'), (s) => supplyTotal(s)],
-  size: [tr('Size'), -1, tr('Biggest first'), tr('Smallest first'), (s) => s.ml || s.len || 0],
+  size: [tr('Size'), -1, tr('Biggest first'), tr('Smallest first'), (s) => s.ml], // only paint, where it can only mean one thing
+  len: [tr('Length'), -1, tr('Longest first'), tr('Shortest first'), byMeasure('len', 'd')],
+  d: [tr('Thickness'), -1, tr('Thickest first'), tr('Thinnest first'), byMeasure('d', 'len')],
   loc: [tr('Location'), 1, tr('A to Z'), tr('Z to A'), (s) => s.loc],
   id: [tr('Recently added'), -1, tr('Newest first'), tr('Oldest first'), (s) => s.id],
 };
-const supplySortKeys = () => Object.keys(SUPPLY_SORTS).filter((k) => k !== (state.tab === 'paint' ? 'left' : 'c'));
+// length and thickness are only offered once something on the list has one
+const supplySortKeys = () =>
+  Object.keys(SUPPLY_SORTS).filter((k) =>
+    state.tab === 'paint'
+      ? !['left', 'len', 'd'].includes(k)
+      : ['len', 'd'].includes(k)
+        ? suppliesIn('hardware').some((s) => s[k])
+        : !['c', 'size'].includes(k),
+  );
 
 // for the line below the row of containers: one piece of it for each size, place or band of the rainbow, if it is sorted by that
 const supplyGroups = (list, by) => {
@@ -26363,7 +26408,7 @@ function showReal() {
   realAbove = driveName(s) ? headFromAbove(s, toNumber(s.d) * realScale) : null;
   f.className = 'real';
   f.setAttribute('aria-label', tr`${nameHtml(s)} in real size`);
-  f.innerHTML = `<div class="paperroll"><canvas id="realscrew" role="img" aria-label="${tr`${nameHtml(s)} in real size`}"></canvas></div><div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button><button id="checksize" class="quiet" data-a="checksize">${tr('Size off?')}</button></div>`;
+  f.innerHTML = `<div class="paperroll"><canvas id="realscrew" role="img" aria-label="${tr`${nameHtml(s)} in real size`}"></canvas></div><div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button><button id="checksize" data-a="checksize">${tr('Size off?')}</button></div>`;
   paintReal();
 }
 
@@ -26387,7 +26432,8 @@ function showCardCheck(first) {
   f.setAttribute('aria-label', tr('Check the size'));
   // near to what most phones and monitors have
   cardScale = realScale || (matchMedia('(pointer: coarse)').matches ? 6 : 3.8);
-  f.innerHTML = `<div class="cardroom"><div class="cardwords"><h1>${tr('Lay a bank card here')}</h1><p>${first ? tr('This screen’s size isn’t known yet. It only takes this once.') : ''} ${tr('Put its left edge on the left line, then move the right line until the card fits.')}</p></div><div id="bankcard"><i aria-hidden="true">${icon('along')}</i></div></div><div class="foot"><button id="cardless" class="quiet" data-a="cardedge" data-v="-1" aria-label="${tr('Narrower')}">−</button><button id="cardmore" class="quiet" data-a="cardedge" data-v="1" aria-label="${tr('Wider')}">+</button><button id="cardfits" data-a="cardfits">${tr('It fits')}</button></div>`;
+  // all there is to tap stands above the card, or it would lie on it
+  f.innerHTML = `<div class="cardroom"><div class="cardwords"><h1>${tr('Lay a bank card here')}</h1><p>${first ? `${tr('This screen’s size isn’t known yet. It only takes this once.')} ` : ''}${tr('Put its left edge on the left line, then move the right line until the card fits.')}</p></div><div class="foot"><button id="cardless" class="quiet" data-a="cardedge" data-v="-1" aria-label="${tr('Narrower')}">−</button><button id="cardmore" class="quiet" data-a="cardedge" data-v="1" aria-label="${tr('Wider')}">+</button><button id="cardfits" data-a="cardfits">${tr('It fits')}</button></div><div id="bankcard"><i aria-hidden="true">${icon('along')}</i></div></div>`;
   moveCardEdge(0);
 }
 $('full').addEventListener('pointerdown', (e) => {
@@ -33010,7 +33056,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-69c185f4') {
+    if (all.length && all.at(-1) !== 'sheet-stock-0c998001') {
       due = true;
       swap();
     }
