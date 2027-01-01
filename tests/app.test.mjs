@@ -425,6 +425,44 @@ test('a sheet turns from the stack into its place on the page and back, and noth
     await page.locator('#view [id^=p-]').first().click();
     assert.equal(await page.locator('.flight').count(), 0);
   }));
+test('the stack fills its room: pieces are as large as they can be for what is in it, anew after every filter and search', () =>
+  phone(async (page) => {
+    // px that are free above the highest, and how high the picture is
+    const free = () =>
+      page.evaluate(() => {
+        const from = document.querySelector('#deck canvas:not(.wall)'),
+          c = document.createElement('canvas'),
+          g = c.getContext('2d', { willReadFrequently: true });
+        c.width = from.clientWidth;
+        c.height = from.clientHeight;
+        dispatchEvent(new Event('resize')); // paints it again, as the picture is gone after it was shown
+        g.drawImage(from, 0, 0, c.width, c.height);
+        const { data } = g.getImageData(0, 0, c.width, c.height);
+        let i = 0;
+        while (i < data.length && !(data[i + 3] > 250 && data[i] > 130)) i += 4; // wood is far lighter than the wall
+        return [Math.floor(i / 4 / c.width), c.height];
+      });
+    await setState(
+      page,
+      `(s) => { const [p] = s.stock; s.stock = [[1, 2800, 2070, 'MDF'], [2, 900, 300, 'MDF'], [3, 700, 250, 'Birch ply'], [4, 500, 480, 'Birch ply']].map(([id, l, w, m]) => ({ ...p, id, l, w, m, q: 1 })); }`,
+    );
+    await page.tap('#b-start-stock');
+    await page.tap('#deckswitch');
+    const all = await free();
+    assert.ok(all[0] >= 8 && all[0] < 50, `the biggest reaches up to the top: ${all}`);
+    await page.tap('#search');
+    const only = async (text, id) => {
+      await page.fill('#n-search', text);
+      await page.waitForFunction((id) => document.querySelector('#deckcard')?.dataset.v === id, id);
+      return free();
+    };
+    const small = await only('900', '2');
+    assert.ok(small[0] >= 8 && small[0] < 50, `a small one alone is as large: ${small}`);
+    // as wide as high: as wide as it gets, and not all the space that is left is above it
+    const square = await only('500', '4');
+    assert.ok(square[0] < square[1] * 0.25, `a square one: ${square}`);
+  }));
+
 test('what Find has found as a stack: remembered by itself, in the order of the sorting, with the cut and what is tight', () =>
   phone(async (page) => {
     const find = async (...size) => {
@@ -6223,7 +6261,9 @@ const holesIn = (page) =>
         let x = all.left;
         for (const c of cells.filter((c) => c.top < y && c.bottom > y).sort((a, b) => a.left - b.left))
           if (c.left <= x + 2) x = Math.max(x, c.right);
-        return x < all.right - 2 ? [`${grid.innerText.replace(/\s+/g, ' ')}: ends at ${x - all.left} of ${all.width}`] : [];
+        return x < all.right - 2
+          ? [`${grid.innerText.replace(/\s+/g, ' ')}: ends at ${x - all.left} of ${all.width}`]
+          : [];
       });
     }),
   );

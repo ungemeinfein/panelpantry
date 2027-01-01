@@ -35,7 +35,8 @@ function pileUp(items, wide, high) {
   });
 }
 function measureContainers(W, H) {
-  pileUp(deckRow, W * 0.66, H - PAINT_FLOOR - 34);
+  pileUp(deckRow, W * 0.69, H - PAINT_FLOOR - 34);
+  liftFloor(Math.min(...deckRow.map((e) => sceneSpot(deckCamera, [0, e.high, -e.deep / 2])[1])));
   // the wall stands still, so it is behind all that will ever be in view
   const round = W * 1.15,
     feet = deckRow.map((e) => e.foot);

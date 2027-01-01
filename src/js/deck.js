@@ -32,6 +32,8 @@ const DECK_TURN = (56 * Math.PI) / 180, // how far those in the rack are turned 
   DECK_APART = 16, // more where another material (or location, or thickness) begins
   DECK_GAP = 16, // beside the one in front
   DECK_FLOOR = 54, // px from the lower edge of the picture to the front of the rack
+  DECK_TOP = 16, // px that stay free above the highest
+  DECK_WIDEST = 0.74, // share of the width that the widest has in front
   DECK_NEAR = 8, // how many at each side are in view
   DECK_HOLD = 500, // ms until a press is a hold
   SLAB_GAP = 2.5, // px between several alike
@@ -104,19 +106,48 @@ function measureDeck() {
   deckCamera = sceneCamera(W, H, deckKind().floor);
   deckKind().measure(W, H);
 }
+// how big a sheet is in px, with k px for a mm
+function sizeSheet(e, k) {
+  const { p } = e;
+  e.wide = Math.max(4, shortSide(p) * k);
+  e.high = Math.max(4, longSide(p) * k);
+  // thicker than it is, by the same rule for all, unless App settings say "Realistic"
+  e.deep = state.real ? Math.max(FINE_LINE, p.t * k) : 3 + p.t * 0.6;
+  e.slabs = Array.from({ length: Math.min(3, p.q) }, (_, i) => i * (e.deep + SLAB_GAP));
+  e.depth = e.slabs.at(-1) + e.deep;
+}
+// The largest scale at which each of what is in the row now, so after every filter anew, has room: upwards, in front as well as in the rack,
+// where it stands farther back and so higher up in the picture, and to the sides in front, where the next ones have to be seen beside it
+function deckScale(W) {
+  const fits = (k) =>
+    deckRow.every((e) => {
+      sizeSheet(e, k);
+      const front = deckFrontZ(e),
+        half = (e.wide * Math.cos(DECK_REST) + e.depth * Math.sin(DECK_REST)) / 2,
+        top = (z) => sceneSpot(deckCamera, [0, e.high, z])[1];
+      return (
+        Math.min(top(front), top(-e.wide * Math.sin(DECK_TURN))) >= DECK_TOP &&
+        sceneSpot(deckCamera, [half, 0, front])[0] <= (W * (1 + DECK_WIDEST)) / 2
+      );
+    });
+  let low = 0,
+    high = W / Math.max(...deckRow.map(({ p }) => shortSide(p)));
+  for (let i = 0; i < 12; i++) {
+    const k = (low + high) / 2;
+    if (fits(k)) low = k;
+    else high = k;
+  }
+  return low;
+}
+// Where all are so wide that there is no room to make them any higher, the floor comes up by a part of what is left above the highest. Then
+// it is as if they were put into the middle, not as if something was missing above them. top = px that are free there
+const liftFloor = (top) => (deckCamera.floor += Math.max(0, top - DECK_TOP) * 0.25);
 function measureSheets(W, H) {
-  const k = Math.min(
-    (H - DECK_FLOOR - 44) / Math.max(...deckRow.map(({ p }) => longSide(p))),
-    (W * 0.58) / Math.max(...deckRow.map(({ p }) => shortSide(p))),
-  );
+  const k = deckScale(W);
+  deckRow.forEach((e) => sizeSheet(e, k));
+  liftFloor(Math.min(...deckRow.map((e) => sceneSpot(deckCamera, [0, e.high, -e.wide * Math.sin(DECK_TURN)])[1])));
   for (const e of deckRow) {
     const { p } = e;
-    e.wide = Math.max(4, shortSide(p) * k);
-    e.high = Math.max(4, longSide(p) * k);
-    // thicker than it is, by the same rule for all, unless App settings say "Realistic"
-    e.deep = state.real ? Math.max(FINE_LINE, p.t * k) : 3 + p.t * 0.6;
-    e.slabs = Array.from({ length: Math.min(3, p.q) }, (_, i) => i * (e.deep + SLAB_GAP));
-    e.depth = e.slabs.at(-1) + e.deep;
     e.areas = drawnAreas(p, neededSize(), e.count);
     const [[, upper], [, lower]] = [0, 10].map((y) => sceneSpot(deckCamera, [0, e.high - y, deckFrontZ(e)])),
       near = (lower - upper) / 10 / Math.cos(SCENE_TILT);

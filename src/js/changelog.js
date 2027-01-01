@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.117.3',
+    '1 Jan 2027, 16:18',
+    [
+      'Pieces in the 3D row fill the space they have: the biggest one reaches up to the top, and what is beside it is still true to scale. Before, a wide empty band stayed free above it.',
+      'How large they are is worked out anew after every filter, search or sorting, so a few small offcuts are drawn larger than beside full sheets. It is the same for what Find has found.',
+      'Paint in the row is a little larger too and stands a bit higher on tall phones.',
+    ],
+  ],
+  [
     '0.117.2',
     '1 Jan 2027, 16:18',
     [
