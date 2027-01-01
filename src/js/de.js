@@ -108,16 +108,19 @@ const DE = {
   'Show as tiles': 'Als Kacheln zeigen',
   ', in stock': ', im Lager',
   // saved-colours.js
-  'Recently saved': 'Zuletzt gemerkt',
-  'Added to saved colours': 'Farbton gemerkt',
-  'Removed from saved colours': 'Farbton nicht mehr gemerkt',
-  ', saved|colour': ', gemerkt',
-  'Saved|colour': 'Gemerkt',
-  '{0} saved colour': '{0} gemerkter Farbton',
-  '{0} saved colours': '{0} gemerkte Farbtöne',
+  'Recently bookmarked': 'Zuletzt gemerkt',
+  'Added to bookmarked colours': 'Farbton gemerkt',
+  'Removed from bookmarked colours': 'Farbton nicht mehr gemerkt',
+  ', bookmarked|colour': ', gemerkt',
+  'Bookmarked colours': 'Gemerkte Farbtöne',
+  'No bookmarked colours yet.': 'Noch keine gemerkten Farbtöne.',
+  '{0} bookmarked colour': '{0} gemerkter Farbton',
+  '{0} bookmarked colours': '{0} gemerkte Farbtöne',
   // colour-card.js
-  'Show in the colour fan': 'Im Farbfächer zeigen',
-  'Save this colour': 'Diesen Farbton merken',
+  'Swipe through': 'Wischen durch',
+  'Bookmarked|colours': 'Gemerkte',
+  'Found|colours': 'Gefundene',
+  'Bookmark this colour': 'Diesen Farbton merken',
   'Swipe to move between colours': 'Wischen für andere Farbtöne',
   'Tap again to leave full screen': 'Noch einmal tippen, um zurückzukommen',
   'In stock: {0}': 'Im Lager: {0}',
@@ -1491,7 +1494,7 @@ const DE = {
   'These are stored on the server:': 'Das wird auf dem Server gespeichert:',
   'Your email address, a password that nobody can read, a user number, and when you signed up and last signed in':
     'Deine E-Mail-Adresse, ein Passwort, das niemand lesen kann, eine Nutzernummer und wann du dich registriert und zuletzt angemeldet hast',
-  'What you enter: stock, projects with clients and notes, hardware and paint, pictures, lists, saved colours, the maintenance checklist, statistics and receipts':
+  'What you enter: stock, projects with clients and notes, hardware and paint, pictures, lists, bookmarked colours, the maintenance checklist, statistics and receipts':
     'Was du eingibst: Lager, Projekte mit Kunden und Notizen, Beschläge und Farben, Bilder, Listen, gemerkte Farbtöne, die Wartungsliste, Statistik und Belege',
   'When something was last changed, and by which account': 'Wann etwas zuletzt geändert wurde und von welchem Konto',
   'If you invite somebody: the invitation, with the email address if you entered one':

@@ -14,7 +14,7 @@ function ownThings() {
     supplies.length && trN(supplies.length, '{0} item of hardware or paint', '{0} items of hardware or paint'),
     projects.some((pr) => !pr.loose) && projectsText(projects.filter((pr) => !pr.loose).length),
     toBuy && trN(toBuy, '{0} item on the shopping list', '{0} items on the shopping list'),
-    saved.length && trN(saved.length, '{0} saved colour', '{0} saved colours'),
+    saved.length && trN(saved.length, '{0} bookmarked colour', '{0} bookmarked colours'),
     entries && trN(entries, '{0} entry of the checklist', '{0} entries of the checklist'),
     uses.length && tr('list of used wood'),
     !(known(mats, startMaterials()) && known(locs, startLocations())) && tr('materials and locations'),

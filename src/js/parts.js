@@ -87,7 +87,7 @@ const listTools = (count, any, sort, view = '', note = '') =>
 const sorting = () => {
   const inFind = state.v === 'results',
     supplies = state.v === 'supplies',
-    saved = state.v === 'fan',
+    saved = state.v === 'bookmarks',
     sorts = supplies ? SUPPLY_SORTS : saved ? SAVED_SORTS : SORTS,
     at = inFind ? state.find : supplies ? supplyFilter() : saved ? (fanState().sort ??= {}) : state,
     keys = (supplies ? supplySortKeys() : Object.keys(sorts)).filter(

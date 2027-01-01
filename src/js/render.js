@@ -19,6 +19,7 @@ const UNDO_SCREENS = [
   'supplies',
   'supply',
   'fan',
+  'bookmarks',
   'tasks',
   'settings',
 ];

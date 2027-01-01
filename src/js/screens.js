@@ -579,6 +579,7 @@ const SECTIONS = {
   leave: tr('Account'),
   privacy: tr('Privacy'),
   fan: tr('Colour fan'),
+  bookmarks: tr('Bookmarked colours'),
   invited: tr('Invitation'),
   ownstocks: tr('Invite a person'),
   reserved: tr('Reserved'),
@@ -640,7 +641,7 @@ function headerHtml(stay) {
   const out = n > 1 ? tr('Cancel') : state.v === 'results' ? tr('Close') : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', tr('Back'))}<div id="where">${t}</div>${state.part.id ? '' : `<button id="home" data-a="partsdone">${tr('Done')}</button>`}`;
-  return `${nav('back', tr('Back'))}<div id="where">${title}${n ? `<small>${tr`Step ${n} of ${of}`}</small>` : ''}</div>${state.v === 'fan' ? `<div class="tools">${searchButton()}</div>` : stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="${state.v === 'results' ? 'searchdone' : 'home'}">${out}</button>`}`;
+  return `${nav('back', tr('Back'))}<div id="where">${title}${n ? `<small>${tr`Step ${n} of ${of}`}</small>` : ''}</div>${state.v === 'fan' ? `<div class="tools">${bookmarksButton()}${searchButton()}</div>` : stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="${state.v === 'results' ? 'searchdone' : 'home'}">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (isVisitor() && !VISITOR_SCREENS.includes(state.v)) ||

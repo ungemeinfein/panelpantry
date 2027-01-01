@@ -4784,7 +4784,7 @@ test('the colour fan stays in the middle when a colour far away or beside the ch
     assert.deepEqual(await off(), [0, []]);
   }));
 
-test('colours are saved from full screen, and shown together in the colour fan', () =>
+test('colours are bookmarked from full screen, and shown together on a page of their own', () =>
   phone(async (page) => {
     await lookAt(page, 'paint');
     await newSupply(page, { name: 'Gate', size: '1', ral: '5010' });
@@ -4798,11 +4798,11 @@ test('colours are saved from full screen, and shown together in the colour fan',
     await page.tap('#savecolour');
     assert.equal(await pressed(), 'true');
     const said = page.locator('#said');
-    assert.equal(await said.innerText(), 'Added to saved colours');
+    assert.equal(await said.innerText(), 'Added to bookmarked colours');
     // taken off by accident: back as it was, with the day it was saved
     const before = (await stored(page)).saved;
     await page.tap('#savecolour');
-    assert.match(await said.innerText(), /Removed from saved colours\s*Undo/);
+    assert.match(await said.innerText(), /Removed from bookmarked colours\s*Undo/);
     assert.deepEqual(await saved(), []);
     await said.locator('button').tap();
     assert.equal(await pressed(), 'true');
@@ -4820,7 +4820,8 @@ test('colours are saved from full screen, and shown together in the colour fan',
     await page.waitForFunction(() => document.querySelector('#full .now [data-a=savecolour]').ariaPressed === 'false');
     await page.tap('#shut');
     // together, the last one first or by colour, with nothing else to swipe to
-    await page.tap('#savedcolours');
+    await page.tap('#bookmarks');
+    assert.equal(await page.locator('#where').innerText(), 'Bookmarked colours');
     const order = () => page.locator('.fan button').evaluateAll((all) => all.map((x) => x.id.slice(4)));
     assert.deepEqual(await order(), ['3003', '5010']);
     await page.tap('#flip');
@@ -4831,20 +4832,20 @@ test('colours are saved from full screen, and shown together in the colour fan',
     await page.tap('#flip');
     assert.deepEqual(await order(), ['5010', '3003']);
     assert.match(await page.locator('#count').innerText(), /2 colours/);
-    // from one of them to its neighbours in the whole fan, and back to them
+    // from one of them on to all colours and back, on the same card all the time
     await page.tap('#fan-5010');
-    await page.tap('#full .now [data-a=infan]');
-    await page.waitForFunction(() =>
-      document.querySelector('.strip.front')?.contains(document.querySelector('#fan-5010')),
-    );
-    await page.tap('#fan-5010');
+    const shown = () => page.locator('#full .now h2').innerText(),
+      swipe = (v) => page.tap(`#full .now [data-a=swipeall][data-v="${v}"]`);
+    await swipe('1');
     assert.equal(await page.locator('#full article').count(), 216);
-    assert.equal(await page.locator('#full [data-a=infan]').count(), 0);
-    await page.goBack();
-    await page.goBack();
-    await page.waitForFunction(() => document.querySelectorAll('.fan button').length === 2);
-    assert.deepEqual(await order(), ['5010', '3003']);
-    await page.tap('#fan-5010');
+    assert.equal(await shown(), 'RAL 5010');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => document.querySelector('#full .now h2').innerText !== 'RAL 5010');
+    await swipe(''); // that one is not bookmarked, so it is the one he came from
+    assert.equal(await page.locator('#full article').count(), 2);
+    assert.equal(await shown(), 'RAL 5010');
+    await page.waitForTimeout(300);
+    assert.equal(await shown(), 'RAL 5010');
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.querySelector('#full .now h2').innerText === 'RAL 3003');
     assert.equal(await page.locator('#full article').count(), 2);
@@ -4853,14 +4854,15 @@ test('colours are saved from full screen, and shown together in the colour fan',
     await page.tap('#shut');
     await page.waitForFunction(() => document.querySelectorAll('.fan button').length === 1);
     assert.deepEqual(await saved(), ['5010']);
-    await page.tap('#savedcolours');
-    assert.equal(await page.locator('.fan button').count(), 216);
-    // without any, there is no button for them
     await page.tap('#fan-5010');
     await page.tap('#savecolour');
     await page.tap('#shut');
-    await page.waitForSelector('#savedcolours', { state: 'detached' });
+    await page.waitForFunction(() => /No bookmarked colours yet/.test(document.querySelector('#view').innerText));
     assert.deepEqual(await saved(), []);
+    // the fan is as it was left
+    await page.tap('#back');
+    assert.equal(await page.locator('#where').innerText(), 'Colour fan');
+    assert.equal(await page.locator('.fan button').count(), 216);
   }));
 
 test('whole colour cards follow the finger, from the white part too, and how is explained until it was done once', () =>
@@ -4871,6 +4873,15 @@ test('whole colour cards follow the finger, from the white part too, and how is 
     await page.tap('#fan-1000');
     const now = page.locator('#full .now');
     assert.match(await now.innerText(), /Swipe to move between colours[^]*RAL 1000/);
+    // all of the same height, also where the names need two lines
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 740 });
+      const sizes = await page
+        .locator('#full section')
+        .evaluateAll((all) => [...new Set(all.map((x) => x.offsetHeight))]);
+      assert.equal(sizes.length, 1, `${width}: ${sizes}`);
+    }
+    await page.setViewportSize({ width: 360, height: 740 });
     // readable on every colour
     const contrast = await page.locator('#full .tip').evaluateAll((all) =>
       all.map((x) => {

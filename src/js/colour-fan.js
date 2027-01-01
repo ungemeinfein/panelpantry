@@ -8,12 +8,11 @@
 // In both a tap opens the colour full screen, where a swipe leads to the next one, see colour-card.js. What he has in stock has a tick.
 //
 //   state.fan   list 1 = as tiles (stays as it is), g = the group that is picked, txt = what is searched for, see search.js,
-//               only 1 = the saved ones, see saved-colours.js, sort = how those are sorted,
-//               from = what Back leads to again, see infan()
+//               sort = how the bookmarked ones are sorted, see saved-colours.js
 
 const fanState = () => (state.fan ??= { g: '', txt: null });
-const onlySaved = () => !!fanState().only && !!state.saved.length && typeof fanState().txt !== 'string';
-const fanAsTiles = () => !!fanState().list || typeof fanState().txt === 'string' || onlySaved();
+const withTiles = () => ['fan', 'bookmarks'].includes(state.v); // the screens a colour opens from as one of many
+const fanAsTiles = () => !!fanState().list || typeof fanState().txt === 'string';
 const paintsIn = (code) => state.supplies.filter((s) => inPaint(s) && s.ral === code && supplyTotal(s));
 
 // ---- the order
@@ -41,7 +40,7 @@ const fanOrder = fanStrips.flat();
 
 const swatchMarks = (code) => {
   const marks = [
-    isSaved(code) && !onlySaved() && ['mark', tr(', saved|colour')],
+    isSaved(code) && state.v !== 'bookmarks' && ['mark', tr(', bookmarked|colour')],
     paintsIn(code).length && ['tick', tr(', in stock')],
   ].filter(Boolean);
   return marks.length
@@ -50,11 +49,6 @@ const swatchMarks = (code) => {
 };
 const fanSwitch = () =>
   `<button id="fanswitch" class="viewswitch" data-a="fanview" aria-label="${fanAsTiles() ? tr('Show as a fan') : tr('Show as tiles')}">${icon(fanAsTiles() ? 'fan' : 'cards')}</button>`;
-// only there once he has saved one
-const savedSwitch = () =>
-  state.saved.length
-    ? `<button id="savedcolours" class="viewswitch${onlySaved() ? ' on' : ''}" data-a="savedcolours" aria-pressed="${onlySaved()}">${icon('mark')}<span>${tr('Saved|colour')}</span></button>`
-    : '';
 const inkOn = (code) => (lightStrongHue(ralColour(code))[0] > 58 ? '#1d1d1d' : '#fff');
 const fanHtml = () => {
   const middle = fanStrips.map((s) => ralColour(s[Math.floor(s.length / 2)])),
@@ -72,7 +66,6 @@ function fanCodes() {
   const { g, txt } = fanState();
   if (!fanAsTiles()) return fanOrder;
   if (typeof txt === 'string') return txt.trim().length > 1 ? findRal(txt) : ralsIn('all');
-  if (onlySaved()) return savedCodes();
   return ralsIn(COLOUR_GROUPS[g] ? g : 'all');
 }
 Object.assign(screens, {
@@ -83,7 +76,7 @@ Object.assign(screens, {
       groups = Object.keys(COLOUR_GROUPS).filter((k) => k !== CLEAR);
     return {
       h: `<h1 class="vh">${tr('Colour fan')}</h1>${searchHtml()}${
-        tiles && !onlySaved() && typeof txt !== 'string'
+        tiles && typeof txt !== 'string'
           ? filterChips(
               groups.map((k) => {
                 const name = `${groupDot(k)}${COLOUR_GROUPS[k][2]}`;
@@ -91,7 +84,7 @@ Object.assign(screens, {
               }),
             )
           : ''
-      }${listTools(coloursText(codes.length), 0, onlySaved() && codes.length > 1, typeof txt === 'string' ? '' : savedSwitch() + (onlySaved() ? '' : fanSwitch()))}
+      }${listTools(coloursText(codes.length), 0, 0, typeof txt === 'string' ? '' : fanSwitch())}
 <div id="hits">${tiles ? tilesHtml(codes) : fanHtml()}</div>`,
     };
   },
@@ -169,7 +162,7 @@ function pullWithMouse(box) {
 const justPulled = () => Date.now() - pulledAt < 300; // the end of pulling is no tap
 // the colour that full screen was left with is the one in view
 function showInFan(code) {
-  if (state.v !== 'fan') return;
+  if (!withTiles()) return;
   // the fan turns to it, and only the tiles have to scroll there: the strip would be looked for where it was before the turn
   if ($('fan')) turnFan(fanStrips.findIndex((s) => s.includes(code)));
   else $('fan-' + code)?.scrollIntoView({ block: 'nearest' });
@@ -190,16 +183,12 @@ Object.assign(actions, {
   },
   fancolour(d) {
     if (justPulled()) return;
-    openColours(fanCodes(), d.v);
-  },
-  // from full screen, out of the saved ones or what was searched for: the same colour in the whole fan. Back leads to them again
-  infan(d) {
-    const f = fanState(),
-      { list, g, txt, only } = f;
-    (f.from ??= []).push({ list, g, txt, only });
-    state.hist.push('fan');
-    Object.assign(f, { list: 0, g: '', txt: null, only: 0 });
-    leaveOverlays(); // which shows the fan, turned to the colour
+    const { g, txt } = fanState(),
+      some =
+        state.v === 'bookmarks'
+          ? { name: tr('Bookmarked|colours'), codes: savedCodes }
+          : { name: typeof txt === 'string' ? tr('Found|colours') : COLOUR_GROUPS[g]?.[2], codes: fanCodes };
+    openColours(some.codes(), d.v, some);
   },
   // from full screen: the paint he has in this colour, or all of them
   colourstock(d) {

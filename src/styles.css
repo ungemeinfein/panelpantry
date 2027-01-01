@@ -192,7 +192,7 @@
 #head .tools button {
   width: 48px;
 }
-#head #search .ic {
+#head :is(#search, #bookmarks) .ic {
   width: 28px;
   height: 28px;
 }
@@ -208,10 +208,10 @@
   font-weight: 500;
 }
 /* nothing on the right: more room for a long name, still in the middle */
-#head:not(:has(#home, #addhere, #opts)) {
+#head:not(:has(#home, #addhere, #opts, #bookmarks)) {
   grid-template-columns: 56px minmax(0, 1fr) 56px;
 }
-#head:not(:has(#home, #addhere, #opts)) #back {
+#head:not(:has(#home, #addhere, #opts, #bookmarks)) #back {
   width: 72px;
 }
 #where {
@@ -4630,9 +4630,12 @@ button small > .ral {
 #swatches p {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   gap: 0 8px;
-  margin: 10px 0 14px;
+  min-height: 2.7em; /* room for two lines, as some names need on any phone: all cards are of the same height, or they would jump */
+  margin: 10px 0 4px;
   font-size: 20px;
+  line-height: 1.35;
 }
 #swatches p > i {
   font-style: normal;
@@ -4736,6 +4739,7 @@ button small > .ral {
   display: none;
 }
 #swatches .values {
+  min-height: 52px; /* the button, whether there is one or not */
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -4754,6 +4758,21 @@ button small > .ral {
   box-shadow: none;
   color: #1d1d1d;
 }
+/* what a swipe goes through: on white, in its greys */
+#swatches .seg {
+  margin-top: 16px;
+  background: #ececec;
+}
+#swatches .seg button {
+  min-height: 48px;
+  padding: 0 6px;
+  font-size: 17px;
+  color: #4a4a4a;
+}
+#swatches .seg .on {
+  background: #1d1d1d;
+  color: #fff;
+}
 #phone #swatches button:active {
   background: #dcdcdc;
   box-shadow: none;
@@ -4764,6 +4783,7 @@ button small > .ral {
 }
 /* lies on the colour the very first time only, as quiet as can still be read */
 #swatches .tip {
+  min-height: 0;
   flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
@@ -4795,9 +4815,13 @@ button small > .ral {
 /* until he has swiped once */
 #swatches.first:not(.swiped) .now,
 #swatches.first:not(.swiped) .now + article {
-  animation: peek 1.1s 0.5s ease-in-out;
   position: relative;
   z-index: 1; /* above the buttons of the card before it */
+}
+/* what is on the cards and not they themselves: the row comes to rest at a card, and newer browsers scroll after one that moves */
+#swatches.first:not(.swiped) .now > *,
+#swatches.first:not(.swiped) .now + article > * {
+  animation: peek 1.1s 0.5s ease-in-out;
 }
 @keyframes peek {
   45% {
@@ -4805,7 +4829,7 @@ button small > .ral {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #swatches.first article,
+  #swatches.first article > *,
   #swatches .filling .ic {
     animation: none !important;
   }
@@ -5542,23 +5566,19 @@ button small > .ral {
   display: none;
 }
 @container view (max-width: 347px) {
-  .links.sort:has(#deckswitch) .narrow,
-  .links.sort:has(#savedcolours.on) .narrow {
+  .links.sort:has(#deckswitch) .narrow {
     display: inline;
   }
-  .links.sort:has(#deckswitch) .roomy,
-  .links.sort:has(#savedcolours.on) .roomy {
+  .links.sort:has(#deckswitch) .roomy {
     display: none;
   }
 }
 /* the sorting needs its short words first, then “Show all” */
 @container view (max-width: 407px) {
-  .links.sort:has(#deckswitch) #sort .narrow,
-  .links.sort:has(#savedcolours.on) #sort .narrow {
+  .links.sort:has(#deckswitch) #sort .narrow {
     display: inline;
   }
-  .links.sort:has(#deckswitch) #sort .roomy,
-  .links.sort:has(#savedcolours.on) #sort .roomy {
+  .links.sort:has(#deckswitch) #sort .roomy {
     display: none;
   }
 }
@@ -5570,8 +5590,7 @@ button small > .ral {
     display: none;
   }
 }
-.links.sort:has(#deckswitch),
-.links.sort:has(#savedcolours.on) {
+.links.sort:has(#deckswitch) {
   flex-wrap: nowrap;
   column-gap: 8px;
   white-space: nowrap;
@@ -5689,39 +5708,8 @@ button small > .ral {
   margin-right: 8px;
   vertical-align: -5px;
 }
-#phone .sort:has(#fanswitch, #savedcolours) > #count {
+#phone .sort:has(#fanswitch) > #count {
   margin-right: auto;
-}
-/* beside the sorting there is no room for the word */
-#phone .sortby ~ #savedcolours {
-  justify-content: center;
-  width: 52px;
-  margin-left: -5px;
-  padding: 0;
-}
-#phone .sortby ~ #savedcolours span {
-  position: absolute;
-  clip-path: inset(50%);
-}
-#phone #savedcolours {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: auto;
-  padding: 0 12px 0 9px;
-}
-@media (max-width: 345px) {
-  #phone #savedcolours span {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-  #phone #savedcolours {
-    padding: 0 9px;
-  }
-}
-#phone #savedcolours.on {
-  background: var(--accent) padding-box;
-  color: var(--on-accent);
 }
 #view:has(#fan) {
   display: flex;

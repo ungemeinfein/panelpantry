@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.119',
+    '1 Jan 2027, 16:40',
+    [
+      'Bookmarked colours have a page of their own, with its title. It opens from the bookmark in the title bar of the colour fan, beside the search. The button “Saved” beside the switch between fan and tiles is gone. Everywhere it says “bookmarked” now, no longer “saved”.',
+      'The white part of a colour in full screen is always of the same height, with or without “In stock” and however long the names are, so nothing jumps while swiping.',
+      'In a bookmarked colour, a switch below it chooses what you swipe through: “Bookmarked” or “All colours”. You stay on the same colour in the same view. It replaces the fan icon there, which led to the fan instead. The same after searching or picking a group.',
+      'The icon of the colour fan has two strips like a V, and a smaller dot.',
+      'In the newest Chrome, Close could do nothing for a moment the first time a colour was opened, because the hint with the moving card shifted the row.',
+    ],
+  ],
+  [
     '0.118',
     '1 Jan 2027, 16:25',
     [

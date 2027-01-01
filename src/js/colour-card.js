@@ -32,7 +32,7 @@ $('full').addEventListener('close', () => {
   if (!swatches) return;
   const v = swatches.codes[swatches.at];
   swatches = null;
-  if (state.v !== 'fan') return;
+  if (!withTiles()) return;
   render(); // he may have saved some
   showInFan(v);
 });
@@ -71,12 +71,14 @@ const colourButton = (code, look) =>
     ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code, look)}<span class="vh">${tr(', show full screen')}</span>${icon('more')}</button>`
     : ralHtml(code, look);
 
-let swatches = null; // while it is open: codes = what a swipe goes through, at = the one on show
+// while it is open: codes = what a swipe goes through, at = the one on show. Where that is only some of the colours: some = their name and how to get
+// their codes, all = 1 while it goes through all of them instead, last = the one of them that was on show before
+let swatches = null;
 
 // to the paint he has in this colour, or all of them. Only from the fan: elsewhere it is opened to look, and closing leads back there
 function colourLink(v) {
   const own = paintsIn(v);
-  return state.v === 'fan' && own.length
+  return withTiles() && own.length
     ? `<button data-a="colourstock" data-v="${v}">${icon('tick')}<span>${tr('In stock')}</span><span class="vh">: ${own.length > 1 ? plural(own.length, 'item') : nameHtml(own[0])}</span></button>`
     : '';
 }
@@ -88,17 +90,26 @@ const tinyInk = (code) => {
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff';
 };
-// Where a swipe goes through some of the colours only, saved or searched for: to this one in the whole fan, among its neighbours
-const toFanButton = (v) =>
-  state.v === 'fan' && fanAsTiles()
-    ? `<button data-a="infan" data-v="${v}" aria-label="${tr('Show in the colour fan')}">${icon('fan')}</button>`
+// Where a swipe goes through some of the colours only, bookmarked ones, a group or what was searched for: on to all of them and back, staying on
+// the same colour in the same view
+const swipeSwitch = () =>
+  swatches.some
+    ? `<div class="seg" role="group" aria-label="${tr('Swipe through')}">${[
+        ['', swatches.some.name],
+        ['1', tr('All colours')],
+      ]
+        .map(([v, t]) => {
+          const on = !!v === !!swatches.all;
+          return `<button data-a="swipeall" data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${on}">${t}</button>`;
+        })
+        .join('')}</div>`
     : '';
 const cardHtml = (v, hint) =>
-  `<article data-v="${v}" inert><div data-a="barecolour" style="--colour:${ralColour(v)};color:${tinyInk(v)}">${hint ? `<p class="tip swipe">${icon('along')}${tr('Swipe to move between colours')}</p>` : ''}</div><section><div class="two">${toFanButton(v)}${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<i aria-hidden="true">·</i><span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
+  `<article data-v="${v}" inert><div data-a="barecolour" style="--colour:${ralColour(v)};color:${tinyInk(v)}">${hint ? `<p class="tip swipe">${icon('along')}${tr('Swipe to move between colours')}</p>` : ''}</div><section><div class="two">${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<i aria-hidden="true">·</i><span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
     v,
   )
     .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
-    .join('')}</dl>${colourLink(v)}</div></section></article>`;
+    .join('')}</dl>${colourLink(v)}</div>${swipeSwitch()}</section></article>`;
 const cardAt = (i) => $('swatches').children[i];
 // how far it is from one card to the next
 const cardStep = () => (swatches.codes.length > 1 ? cardAt(1).offsetLeft - cardAt(0).offsetLeft : 1);
@@ -127,14 +138,16 @@ function useCard(at) {
   $('nextcolour').disabled = at === swatches.codes.length - 1;
   if (!was || focused) $('shut').focus({ preventScroll: true }); // or the keys would lead nowhere
 }
-function openColours(codes, v) {
+const showCards = (hint) => ($('swatches').innerHTML = swatches.codes.map((c) => cardHtml(c, hint)).join(''));
+function openColours(codes, v, some) {
   if ($('full').open) return;
   const many = codes.length > 1,
     hint = many && !fanState().swiped;
-  swatches = { codes, at: codes.indexOf(v) };
+  swatches = { codes, at: codes.indexOf(v), some: codes.length < fanOrder.length && some };
   $('full').className = 'colour';
   $('full').innerHTML =
-    `<div id="swatches"${hint ? ' class="first"' : ''}>${codes.map((c) => cardHtml(c, hint)).join('')}</div><div id="said" role="status"></div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
+    `<div id="swatches"${hint ? ' class="first"' : ''}></div><div id="said" role="status"></div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
+  showCards(hint);
   $('full').showModal();
   toSwatch(swatches.at);
   useCard(swatches.at);
@@ -145,7 +158,7 @@ function openColours(codes, v) {
     if (!swatches || !$('full').open) return;
     const off = row.scrollLeft % cardStep();
     row.classList.toggle('moving', off > 1 && off < cardStep() - 1);
-    const at = Math.max(0, Math.min(codes.length - 1, Math.round(row.scrollLeft / cardStep())));
+    const at = Math.max(0, Math.min(swatches.codes.length - 1, Math.round(row.scrollLeft / cardStep())));
     if (at === swatches.at) return;
     useCard(at);
     fanState().swiped = 1;
@@ -169,6 +182,21 @@ Object.assign(actions, {
   // from the page of a paint or while adding one: as in the fan, with its neighbours to swipe to
   showcolour({ v }) {
     if (isRal(v)) openColours(fanOrder, v);
+  },
+  swipeall({ v }) {
+    const s = swatches,
+      now = s.codes[s.at],
+      all = v === '1';
+    if (all === !!s.all) return;
+    const codes = all ? fanOrder : s.some.codes(); // afresh: a bookmark may have come or gone meanwhile
+    if (!codes.length) return;
+    if (all) s.last = now;
+    const to = [now, s.last].find((c) => codes.includes(c)) || codes[0];
+    Object.assign(s, { codes, all, at: codes.indexOf(to) });
+    showCards();
+    toSwatch(s.at);
+    useCard(s.at);
+    document.querySelector('#full .now .seg .on').focus({ preventScroll: true });
   },
   barecolour() {
     if (justPulled()) return;

@@ -70,7 +70,7 @@ const GUEST_ACTIONS = new Set([
     'fangroup',
     'fancolour',
     'colourstock',
-    'infan',
+    'swipeall',
     'flat',
     'deck',
     'decktap',

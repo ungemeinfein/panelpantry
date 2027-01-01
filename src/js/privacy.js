@@ -42,7 +42,7 @@ screens.privacy = () => {
           'Your email address, a password that nobody can read, a user number, and when you signed up and last signed in',
         ),
         tr(
-          'What you enter: stock, projects with clients and notes, hardware and paint, pictures, lists, saved colours, the maintenance checklist, statistics and receipts',
+          'What you enter: stock, projects with clients and notes, hardware and paint, pictures, lists, bookmarked colours, the maintenance checklist, statistics and receipts',
         ),
         tr('When something was last changed, and by which account'),
         tr('If you invite somebody: the invitation, with the email address if you entered one'),
