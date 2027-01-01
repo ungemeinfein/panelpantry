@@ -94,6 +94,11 @@ function readReceipts(list, all) {
   }
   return { receipts, files };
 }
+// saved colours, see saved-colours.js; what comes from the server goes through here, too
+const readSaved = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((x) => ({ c: String(x?.c), on: toNumber(x?.on) || 1 }))
+    .filter((x, i, all) => isRal(x.c) && x.c !== CLEAR && all.findIndex((y) => y.c === x.c) === i);
 // a backup is somebody's file: keep only what the app knows, with the right types
 async function readBackup(file) {
   if (!file) return;
@@ -158,6 +163,7 @@ async function readBackup(file) {
         .map(([k, n]) => [k, Math.min(MOST_NUMBER, Math.floor(toNumber(n)))]),
     );
     d.extras = readExtras(o.extras);
+    if (o.saved) d.saved = readSaved(o.saved); // older ones have none, then those on the phone stay
     Object.assign(d, readTasks(o.tasks));
     d.supplies = readSupplies(o.supplies, pics, d.locs);
     Object.assign(d, readReceipts(o.receipts, o.files));

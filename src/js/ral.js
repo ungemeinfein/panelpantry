@@ -301,19 +301,20 @@ function colourValues(code) {
 
 // ---- groups for the filter, as in a shop: "red" is everything that is roughly red, from pink to purple. A colour in between is in
 // several. The first digit of the code alone won't do: pink is spread over the 3000s and 4000s, and turquoise is both blue and green.
+// [name, for one paint; its sample; plural, for a button that leads to all of them]
 const COLOUR_GROUPS = {
-  white: [tr('White'), '#f1ece1'],
-  beige: [tr('Beige'), '#ddc49a'],
-  yellow: [tr('Yellow'), '#f7b500'],
-  orange: [tr('Orange'), '#e86b22'],
-  red: [tr('Red'), '#b81d13'],
-  pink: [tr('Pink'), '#d7a0a6'],
-  violet: [tr('Violet'), '#874b83'],
-  blue: [tr('Blue'), '#005a8c'],
-  green: [tr('Green'), '#316834'],
-  brown: [tr('Brown'), '#6d462b'],
-  grey: [tr('Grey'), '#8e9291'],
-  black: [tr('Black'), '#0e0e10'],
+  white: [tr('White'), '#f1ece1', tr('Whites')],
+  beige: [tr('Beige'), '#ddc49a', tr('Beiges')],
+  yellow: [tr('Yellow'), '#f7b500', tr('Yellows')],
+  orange: [tr('Orange'), '#e86b22', tr('Oranges')],
+  red: [tr('Red'), '#b81d13', tr('Reds')],
+  pink: [tr('Pink'), '#d7a0a6', tr('Pinks')],
+  violet: [tr('Violet'), '#874b83', tr('Violets')],
+  blue: [tr('Blue'), '#005a8c', tr('Blues')],
+  green: [tr('Green'), '#316834', tr('Greens')],
+  brown: [tr('Brown'), '#6d462b', tr('Browns')],
+  grey: [tr('Grey'), '#8e9291', tr('Greys')],
+  black: [tr('Black'), '#0e0e10', tr('Blacks')],
   clear: [tr('Transparent')],
 };
 // how light a colour is (0 to 100), how strong, and its place on the colour wheel in degrees, as the eye sees it (CIE LCh)

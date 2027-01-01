@@ -33,6 +33,9 @@ const start = async (d) => {
   state.days ??= Object.entries(state.sync?.base || {}).flatMap(([k, x]) =>
     k.startsWith(DAY_KEY) && x.v ? [JSON.parse(x.v)] : [],
   );
+  state.saved ??= Object.entries(state.sync?.base || {}).flatMap(([k, x]) =>
+    k.startsWith(RAL_KEY) && x.v ? [JSON.parse(x.v)] : [],
+  );
   forgetDay();
   state.receipts ??= [];
   state.supplies ??= [];

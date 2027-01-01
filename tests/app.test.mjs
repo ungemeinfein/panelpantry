@@ -4545,7 +4545,7 @@ test('the colour fan: every RAL colour to turn or as tiles, one by one in full s
       atRest = (i) =>
         page.waitForFunction(
           (i) =>
-            document.querySelector('#fan').scrollLeft === i * 56 &&
+            document.querySelector('#fan').scrollLeft === i * 72 &&
             document.querySelectorAll('.strip')[i].matches('.front'),
           i,
         ),
@@ -4553,17 +4553,22 @@ test('the colour fan: every RAL colour to turn or as tiles, one by one in full s
         page.waitForFunction((c) => document.querySelector('#swatch h2')?.innerText === `RAL ${c}`, code);
     assert.equal(await page.locator('.strip button').count(), 216);
     assert.equal(await page.locator('.strip.front').count(), 1);
-    // a tap on a strip at the side brings it to the front, and only then one opens a colour
-    const first = await front(),
-      side = await page.locator('.strip').nth(1).locator('button').first().boundingBox();
-    await page.touchscreen.tap(side.x + side.width - 12, side.y + side.height / 2);
+    // one at the side can be tapped right away, and is in front afterwards. No strip lies on another
+    const boxes = [];
+    for (const i of [0, 1]) boxes.push(await page.locator('.strip').nth(i).locator('button').last().boundingBox());
+    assert.ok(boxes[1].x > boxes[0].x + boxes[0].width - 8, JSON.stringify(boxes));
+    const beside = page.locator('.strip').nth(1).locator('button').nth(2),
+      code = (await beside.innerText()).slice(0, 4);
+    const at = await beside.boundingBox();
+    await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+    await shows(code);
+    await page.tap('#shut');
     await atRest(1);
-    assert.notEqual(await front(), first);
-    assert.equal(await page.locator('#full').evaluate((x) => x.open), false);
+    assert.ok((await front()).includes(code));
     await page.locator('#fanslide').fill('20');
     await atRest(20);
     await page.locator('.strip.front button').first().tap();
-    assert.match(await page.locator('#full').innerText(), /RAL \d{4}[^]*Add paint\s+Close/);
+    assert.match(await page.locator('#full').innerText(), /Save\s[^]*RAL \d{4}[^]*Add paint$/);
     // the colour that full screen was left with is the one in front
     for (let i = 0; i < 7; i++) {
       const was = await page.locator('#swatch h2').innerText();
@@ -4577,7 +4582,11 @@ test('the colour fan: every RAL colour to turn or as tiles, one by one in full s
     // as tiles, by groups, with a tick on what is there; the look stays for the next time, the group doesn't
     await page.tap('#fanswitch');
     assert.equal(await page.locator('.fan button').count(), 216);
+    // all of the same height, however long the name
+    const heights = await page.locator('.fan i').evaluateAll((all) => [...new Set(all.map((x) => x.offsetHeight))]);
+    assert.equal(heights.length, 1);
     await page.tap('#b-fangroup-red');
+    assert.equal(await page.locator('#b-fangroup-red').innerText(), 'Reds');
     assert.ok((await page.locator('.fan button').count()) < 100);
     assert.equal(await page.locator('.fan .have').count(), 1);
     await page.tap('#fan-3003');
@@ -4604,6 +4613,65 @@ test('the colour fan: every RAL colour to turn or as tiles, one by one in full s
     assert.match(await page.locator('.chosen').innerText(), /RAL 7016/);
     await page.tap('#back');
     assert.equal(await page.locator('#where').innerText(), 'Colour fan');
+  }));
+
+test('from the colour of a paint to its place in the colour fan, and back to the paint', () =>
+  phone(async (page) => {
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Gate', size: '1', ral: '5010' });
+    await page.tap('#next');
+    await page.tap('.supply');
+    await page.tap('#showcolour');
+    await page.tap('#c-infan');
+    assert.match(await page.locator('.strip.front').innerText(), /5010/);
+    assert.equal(await page.locator('.strip.front .sought').getAttribute('id'), 'fan-5010');
+    await page.goBack();
+    assert.match(await page.locator('.summary').innerText(), /Gate/);
+  }));
+
+test('colours are saved from full screen, and shown together in the colour fan', () =>
+  phone(async (page) => {
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Gate', size: '1', ral: '5010' });
+    await page.tap('#next');
+    await page.tap('.supply');
+    const label = () => page.locator('#savecolour').innerText(),
+      saved = async () => (await stored(page)).saved.map((x) => x.c);
+    // the colour of a paint
+    await page.tap('#showcolour');
+    assert.equal(await label(), 'Save');
+    await page.tap('#savecolour');
+    assert.equal(await label(), 'Saved');
+    await page.tap('#c-infan');
+    assert.equal(await page.locator('#fan-5010 .have').count(), 2); // in stock, and saved
+    // and one from the fan. The button follows the swipe
+    await page.tap('#fanswitch');
+    await page.tap('#fan-3003');
+    await page.tap('#savecolour');
+    await page.tap('#nextcolour');
+    await page.waitForFunction(() => document.querySelector('#savecolour').innerText === 'Save');
+    await page.tap('#shut');
+    // together, in the order they were saved, with nothing else to swipe to
+    await page.tap('#savedcolours');
+    assert.deepEqual(await page.locator('.fan button').evaluateAll((all) => all.map((x) => x.id)), ['fan-5010', 'fan-3003']); // prettier-ignore
+    assert.match(await page.locator('#count').innerText(), /2 colours/);
+    await page.tap('#fan-5010');
+    await page.tap('#nextcolour');
+    await page.waitForFunction(() => document.querySelector('#swatch h2').innerText === 'RAL 3003');
+    assert.equal(await page.locator('#nextcolour').isDisabled(), true);
+    await page.tap('#savecolour');
+    assert.equal(await label(), 'Save');
+    await page.tap('#shut');
+    await page.waitForFunction(() => document.querySelectorAll('.fan button').length === 1);
+    assert.deepEqual(await saved(), ['5010']);
+    await page.tap('#savedcolours');
+    assert.equal(await page.locator('.fan button').count(), 216);
+    // without any, there is no button for them
+    await page.tap('#fan-5010');
+    await page.tap('#savecolour');
+    await page.tap('#shut');
+    await page.waitForSelector('#savedcolours', { state: 'detached' });
+    assert.deepEqual(await saved(), []);
   }));
 
 test('the colour of a paint fills the screen, with its values, or with nothing but the colour', () =>

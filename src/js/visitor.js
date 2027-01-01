@@ -5,7 +5,7 @@
 
 // What is on this device and would have to be brought into an account, in words, the most important first
 function ownThings() {
-  const { stock, projects, supplies, extras, uses, tasks, mats, locs } = state,
+  const { stock, projects, supplies, extras, saved, uses, tasks, mats, locs } = state,
     entries = tasks.filter((x) => !STARTER_TASKS[x.id] || x.last).length,
     known = (now, start) => now.every((x) => start.some((y) => canon(x) === canon(y))),
     toBuy = extras.length + projects.filter((pr) => pr.loose).flatMap((pr) => pr.parts).length;
@@ -14,6 +14,7 @@ function ownThings() {
     supplies.length && trN(supplies.length, '{0} item of hardware or paint', '{0} items of hardware or paint'),
     projects.some((pr) => !pr.loose) && projectsText(projects.filter((pr) => !pr.loose).length),
     toBuy && trN(toBuy, '{0} item on the shopping list', '{0} items on the shopping list'),
+    saved.length && trN(saved.length, '{0} saved colour', '{0} saved colours'),
     entries && trN(entries, '{0} entry of the checklist', '{0} entries of the checklist'),
     uses.length && tr('list of used wood'),
     !(known(mats, startMaterials()) && known(locs, startLocations())) && tr('materials and locations'),

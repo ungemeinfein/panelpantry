@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Rg0L+4XNt4jLtTmYgD78a3QqZoZw7DuvwpZcduBQc58=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8tRVT4lGuMUeMVowS4loTodNQFrdluYOkec7qCchqPk=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4468,8 +4468,9 @@ dl.details dd {
 }
 .fan small {
   display: block;
-  overflow-wrap: break-word;
-  hyphens: auto;
+  overflow: hidden; /* one line, or the colour above would get smaller than its neighbours */
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 16px;
   font-weight: 400;
 }
@@ -4523,7 +4524,7 @@ button small > .ral {
 }
 #full.colour section {
   flex: none;
-  padding: 20px var(--side) 0;
+  padding: 20px var(--side) max(16px, env(safe-area-inset-bottom));
   background: #fff;
   color: #1d1d1d;
   border-top: 1px solid #d9d9d9;
@@ -4569,11 +4570,45 @@ button small > .ral {
   display: block;
   font-size: 15px;
 }
-#full.colour #shut {
-  width: 100%;
-  margin: 14px 0 max(16px, env(safe-area-inset-bottom));
-  background: #ececec;
+/* on the colour itself. White with a rim of its own, so they stand out from every one of the 216 */
+#full.colour .above {
+  position: absolute;
+  z-index: 1;
+  top: max(12px, env(safe-area-inset-top));
+  left: var(--side);
+  right: var(--side);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+#full.colour:has(section[hidden]) .above {
+  display: none;
+}
+#full.colour .above button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 56px;
+  min-height: 56px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: #fff;
   color: #1d1d1d;
+  box-shadow:
+    0 0 0 1px #0003,
+    0 2px 10px #0004;
+  pointer-events: auto;
+}
+#full.colour .above #savecolour {
+  padding: 0 20px 0 16px;
+}
+#full.colour .above .ic {
+  width: 26px;
+  height: 26px;
 }
 /* one of many, from the colour fan: a row of colours to swipe through above the card, which keeps its height */
 #swatches {
@@ -4631,18 +4666,15 @@ button small > .ral {
   background: #ececec;
   color: #1d1d1d;
 }
-#full.colour #swatch .withicon {
+#full.colour section .withicon {
   width: 100%;
   min-height: 64px;
   margin-top: 14px;
 }
-#full.colour #swatch .withicon span {
+#full.colour section .withicon span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-#full.colour:has(#swatches) #shut {
-  margin-top: 8px;
 }
 @media (max-width: 345px) {
   #full.colour:has(#swatches) h2 {
@@ -4664,6 +4696,9 @@ button small > .ral {
     width: 320px;
     overflow-y: auto;
     border: 0;
+  }
+  #full.colour .above {
+    right: calc(320px + 16px);
   }
 }
 
@@ -5508,8 +5543,12 @@ button small > .ral {
 .fan i {
   position: relative;
 }
-.fan .have {
+.marks {
   position: absolute;
+  display: flex;
+  gap: 4px;
+}
+.fan .marks {
   right: 8px;
   bottom: 8px;
 }
@@ -5517,8 +5556,28 @@ button small > .ral {
   margin-right: 8px;
   vertical-align: -5px;
 }
-#phone #fanswitch {
-  margin-left: auto;
+#phone .sort:has(#fanswitch, #savedcolours) > #count {
+  margin-right: auto;
+}
+#phone #savedcolours {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 12px 0 9px;
+}
+@media (max-width: 345px) {
+  #phone #savedcolours span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #phone #savedcolours {
+    padding: 0 9px;
+  }
+}
+#phone #savedcolours.on {
+  background: var(--accent) padding-box;
+  color: var(--on-accent);
 }
 .roughly {
   margin: 0;
@@ -5579,51 +5638,73 @@ button small > .ral {
   overflow: hidden;
 }
 .strip {
-  --wide: clamp(92px, 31cqw, 132px);
+  --wide: clamp(64px, 21cqw, 96px);
   position: absolute;
   left: calc(50% - var(--wide) / 2);
-  bottom: 10px;
+  top: 8cqh;
   width: var(--wide);
-  height: calc(95cqh - 18px);
+  height: 85cqh;
   display: grid;
   grid-auto-rows: minmax(0, 1fr);
-  gap: 4px;
-  padding: 5px 5px 17cqh;
-  border-radius: 10px;
-  background: #f3f1ec; /* paper, whatever the app looks like */
-  box-shadow: 0 0 7px #0009;
-  transform-origin: 50% calc(100% - 26px);
+  gap: 3px;
+  transform-origin: 50% 290%; /* FAN_BELOW in colour-fan.js */
 }
 #phone .strip button {
   position: relative;
   display: flex;
   align-items: flex-end;
   min-height: 0;
-  padding: 4px 8px;
+  padding: 5px 8px;
   border: 0;
-  border-radius: 5px;
-  box-shadow: none;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #fff2; /* black on the dark background */
   font-size: 18px;
   font-weight: 600;
   text-align: left;
 }
-.strip .have {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  width: 24px;
-  height: 24px;
+#phone .strip button:first-child {
+  border-radius: var(--radius) var(--radius) 4px 4px;
 }
-#rivet {
-  position: absolute;
-  z-index: 60;
-  left: calc(50% - 11px);
-  bottom: 25px;
+#phone .strip button:last-child {
+  border-radius: 4px 4px var(--radius) var(--radius);
+}
+#phone .strip button.sought {
+  z-index: 1;
+  box-shadow:
+    inset 0 0 0 3px #fff,
+    inset 0 0 0 4px #0009;
+}
+.strip .marks {
+  right: 5px;
+  top: 5px;
+  gap: 2px;
+}
+.strip .have {
   width: 22px;
   height: 22px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff, #b9b4ab 45%, #77726a);
-  box-shadow: 0 1px 4px #0009;
+}
+.strip .have .ic {
+  width: 16px;
+  height: 16px;
+}
+/* a low screen: the number and the marks share what is left */
+@container fan (max-height: 340px) {
+  #phone .strip button {
+    padding: 2px 6px;
+    font-size: 15px;
+  }
+  .strip .marks {
+    right: 3px;
+    top: 2px;
+  }
+  .strip .have {
+    width: 14px;
+    height: 14px;
+  }
+  .strip .have .ic {
+    width: 11px;
+    height: 11px;
+  }
 }
 /* the whole rainbow at a glance, to get far quickly */
 #fanslide {
@@ -5858,10 +5939,17 @@ const DE = {
   'Colour fan': 'Farbfächer',
   'All RAL colours': 'Alle RAL-Farbtöne',
   'Turn the fan': 'Fächer drehen',
+  'Show in the colour fan': 'Im Farbfächer zeigen',
   'Show as a fan': 'Als Fächer zeigen',
   'Show as tiles': 'Als Kacheln zeigen',
   ', in stock': ', im Lager',
   'Real colours look a little different.': 'Echte Farbtöne sehen etwas anders aus.',
+  // saved-colours.js
+  ', saved|colour': ', gemerkt',
+  'Save|colour': 'Merken',
+  'Saved|colour': 'Gemerkt',
+  '{0} saved colour': '{0} gemerkter Farbton',
+  '{0} saved colours': '{0} gemerkte Farbtöne',
   // colour-card.js
   'In stock: {0}': 'Im Lager: {0}',
   'Previous colour': 'Voriger Farbton',
@@ -6274,6 +6362,18 @@ const DE = {
   '{0} for {1}': '{0} für {1}',
   'about {0}': 'ca. {0}',
   // ral.js
+  Whites: 'Weißtöne',
+  Beiges: 'Beigetöne',
+  Yellows: 'Gelbtöne',
+  Oranges: 'Orangetöne',
+  Reds: 'Rottöne',
+  Pinks: 'Rosatöne',
+  Violets: 'Violetttöne',
+  Blues: 'Blautöne',
+  Greens: 'Grüntöne',
+  Browns: 'Brauntöne',
+  Greys: 'Grautöne',
+  Blacks: 'Schwarztöne',
   Transparent: 'Transparent',
   White: 'Weiß',
   Beige: 'Beige',
@@ -7179,8 +7279,8 @@ const DE = {
   'These are stored on the server:': 'Das wird auf dem Server gespeichert:',
   'Your email address, a password that nobody can read, a user number, and when you signed up and last signed in':
     'Deine E-Mail-Adresse, ein Passwort, das niemand lesen kann, eine Nutzernummer und wann du dich registriert und zuletzt angemeldet hast',
-  'What you enter: stock, projects with clients and notes, hardware and paint, pictures, lists, the maintenance checklist, statistics and receipts':
-    'Was du eingibst: Lager, Projekte mit Kunden und Notizen, Beschläge und Farben, Bilder, Listen, die Wartungsliste, Statistik und Belege',
+  'What you enter: stock, projects with clients and notes, hardware and paint, pictures, lists, saved colours, the maintenance checklist, statistics and receipts':
+    'Was du eingibst: Lager, Projekte mit Kunden und Notizen, Beschläge und Farben, Bilder, Listen, gemerkte Farbtöne, die Wartungsliste, Statistik und Belege',
   'When something was last changed, and by which account': 'Wann etwas zuletzt geändert wurde und von welchem Konto',
   'If you invite somebody: the invitation, with the email address if you entered one':
     'Wenn du jemanden einlädst: die Einladung, mit der E-Mail-Adresse, falls du eine eingegeben hast',
@@ -7479,6 +7579,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go, held = see sync-receipts.js
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
 //   fan      the colour fan: as a fan or as tiles, and what is picked there, see colour-fan.js
+//   saved    the colours he saved, see saved-colours.js
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
 //   sf, by, rev  filters and sorting of My stock; sf.st = which of STATES to show, empty = all that is there; sf.txt = what is searched for, see search.js
 //   tasks    the maintenance checklist, see tasks.js; task = the item being typed in
@@ -7531,6 +7632,7 @@ const freshState = () => ({
   days: [],
   supplies: [],
   extras: [],
+  saved: [],
   given: {},
   extra: { text: '' },
   receipts: [],
@@ -10972,19 +11074,20 @@ function colourValues(code) {
 
 // ---- groups for the filter, as in a shop: "red" is everything that is roughly red, from pink to purple. A colour in between is in
 // several. The first digit of the code alone won't do: pink is spread over the 3000s and 4000s, and turquoise is both blue and green.
+// [name, for one paint; its sample; plural, for a button that leads to all of them]
 const COLOUR_GROUPS = {
-  white: [tr('White'), '#f1ece1'],
-  beige: [tr('Beige'), '#ddc49a'],
-  yellow: [tr('Yellow'), '#f7b500'],
-  orange: [tr('Orange'), '#e86b22'],
-  red: [tr('Red'), '#b81d13'],
-  pink: [tr('Pink'), '#d7a0a6'],
-  violet: [tr('Violet'), '#874b83'],
-  blue: [tr('Blue'), '#005a8c'],
-  green: [tr('Green'), '#316834'],
-  brown: [tr('Brown'), '#6d462b'],
-  grey: [tr('Grey'), '#8e9291'],
-  black: [tr('Black'), '#0e0e10'],
+  white: [tr('White'), '#f1ece1', tr('Whites')],
+  beige: [tr('Beige'), '#ddc49a', tr('Beiges')],
+  yellow: [tr('Yellow'), '#f7b500', tr('Yellows')],
+  orange: [tr('Orange'), '#e86b22', tr('Oranges')],
+  red: [tr('Red'), '#b81d13', tr('Reds')],
+  pink: [tr('Pink'), '#d7a0a6', tr('Pinks')],
+  violet: [tr('Violet'), '#874b83', tr('Violets')],
+  blue: [tr('Blue'), '#005a8c', tr('Blues')],
+  green: [tr('Green'), '#316834', tr('Greens')],
+  brown: [tr('Brown'), '#6d462b', tr('Browns')],
+  grey: [tr('Grey'), '#8e9291', tr('Greys')],
+  black: [tr('Black'), '#0e0e10', tr('Blacks')],
   clear: [tr('Transparent')],
 };
 // how light a colour is (0 to 100), how strong, and its place on the colour wheel in degrees, as the eye sees it (CIE LCh)
@@ -11240,11 +11343,12 @@ const ICONS = {
     share:
       'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z',
     mark: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z',
+    unmarked: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15-5-2.18L7 18V5h10v13z',
     list: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
     grain: 'M3 6.5h18v1.8H3zM3 11.1h12v1.8H3zM17 11.1h4v1.8h-4zM3 15.7h7v1.8H3zM12 15.7h9v1.8h-9z',
     back: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
     barcode: 'M2 5h2v14H2zm4 0h1v14H6zm3 0h2v14H9zm4 0h1v14h-1zm3 0h3v14h-3zm5 0h1v14h-1z',
-    fan: 'M2.53 19.65l1.34.56v-9.03l-2.43 5.86c-.41 1.02.08 2.19 1.09 2.61zm19.5-3.7L17.07 3.98c-.31-.75-1.04-1.21-1.81-1.23-.26 0-.53.04-.79.15L7.1 5.95c-.75.31-1.21 1.03-1.23 1.8-.01.27.04.54.15.8l4.96 11.97c.31.76 1.05 1.22 1.83 1.23.26 0 .52-.05.77-.15l7.36-3.05c1.02-.42 1.51-1.59 1.09-2.6zM7.88 8.75c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-2 11c0 1.1.9 2 2 2h1.45l-3.45-8.34v6.34z', // style: a fan of colour cards
+    fan: 'M8.00 20.36L0.43 5.50L5.77 2.77L8.00 7.14zM9.00 21.60L9.00 14.60L15.00 14.60L15.00 21.60zM9.00 13.60L9.00 8.30L15.00 8.30L15.00 13.60zM9.00 7.30L9.00 2.00L15.00 2.00L15.00 7.30zM16.00 7.14L18.23 2.77L23.57 5.50L16.00 20.36z', // three strips of a colour fan, our own
     more: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
     bin: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
     clear: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
@@ -13050,6 +13154,19 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.112',
+    '1 Jan 2027, 15:15',
+    [
+      'Colours can be saved, for example two reds to show to a client. Every colour in full screen has a bookmark “Save” on top, also the one of a paint and the one picked while adding a paint. In the colour fan, “Saved” shows them together, and a swipe in full screen goes through these only. They are on all devices of the account and in the backup, and have nothing to do with the stock.',
+      'The big Close button of a colour in full screen is now a small cross at the top right, so the colour gets more room.',
+      'On the page of a paint, its colour in full screen has a button “Show in the colour fan”. It opens the fan right there, with a frame around the colour. Back leads to the paint again.',
+      'The colour fan is plainer: strips of the same width from top to bottom, side by side instead of on top of each other, without the knob and the white paper. The chosen one lifts out a little. Every colour in sight can be tapped right away, also on the strips at the side.',
+      'The fan has a new icon, with long strips that open from the bottom.',
+      'The buttons above the tiles are in the plural, as each leads to a group: Yellows, Reds, Greens.',
+      'The names of colours stay on one line and end with “…” where they are too long, so all colours are the same size. A tap shows the full name.',
+    ],
+  ],
   [
     '0.111',
     '1 Jan 2027, 15:01',
@@ -17617,7 +17734,8 @@ const actions = {
     emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     for (const f of Object.values(state.uf || {})) Object.assign(f, blankSupplyFilter()); // the sorting stays, as in My stock
-    if (state.fan) Object.assign(state.fan, { g: '', txt: null });
+    if (state.fan) Object.assign(state.fan, { g: '', txt: null, only: 0 });
+    fanSought = '';
     state.job = 0;
     state.find.got = 0;
     state.hist = [];
@@ -17677,6 +17795,7 @@ const actions = {
       }
     const was = state.v;
     state.v = state.hist.pop() || 'home';
+    if (was === 'fan' && state.v === 'supply') state.sid = state.fan.sid; // other paints may have been opened from there
     if (was === 'piece' && state.v === 'piece') {
       const x = state.trail?.pop();
       if (x) {
@@ -18323,6 +18442,7 @@ const actions = {
           projects: state.projects,
           supplies: state.supplies,
           extras: state.extras,
+          saved: state.saved,
           tasks: state.tasks,
           given: state.given,
           saw: state.saw,
@@ -20489,8 +20609,10 @@ const fillWith = (v) => {
   $('full').style.setProperty('--colour', ralColour(v));
   $('full').setAttribute('aria-label', ralText(v));
 };
-function showFull(html) {
-  $('full').innerHTML = `${html}<button id="shut" data-a="shut">${tr('Close')}</button></section>`;
+// the two buttons lie on the colour, so that it gets all the room
+function showFull(v, html) {
+  $('full').innerHTML =
+    `<div class="above">${saveColourButton(v)}<button id="shut" data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div>${html}</section>`;
   $('full').showModal();
   $('shut').focus({ preventScroll: true });
   historyForOverlay();
@@ -20512,6 +20634,7 @@ function paintSwatch() {
   const { codes, at } = swatches,
     v = codes[at];
   fillWith(v);
+  if ($('savecolour')) $('savecolour').outerHTML = saveColourButton(v);
   $('swatch').innerHTML = colourHtml(v) + colourInStock(v);
   $('prevcolour').disabled = !at;
   $('nextcolour').disabled = at === codes.length - 1;
@@ -20525,6 +20648,7 @@ function openColours(codes, v) {
   swatches = { codes, at: codes.indexOf(v) };
   fillWith(v);
   showFull(
+    v,
     `<div id="swatches" data-a="barecolour">${codes.map((c) => `<i style="background:${ralColour(c)}"></i>`).join('')}</div><section><button id="bare" class="vh" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><div id="swatch" aria-live="polite"></div><div class="turn"><button id="prevcolour" data-a="nextcolour" data-v="-1" aria-label="${tr('Previous colour')}">${icon('more')}</button><button id="nextcolour" data-a="nextcolour" data-v="1" aria-label="${tr('Next colour')}">${icon('more')}</button></div>`,
   );
   paintSwatch();
@@ -20549,6 +20673,7 @@ $('full').addEventListener('close', () => {
   if (!swatches) return;
   const v = swatches.codes[swatches.at];
   swatches = null;
+  if (state.v === 'fan') render(); // he may have saved some
   showInFan(v);
 });
 
@@ -20560,7 +20685,8 @@ Object.assign(actions, {
     if (!isRal(v) || $('full').open) return;
     fillWith(v);
     showFull(
-      `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button><section>${colourHtml(v)}`,
+      v,
+      `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button><section>${colourHtml(v)}${state.v === 'supply' ? `<button id="c-infan" class="withicon" data-a="infan" data-v="${v}">${icon('fan')}<span>${tr('Show in the colour fan')}</span></button>` : ''}`,
     );
   },
   barecolour() {
@@ -21080,16 +21206,18 @@ ${listTools(any ? orShorter(tr`${list.length} of ${all.length}`, `${list.length}
 // The colour fan: every RAL Classic colour to look through, whether he has it or not. It is a reference and not stock, so it has a button of
 // its own on the home screen beside My paint. Two ways to look at it, and the button that changes between them is the one of the lists:
 //
-//   the fan   like the paper one of a paint shop: strips that turn around a rivet, in the order of the rainbow, so what is alike lies side
-//             by side. Browns are with the yellows and reds they are made of, greys, white and black are at the end
+//   the fan   after the paper one of a paint shop, but only the idea of it: plain strips side by side, none on top of another, and the
+//             chosen one lifts out a little. They are in the order of the rainbow, so what is alike lies side by side. Browns are with the yellows and reds they are made of, greys, white and black are at the end
 //   the tiles two beside each other, by number, with a chip for each group of colours. Searching always shows these
 //
 // In both a tap opens the colour full screen, where a swipe leads to the next one, see colour-card.js. What he has in stock has a tick.
 //
-//   state.fan   list 1 = as tiles (stays as it is), g = the group that is picked, txt = what is searched for, see search.js
+//   state.fan   list 1 = as tiles (stays as it is), g = the group that is picked, txt = what is searched for, see search.js,
+//               only 1 = the saved ones, see saved-colours.js, sid = the paint he came from, if he did
 
 const fanState = () => (state.fan ??= { g: '', txt: null });
-const fanAsTiles = () => !!fanState().list || typeof fanState().txt === 'string';
+const onlySaved = () => !!fanState().only && !!state.saved.length && typeof fanState().txt !== 'string';
+const fanAsTiles = () => !!fanState().list || typeof fanState().txt === 'string' || onlySaved();
 const paintsIn = (code) => state.supplies.filter((s) => inPaint(s) && s.ral === code && supplyTotal(s));
 
 // ---- the order
@@ -21115,27 +21243,40 @@ const fanOrder = fanStrips.flat();
 
 // ---- the screen
 
-const stockTick = (code) =>
-  paintsIn(code).length ? `<b class="have">${icon('tick')}<span class="vh">${tr(', in stock')}</span></b>` : '';
+const swatchMarks = (code) => {
+  const marks = [
+    isSaved(code) && !onlySaved() && ['mark', tr(', saved|colour')],
+    paintsIn(code).length && ['tick', tr(', in stock')],
+  ].filter(Boolean);
+  return marks.length
+    ? `<b class="marks">${marks.map(([i, t]) => `<b class="have">${icon(i)}<span class="vh">${t}</span></b>`).join('')}</b>`
+    : '';
+};
 const fanSwitch = () =>
   `<button id="fanswitch" class="viewswitch" data-a="fanview" aria-label="${fanAsTiles() ? tr('Show as a fan') : tr('Show as tiles')}">${icon(fanAsTiles() ? 'fan' : 'cards')}</button>`;
+// only there once he has saved one
+const savedSwitch = () =>
+  state.saved.length
+    ? `<button id="savedcolours" class="viewswitch${onlySaved() ? ' on' : ''}" data-a="savedcolours" aria-pressed="${onlySaved()}">${icon('mark')}<span>${tr('Saved|colour')}</span></button>`
+    : '';
 const inkOn = (code) => (lightStrongHue(ralColour(code))[0] > 58 ? '#1d1d1d' : '#fff');
 const fanHtml = () => {
   const middle = fanStrips.map((s) => ralColour(s[Math.floor(s.length / 2)])),
     swatch = (c) =>
-      `<button id="fan-${c}" data-a="fancolour" data-v="${c}" style="background:${ralColour(c)};color:${inkOn(c)}"><span>${c}</span><span class="vh"> ${ralName(c)}</span>${stockTick(c)}</button>`;
-  return `<div id="fan"><div id="fanstage">${fanStrips.map((s) => `<div class="strip">${s.map(swatch).join('')}</div>`).join('')}<i id="rivet"></i></div><div id="fansteps">${fanStrips.map(() => '<i></i>').join('')}</div></div>
+      `<button id="fan-${c}"${c === fanSought ? ' class="sought"' : ''} data-a="fancolour" data-v="${c}" style="background:${ralColour(c)};color:${inkOn(c)}"><span>${c}</span><span class="vh"> ${ralName(c)}</span>${swatchMarks(c)}</button>`;
+  return `<div id="fan"><div id="fanstage">${fanStrips.map((s) => `<div class="strip">${s.map(swatch).join('')}</div>`).join('')}</div><div id="fansteps">${fanStrips.map(() => '<i></i>').join('')}</div></div>
 <input type="range" id="fanslide" min="0" max="${fanStrips.length - 1}" step="1" aria-label="${tr('Turn the fan')}" style="--rainbow:${middle.join()}">`;
 };
 const tilesHtml = (codes) =>
   codes.length
-    ? `<div class="fan">${codes.map((c) => ralCard(c, 'fancolour', { id: `fan-${c}`, mark: stockTick(c) })).join('')}</div>`
+    ? `<div class="fan">${codes.map((c) => ralCard(c, 'fancolour', { id: `fan-${c}`, mark: swatchMarks(c) })).join('')}</div>`
     : `<h2>${tr('No RAL colour like that.')}</h2>`;
 // what the tiles show, and what a swipe goes through once one of them is open
 function fanCodes() {
   const { g, txt } = fanState();
   if (!fanAsTiles()) return fanOrder;
   if (typeof txt === 'string') return txt.trim().length > 1 ? findRal(txt) : ralsIn('all');
+  if (onlySaved()) return savedCodes();
   return ralsIn(COLOUR_GROUPS[g] ? g : 'all');
 }
 Object.assign(screens, {
@@ -21146,15 +21287,15 @@ Object.assign(screens, {
       groups = Object.keys(COLOUR_GROUPS).filter((k) => k !== CLEAR);
     return {
       h: `<h1 class="vh">${tr('Colour fan')}</h1>${searchHtml()}${
-        tiles && typeof txt !== 'string'
+        tiles && !onlySaved() && typeof txt !== 'string'
           ? filterChips(
               groups.map((k) => {
-                const name = `${groupDot(k)}${COLOUR_GROUPS[k][0]}`;
+                const name = `${groupDot(k)}${COLOUR_GROUPS[k][2]}`;
                 return ['fangroup', k, name, k === g && name];
               }),
             )
           : ''
-      }${listTools(coloursText(codes.length), 0, 0, typeof txt === 'string' ? '' : fanSwitch())}
+      }${listTools(coloursText(codes.length), 0, 0, typeof txt === 'string' ? '' : savedSwitch() + (onlySaved() ? '' : fanSwitch()))}
 <div id="hits">${tiles ? tilesHtml(codes) : fanHtml()}</div><p class="roughly">${tr('Real colours look a little different.')}</p>`,
     };
   },
@@ -21162,13 +21303,17 @@ Object.assign(screens, {
 
 // ---- turning it
 
-const FAN_STEP = 56; // how far the finger goes from one strip to the next, in pixels
-let fanAt = 0, // the strip in front; in between while it turns
+const FAN_STEP = 72; // how far the finger goes from one strip to the next, in pixels
+let fanSought = '', // the colour he came for from the page of a paint, framed until the fan is opened anew
+  fanAt = 0, // the strip in front; in between while it turns
   fanDraggedAt = 0;
-// The ones beside it open wide, and those further away lie ever closer together, or they would be upside down
-const fanAngle = (d) => 78 * Math.tanh(d * 0.16);
+// They turn around a point far below the picture, as far apart as it takes for the lower ends to lie beside each other. So each keeps its
+// shape, and the crowded middle of a real fan is never in sight
+const FAN_BELOW = 1.9; // how far down that point is, in lengths of a strip
 function paintFan() {
   const strips = document.querySelectorAll('#fanstage .strip'),
+    { offsetWidth: wide, offsetHeight: high } = strips[0],
+    apart = (2 * Math.atan((wide + 6) / 2 / (FAN_BELOW * high)) * 180) / Math.PI,
     front = Math.round(fanAt);
   strips.forEach((s, i) => {
     const d = i - fanAt,
@@ -21176,10 +21321,9 @@ function paintFan() {
     s.classList.toggle('front', i === front);
     s.setAttribute('aria-hidden', i !== front);
     for (const b of s.children) b.tabIndex = i === front ? 0 : -1;
-    s.style.visibility = far > 12 ? 'hidden' : '';
-    if (far > 12) return;
-    s.style.transform = `rotate(${fanAngle(d).toFixed(2)}deg) scale(${(1 + 0.05 * Math.max(0, 1 - far)).toFixed(3)})`;
-    s.style.zIndex = 50 - Math.round(far * 2);
+    s.style.visibility = far > 5 ? 'hidden' : '';
+    if (far > 5) return;
+    s.style.transform = `rotate(${(d * apart).toFixed(2)}deg) translateY(${(-6 * Math.max(0, 1 - far)).toFixed(2)}cqh)`;
   });
   const slide = $('fanslide');
   slide.value = front;
@@ -21201,6 +21345,7 @@ function placeFan() {
     if (Math.round(fanAt) !== was) vibrate(6);
     paintFan();
   }, { passive: true }); // prettier-ignore
+  addEventListener('resize', () => $('fan') === box && paintFan());
   $('fanslide').addEventListener('input', (e) => turnFan(+e.target.value));
   // a mouse pulls it too, which a row that scrolls doesn't do by itself
   box.addEventListener('pointerdown', (e) => {
@@ -21245,9 +21390,15 @@ Object.assign(actions, {
   },
   fancolour(d) {
     if (Date.now() - fanDraggedAt < 300) return; // the end of pulling it is no tap
-    const strip = $('fan') ? fanStrips.findIndex((s) => s.includes(d.v)) : -1;
-    if (strip >= 0 && strip !== Math.round(fanAt)) return turnFan(strip, 1); // one at the side comes to the front first
     openColours(fanCodes(), d.v);
+  },
+  // from the full-screen colour of a paint he has: where it is in the fan, among its neighbours. Back leads to the paint
+  infan(d) {
+    leaveOverlays();
+    fanSought = d.v;
+    fanAt = fanStrips.findIndex((s) => s.includes(d.v));
+    Object.assign(fanState(), { list: 0, g: '', txt: null, only: 0, sid: state.sid });
+    go('fan');
   },
   // from full screen: the paint he has in this colour, or all of them
   colourstock(d) {
@@ -21267,6 +21418,37 @@ Object.assign(actions, {
     actions.newsupply(1);
     Object.assign(state.sup, { ral: d.v, known: 1 });
     toStep(askedOf(state.sup)[0]);
+  },
+});
+
+/* ==== saved-colours.js ==== */
+// Colours he wants to find again, for example two reds to show to a client: a button on every colour in full screen, and all of them
+// together in the colour fan. It is about the colour alone and has nothing to do with the stock, a project or the shopping list.
+//
+//   state.saved   one entry for each colour: c = the RAL code, on = when, which is also the order they are shown in.
+//                 One list for now; several with names could be noted on each entry, so nothing would have to move
+//
+// They are on all his devices, see RAL_KEY in sync.js, and in the backup. Guests can't save any.
+
+const isSaved = (code) => state.saved.some((x) => x.c === code);
+const savedCodes = () => [...state.saved].sort((a, b) => a.on - b.on || (a.c < b.c ? -1 : 1)).map((x) => x.c);
+const saveColourButton = (code) =>
+  isGuest()
+    ? ''
+    : `<button id="savecolour" data-a="savecolour" data-v="${code}" aria-pressed="${isSaved(code)}">${icon(isSaved(code) ? 'mark' : 'unmarked')}<span>${isSaved(code) ? tr('Saved|colour') : tr('Save|colour')}</span></button>`;
+
+Object.assign(actions, {
+  savecolour({ v }) {
+    state.saved = isSaved(v) ? state.saved.filter((x) => x.c !== v) : [...state.saved, { c: v, on: Date.now() }];
+    $('savecolour').outerHTML = saveColourButton(v);
+    $('savecolour').focus({ preventScroll: true });
+    if (!save()) warnNoRoom();
+  },
+  // all the saved ones in the colour fan, and back to where he was with a second tap
+  savedcolours() {
+    fanState().only = fanState().only ? 0 : 1;
+    render();
+    $('view').scrollTop = 0;
   },
 });
 
@@ -24373,6 +24555,11 @@ function readReceipts(list, all) {
   }
   return { receipts, files };
 }
+// saved colours, see saved-colours.js; what comes from the server goes through here, too
+const readSaved = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((x) => ({ c: String(x?.c), on: toNumber(x?.on) || 1 }))
+    .filter((x, i, all) => isRal(x.c) && x.c !== CLEAR && all.findIndex((y) => y.c === x.c) === i);
 // a backup is somebody's file: keep only what the app knows, with the right types
 async function readBackup(file) {
   if (!file) return;
@@ -24437,6 +24624,7 @@ async function readBackup(file) {
         .map(([k, n]) => [k, Math.min(MOST_NUMBER, Math.floor(toNumber(n)))]),
     );
     d.extras = readExtras(o.extras);
+    if (o.saved) d.saved = readSaved(o.saved); // older ones have none, then those on the phone stay
     Object.assign(d, readTasks(o.tasks));
     d.supplies = readSupplies(o.supplies, pics, d.locs);
     Object.assign(d, readReceipts(o.receipts, o.files));
@@ -27826,7 +28014,7 @@ document.addEventListener('visibilitychange', () => {
 // through a small database on the internet (Firebase, set up in platform.js). Who may read it is decided there, by firestore.rules.
 //
 //   What is shared: stock, projects, hardware and paint, materials, locations, other items on the shopping list, the record of what was used,
-//   the maintenance checklist, the pictures of all these, see sync-photos.js,
+//   the maintenance checklist, the saved colours, the pictures of all these, see sync-photos.js,
 //   and the width of the saw blade.
 //   Receipts sync too, but to the person and not to the workspace: see sync-receipts.js.
 //
@@ -27846,10 +28034,11 @@ document.addEventListener('visibilitychange', () => {
 // t:<id> maintenance task, m:<name> material, l:<name> location, and c:<letters> how far the numbers of labels are given out (c:# for pieces).
 // The width of the saw blade is c:saw, because versions before 0.74 pass over everything with c: and would stumble over a new letter.
 
-// So are the days of the statistics, c:day-2026-12-30, since 0.75.
+// So are the days of the statistics, c:day-2026-12-30, since 0.75, and the saved colours, c:ral-3003, since 0.112.
 
 const SAW_KEY = 'c:saw',
-  DAY_KEY = 'c:day-';
+  DAY_KEY = 'c:day-',
+  RAL_KEY = 'c:ral-';
 // how two sides of one entry are brought together
 const mergeKey = (key, base, mine, theirs) =>
   key.startsWith(DAY_KEY)
@@ -27865,6 +28054,7 @@ function sharedItems(from) {
   for (const m of from.mats) out.set('m:' + m.n, JSON.parse(canon(m)));
   for (const n of from.locs) out.set('l:' + n, { n });
   for (const x of from.days || []) out.set(DAY_KEY + x.d, JSON.parse(canon(x)));
+  for (const x of from.saved || []) out.set(RAL_KEY + x.c, JSON.parse(canon(x)));
   if (from.saw) out.set(SAW_KEY, { mm: from.saw });
   return out;
 }
@@ -27873,6 +28063,7 @@ const sharedItem = (from, key) => {
     name = key.slice(2);
   if (key === SAW_KEY) return from.saw ? { mm: from.saw } : null;
   if (key.startsWith(DAY_KEY)) return from.days?.find((x) => DAY_KEY + x.d === key) || null;
+  if (key.startsWith(RAL_KEY)) return from.saved?.find((x) => RAL_KEY + x.c === key) || null;
   if (kind === 'm') return from.mats.find((m) => m.n === name) || null;
   if (kind === 'l') return from.locs.includes(name) ? { n: name } : null;
   const x = from[SHARED[kind]].find((x) => nameKey(kind, x) === key);
@@ -27884,6 +28075,11 @@ function putItem(into, key, item) {
   if (key === SAW_KEY) return setSawWidth(readSawWidth(item?.mm) || KERF);
   if (key.startsWith(DAY_KEY)) {
     if (into.days && item) into.days = [...into.days.filter((x) => x.d !== item.d), item];
+    return;
+  }
+  if (key.startsWith(RAL_KEY)) {
+    // not in what Undo would bring back: saving a colour is no part of it
+    if (into.saved) into.saved = [...into.saved.filter((x) => RAL_KEY + x.c !== key), ...readSaved([item])];
     return;
   }
   if (kind === 'l') {
@@ -28212,7 +28408,7 @@ function noteChanges(docs) {
     const mine = sent.findLast((x) => o.includes(x.op) && !old?.o.includes(x.op) && key in x.v),
       from = parsed(mine ? mine.v[key] : (old?.v ?? null));
     base[key] = { v, t, o };
-    if (key[0] === 'c' && key !== SAW_KEY && !key.startsWith(DAY_KEY)) continue; // how far the numbers are given out; nothing of it shows
+    if (key[0] === 'c' && key !== SAW_KEY && !key.startsWith(DAY_KEY) && !key.startsWith(RAL_KEY)) continue; // how far the numbers are given out; nothing of it shows
     changes.push([key, from, parsed(v)]);
   }
   return changes;
@@ -28256,7 +28452,7 @@ const changedItems = () => {
     if (base[key]?.v !== v || !base[key].t) out.push([key, v]);
   }
   for (const key in base)
-    if (key[0] === 'c') !base[key].t && out.push([key, base[key].v]);
+    if (key[0] === 'c' && !key.startsWith(RAL_KEY)) !base[key].t && out.push([key, base[key].v]);
     else if (base[key].v !== null && !now.has(key)) out.push([key, null]);
   return out;
 };
@@ -28479,7 +28675,7 @@ Object.assign(screens, {
 // ---- signing in and out
 
 const BEFORE = STORAGE_KEY + '-before-sync'; // what this device had of its own, for when he signs out
-const OWN_LISTS = [...SHARED_LISTS, 'days', 'lastLoc', 'lastNo', 'given', 'ownNo', 'smp', 'work'];
+const OWN_LISTS = [...SHARED_LISTS, 'days', 'saved', 'lastLoc', 'lastNo', 'given', 'ownNo', 'smp', 'work'];
 let joining = null;
 // pictures of what comes back when he signs out; they must not be cleared away meanwhile
 const picturesBefore = () => {
@@ -28541,7 +28737,7 @@ const freshSync = (who) => ({
 });
 // makes room for what comes from the server. Where there is nothing yet, it begins like a new phone
 function emptyLists(empty) {
-  for (const k of [...SHARED_LISTS, 'days']) state[k] = [];
+  for (const k of [...SHARED_LISTS, 'days', 'saved']) state[k] = [];
   if (empty) Object.assign(state, { mats: startMaterials(), locs: startLocations(), tasks: starterTasks() });
   state.work = 0;
   state.given = {};
@@ -28646,6 +28842,7 @@ function signOut() {
     if (k !== 'tasks') state[k] = old ? old[k] : fresh[k];
     else if (!old || old.tasks) state.tasks = old?.tasks || starterTasks(); // up to 0.52 they were not shared, so they stay
   state.days ??= [];
+  state.saved ??= [];
   removeSamples(); // it may be from before 0.79
   forgetDay();
   delete state.sync;
@@ -29229,7 +29426,7 @@ const receiptsUnsent = () => {
 
 // What is on this device and would have to be brought into an account, in words, the most important first
 function ownThings() {
-  const { stock, projects, supplies, extras, uses, tasks, mats, locs } = state,
+  const { stock, projects, supplies, extras, saved, uses, tasks, mats, locs } = state,
     entries = tasks.filter((x) => !STARTER_TASKS[x.id] || x.last).length,
     known = (now, start) => now.every((x) => start.some((y) => canon(x) === canon(y))),
     toBuy = extras.length + projects.filter((pr) => pr.loose).flatMap((pr) => pr.parts).length;
@@ -29238,6 +29435,7 @@ function ownThings() {
     supplies.length && trN(supplies.length, '{0} item of hardware or paint', '{0} items of hardware or paint'),
     projects.some((pr) => !pr.loose) && projectsText(projects.filter((pr) => !pr.loose).length),
     toBuy && trN(toBuy, '{0} item on the shopping list', '{0} items on the shopping list'),
+    saved.length && trN(saved.length, '{0} saved colour', '{0} saved colours'),
     entries && trN(entries, '{0} entry of the checklist', '{0} entries of the checklist'),
     uses.length && tr('list of used wood'),
     !(known(mats, startMaterials()) && known(locs, startLocations())) && tr('materials and locations'),
@@ -29999,6 +30197,7 @@ const GUEST_ACTIONS = new Set([
     'fangroup',
     'fancolour',
     'colourstock',
+    'infan',
     'flat',
     'deck',
     'decktap',
@@ -30482,7 +30681,7 @@ screens.privacy = () => {
           'Your email address, a password that nobody can read, a user number, and when you signed up and last signed in',
         ),
         tr(
-          'What you enter: stock, projects with clients and notes, hardware and paint, pictures, lists, the maintenance checklist, statistics and receipts',
+          'What you enter: stock, projects with clients and notes, hardware and paint, pictures, lists, saved colours, the maintenance checklist, statistics and receipts',
         ),
         tr('When something was last changed, and by which account'),
         tr('If you invite somebody: the invitation, with the email address if you entered one'),
@@ -30588,6 +30787,9 @@ const start = async (d) => {
   // written by a newer version of the app elsewhere, while this device still had one that passed over it
   state.days ??= Object.entries(state.sync?.base || {}).flatMap(([k, x]) =>
     k.startsWith(DAY_KEY) && x.v ? [JSON.parse(x.v)] : [],
+  );
+  state.saved ??= Object.entries(state.sync?.base || {}).flatMap(([k, x]) =>
+    k.startsWith(RAL_KEY) && x.v ? [JSON.parse(x.v)] : [],
   );
   forgetDay();
   state.receipts ??= [];
@@ -30711,7 +30913,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-a18f4461') {
+    if (all.length && all.at(-1) !== 'sheet-stock-f063eb16') {
       due = true;
       swap();
     }

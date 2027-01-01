@@ -188,6 +188,15 @@ test(
           assert.deepEqual([(await stored(a.page)).saw, (await stored(b.page)).saw], [mm, mm]);
           await same(a, b);
         }
+        // so are saved colours: one more on either side, and one taken away again
+        const colours = async (x) => (await stored(x.page)).saved.map((c) => c.c).sort(),
+          change = (x, f) => edit(x.page, f);
+        await change(a, (s) => (s.saved = [{ c: '3003', on: 1 }, { c: '5010', on: 2 }])); // prettier-ignore
+        await rounds(a, b);
+        assert.deepEqual(await colours(b), ['3003', '5010']);
+        await change(b, (s) => (s.saved = [...s.saved.filter((c) => c.c !== '3003'), { c: '7016', on: 3 }]));
+        await rounds(b, a);
+        for (const x of [a, b]) assert.deepEqual(await colours(x), ['5010', '7016']);
         // nothing more to say: a further round writes nothing
         const before = await itemsOf(ws);
         await rounds(a, b);

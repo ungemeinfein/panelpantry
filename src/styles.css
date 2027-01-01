@@ -4451,8 +4451,9 @@ dl.details dd {
 }
 .fan small {
   display: block;
-  overflow-wrap: break-word;
-  hyphens: auto;
+  overflow: hidden; /* one line, or the colour above would get smaller than its neighbours */
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 16px;
   font-weight: 400;
 }
@@ -4506,7 +4507,7 @@ button small > .ral {
 }
 #full.colour section {
   flex: none;
-  padding: 20px var(--side) 0;
+  padding: 20px var(--side) max(16px, env(safe-area-inset-bottom));
   background: #fff;
   color: #1d1d1d;
   border-top: 1px solid #d9d9d9;
@@ -4552,11 +4553,45 @@ button small > .ral {
   display: block;
   font-size: 15px;
 }
-#full.colour #shut {
-  width: 100%;
-  margin: 14px 0 max(16px, env(safe-area-inset-bottom));
-  background: #ececec;
+/* on the colour itself. White with a rim of its own, so they stand out from every one of the 216 */
+#full.colour .above {
+  position: absolute;
+  z-index: 1;
+  top: max(12px, env(safe-area-inset-top));
+  left: var(--side);
+  right: var(--side);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+#full.colour:has(section[hidden]) .above {
+  display: none;
+}
+#full.colour .above button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 56px;
+  min-height: 56px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: #fff;
   color: #1d1d1d;
+  box-shadow:
+    0 0 0 1px #0003,
+    0 2px 10px #0004;
+  pointer-events: auto;
+}
+#full.colour .above #savecolour {
+  padding: 0 20px 0 16px;
+}
+#full.colour .above .ic {
+  width: 26px;
+  height: 26px;
 }
 /* one of many, from the colour fan: a row of colours to swipe through above the card, which keeps its height */
 #swatches {
@@ -4614,18 +4649,15 @@ button small > .ral {
   background: #ececec;
   color: #1d1d1d;
 }
-#full.colour #swatch .withicon {
+#full.colour section .withicon {
   width: 100%;
   min-height: 64px;
   margin-top: 14px;
 }
-#full.colour #swatch .withicon span {
+#full.colour section .withicon span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-#full.colour:has(#swatches) #shut {
-  margin-top: 8px;
 }
 @media (max-width: 345px) {
   #full.colour:has(#swatches) h2 {
@@ -4647,6 +4679,9 @@ button small > .ral {
     width: 320px;
     overflow-y: auto;
     border: 0;
+  }
+  #full.colour .above {
+    right: calc(320px + 16px);
   }
 }
 
@@ -5491,8 +5526,12 @@ button small > .ral {
 .fan i {
   position: relative;
 }
-.fan .have {
+.marks {
   position: absolute;
+  display: flex;
+  gap: 4px;
+}
+.fan .marks {
   right: 8px;
   bottom: 8px;
 }
@@ -5500,8 +5539,28 @@ button small > .ral {
   margin-right: 8px;
   vertical-align: -5px;
 }
-#phone #fanswitch {
-  margin-left: auto;
+#phone .sort:has(#fanswitch, #savedcolours) > #count {
+  margin-right: auto;
+}
+#phone #savedcolours {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 12px 0 9px;
+}
+@media (max-width: 345px) {
+  #phone #savedcolours span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #phone #savedcolours {
+    padding: 0 9px;
+  }
+}
+#phone #savedcolours.on {
+  background: var(--accent) padding-box;
+  color: var(--on-accent);
 }
 .roughly {
   margin: 0;
@@ -5562,51 +5621,73 @@ button small > .ral {
   overflow: hidden;
 }
 .strip {
-  --wide: clamp(92px, 31cqw, 132px);
+  --wide: clamp(64px, 21cqw, 96px);
   position: absolute;
   left: calc(50% - var(--wide) / 2);
-  bottom: 10px;
+  top: 8cqh;
   width: var(--wide);
-  height: calc(95cqh - 18px);
+  height: 85cqh;
   display: grid;
   grid-auto-rows: minmax(0, 1fr);
-  gap: 4px;
-  padding: 5px 5px 17cqh;
-  border-radius: 10px;
-  background: #f3f1ec; /* paper, whatever the app looks like */
-  box-shadow: 0 0 7px #0009;
-  transform-origin: 50% calc(100% - 26px);
+  gap: 3px;
+  transform-origin: 50% 290%; /* FAN_BELOW in colour-fan.js */
 }
 #phone .strip button {
   position: relative;
   display: flex;
   align-items: flex-end;
   min-height: 0;
-  padding: 4px 8px;
+  padding: 5px 8px;
   border: 0;
-  border-radius: 5px;
-  box-shadow: none;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #fff2; /* black on the dark background */
   font-size: 18px;
   font-weight: 600;
   text-align: left;
 }
-.strip .have {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  width: 24px;
-  height: 24px;
+#phone .strip button:first-child {
+  border-radius: var(--radius) var(--radius) 4px 4px;
 }
-#rivet {
-  position: absolute;
-  z-index: 60;
-  left: calc(50% - 11px);
-  bottom: 25px;
+#phone .strip button:last-child {
+  border-radius: 4px 4px var(--radius) var(--radius);
+}
+#phone .strip button.sought {
+  z-index: 1;
+  box-shadow:
+    inset 0 0 0 3px #fff,
+    inset 0 0 0 4px #0009;
+}
+.strip .marks {
+  right: 5px;
+  top: 5px;
+  gap: 2px;
+}
+.strip .have {
   width: 22px;
   height: 22px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff, #b9b4ab 45%, #77726a);
-  box-shadow: 0 1px 4px #0009;
+}
+.strip .have .ic {
+  width: 16px;
+  height: 16px;
+}
+/* a low screen: the number and the marks share what is left */
+@container fan (max-height: 340px) {
+  #phone .strip button {
+    padding: 2px 6px;
+    font-size: 15px;
+  }
+  .strip .marks {
+    right: 3px;
+    top: 2px;
+  }
+  .strip .have {
+    width: 14px;
+    height: 14px;
+  }
+  .strip .have .ic {
+    width: 11px;
+    height: 11px;
+  }
 }
 /* the whole rainbow at a glance, to get far quickly */
 #fanslide {

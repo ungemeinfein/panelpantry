@@ -36,7 +36,7 @@ const files = [
   'paint-row',
 ];
 const names =
-  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
+  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readSaved readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
 const load = (language) =>
   new Function(
     'document',
@@ -905,6 +905,15 @@ test('the rainbow has every colour once, in bands from red to black, without jum
     [...sorted].reverse().sort((a, b) => app.colourPlace(a) - app.colourPlace(b)),
     sorted,
   );
+});
+
+test('saved colours from a backup: each once, and only what is a colour', () => {
+  const plain = (x) => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(
+    plain(app.readSaved([{ c: '3003', on: 5, x: 1 }, { c: '3003', on: 6 }, { c: 'clear' }, { c: '<b>' }, null])),
+    [{ c: '3003', on: 5 }],
+  );
+  assert.deepEqual(plain(app.readSaved('no')), []);
 });
 
 test('a RAL colour in the other systems', () => {

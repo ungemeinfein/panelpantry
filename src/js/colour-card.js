@@ -38,8 +38,10 @@ const fillWith = (v) => {
   $('full').style.setProperty('--colour', ralColour(v));
   $('full').setAttribute('aria-label', ralText(v));
 };
-function showFull(html) {
-  $('full').innerHTML = `${html}<button id="shut" data-a="shut">${tr('Close')}</button></section>`;
+// the two buttons lie on the colour, so that it gets all the room
+function showFull(v, html) {
+  $('full').innerHTML =
+    `<div class="above">${saveColourButton(v)}<button id="shut" data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div>${html}</section>`;
   $('full').showModal();
   $('shut').focus({ preventScroll: true });
   historyForOverlay();
@@ -61,6 +63,7 @@ function paintSwatch() {
   const { codes, at } = swatches,
     v = codes[at];
   fillWith(v);
+  if ($('savecolour')) $('savecolour').outerHTML = saveColourButton(v);
   $('swatch').innerHTML = colourHtml(v) + colourInStock(v);
   $('prevcolour').disabled = !at;
   $('nextcolour').disabled = at === codes.length - 1;
@@ -74,6 +77,7 @@ function openColours(codes, v) {
   swatches = { codes, at: codes.indexOf(v) };
   fillWith(v);
   showFull(
+    v,
     `<div id="swatches" data-a="barecolour">${codes.map((c) => `<i style="background:${ralColour(c)}"></i>`).join('')}</div><section><button id="bare" class="vh" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><div id="swatch" aria-live="polite"></div><div class="turn"><button id="prevcolour" data-a="nextcolour" data-v="-1" aria-label="${tr('Previous colour')}">${icon('more')}</button><button id="nextcolour" data-a="nextcolour" data-v="1" aria-label="${tr('Next colour')}">${icon('more')}</button></div>`,
   );
   paintSwatch();
@@ -98,6 +102,7 @@ $('full').addEventListener('close', () => {
   if (!swatches) return;
   const v = swatches.codes[swatches.at];
   swatches = null;
+  if (state.v === 'fan') render(); // he may have saved some
   showInFan(v);
 });
 
@@ -109,7 +114,8 @@ Object.assign(actions, {
     if (!isRal(v) || $('full').open) return;
     fillWith(v);
     showFull(
-      `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button><section>${colourHtml(v)}`,
+      v,
+      `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button><section>${colourHtml(v)}${state.v === 'supply' ? `<button id="c-infan" class="withicon" data-a="infan" data-v="${v}">${icon('fan')}<span>${tr('Show in the colour fan')}</span></button>` : ''}`,
     );
   },
   barecolour() {

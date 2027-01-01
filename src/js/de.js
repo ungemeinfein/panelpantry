@@ -103,10 +103,17 @@ const DE = {
   'Colour fan': 'Farbfächer',
   'All RAL colours': 'Alle RAL-Farbtöne',
   'Turn the fan': 'Fächer drehen',
+  'Show in the colour fan': 'Im Farbfächer zeigen',
   'Show as a fan': 'Als Fächer zeigen',
   'Show as tiles': 'Als Kacheln zeigen',
   ', in stock': ', im Lager',
   'Real colours look a little different.': 'Echte Farbtöne sehen etwas anders aus.',
+  // saved-colours.js
+  ', saved|colour': ', gemerkt',
+  'Save|colour': 'Merken',
+  'Saved|colour': 'Gemerkt',
+  '{0} saved colour': '{0} gemerkter Farbton',
+  '{0} saved colours': '{0} gemerkte Farbtöne',
   // colour-card.js
   'In stock: {0}': 'Im Lager: {0}',
   'Previous colour': 'Voriger Farbton',
@@ -519,6 +526,18 @@ const DE = {
   '{0} for {1}': '{0} für {1}',
   'about {0}': 'ca. {0}',
   // ral.js
+  Whites: 'Weißtöne',
+  Beiges: 'Beigetöne',
+  Yellows: 'Gelbtöne',
+  Oranges: 'Orangetöne',
+  Reds: 'Rottöne',
+  Pinks: 'Rosatöne',
+  Violets: 'Violetttöne',
+  Blues: 'Blautöne',
+  Greens: 'Grüntöne',
+  Browns: 'Brauntöne',
+  Greys: 'Grautöne',
+  Blacks: 'Schwarztöne',
   Transparent: 'Transparent',
   White: 'Weiß',
   Beige: 'Beige',
@@ -1424,8 +1443,8 @@ const DE = {
   'These are stored on the server:': 'Das wird auf dem Server gespeichert:',
   'Your email address, a password that nobody can read, a user number, and when you signed up and last signed in':
     'Deine E-Mail-Adresse, ein Passwort, das niemand lesen kann, eine Nutzernummer und wann du dich registriert und zuletzt angemeldet hast',
-  'What you enter: stock, projects with clients and notes, hardware and paint, pictures, lists, the maintenance checklist, statistics and receipts':
-    'Was du eingibst: Lager, Projekte mit Kunden und Notizen, Beschläge und Farben, Bilder, Listen, die Wartungsliste, Statistik und Belege',
+  'What you enter: stock, projects with clients and notes, hardware and paint, pictures, lists, saved colours, the maintenance checklist, statistics and receipts':
+    'Was du eingibst: Lager, Projekte mit Kunden und Notizen, Beschläge und Farben, Bilder, Listen, gemerkte Farbtöne, die Wartungsliste, Statistik und Belege',
   'When something was last changed, and by which account': 'Wann etwas zuletzt geändert wurde und von welchem Konto',
   'If you invite somebody: the invitation, with the email address if you entered one':
     'Wenn du jemanden einlädst: die Einladung, mit der E-Mail-Adresse, falls du eine eingegeben hast',

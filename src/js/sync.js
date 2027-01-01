@@ -2,7 +2,7 @@
 // through a small database on the internet (Firebase, set up in platform.js). Who may read it is decided there, by firestore.rules.
 //
 //   What is shared: stock, projects, hardware and paint, materials, locations, other items on the shopping list, the record of what was used,
-//   the maintenance checklist, the pictures of all these, see sync-photos.js,
+//   the maintenance checklist, the saved colours, the pictures of all these, see sync-photos.js,
 //   and the width of the saw blade.
 //   Receipts sync too, but to the person and not to the workspace: see sync-receipts.js.
 //
@@ -22,10 +22,11 @@
 // t:<id> maintenance task, m:<name> material, l:<name> location, and c:<letters> how far the numbers of labels are given out (c:# for pieces).
 // The width of the saw blade is c:saw, because versions before 0.74 pass over everything with c: and would stumble over a new letter.
 
-// So are the days of the statistics, c:day-2026-12-30, since 0.75.
+// So are the days of the statistics, c:day-2026-12-30, since 0.75, and the saved colours, c:ral-3003, since 0.112.
 
 const SAW_KEY = 'c:saw',
-  DAY_KEY = 'c:day-';
+  DAY_KEY = 'c:day-',
+  RAL_KEY = 'c:ral-';
 // how two sides of one entry are brought together
 const mergeKey = (key, base, mine, theirs) =>
   key.startsWith(DAY_KEY)
@@ -41,6 +42,7 @@ function sharedItems(from) {
   for (const m of from.mats) out.set('m:' + m.n, JSON.parse(canon(m)));
   for (const n of from.locs) out.set('l:' + n, { n });
   for (const x of from.days || []) out.set(DAY_KEY + x.d, JSON.parse(canon(x)));
+  for (const x of from.saved || []) out.set(RAL_KEY + x.c, JSON.parse(canon(x)));
   if (from.saw) out.set(SAW_KEY, { mm: from.saw });
   return out;
 }
@@ -49,6 +51,7 @@ const sharedItem = (from, key) => {
     name = key.slice(2);
   if (key === SAW_KEY) return from.saw ? { mm: from.saw } : null;
   if (key.startsWith(DAY_KEY)) return from.days?.find((x) => DAY_KEY + x.d === key) || null;
+  if (key.startsWith(RAL_KEY)) return from.saved?.find((x) => RAL_KEY + x.c === key) || null;
   if (kind === 'm') return from.mats.find((m) => m.n === name) || null;
   if (kind === 'l') return from.locs.includes(name) ? { n: name } : null;
   const x = from[SHARED[kind]].find((x) => nameKey(kind, x) === key);
@@ -60,6 +63,11 @@ function putItem(into, key, item) {
   if (key === SAW_KEY) return setSawWidth(readSawWidth(item?.mm) || KERF);
   if (key.startsWith(DAY_KEY)) {
     if (into.days && item) into.days = [...into.days.filter((x) => x.d !== item.d), item];
+    return;
+  }
+  if (key.startsWith(RAL_KEY)) {
+    // not in what Undo would bring back: saving a colour is no part of it
+    if (into.saved) into.saved = [...into.saved.filter((x) => RAL_KEY + x.c !== key), ...readSaved([item])];
     return;
   }
   if (kind === 'l') {
@@ -388,7 +396,7 @@ function noteChanges(docs) {
     const mine = sent.findLast((x) => o.includes(x.op) && !old?.o.includes(x.op) && key in x.v),
       from = parsed(mine ? mine.v[key] : (old?.v ?? null));
     base[key] = { v, t, o };
-    if (key[0] === 'c' && key !== SAW_KEY && !key.startsWith(DAY_KEY)) continue; // how far the numbers are given out; nothing of it shows
+    if (key[0] === 'c' && key !== SAW_KEY && !key.startsWith(DAY_KEY) && !key.startsWith(RAL_KEY)) continue; // how far the numbers are given out; nothing of it shows
     changes.push([key, from, parsed(v)]);
   }
   return changes;
@@ -432,7 +440,7 @@ const changedItems = () => {
     if (base[key]?.v !== v || !base[key].t) out.push([key, v]);
   }
   for (const key in base)
-    if (key[0] === 'c') !base[key].t && out.push([key, base[key].v]);
+    if (key[0] === 'c' && !key.startsWith(RAL_KEY)) !base[key].t && out.push([key, base[key].v]);
     else if (base[key].v !== null && !now.has(key)) out.push([key, null]);
   return out;
 };
@@ -655,7 +663,7 @@ Object.assign(screens, {
 // ---- signing in and out
 
 const BEFORE = STORAGE_KEY + '-before-sync'; // what this device had of its own, for when he signs out
-const OWN_LISTS = [...SHARED_LISTS, 'days', 'lastLoc', 'lastNo', 'given', 'ownNo', 'smp', 'work'];
+const OWN_LISTS = [...SHARED_LISTS, 'days', 'saved', 'lastLoc', 'lastNo', 'given', 'ownNo', 'smp', 'work'];
 let joining = null;
 // pictures of what comes back when he signs out; they must not be cleared away meanwhile
 const picturesBefore = () => {
@@ -717,7 +725,7 @@ const freshSync = (who) => ({
 });
 // makes room for what comes from the server. Where there is nothing yet, it begins like a new phone
 function emptyLists(empty) {
-  for (const k of [...SHARED_LISTS, 'days']) state[k] = [];
+  for (const k of [...SHARED_LISTS, 'days', 'saved']) state[k] = [];
   if (empty) Object.assign(state, { mats: startMaterials(), locs: startLocations(), tasks: starterTasks() });
   state.work = 0;
   state.given = {};
@@ -822,6 +830,7 @@ function signOut() {
     if (k !== 'tasks') state[k] = old ? old[k] : fresh[k];
     else if (!old || old.tasks) state.tasks = old?.tasks || starterTasks(); // up to 0.52 they were not shared, so they stay
   state.days ??= [];
+  state.saved ??= [];
   removeSamples(); // it may be from before 0.79
   forgetDay();
   delete state.sync;

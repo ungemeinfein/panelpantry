@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.112',
+    '1 Jan 2027, 15:15',
+    [
+      'Colours can be saved, for example two reds to show to a client. Every colour in full screen has a bookmark “Save” on top, also the one of a paint and the one picked while adding a paint. In the colour fan, “Saved” shows them together, and a swipe in full screen goes through these only. They are on all devices of the account and in the backup, and have nothing to do with the stock.',
+      'The big Close button of a colour in full screen is now a small cross at the top right, so the colour gets more room.',
+      'On the page of a paint, its colour in full screen has a button “Show in the colour fan”. It opens the fan right there, with a frame around the colour. Back leads to the paint again.',
+      'The colour fan is plainer: strips of the same width from top to bottom, side by side instead of on top of each other, without the knob and the white paper. The chosen one lifts out a little. Every colour in sight can be tapped right away, also on the strips at the side.',
+      'The fan has a new icon, with long strips that open from the bottom.',
+      'The buttons above the tiles are in the plural, as each leads to a group: Yellows, Reds, Greens.',
+      'The names of colours stay on one line and end with “…” where they are too long, so all colours are the same size. A tap shows the full name.',
+    ],
+  ],
+  [
     '0.111',
     '1 Jan 2027, 15:01',
     [
