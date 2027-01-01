@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-E8bV6zayHwCpP4A5Ml9r6NaQ22L076Vzq5lCektnLNU=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FCkqTOeP3Ifhx/oFL+ti+0Ukg9UKh4C5L8paLHG4OY8=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4407,65 +4407,25 @@ dl.details dd {
   border: 2px solid #fff;
   box-shadow: 0 1px 4px #0006;
 }
-#ralnow p {
-  margin: 0;
-  color: var(--soft);
+#ralnow h2 {
+  margin: 4px 0 12px;
 }
-#ralnow button {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  color: var(--ink);
-  font-size: 20px;
+#ralnow .fan + h2 {
+  margin-top: 28px;
+}
+#owncolour {
+  width: 100%;
+  margin-bottom: 20px;
+  padding-inline: var(--inset);
   text-align: left;
 }
-#ralnow .ral {
-  width: 40px;
-  height: 40px;
-}
-#ralnow .now .ral {
-  width: 72px;
-  height: 72px;
-}
-#ralnow small {
+#owncolour small {
   display: block;
   font-size: 16px;
   font-weight: 400;
   color: var(--soft);
 }
-#ralnow > button {
-  margin-top: 12px;
-}
-#ralnow button.on,
-#ralnow button.on small {
-  color: var(--on-accent);
-}
-#ralnow ul {
-  display: grid;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-#ralnow button {
-  width: 100%;
-  min-height: 64px;
-}
-#ralnow h2 {
-  margin: 24px 0 12px;
-}
-#ralnow .col2 button {
-  gap: 12px;
-  padding-inline: 12px 8px;
-}
-#b-ralgroup-all {
-  grid-column: 1 / -1;
-}
-/* the whole wheel, for the button that leads to all of them */
-.ral.all {
-  background: conic-gradient(#f7b500, #e86b22, #b81d13, #874b83, #005a8c, #316834, #f7b500);
-}
-/* one group of colours, as big as two beside each other get */
+/* colours as on a colour fan, as big as two beside each other get, see ralCard() */
 .fan {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4477,6 +4437,12 @@ dl.details dd {
   padding: 0;
   overflow: hidden;
   text-align: left;
+}
+.fan .clear {
+  background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 0 0 / 28px 28px;
+}
+.fan .wide {
+  grid-column: 1 / -1;
 }
 .fan i {
   flex: 1 0 84px;
@@ -4502,10 +4468,6 @@ button small > .ral {
   height: 18px;
   margin-right: 8px;
   vertical-align: -3px;
-}
-#ralnow .now .ic {
-  margin-left: auto;
-  color: var(--line);
 }
 /* the colour on the page of a paint opens its card, the whole cell is the button */
 .summary dd .showcolour {
@@ -6928,15 +6890,19 @@ const DE = {
   'Are length and thickness mixed up?': 'Sind Länge und Dicke vertauscht?',
   'Single pieces': 'Einzelne Teile',
   'Boxes of screws': 'Schrauben',
-  'What the label says, in English or German.': 'Was auf dem Etikett steht, auf Deutsch oder Englisch.',
   'Varnish, wax, oil': 'Lack, Wachs, Öl',
   'No RAL colour like that.': 'Diesen RAL-Farbton gibt es nicht.',
   'Keep typing to find it.': 'Tippe weiter, um ihn zu finden.',
-  'All {0} RAL Classic colours': 'Alle {0} Farbtöne von RAL Classic',
-  'All RAL Classic colours': 'Alle Farbtöne von RAL Classic',
-  All: 'Alle',
-  '1 colour': '1 Ton',
-  '{0} colours': '{0} Töne',
+  'Browse colours': 'Farbtöne durchsehen',
+  'Describe the colour': 'Farbton beschreiben',
+  'Colour in your own words': 'Farbton in eigenen Worten',
+  'Such as dark green': 'Zum Beispiel dunkelgrün',
+  'Describe the colour first.': 'Beschreibe zuerst den Farbton.',
+  'Use this as a description': 'Als Beschreibung verwenden',
+  'Change the description': 'Beschreibung ändern',
+  'Other colours': 'Andere Farbtöne',
+  '1 colour': '1 Farbton',
+  '{0} colours': '{0} Farbtöne',
   'How many of them are open?': 'Wie viele davon sind offen?',
   'How do you count it?': 'Wie zählst du es?',
   'By length and thickness': 'Nach Länge und Dicke',
@@ -9063,7 +9029,7 @@ const supplyLook = (s) =>
     ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
     ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
     ...(s.base ? [s.base] : []),
-    ...(s.ral ? [s.ral] : []),
+    ...(s.ral || s.col ? [s.ral || s.col] : []),
   ]);
 const lookOf = (x) => {
   try {
@@ -10673,7 +10639,8 @@ function similarSupplies(x, list) {
       (s) =>
         countedAs(s) === countedAs(x) &&
         (!inPaint(x) || s.ml === x.ml) &&
-        !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)),
+        !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)) &&
+        !(s.col && x.col && plainWords(s.col).join() !== plainWords(x.col).join()),
     )
     .map((s) => [x.no && s.no === x.no ? 0 : nameDistance(x, s), s])
     .filter(([far]) => far < Infinity)
@@ -10920,6 +10887,8 @@ const readRal = (text) => {
   const [, code] = /^\s*(?:RAL)?[\s-]*(\d{4})\s*$/i.exec(text ?? '') || [];
   return isRal(code) ? code : '';
 };
+// what is said of a paint's colour: the RAL code with its name, or his own words (col) where there is none
+const colourText = (s) => ralText(s.ral) || s.col || '';
 // what is saved of an answer
 const readColour = (x) => (x === CLEAR ? CLEAR : readRal(x));
 // from a name such as "White RAL 9010, matt"
@@ -10962,6 +10931,10 @@ const ralDot = (code, say) =>
   ralText(code)
     ? `<i class="ral${code === CLEAR ? ' clear' : ''}"${isRal(code) ? ` style="background:${ralColour(code)}"` : ''}${say ? ` role="img" aria-label="${ralText(code)}"` : ''}></i>`
     : '';
+// a colour as on a colour fan, for a list with the class "fan": the colour big, number and name below it. more = a last line, on = the one he has,
+// mark = what stands on the colour itself
+const ralCard = (code, action, { more, on, mark = '', id = `ral-${code}` } = {}) =>
+  `<button id="${id}" data-a="${action}" data-v="${code}" class="${code === CLEAR || id === 'showcolour' ? 'wide' : ''}${on ? ' on' : ''}"${on ? ' aria-pressed="true"' : ''}><i${code === CLEAR ? ' class="clear"' : ` style="background:${ralColour(code)}"`}>${mark}</i><span>${code === CLEAR ? tr('Transparent') : code}<small>${code === CLEAR ? '' : ralName(code)}${more ? `${code === CLEAR ? '' : '<br>'}${more}` : ''}</small></span></button>`;
 const ralHtml = (code) =>
   ralText(code)
     ? `<span class="fact">${ralDot(code)}<span>${ralText(code).replace('RAL ', 'RAL\u00a0')}</span></span>`
@@ -11029,6 +11002,37 @@ function colourGroups(code) {
       black: light < 19 && strong < 16,
     };
   return Object.keys(is).filter((k) => is[k]);
+}
+const coloursText = (n) => trN(n, '1 colour', '{0} colours');
+// the same groups for a colour in his own words, in English or German, as far as they name one: "dark green" is green
+const GROUP_WORDS = {
+  white: /white|weiss|cream|creme/,
+  beige: /beige|cream|creme|ivory|elfenbein|sand/,
+  yellow: /yellow|gelb|ochre|ocker/,
+  orange: /orange|apricot/,
+  red: /\bred|rot(e[mnrs]?)?\b|\brot|burgundy|bordeaux/,
+  pink: /pink|rosa|magenta/,
+  violet: /violet|purple|lila|lilac|lavend|flieder/,
+  blue: /blue|blau|navy|turquoise|turkis|petrol|teal/,
+  green: /green|grun|gruen|oliv|mint|turquoise|turkis|teal/,
+  brown: /brown|braun|chocolate|schoko/,
+  grey: /gr[ea]y|grau|silver|silber|anthra[cz]it/,
+  black: /black|schwarz/,
+  clear: /\bclear|klar|transparent|colourless|colorless|farblos/,
+};
+const wordGroups = (text) => {
+  const plain = String(text ?? '')
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+  return Object.keys(GROUP_WORDS).filter((k) => GROUP_WORDS[k].test(plain));
+};
+// by number, but in a group the row of RAL's own that most of them are from comes first, so "Red" doesn't begin with the oranges
+function ralsIn(group) {
+  const all = Object.keys(RAL).filter((c) => group === 'all' || colourGroups(c).includes(group)),
+    row = (c) => all.filter((x) => x[0] === c[0]).length;
+  return group === 'all' ? all : all.sort((a, b) => row(b) - row(a) || a - b);
 }
 const groupDot = (k) =>
   !COLOUR_GROUPS[k]
@@ -12993,6 +12997,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.109',
+    '1 Jan 2027, 14:53',
+    [
+      'Entering a paint, the question for the colour shows every colour as a big card right away, below the field. The small buttons for the groups are gone, and so is the line of explanation.',
+      'No RAL code? Then the colour can be described in your own words, such as dark green. It is shown and found wherever the code would be: on the cards, the page, the label of the container and the shopping list, and the filter for colours understands the usual words.',
+      'Transparent, for varnish, wax and oil, is the first card, across the whole width. Typing one of these words finds it too.',
+    ],
+  ],
   [
     '0.108.2',
     '1 Jan 2027, 14:50',
@@ -17024,7 +17037,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             apart: 0,
             facts: [
               inPaint(s) && sizeBeside(s),
-              ralHtml(s.ral),
+              ralHtml(s.ral) || esc(s.col || ''),
               supplyTotal(s) ? tr`In stock: ${amountText(s)}` : amountText(s),
               s.no && tr`No. ${esc(s.no)}`,
             ],
@@ -19425,7 +19438,7 @@ const SUPPLY_SCREENS = [
   'u_size',
   'u_type',
   'u_ral',
-  'u_rals',
+  'u_col',
   'u_loc',
   'u_locnew',
   'u_form',
@@ -19471,7 +19484,9 @@ const screwText = (s) =>
         : '';
 const screwName = (s) => [s.name, screwText(s)].filter(Boolean).join(' ');
 const supplyName = (s) =>
-  screwName(s) + (inPaint(s) ? `, ${midSentence(paintSize(s))}` : '') + (isRal(s.ral) ? `, RAL ${s.ral}` : '');
+  screwName(s) +
+  (inPaint(s) ? `, ${midSentence(paintSize(s))}` : '') +
+  (isRal(s.ral) ? `, RAL ${s.ral}` : s.col ? `, ${s.col}` : '');
 // a size typed into the name, such as “Screws 4x50”, belongs into the fields for it
 function sizeOutOfName(name) {
   const [, rest, d, len] = /^(|.*\s)(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)(?:\s*mm)?\s*$/i.exec(name) || [];
@@ -19539,6 +19554,7 @@ function readSupplies(list, photos, locs) {
       d: s?.k === 'box' ? Math.min(MOST_D, oneDecimal(s.d)) : 0,
       ...(s && inPaint(s) && Object.hasOwn(BASES, s.base ?? '') && { base: s.base }),
       ...(s && inPaint(s) && readColour(s.ral) && { ral: readColour(s.ral) }),
+      ...(s && inPaint(s) && !readColour(s.ral) && text(s.col).trim() && { col: text(s.col).slice(0, 40).trim() }),
       loc: locs.includes(s?.loc) ? s.loc : '',
       no: text(s?.no).slice(0, 40),
       pics: [...new Set(Array.isArray(s?.pics) ? s.pics : [s?.pic])]
@@ -19584,7 +19600,7 @@ const supplyItem = (s, { place = true } = {}) => ({
   what: amountText(s),
   facts: [
     sideBySide(inPaint(s) && sizeBeside(s), BASES[s.base]),
-    esc(ralText(s.ral)),
+    esc(colourText(s)),
     sideBySide(place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
   ],
   extra: remarkHtml(s) + (s.low ? tagsHtml([wanted(s) ? tr`${wanted(s)} to buy` : tr('To buy')], 'tobuy') : ''),
@@ -19659,7 +19675,7 @@ Object.assign(screens, {
           ...(inPaint(s) ? [[tr('Type'), BASES[s.base]], [tr('Size'), sizeBeside(s)]] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
-          ...(inPaint(s) && s.ral ? [[tr('Colour'), colourButton(s.ral), 1]] : []),
+          ...(inPaint(s) && colourText(s) ? [[tr('Colour'), s.ral ? colourButton(s.ral) : esc(s.col), 1]] : []),
           ...(isGuest()
             ? []
             : [
@@ -19780,7 +19796,7 @@ const SUPPLY_STEPS = [
   'u_size',
   'u_type',
   'u_ral',
-  'u_rals',
+  'u_col',
   'u_loc',
   'u_locnew',
   'u_form',
@@ -19789,7 +19805,7 @@ const SUPPLY_STEPS = [
 ];
 const stepNow = () => {
   if (['u_twin', 'u_more'].includes(state.v)) return state.sup.saving ? 'u_form' : knownAfter(state.sup);
-  return { u_locnew: 'u_loc', u_rals: 'u_ral' }[state.v] || state.v;
+  return { u_locnew: 'u_loc', u_col: 'u_ral' }[state.v] || state.v;
 };
 // for the bar at the top: [which step, of how many], nothing while only one answer is changed
 // The colour isn't asked for where he came from it, see addcolour in colour-fan.js
@@ -19872,49 +19888,43 @@ const supplyPills = (n) => {
       [s.name.trim(), 'u_name'],
       [stepsOf(s).includes('u_size') && typedSize(s), 'u_size'],
       [BASES[s.base], 'u_type'],
-      [s.ral === CLEAR ? tr('Transparent') : readRal(s.ral) && `RAL ${readRal(s.ral)}`, 'u_ral'],
+      [s.ral === CLEAR ? tr('Transparent') : readRal(s.ral) ? `RAL ${readRal(s.ral)}` : s.col, 'u_ral'],
     ];
   return s.fix ? '' : answerPills(...all.slice(0, s.known ? 3 : n).slice(0, n), ...(s.known ? [all[3]] : []));
 };
 const supplyField = (k, label, value, go, more = '') =>
-  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${k === 'no' ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
-// what the text typed so far stands for, below the field while he types: one colour, or the ones to pick from
-// without a word typed, every colour there is, by groups that open as a page of their own (u_rals)
-// by number, but in a group the row of RAL's own that most of them are from comes first, so "Red" doesn't begin with the oranges
-function ralsIn(group) {
-  if (group === 'all') return Object.keys(RAL);
-  const all = Object.keys(RAL).filter((c) => colourGroups(c).includes(group)),
-    row = (c) => all.filter((x) => x[0] === c[0]).length;
-  return all.sort((a, b) => row(b) - row(a) || a - b);
-}
-const coloursText = (n) => trN(n, '1 colour', '{0} colours');
-const ralGroups = () =>
-  `<h2>${tr`All ${ralsIn('all').length} RAL Classic colours`}</h2><div class="col2">${Object.entries(COLOUR_GROUPS)
-    .filter(([k]) => k !== CLEAR)
-    .map(([k, [name]]) => [k, `${groupDot(k)}<span>${name}<small>${coloursText(ralsIn(k).length)}</small></span>`])
-    .concat([
-      ['all', `<i class="ral all"></i><span>${tr('All')}<small>${coloursText(ralsIn('all').length)}</small></span>`],
-    ])
-    .map(([k, text]) => actionButton('ralgroup', k, text))
-    .join('')}</div>`;
+  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${['no', 'col'].includes(k) ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
+// Below the field, as cards: the colour he has, then all to browse, or the ones that fit what is typed so far. Transparent comes first,
+// wide, as it isn't one of RAL's and nobody should have to look for it
+const clearFits = (text) => {
+  const words = plainWords(`${tr('Transparent')} ${tr('Varnish, wax, oil')} clear`);
+  return text.trim().length > 1 && plainWords(text).every((w) => words.some((x) => x.startsWith(w)));
+};
 const ralShown = (typed) => {
-  const found = findRal(typed),
-    [code] = found;
-  if (readRal(typed))
-    return `<button class="now" id="showcolour" data-a="showcolour" data-v="${code}">${ralDot(code)}<span>${ralName(code)}<small>${ralOther(code)}</small></span>${icon('more')}</button>${ralGroups()}`;
-  if (!typed || typed === CLEAR)
-    return `<p>${tr('What the label says, in English or German.')}</p><button id="ral-clear" data-a="pickral" data-v="${CLEAR}" class="${typed ? 'on' : ''}" aria-pressed="${!!typed}">${ralDot(CLEAR)}<span>${tr('Transparent')}<small>${tr('Varnish, wax, oil')}</small></span></button>${ralGroups()}`;
-  if (!found.length)
-    return `<p>${typed.trim().length > 1 ? tr('No RAL colour like that.') : tr('Keep typing to find it.')}</p>`;
-  return `<p>${coloursText(found.length)}</p><ul>${found
-    .map(
-      (c) =>
-        `<li><button id="ral-${c}" data-a="pickral" data-v="${c}">${ralDot(c)}<span>${c} ${ralName(c)}<small>${ralOther(c)}</small></span></button></li>`,
-    )
-    .join('')}</ul>`;
+  const now = readColour(typed),
+    searching = !now && !!typed.trim(),
+    found = searching ? findRal(typed) : Object.keys(RAL),
+    clear = !searching || clearFits(typed),
+    title = !searching
+      ? tr('Browse colours')
+      : found.length || clear
+        ? coloursText(found.length + clear)
+        : typed.trim().length > 1
+          ? tr('No RAL colour like that.')
+          : tr('Keep typing to find it.'),
+    own = !searching ? !now && state.sup.col : !found.length && !clear && typed.trim().length > 1 && typed.trim();
+  return {
+    title,
+    cards: `${isRal(now) ? `<div class="fan">${ralCard(now, 'showcolour', { more: ralOther(now), id: 'showcolour' })}</div>` : ''}${own ? `<button id="owncolour" data-a="noral">“${esc(own)}”<small>${searching ? tr('Use this as a description') : tr('Change the description')}</small></button>` : ''}<h2>${title}</h2><div class="fan">${clear ? ralCard(CLEAR, 'pickral', { more: tr('Varnish, wax, oil'), on: now === CLEAR }) : ''}${found
+      .map((c) => ralCard(c, 'pickral', { more: searching && ralOther(c), on: c === now }))
+      .join('')}</div>`,
+  };
 };
 const paintRal = () => {
-  if ($('ralnow')) $('ralnow').innerHTML = ralShown(state.sup.ral || '');
+  if (!$('ralnow')) return;
+  const { title, cards } = ralShown(state.sup.ral || '');
+  $('ralnow').innerHTML = cards;
+  $('ralsaid').textContent = title; // read out, without the cards
 };
 // at the end of "Check and save": the barcodes it has, or a way to scan the first
 const eanLinks = (s) =>
@@ -19970,24 +19980,14 @@ Object.assign(screens, {
   u_ral() {
     const typed = state.sup.ral || '';
     return {
-      h: `${supplyPills(3)}<h1>${tr('Specify colour')}</h1><div class="partin details">${supplyField('ral', tr('RAL number or name'), typed === CLEAR ? '' : typed, 'next', ` autocapitalize="off" spellcheck="false" placeholder="${tr('Such as 9010 or white')}"`)}<div id="ralnow" aria-live="polite">${ralShown(typed)}</div></div>`,
+      h: `${supplyPills(3)}<h1>${tr('Specify colour')}</h1><div class="partin details">${supplyField('ral', tr('RAL number or name'), typed === CLEAR ? '' : typed, 'next', ` autocapitalize="off" spellcheck="false" placeholder="${tr('Such as 9010 or white')}"`)}<p class="vh" id="ralsaid" aria-live="polite"></p></div><div id="ralnow">${ralShown(typed).cards}</div>`,
       b: actionButton('noral', '', tr('No RAL code'), 'link') + nextButton(),
     };
   },
-  // the colours of one group, as on a colour fan
-  u_rals() {
-    const group = COLOUR_GROUPS[state.ralgroup] ? state.ralgroup : 'all',
-      now = readRal(state.sup.ral);
+  u_col() {
     return {
-      h: `${supplyPills(3)}<h1>${group === 'all' ? tr('All RAL Classic colours') : COLOUR_GROUPS[group][0]}</h1><div class="fan">${ralsIn(
-        group,
-      )
-        .map(
-          (c) =>
-            `<button id="ral-${c}" data-a="pickral" data-v="${c}"${c === now ? ' class="on" aria-pressed="true"' : ''}><i style="background:${ralColour(c)}"></i><span>${c}<small>${ralName(c)}</small></span></button>`,
-        )
-        .join('')}</div>`,
-      b: '',
+      h: `${supplyPills(3)}<h1>${tr('Describe the colour')}</h1><div class="partin details">${supplyField('col', tr('Colour in your own words'), state.sup.col, 'next', ` placeholder="${tr('Such as dark green')}"`)}</div>`,
+      b: actionButton('nocolour', '', tr('Not sure'), 'link') + nextButton(),
     };
   },
   u_loc() {
@@ -20012,7 +20012,7 @@ Object.assign(screens, {
           ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t || tr('nothing entered'))}`}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
           : '';
     return {
-      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), s.k !== 'can' && inPaint(s) && typedSize(s) ? `${CONTAINERS[s.k]}, ${typedSize(s)}` : typedSize(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), ralText(readColour(s.ral)), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
+      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), s.k !== 'can' && inPaint(s) && typedSize(s) ? `${CONTAINERS[s.k]}, ${typedSize(s)}` : typedSize(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
 ${countSupply(s)}
 <section class="field"><h2>${tr('Pictures')}</h2>${
         pics.length
@@ -20055,9 +20055,9 @@ Object.assign(actions, {
   editsupply(d) {
     leaveOverlays();
     const s = supplyById(+d.v),
-      { id, k, name, q, o, ml, len, d: thick, base = '', ral = '', loc, no, note = '', pics, eans = [] } = s,
+      { id, k, name, q, o, ml, len, d: thick, base = '', ral = '', col = '', loc, no, note = '', pics, eans = [] } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
@@ -20102,16 +20102,21 @@ Object.assign(actions, {
     state.sup.base = d.v;
     supplyAnswered();
   },
-  ralgroup(d) {
-    state.ralgroup = d.v;
-    go('u_rals');
-  },
   pickral(d) {
     state.sup.ral = d.v;
+    state.sup.col = '';
     supplyAnswered();
   },
+  // without a code he says it in his own words. What he typed and isn't a colour of RAL's is taken along
   noral() {
-    state.sup.ral = '';
+    const s = state.sup,
+      typed = (s.ral || '').trim();
+    if (typed.length > 1 && !readColour(typed) && !findRal(typed).length) s.col = typed.slice(0, 40);
+    go('u_col');
+    if (!s.col) $('n-sup.col').focus();
+  },
+  nocolour() {
+    state.sup.ral = state.sup.col = '';
     supplyAnswered();
   },
   supplyloc(d) {
@@ -20133,7 +20138,7 @@ Object.assign(actions, {
     if (state.v === 'u_code') return actions.codetyped();
     if (state.v === 'u_name') {
       if (!s.name.trim()) return showError(tr('Give it a name first.'));
-      if (inPaint(s)) s.ral ||= ralInName(s.name);
+      if (inPaint(s) && !s.col) s.ral ||= ralInName(s.name);
       if (inPaint(s) && !s.named && inSprayCan(s.name)) putInto(s, 'can');
       if (s.k === 'box' && !toNumber(s.len) && !toNumber(s.d)) Object.assign(s, sizeOutOfName(s.name));
     }
@@ -20143,10 +20148,18 @@ Object.assign(actions, {
     }
     if (state.v === 'u_ral') {
       const found = findRal(s.ral),
-        code = s.ral === CLEAR ? CLEAR : found.length === 1 ? found[0] : '';
-      if (found.length > 1) return showError(tr('Pick one of the colours first.'));
+        clear = s.ral === CLEAR || (!readRal(s.ral) && clearFits(s.ral || '')),
+        code = clear ? CLEAR : found[0] || '';
+      if (found.length + clear > 1) return showError(tr('Pick one of the colours first.'));
       if (!code && s.ral?.trim()) return showError(tr('There is no RAL colour like that.'));
       s.ral = code;
+      if (code) s.col = '';
+    }
+    if (state.v === 'u_col') {
+      s.col = (s.col || '').trim();
+      if (!s.col) return showError(tr('Describe the colour first.'));
+      s.ral = readRal(s.col);
+      if (s.ral) s.col = '';
     }
     if (state.v === 'u_locnew') {
       const name = matchName(state.locs, s.newloc.trim());
@@ -20168,6 +20181,7 @@ Object.assign(actions, {
     if (s) {
       delete s.base;
       delete s.ral;
+      delete s.col;
       delete s.eans;
       delete s.note;
       Object.assign(s, kept);
@@ -20207,6 +20221,7 @@ const supplyTyped = (x) => {
     d: x.k === 'box' ? oneDecimal(x.d) : 0,
     ...(paint && x.base && { base: x.base }),
     ...(paint && ral && { ral }),
+    ...(paint && !ral && x.col?.trim() && { col: x.col.trim() }),
     loc: x.loc,
     no: x.no.trim(),
     ...(x.note?.trim() && { note: x.note.trim() }),
@@ -20219,7 +20234,10 @@ function askTwin(saving) {
   const x = state.sup,
     now = supplyTyped(x),
     was = supplyById(x.id);
-  if (was && ['k', 'name', 'ml', 'len', 'd', 'base', 'ral', 'no'].every((f) => (was[f] || '') === (now[f] || '')))
+  if (
+    was &&
+    ['k', 'name', 'ml', 'len', 'd', 'base', 'ral', 'col', 'no'].every((f) => (was[f] || '') === (now[f] || ''))
+  )
     return false; // only its number, place or pictures were changed
   const found = similarSupplies(
     now,
@@ -20239,6 +20257,8 @@ function addToSupply(s, x, id) {
   s.q = Math.min(MOST_SUPPLY, s.q + x.q);
   s.o = Math.min(MOST_SUPPLY, s.o + x.o);
   for (const f of ['base', 'ral', 'loc', 'no', 'len', 'd']) if (!s[f] && x[f]) s[f] = x[f];
+  if (s.ral) delete s.col;
+  else if (!s.col && x.col) s.col = x.col;
   if (x.note) s.note = unique([s.note, x.note].filter(Boolean)).join(', ').slice(0, 300);
   s.pics = [...new Set([...s.pics, ...x.pics])].slice(0, MAXPICS);
   if (x.eans) s.eans = readEans([...(s.eans || []), ...x.eans]);
@@ -20663,7 +20683,7 @@ const eanRow = (s, action) =>
     name: 1,
     title: nameHtml(s),
     what: amountText(s),
-    facts: [inPaint(s) && sizeBeside(s), esc(ralText(s.ral)), s.loc && factHtml('place', esc(s.loc))],
+    facts: [inPaint(s) && sizeBeside(s), esc(colourText(s)), s.loc && factHtml('place', esc(s.loc))],
     pic: supplyPicture(s),
   });
 
@@ -20815,9 +20835,14 @@ const SUPPLY_FILTERS = {
     all: tr('All colours'),
     values: {
       ...Object.fromEntries(Object.entries(COLOUR_GROUPS).map(([k, [name]]) => [k, name])),
+      other: tr('Other colours'), // in words that name none of the groups
       none: tr('Not entered'),
     },
-    of: (s) => (ralText(s.ral) ? colourGroups(s.ral) : ['none']),
+    of(s) {
+      if (ralText(s.ral)) return colourGroups(s.ral);
+      const named = wordGroups(s.col);
+      return named.length ? named : [s.col ? 'other' : 'none'];
+    },
     mark: groupDot,
     some: 1, // there are many, so only those he has
   },
@@ -20988,12 +21013,7 @@ const fanHtml = () => {
 };
 const tilesHtml = (codes) =>
   codes.length
-    ? `<div class="fan">${codes
-        .map(
-          (c) =>
-            `<button id="fan-${c}" data-a="fancolour" data-v="${c}"><i style="background:${ralColour(c)}">${stockTick(c)}</i><span>${c}<small>${ralName(c)}</small></span></button>`,
-        )
-        .join('')}</div>`
+    ? `<div class="fan">${codes.map((c) => ralCard(c, 'fancolour', { id: `fan-${c}`, mark: stockTick(c) })).join('')}</div>`
     : `<h2>${tr('No RAL colour like that.')}</h2>`;
 // what the tiles show, and what a swipe goes through once one of them is open
 function fanCodes() {
@@ -21199,7 +21219,7 @@ const stockWords = (p) =>
 const supplyWords = (s) =>
   [
     supplyName(s),
-    ralText(s.ral),
+    colourText(s),
     isRal(s.ral) && ralOther(s.ral),
     BASES[s.base],
     KINDS[s.k] || CONTAINERS[s.k],
@@ -23494,8 +23514,22 @@ function openCard(card) {
   });
   return c;
 }
-// ral: a code, CLEAR or nothing. Returns a canvas
-function containerCard({ ml, ral }, { wide, high }, font) {
+// his own words for a colour, on two lines where one would get much smaller than the other titles, and cut off after that
+function ownWords(g, words, wide, size, font) {
+  const fits = (x, px) => ((g.font = `700 ${px}px ${font}`), g.measureText(x).width <= wide),
+    cut = (x) => {
+      if (fits(x, size * 0.6)) return x;
+      while (x && !fits(`${x}…`, size * 0.6)) x = x.slice(0, -1);
+      return `${x.trim()}…`;
+    };
+  if (!words || fits(words, size * 0.6)) return words ? [words] : [];
+  const all = words.split(/\s+/),
+    first = [all.shift()];
+  while (all.length && fits([...first, all[0]].join(' '), size * 0.7)) first.push(all.shift());
+  return [first.join(' '), all.join(' ')].filter(Boolean).map(cut);
+}
+// ral: a code, CLEAR or nothing, col: the colour in his own words instead. Returns a canvas
+function containerCard({ ml, ral, col }, { wide, high }, font) {
   const W = 560,
     H = Math.round((W * high) / wide),
     c = document.createElement('canvas'),
@@ -23503,8 +23537,9 @@ function containerCard({ ml, ral }, { wide, high }, font) {
     m = W * 0.06,
     hair = W * 0.0055,
     inner = W - 2 * m,
-    field = H - m - W * 0.62, // what the text leaves free
     known = isRal(ral),
+    own = known || ral === CLEAR ? [] : ownWords(g, col || '', inner, W * 0.168, font),
+    field = H - m - W * (own[1] ? 0.74 : 0.62), // what the text leaves free
     ink = '#1b1817',
     line = (y) => {
       g.lineWidth = hair;
@@ -23547,12 +23582,13 @@ function containerCard({ ml, ral }, { wide, high }, font) {
   g.strokeRect(m, m, inner, field);
   g.globalAlpha = 1;
   g.fillStyle = ink;
-  const title = known ? `RAL ${ral}` : ral === CLEAR ? tr('Transparent') : tr('No colour'),
-    name = known ? ralName(ral) : ral === CLEAR ? '' : tr('Not entered'),
+  const title = known ? `RAL ${ral}` : ral === CLEAR ? tr('Transparent') : own[0] || tr('No colour'),
+    name = known ? ralName(ral) : ral === CLEAR ? '' : col ? tr('No RAL code') : tr('Not entered'),
     size = ml < 1000 ? `${ml} ml` : `${decimal(ml / 1000)} l`;
   // RAL is what paint is ordered by. HEX, RGB or CMYK are for screens and printers and have no place on a tin
-  const y = m + field;
-  text(title, W * 0.168, 700, y + W * 0.185);
+  const y = H - W * 0.62;
+  if (own[1]) own.forEach((words, i) => text(words, W * 0.12, 700, y + W * (0.065 + i * 0.125)));
+  else text(title, W * 0.168, 700, y + W * 0.185);
   text(name, W * 0.088, 400, y + W * 0.3);
   line(y + W * 0.355);
   text(size, W * 0.145, 700, y + W * 0.52);
@@ -23708,13 +23744,14 @@ function pileUp(items, wide, high) {
     );
   items.forEach((e, i) => {
     const { w, d, h, span, ears, each } = piles[i],
-      { k, ml, ral, o } = e.p,
+      { k, ml, ral, col, o } = e.p,
       // the open ones are in front; as long as there are others too, one of those is among those drawn
       open = supplyTotal(e.p) > o ? Math.min(o, each.length - 1) : supplyTotal(e.p);
     Object.assign(e, {
       k,
       ml,
       ral,
+      col,
       scale,
       each: each.map((spot, n) => [...spot, n < open]),
       wide: span * scale,
@@ -23799,7 +23836,7 @@ DECK_KINDS.paint = {
       [tr('Type'), BASES[s.base] || '–'],
       [tr('Size'), s.ml < 1000 ? `${s.ml} ml` : `${decimal(s.ml / 1000)} l`],
       [tr('Quantity'), supplyTotal(s) + (s.o ? tr`, ${s.o} open` : '')],
-      [tr('Colour'), s.ral ? `${ralDot(s.ral)} ${esc(ralText(s.ral))}` : '–'],
+      [tr('Colour'), s.ral ? `${ralDot(s.ral)} ${esc(ralText(s.ral))}` : esc(s.col || '–')],
       ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc)) || '–']]),
     ],
   ],
@@ -24870,7 +24907,7 @@ function paintBuying() {
 const supplyLine = (s) =>
   nameHtml(s) +
   (inPaint(s) ? `, ${midSentence(paintSize(s)).replace(/(\d) /, '$1\u00a0')}` : '') +
-  (isRal(s.ral) ? `, RAL\u00a0${s.ral}` : '');
+  (isRal(s.ral) ? `, RAL\u00a0${s.ral}` : s.col ? `, ${esc(s.col)}` : '');
 const mostToBuy = () => (buying.s ? MOST_SUPPLY : MOST);
 
 // without a project, as one line per size
@@ -25902,7 +25939,7 @@ const shareSupply = async (s) => {
     cells: [
       ...(inPaint(s) ? [[sizeBeside(s)]] : []),
       ...(BASES[s.base] ? [[BASES[s.base]]] : []),
-      ...(ralText(s.ral) ? [[ralText(s.ral)]] : []),
+      ...(colourText(s) ? [[colourText(s)]] : []),
       [amountText(s)],
       ...(s.no ? [[tr`Item no. ${s.no}`]] : []),
     ],
@@ -29139,7 +29176,10 @@ function windowItems() {
     put('s:' + p.id, { ...only(p, ['id', 'no', 'm', 't', 'l', 'w', 'g', 'q', 're', 'gone']), photos: p.photos, ...(held && { held }) }); // prettier-ignore
   }
   for (const s of state.supplies)
-    put('u:' + s.id, { ...only(s, ['id', 'k', 'name', 'q', 'o', 'ml', 'len', 'd', 'base', 'ral']), pics: s.pics });
+    put('u:' + s.id, {
+      ...only(s, ['id', 'k', 'name', 'q', 'o', 'ml', 'len', 'd', 'base', 'ral', 'col']),
+      pics: s.pics,
+    });
   return out;
 }
 // After each round, when everything here is on the server. All devices of the owner work out the same copy, so before writing one looks
@@ -30548,7 +30588,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-5e7353d5') {
+    if (all.length && all.at(-1) !== 'sheet-stock-c95b9293') {
       due = true;
       swap();
     }

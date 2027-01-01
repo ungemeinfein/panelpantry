@@ -13,9 +13,14 @@ const SUPPLY_FILTERS = {
     all: tr('All colours'),
     values: {
       ...Object.fromEntries(Object.entries(COLOUR_GROUPS).map(([k, [name]]) => [k, name])),
+      other: tr('Other colours'), // in words that name none of the groups
       none: tr('Not entered'),
     },
-    of: (s) => (ralText(s.ral) ? colourGroups(s.ral) : ['none']),
+    of(s) {
+      if (ralText(s.ral)) return colourGroups(s.ral);
+      const named = wordGroups(s.col);
+      return named.length ? named : [s.col ? 'other' : 'none'];
+    },
     mark: groupDot,
     some: 1, // there are many, so only those he has
   },

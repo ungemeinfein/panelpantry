@@ -86,7 +86,8 @@ function similarSupplies(x, list) {
       (s) =>
         countedAs(s) === countedAs(x) &&
         (!inPaint(x) || s.ml === x.ml) &&
-        !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)),
+        !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)) &&
+        !(s.col && x.col && plainWords(s.col).join() !== plainWords(x.col).join()),
     )
     .map((s) => [x.no && s.no === x.no ? 0 : nameDistance(x, s), s])
     .filter(([far]) => far < Infinity)

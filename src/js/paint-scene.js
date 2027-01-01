@@ -351,8 +351,22 @@ function openCard(card) {
   });
   return c;
 }
-// ral: a code, CLEAR or nothing. Returns a canvas
-function containerCard({ ml, ral }, { wide, high }, font) {
+// his own words for a colour, on two lines where one would get much smaller than the other titles, and cut off after that
+function ownWords(g, words, wide, size, font) {
+  const fits = (x, px) => ((g.font = `700 ${px}px ${font}`), g.measureText(x).width <= wide),
+    cut = (x) => {
+      if (fits(x, size * 0.6)) return x;
+      while (x && !fits(`${x}…`, size * 0.6)) x = x.slice(0, -1);
+      return `${x.trim()}…`;
+    };
+  if (!words || fits(words, size * 0.6)) return words ? [words] : [];
+  const all = words.split(/\s+/),
+    first = [all.shift()];
+  while (all.length && fits([...first, all[0]].join(' '), size * 0.7)) first.push(all.shift());
+  return [first.join(' '), all.join(' ')].filter(Boolean).map(cut);
+}
+// ral: a code, CLEAR or nothing, col: the colour in his own words instead. Returns a canvas
+function containerCard({ ml, ral, col }, { wide, high }, font) {
   const W = 560,
     H = Math.round((W * high) / wide),
     c = document.createElement('canvas'),
@@ -360,8 +374,9 @@ function containerCard({ ml, ral }, { wide, high }, font) {
     m = W * 0.06,
     hair = W * 0.0055,
     inner = W - 2 * m,
-    field = H - m - W * 0.62, // what the text leaves free
     known = isRal(ral),
+    own = known || ral === CLEAR ? [] : ownWords(g, col || '', inner, W * 0.168, font),
+    field = H - m - W * (own[1] ? 0.74 : 0.62), // what the text leaves free
     ink = '#1b1817',
     line = (y) => {
       g.lineWidth = hair;
@@ -404,12 +419,13 @@ function containerCard({ ml, ral }, { wide, high }, font) {
   g.strokeRect(m, m, inner, field);
   g.globalAlpha = 1;
   g.fillStyle = ink;
-  const title = known ? `RAL ${ral}` : ral === CLEAR ? tr('Transparent') : tr('No colour'),
-    name = known ? ralName(ral) : ral === CLEAR ? '' : tr('Not entered'),
+  const title = known ? `RAL ${ral}` : ral === CLEAR ? tr('Transparent') : own[0] || tr('No colour'),
+    name = known ? ralName(ral) : ral === CLEAR ? '' : col ? tr('No RAL code') : tr('Not entered'),
     size = ml < 1000 ? `${ml} ml` : `${decimal(ml / 1000)} l`;
   // RAL is what paint is ordered by. HEX, RGB or CMYK are for screens and printers and have no place on a tin
-  const y = m + field;
-  text(title, W * 0.168, 700, y + W * 0.185);
+  const y = H - W * 0.62;
+  if (own[1]) own.forEach((words, i) => text(words, W * 0.12, 700, y + W * (0.065 + i * 0.125)));
+  else text(title, W * 0.168, 700, y + W * 0.185);
   text(name, W * 0.088, 400, y + W * 0.3);
   line(y + W * 0.355);
   text(size, W * 0.145, 700, y + W * 0.52);

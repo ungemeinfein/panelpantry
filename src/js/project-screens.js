@@ -501,7 +501,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             apart: 0,
             facts: [
               inPaint(s) && sizeBeside(s),
-              ralHtml(s.ral),
+              ralHtml(s.ral) || esc(s.col || ''),
               supplyTotal(s) ? tr`In stock: ${amountText(s)}` : amountText(s),
               s.no && tr`No. ${esc(s.no)}`,
             ],

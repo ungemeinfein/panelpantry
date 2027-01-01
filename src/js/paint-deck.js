@@ -18,13 +18,14 @@ function pileUp(items, wide, high) {
     );
   items.forEach((e, i) => {
     const { w, d, h, span, ears, each } = piles[i],
-      { k, ml, ral, o } = e.p,
+      { k, ml, ral, col, o } = e.p,
       // the open ones are in front; as long as there are others too, one of those is among those drawn
       open = supplyTotal(e.p) > o ? Math.min(o, each.length - 1) : supplyTotal(e.p);
     Object.assign(e, {
       k,
       ml,
       ral,
+      col,
       scale,
       each: each.map((spot, n) => [...spot, n < open]),
       wide: span * scale,
@@ -109,7 +110,7 @@ DECK_KINDS.paint = {
       [tr('Type'), BASES[s.base] || '–'],
       [tr('Size'), s.ml < 1000 ? `${s.ml} ml` : `${decimal(s.ml / 1000)} l`],
       [tr('Quantity'), supplyTotal(s) + (s.o ? tr`, ${s.o} open` : '')],
-      [tr('Colour'), s.ral ? `${ralDot(s.ral)} ${esc(ralText(s.ral))}` : '–'],
+      [tr('Colour'), s.ral ? `${ralDot(s.ral)} ${esc(ralText(s.ral))}` : esc(s.col || '–')],
       ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc)) || '–']]),
     ],
   ],

@@ -62,7 +62,7 @@ const stockWords = (p) =>
 const supplyWords = (s) =>
   [
     supplyName(s),
-    ralText(s.ral),
+    colourText(s),
     isRal(s.ral) && ralOther(s.ral),
     BASES[s.base],
     KINDS[s.k] || CONTAINERS[s.k],

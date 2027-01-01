@@ -30,7 +30,7 @@ const SUPPLY_SCREENS = [
   'u_size',
   'u_type',
   'u_ral',
-  'u_rals',
+  'u_col',
   'u_loc',
   'u_locnew',
   'u_form',
@@ -76,7 +76,9 @@ const screwText = (s) =>
         : '';
 const screwName = (s) => [s.name, screwText(s)].filter(Boolean).join(' ');
 const supplyName = (s) =>
-  screwName(s) + (inPaint(s) ? `, ${midSentence(paintSize(s))}` : '') + (isRal(s.ral) ? `, RAL ${s.ral}` : '');
+  screwName(s) +
+  (inPaint(s) ? `, ${midSentence(paintSize(s))}` : '') +
+  (isRal(s.ral) ? `, RAL ${s.ral}` : s.col ? `, ${s.col}` : '');
 // a size typed into the name, such as “Screws 4x50”, belongs into the fields for it
 function sizeOutOfName(name) {
   const [, rest, d, len] = /^(|.*\s)(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)(?:\s*mm)?\s*$/i.exec(name) || [];
@@ -144,6 +146,7 @@ function readSupplies(list, photos, locs) {
       d: s?.k === 'box' ? Math.min(MOST_D, oneDecimal(s.d)) : 0,
       ...(s && inPaint(s) && Object.hasOwn(BASES, s.base ?? '') && { base: s.base }),
       ...(s && inPaint(s) && readColour(s.ral) && { ral: readColour(s.ral) }),
+      ...(s && inPaint(s) && !readColour(s.ral) && text(s.col).trim() && { col: text(s.col).slice(0, 40).trim() }),
       loc: locs.includes(s?.loc) ? s.loc : '',
       no: text(s?.no).slice(0, 40),
       pics: [...new Set(Array.isArray(s?.pics) ? s.pics : [s?.pic])]
@@ -189,7 +192,7 @@ const supplyItem = (s, { place = true } = {}) => ({
   what: amountText(s),
   facts: [
     sideBySide(inPaint(s) && sizeBeside(s), BASES[s.base]),
-    esc(ralText(s.ral)),
+    esc(colourText(s)),
     sideBySide(place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
   ],
   extra: remarkHtml(s) + (s.low ? tagsHtml([wanted(s) ? tr`${wanted(s)} to buy` : tr('To buy')], 'tobuy') : ''),
@@ -264,7 +267,7 @@ Object.assign(screens, {
           ...(inPaint(s) ? [[tr('Type'), BASES[s.base]], [tr('Size'), sizeBeside(s)]] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
-          ...(inPaint(s) && s.ral ? [[tr('Colour'), colourButton(s.ral), 1]] : []),
+          ...(inPaint(s) && colourText(s) ? [[tr('Colour'), s.ral ? colourButton(s.ral) : esc(s.col), 1]] : []),
           ...(isGuest()
             ? []
             : [

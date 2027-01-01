@@ -235,6 +235,8 @@ const readRal = (text) => {
   const [, code] = /^\s*(?:RAL)?[\s-]*(\d{4})\s*$/i.exec(text ?? '') || [];
   return isRal(code) ? code : '';
 };
+// what is said of a paint's colour: the RAL code with its name, or his own words (col) where there is none
+const colourText = (s) => ralText(s.ral) || s.col || '';
 // what is saved of an answer
 const readColour = (x) => (x === CLEAR ? CLEAR : readRal(x));
 // from a name such as "White RAL 9010, matt"
@@ -277,6 +279,10 @@ const ralDot = (code, say) =>
   ralText(code)
     ? `<i class="ral${code === CLEAR ? ' clear' : ''}"${isRal(code) ? ` style="background:${ralColour(code)}"` : ''}${say ? ` role="img" aria-label="${ralText(code)}"` : ''}></i>`
     : '';
+// a colour as on a colour fan, for a list with the class "fan": the colour big, number and name below it. more = a last line, on = the one he has,
+// mark = what stands on the colour itself
+const ralCard = (code, action, { more, on, mark = '', id = `ral-${code}` } = {}) =>
+  `<button id="${id}" data-a="${action}" data-v="${code}" class="${code === CLEAR || id === 'showcolour' ? 'wide' : ''}${on ? ' on' : ''}"${on ? ' aria-pressed="true"' : ''}><i${code === CLEAR ? ' class="clear"' : ` style="background:${ralColour(code)}"`}>${mark}</i><span>${code === CLEAR ? tr('Transparent') : code}<small>${code === CLEAR ? '' : ralName(code)}${more ? `${code === CLEAR ? '' : '<br>'}${more}` : ''}</small></span></button>`;
 const ralHtml = (code) =>
   ralText(code)
     ? `<span class="fact">${ralDot(code)}<span>${ralText(code).replace('RAL ', 'RAL\u00a0')}</span></span>`
@@ -344,6 +350,37 @@ function colourGroups(code) {
       black: light < 19 && strong < 16,
     };
   return Object.keys(is).filter((k) => is[k]);
+}
+const coloursText = (n) => trN(n, '1 colour', '{0} colours');
+// the same groups for a colour in his own words, in English or German, as far as they name one: "dark green" is green
+const GROUP_WORDS = {
+  white: /white|weiss|cream|creme/,
+  beige: /beige|cream|creme|ivory|elfenbein|sand/,
+  yellow: /yellow|gelb|ochre|ocker/,
+  orange: /orange|apricot/,
+  red: /\bred|rot(e[mnrs]?)?\b|\brot|burgundy|bordeaux/,
+  pink: /pink|rosa|magenta/,
+  violet: /violet|purple|lila|lilac|lavend|flieder/,
+  blue: /blue|blau|navy|turquoise|turkis|petrol|teal/,
+  green: /green|grun|gruen|oliv|mint|turquoise|turkis|teal/,
+  brown: /brown|braun|chocolate|schoko/,
+  grey: /gr[ea]y|grau|silver|silber|anthra[cz]it/,
+  black: /black|schwarz/,
+  clear: /\bclear|klar|transparent|colourless|colorless|farblos/,
+};
+const wordGroups = (text) => {
+  const plain = String(text ?? '')
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+  return Object.keys(GROUP_WORDS).filter((k) => GROUP_WORDS[k].test(plain));
+};
+// by number, but in a group the row of RAL's own that most of them are from comes first, so "Red" doesn't begin with the oranges
+function ralsIn(group) {
+  const all = Object.keys(RAL).filter((c) => group === 'all' || colourGroups(c).includes(group)),
+    row = (c) => all.filter((x) => x[0] === c[0]).length;
+  return group === 'all' ? all : all.sort((a, b) => row(b) - row(a) || a - b);
 }
 const groupDot = (k) =>
   !COLOUR_GROUPS[k]

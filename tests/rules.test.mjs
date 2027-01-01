@@ -36,7 +36,7 @@ const files = [
   'paint-row',
 ];
 const names =
-  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
+  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
 const load = (language) =>
   new Function(
     'document',
@@ -870,6 +870,21 @@ test('colours fall into the groups of the filter, those in between into several,
   for (const code in groups) assert.equal(app.colourGroups(code).join(' '), groups[code], code);
   for (const code in app.RAL) assert.ok(app.colourGroups(code).length, code);
   assert.deepEqual(app.colourGroups(undefined), []);
+});
+
+test('a colour in words falls into the groups it names, in both languages', () => {
+  for (const [text, ...groups] of [
+    ['dark green', 'green'],
+    ['Dunkelgrün', 'green'],
+    ['weinrot', 'red'],
+    ['rötlich braun', 'red', 'brown'],
+    ['off-white', 'white'],
+    ['farblos', 'clear'],
+    ['something bored'],
+    [''],
+    [undefined],
+  ])
+    assert.deepEqual([...app.wordGroups(text)], groups, text);
 });
 
 test('a RAL colour in the other systems', () => {

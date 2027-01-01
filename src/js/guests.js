@@ -31,7 +31,10 @@ function windowItems() {
     put('s:' + p.id, { ...only(p, ['id', 'no', 'm', 't', 'l', 'w', 'g', 'q', 're', 'gone']), photos: p.photos, ...(held && { held }) }); // prettier-ignore
   }
   for (const s of state.supplies)
-    put('u:' + s.id, { ...only(s, ['id', 'k', 'name', 'q', 'o', 'ml', 'len', 'd', 'base', 'ral']), pics: s.pics });
+    put('u:' + s.id, {
+      ...only(s, ['id', 'k', 'name', 'q', 'o', 'ml', 'len', 'd', 'base', 'ral', 'col']),
+      pics: s.pics,
+    });
   return out;
 }
 // After each round, when everything here is on the server. All devices of the owner work out the same copy, so before writing one looks

@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.109',
+    '1 Jan 2027, 14:53',
+    [
+      'Entering a paint, the question for the colour shows every colour as a big card right away, below the field. The small buttons for the groups are gone, and so is the line of explanation.',
+      'No RAL code? Then the colour can be described in your own words, such as dark green. It is shown and found wherever the code would be: on the cards, the page, the label of the container and the shopping list, and the filter for colours understands the usual words.',
+      'Transparent, for varnish, wax and oil, is the first card, across the whole width. Typing one of these words finds it too.',
+    ],
+  ],
+  [
     '0.108.2',
     '1 Jan 2027, 14:50',
     [

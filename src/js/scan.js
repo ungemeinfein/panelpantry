@@ -221,7 +221,7 @@ const eanRow = (s, action) =>
     name: 1,
     title: nameHtml(s),
     what: amountText(s),
-    facts: [inPaint(s) && sizeBeside(s), esc(ralText(s.ral)), s.loc && factHtml('place', esc(s.loc))],
+    facts: [inPaint(s) && sizeBeside(s), esc(colourText(s)), s.loc && factHtml('place', esc(s.loc))],
     pic: supplyPicture(s),
   });
 

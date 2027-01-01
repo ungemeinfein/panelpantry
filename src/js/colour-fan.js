@@ -50,12 +50,7 @@ const fanHtml = () => {
 };
 const tilesHtml = (codes) =>
   codes.length
-    ? `<div class="fan">${codes
-        .map(
-          (c) =>
-            `<button id="fan-${c}" data-a="fancolour" data-v="${c}"><i style="background:${ralColour(c)}">${stockTick(c)}</i><span>${c}<small>${ralName(c)}</small></span></button>`,
-        )
-        .join('')}</div>`
+    ? `<div class="fan">${codes.map((c) => ralCard(c, 'fancolour', { id: `fan-${c}`, mark: stockTick(c) })).join('')}</div>`
     : `<h2>${tr('No RAL colour like that.')}</h2>`;
 // what the tiles show, and what a swipe goes through once one of them is open
 function fanCodes() {

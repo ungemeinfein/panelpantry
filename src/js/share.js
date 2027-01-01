@@ -175,7 +175,7 @@ const shareSupply = async (s) => {
     cells: [
       ...(inPaint(s) ? [[sizeBeside(s)]] : []),
       ...(BASES[s.base] ? [[BASES[s.base]]] : []),
-      ...(ralText(s.ral) ? [[ralText(s.ral)]] : []),
+      ...(colourText(s) ? [[colourText(s)]] : []),
       [amountText(s)],
       ...(s.no ? [[tr`Item no. ${s.no}`]] : []),
     ],

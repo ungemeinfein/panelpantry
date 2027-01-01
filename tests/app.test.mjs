@@ -3437,6 +3437,10 @@ const newSupply = async (page, { kind, name, size, thick, type = '', ral, loc = 
     if (ral) await typed('ral', ral);
     else await closeKeyboard(page);
     await page.tap(ral ? '#next' : '#b-noral-');
+    if (!ral) {
+      await closeKeyboard(page);
+      await page.tap('#b-nocolour-');
+    }
   }
   if (await page.locator('.err').count()) return;
   await page.tap(loc ? `#b-supplyloc-${loc}` : '#b-supplyloc-');
@@ -3514,6 +3518,8 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#b-base-water');
     await closeKeyboard(page);
     await page.tap('#b-noral-');
+    await closeKeyboard(page);
+    await page.tap('#b-nocolour-');
     // an answer on top of the question can be changed, and leads back here
     await page.tap('#j-u_size');
     await page.fill('[id="n-sup.amt"]', '3');
@@ -4248,6 +4254,8 @@ test('adding something very similar offers to count it to the one that is there'
     await page.tap('#b-base-water');
     await closeKeyboard(page);
     await page.tap('#b-noral-');
+    await closeKeyboard(page);
+    await page.tap('#b-nocolour-');
     await page.tap('#b-supplyloc-');
     await page.tap('#next');
     assert.equal((await all()).length, 2);
@@ -4328,7 +4336,7 @@ test('paint has a RAL colour, found by number or name, with a sample in the list
     await quiet();
     await page.tap('#next');
     assert.match(await page.locator('.err').innerText(), /Pick one/);
-    assert.match(await page.locator('#ralnow button').first().innerText(), /1016 Sulfur yellow\s+Schwefelgelb/);
+    assert.match(await page.locator('#ralnow button').first().innerText(), /1016\s+Sulfur yellow\s+Schwefelgelb/);
     await page.tap('#ral-1016');
     await page.tap('#next');
     assert.equal((await supply(page, 'Front door')).ral, '1016');
@@ -4358,36 +4366,79 @@ test('paint has a RAL colour, found by number or name, with a sample in the list
     assert.match(await page.locator('#view').innerText(), /2\.5 litres\s+RAL.1016 Sulfur yellow/);
   }));
 
-test('all RAL colours can be browsed without typing, by groups, and a search shows every one that fits', () =>
+test('all RAL colours are there to browse without typing, Transparent first, and a search shows every one that fits', () =>
   phone(async (page) => {
+    const field = page.locator('[id="n-sup.ral"]'),
+      cards = page.locator('#ralnow [data-a=pickral]');
     await lookAt(page, 'paint');
     await newSupply(page, { name: 'Shelf', size: '1' });
     await page.tap('#r-u_ral');
     await closeKeyboard(page);
-    assert.match(
-      await page.locator('#ralnow').innerText(),
-      /All 216 RAL Classic colours[^]*Green\s+\d+ colours[^]*All\s+216 colours/,
-    );
-    await page.tap('#b-ralgroup-all');
-    assert.equal(await page.locator('.fan button').count(), 216);
-    await page.tap('#back');
-    await page.tap('#b-ralgroup-green');
-    assert.match(await page.locator('h1').innerText(), /Green/);
+    assert.equal(await cards.count(), 217);
+    assert.equal(await cards.first().getAttribute('id'), 'ral-clear');
     await page.tap('#ral-6005');
     assert.match(await page.locator('#r-u_ral').innerText(), /RAL 6005 Moss green/);
-    // the one it has is marked, and back leads to the question with nothing changed
+    // the one it has is on top and marked, and the others are still there
     await page.tap('#r-u_ral');
     await closeKeyboard(page);
-    await page.tap('#b-ralgroup-green');
+    assert.match(await page.locator('#showcolour').innerText(), /6005\s+Moss green\s+Moosgrün/);
     assert.equal(await page.locator('.fan .on').getAttribute('id'), 'ral-6005');
-    await page.goBack();
-    const field = page.locator('[id="n-sup.ral"]');
-    assert.equal(await field.inputValue(), '6005');
+    assert.equal(await cards.count(), 217);
     await field.fill('grey');
     await closeKeyboard(page);
-    const n = await page.locator('#ralnow li').count();
-    assert.ok(n > 30, `${n} greys`);
-    assert.ok((await page.locator('#ralnow').innerText()).startsWith(`${n} colours`));
+    const n = await cards.count();
+    assert.ok(n > 30 && n < 60, `${n} greys`);
+    assert.equal(await page.locator('#ralsaid').textContent(), `${n} colours`);
+    // what has no colour is found by typing, too
+    await field.fill('varnish');
+    await closeKeyboard(page);
+    assert.equal(await cards.count(), 1);
+    await page.tap('#next');
+    assert.match(await page.locator('#r-u_ral').innerText(), /Transparent/);
+  }));
+
+test('a colour without a RAL code is described in his own words, and shown and found wherever the code would be', () =>
+  phone(async (page) => {
+    const field = page.locator('[id="n-sup.ral"]'),
+      words = page.locator('[id="n-sup.col"]');
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Shed', size: '1' });
+    await page.tap('#r-u_ral');
+    await page.tap('#b-noral-');
+    await closeKeyboard(page);
+    await page.tap('#next');
+    assert.match(await page.locator('.err').innerText(), /Describe the colour first/);
+    // typed where the code goes, it is taken along
+    await page.tap('#back');
+    await field.fill('<b>dark teal');
+    await closeKeyboard(page);
+    await page.tap('#owncolour');
+    assert.equal(await words.inputValue(), '<b>dark teal');
+    await words.fill('dark teal');
+    await closeKeyboard(page);
+    await page.tap('#next');
+    assert.match(await page.locator('#r-u_ral').innerText(), /dark teal/);
+    await page.tap('#next');
+    const s = await supply(page, 'Shed');
+    assert.deepEqual([s.col, 'ral' in s], ['dark teal', false]);
+    assert.match(await page.locator('.supply').innerText(), /dark teal/);
+    await page.tap('#search');
+    await page.fill('#n-search', 'teal');
+    assert.equal(await page.locator('.supply').count(), 1);
+    await page.tap('#endsearch');
+    await page.tap('.supply');
+    assert.match(await page.locator('.summary').innerText(), /Colour\s+dark teal/);
+    await page.tap('#u-buysupply');
+    await page.tap('#askgo');
+    // a RAL colour takes its place, and only one of the two is kept
+    await onPage(page, '#u-editsupply');
+    await page.tap('#r-u_ral');
+    await closeKeyboard(page);
+    assert.match(await page.locator('#owncolour').innerText(), /dark teal/);
+    await page.tap('#ral-1001');
+    await page.tap('#next');
+    const now = await supply(page, 'Shed');
+    assert.deepEqual([now.ral, 'col' in now], ['1001', false]);
   }));
 
 test('the colour fan: every RAL colour to turn or as tiles, one by one in full screen, with what is in stock and a way to add one', () =>

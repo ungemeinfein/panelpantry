@@ -24,6 +24,7 @@ const supplyTyped = (x) => {
     d: x.k === 'box' ? oneDecimal(x.d) : 0,
     ...(paint && x.base && { base: x.base }),
     ...(paint && ral && { ral }),
+    ...(paint && !ral && x.col?.trim() && { col: x.col.trim() }),
     loc: x.loc,
     no: x.no.trim(),
     ...(x.note?.trim() && { note: x.note.trim() }),
@@ -36,7 +37,10 @@ function askTwin(saving) {
   const x = state.sup,
     now = supplyTyped(x),
     was = supplyById(x.id);
-  if (was && ['k', 'name', 'ml', 'len', 'd', 'base', 'ral', 'no'].every((f) => (was[f] || '') === (now[f] || '')))
+  if (
+    was &&
+    ['k', 'name', 'ml', 'len', 'd', 'base', 'ral', 'col', 'no'].every((f) => (was[f] || '') === (now[f] || ''))
+  )
     return false; // only its number, place or pictures were changed
   const found = similarSupplies(
     now,
@@ -56,6 +60,8 @@ function addToSupply(s, x, id) {
   s.q = Math.min(MOST_SUPPLY, s.q + x.q);
   s.o = Math.min(MOST_SUPPLY, s.o + x.o);
   for (const f of ['base', 'ral', 'loc', 'no', 'len', 'd']) if (!s[f] && x[f]) s[f] = x[f];
+  if (s.ral) delete s.col;
+  else if (!s.col && x.col) s.col = x.col;
   if (x.note) s.note = unique([s.note, x.note].filter(Boolean)).join(', ').slice(0, 300);
   s.pics = [...new Set([...s.pics, ...x.pics])].slice(0, MAXPICS);
   if (x.eans) s.eans = readEans([...(s.eans || []), ...x.eans]);
