@@ -5,6 +5,11 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.112.2',
+    '1 Jan 2027, 15:30',
+    ['The icon of the colour fan is simpler: three plain strips and a knob, as heavy as the other icons.'],
+  ],
+  [
     '0.112.1',
     '1 Jan 2027, 15:25',
     [
