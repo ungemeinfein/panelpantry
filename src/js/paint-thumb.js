@@ -1,19 +1,19 @@
 // The small still picture of a container on the cards of paint: bucket, tin or spray can at a glance, with the round sample of the colour on
-// it. Drawn once for each kind and size by the same scene as the row (paint-scene.js), then it is a plain image, so a long list
+// it. Drawn once for each kind and size, spray cans for each colour too, by the same scene as the row (paint-scene.js), then it is a plain image, so a long list
 // scrolls as before. Without a printed label, which nobody could read there. Without WebGL 2 the sample stands alone.
 
 const THUMB = [84, 92], // px
-  thumbs = new Map(); // kind|millilitres → data URL
+  thumbs = new Map(); // kind|millilitres|colour → data URL. Only spray cans show their colour
 let thumbsDue = 0;
 
 const thumbHtml = (s) => {
-  const key = `${s.k}|${s.ml}`,
+  const key = `${s.k}|${s.ml}|${(s.k === 'can' && s.ral) || ''}`,
     made = thumbs.get(key);
   return scene === 0 && !made ? '' : `<img class="tub" data-tub="${key}"${made ? ` src="${made}"` : ''} alt="">`;
 };
 function drawThumb(key) {
-  const [k, ml] = key.split('|'),
-    thing = { p: { k, ml: +ml, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
+  const [k, ml, ral] = key.split('|'),
+    thing = { p: { k, ml: +ml, ral, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
     [W, H] = THUMB;
   pileUp([thing], W - 8, H - 16);
   drawContainers(

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zktdMdxQmDxbCTWtZY8dO/BHPehda4UeMG5NOP/7fT4=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qhJ4nLRI/lkKfaKZBTWXkVBh9QFT2zZV9HF3qab7q1M=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -12683,6 +12683,14 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.105.1',
+    '1 Jan 2027, 14:32',
+    [
+      'Spray cans are less shiny. Their shoulder is matt and has the colour of the paint, in the row, on the page and on the small picture of the card. Black is shown as a very dark grey, so its shape can still be seen.',
+      'They have the wide spray head of today instead of the small button.',
+    ],
+  ],
+  [
     '0.105',
     '1 Jan 2027, 14:23',
     [
@@ -22466,8 +22474,8 @@ function placeContainers(all, at) {
 
 /* ==== paint-scene.js ==== */
 // Buckets, tins and spray cans in the room of the stack (deck-scene.js): same camera, lamp, floor and soft shadows, other things in it.
-// Each is made of outlines that go round once, see containerParts(), and carries its colour as a printed card, containerCard(). There is
-// no other colour on them: what it says on the card is what the app knows, the rest would be made up.
+// Each is made of outlines that go round once, see containerParts(), and carries its colour as a printed card, containerCard(). Only the
+// shoulder of a spray can has the colour too, as most cans do; the rest would be made up.
 //
 // Lengths of the parts are mm. A part: mesh = corners as [x, y, z, normal, where on the front], colour, metal, gloss, card 1 = the card
 // sticks on it.
@@ -22571,6 +22579,28 @@ function latheMesh(profile, w, d, front) {
   });
   return out;
 }
+// A soft shape from ring to ring: [half its width, height, half its depth, how far to the front, how much higher at the front]
+function loftMesh(rings) {
+  const at = (i, n) => {
+      const [a, y, b, z, lean] = rings[Math.max(0, Math.min(rings.length - 1, i))],
+        [c, s] = [Math.cos((n / 48) * Math.PI), Math.sin((n / 48) * Math.PI)];
+      return [a * c, y + b * s * lean, z + b * s];
+    },
+    minus = (p, q) => p.map((v, i) => v - q[i]),
+    corner = (i, n) => {
+      const ring = rings[i][0] ? i : i - 1, // the middle of the top is one point
+        [u, v] = [minus(at(ring, n + 1), at(ring, n - 1)), minus(at(i + 1, n), at(i - 1, n))],
+        normal = rings[i][0] ? unit([v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]]) : [0, 1, 0]; // prettier-ignore
+      return [...at(i, n), ...normal, -1, 0];
+    },
+    out = [];
+  for (let i = 1; i < rings.length; i++)
+    for (let n = 0; n < 96; n++) {
+      const [p, q, r, s] = [corner(i - 1, n), corner(i - 1, n + 1), corner(i, n + 1), corner(i, n)];
+      out.push(...p, ...q, ...r, ...p, ...r, ...s);
+    }
+  return out;
+}
 // a wire or a pin along some points
 function tubeMesh(points, thick, steps = 12) {
   const out = [],
@@ -22626,17 +22656,21 @@ function containerParts(k, ml) {
       side = r - 1.2 * f,
       top = 150 * f,
       of = (...list) => latheMesh(list.map(([a, b]) => [a * f, b * f]), w, d); // prettier-ignore
-    add(latheMesh(bead(side - 0.6 * f, 0, 4 * f, 1.6 * f), w, d), '#d9d9d9', PAINT_BARE);
-    add(latheMesh([[side, 4 * f], [side, top]], w, d, [4 * f, top]), '#efeeec', { ...PAINT_BARE, card: [4 * f, top] }); // prettier-ignore
-    add(latheMesh(bead(side - 0.3 * f, top, 4 * f, 1.5 * f), w, d), '#dcdcdc', PAINT_BARE);
-    // no cap, so what it sprays with is seen: the shoulder, the cup that holds the valve, the button, and the hole in it
-    add(of([31, 154], [30.4, 157], [28.6, 160.5], [25.8, 163.6], [22, 166.2], [18, 168], [17.4, 168.2]), '#dcdcdc', PAINT_BARE); // prettier-ignore
-    add(of([16.6, 168], [17.6, 169], [17.8, 170.4], [17, 171.8], [15.4, 172.2], [14, 171.4], [13, 169.4], [8, 169], [6.4, 170.4], [5.6, 173.5], [4, 174]), '#cfcfcf', PAINT_BARE); // prettier-ignore
-    add(of([2.6, 173], [2.6, 178]), PAINT_WHITE, { gloss: 0.5 });
-    add(of([8.6, 176.4], [9, 177], [9, 186.4], [8.5, 188.6], [7.2, 189.8], [5.4, 189.6], [3, 188.7], [0, 188.4]), PAINT_WHITE, { gloss: 0.7 }); // prettier-ignore
-    add(tubeMesh([[0, 183.4 * f, 7.5 * f], [0, 183.4 * f, 9.7 * f]], 2.5 * f), '#b9b4ae', { gloss: 0.5 }); // prettier-ignore
-    add(discMesh(183.4 * f, 9.75 * f, 2.5 * f), '#b9b4ae', { gloss: 0.5 });
-    add(discMesh(183.4 * f, 9.85 * f, 0.9 * f), '#1b1817', { gloss: 0 });
+    add(latheMesh(bead(side - 0.6 * f, 0, 4 * f, 1.6 * f), w, d), '#cfcfcf', PAINT_TIN);
+    add(latheMesh([[side, 4 * f], [side, top]], w, d, [4 * f, top]), '#e6e5e3', { metal: 1, gloss: 0.15, card: [4 * f, top] }); // prettier-ignore
+    add(latheMesh(bead(side - 0.3 * f, top, 4 * f, 1.5 * f), w, d), '#cfcfcf', PAINT_TIN);
+    // No cap, so what it sprays with is seen. The shoulder is painted in the colour of what is in it, and matt, in it sits the cup that holds the valve, and over that
+    // the wide head of today: a collar that runs up into a narrow neck, and on top a hollow for the finger with its front edge raised
+    add(of([31, 154], [30.4, 157], [28.6, 160.5], [25.8, 163.6], [22, 166.2], [19.6, 167.3]), '#bdbbb7', {
+      gloss: 0.2,
+      tint: 1,
+    });
+    add(of([19.6, 167], [20.2, 168], [20, 169.6], [19, 170.4], [17.6, 170], [16.8, 168.6]), '#bcbcbc', { metal: 1, gloss: 0.2 }); // prettier-ignore
+    const head = [[17, 168.6, 17, 0, 0], [17.1, 171, 17.1, 0, 0], [16.4, 172.6, 16.4, 0, 0], [13.4, 174.6, 13.8, 0, 0.02], [10.9, 177.4, 11.8, 0, 0.05], [9.9, 180.6, 11.2, 0.2, 0.1], [9.7, 184, 11.2, 0.4, 0.18], [9.5, 186.6, 11, 0.4, 0.24], [8.7, 187.8, 10.2, 0.3, 0.24], [7.6, 187.7, 9, 0.1, 0.22], [5.4, 186.5, 6.6, -0.2, 0.17], [2.8, 185.8, 3.4, -0.4, 0.14], [0, 185.6, 0, -0.4, 0.14]]; // prettier-ignore
+    add(loftMesh(head.map(([a, y, b, z, lean]) => [a * f, y * f, b * f, z * f, lean])), PAINT_WHITE, { gloss: 0.35 });
+    add(tubeMesh([[0, 182.6 * f, 10 * f], [0, 182.6 * f, 12.3 * f]], 3 * f), '#8d8a86', { gloss: 0.3 }); // prettier-ignore
+    add(discMesh(182.6 * f, 12.35 * f, 3 * f), '#8d8a86', { gloss: 0.3 });
+    add(discMesh(182.6 * f, 12.45 * f, 0.9 * f), '#1b1817', { gloss: 0 });
   } else if (k === 'tin') {
     const s = Math.max(0.8, r / 50),
       side = r - 1.7 * s,
@@ -22844,16 +22878,22 @@ function keepMesh(corners) {
   gl.bindVertexArray(null);
   return { all, many: corners.length / 8 };
 }
+const shares = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+// the colour of a paint as a thing in this light: deep black would be a hole without any shape, so it is at least a dark grey
+const paintTint = (ral) => {
+  const c = shares(ralColour(ral)),
+    more = Math.max(0, 0.17 - Math.max(...c));
+  return c.map((v) => v + more);
+};
 const partsKept = (shop, k, ml) => {
   const key = `${k}|${ml}`;
   if (!shop.parts.has(key)) {
-    const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
     shop.parts.set(
       key,
       containerParts(k, ml).map((part) => ({
         ...part,
         mesh: keepMesh(part.mesh),
-        colour: rgb(part.colour),
+        colour: shares(part.colour),
         place: part.card && cardPlace(k, ml, part.card),
       })),
     );
@@ -22921,8 +22961,8 @@ function drawContainers(camera, things, sharp, alone) {
       gl.uniform4fv(at.near, beside.flatMap((o) => [o.x, o.z, (o.w + o.d) / 4, o.e.high])); // prettier-ignore
       gl.uniform1fv(at.nearTone, beside.map((o) => ({ bucket: 1.15, can: 0.5, tin: 0.42 })[o.e.k])); // prettier-ignore
     },
-    ({ e, open }, { colour, metal, gloss, place }) => {
-      gl.uniform3fv(at.colour, colour);
+    ({ e, open }, { colour, metal, gloss, place, tint }) => {
+      gl.uniform3fv(at.colour, tint && isRal(e.ral) ? paintTint(e.ral) : colour);
       gl.uniform1f(at.metal, metal);
       gl.uniform1f(at.gloss, gloss);
       gl.uniform4fv(at.card, place && e.card ? (open ? place.open : place.at) : [0, 0, 0, 0]);
@@ -23250,21 +23290,21 @@ function paintTakeOff(start) {
 
 /* ==== paint-thumb.js ==== */
 // The small still picture of a container on the cards of paint: bucket, tin or spray can at a glance, with the round sample of the colour on
-// it. Drawn once for each kind and size by the same scene as the row (paint-scene.js), then it is a plain image, so a long list
+// it. Drawn once for each kind and size, spray cans for each colour too, by the same scene as the row (paint-scene.js), then it is a plain image, so a long list
 // scrolls as before. Without a printed label, which nobody could read there. Without WebGL 2 the sample stands alone.
 
 const THUMB = [84, 92], // px
-  thumbs = new Map(); // kind|millilitres → data URL
+  thumbs = new Map(); // kind|millilitres|colour → data URL. Only spray cans show their colour
 let thumbsDue = 0;
 
 const thumbHtml = (s) => {
-  const key = `${s.k}|${s.ml}`,
+  const key = `${s.k}|${s.ml}|${(s.k === 'can' && s.ral) || ''}`,
     made = thumbs.get(key);
   return scene === 0 && !made ? '' : `<img class="tub" data-tub="${key}"${made ? ` src="${made}"` : ''} alt="">`;
 };
 function drawThumb(key) {
-  const [k, ml] = key.split('|'),
-    thing = { p: { k, ml: +ml, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
+  const [k, ml, ral] = key.split('|'),
+    thing = { p: { k, ml: +ml, ral, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
     [W, H] = THUMB;
   pileUp([thing], W - 8, H - 16);
   drawContainers(
@@ -29782,7 +29822,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-679af314') {
+    if (all.length && all.at(-1) !== 'sheet-stock-a485cf6a') {
       due = true;
       swap();
     }

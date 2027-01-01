@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.105.1',
+    '1 Jan 2027, 14:32',
+    [
+      'Spray cans are less shiny. Their shoulder is matt and has the colour of the paint, in the row, on the page and on the small picture of the card. Black is shown as a very dark grey, so its shape can still be seen.',
+      'They have the wide spray head of today instead of the small button.',
+    ],
+  ],
+  [
     '0.105',
     '1 Jan 2027, 14:23',
     [
