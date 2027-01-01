@@ -181,7 +181,8 @@ const summaryCard = (first, cells, more = '', look = '') => {
   return `<section class="summary ${look}"><div class="first">${first}</div><dl>${cells.map(cell).join('')}</dl>${more}</section>`;
 };
 const NOTHING = `<dd class="none"><span class="vh">${tr('Nothing entered')}</span><span aria-hidden="true">–</span></dd>`;
-const summaryHtml = (p, planned, used) =>
+// pile = the boards can be gone through, so their labels are a button for the next one, see pile.js
+const summaryHtml = (p, planned, used, pile) =>
   summaryCard(
     `${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}`,
     [
@@ -189,7 +190,17 @@ const summaryHtml = (p, planned, used) =>
       [tr('Thickness'), mmText(p.t)],
       ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(p.loc))]]),
       [tr('Quantity'), used ? tr`${p.q - used} left` : p.q],
-      ...(hasEnds(p) && endsOf(p).length > 1 ? [[used ? tr('Used') : tr('Labels'), endsText(p), 1]] : []),
+      ...(hasEnds(p) && endsOf(p).length > 1
+        ? [
+            [
+              used ? tr('Used') : tr('Labels'),
+              pile
+                ? `<button id="labels" data-a="pile"><span>${endsText(p)}</span>${icon('shuffle')}<span class="vh">${tr('Show the next one')}</span></button>`
+                : endsText(p),
+              1,
+            ],
+          ]
+        : []),
     ],
     planned ? plannedHtml(p, 1) : '',
   );
@@ -268,8 +279,8 @@ const tightFit = (p, n, count, { held, at, tight } = drawnAreas(p, n, count)) =>
 };
 // what the plan reckons with; also in full screen
 const sawText = () => tr`Saw blade ${sawWidth()} mm, included`;
-const sawNote = (p, n, count) => {
-  const areas = drawnAreas(p, n, count),
+const sawNote = (p, n, count, chosen) => {
+  const areas = drawnAreas(p, n, count, chosen),
     { held, tight } = areas,
     key = state.v === 'piece' ? '' : heldNote(held); // there it stands beside the list of what is reserved
   if (!count)

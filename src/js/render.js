@@ -37,6 +37,7 @@ function render() {
     stopListening();
     micMessage = '';
     searchByKeyboard = 0;
+    forgetTop();
   }
   const el = document.activeElement,
     typed = $('phone').classList.contains('typing') && el?.matches(TEXT_FIELDS);

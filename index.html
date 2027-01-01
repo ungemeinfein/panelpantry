@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Tzeen71WBFUoo67gwThCdNIe7HYy8fbHTnxnvl9RffU=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xWnX1NHikdZ0JhUQt3a7Q3jjujcFLekrB54itrSTOeg=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1889,6 +1889,10 @@ canvas.big {
   touch-action: none; /* a finger on the drawing turns and tips it, and never scrolls */
   cursor: grab;
 }
+/* a board of a pile goes past the sides on its way, where the page goes on a little: no hard edge there */
+canvas.shuffling {
+  mask-image: linear-gradient(to right, transparent, #000 28px calc(100% - 28px), transparent);
+}
 /* the cutting plan: as high as the sheet needs, and nothing to turn, so a finger scrolls the page */
 canvas.flat {
   height: auto;
@@ -1923,6 +1927,72 @@ canvas.flat {
 }
 :has(> .dots):has(+ .drawtools) .stage > :is(.saw, .cutkey) {
   padding-left: var(--side);
+}
+/* Several alike: which one is on top, and the way to the next. It lies close below the pile, where there is only its shadow, so both are
+   in view. Where that place is taken, by the cutting plan or by words, it gets a line of its own further down */
+.drawtools > .pile {
+  position: absolute;
+  inset: auto 0 calc(100% + 10px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+:is(:has(canvas.flat), :has(.cutkey), :has(> .dots):has(.saw)) + .drawtools:has(.pile) {
+  flex-wrap: wrap;
+}
+:is(:has(canvas.flat), :has(.cutkey), :has(> .dots):has(.saw)) + .drawtools > .pile {
+  position: static;
+  flex: 1 0 100%;
+  margin-top: 8px;
+}
+#phone #pile {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: auto;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--fill);
+  box-shadow: none;
+  font-size: 17px;
+  font-weight: 500;
+}
+#pile .dots {
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+#pile .ic {
+  width: 22px;
+  height: 22px;
+}
+.saw.unseen {
+  visibility: hidden; /* so nothing moves from one board of a pile to the next */
+}
+/* their labels on the card do the same */
+#phone #labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: calc(100% + var(--inset) - 4px);
+  min-height: 48px;
+  margin: 2px 0 -6px calc(8px - var(--inset));
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  box-shadow: none;
+  font: inherit;
+  text-align: left;
+}
+#labels .ic {
+  flex: none;
+  width: 22px;
+  height: 22px;
 }
 /* beside a heading */
 .headswitch {
@@ -2496,6 +2566,9 @@ button.stage {
 .boards button[aria-pressed='true'] {
   background: var(--accent);
   color: var(--on-accent);
+}
+.boards button[aria-pressed='true'] small {
+  color: inherit;
 }
 .boards small {
   display: block;
@@ -6152,6 +6225,8 @@ const DE = {
   Labels: 'Nummern',
   '{0} to {1}': '{0} bis {1}',
   'Which ones': 'Welche',
+  '{0} is on top, {1} of {2}. Show the next one': '{0} liegt oben, {1} von {2}. Das nächste zeigen',
+  'Show the next one': 'Das nächste zeigen',
   'New: {0}.': 'Neu: {0}.',
   'The one you had is {0} now.': 'Das vorhandene ist jetzt {0}.',
   'Write this on the new one': 'Schreib das auf das neue',
@@ -10718,6 +10793,8 @@ const ICONS = {
       'M19 13H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-4c0-1.1-.9-2-2-2zm0 6H5v-4h14v4zm0-16H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 6H5V5h14v4z', // view_agenda
     plan: 'M3 5h18v14H3V5zm2 2v10h8V7H5zm10 0v4h4V7h-4zm0 6v4h4v-4h-4z', // a sheet with its cuts
     cube: 'M12 2l9 5v10l-9 5-9-5V7l9-5zm0 2.3L6.1 7.6 12 10.9l5.9-3.3L12 4.3zM5 9.3v6.5l6 3.4v-6.5L5 9.3zm14 0l-6 3.4v6.5l6-3.4V9.3z',
+    shuffle:
+      'M7 2h13a2 2 0 0 1 2 2v9h-2V4H7V2zM4 7h11a2 2 0 0 1 2 2v2.2h-2V9H4v9h6v2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm13 6.5 4 4-4 4v-3h-4v-2h4v-3z', // the next one of a pile
     up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
     down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
     home: 'M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z',
@@ -11881,7 +11958,10 @@ function paintBox(cv, way) {
       const r = raw(x - L / 2, Y, W / 2 - y);
       return [r[0] * k + ox, r[1] * k + oy, r[2] / D];
     }, // x, y as on the cutting plan
-    at = way?.at ? (x, Y, y) => way.at(x / L, y / W, (T - Y) / T, drop / T) : inPlace;
+    spotAt = way?.at ? (x, Y, y) => way.at(x / L, y / W, (T - Y) / T, drop / T) : inPlace;
+  const font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
+  let moved = [0, 0, 0]; // while the pile is shuffled: how far the board being painted is from the place on top, in mm
+  const at = (x, Y, y) => spotAt(x + moved[0], Y + moved[1], y + moved[2]);
   const path = (q) => {
     g.beginPath();
     q.forEach((v, i) => (i ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1])));
@@ -11898,13 +11978,14 @@ function paintBox(cv, way) {
     Tu = (T / U) * 100,
     drop = T + gap / k / Math.cos(PITCH), // from one sheet of a stack to the next
     bottom = lines ? (-lines * lineGap) / k / Math.cos(PITCH) : -(sheets - 1) * drop,
-    facesAt = (Y) =>
+    facesAt = (Y, light = Y ? 0.5 : 1) =>
+      // in the shade of the sheet above
       [
         // the last value: seen from behind, so the picture runs the other way
         [
           'top',
           [at(0, Y + T, W), at(L, Y + T, W), at(L, Y + T, 0), at(0, Y + T, 0)],
-          Y ? 0.5 : 1, // in the shade of the sheet above
+          light,
           (L / U) * 100,
           (W / U) * 100,
         ],
@@ -11914,7 +11995,8 @@ function paintBox(cv, way) {
         ['end', side(L, 0, L, W, Y), 0.76, (W / U) * 100, Tu],
       ].filter((f) => seen(f[1]));
   if (big && !way) cv.view = { cy, sy, cp, sp, k, D, T, ox, oy, sheets, drop }; // for the way from and to the stack, see flight.js
-  const look = getComputedStyle(cv);
+  const look = getComputedStyle(cv),
+    shuffle = !way && sheets > 1 && cv.shuffle && shuffleStep(cv.shuffle, { L, W, drop, sheets, cy, sy });
   if (!way?.sizes) paintSheets();
   function paintSheets() {
     g.save();
@@ -11945,12 +12027,15 @@ function paintBox(cv, way) {
       g.shadowOffsetX = (FAR + 0.03 * u) * d;
       g.shadowOffsetY = 0;
       g.fillStyle = '#000';
-      path(
-        [inPlace(0, floor, W), inPlace(L, floor, W), inPlace(L, floor, 0), inPlace(0, floor, 0)].map(([x, y]) => [
-          x - FAR,
-          y,
-        ]),
-      );
+      g.beginPath();
+      // the board that is on its way around the pile has its shadow too; as one shape, so nothing gets darker where they meet
+      for (const [dx, , dy] of shuffle ? [[0, 0, 0], shuffle.from] : [[0, 0, 0]]) {
+        for (const [i, [x, y]] of [[0, W], [L, W], [L, 0], [0, 0]].entries()) {
+          const [sx, sy] = inPlace(x + dx, floor, y + dy);
+          i ? g.lineTo(sx - FAR, sy) : g.moveTo(sx - FAR, sy);
+        } // prettier-ignore
+        g.closePath();
+      }
       g.fill();
       g.shadowColor = 'transparent';
     } else {
@@ -11958,22 +12043,17 @@ function paintBox(cv, way) {
       g.shadowBlur = (mini ? 5 : 14) * d;
       g.shadowOffsetY = (mini ? 2 : 7) * d;
     }
-    g.fillStyle = '#8a7a6a';
-    path([at(0, bottom, W), at(L, bottom, W), at(L, bottom, 0), at(0, bottom, 0)]);
-    g.fill();
+    if (!shuffle) {
+      g.fillStyle = '#8a7a6a';
+      path([at(0, bottom, W), at(L, bottom, W), at(L, bottom, 0), at(0, bottom, 0)]);
+      g.fill();
+    }
     g.restore();
+    if (shuffle) return paintShuffle();
     // from the lowest sheet up, so each one covers what it hides
     const faces = [];
     for (let n = sheets - 1; n >= 0; n--) faces.push(...facesAt(-n * drop));
-    paintFaces(g, fullW, fullH, faces, p.m, p.t, turn);
-    g.lineJoin = 'round';
-    g.strokeStyle = 'rgba(42,6,6,.55)';
-    g.lineWidth = mini ? 0.8 : 1.2;
-    for (const f of faces) {
-      if (f[0] === 'top' && f[2] < 1) continue; // half hidden, and its front edges belong to the sides
-      path(f[1]);
-      g.stroke();
-    }
+    paintWood(faces);
     g.strokeStyle = look.getPropertyValue('--soft');
     g.lineWidth = mini ? 1.5 : 2;
     for (let n = 1; n <= lines; n++) {
@@ -11983,6 +12063,38 @@ function paintBox(cv, way) {
       g.stroke();
     }
   }
+  function paintWood(faces) {
+    paintFaces(g, fullW, fullH, faces, p.m, p.t, turn);
+    g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(42,6,6,.55)';
+    g.lineWidth = mini ? 0.8 : 1.2;
+    for (const f of faces) {
+      if (f[0] === 'top' && f[2] <= 0.5) continue; // half hidden, and its front edges belong to the sides
+      g.globalAlpha = f[0] === 'top' ? f[2] * 2 - 1 : 1;
+      path(f[1]);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  // One board goes around the pile, the others move up. Each of the two that change places has its own marks on it
+  function paintShuffle() {
+    const { from, rise, below, light } = shuffle,
+      pile = () => {
+        const faces = [];
+        for (let n = sheets - 1; n > 0; n--) faces.push(...facesAt((rise - n) * drop, n === 1 ? light[1] : 0.5));
+        paintWood(faces);
+        moved = [0, (rise - 1) * drop, 0];
+        paintMarks(cv.shuffle.under);
+        moved = [0, 0, 0];
+      },
+      board = () => {
+        moved = from;
+        paintWood(facesAt(0, light[0]));
+        paintMarks(cv.shuffle.board);
+        moved = [0, 0, 0];
+      };
+    for (const paint of below ? [board, pile] : [pile, board]) paint();
+  }
   // the pieces to cut, in red, also down the edges they touch
   const css = getComputedStyle(cv),
     red = css.getPropertyValue('--cut'),
@@ -11990,31 +12102,39 @@ function paintBox(cv, way) {
     bg = css.getPropertyValue('--card');
   // what is reserved, in pencil on the wood
   if (big && !way) cv.areas = [];
-  for (const [x, y, l, b, , key] of way?.sizes ? [] : held) {
-    const top = [at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)];
-    if (big && !way) cv.areas.unshift({ q: top, key });
-    g.save();
-    path([at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)]);
-    g.clip();
-    pencilArea(g, [x, y, l, b], held, [L, W], (u, v) => at(u, T, v), { small: !big, dark: isDarkWood(p) });
-    g.restore();
+  const own = { held, cuts: P, n, mixed, no: cv.dataset.no };
+  if (!way?.sizes && !shuffle) paintAreas(own);
+  function paintMarks(marks) {
+    paintAreas(marks);
+    writeMarks(marks);
   }
-  for (const [x, y, l, b] of way?.sizes ? [] : P)
-    for (const [q, o] of [
-      [[at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)], 0.24],
-      ...(y === 0 ? [[side(x, 0, x + l, 0), 0.42]] : []),
-      ...(x === 0 ? [[side(0, y + b, 0, y), 0.42]] : []),
-    ]) {
-      if (!seen(q)) continue;
-      path(q);
-      g.globalAlpha = o;
-      g.fillStyle = red;
-      g.fill();
-      g.globalAlpha = 1;
-      g.strokeStyle = red;
-      g.lineWidth = 2;
-      g.stroke();
+  function paintAreas({ held, cuts: P }) {
+    for (const [x, y, l, b, , key] of held) {
+      const top = [at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)];
+      if (big && !way && !shuffle) cv.areas.unshift({ q: top, key });
+      g.save();
+      path([at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)]);
+      g.clip();
+      pencilArea(g, [x, y, l, b], held, [L, W], (u, v) => at(u, T, v), { small: !big, dark: isDarkWood(p) });
+      g.restore();
     }
+    for (const [x, y, l, b] of P)
+      for (const [q, o] of [
+        [[at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)], 0.24],
+        ...(y === 0 ? [[side(x, 0, x + l, 0), 0.42]] : []),
+        ...(x === 0 ? [[side(0, y + b, 0, y), 0.42]] : []),
+      ]) {
+        if (!seen(q)) continue;
+        path(q);
+        g.globalAlpha = o;
+        g.fillStyle = red;
+        g.fill();
+        g.globalAlpha = 1;
+        g.strokeStyle = red;
+        g.lineWidth = 2;
+        g.stroke();
+      }
+  }
   if (thing)
     paintReference(
       g,
@@ -12023,9 +12143,9 @@ function paintBox(cv, way) {
       !thing.beside && [at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)],
     );
   if (mini) return;
-  const font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
-  if (!way || way.sizes) paintSizes();
-  if (way?.sizes) return;
+  const shown = shuffle ? shuffle.sizes : 1; // the sizes around the pile fade while a board passes through them
+  if ((!way || way.sizes) && shown) paintSizes();
+  if (!way?.sizes && !shuffle) writeMarks(own);
   function paintSizes() {
     const F = 16,
       text = (s, x, y, r = 0, c = ink) => {
@@ -12056,7 +12176,7 @@ function paintBox(cv, way) {
               return n + v[0] * m[1] - m[0] * v[1];
             }, 0),
           ) / 2;
-        g.globalAlpha = fraction(area / (full * k * T * k * cp) - 0.06, 0.22) * fraction(len - 34, 16);
+        g.globalAlpha = shown * fraction(area / (full * k * T * k * cp) - 0.06, 0.22) * fraction(len - 34, 16);
       }
       const nx = -dy / len,
         ny = dx / len,
@@ -12083,6 +12203,7 @@ function paintBox(cv, way) {
     for (const f of facesAt(bottom))
       if (f[0] !== 'top' && !(live && f[0] === 'end' && !toNumber(state.form.w)))
         measure(f[1], (f[0] === 'long' ? L : W) + ' mm', f[0] === 'long' ? L : W);
+    g.globalAlpha = shown;
     // thickness, at the corner furthest right
     const c = [
         [0, 0],
@@ -12145,114 +12266,117 @@ function paintBox(cv, way) {
       g.fillStyle = look.getPropertyValue('--on-accent');
       g.fillText(more, x + 10, my + 1);
     }
+    g.globalAlpha = 1;
   }
-  // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
-  // where it would be too small to read, none: then the card says it next to the count.
-  let sizeAt;
-  if (mixed)
-    for (const [x, y, l, b, label] of P) {
-      const s = `${Math.max(l, b)} × ${Math.min(l, b)}`;
+  function writeMarks({ held, cuts: P, n, mixed, no: written }) {
+    // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
+    // where it would be too small to read, none: then the card says it next to the count.
+    let sizeAt;
+    if (mixed)
+      for (const [x, y, l, b, label] of P) {
+        const s = `${Math.max(l, b)} × ${Math.min(l, b)}`;
+        g.font = font(100, 650);
+        const high = Math.min(21 / k, (Math.max(l, b) * 0.84) / (g.measureText(s).width / 100), Math.min(l, b) * 0.62);
+        // with a label above it, or only the label where both don't fit: the list below has the size too
+        if (high * k < 11 || (label && Math.min(l, b) * k < 58)) continue;
+        const down = label ? 13 / k : 0;
+        writeOnTop(s, l >= b ? [x + l / 2, y + b / 2 + down] : [x + l / 2 - down, y + b / 2], l >= b ? [1, 0] : [0, 1], high, red, 240 / (high * k)); // prettier-ignore
+      }
+    else if (P[0]) {
+      const s = `${n[0]} × ${n[1]}`,
+        long = Math.max(...n),
+        short = Math.min(...n);
       g.font = font(100, 650);
-      const high = Math.min(21 / k, (Math.max(l, b) * 0.84) / (g.measureText(s).width / 100), Math.min(l, b) * 0.62);
-      // with a label above it, or only the label where both don't fit: the list below has the size too
-      if (high * k < 11 || (label && Math.min(l, b) * k < 58)) continue;
-      const down = label ? 13 / k : 0;
-      writeOnTop(s, l >= b ? [x + l / 2, y + b / 2 + down] : [x + l / 2 - down, y + b / 2], l >= b ? [1, 0] : [0, 1], high, red, 240 / (high * k)); // prettier-ignore
+      const wide = g.measureText(s).width / 100, // in font sizes
+        high = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
+        fits = high * k >= 13;
+      if (fits)
+        for (const [x, y, l, b] of P)
+          writeOnTop(
+            s,
+            [x + l / 2, y + b / 2],
+            l >= b ? [1, 0] : [0, 1],
+            high,
+            red,
+            ((big ? 3 : 2.4) * 100) / (high * k),
+          );
+      sizeAt = fits && [wide * high, high];
+      const beside = cv.closest('.card')?.querySelector('.cutsize');
+      if (beside) beside.hidden = fits;
     }
-  else if (P[0]) {
-    const s = `${n[0]} × ${n[1]}`,
-      long = Math.max(...n),
-      short = Math.min(...n);
-    g.font = font(100, 650);
-    const wide = g.measureText(s).width / 100, // in font sizes
-      high = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
-      fits = high * k >= 13;
-    if (fits)
-      for (const [x, y, l, b] of P)
-        writeOnTop(
-          s,
-          [x + l / 2, y + b / 2],
-          l >= b ? [1, 0] : [0, 1],
-          high,
-          red,
-          ((big ? 3 : 2.4) * 100) / (high * k),
-        );
-    sizeAt = fits && [wide * high, high];
-    const beside = cv.closest('.card')?.querySelector('.cutsize');
-    if (beside) beside.hidden = fits;
-  }
-  // The number, where it belongs on the wood: with the long side upright like a book, in the top right corner. Like
-  // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
-  const no = (!mini && cv.dataset.no) || (p.no ? shortLabel(p) : ''); // in a list, several alike show what they share
-  if (!live && no) {
-    const spot = numberOnWood(no, W, L, k, big ? NUMBER_SIZE_BIG : NUMBER_SIZE),
-      hits = (area) => onNumber(spot, area),
-      crossed = P.some(([x, y, l, b]) => {
-        if (!spot || !aroundNumber(spot, [x, y, l, b]) || mixed) return spot && hits([x, y, x + l, y + b]);
-        const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
-        return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
-      });
-    const { middle, high } = way?.number || spot;
-    if (spot && !crossed) writeOnTop(no, middle, [0, -1], high, penFor(p));
-  }
-  // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
-  const tags = [];
-  for (const [x, y, l, b, label] of held)
-    if (label && !P.some((c) => overlap(c, [x, y, l, b]))) tag(label, [x, y, l, b], 0, '#fff', '#2a0606');
-  if (mixed)
-    for (const [x, y, l, b, label] of P)
-      if (label) tag(label, [x, y, l, b], Math.min(l, b) * k < 58 ? 0 : -15 / k, red, '#fff');
-  function tag(label, [x, y, l, b], up, colour, on) {
-    const mid = l >= b ? [x + l / 2, y + b / 2 + up] : [x + l / 2 - up, y + b / 2],
-      [mx, my] = at(mid[0], T, mid[1]),
-      far = (u, v) => {
-        const [c, d] = at(u, T, v);
-        return Math.hypot(c - mx, d - my) * 2;
-      },
-      long = Math.max(far(x, mid[1]), far(mid[0], y)),
-      thin = Math.min(far(x, mid[1]), far(mid[0], y));
-    if (thin < 9) return;
-    // where the cuts are narrow, the tags get smaller, step aside along the cut, and at last show only the number: a tap says it all
-    for (const [text, size, any] of [
-      [label, big ? 16 : 14],
-      [label, 12],
-      [label, 10],
-      [label.replace(/\D/g, '') || label, 11],
-      [label.replace(/\D/g, '') || label, 9, 1],
-    ]) {
-      g.font = font(size, 700);
-      const wide = g.measureText(text).width + size * 0.8,
-        high = size * 1.4;
-      if (!any && (wide > long * 1.3 || high > thin * 1.5)) continue;
-      for (const aside of any ? [0] : [0, 0.26, -0.26]) {
-        const [cx, cy] = l >= b ? at(mid[0] + aside * l, T, mid[1]) : at(mid[0], T, mid[1] + aside * b);
-        if (!any && tags.some(([a, c, w, h]) => Math.abs(a - cx) < (w + wide) / 2 && Math.abs(c - cy) < (h + high) / 2)) continue; // prettier-ignore
-        tags.push([cx, cy, wide, high]);
-        g.fillStyle = colour;
-        g.beginPath();
-        g.roundRect(cx - wide / 2, cy - high / 2, wide, high, size * 0.36);
-        g.fill();
-        g.fillStyle = on;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(text, cx, cy + size * 0.05);
-        g.textAlign = 'left';
-        return;
+    // The number, where it belongs on the wood: with the long side upright like a book, in the top right corner. Like
+    // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
+    const no = (!mini && written) || (p.no ? shortLabel(p) : ''); // in a list, several alike show what they share
+    if (!live && no) {
+      const spot = numberOnWood(no, W, L, k, big ? NUMBER_SIZE_BIG : NUMBER_SIZE),
+        hits = (area) => onNumber(spot, area),
+        crossed = P.some(([x, y, l, b]) => {
+          if (!spot || !aroundNumber(spot, [x, y, l, b]) || mixed) return spot && hits([x, y, x + l, y + b]);
+          const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
+          return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
+        });
+      const { middle, high } = way?.number || spot;
+      if (spot && !crossed) writeOnTop(no, middle, [0, -1], high, penFor(p));
+    }
+    // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
+    const tags = [];
+    for (const [x, y, l, b, label] of held)
+      if (label && !P.some((c) => overlap(c, [x, y, l, b]))) tag(label, [x, y, l, b], 0, '#fff', '#2a0606');
+    if (mixed)
+      for (const [x, y, l, b, label] of P)
+        if (label) tag(label, [x, y, l, b], Math.min(l, b) * k < 58 ? 0 : -15 / k, red, '#fff');
+    function tag(label, [x, y, l, b], up, colour, on) {
+      const mid = l >= b ? [x + l / 2, y + b / 2 + up] : [x + l / 2 - up, y + b / 2],
+        [mx, my] = at(mid[0], T, mid[1]),
+        far = (u, v) => {
+          const [c, d] = at(u, T, v);
+          return Math.hypot(c - mx, d - my) * 2;
+        },
+        long = Math.max(far(x, mid[1]), far(mid[0], y)),
+        thin = Math.min(far(x, mid[1]), far(mid[0], y));
+      if (thin < 9) return;
+      // where the cuts are narrow, the tags get smaller, step aside along the cut, and at last show only the number: a tap says it all
+      for (const [text, size, any] of [
+        [label, big ? 16 : 14],
+        [label, 12],
+        [label, 10],
+        [label.replace(/\D/g, '') || label, 11],
+        [label.replace(/\D/g, '') || label, 9, 1],
+      ]) {
+        g.font = font(size, 700);
+        const wide = g.measureText(text).width + size * 0.8,
+          high = size * 1.4;
+        if (!any && (wide > long * 1.3 || high > thin * 1.5)) continue;
+        for (const aside of any ? [0] : [0, 0.26, -0.26]) {
+          const [cx, cy] = l >= b ? at(mid[0] + aside * l, T, mid[1]) : at(mid[0], T, mid[1] + aside * b);
+          if (!any && tags.some(([a, c, w, h]) => Math.abs(a - cx) < (w + wide) / 2 && Math.abs(c - cy) < (h + high) / 2)) continue; // prettier-ignore
+          tags.push([cx, cy, wide, high]);
+          g.fillStyle = colour;
+          g.beginPath();
+          g.roundRect(cx - wide / 2, cy - high / 2, wide, high, size * 0.36);
+          g.fill();
+          g.fillStyle = on;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText(text, cx, cy + size * 0.05);
+          g.textAlign = 'left';
+          return;
+        }
       }
     }
-  }
-  // cut sizes are red like the cuts, with a thin white outline as on a map, so they read on any wood
-  function writeOnTop(s, [mx, my], [rx, ry], high, colour, outline) {
-    // rx, ry: reading direction on the sheet; without an outline it is handwriting, which stays as it is
-    const from = at(mx - rx, T, my - ry),
-      to = at(mx + rx, T, my + ry),
-      slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
-    if (outline && slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
-    const f = high / 100;
-    g.save();
-    if (big && outline) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
-    writeLetters(g, s, (u, v) => at(mx + (rx * u - ry * v) * f, T, my + (ry * u + rx * v) * f), colour, outline);
-    g.restore();
+    // cut sizes are red like the cuts, with a thin white outline as on a map, so they read on any wood
+    function writeOnTop(s, [mx, my], [rx, ry], high, colour, outline) {
+      // rx, ry: reading direction on the sheet; without an outline it is handwriting, which stays as it is
+      const from = at(mx - rx, T, my - ry),
+        to = at(mx + rx, T, my + ry),
+        slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
+      if (outline && slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
+      const f = high / 100;
+      g.save();
+      if (big && outline) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
+      writeLetters(g, s, (u, v) => at(mx + (rx * u - ry * v) * f, T, my + (ry * u + rx * v) * f), colour, outline);
+      g.restore();
+    }
   }
 }
 let lastTurnAt = 0;
@@ -12358,10 +12482,14 @@ addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach
 // What to grey out, and where the cuts go beside it. Of several alike it is the sheet that the cuts would come from,
 // or else the first that is reserved in part; a whole one only when nothing else is left.
 // no = what is written on that one
-const drawnAreas = (p, n, count) => {
-  const place = count && n?.[1] ? placeWanted(p, n, count, workProject()) : null,
-    all = place ? [] : sheetsOf(p),
-    sheet = place?.sheet || all.find((k) => k.on.length && !isWhole(k)) || (all.every(isWhole) && all[0]) || { on: [] },
+// chosen = one of the sheets that is to be shown whatever is on it, see pile.js
+const drawnAreas = (p, n, count, chosen) => {
+  const place = !chosen && count && n?.[1] ? placeWanted(p, n, count, workProject()) : null,
+    all = place || chosen ? [] : sheetsOf(p),
+    sheet = chosen ||
+      place?.sheet ||
+      all.find((k) => k.on.length && !isWhole(k)) ||
+      (all.every(isWhole) && all[0]) || { on: [] },
     whole = sheet.on.find((o) => o.s.whole),
     free = sheet.e ?? all.find((k) => !k.on.length)?.e,
     held = [
@@ -12388,9 +12516,11 @@ const drawingLook = (p, marked, big) => {
   const flat = marked && state.flat;
   return `class="box${big ? ' big' : ''}${flat ? ' flat' : ''}"${marked ? ` data-plan="${flat ? 'flat' : '3d'}"` : ''}${flat ? ` style="${planShape(p)}"` : stackStyle(p, big)}`;
 };
-const drawingHtml = (p, n, count, big) => {
-  const areas = drawnAreas(p, n, count),
-    marked = (count && n?.[1]) || (areas.held.length && !areas.held.whole);
+const isMarked = (held) => held.length > 0 && !held.whole;
+// pile: for the page of a piece, which of several alike is on top and whether any of them has something to measure, see pile.js
+const drawingHtml = (p, n, count, big, pile) => {
+  const areas = drawnAreas(p, n, count, pile?.sheet),
+    marked = pile?.marked || (count && n?.[1]) || isMarked(areas.held);
   return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(count ? tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick`)}"></canvas>`;
 };
 const cutsDrawing = (p, cuts, held, no) =>
@@ -12485,6 +12615,18 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.101',
+    '1 Jan 2027, 13:39',
+    [
+      'Several identical pieces: on their page, a tap on the labels in the card, or on the button below the drawing, brings the next board to the top of the pile. The one on top slides out and goes in again at the bottom.',
+      'Each board shows what is reserved on it, in the 3D view and on the cutting plan, also in full screen. Until now only the first one could be seen.',
+      'The button below the drawing says which board is on top, with a dot for each. More than ten are counted: “3 of 40”.',
+      'Boards with reserved cuts come first, then the free ones, then those reserved as a whole. After the last one it starts again, and so it does whenever the page is opened.',
+      '“Reserved” and “Used” suggest the board that was brought to the top. Another one can still be tapped there.',
+      'The word “Reserved” on a picked label in that question can be read now.',
+    ],
+  ],
   [
     '0.100.3',
     '1 Jan 2027, 13:35',
@@ -14195,7 +14337,8 @@ const summaryCard = (first, cells, more = '', look = '') => {
   return `<section class="summary ${look}"><div class="first">${first}</div><dl>${cells.map(cell).join('')}</dl>${more}</section>`;
 };
 const NOTHING = `<dd class="none"><span class="vh">${tr('Nothing entered')}</span><span aria-hidden="true">–</span></dd>`;
-const summaryHtml = (p, planned, used) =>
+// pile = the boards can be gone through, so their labels are a button for the next one, see pile.js
+const summaryHtml = (p, planned, used, pile) =>
   summaryCard(
     `${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}`,
     [
@@ -14203,7 +14346,17 @@ const summaryHtml = (p, planned, used) =>
       [tr('Thickness'), mmText(p.t)],
       ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(p.loc))]]),
       [tr('Quantity'), used ? tr`${p.q - used} left` : p.q],
-      ...(hasEnds(p) && endsOf(p).length > 1 ? [[used ? tr('Used') : tr('Labels'), endsText(p), 1]] : []),
+      ...(hasEnds(p) && endsOf(p).length > 1
+        ? [
+            [
+              used ? tr('Used') : tr('Labels'),
+              pile
+                ? `<button id="labels" data-a="pile"><span>${endsText(p)}</span>${icon('shuffle')}<span class="vh">${tr('Show the next one')}</span></button>`
+                : endsText(p),
+              1,
+            ],
+          ]
+        : []),
     ],
     planned ? plannedHtml(p, 1) : '',
   );
@@ -14282,8 +14435,8 @@ const tightFit = (p, n, count, { held, at, tight } = drawnAreas(p, n, count)) =>
 };
 // what the plan reckons with; also in full screen
 const sawText = () => tr`Saw blade ${sawWidth()} mm, included`;
-const sawNote = (p, n, count) => {
-  const areas = drawnAreas(p, n, count),
+const sawNote = (p, n, count, chosen) => {
+  const areas = drawnAreas(p, n, count, chosen),
     { held, tight } = areas,
     key = state.v === 'piece' ? '' : heldNote(held); // there it stands beside the list of what is reserved
   if (!count)
@@ -15285,11 +15438,15 @@ const screens = {
       c = state.cut,
       end = searchEnd(),
       cut = c && n[1], // from Find with a size: reserving that cut is what he came for, so there it is a bright button
-      drawing = drawingHtml(p, c ? n : 0, c, 1);
+      pile = pileOnPage(),
+      // the cuts of the search are on one board only, and the others show what is on them
+      [size, count] = c && (!pile || pile.searched) ? [n, c] : [0, 0],
+      drawing = drawingHtml(p, size, count, 1, pile),
+      saw = sawNote(p, size, count, pile?.sheet);
     return {
-      h: `${summaryHtml(p, cut)}
-${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">${tr`Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm`}</p>` : '') + sawNote(p, n, c))}${drawingTools(drawing)}
-${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(p)}`,
+      h: `${summaryHtml(p, cut, 0, pile)}
+${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">${tr`Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm`}</p>` : '') + (saw || (pile?.marked ? `<span class="saw unseen">${sawText()}</span>` : '')))}${drawingTools(drawing, pile ? pileHtml(p, pile) : '')}
+${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${similarHtml(p)}`,
       b: isGuest()
         ? actionButton('askfor', '', icon('share') + `<span>${tr('Ask for this piece')}</span>`, 'main withicon')
         : cut
@@ -16568,6 +16725,7 @@ function render() {
     stopListening();
     micMessage = '';
     searchByKeyboard = 0;
+    forgetTop();
   }
   const el = document.activeElement,
     typed = $('phone').classList.contains('typing') && el?.matches(TEXT_FIELDS);
@@ -23206,7 +23364,7 @@ sheet.addEventListener('click', (e) => {
 //   Asked by a menu behind three dots, it stays in the sheet where the menu was, over the bar. The same goes for "Buy more".
 //
 // All of it is in state.take: then = 'reserve', 'use' or 'move', q = how many, pick = the project that is ticked (0 = none),
-// ends = which of several alike he picked himself, cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
+// ends = which of several alike he picked himself, seen = the one he had on top of the pile, cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
 
 const asking = () => (sheet.open && state.take?.ask ? state.take.then : '');
 const askProjects = () => activeProjects().filter((pr) => !pr.loose);
@@ -23227,6 +23385,8 @@ function openAsk(take) {
   const own = then === 'use' && plannedFor(p.id).find(({ pr }) => !pr.done)?.pr,
     last = then === 'use' && state.nopr ? null : active.find((pr) => pr.id === state.work);
   if (then !== 'move') t.pick = (own || last || (then === 'reserve' && active.length === 1 && active[0]))?.id || 0;
+  // the board he went to on the page of the piece is the first one suggested, see pile.js
+  if (state.v === 'piece' && onTop.id === p.id && boardsToAsk().some((k) => k.e === onTop.e)) t.seen = onTop.e;
   t.ask = 1;
   t.above = ['reserve', 'use'].includes(tappedId) || (tappedId === 'b-useother-' && above);
   openSheet(askTitle(), '', t.above ? 'above' : 'low');
@@ -23298,8 +23458,8 @@ const boardsToAsk = () => {
     : all.filter((k) => isUsable(p, k)).sort((a, b) => a.on.length - b.on.length || a.e - b.e);
 };
 const pickedBoards = () => {
-  const { q, ends = [] } = state.take;
-  return unique([...ends, ...boardsToAsk().map((k) => k.e)]).slice(0, q);
+  const { q, ends = [], seen } = state.take;
+  return unique([...ends, ...(seen ? [seen] : []), ...boardsToAsk().map((k) => k.e)]).slice(0, q);
 };
 const boardsHtml = () => {
   const p = pieceById(state.id),
@@ -23353,6 +23513,7 @@ Object.assign(actions, {
   },
   askgo() {
     const { pick, then } = state.take;
+    if (boardsHtml() && state.take.seen) state.take.ends = pickedBoards();
     if (then === 'use' && askProjects().length) state.nopr = pick ? 0 : 1;
     askDone();
     actions.forproject({ v: pick });
@@ -25087,8 +25248,9 @@ const withPlanSwitch = (heading, html) => {
 };
 // in the lower corner of the drawing on the page of a piece: the switch, and always a button for full screen, as a tap on a grey area does
 // something else
-const drawingTools = (html) =>
-  `<div class="drawtools">${planSwitchFor(html)}<button id="enlarge" class="viewswitch" data-a="look" data-v="-1" aria-label="${tr('Full screen')}">${icon('enlarge')}</button></div>`;
+// pile = the way to the next one of several alike, see pile.js
+const drawingTools = (html, pile = '') =>
+  `<div class="drawtools">${planSwitchFor(html)}<button id="enlarge" class="viewswitch" data-a="look" data-v="-1" aria-label="${tr('Full screen')}">${icon('enlarge')}</button>${pile}</div>`;
 
 function paintPlan(cv, p) {
   const full = cv.closest('#full'),
@@ -25306,6 +25468,113 @@ Object.assign(actions, {
   flat(d) {
     state.flat = +d.v;
     render();
+  },
+});
+
+/* ==== pile.js ==== */
+// Several alike on the page of their piece: a tap brings the next board to the top of the pile, with what is reserved on it in the 3D view
+// and on the cutting plan. The number on the wood says which one it is, the dots below where it is in the row.
+//
+// The row never changes while he goes through it: first what the cuts of a search go on, then the boards with reserved cuts, then the
+// free ones, and last those that are reserved as a whole. After the last one comes the first again.
+
+let onTop = { id: 0, e: 0 }; // the board he went to, until he leaves the page. Not saved
+const forgetTop = () => (onTop = { id: 0, e: 0 });
+const PILE_DOTS = 10; // more than that are counted in words
+// A guest isn't told which board is reserved, so there is nothing to go through
+const pileOf = (p, n, count) => {
+  if (!hasEnds(p) || p.q < 2 || p.held) return null;
+  const first = count && n?.[1] ? placeWanted(p, n, count, workProject()).sheet.e : 0,
+    rank = (k) => (k.e === first ? 0 : isWhole(k) ? 3 : k.on.length ? 1 : 2),
+    row = sheetsOf(p).sort((a, b) => rank(a) - rank(b) || a.e - b.e),
+    at =
+      onTop.id === p.id
+        ? Math.max(
+            0,
+            row.findIndex((k) => k.e === onTop.e),
+          )
+        : 0;
+  return {
+    row,
+    at,
+    e: row[at].e,
+    searched: row[at].e === first, // the cuts of the search are drawn on this one
+    sheet: row[at].e === first ? undefined : row[at],
+    marked: !!first || row.some((k) => k.on.length && !isWhole(k)),
+  };
+};
+const pileOnPage = () => pileOf(pieceById(state.id), state.cut ? neededSize() : 0, state.cut);
+const pileHtml = (p, pile) => {
+  const { row, at, e } = pile,
+    label = endLabel(p, e);
+  return `<div class="pile"><button id="pile" data-a="pile" aria-label="${tr`${label} is on top, ${at + 1} of ${row.length}. Show the next one`}"><span class="plate">${label}</span>${
+    row.length > PILE_DOTS
+      ? `<span>${tr`${at + 1} of ${row.length}`}</span>`
+      : `<span class="dots">${row.map((_, i) => `<i class="${i === at ? 'on' : 'off'}"></i>`).join('')}</span>`
+  }${icon('shuffle')}</button></div>`;
+};
+
+const SHUFFLE = 680; // ms
+const smooth = (t) => t * t * (3 - 2 * t);
+// Where everything is at one moment. The board slides out from the top to the side that faces the viewer, sinks while it is clear of the
+// pile, and slides in again below the others, which have moved up meanwhile.
+//   from   how far the board is from its place on top, in mm: along the sheet, up, across
+//   rise   how far the others have moved up, 0 to 1
+//   below  it is under them by now, so it is painted first
+//   light  on the board, and on the one that was below it
+//   sizes  how much there is to see of the sizes around the pile
+function shuffleStep({ t }, { L, W, drop, sheets, cy, sy }) {
+  const far = Math.sin(Math.PI * t) * 1.12, // 1 = just beside the pile
+    rise = smooth(Math.min(1, Math.max(0, (t - 0.35) / 0.3))),
+    // across, unless that leads straight towards the viewer. Of the two ways it is the one that comes nearer
+    along = Math.abs(sy) < 0.5,
+    away = along ? (-sy >= 0 ? 1 : -1) * L : (cy >= 0 ? -1 : 1) * W,
+    down = -rise * (sheets - 1) * drop,
+    cover = Math.min(1, far);
+  return {
+    from: along ? [away * far, down, 0] : [0, down, away * far],
+    rise,
+    below: t > 0.65,
+    light: [t < 0.5 ? 1 : 0.5 + 0.5 * cover, t > 0.5 ? 1 : 0.5 + 0.5 * cover],
+    sizes: Math.max(0, 1 - far * 4),
+  };
+}
+const marksOn = (cv) => ({ ...markedOn(cv, pieceById(+cv.dataset.p)), no: cv.dataset.no });
+function shufflePile(old) {
+  const cv = document.querySelector('#view canvas.box[data-big]');
+  if (!cv || reducedMotion()) return;
+  if (cv.dataset.plan === 'flat') {
+    cv.animate([{ opacity: 0, translate: '40px 0' }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'ease-out' }); // prettier-ignore
+    return;
+  }
+  cv.shuffle = { t: 0, board: old, under: marksOn(cv) };
+  cv.classList.add('shuffling');
+  let began;
+  const step = (now) => {
+    if (!cv.isConnected || !cv.shuffle) return;
+    began ??= now;
+    const t = Math.min(1, (now - began) / SHUFFLE);
+    if (t < 1) cv.shuffle.t = (t + smooth(t)) / 2;
+    else {
+      cv.shuffle = null;
+      cv.classList.remove('shuffling');
+    }
+    paintBox(cv);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  paintBox(cv);
+  requestAnimationFrame(step);
+}
+Object.assign(actions, {
+  pile() {
+    const p = pieceById(state.id),
+      pile = p && pileOnPage(),
+      cv = document.querySelector('#view canvas.box[data-big]');
+    if (!pile || !cv) return;
+    const old = marksOn(cv);
+    onTop = { id: p.id, e: pile.row[(pile.at + 1) % pile.row.length].e };
+    render();
+    shufflePile(old);
   },
 });
 
@@ -28942,7 +29211,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-15ca46d5') {
+    if (all.length && all.at(-1) !== 'sheet-stock-630494bd') {
       due = true;
       swap();
     }

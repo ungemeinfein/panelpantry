@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.101',
+    '1 Jan 2027, 13:39',
+    [
+      'Several identical pieces: on their page, a tap on the labels in the card, or on the button below the drawing, brings the next board to the top of the pile. The one on top slides out and goes in again at the bottom.',
+      'Each board shows what is reserved on it, in the 3D view and on the cutting plan, also in full screen. Until now only the first one could be seen.',
+      'The button below the drawing says which board is on top, with a dot for each. More than ten are counted: “3 of 40”.',
+      'Boards with reserved cuts come first, then the free ones, then those reserved as a whole. After the last one it starts again, and so it does whenever the page is opened.',
+      '“Reserved” and “Used” suggest the board that was brought to the top. Another one can still be tapped there.',
+      'The word “Reserved” on a picked label in that question can be read now.',
+    ],
+  ],
+  [
     '0.100.3',
     '1 Jan 2027, 13:35',
     [

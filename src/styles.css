@@ -1872,6 +1872,10 @@ canvas.big {
   touch-action: none; /* a finger on the drawing turns and tips it, and never scrolls */
   cursor: grab;
 }
+/* a board of a pile goes past the sides on its way, where the page goes on a little: no hard edge there */
+canvas.shuffling {
+  mask-image: linear-gradient(to right, transparent, #000 28px calc(100% - 28px), transparent);
+}
 /* the cutting plan: as high as the sheet needs, and nothing to turn, so a finger scrolls the page */
 canvas.flat {
   height: auto;
@@ -1906,6 +1910,72 @@ canvas.flat {
 }
 :has(> .dots):has(+ .drawtools) .stage > :is(.saw, .cutkey) {
   padding-left: var(--side);
+}
+/* Several alike: which one is on top, and the way to the next. It lies close below the pile, where there is only its shadow, so both are
+   in view. Where that place is taken, by the cutting plan or by words, it gets a line of its own further down */
+.drawtools > .pile {
+  position: absolute;
+  inset: auto 0 calc(100% + 10px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+:is(:has(canvas.flat), :has(.cutkey), :has(> .dots):has(.saw)) + .drawtools:has(.pile) {
+  flex-wrap: wrap;
+}
+:is(:has(canvas.flat), :has(.cutkey), :has(> .dots):has(.saw)) + .drawtools > .pile {
+  position: static;
+  flex: 1 0 100%;
+  margin-top: 8px;
+}
+#phone #pile {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: auto;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--fill);
+  box-shadow: none;
+  font-size: 17px;
+  font-weight: 500;
+}
+#pile .dots {
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+#pile .ic {
+  width: 22px;
+  height: 22px;
+}
+.saw.unseen {
+  visibility: hidden; /* so nothing moves from one board of a pile to the next */
+}
+/* their labels on the card do the same */
+#phone #labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: calc(100% + var(--inset) - 4px);
+  min-height: 48px;
+  margin: 2px 0 -6px calc(8px - var(--inset));
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  box-shadow: none;
+  font: inherit;
+  text-align: left;
+}
+#labels .ic {
+  flex: none;
+  width: 22px;
+  height: 22px;
 }
 /* beside a heading */
 .headswitch {
@@ -2479,6 +2549,9 @@ button.stage {
 .boards button[aria-pressed='true'] {
   background: var(--accent);
   color: var(--on-accent);
+}
+.boards button[aria-pressed='true'] small {
+  color: inherit;
 }
 .boards small {
   display: block;

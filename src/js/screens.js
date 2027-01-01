@@ -92,11 +92,15 @@ const screens = {
       c = state.cut,
       end = searchEnd(),
       cut = c && n[1], // from Find with a size: reserving that cut is what he came for, so there it is a bright button
-      drawing = drawingHtml(p, c ? n : 0, c, 1);
+      pile = pileOnPage(),
+      // the cuts of the search are on one board only, and the others show what is on them
+      [size, count] = c && (!pile || pile.searched) ? [n, c] : [0, 0],
+      drawing = drawingHtml(p, size, count, 1, pile),
+      saw = sawNote(p, size, count, pile?.sheet);
     return {
-      h: `${summaryHtml(p, cut)}
-${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">${tr`Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm`}</p>` : '') + sawNote(p, n, c))}${drawingTools(drawing)}
-${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(p)}`,
+      h: `${summaryHtml(p, cut, 0, pile)}
+${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">${tr`Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm`}</p>` : '') + (saw || (pile?.marked ? `<span class="saw unseen">${sawText()}</span>` : '')))}${drawingTools(drawing, pile ? pileHtml(p, pile) : '')}
+${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${similarHtml(p)}`,
       b: isGuest()
         ? actionButton('askfor', '', icon('share') + `<span>${tr('Ask for this piece')}</span>`, 'main withicon')
         : cut

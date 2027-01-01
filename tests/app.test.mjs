@@ -5248,6 +5248,79 @@ test('a new phone follows its own language, and the first page has a link to the
     { has: 'new', locale: 'de-DE' },
   ));
 
+test('several alike: a tap brings the next board to the top, with its own cuts, in 3D and on the plan', () =>
+  phone(
+    async (page) => {
+      await setState(page, (s) => {
+        const ply = { m: 'Birch ply', t: 18 };
+        s.stock = [
+          { ...ply, id: 501, l: 1200, w: 600, q: 4, loc: 'Workshop', note: '', photos: [], no: 'P33', on: 1 },
+          { ...ply, id: 502, l: 900, w: 500, q: 1, loc: 'Workshop', note: '', photos: [], no: 'P34', on: 1 },
+          { ...ply, id: 503, l: 1000, w: 500, q: 12, loc: 'Workshop', note: '', photos: [], no: 'P35', on: 1 },
+        ];
+        const part = (id, l, w) => ({ ...ply, id, name: 'Part', l, w, q: 1, cut: 0, got: 0, buy: 0 });
+        s.projects = [{ ...s.projects[0], done: 0, let: 'MB', parts: [part(1, 500, 300), part(2, 600, 400)] }];
+        s.projects[0].plan = [
+          { p: 501, cuts: [[0, 0, 500, 300, 1]], e: 2 },
+          { p: 501, cuts: [[0, 0, 600, 400, 2]], e: 4 },
+        ];
+      });
+      const box = page.locator('#view canvas.box[data-big]'),
+        // what is written on the one on top, what the button says, how long its cuts are, and the dot that is lit
+        top = async () => [
+          await box.getAttribute('data-no'),
+          (await page.locator('#pile .plate').innerText()).trim(),
+          JSON.parse((await box.getAttribute('data-held')) || '[]').map((c) => c[2]),
+          await page.locator('#pile .dots i').evaluateAll((a) => a.findIndex((i) => i.className === 'on')),
+        ],
+        still = () => page.waitForFunction(() => !document.querySelector('canvas.shuffling'));
+      await page.tap('#b-start-stock');
+      await page.tap('#p-501');
+      assert.deepEqual(await top(), ['P33-2', 'P33-2', [500], 0], 'the ones with cuts come first');
+      await page.tap('#labels');
+      assert.equal(await page.locator('canvas.shuffling').count(), 1, 'it goes around the pile');
+      assert.deepEqual(await top(), ['P33-4', 'P33-4', [600], 1]);
+      await still();
+      const high = () => page.locator('.details').evaluate((e) => e.offsetTop),
+        before = await high();
+      await page.tap('#pile');
+      await page.tap('#pile'); // without waiting
+      assert.deepEqual(await top(), ['P33-3', 'P33-3', [], 3], 'then the free ones');
+      assert.equal(await high(), before, 'nothing below moves');
+      await still();
+      // the one he went to is the one suggested, and another tap takes its place
+      await page.tap('#reserve');
+      const pressed = () => page.locator('.boards [aria-pressed=true] .plate').allInnerTexts();
+      assert.deepEqual(await pressed(), ['P33-3']);
+      await page.tap('#board-1');
+      assert.deepEqual(await pressed(), ['P33-1']);
+      await page.goBack();
+      await page.waitForFunction(() => !document.querySelector('#sheet').open);
+      // the cutting plan goes through them too, also those without a cut
+      await page.tap('.planswitch');
+      assert.equal(await box.getAttribute('data-plan'), 'flat');
+      await page.tap('#pile');
+      assert.deepEqual(await top(), ['P33-2', 'P33-2', [500], 0], 'and around again');
+      assert.equal(await box.getAttribute('data-plan'), 'flat');
+      await page.tap('.planswitch');
+      // somewhere else and back: the first is on top again, also as a stack
+      await page.tap('#pile');
+      await page.tap('#back');
+      await page.tap('#deckswitch');
+      await page.tap('#deckswitch');
+      await page.tap('#p-501');
+      assert.equal((await top())[0], 'P33-2');
+      await page.tap('#back');
+      await page.tap('#p-502');
+      assert.equal(await page.locator('#pile, #labels').count(), 0, 'a single one has nothing to go through');
+      await page.tap('#back');
+      await page.tap('#p-503');
+      await page.tap('#pile');
+      assert.match(await page.locator('#pile').innerText(), /P35-2\s*2 of 12/);
+    },
+    { has: 'all' },
+  ));
+
 test('several alike: each has a label of its own, and he says which one is used or reserved', () =>
   phone(
     async (page) => {

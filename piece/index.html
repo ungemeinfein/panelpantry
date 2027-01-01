@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-n3EgU2TJj2pQCOdstgLxXt2U7nbN5UEu7+fjDdEfkvE='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2QTBe31fKnNkx2JjzhwSOqWFl5cEs8ktmyDMbhcDLA8='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -1315,7 +1315,10 @@ function paintBox(cv, way) {
       const r = raw(x - L / 2, Y, W / 2 - y);
       return [r[0] * k + ox, r[1] * k + oy, r[2] / D];
     }, // x, y as on the cutting plan
-    at = way?.at ? (x, Y, y) => way.at(x / L, y / W, (T - Y) / T, drop / T) : inPlace;
+    spotAt = way?.at ? (x, Y, y) => way.at(x / L, y / W, (T - Y) / T, drop / T) : inPlace;
+  const font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
+  let moved = [0, 0, 0]; // while the pile is shuffled: how far the board being painted is from the place on top, in mm
+  const at = (x, Y, y) => spotAt(x + moved[0], Y + moved[1], y + moved[2]);
   const path = (q) => {
     g.beginPath();
     q.forEach((v, i) => (i ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1])));
@@ -1332,13 +1335,14 @@ function paintBox(cv, way) {
     Tu = (T / U) * 100,
     drop = T + gap / k / Math.cos(PITCH), // from one sheet of a stack to the next
     bottom = lines ? (-lines * lineGap) / k / Math.cos(PITCH) : -(sheets - 1) * drop,
-    facesAt = (Y) =>
+    facesAt = (Y, light = Y ? 0.5 : 1) =>
+      // in the shade of the sheet above
       [
         // the last value: seen from behind, so the picture runs the other way
         [
           'top',
           [at(0, Y + T, W), at(L, Y + T, W), at(L, Y + T, 0), at(0, Y + T, 0)],
-          Y ? 0.5 : 1, // in the shade of the sheet above
+          light,
           (L / U) * 100,
           (W / U) * 100,
         ],
@@ -1348,7 +1352,8 @@ function paintBox(cv, way) {
         ['end', side(L, 0, L, W, Y), 0.76, (W / U) * 100, Tu],
       ].filter((f) => seen(f[1]));
   if (big && !way) cv.view = { cy, sy, cp, sp, k, D, T, ox, oy, sheets, drop }; // for the way from and to the stack, see flight.js
-  const look = getComputedStyle(cv);
+  const look = getComputedStyle(cv),
+    shuffle = !way && sheets > 1 && cv.shuffle && shuffleStep(cv.shuffle, { L, W, drop, sheets, cy, sy });
   if (!way?.sizes) paintSheets();
   function paintSheets() {
     g.save();
@@ -1379,12 +1384,15 @@ function paintBox(cv, way) {
       g.shadowOffsetX = (FAR + 0.03 * u) * d;
       g.shadowOffsetY = 0;
       g.fillStyle = '#000';
-      path(
-        [inPlace(0, floor, W), inPlace(L, floor, W), inPlace(L, floor, 0), inPlace(0, floor, 0)].map(([x, y]) => [
-          x - FAR,
-          y,
-        ]),
-      );
+      g.beginPath();
+      // the board that is on its way around the pile has its shadow too; as one shape, so nothing gets darker where they meet
+      for (const [dx, , dy] of shuffle ? [[0, 0, 0], shuffle.from] : [[0, 0, 0]]) {
+        for (const [i, [x, y]] of [[0, W], [L, W], [L, 0], [0, 0]].entries()) {
+          const [sx, sy] = inPlace(x + dx, floor, y + dy);
+          i ? g.lineTo(sx - FAR, sy) : g.moveTo(sx - FAR, sy);
+        } // prettier-ignore
+        g.closePath();
+      }
       g.fill();
       g.shadowColor = 'transparent';
     } else {
@@ -1392,22 +1400,17 @@ function paintBox(cv, way) {
       g.shadowBlur = (mini ? 5 : 14) * d;
       g.shadowOffsetY = (mini ? 2 : 7) * d;
     }
-    g.fillStyle = '#8a7a6a';
-    path([at(0, bottom, W), at(L, bottom, W), at(L, bottom, 0), at(0, bottom, 0)]);
-    g.fill();
+    if (!shuffle) {
+      g.fillStyle = '#8a7a6a';
+      path([at(0, bottom, W), at(L, bottom, W), at(L, bottom, 0), at(0, bottom, 0)]);
+      g.fill();
+    }
     g.restore();
+    if (shuffle) return paintShuffle();
     // from the lowest sheet up, so each one covers what it hides
     const faces = [];
     for (let n = sheets - 1; n >= 0; n--) faces.push(...facesAt(-n * drop));
-    paintFaces(g, fullW, fullH, faces, p.m, p.t, turn);
-    g.lineJoin = 'round';
-    g.strokeStyle = 'rgba(42,6,6,.55)';
-    g.lineWidth = mini ? 0.8 : 1.2;
-    for (const f of faces) {
-      if (f[0] === 'top' && f[2] < 1) continue; // half hidden, and its front edges belong to the sides
-      path(f[1]);
-      g.stroke();
-    }
+    paintWood(faces);
     g.strokeStyle = look.getPropertyValue('--soft');
     g.lineWidth = mini ? 1.5 : 2;
     for (let n = 1; n <= lines; n++) {
@@ -1417,6 +1420,38 @@ function paintBox(cv, way) {
       g.stroke();
     }
   }
+  function paintWood(faces) {
+    paintFaces(g, fullW, fullH, faces, p.m, p.t, turn);
+    g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(42,6,6,.55)';
+    g.lineWidth = mini ? 0.8 : 1.2;
+    for (const f of faces) {
+      if (f[0] === 'top' && f[2] <= 0.5) continue; // half hidden, and its front edges belong to the sides
+      g.globalAlpha = f[0] === 'top' ? f[2] * 2 - 1 : 1;
+      path(f[1]);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  // One board goes around the pile, the others move up. Each of the two that change places has its own marks on it
+  function paintShuffle() {
+    const { from, rise, below, light } = shuffle,
+      pile = () => {
+        const faces = [];
+        for (let n = sheets - 1; n > 0; n--) faces.push(...facesAt((rise - n) * drop, n === 1 ? light[1] : 0.5));
+        paintWood(faces);
+        moved = [0, (rise - 1) * drop, 0];
+        paintMarks(cv.shuffle.under);
+        moved = [0, 0, 0];
+      },
+      board = () => {
+        moved = from;
+        paintWood(facesAt(0, light[0]));
+        paintMarks(cv.shuffle.board);
+        moved = [0, 0, 0];
+      };
+    for (const paint of below ? [board, pile] : [pile, board]) paint();
+  }
   // the pieces to cut, in red, also down the edges they touch
   const css = getComputedStyle(cv),
     red = css.getPropertyValue('--cut'),
@@ -1424,31 +1459,39 @@ function paintBox(cv, way) {
     bg = css.getPropertyValue('--card');
   // what is reserved, in pencil on the wood
   if (big && !way) cv.areas = [];
-  for (const [x, y, l, b, , key] of way?.sizes ? [] : held) {
-    const top = [at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)];
-    if (big && !way) cv.areas.unshift({ q: top, key });
-    g.save();
-    path([at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)]);
-    g.clip();
-    pencilArea(g, [x, y, l, b], held, [L, W], (u, v) => at(u, T, v), { small: !big, dark: isDarkWood(p) });
-    g.restore();
+  const own = { held, cuts: P, n, mixed, no: cv.dataset.no };
+  if (!way?.sizes && !shuffle) paintAreas(own);
+  function paintMarks(marks) {
+    paintAreas(marks);
+    writeMarks(marks);
   }
-  for (const [x, y, l, b] of way?.sizes ? [] : P)
-    for (const [q, o] of [
-      [[at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)], 0.24],
-      ...(y === 0 ? [[side(x, 0, x + l, 0), 0.42]] : []),
-      ...(x === 0 ? [[side(0, y + b, 0, y), 0.42]] : []),
-    ]) {
-      if (!seen(q)) continue;
-      path(q);
-      g.globalAlpha = o;
-      g.fillStyle = red;
-      g.fill();
-      g.globalAlpha = 1;
-      g.strokeStyle = red;
-      g.lineWidth = 2;
-      g.stroke();
+  function paintAreas({ held, cuts: P }) {
+    for (const [x, y, l, b, , key] of held) {
+      const top = [at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)];
+      if (big && !way && !shuffle) cv.areas.unshift({ q: top, key });
+      g.save();
+      path([at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)]);
+      g.clip();
+      pencilArea(g, [x, y, l, b], held, [L, W], (u, v) => at(u, T, v), { small: !big, dark: isDarkWood(p) });
+      g.restore();
     }
+    for (const [x, y, l, b] of P)
+      for (const [q, o] of [
+        [[at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)], 0.24],
+        ...(y === 0 ? [[side(x, 0, x + l, 0), 0.42]] : []),
+        ...(x === 0 ? [[side(0, y + b, 0, y), 0.42]] : []),
+      ]) {
+        if (!seen(q)) continue;
+        path(q);
+        g.globalAlpha = o;
+        g.fillStyle = red;
+        g.fill();
+        g.globalAlpha = 1;
+        g.strokeStyle = red;
+        g.lineWidth = 2;
+        g.stroke();
+      }
+  }
   if (thing)
     paintReference(
       g,
@@ -1457,9 +1500,9 @@ function paintBox(cv, way) {
       !thing.beside && [at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)],
     );
   if (mini) return;
-  const font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
-  if (!way || way.sizes) paintSizes();
-  if (way?.sizes) return;
+  const shown = shuffle ? shuffle.sizes : 1; // the sizes around the pile fade while a board passes through them
+  if ((!way || way.sizes) && shown) paintSizes();
+  if (!way?.sizes && !shuffle) writeMarks(own);
   function paintSizes() {
     const F = 16,
       text = (s, x, y, r = 0, c = ink) => {
@@ -1490,7 +1533,7 @@ function paintBox(cv, way) {
               return n + v[0] * m[1] - m[0] * v[1];
             }, 0),
           ) / 2;
-        g.globalAlpha = fraction(area / (full * k * T * k * cp) - 0.06, 0.22) * fraction(len - 34, 16);
+        g.globalAlpha = shown * fraction(area / (full * k * T * k * cp) - 0.06, 0.22) * fraction(len - 34, 16);
       }
       const nx = -dy / len,
         ny = dx / len,
@@ -1517,6 +1560,7 @@ function paintBox(cv, way) {
     for (const f of facesAt(bottom))
       if (f[0] !== 'top' && !(live && f[0] === 'end' && !toNumber(state.form.w)))
         measure(f[1], (f[0] === 'long' ? L : W) + ' mm', f[0] === 'long' ? L : W);
+    g.globalAlpha = shown;
     // thickness, at the corner furthest right
     const c = [
         [0, 0],
@@ -1579,114 +1623,117 @@ function paintBox(cv, way) {
       g.fillStyle = look.getPropertyValue('--on-accent');
       g.fillText(more, x + 10, my + 1);
     }
+    g.globalAlpha = 1;
   }
-  // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
-  // where it would be too small to read, none: then the card says it next to the count.
-  let sizeAt;
-  if (mixed)
-    for (const [x, y, l, b, label] of P) {
-      const s = `${Math.max(l, b)} × ${Math.min(l, b)}`;
+  function writeMarks({ held, cuts: P, n, mixed, no: written }) {
+    // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
+    // where it would be too small to read, none: then the card says it next to the count.
+    let sizeAt;
+    if (mixed)
+      for (const [x, y, l, b, label] of P) {
+        const s = `${Math.max(l, b)} × ${Math.min(l, b)}`;
+        g.font = font(100, 650);
+        const high = Math.min(21 / k, (Math.max(l, b) * 0.84) / (g.measureText(s).width / 100), Math.min(l, b) * 0.62);
+        // with a label above it, or only the label where both don't fit: the list below has the size too
+        if (high * k < 11 || (label && Math.min(l, b) * k < 58)) continue;
+        const down = label ? 13 / k : 0;
+        writeOnTop(s, l >= b ? [x + l / 2, y + b / 2 + down] : [x + l / 2 - down, y + b / 2], l >= b ? [1, 0] : [0, 1], high, red, 240 / (high * k)); // prettier-ignore
+      }
+    else if (P[0]) {
+      const s = `${n[0]} × ${n[1]}`,
+        long = Math.max(...n),
+        short = Math.min(...n);
       g.font = font(100, 650);
-      const high = Math.min(21 / k, (Math.max(l, b) * 0.84) / (g.measureText(s).width / 100), Math.min(l, b) * 0.62);
-      // with a label above it, or only the label where both don't fit: the list below has the size too
-      if (high * k < 11 || (label && Math.min(l, b) * k < 58)) continue;
-      const down = label ? 13 / k : 0;
-      writeOnTop(s, l >= b ? [x + l / 2, y + b / 2 + down] : [x + l / 2 - down, y + b / 2], l >= b ? [1, 0] : [0, 1], high, red, 240 / (high * k)); // prettier-ignore
+      const wide = g.measureText(s).width / 100, // in font sizes
+        high = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
+        fits = high * k >= 13;
+      if (fits)
+        for (const [x, y, l, b] of P)
+          writeOnTop(
+            s,
+            [x + l / 2, y + b / 2],
+            l >= b ? [1, 0] : [0, 1],
+            high,
+            red,
+            ((big ? 3 : 2.4) * 100) / (high * k),
+          );
+      sizeAt = fits && [wide * high, high];
+      const beside = cv.closest('.card')?.querySelector('.cutsize');
+      if (beside) beside.hidden = fits;
     }
-  else if (P[0]) {
-    const s = `${n[0]} × ${n[1]}`,
-      long = Math.max(...n),
-      short = Math.min(...n);
-    g.font = font(100, 650);
-    const wide = g.measureText(s).width / 100, // in font sizes
-      high = Math.min((big ? 27 : 21) / k, (long * 0.84) / wide, short * 0.62),
-      fits = high * k >= 13;
-    if (fits)
-      for (const [x, y, l, b] of P)
-        writeOnTop(
-          s,
-          [x + l / 2, y + b / 2],
-          l >= b ? [1, 0] : [0, 1],
-          high,
-          red,
-          ((big ? 3 : 2.4) * 100) / (high * k),
-        );
-    sizeAt = fits && [wide * high, high];
-    const beside = cv.closest('.card')?.querySelector('.cutsize');
-    if (beside) beside.hidden = fits;
-  }
-  // The number, where it belongs on the wood: with the long side upright like a book, in the top right corner. Like
-  // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
-  const no = (!mini && cv.dataset.no) || (p.no ? shortLabel(p) : ''); // in a list, several alike show what they share
-  if (!live && no) {
-    const spot = numberOnWood(no, W, L, k, big ? NUMBER_SIZE_BIG : NUMBER_SIZE),
-      hits = (area) => onNumber(spot, area),
-      crossed = P.some(([x, y, l, b]) => {
-        if (!spot || !aroundNumber(spot, [x, y, l, b]) || mixed) return spot && hits([x, y, x + l, y + b]);
-        const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
-        return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
-      });
-    const { middle, high } = way?.number || spot;
-    if (spot && !crossed) writeOnTop(no, middle, [0, -1], high, penFor(p));
-  }
-  // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
-  const tags = [];
-  for (const [x, y, l, b, label] of held)
-    if (label && !P.some((c) => overlap(c, [x, y, l, b]))) tag(label, [x, y, l, b], 0, '#fff', '#2a0606');
-  if (mixed)
-    for (const [x, y, l, b, label] of P)
-      if (label) tag(label, [x, y, l, b], Math.min(l, b) * k < 58 ? 0 : -15 / k, red, '#fff');
-  function tag(label, [x, y, l, b], up, colour, on) {
-    const mid = l >= b ? [x + l / 2, y + b / 2 + up] : [x + l / 2 - up, y + b / 2],
-      [mx, my] = at(mid[0], T, mid[1]),
-      far = (u, v) => {
-        const [c, d] = at(u, T, v);
-        return Math.hypot(c - mx, d - my) * 2;
-      },
-      long = Math.max(far(x, mid[1]), far(mid[0], y)),
-      thin = Math.min(far(x, mid[1]), far(mid[0], y));
-    if (thin < 9) return;
-    // where the cuts are narrow, the tags get smaller, step aside along the cut, and at last show only the number: a tap says it all
-    for (const [text, size, any] of [
-      [label, big ? 16 : 14],
-      [label, 12],
-      [label, 10],
-      [label.replace(/\D/g, '') || label, 11],
-      [label.replace(/\D/g, '') || label, 9, 1],
-    ]) {
-      g.font = font(size, 700);
-      const wide = g.measureText(text).width + size * 0.8,
-        high = size * 1.4;
-      if (!any && (wide > long * 1.3 || high > thin * 1.5)) continue;
-      for (const aside of any ? [0] : [0, 0.26, -0.26]) {
-        const [cx, cy] = l >= b ? at(mid[0] + aside * l, T, mid[1]) : at(mid[0], T, mid[1] + aside * b);
-        if (!any && tags.some(([a, c, w, h]) => Math.abs(a - cx) < (w + wide) / 2 && Math.abs(c - cy) < (h + high) / 2)) continue; // prettier-ignore
-        tags.push([cx, cy, wide, high]);
-        g.fillStyle = colour;
-        g.beginPath();
-        g.roundRect(cx - wide / 2, cy - high / 2, wide, high, size * 0.36);
-        g.fill();
-        g.fillStyle = on;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(text, cx, cy + size * 0.05);
-        g.textAlign = 'left';
-        return;
+    // The number, where it belongs on the wood: with the long side upright like a book, in the top right corner. Like
+    // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
+    const no = (!mini && written) || (p.no ? shortLabel(p) : ''); // in a list, several alike show what they share
+    if (!live && no) {
+      const spot = numberOnWood(no, W, L, k, big ? NUMBER_SIZE_BIG : NUMBER_SIZE),
+        hits = (area) => onNumber(spot, area),
+        crossed = P.some(([x, y, l, b]) => {
+          if (!spot || !aroundNumber(spot, [x, y, l, b]) || mixed) return spot && hits([x, y, x + l, y + b]);
+          const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
+          return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
+        });
+      const { middle, high } = way?.number || spot;
+      if (spot && !crossed) writeOnTop(no, middle, [0, -1], high, penFor(p));
+    }
+    // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
+    const tags = [];
+    for (const [x, y, l, b, label] of held)
+      if (label && !P.some((c) => overlap(c, [x, y, l, b]))) tag(label, [x, y, l, b], 0, '#fff', '#2a0606');
+    if (mixed)
+      for (const [x, y, l, b, label] of P)
+        if (label) tag(label, [x, y, l, b], Math.min(l, b) * k < 58 ? 0 : -15 / k, red, '#fff');
+    function tag(label, [x, y, l, b], up, colour, on) {
+      const mid = l >= b ? [x + l / 2, y + b / 2 + up] : [x + l / 2 - up, y + b / 2],
+        [mx, my] = at(mid[0], T, mid[1]),
+        far = (u, v) => {
+          const [c, d] = at(u, T, v);
+          return Math.hypot(c - mx, d - my) * 2;
+        },
+        long = Math.max(far(x, mid[1]), far(mid[0], y)),
+        thin = Math.min(far(x, mid[1]), far(mid[0], y));
+      if (thin < 9) return;
+      // where the cuts are narrow, the tags get smaller, step aside along the cut, and at last show only the number: a tap says it all
+      for (const [text, size, any] of [
+        [label, big ? 16 : 14],
+        [label, 12],
+        [label, 10],
+        [label.replace(/\D/g, '') || label, 11],
+        [label.replace(/\D/g, '') || label, 9, 1],
+      ]) {
+        g.font = font(size, 700);
+        const wide = g.measureText(text).width + size * 0.8,
+          high = size * 1.4;
+        if (!any && (wide > long * 1.3 || high > thin * 1.5)) continue;
+        for (const aside of any ? [0] : [0, 0.26, -0.26]) {
+          const [cx, cy] = l >= b ? at(mid[0] + aside * l, T, mid[1]) : at(mid[0], T, mid[1] + aside * b);
+          if (!any && tags.some(([a, c, w, h]) => Math.abs(a - cx) < (w + wide) / 2 && Math.abs(c - cy) < (h + high) / 2)) continue; // prettier-ignore
+          tags.push([cx, cy, wide, high]);
+          g.fillStyle = colour;
+          g.beginPath();
+          g.roundRect(cx - wide / 2, cy - high / 2, wide, high, size * 0.36);
+          g.fill();
+          g.fillStyle = on;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText(text, cx, cy + size * 0.05);
+          g.textAlign = 'left';
+          return;
+        }
       }
     }
-  }
-  // cut sizes are red like the cuts, with a thin white outline as on a map, so they read on any wood
-  function writeOnTop(s, [mx, my], [rx, ry], high, colour, outline) {
-    // rx, ry: reading direction on the sheet; without an outline it is handwriting, which stays as it is
-    const from = at(mx - rx, T, my - ry),
-      to = at(mx + rx, T, my + ry),
-      slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
-    if (outline && slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
-    const f = high / 100;
-    g.save();
-    if (big && outline) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
-    writeLetters(g, s, (u, v) => at(mx + (rx * u - ry * v) * f, T, my + (ry * u + rx * v) * f), colour, outline);
-    g.restore();
+    // cut sizes are red like the cuts, with a thin white outline as on a map, so they read on any wood
+    function writeOnTop(s, [mx, my], [rx, ry], high, colour, outline) {
+      // rx, ry: reading direction on the sheet; without an outline it is handwriting, which stays as it is
+      const from = at(mx - rx, T, my - ry),
+        to = at(mx + rx, T, my + ry),
+        slant = (to[0] - from[0]) / Math.hypot(to[0] - from[0], to[1] - from[1]);
+      if (outline && slant < 0) [rx, ry] = [-rx, -ry]; // never upside down
+      const f = high / 100;
+      g.save();
+      if (big && outline) g.globalAlpha = fraction(Math.abs(slant) - 0.05, 0.2); // gone for the moment in which it turns around
+      writeLetters(g, s, (u, v) => at(mx + (rx * u - ry * v) * f, T, my + (ry * u + rx * v) * f), colour, outline);
+      g.restore();
+    }
   }
 }
 let lastTurnAt = 0;
@@ -1792,10 +1839,14 @@ addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach
 // What to grey out, and where the cuts go beside it. Of several alike it is the sheet that the cuts would come from,
 // or else the first that is reserved in part; a whole one only when nothing else is left.
 // no = what is written on that one
-const drawnAreas = (p, n, count) => {
-  const place = count && n?.[1] ? placeWanted(p, n, count, workProject()) : null,
-    all = place ? [] : sheetsOf(p),
-    sheet = place?.sheet || all.find((k) => k.on.length && !isWhole(k)) || (all.every(isWhole) && all[0]) || { on: [] },
+// chosen = one of the sheets that is to be shown whatever is on it, see pile.js
+const drawnAreas = (p, n, count, chosen) => {
+  const place = !chosen && count && n?.[1] ? placeWanted(p, n, count, workProject()) : null,
+    all = place || chosen ? [] : sheetsOf(p),
+    sheet = chosen ||
+      place?.sheet ||
+      all.find((k) => k.on.length && !isWhole(k)) ||
+      (all.every(isWhole) && all[0]) || { on: [] },
     whole = sheet.on.find((o) => o.s.whole),
     free = sheet.e ?? all.find((k) => !k.on.length)?.e,
     held = [
@@ -1822,9 +1873,11 @@ const drawingLook = (p, marked, big) => {
   const flat = marked && state.flat;
   return `class="box${big ? ' big' : ''}${flat ? ' flat' : ''}"${marked ? ` data-plan="${flat ? 'flat' : '3d'}"` : ''}${flat ? ` style="${planShape(p)}"` : stackStyle(p, big)}`;
 };
-const drawingHtml = (p, n, count, big) => {
-  const areas = drawnAreas(p, n, count),
-    marked = (count && n?.[1]) || (areas.held.length && !areas.held.whole);
+const isMarked = (held) => held.length > 0 && !held.whole;
+// pile: for the page of a piece, which of several alike is on top and whether any of them has something to measure, see pile.js
+const drawingHtml = (p, n, count, big, pile) => {
+  const areas = drawnAreas(p, n, count, pile?.sheet),
+    marked = pile?.marked || (count && n?.[1]) || isMarked(areas.held);
   return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(count ? tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick`)}"></canvas>`;
 };
 const cutsDrawing = (p, cuts, held, no) =>

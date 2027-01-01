@@ -5,7 +5,7 @@
 //   Asked by a menu behind three dots, it stays in the sheet where the menu was, over the bar. The same goes for "Buy more".
 //
 // All of it is in state.take: then = 'reserve', 'use' or 'move', q = how many, pick = the project that is ticked (0 = none),
-// ends = which of several alike he picked himself, cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
+// ends = which of several alike he picked himself, seen = the one he had on top of the pile, cuts = what Find was asked for, key = the reservation to move, step = 'cuts' while it asks which reserved cuts were made.
 
 const asking = () => (sheet.open && state.take?.ask ? state.take.then : '');
 const askProjects = () => activeProjects().filter((pr) => !pr.loose);
@@ -26,6 +26,8 @@ function openAsk(take) {
   const own = then === 'use' && plannedFor(p.id).find(({ pr }) => !pr.done)?.pr,
     last = then === 'use' && state.nopr ? null : active.find((pr) => pr.id === state.work);
   if (then !== 'move') t.pick = (own || last || (then === 'reserve' && active.length === 1 && active[0]))?.id || 0;
+  // the board he went to on the page of the piece is the first one suggested, see pile.js
+  if (state.v === 'piece' && onTop.id === p.id && boardsToAsk().some((k) => k.e === onTop.e)) t.seen = onTop.e;
   t.ask = 1;
   t.above = ['reserve', 'use'].includes(tappedId) || (tappedId === 'b-useother-' && above);
   openSheet(askTitle(), '', t.above ? 'above' : 'low');
@@ -97,8 +99,8 @@ const boardsToAsk = () => {
     : all.filter((k) => isUsable(p, k)).sort((a, b) => a.on.length - b.on.length || a.e - b.e);
 };
 const pickedBoards = () => {
-  const { q, ends = [] } = state.take;
-  return unique([...ends, ...boardsToAsk().map((k) => k.e)]).slice(0, q);
+  const { q, ends = [], seen } = state.take;
+  return unique([...ends, ...(seen ? [seen] : []), ...boardsToAsk().map((k) => k.e)]).slice(0, q);
 };
 const boardsHtml = () => {
   const p = pieceById(state.id),
@@ -152,6 +154,7 @@ Object.assign(actions, {
   },
   askgo() {
     const { pick, then } = state.take;
+    if (boardsHtml() && state.take.seen) state.take.ends = pickedBoards();
     if (then === 'use' && askProjects().length) state.nopr = pick ? 0 : 1;
     askDone();
     actions.forproject({ v: pick });

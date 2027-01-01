@@ -817,6 +817,8 @@ const DE = {
   Labels: 'Nummern',
   '{0} to {1}': '{0} bis {1}',
   'Which ones': 'Welche',
+  '{0} is on top, {1} of {2}. Show the next one': '{0} liegt oben, {1} von {2}. Das nächste zeigen',
+  'Show the next one': 'Das nächste zeigen',
   'New: {0}.': 'Neu: {0}.',
   'The one you had is {0} now.': 'Das vorhandene ist jetzt {0}.',
   'Write this on the new one': 'Schreib das auf das neue',

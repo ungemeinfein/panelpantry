@@ -35,7 +35,7 @@ export const SCRIPTS = [
   'icons', 'textures', 'reference', 'pencil', 'drawing', 'corner', 'changelog', 'list-item', 'parts', 'ruler', 'hold', 'haptics', 'speech', 'results', 'screens', 'project-screens',
   // what happens on a tap
   'keyboard', 'render', 'undo', 'actions', 'found', 'project-actions', 'receipts', 'supplies', 'supply-form', 'supply-twin', 'colour-card', 'scan', 'supply-list', 'search', 'extras', 'tasks', 'wheel', 'deck-scene', 'deck', 'flight', 'paint-row', 'paint-scene', 'paint-deck', 'events', 'backup', 'photos', 'gallery', 'menu', 'ask', 'buy-more', 'shop',
-  'shop-line', 'ran-out', 'delete', 'card-menu', 'share-link', 'share', 'statistics', 'settings', 'plan', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos', 'sync-receipts', 'visitor', 'guests', 'own-stock', 'guest-view', 'delete-account', 'privacy',
+  'shop-line', 'ran-out', 'delete', 'card-menu', 'share-link', 'share', 'statistics', 'settings', 'plan', 'pile', 'reserved', 'swipe', 'stretch', 'resume', 'sync', 'sync-photos', 'sync-receipts', 'visitor', 'guests', 'own-stock', 'guest-view', 'delete-account', 'privacy',
   // last, as start.js sets everything going
   'start', 'update',
 ];

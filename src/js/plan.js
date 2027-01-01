@@ -32,8 +32,9 @@ const withPlanSwitch = (heading, html) => {
 };
 // in the lower corner of the drawing on the page of a piece: the switch, and always a button for full screen, as a tap on a grey area does
 // something else
-const drawingTools = (html) =>
-  `<div class="drawtools">${planSwitchFor(html)}<button id="enlarge" class="viewswitch" data-a="look" data-v="-1" aria-label="${tr('Full screen')}">${icon('enlarge')}</button></div>`;
+// pile = the way to the next one of several alike, see pile.js
+const drawingTools = (html, pile = '') =>
+  `<div class="drawtools">${planSwitchFor(html)}<button id="enlarge" class="viewswitch" data-a="look" data-v="-1" aria-label="${tr('Full screen')}">${icon('enlarge')}</button>${pile}</div>`;
 
 function paintPlan(cv, p) {
   const full = cv.closest('#full'),
