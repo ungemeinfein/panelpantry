@@ -1,6 +1,13 @@
-// One RAL colour filling the screen, like the card of a paint shop: the colour, and below it what it is called in other systems. To hold
-// the phone next to a tin or lean it against something. A tap on the colour hides the rest, another brings it back. From the colour fan it is
-// one of many: a swipe, the arrows or the keyboard lead to the next, and below it says whether he has it.
+// A RAL colour filling the screen, like the card of a paint shop: the colour, and below it, on white, what it is called. To hold the phone
+// next to a tin or lean it against something. A tap on the colour hides the rest, another brings it back. Nothing lies on the colour itself,
+// where it would distract from it.
+// From the colour fan it is one of many: whole cards in a row, which the finger moves from anywhere on them, with a gap in between, so that
+// it shows even where two colours are almost the same. No buttons for that, a line explains it until it was done once. Keys work too.
+//
+//   state.fan.swiped 1, bared 1   he has found out how to swipe, and how to get back from nothing but the colour, on this device
+//
+// Nothing but the colour goes up to the edges of the screen, without the bars of the phone, where phones allow that: Android does, iPhones
+// don't. There the bars get the same colour at least, where the browser goes by theme-color.
 
 // Leaning somewhere, the screen must not go dark. Phones that don't know this, or refuse, just do so as usual
 let awake = null;
@@ -17,78 +24,129 @@ document.addEventListener('visibilitychange', () => {
 });
 $('full').addEventListener('close', () => {
   $('full').className = '';
-  $('full').style.removeProperty('--colour');
+  delete $('full').dataset.bare;
+  tintBars();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   awake?.release().catch(() => {});
   awake = null;
+  if (!swatches) return;
+  const v = swatches.codes[swatches.at];
+  swatches = null;
+  if (state.v !== 'fan') return;
+  render(); // he may have saved some
+  showInFan(v);
 });
+
+const BARS = document.querySelector('meta[name=theme-color]')?.content;
+const tintBars = (colour = BARS) => document.querySelector('meta[name=theme-color]')?.setAttribute('content', colour);
+// the phone's own way back from there, a swipe or its back button, leads to the whole card too
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && $('full').dataset.bare) setBare(false);
+});
+function setBare(bare) {
+  const f = fanState();
+  if (bare) {
+    $('full').dataset.bare = 1;
+    if (!f.bared)
+      document
+        .querySelector('#full .now > div')
+        .insertAdjacentHTML('beforeend', `<p class="barehint">${tr('Tap again to leave full screen')}</p>`);
+    // the row and not the dialog, which a browser refuses
+    if (matchMedia('(pointer: coarse)').matches)
+      $('swatches')
+        .requestFullscreen?.({ navigationUI: 'hide' })
+        ?.catch(() => {});
+  } else {
+    delete $('full').dataset.bare;
+    document.querySelector('.barehint')?.remove();
+    f.bared = 1;
+    save();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  $('bare').setAttribute('aria-pressed', bare);
+}
 
 const colourButton = (code) =>
   isRal(code)
     ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code)}<span class="vh">${tr(', show full screen')}</span>${icon('more')}</button>`
     : ralHtml(code);
 
-const colourHtml = (v) =>
-  `<h2>RAL ${v}</h2><p>${ralName(v)}<span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><dl>${colourValues(
+let swatches = null; // while it is open: codes = what a swipe goes through, at = the one on show
+
+// The one thing there is to do with it, if any: to the paint he has in this colour, or from a paint to the place in the fan
+function colourLink(v) {
+  const own = paintsIn(v),
+    link = (a, i, t, more) =>
+      `<button data-a="${a}" data-v="${v}">${icon(i)}<span>${t}</span><span class="vh">${more}</span></button>`;
+  if (state.v === 'supply') return link('infan', 'fan', tr('See in the fan'), '');
+  if (state.v === 'fan' && own.length)
+    return link(
+      'colourstock',
+      'tick',
+      tr('In stock'),
+      `: ${own.length > 1 ? plural(own.length, 'item') : nameHtml(own[0])}`,
+    );
+  return '';
+}
+const cardHtml = (v, { hint, note }) =>
+  `<article data-v="${v}" inert><div data-a="barecolour" style="background:${ralColour(v)};color:${inkOn(v)}"></div><section><div class="two">${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
     v,
   )
     .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
-    .join('')}</dl><small>${tr('Close, not exact. Judge it with the screen bright and night mode off.')}</small>`;
-const fillWith = (v) => {
-  $('full').className = 'colour';
-  $('full').style.setProperty('--colour', ralColour(v));
+    .join(
+      '',
+    )}</dl>${colourLink(v)}</div>${note ? `<small>${tr('Close, not exact. Judge it with the screen bright and night mode off.')}</small>` : ''}${hint ? `<p class="swipehint">${icon('along')}<span>${tr('Swipe to move between colours')}</span></p>` : ''}</section></article>`;
+const cardAt = (i) => $('swatches').children[i];
+// how far it is from one card to the next
+const cardStep = () => (swatches.codes.length > 1 ? cardAt(1).offsetLeft - cardAt(0).offsetLeft : 1);
+const toSwatch = (i, smooth) =>
+  $('swatches').scrollTo({ left: i * cardStep(), behavior: smooth && !reducedMotion() ? 'smooth' : 'instant' });
+// the card at hand is the only one that can be used; its buttons have the names
+function useCard(at) {
+  const was = document.querySelector('#full .now'),
+    now = cardAt(at),
+    v = swatches.codes[at],
+    focused = was?.contains(document.activeElement);
+  swatches.at = at;
+  if (was) {
+    was.inert = true;
+    was.className = '';
+    for (const b of was.querySelectorAll('button')) b.removeAttribute('id');
+  }
+  now.inert = false;
+  now.className = 'now';
+  now.querySelector('[data-a=shut]').id = 'shut';
+  const mark = now.querySelector('[data-a=savecolour]');
+  if (mark) mark.id = 'savecolour';
+  tintBars(ralColour(v));
   $('full').setAttribute('aria-label', ralText(v));
-};
-// Nothing lies on the colour itself, where it would distract from it: closing is beside the number, saving in the last row
-function showFull(html, card) {
-  $('full').innerHTML =
-    `${html}<section><button id="shut" data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button>${card}</section>`;
-  $('full').showModal();
-  $('shut').focus({ preventScroll: true });
-  historyForOverlay();
-  stayAwake();
-}
-
-// ---- one of many
-
-let swatches = null; // codes = what a swipe goes through, at = the one on show
-// always one button of the same height, so that nothing moves while swiping
-function colourInStock(v) {
-  const all = paintsIn(v),
-    button = (a, i, t) =>
-      `<button id="c-${a}" class="withicon" data-a="${a}" data-v="${v}">${icon(i)}<span>${t}</span></button>`;
-  if (!all.length) return isGuest() ? '' : button('addcolour', 'add', tr('Add paint'));
-  return button('colourstock', 'tick', tr`In stock: ${all.length > 1 ? plural(all.length, 'item') : nameHtml(all[0])}`);
-}
-function paintSwatch() {
-  const { codes, at } = swatches,
-    v = codes[at];
-  fillWith(v);
-  $('swatch').innerHTML = colourHtml(v);
-  $('lastrow').innerHTML = saveColourButton(v) + colourInStock(v);
   $('prevcolour').disabled = !at;
-  $('nextcolour').disabled = at === codes.length - 1;
+  $('nextcolour').disabled = at === swatches.codes.length - 1;
+  if (!was || focused) $('shut').focus({ preventScroll: true }); // or the keys would lead nowhere
 }
-const toSwatch = (i, smooth) => {
-  const row = $('swatches');
-  row.scrollTo({ left: i * row.clientWidth, behavior: smooth && !reducedMotion() ? 'smooth' : 'instant' });
-};
 function openColours(codes, v) {
   if ($('full').open) return;
+  const many = codes.length > 1,
+    hint = many && !fanState().swiped;
   swatches = { codes, at: codes.indexOf(v) };
-  fillWith(v);
-  showFull(
-    `<div id="swatches" data-a="barecolour">${codes.map((c) => `<i style="background:${ralColour(c)}"></i>`).join('')}</div>`,
-    `<button id="bare" class="vh" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><div class="values"><div id="swatch" aria-live="polite"></div><div class="turn"><button id="prevcolour" data-a="nextcolour" data-v="-1" aria-label="${tr('Previous colour')}">${icon('more')}</button><button id="nextcolour" data-a="nextcolour" data-v="1" aria-label="${tr('Next colour')}">${icon('more')}</button></div></div><div id="lastrow"></div>`,
-  );
-  paintSwatch();
+  $('full').className = 'colour';
+  $('full').innerHTML =
+    `<div id="swatches"${hint ? ' class="first"' : ''}>${codes.map((c) => cardHtml(c, { hint, note: !many })).join('')}</div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
+  $('full').showModal();
   toSwatch(swatches.at);
-  $('swatches').addEventListener('scroll', (e) => {
+  useCard(swatches.at);
+  historyForOverlay();
+  stayAwake();
+  const row = $('swatches');
+  row.addEventListener('scroll', () => {
     if (!swatches || !$('full').open) return;
-    const at = Math.max(0, Math.min(codes.length - 1, Math.round(e.target.scrollLeft / e.target.clientWidth)));
+    const at = Math.max(0, Math.min(codes.length - 1, Math.round(row.scrollLeft / cardStep())));
     if (at === swatches.at) return;
-    swatches.at = at;
-    paintSwatch();
+    useCard(at);
+    fanState().swiped = 1;
+    row.classList.add('found');
   }, { passive: true }); // prettier-ignore
+  pullWithMouse(row);
 }
 $('full').addEventListener('keydown', (e) => {
   const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -98,29 +156,17 @@ $('full').addEventListener('keydown', (e) => {
 });
 // the phone was turned: the same colour stays on show
 addEventListener('resize', () => swatches && $('swatches') && toSwatch(swatches.at));
-$('full').addEventListener('close', () => {
-  if (!swatches) return;
-  const v = swatches.codes[swatches.at];
-  swatches = null;
-  if (state.v === 'fan') render(); // he may have saved some
-  showInFan(v);
-});
 
 Object.assign(actions, {
   nextcolour(d) {
     toSwatch(Math.max(0, Math.min(swatches.codes.length - 1, swatches.at + +d.v)), 1);
   },
+  // just this one, from the page of a paint or while adding one
   showcolour({ v }) {
-    if (!isRal(v) || $('full').open) return;
-    fillWith(v);
-    showFull(
-      `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button>`,
-      `${colourHtml(v)}<div id="lastrow">${saveColourButton(v)}${state.v === 'supply' ? `<button id="c-infan" class="withicon" data-a="infan" data-v="${v}">${icon('fan')}<span>${tr('Show in the fan')}</span></button>` : ''}</div>`,
-    );
+    if (isRal(v)) openColours([v], v);
   },
   barecolour() {
-    const bare = $('bare').getAttribute('aria-pressed') !== 'true';
-    $('bare').setAttribute('aria-pressed', bare);
-    document.querySelector('#full section').hidden = bare;
+    if (justPulled()) return;
+    setBare(!$('full').dataset.bare);
   },
 });

@@ -16,7 +16,6 @@
 //   state.sup       the one being added or edited; amt and unit = that size as typed, len and d as typed too
 //                   at, n = when it was marked as bought and how many of them were added to the stock, see extras.js
 //                   want = how many to buy, from "Buy more", see buy-more.js; counts only while low is set
-//                   known 1 = it was added from its colour, which isn't asked for again, see colour-fan.js
 //   state.bought    while the shopping list asks how many were bought: id, q
 //
 // Whether a box is nearly empty is not kept: new or open is all that anyone keeps up to date.

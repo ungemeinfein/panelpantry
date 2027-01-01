@@ -101,7 +101,7 @@ Object.assign(screens, {
 const FAN_STEP = 72; // how far the finger goes from one strip to the next, in pixels
 let fanSought = '', // the colour he came for from the page of a paint, framed until the fan is opened anew
   fanAt = 0, // the strip in front; in between while it turns
-  fanDraggedAt = 0;
+  pulledAt = 0;
 // They turn around a point far below the picture, as far apart as it takes for the lower ends to lie beside each other. So each keeps its
 // shape, and the crowded middle of a real fan is never in sight
 const FAN_BELOW = 1.9; // how far down that point is, in lengths of a strip
@@ -142,13 +142,16 @@ function placeFan() {
   }, { passive: true }); // prettier-ignore
   addEventListener('resize', () => $('fan') === box && paintFan());
   $('fanslide').addEventListener('input', (e) => turnFan(+e.target.value));
-  // a mouse pulls it too, which a row that scrolls doesn't do by itself
+  pullWithMouse(box);
+}
+// A mouse pulls a row too, which one that scrolls doesn't do by itself. When it lets go, the row comes to rest by itself
+function pullWithMouse(box) {
   box.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' || e.button) return;
     const from = box.scrollLeft,
       move = (m) => {
-        if (Math.abs(m.clientX - e.clientX) > 6) fanDraggedAt = Infinity;
-        if (!fanDraggedAt) return;
+        if (Math.abs(m.clientX - e.clientX) > 6) pulledAt = Infinity;
+        if (!pulledAt) return;
         box.style.scrollSnapType = 'none';
         box.scrollLeft = from - (m.clientX - e.clientX);
       },
@@ -156,18 +159,20 @@ function placeFan() {
         removeEventListener('pointermove', move);
         removeEventListener('pointerup', up);
         box.style.scrollSnapType = '';
-        if (fanDraggedAt) fanDraggedAt = Date.now();
+        if (pulledAt) pulledAt = Date.now();
       };
-    fanDraggedAt = 0;
+    pulledAt = 0;
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
   });
 }
+const justPulled = () => Date.now() - pulledAt < 300; // the end of pulling is no tap
 // the colour that full screen was left with is the one in view
 function showInFan(code) {
   if (state.v !== 'fan') return;
+  // the fan turns to it, and only the tiles have to scroll there: the strip would be looked for where it was before the turn
   if ($('fan')) turnFan(fanStrips.findIndex((s) => s.includes(code)));
-  $('fan-' + code)?.scrollIntoView({ block: 'nearest' });
+  else $('fan-' + code)?.scrollIntoView({ block: 'nearest' });
   $('fan-' + code)?.focus({ preventScroll: true });
 }
 
@@ -184,7 +189,7 @@ Object.assign(actions, {
     $('view').scrollTop = 0;
   },
   fancolour(d) {
-    if (Date.now() - fanDraggedAt < 300) return; // the end of pulling it is no tap
+    if (justPulled()) return;
     openColours(fanCodes(), d.v);
   },
   // from the full-screen colour of a paint he has: where it is in the fan, among its neighbours. Back leads to the paint
@@ -203,15 +208,5 @@ Object.assign(actions, {
     if (all.length === 1) return actions.opensupply({ v: all[0].id });
     Object.assign(supplyFilter(), blankSupplyFilter(), { txt: d.v });
     go('supplies');
-  },
-  // and a new one, where the colour isn't asked for any more
-  addcolour(d) {
-    leaveOverlays();
-    state.undo = null;
-    state.tab = 'paint';
-    state.flow = 'supplies';
-    actions.newsupply(1);
-    Object.assign(state.sup, { ral: d.v, known: 1 });
-    toStep(askedOf(state.sup)[0]);
   },
 });

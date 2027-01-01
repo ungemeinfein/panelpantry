@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QfQbRj+qlprwoeMM5Jz4SEHhXMHU6A1J+itAKSPSlC0=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ke+5Of38nQ7bZN/dDnUqWyyEbVGUf4YGapkHK+vdPhI=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4533,194 +4533,182 @@ button small > .ral {
   color: var(--line);
 }
 /* a colour filling the screen, see colour-card.js. The card is white paper, as neutral as it gets, whatever the app looks like */
-#full.colour,
-#full.colour::backdrop {
-  background: var(--colour);
+#swatches {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: 20px; /* dark, as the dialog itself: where one card ends and the next begins */
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
-#bare {
+#swatches::-webkit-scrollbar {
+  display: none;
+}
+#swatches article {
+  flex: 0 0 100%;
+  display: flex;
+  flex-direction: column;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+#swatches article > div {
   flex: 1;
   min-height: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
 }
-#bare:active {
-  transform: none;
-}
-#full.colour section {
+#swatches section {
   position: relative;
   flex: none;
-  padding: 20px var(--side) max(16px, env(safe-area-inset-bottom));
+  padding: 20px var(--side) max(20px, env(safe-area-inset-bottom));
   background: #fff;
   color: #1d1d1d;
   border-top: 1px solid #d9d9d9;
 }
-#full.colour section[hidden] {
+#full[data-bare] section {
   display: none;
 }
-#full.colour h2 {
+#swatches h2 {
   margin: 0;
-  padding-right: 64px;
+  padding-right: 120px;
   font-size: 34px;
   line-height: 1.1;
+  white-space: nowrap;
 }
-#full.colour p {
+#swatches p {
   display: flex;
   flex-wrap: wrap;
   gap: 0 12px;
-  margin: 4px 0 14px;
+  margin: 10px 0 14px;
   font-size: 20px;
 }
-#full.colour p span,
-#full.colour dt,
-#full.colour small {
+#swatches :is(p span, dt, small) {
   color: #5c5c5c;
 }
-#full.colour dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 16px;
-  margin: 0 0 14px;
+#swatches dl {
+  margin: 0;
 }
-#full.colour dt {
+#swatches dt {
   font-size: 15px;
 }
-#full.colour dd {
+#swatches dd {
   margin: 0;
+  white-space: nowrap;
   font-size: 19px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  user-select: text;
-  -webkit-user-select: text;
 }
-#full.colour small {
+#swatches small {
   display: block;
+  margin-top: 14px;
   font-size: 15px;
 }
-#full.colour section #shut {
+/* saving and closing, beside the number: plain icons as in the bar at the top of the app, only dark on white. The last one is in line with
+   the edge of the button below */
+#swatches .two {
   position: absolute;
-  z-index: 1; /* above the values, which come later */
+  z-index: 1;
   top: 10px;
-  right: var(--side);
+  right: calc(var(--side) - 14px);
+  display: flex;
+}
+#swatches .two button {
   display: grid;
   place-items: center;
   width: 52px;
   min-height: 52px;
   margin: 0;
   padding: 0;
-}
-#full.colour :is(#shut, #savecolour) .ic {
-  width: 26px;
-  height: 26px;
-}
-#lastrow {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-}
-#savecolour {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 64px;
-}
-/* beside another button the bookmark says enough */
-#savecolour:not(:only-child) {
-  flex: 0 0 64px;
-  padding: 0;
-}
-#savecolour:not(:only-child) span {
-  position: absolute;
-  clip-path: inset(50%);
-}
-/* one of many, from the colour fan: a row of colours to swipe through above the card, which keeps its height */
-#swatches {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  overflow: auto hidden;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-#swatches::-webkit-scrollbar {
-  display: none;
-}
-#swatches i {
-  flex: 0 0 100%;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-}
-/* the fan has said already that a screen isn't exact, and here the colour needs the room */
-#full.colour:has(#swatches) small {
-  display: none;
-}
-#full.colour:has(#swatches) p span {
-  flex-basis: 100%;
-}
-#full.colour:has(#swatches) dl {
-  margin: 0;
-}
-/* beside the values */
-.values {
-  position: relative;
-}
-.values dl {
-  align-content: center;
-  min-height: 56px;
-}
-#full.colour .turn {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  gap: 8px;
-}
-#full.colour .turn button {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  min-height: 56px;
-  padding: 0;
-}
-#full.colour .turn button:disabled {
-  opacity: 0.35;
-}
-#full.colour #prevcolour .ic {
-  transform: scaleX(-1);
-}
-#full.colour section button:not(#bare) {
-  border-color: transparent;
-  background: #ececec;
+  border: 0;
+  background: none;
+  box-shadow: none;
   color: #1d1d1d;
 }
-#full.colour section .withicon {
-  flex: 1;
-  gap: 8px;
-  padding-inline: 10px;
-  min-width: 0;
-  min-height: 64px;
+#swatches .two .ic {
+  width: 28px;
+  height: 28px;
 }
-#full.colour section .withicon span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+#swatches .values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+#swatches .values button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 16px 0 12px;
+  border-color: transparent;
+  background: #ececec;
+  box-shadow: none;
+  color: #1d1d1d;
+}
+#phone #swatches button:active {
+  background: #dcdcdc;
+  box-shadow: none;
+}
+#swatches .values .ic {
+  width: 22px;
+  height: 22px;
+}
+/* lies on the colour the very first time only */
+#swatches .barehint {
+  justify-content: center;
+  margin: 0;
+  padding: 0 var(--side) max(40px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+#full.colour > .vh {
+  top: 0;
+}
+/* until he has swiped once; the line keeps its place for as long as this is open, or the cards would jump */
+#swatches .swipehint {
+  align-items: center;
+  flex-wrap: nowrap;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid #d9d9d9;
+  font-size: 18px;
+  transition: opacity 0.3s;
+}
+#swatches.found .swipehint {
+  opacity: 0;
+}
+#swatches.first:not(.found) .now,
+#swatches.first:not(.found) .now + article {
+  animation: peek 1.1s 0.5s ease-in-out;
+}
+@keyframes peek {
+  45% {
+    transform: translateX(-72px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #swatches.first article {
+    animation: none !important;
+  }
 }
 @media (max-width: 345px) {
-  #full.colour h2 {
+  #swatches h2 {
     font-size: 30px;
-    white-space: nowrap;
   }
 }
 /* the phone lying on its side: the card stands beside the colour */
 @media (orientation: landscape) and (max-height: 500px) {
-  #full.colour[open] {
+  #swatches article {
     flex-direction: row;
   }
-  #full.colour section {
+  #swatches section {
     width: 320px;
     overflow-y: auto;
     border: 0;
@@ -5661,6 +5649,7 @@ button small > .ral {
   width: 100cqw;
   height: 100cqh;
   overflow: hidden;
+  overflow: clip; /* or bringing a colour into view pushes the whole fan aside */
 }
 .strip {
   --wide: clamp(64px, 21cqw, 96px);
@@ -5980,18 +5969,20 @@ const DE = {
   'Colour fan': 'Farbfächer',
   'All RAL colours': 'Alle RAL-Farbtöne',
   'Turn the fan': 'Fächer drehen',
-  'Show in the fan': 'Im Fächer zeigen',
+  'See in the fan': 'Im Fächer zeigen',
   'Show as a fan': 'Als Fächer zeigen',
   'Show as tiles': 'Als Kacheln zeigen',
   ', in stock': ', im Lager',
   'Real colours look a little different.': 'Echte Farbtöne sehen etwas anders aus.',
   // saved-colours.js
   ', saved|colour': ', gemerkt',
-  'Save|colour': 'Merken',
   'Saved|colour': 'Gemerkt',
   '{0} saved colour': '{0} gemerkter Farbton',
   '{0} saved colours': '{0} gemerkte Farbtöne',
   // colour-card.js
+  'Save this colour': 'Diesen Farbton merken',
+  'Swipe to move between colours': 'Wischen für andere Farbtöne',
+  'Tap again to leave full screen': 'Noch einmal tippen, um zurückzukommen',
   'In stock: {0}': 'Im Lager: {0}',
   'Previous colour': 'Voriger Farbton',
   'Next colour': 'Nächster Farbton',
@@ -13369,6 +13360,18 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.114',
+    '1 Jan 2027, 15:55',
+    [
+      'Colours in full screen are whole cards now: the colour and the white part move together, with a gap to the next card, so it shows even between two similar colours. It works from anywhere on the card, also from the white part.',
+      'The arrows are gone. The first time, the card moves a little by itself and a line says “Swipe to move between colours”, until it was done once.',
+      'A tap on the colour hides everything else, and on Android now the bars of the phone too, so the colour reaches every edge. The first time it says “Tap again to leave full screen”.',
+      'The bookmark for saving a colour is beside the cross, both as plain icons without a box. Filled means saved.',
+      'Below, there is only one small button left, where there is something to go to: “See in the fan” from a paint, “In stock” from the fan. Adding paint from a colour is gone, as it has to be bought first anyway.',
+      'The colour fan no longer slides off to the side after a colour in full screen is closed.',
+    ],
+  ],
+  [
     '0.113',
     '1 Jan 2027, 15:40',
     [
@@ -19873,7 +19876,6 @@ Object.assign(actions, {
 //   state.sup       the one being added or edited; amt and unit = that size as typed, len and d as typed too
 //                   at, n = when it was marked as bought and how many of them were added to the stock, see extras.js
 //                   want = how many to buy, from "Buy more", see buy-more.js; counts only while low is set
-//                   known 1 = it was added from its colour, which isn't asked for again, see colour-fan.js
 //   state.bought    while the shopping list asks how many were bought: id, q
 //
 // Whether a box is nearly empty is not kept: new or open is all that anyone keeps up to date.
@@ -20279,12 +20281,10 @@ const stepNow = () => {
   return { u_locnew: 'u_loc', u_col: 'u_ral' }[state.v] || state.v;
 };
 // for the bar at the top: [which step, of how many], nothing while only one answer is changed
-// The colour isn't asked for where he came from it, see addcolour in colour-fan.js
-const askedOf = (s) => stepsOf(s).filter((v) => !(s.known && v === 'u_ral'));
 const supplyStep = () => {
   const s = state.sup;
   if (!SUPPLY_STEPS.includes(state.v) || s.id || s.fix) return [];
-  const all = askedOf(s);
+  const all = stepsOf(s);
   return [all.indexOf(stepNow()) + 1, all.length];
 };
 // the next question, with the keyboard already open where there is something to type
@@ -20305,7 +20305,7 @@ const supplyAnswered = () => {
   delete s.tones;
   if (!s.fix) {
     if (!s.id && stepNow() === 'u_name' && askTwin(0)) return;
-    const all = askedOf(s);
+    const all = stepsOf(s);
     return toStep(all[all.indexOf(stepNow()) + 1]);
   }
   const { v, hist } = s.fix;
@@ -20391,9 +20391,7 @@ const supplyPills = (v) => {
       [sheenAndBase(s), 'u_base'],
       [nameShown(s.loc), 'u_loc'],
       [s.name.trim(), 'u_name'],
-    ].filter(
-      ([, step]) => steps.includes(step) && (steps.indexOf(step) < steps.indexOf(v) || (s.known && step === 'u_ral')),
-    );
+    ].filter(([, step]) => steps.includes(step) && steps.indexOf(step) < steps.indexOf(v));
   return s.fix ? '' : answerPills(...all);
 };
 const supplyField = (k, label, value, go, more = '') =>
@@ -20932,9 +20930,16 @@ Object.assign(actions, {
 });
 
 /* ==== colour-card.js ==== */
-// One RAL colour filling the screen, like the card of a paint shop: the colour, and below it what it is called in other systems. To hold
-// the phone next to a tin or lean it against something. A tap on the colour hides the rest, another brings it back. From the colour fan it is
-// one of many: a swipe, the arrows or the keyboard lead to the next, and below it says whether he has it.
+// A RAL colour filling the screen, like the card of a paint shop: the colour, and below it, on white, what it is called. To hold the phone
+// next to a tin or lean it against something. A tap on the colour hides the rest, another brings it back. Nothing lies on the colour itself,
+// where it would distract from it.
+// From the colour fan it is one of many: whole cards in a row, which the finger moves from anywhere on them, with a gap in between, so that
+// it shows even where two colours are almost the same. No buttons for that, a line explains it until it was done once. Keys work too.
+//
+//   state.fan.swiped 1, bared 1   he has found out how to swipe, and how to get back from nothing but the colour, on this device
+//
+// Nothing but the colour goes up to the edges of the screen, without the bars of the phone, where phones allow that: Android does, iPhones
+// don't. There the bars get the same colour at least, where the browser goes by theme-color.
 
 // Leaning somewhere, the screen must not go dark. Phones that don't know this, or refuse, just do so as usual
 let awake = null;
@@ -20951,78 +20956,129 @@ document.addEventListener('visibilitychange', () => {
 });
 $('full').addEventListener('close', () => {
   $('full').className = '';
-  $('full').style.removeProperty('--colour');
+  delete $('full').dataset.bare;
+  tintBars();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   awake?.release().catch(() => {});
   awake = null;
+  if (!swatches) return;
+  const v = swatches.codes[swatches.at];
+  swatches = null;
+  if (state.v !== 'fan') return;
+  render(); // he may have saved some
+  showInFan(v);
 });
+
+const BARS = document.querySelector('meta[name=theme-color]')?.content;
+const tintBars = (colour = BARS) => document.querySelector('meta[name=theme-color]')?.setAttribute('content', colour);
+// the phone's own way back from there, a swipe or its back button, leads to the whole card too
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && $('full').dataset.bare) setBare(false);
+});
+function setBare(bare) {
+  const f = fanState();
+  if (bare) {
+    $('full').dataset.bare = 1;
+    if (!f.bared)
+      document
+        .querySelector('#full .now > div')
+        .insertAdjacentHTML('beforeend', `<p class="barehint">${tr('Tap again to leave full screen')}</p>`);
+    // the row and not the dialog, which a browser refuses
+    if (matchMedia('(pointer: coarse)').matches)
+      $('swatches')
+        .requestFullscreen?.({ navigationUI: 'hide' })
+        ?.catch(() => {});
+  } else {
+    delete $('full').dataset.bare;
+    document.querySelector('.barehint')?.remove();
+    f.bared = 1;
+    save();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  $('bare').setAttribute('aria-pressed', bare);
+}
 
 const colourButton = (code) =>
   isRal(code)
     ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code)}<span class="vh">${tr(', show full screen')}</span>${icon('more')}</button>`
     : ralHtml(code);
 
-const colourHtml = (v) =>
-  `<h2>RAL ${v}</h2><p>${ralName(v)}<span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><dl>${colourValues(
+let swatches = null; // while it is open: codes = what a swipe goes through, at = the one on show
+
+// The one thing there is to do with it, if any: to the paint he has in this colour, or from a paint to the place in the fan
+function colourLink(v) {
+  const own = paintsIn(v),
+    link = (a, i, t, more) =>
+      `<button data-a="${a}" data-v="${v}">${icon(i)}<span>${t}</span><span class="vh">${more}</span></button>`;
+  if (state.v === 'supply') return link('infan', 'fan', tr('See in the fan'), '');
+  if (state.v === 'fan' && own.length)
+    return link(
+      'colourstock',
+      'tick',
+      tr('In stock'),
+      `: ${own.length > 1 ? plural(own.length, 'item') : nameHtml(own[0])}`,
+    );
+  return '';
+}
+const cardHtml = (v, { hint, note }) =>
+  `<article data-v="${v}" inert><div data-a="barecolour" style="background:${ralColour(v)};color:${inkOn(v)}"></div><section><div class="two">${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
     v,
   )
     .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
-    .join('')}</dl><small>${tr('Close, not exact. Judge it with the screen bright and night mode off.')}</small>`;
-const fillWith = (v) => {
-  $('full').className = 'colour';
-  $('full').style.setProperty('--colour', ralColour(v));
+    .join(
+      '',
+    )}</dl>${colourLink(v)}</div>${note ? `<small>${tr('Close, not exact. Judge it with the screen bright and night mode off.')}</small>` : ''}${hint ? `<p class="swipehint">${icon('along')}<span>${tr('Swipe to move between colours')}</span></p>` : ''}</section></article>`;
+const cardAt = (i) => $('swatches').children[i];
+// how far it is from one card to the next
+const cardStep = () => (swatches.codes.length > 1 ? cardAt(1).offsetLeft - cardAt(0).offsetLeft : 1);
+const toSwatch = (i, smooth) =>
+  $('swatches').scrollTo({ left: i * cardStep(), behavior: smooth && !reducedMotion() ? 'smooth' : 'instant' });
+// the card at hand is the only one that can be used; its buttons have the names
+function useCard(at) {
+  const was = document.querySelector('#full .now'),
+    now = cardAt(at),
+    v = swatches.codes[at],
+    focused = was?.contains(document.activeElement);
+  swatches.at = at;
+  if (was) {
+    was.inert = true;
+    was.className = '';
+    for (const b of was.querySelectorAll('button')) b.removeAttribute('id');
+  }
+  now.inert = false;
+  now.className = 'now';
+  now.querySelector('[data-a=shut]').id = 'shut';
+  const mark = now.querySelector('[data-a=savecolour]');
+  if (mark) mark.id = 'savecolour';
+  tintBars(ralColour(v));
   $('full').setAttribute('aria-label', ralText(v));
-};
-// Nothing lies on the colour itself, where it would distract from it: closing is beside the number, saving in the last row
-function showFull(html, card) {
-  $('full').innerHTML =
-    `${html}<section><button id="shut" data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button>${card}</section>`;
-  $('full').showModal();
-  $('shut').focus({ preventScroll: true });
-  historyForOverlay();
-  stayAwake();
-}
-
-// ---- one of many
-
-let swatches = null; // codes = what a swipe goes through, at = the one on show
-// always one button of the same height, so that nothing moves while swiping
-function colourInStock(v) {
-  const all = paintsIn(v),
-    button = (a, i, t) =>
-      `<button id="c-${a}" class="withicon" data-a="${a}" data-v="${v}">${icon(i)}<span>${t}</span></button>`;
-  if (!all.length) return isGuest() ? '' : button('addcolour', 'add', tr('Add paint'));
-  return button('colourstock', 'tick', tr`In stock: ${all.length > 1 ? plural(all.length, 'item') : nameHtml(all[0])}`);
-}
-function paintSwatch() {
-  const { codes, at } = swatches,
-    v = codes[at];
-  fillWith(v);
-  $('swatch').innerHTML = colourHtml(v);
-  $('lastrow').innerHTML = saveColourButton(v) + colourInStock(v);
   $('prevcolour').disabled = !at;
-  $('nextcolour').disabled = at === codes.length - 1;
+  $('nextcolour').disabled = at === swatches.codes.length - 1;
+  if (!was || focused) $('shut').focus({ preventScroll: true }); // or the keys would lead nowhere
 }
-const toSwatch = (i, smooth) => {
-  const row = $('swatches');
-  row.scrollTo({ left: i * row.clientWidth, behavior: smooth && !reducedMotion() ? 'smooth' : 'instant' });
-};
 function openColours(codes, v) {
   if ($('full').open) return;
+  const many = codes.length > 1,
+    hint = many && !fanState().swiped;
   swatches = { codes, at: codes.indexOf(v) };
-  fillWith(v);
-  showFull(
-    `<div id="swatches" data-a="barecolour">${codes.map((c) => `<i style="background:${ralColour(c)}"></i>`).join('')}</div>`,
-    `<button id="bare" class="vh" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><div class="values"><div id="swatch" aria-live="polite"></div><div class="turn"><button id="prevcolour" data-a="nextcolour" data-v="-1" aria-label="${tr('Previous colour')}">${icon('more')}</button><button id="nextcolour" data-a="nextcolour" data-v="1" aria-label="${tr('Next colour')}">${icon('more')}</button></div></div><div id="lastrow"></div>`,
-  );
-  paintSwatch();
+  $('full').className = 'colour';
+  $('full').innerHTML =
+    `<div id="swatches"${hint ? ' class="first"' : ''}>${codes.map((c) => cardHtml(c, { hint, note: !many })).join('')}</div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
+  $('full').showModal();
   toSwatch(swatches.at);
-  $('swatches').addEventListener('scroll', (e) => {
+  useCard(swatches.at);
+  historyForOverlay();
+  stayAwake();
+  const row = $('swatches');
+  row.addEventListener('scroll', () => {
     if (!swatches || !$('full').open) return;
-    const at = Math.max(0, Math.min(codes.length - 1, Math.round(e.target.scrollLeft / e.target.clientWidth)));
+    const at = Math.max(0, Math.min(codes.length - 1, Math.round(row.scrollLeft / cardStep())));
     if (at === swatches.at) return;
-    swatches.at = at;
-    paintSwatch();
+    useCard(at);
+    fanState().swiped = 1;
+    row.classList.add('found');
   }, { passive: true }); // prettier-ignore
+  pullWithMouse(row);
 }
 $('full').addEventListener('keydown', (e) => {
   const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -21032,30 +21088,18 @@ $('full').addEventListener('keydown', (e) => {
 });
 // the phone was turned: the same colour stays on show
 addEventListener('resize', () => swatches && $('swatches') && toSwatch(swatches.at));
-$('full').addEventListener('close', () => {
-  if (!swatches) return;
-  const v = swatches.codes[swatches.at];
-  swatches = null;
-  if (state.v === 'fan') render(); // he may have saved some
-  showInFan(v);
-});
 
 Object.assign(actions, {
   nextcolour(d) {
     toSwatch(Math.max(0, Math.min(swatches.codes.length - 1, swatches.at + +d.v)), 1);
   },
+  // just this one, from the page of a paint or while adding one
   showcolour({ v }) {
-    if (!isRal(v) || $('full').open) return;
-    fillWith(v);
-    showFull(
-      `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button>`,
-      `${colourHtml(v)}<div id="lastrow">${saveColourButton(v)}${state.v === 'supply' ? `<button id="c-infan" class="withicon" data-a="infan" data-v="${v}">${icon('fan')}<span>${tr('Show in the fan')}</span></button>` : ''}</div>`,
-    );
+    if (isRal(v)) openColours([v], v);
   },
   barecolour() {
-    const bare = $('bare').getAttribute('aria-pressed') !== 'true';
-    $('bare').setAttribute('aria-pressed', bare);
-    document.querySelector('#full section').hidden = bare;
+    if (justPulled()) return;
+    setBare(!$('full').dataset.bare);
   },
 });
 
@@ -21692,7 +21736,7 @@ Object.assign(screens, {
 const FAN_STEP = 72; // how far the finger goes from one strip to the next, in pixels
 let fanSought = '', // the colour he came for from the page of a paint, framed until the fan is opened anew
   fanAt = 0, // the strip in front; in between while it turns
-  fanDraggedAt = 0;
+  pulledAt = 0;
 // They turn around a point far below the picture, as far apart as it takes for the lower ends to lie beside each other. So each keeps its
 // shape, and the crowded middle of a real fan is never in sight
 const FAN_BELOW = 1.9; // how far down that point is, in lengths of a strip
@@ -21733,13 +21777,16 @@ function placeFan() {
   }, { passive: true }); // prettier-ignore
   addEventListener('resize', () => $('fan') === box && paintFan());
   $('fanslide').addEventListener('input', (e) => turnFan(+e.target.value));
-  // a mouse pulls it too, which a row that scrolls doesn't do by itself
+  pullWithMouse(box);
+}
+// A mouse pulls a row too, which one that scrolls doesn't do by itself. When it lets go, the row comes to rest by itself
+function pullWithMouse(box) {
   box.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' || e.button) return;
     const from = box.scrollLeft,
       move = (m) => {
-        if (Math.abs(m.clientX - e.clientX) > 6) fanDraggedAt = Infinity;
-        if (!fanDraggedAt) return;
+        if (Math.abs(m.clientX - e.clientX) > 6) pulledAt = Infinity;
+        if (!pulledAt) return;
         box.style.scrollSnapType = 'none';
         box.scrollLeft = from - (m.clientX - e.clientX);
       },
@@ -21747,18 +21794,20 @@ function placeFan() {
         removeEventListener('pointermove', move);
         removeEventListener('pointerup', up);
         box.style.scrollSnapType = '';
-        if (fanDraggedAt) fanDraggedAt = Date.now();
+        if (pulledAt) pulledAt = Date.now();
       };
-    fanDraggedAt = 0;
+    pulledAt = 0;
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
   });
 }
+const justPulled = () => Date.now() - pulledAt < 300; // the end of pulling is no tap
 // the colour that full screen was left with is the one in view
 function showInFan(code) {
   if (state.v !== 'fan') return;
+  // the fan turns to it, and only the tiles have to scroll there: the strip would be looked for where it was before the turn
   if ($('fan')) turnFan(fanStrips.findIndex((s) => s.includes(code)));
-  $('fan-' + code)?.scrollIntoView({ block: 'nearest' });
+  else $('fan-' + code)?.scrollIntoView({ block: 'nearest' });
   $('fan-' + code)?.focus({ preventScroll: true });
 }
 
@@ -21775,7 +21824,7 @@ Object.assign(actions, {
     $('view').scrollTop = 0;
   },
   fancolour(d) {
-    if (Date.now() - fanDraggedAt < 300) return; // the end of pulling it is no tap
+    if (justPulled()) return;
     openColours(fanCodes(), d.v);
   },
   // from the full-screen colour of a paint he has: where it is in the fan, among its neighbours. Back leads to the paint
@@ -21795,20 +21844,10 @@ Object.assign(actions, {
     Object.assign(supplyFilter(), blankSupplyFilter(), { txt: d.v });
     go('supplies');
   },
-  // and a new one, where the colour isn't asked for any more
-  addcolour(d) {
-    leaveOverlays();
-    state.undo = null;
-    state.tab = 'paint';
-    state.flow = 'supplies';
-    actions.newsupply(1);
-    Object.assign(state.sup, { ral: d.v, known: 1 });
-    toStep(askedOf(state.sup)[0]);
-  },
 });
 
 /* ==== saved-colours.js ==== */
-// Colours he wants to find again, for example two reds to show to a client: a button on every colour in full screen, and all of them
+// Colours he wants to find again, for example two reds to show to a client: a bookmark on every colour in full screen, and all of them
 // together in the colour fan. It is about the colour alone and has nothing to do with the stock, a project or the shopping list.
 //
 //   state.saved   one entry for each colour: c = the RAL code, on = when, which is also the order they are shown in.
@@ -21818,16 +21857,17 @@ Object.assign(actions, {
 
 const isSaved = (code) => state.saved.some((x) => x.c === code);
 const savedCodes = () => [...state.saved].sort((a, b) => a.on - b.on || (a.c < b.c ? -1 : 1)).map((x) => x.c);
+
 const saveColourButton = (code) =>
   isGuest()
     ? ''
-    : `<button id="savecolour" data-a="savecolour" data-v="${code}" aria-pressed="${isSaved(code)}">${icon(isSaved(code) ? 'mark' : 'unmarked')}<span>${isSaved(code) ? tr('Saved|colour') : tr('Save|colour')}</span></button>`;
+    : `<button data-a="savecolour" data-v="${code}" aria-pressed="${isSaved(code)}" aria-label="${tr('Save this colour')}">${icon(isSaved(code) ? 'mark' : 'unmarked')}</button>`;
 
 Object.assign(actions, {
   savecolour({ v }) {
     state.saved = isSaved(v) ? state.saved.filter((x) => x.c !== v) : [...state.saved, { c: v, on: Date.now() }];
-    $('savecolour').outerHTML = saveColourButton(v);
-    $('savecolour').focus({ preventScroll: true });
+    $('savecolour').innerHTML = icon(isSaved(v) ? 'mark' : 'unmarked');
+    $('savecolour').setAttribute('aria-pressed', isSaved(v));
     if (!save()) warnNoRoom();
   },
   // all the saved ones in the colour fan, and back to where he was with a second tap
@@ -31314,7 +31354,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-31fe95c2') {
+    if (all.length && all.at(-1) !== 'sheet-stock-ac7dc193') {
       due = true;
       swap();
     }

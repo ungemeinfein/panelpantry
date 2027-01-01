@@ -4516,194 +4516,182 @@ button small > .ral {
   color: var(--line);
 }
 /* a colour filling the screen, see colour-card.js. The card is white paper, as neutral as it gets, whatever the app looks like */
-#full.colour,
-#full.colour::backdrop {
-  background: var(--colour);
+#swatches {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: 20px; /* dark, as the dialog itself: where one card ends and the next begins */
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
-#bare {
+#swatches::-webkit-scrollbar {
+  display: none;
+}
+#swatches article {
+  flex: 0 0 100%;
+  display: flex;
+  flex-direction: column;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+#swatches article > div {
   flex: 1;
   min-height: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
 }
-#bare:active {
-  transform: none;
-}
-#full.colour section {
+#swatches section {
   position: relative;
   flex: none;
-  padding: 20px var(--side) max(16px, env(safe-area-inset-bottom));
+  padding: 20px var(--side) max(20px, env(safe-area-inset-bottom));
   background: #fff;
   color: #1d1d1d;
   border-top: 1px solid #d9d9d9;
 }
-#full.colour section[hidden] {
+#full[data-bare] section {
   display: none;
 }
-#full.colour h2 {
+#swatches h2 {
   margin: 0;
-  padding-right: 64px;
+  padding-right: 120px;
   font-size: 34px;
   line-height: 1.1;
+  white-space: nowrap;
 }
-#full.colour p {
+#swatches p {
   display: flex;
   flex-wrap: wrap;
   gap: 0 12px;
-  margin: 4px 0 14px;
+  margin: 10px 0 14px;
   font-size: 20px;
 }
-#full.colour p span,
-#full.colour dt,
-#full.colour small {
+#swatches :is(p span, dt, small) {
   color: #5c5c5c;
 }
-#full.colour dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 16px;
-  margin: 0 0 14px;
+#swatches dl {
+  margin: 0;
 }
-#full.colour dt {
+#swatches dt {
   font-size: 15px;
 }
-#full.colour dd {
+#swatches dd {
   margin: 0;
+  white-space: nowrap;
   font-size: 19px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  user-select: text;
-  -webkit-user-select: text;
 }
-#full.colour small {
+#swatches small {
   display: block;
+  margin-top: 14px;
   font-size: 15px;
 }
-#full.colour section #shut {
+/* saving and closing, beside the number: plain icons as in the bar at the top of the app, only dark on white. The last one is in line with
+   the edge of the button below */
+#swatches .two {
   position: absolute;
-  z-index: 1; /* above the values, which come later */
+  z-index: 1;
   top: 10px;
-  right: var(--side);
+  right: calc(var(--side) - 14px);
+  display: flex;
+}
+#swatches .two button {
   display: grid;
   place-items: center;
   width: 52px;
   min-height: 52px;
   margin: 0;
   padding: 0;
-}
-#full.colour :is(#shut, #savecolour) .ic {
-  width: 26px;
-  height: 26px;
-}
-#lastrow {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-}
-#savecolour {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 64px;
-}
-/* beside another button the bookmark says enough */
-#savecolour:not(:only-child) {
-  flex: 0 0 64px;
-  padding: 0;
-}
-#savecolour:not(:only-child) span {
-  position: absolute;
-  clip-path: inset(50%);
-}
-/* one of many, from the colour fan: a row of colours to swipe through above the card, which keeps its height */
-#swatches {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  overflow: auto hidden;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-#swatches::-webkit-scrollbar {
-  display: none;
-}
-#swatches i {
-  flex: 0 0 100%;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-}
-/* the fan has said already that a screen isn't exact, and here the colour needs the room */
-#full.colour:has(#swatches) small {
-  display: none;
-}
-#full.colour:has(#swatches) p span {
-  flex-basis: 100%;
-}
-#full.colour:has(#swatches) dl {
-  margin: 0;
-}
-/* beside the values */
-.values {
-  position: relative;
-}
-.values dl {
-  align-content: center;
-  min-height: 56px;
-}
-#full.colour .turn {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  gap: 8px;
-}
-#full.colour .turn button {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  min-height: 56px;
-  padding: 0;
-}
-#full.colour .turn button:disabled {
-  opacity: 0.35;
-}
-#full.colour #prevcolour .ic {
-  transform: scaleX(-1);
-}
-#full.colour section button:not(#bare) {
-  border-color: transparent;
-  background: #ececec;
+  border: 0;
+  background: none;
+  box-shadow: none;
   color: #1d1d1d;
 }
-#full.colour section .withicon {
-  flex: 1;
-  gap: 8px;
-  padding-inline: 10px;
-  min-width: 0;
-  min-height: 64px;
+#swatches .two .ic {
+  width: 28px;
+  height: 28px;
 }
-#full.colour section .withicon span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+#swatches .values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+#swatches .values button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 16px 0 12px;
+  border-color: transparent;
+  background: #ececec;
+  box-shadow: none;
+  color: #1d1d1d;
+}
+#phone #swatches button:active {
+  background: #dcdcdc;
+  box-shadow: none;
+}
+#swatches .values .ic {
+  width: 22px;
+  height: 22px;
+}
+/* lies on the colour the very first time only */
+#swatches .barehint {
+  justify-content: center;
+  margin: 0;
+  padding: 0 var(--side) max(40px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+#full.colour > .vh {
+  top: 0;
+}
+/* until he has swiped once; the line keeps its place for as long as this is open, or the cards would jump */
+#swatches .swipehint {
+  align-items: center;
+  flex-wrap: nowrap;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid #d9d9d9;
+  font-size: 18px;
+  transition: opacity 0.3s;
+}
+#swatches.found .swipehint {
+  opacity: 0;
+}
+#swatches.first:not(.found) .now,
+#swatches.first:not(.found) .now + article {
+  animation: peek 1.1s 0.5s ease-in-out;
+}
+@keyframes peek {
+  45% {
+    transform: translateX(-72px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #swatches.first article {
+    animation: none !important;
+  }
 }
 @media (max-width: 345px) {
-  #full.colour h2 {
+  #swatches h2 {
     font-size: 30px;
-    white-space: nowrap;
   }
 }
 /* the phone lying on its side: the card stands beside the colour */
 @media (orientation: landscape) and (max-height: 500px) {
-  #full.colour[open] {
+  #swatches article {
     flex-direction: row;
   }
-  #full.colour section {
+  #swatches section {
     width: 320px;
     overflow-y: auto;
     border: 0;
@@ -5644,6 +5632,7 @@ button small > .ral {
   width: 100cqw;
   height: 100cqh;
   overflow: hidden;
+  overflow: clip; /* or bringing a colour into view pushes the whole fan aside */
 }
 .strip {
   --wide: clamp(64px, 21cqw, 96px);

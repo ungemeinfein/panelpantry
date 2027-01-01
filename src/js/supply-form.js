@@ -31,12 +31,10 @@ const stepNow = () => {
   return { u_locnew: 'u_loc', u_col: 'u_ral' }[state.v] || state.v;
 };
 // for the bar at the top: [which step, of how many], nothing while only one answer is changed
-// The colour isn't asked for where he came from it, see addcolour in colour-fan.js
-const askedOf = (s) => stepsOf(s).filter((v) => !(s.known && v === 'u_ral'));
 const supplyStep = () => {
   const s = state.sup;
   if (!SUPPLY_STEPS.includes(state.v) || s.id || s.fix) return [];
-  const all = askedOf(s);
+  const all = stepsOf(s);
   return [all.indexOf(stepNow()) + 1, all.length];
 };
 // the next question, with the keyboard already open where there is something to type
@@ -57,7 +55,7 @@ const supplyAnswered = () => {
   delete s.tones;
   if (!s.fix) {
     if (!s.id && stepNow() === 'u_name' && askTwin(0)) return;
-    const all = askedOf(s);
+    const all = stepsOf(s);
     return toStep(all[all.indexOf(stepNow()) + 1]);
   }
   const { v, hist } = s.fix;
@@ -143,9 +141,7 @@ const supplyPills = (v) => {
       [sheenAndBase(s), 'u_base'],
       [nameShown(s.loc), 'u_loc'],
       [s.name.trim(), 'u_name'],
-    ].filter(
-      ([, step]) => steps.includes(step) && (steps.indexOf(step) < steps.indexOf(v) || (s.known && step === 'u_ral')),
-    );
+    ].filter(([, step]) => steps.includes(step) && steps.indexOf(step) < steps.indexOf(v));
   return s.fix ? '' : answerPills(...all);
 };
 const supplyField = (k, label, value, go, more = '') =>

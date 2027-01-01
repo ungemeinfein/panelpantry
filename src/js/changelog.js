@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.114',
+    '1 Jan 2027, 15:55',
+    [
+      'Colours in full screen are whole cards now: the colour and the white part move together, with a gap to the next card, so it shows even between two similar colours. It works from anywhere on the card, also from the white part.',
+      'The arrows are gone. The first time, the card moves a little by itself and a line says “Swipe to move between colours”, until it was done once.',
+      'A tap on the colour hides everything else, and on Android now the bars of the phone too, so the colour reaches every edge. The first time it says “Tap again to leave full screen”.',
+      'The bookmark for saving a colour is beside the cross, both as plain icons without a box. Filled means saved.',
+      'Below, there is only one small button left, where there is something to go to: “See in the fan” from a paint, “In stock” from the fan. Adding paint from a colour is gone, as it has to be bought first anyway.',
+      'The colour fan no longer slides off to the side after a colour in full screen is closed.',
+    ],
+  ],
+  [
     '0.113',
     '1 Jan 2027, 15:40',
     [
