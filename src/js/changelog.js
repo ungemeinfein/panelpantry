@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.99.1',
+    '1 Jan 2027, 12:59',
+    [
+      'The stack: the pieces cast a very soft shadow on the curved wall behind them, and the height lines lie on that wall.',
+      'The stack: shadows are softer and lighter, and fade with the distance, so they no longer reach as far over the next piece.',
+    ],
+  ],
+  [
     '0.99',
     '1 Jan 2027, 12:55',
     [

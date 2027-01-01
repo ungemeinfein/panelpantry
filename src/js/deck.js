@@ -128,6 +128,11 @@ function measureDeck() {
   wall.height = H * sharp;
   wall.className = 'wall';
   wall.setAttribute('aria-hidden', 'true'); // the sizes are said with every piece
+  // half a metre behind the widest, though not out of the lamp's reach; the sheets cast their shadows on it
+  deckCamera.wall = [
+    Math.max(-320, -500 * k - Math.max(...deckRow.map((e) => e.wide)) * Math.sin(DECK_TURN)),
+    W * 1.15,
+  ];
   paintWall(wall.getContext('2d'), sharp, k);
   box.querySelector('.wall')?.remove();
   box.prepend(wall);
@@ -148,8 +153,7 @@ function paintWall(g, sharp, k) {
     heights = wallLines(deckRow.map(({ p }) => longSide(p))),
     fronts = deckRow.map(deckFrontZ),
     front = (Math.min(...fronts) + Math.max(...fronts)) / 2,
-    wall = -500 * k - Math.max(...deckRow.map((e) => e.wide)) * Math.sin(DECK_TURN), // half a metre behind the widest
-    round = width * 1.15, // radius of the stage
+    [wall, round] = deckCamera.wall,
     { color } = getComputedStyle($('deck'));
   g.save();
   g.scale(sharp, sharp);
