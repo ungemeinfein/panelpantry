@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rE76qLIuurEZpc5mhEk+KFVJeDQL5owmazG3VYMRmDM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KmL95X4TRyR8y4Qe3GZJ9nHbFu0K2F0Fb9nLTjrTB3E=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4802,21 +4802,6 @@ button small > .ral {
   box-shadow: none;
   color: #1d1d1d;
 }
-/* what a swipe goes through: on white, in its greys */
-#swatches .seg {
-  margin-top: 16px;
-  background: #ececec;
-}
-#swatches .seg button {
-  min-height: 48px;
-  padding: 0 6px;
-  font-size: 17px;
-  color: #4a4a4a;
-}
-#swatches .seg .on {
-  background: #1d1d1d;
-  color: #fff;
-}
 #phone #swatches button:active {
   background: #dcdcdc;
   box-shadow: none;
@@ -5764,6 +5749,9 @@ button small > .ral {
 #view:has(#fan) > * {
   flex: none;
 }
+#view:has(#fan) > .filters {
+  margin-bottom: 12px; /* as far as above the tiles, so the button that changes between them stays in its place */
+}
 #view:has(#fan) > #hits {
   flex: 1 0 auto;
   display: flex;
@@ -5771,7 +5759,7 @@ button small > .ral {
 }
 #fan {
   container: fan / size;
-  flex: 1 0 300px;
+  flex: 1 0 288px;
   max-height: 620px;
   display: grid;
   grid-template-columns: max-content;
@@ -6134,9 +6122,8 @@ const DE = {
   '{0} bookmarked colour': '{0} gemerkter Farbton',
   '{0} bookmarked colours': '{0} gemerkte Farbtöne',
   // colour-card.js
-  'Swipe through': 'Wischen durch',
-  'Bookmarked|colours': 'Gemerkte',
-  'Found|colours': 'Gefundene',
+  'Swipe through all colours': 'Durch alle Farbtöne wischen',
+  'Now you swipe through all colours': 'Jetzt mit allen Farbtönen',
   'Bookmark this colour': 'Diesen Farbton merken',
   'Swipe to move between colours': 'Wischen für andere Farbtöne',
   'Tap again to leave full screen': 'Noch einmal tippen, um zurückzukommen',
@@ -11905,7 +11892,7 @@ const ICONS = {
     grain: 'M3 6.5h18v1.8H3zM3 11.1h12v1.8H3zM17 11.1h4v1.8h-4zM3 15.7h7v1.8H3zM12 15.7h9v1.8h-9z',
     back: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
     barcode: 'M2 5h2v14H2zm4 0h1v14H6zm3 0h2v14H9zm4 0h1v14h-1zm3 0h3v14h-3zm5 0h1v14h-1z',
-    fan: 'M2.73 4.74L2.95 4.59L6.07 3.00L6.31 2.92L6.57 2.90L6.83 2.94L7.07 3.06L7.27 3.23L7.41 3.44L12.00 12.44L16.59 3.44L16.73 3.23L16.93 3.06L17.17 2.94L17.43 2.90L17.69 2.92L17.93 3.00L21.05 4.59L21.27 4.74L21.43 4.94L21.55 5.17L21.59 5.43L21.57 5.69L21.49 5.94L14.45 19.75L14.09 20.29L13.70 20.66L13.25 20.95L12.75 21.15L12.22 21.24L11.68 21.23L11.15 21.12L10.66 20.90L10.21 20.59L9.84 20.20L9.55 19.75L2.51 5.94L2.43 5.69L2.41 5.43L2.45 5.17L2.57 4.94zM13.10 18.50L13.08 18.29L13.02 18.08L12.91 17.89L12.78 17.72L12.61 17.59L12.42 17.48L12.21 17.42L12.00 17.40L11.79 17.42L11.58 17.48L11.39 17.59L11.22 17.72L11.09 17.89L10.98 18.08L10.92 18.29L10.90 18.50L10.92 18.71L10.98 18.92L11.09 19.11L11.22 19.28L11.39 19.41L11.58 19.52L11.79 19.58L12.00 19.60L12.21 19.58L12.42 19.52L12.61 19.41L12.78 19.28L12.91 19.11L13.02 18.92L13.08 18.71z', // two strips of a colour fan and the pin that holds them, our own
+    fan: 'M2.24 5.12L2.45 4.96L5.05 3.46L5.29 3.36L5.55 3.33L5.81 3.36L6.05 3.46L6.26 3.62L6.42 3.83L11.08 11.90L8.45 16.45L8.22 16.95L2.08 6.33L1.99 6.09L1.95 5.83L1.99 5.57L2.08 5.33zM18.71 3.36L18.95 3.46L21.55 4.96L21.76 5.12L21.92 5.33L22.01 5.57L22.05 5.83L22.01 6.09L21.92 6.33L14.17 19.75L13.88 20.15L13.52 20.48L13.11 20.74L12.65 20.91L12.16 20.99L11.67 20.98L11.20 20.87L10.75 20.67L10.35 20.38L10.02 20.02L9.76 19.61L9.59 19.15L9.51 18.66L9.52 18.17L9.63 17.70L9.83 17.25L17.58 3.83L17.74 3.62L17.95 3.46L18.19 3.36L18.45 3.33zM13.00 18.50L12.92 18.12L12.71 17.79L12.38 17.58L12.00 17.50L11.62 17.58L11.29 17.79L11.08 18.12L11.00 18.50L11.08 18.88L11.29 19.21L11.62 19.42L12.00 19.50L12.38 19.42L12.71 19.21L12.92 18.88z', // two strips of a colour fan, one on the other, and the pin that holds them, our own
     more: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
     bin: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
     clear: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
@@ -13711,6 +13698,16 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.120.1',
+    '1 Jan 2027, 16:55',
+    [
+      'The colour fan always opens as a fan from the home screen, also when it was left as tiles. The tiles are one tap away, and coming back from a colour still leads to what it was opened from.',
+      'The buttons for the colours, such as Reds, are above the fan too, and a tap turns it there. So the button that switches between fan and tiles stays in its place. Switching from a group to the fan shows it turned to that group.',
+      'In a bookmarked colour, the switch “Bookmarked / All colours” is gone. A small fan beside the bookmark is the one way out: you stay on the same colour and swipe through all of them from there. Then the button is gone, until you open a bookmarked colour again.',
+      'The icon of the colour fan has two separate strips now, held together by the pin.',
+    ],
+  ],
   [
     '0.120',
     '1 Jan 2027, 16:38',
@@ -18455,7 +18452,7 @@ const actions = {
     emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     for (const f of Object.values(state.uf || {})) Object.assign(f, blankSupplyFilter()); // the sorting stays, as in My stock
-    if (state.fan) Object.assign(state.fan, { g: '', txt: null, from: [] });
+    if (state.fan) Object.assign(state.fan, { list: 0, g: '', txt: null }); // always as the fan it is called after
     state.job = 0;
     state.find.got = 0;
     state.hist = [];
@@ -21540,8 +21537,8 @@ const colourButton = (code, look) =>
     ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code, look)}<span class="vh">${tr(', show full screen')}</span>${icon('more')}</button>`
     : ralHtml(code, look);
 
-// while it is open: codes = what a swipe goes through, at = the one on show. Where that is only some of the colours: some = their name and how to get
-// their codes, all = 1 while it goes through all of them instead, last = the one of them that was on show before
+// while it is open: codes = what a swipe goes through, at = the one on show, few = those are the
+// bookmarked ones only
 let swatches = null;
 
 // to the paint he has in this colour, or all of them. Only from the fan: elsewhere it is opened to look, and closing leads back there
@@ -21559,26 +21556,18 @@ const tinyInk = (code) => {
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff';
 };
-// Where a swipe goes through some of the colours only, bookmarked ones, a group or what was searched for: on to all of them and back, staying on
-// the same colour in the same view
-const swipeSwitch = () =>
-  swatches.some
-    ? `<div class="seg" role="group" aria-label="${tr('Swipe through')}">${[
-        ['', swatches.some.name],
-        ['1', tr('All colours')],
-      ]
-        .map(([v, t]) => {
-          const on = !!v === !!swatches.all;
-          return `<button data-a="swipeall" data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${on}">${t}</button>`;
-        })
-        .join('')}</div>`
+// The one way out of the bookmarked ones: still the same colour in the same view, but from now on a swipe goes through all there are. Gone once it
+// was used; the way back is the page of the bookmarked ones, which closing leads to
+const allColoursButton = () =>
+  swatches.few
+    ? `<button data-a="allcolours" aria-label="${tr('Swipe through all colours')}">${icon('fan')}</button>`
     : '';
 const cardHtml = (v, hint) =>
-  `<article data-v="${v}" inert><div data-a="barecolour" style="--colour:${ralColour(v)};color:${tinyInk(v)}">${hint ? `<p class="tip swipe">${icon('along')}${tr('Swipe to move between colours')}</p>` : ''}</div><section><div class="two">${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<i aria-hidden="true">·</i><span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
+  `<article data-v="${v}" inert><div data-a="barecolour" style="--colour:${ralColour(v)};color:${tinyInk(v)}">${hint ? `<p class="tip swipe">${icon('along')}${tr('Swipe to move between colours')}</p>` : ''}</div><section><div class="two">${allColoursButton()}${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<i aria-hidden="true">·</i><span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
     v,
   )
     .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
-    .join('')}</dl>${colourLink(v)}</div>${swipeSwitch()}</section></article>`;
+    .join('')}</dl>${colourLink(v)}</div></section></article>`;
 const cardAt = (i) => $('swatches').children[i];
 // how far it is from one card to the next
 const cardStep = () => (swatches.codes.length > 1 ? cardAt(1).offsetLeft - cardAt(0).offsetLeft : 1);
@@ -21608,11 +21597,11 @@ function useCard(at) {
   if (!was || focused) $('shut').focus({ preventScroll: true }); // or the keys would lead nowhere
 }
 const showCards = (hint) => ($('swatches').innerHTML = swatches.codes.map((c) => cardHtml(c, hint)).join(''));
-function openColours(codes, v, some) {
+function openColours(codes, v, few) {
   if ($('full').open) return;
   const many = codes.length > 1,
     hint = many && !fanState().swiped;
-  swatches = { codes, at: codes.indexOf(v), some: codes.length < fanOrder.length && some };
+  swatches = { codes, at: codes.indexOf(v), few };
   $('full').className = 'colour';
   $('full').innerHTML =
     `<div id="swatches"${hint ? ' class="first"' : ''}></div><div id="said" role="status"></div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
@@ -21652,20 +21641,13 @@ Object.assign(actions, {
   showcolour({ v }) {
     if (isRal(v)) openColours(fanOrder, v);
   },
-  swipeall({ v }) {
-    const s = swatches,
-      now = s.codes[s.at],
-      all = v === '1';
-    if (all === !!s.all) return;
-    const codes = all ? fanOrder : s.some.codes(); // afresh: a bookmark may have come or gone meanwhile
-    if (!codes.length) return;
-    if (all) s.last = now;
-    const to = [now, s.last].find((c) => codes.includes(c)) || codes[0];
-    Object.assign(s, { codes, all, at: codes.indexOf(to) });
+  allcolours() {
+    const now = swatches.codes[swatches.at];
+    swatches = { codes: fanOrder, at: fanOrder.indexOf(now) };
     showCards();
-    toSwatch(s.at);
-    useCard(s.at);
-    document.querySelector('#full .now .seg .on').focus({ preventScroll: true });
+    toSwatch(swatches.at);
+    useCard(swatches.at);
+    sayColour(tr('Now you swipe through all colours'));
   },
   barecolour() {
     if (justPulled()) return;
@@ -22245,11 +22227,11 @@ ${listTools(any ? orShorter(tr`${list.length} of ${all.length}`, `${list.length}
 //
 //   the fan   after the paper one of a paint shop, but only the idea of it: plain strips side by side, none on top of another, and the
 //             chosen one stands upright with a dot below, while the numbers on the others are dimmed. They are in the order of the rainbow, so what is alike lies side by side. Browns are with the yellows and reds they are made of, greys, white and black are at the end
-//   the tiles two beside each other, by number, with a chip for each group of colours. Searching always shows these
+//   the tiles two beside each other, by number. The chips above, one for each group of colours, turn the fan there, and leave only those as tiles. Searching always shows these
 //
 // In both a tap opens the colour full screen, where a swipe leads to the next one, see colour-card.js. What he has in stock has a tick.
 //
-//   state.fan   list 1 = as tiles (stays as it is), g = the group that is picked, txt = what is searched for, see search.js,
+//   state.fan   list 1 = as tiles, until it is opened from the home screen again, g = the group that is picked, txt = what is searched for, see search.js,
 //               sort = how the bookmarked ones are sorted, see saved-colours.js
 
 const fanState = () => (state.fan ??= { g: '', txt: null });
@@ -22277,6 +22259,15 @@ const fanStrips = (() => {
   ].map((strip) => strip.sort(byLight).map(([c]) => c));
 })();
 const fanOrder = fanStrips.flat();
+// where the fan turns to for a group: the strip with most of it, where a colour that is in other groups too, like an orange brown, counts for
+// less. Of several the one in the middle
+const stripOf = (k) => {
+  const groups = Object.fromEntries(Object.keys(COLOUR_GROUPS).map((g) => [g, ralsIn(g)])),
+    shares = (c) => Object.values(groups).filter((codes) => codes.includes(c)).length,
+    has = fanStrips.map((s) => s.reduce((n, c) => n + (groups[k].includes(c) && 1 / shares(c)), 0)),
+    most = has.map((n, i) => (n > Math.max(...has) - 0.01 ? i : -1)).filter((i) => i >= 0);
+  return most[Math.floor((most.length - 1) / 2)];
+};
 
 // ---- the screen
 
@@ -22318,7 +22309,7 @@ Object.assign(screens, {
       groups = Object.keys(COLOUR_GROUPS).filter((k) => k !== CLEAR);
     return {
       h: `<h1 class="vh">${tr('Colour fan')}</h1>${searchHtml()}${
-        tiles && typeof txt !== 'string'
+        typeof txt !== 'string'
           ? filterChips(
               groups.map((k) => {
                 const name = `${groupDot(k)}${COLOUR_GROUPS[k][2]}`;
@@ -22413,24 +22404,24 @@ function showInFan(code) {
 
 Object.assign(actions, {
   fanview() {
-    fanState().list = fanState().list ? 0 : 1;
+    const f = fanState();
+    f.list = f.list ? 0 : 1;
+    if (!f.list && COLOUR_GROUPS[f.g]) fanAt = stripOf(f.g); // the fan shows them all, turned to what he was looking at
+    f.g = '';
     render();
   },
-  // a second tap shows all of them again
+  // the fan turns there, the tiles are only these then, until a second tap shows all of them again
   fangroup(d) {
     const f = fanState();
+    if (!fanAsTiles()) return turnFan(stripOf(d.v), 1);
     f.g = f.g === d.v ? '' : d.v;
     render();
     $('view').scrollTop = 0;
   },
   fancolour(d) {
     if (justPulled()) return;
-    const { g, txt } = fanState(),
-      some =
-        state.v === 'bookmarks'
-          ? { name: tr('Bookmarked|colours'), codes: savedCodes }
-          : { name: typeof txt === 'string' ? tr('Found|colours') : COLOUR_GROUPS[g]?.[2], codes: fanCodes };
-    openColours(some.codes(), d.v, some);
+    const few = state.v === 'bookmarks';
+    openColours(few ? savedCodes() : fanCodes(), d.v, few);
   },
   // from full screen: the paint he has in this colour, or all of them
   colourstock(d) {
@@ -31368,7 +31359,6 @@ const GUEST_ACTIONS = new Set([
     'fangroup',
     'fancolour',
     'colourstock',
-    'swipeall',
     'flat',
     'deck',
     'decktap',
@@ -32084,7 +32074,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-35b64335') {
+    if (all.length && all.at(-1) !== 'sheet-stock-841bfb95') {
       due = true;
       swap();
     }

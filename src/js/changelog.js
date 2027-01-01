@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.120.1',
+    '1 Jan 2027, 16:55',
+    [
+      'The colour fan always opens as a fan from the home screen, also when it was left as tiles. The tiles are one tap away, and coming back from a colour still leads to what it was opened from.',
+      'The buttons for the colours, such as Reds, are above the fan too, and a tap turns it there. So the button that switches between fan and tiles stays in its place. Switching from a group to the fan shows it turned to that group.',
+      'In a bookmarked colour, the switch “Bookmarked / All colours” is gone. A small fan beside the bookmark is the one way out: you stay on the same colour and swipe through all of them from there. Then the button is gone, until you open a bookmarked colour again.',
+      'The icon of the colour fan has two separate strips now, held together by the pin.',
+    ],
+  ],
+  [
     '0.120',
     '1 Jan 2027, 16:38',
     [

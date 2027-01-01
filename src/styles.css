@@ -4785,21 +4785,6 @@ button small > .ral {
   box-shadow: none;
   color: #1d1d1d;
 }
-/* what a swipe goes through: on white, in its greys */
-#swatches .seg {
-  margin-top: 16px;
-  background: #ececec;
-}
-#swatches .seg button {
-  min-height: 48px;
-  padding: 0 6px;
-  font-size: 17px;
-  color: #4a4a4a;
-}
-#swatches .seg .on {
-  background: #1d1d1d;
-  color: #fff;
-}
 #phone #swatches button:active {
   background: #dcdcdc;
   box-shadow: none;
@@ -5747,6 +5732,9 @@ button small > .ral {
 #view:has(#fan) > * {
   flex: none;
 }
+#view:has(#fan) > .filters {
+  margin-bottom: 12px; /* as far as above the tiles, so the button that changes between them stays in its place */
+}
 #view:has(#fan) > #hits {
   flex: 1 0 auto;
   display: flex;
@@ -5754,7 +5742,7 @@ button small > .ral {
 }
 #fan {
   container: fan / size;
-  flex: 1 0 300px;
+  flex: 1 0 288px;
   max-height: 620px;
   display: grid;
   grid-template-columns: max-content;

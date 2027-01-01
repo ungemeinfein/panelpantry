@@ -89,7 +89,7 @@ const actions = {
     emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     for (const f of Object.values(state.uf || {})) Object.assign(f, blankSupplyFilter()); // the sorting stays, as in My stock
-    if (state.fan) Object.assign(state.fan, { g: '', txt: null, from: [] });
+    if (state.fan) Object.assign(state.fan, { list: 0, g: '', txt: null }); // always as the fan it is called after
     state.job = 0;
     state.find.got = 0;
     state.hist = [];

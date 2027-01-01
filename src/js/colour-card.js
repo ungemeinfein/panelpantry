@@ -71,8 +71,8 @@ const colourButton = (code, look) =>
     ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code, look)}<span class="vh">${tr(', show full screen')}</span>${icon('more')}</button>`
     : ralHtml(code, look);
 
-// while it is open: codes = what a swipe goes through, at = the one on show. Where that is only some of the colours: some = their name and how to get
-// their codes, all = 1 while it goes through all of them instead, last = the one of them that was on show before
+// while it is open: codes = what a swipe goes through, at = the one on show, few = those are the
+// bookmarked ones only
 let swatches = null;
 
 // to the paint he has in this colour, or all of them. Only from the fan: elsewhere it is opened to look, and closing leads back there
@@ -90,26 +90,18 @@ const tinyInk = (code) => {
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff';
 };
-// Where a swipe goes through some of the colours only, bookmarked ones, a group or what was searched for: on to all of them and back, staying on
-// the same colour in the same view
-const swipeSwitch = () =>
-  swatches.some
-    ? `<div class="seg" role="group" aria-label="${tr('Swipe through')}">${[
-        ['', swatches.some.name],
-        ['1', tr('All colours')],
-      ]
-        .map(([v, t]) => {
-          const on = !!v === !!swatches.all;
-          return `<button data-a="swipeall" data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${on}">${t}</button>`;
-        })
-        .join('')}</div>`
+// The one way out of the bookmarked ones: still the same colour in the same view, but from now on a swipe goes through all there are. Gone once it
+// was used; the way back is the page of the bookmarked ones, which closing leads to
+const allColoursButton = () =>
+  swatches.few
+    ? `<button data-a="allcolours" aria-label="${tr('Swipe through all colours')}">${icon('fan')}</button>`
     : '';
 const cardHtml = (v, hint) =>
-  `<article data-v="${v}" inert><div data-a="barecolour" style="--colour:${ralColour(v)};color:${tinyInk(v)}">${hint ? `<p class="tip swipe">${icon('along')}${tr('Swipe to move between colours')}</p>` : ''}</div><section><div class="two">${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<i aria-hidden="true">·</i><span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
+  `<article data-v="${v}" inert><div data-a="barecolour" style="--colour:${ralColour(v)};color:${tinyInk(v)}">${hint ? `<p class="tip swipe">${icon('along')}${tr('Swipe to move between colours')}</p>` : ''}</div><section><div class="two">${allColoursButton()}${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<i aria-hidden="true">·</i><span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
     v,
   )
     .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
-    .join('')}</dl>${colourLink(v)}</div>${swipeSwitch()}</section></article>`;
+    .join('')}</dl>${colourLink(v)}</div></section></article>`;
 const cardAt = (i) => $('swatches').children[i];
 // how far it is from one card to the next
 const cardStep = () => (swatches.codes.length > 1 ? cardAt(1).offsetLeft - cardAt(0).offsetLeft : 1);
@@ -139,11 +131,11 @@ function useCard(at) {
   if (!was || focused) $('shut').focus({ preventScroll: true }); // or the keys would lead nowhere
 }
 const showCards = (hint) => ($('swatches').innerHTML = swatches.codes.map((c) => cardHtml(c, hint)).join(''));
-function openColours(codes, v, some) {
+function openColours(codes, v, few) {
   if ($('full').open) return;
   const many = codes.length > 1,
     hint = many && !fanState().swiped;
-  swatches = { codes, at: codes.indexOf(v), some: codes.length < fanOrder.length && some };
+  swatches = { codes, at: codes.indexOf(v), few };
   $('full').className = 'colour';
   $('full').innerHTML =
     `<div id="swatches"${hint ? ' class="first"' : ''}></div><div id="said" role="status"></div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
@@ -183,20 +175,13 @@ Object.assign(actions, {
   showcolour({ v }) {
     if (isRal(v)) openColours(fanOrder, v);
   },
-  swipeall({ v }) {
-    const s = swatches,
-      now = s.codes[s.at],
-      all = v === '1';
-    if (all === !!s.all) return;
-    const codes = all ? fanOrder : s.some.codes(); // afresh: a bookmark may have come or gone meanwhile
-    if (!codes.length) return;
-    if (all) s.last = now;
-    const to = [now, s.last].find((c) => codes.includes(c)) || codes[0];
-    Object.assign(s, { codes, all, at: codes.indexOf(to) });
+  allcolours() {
+    const now = swatches.codes[swatches.at];
+    swatches = { codes: fanOrder, at: fanOrder.indexOf(now) };
     showCards();
-    toSwatch(s.at);
-    useCard(s.at);
-    document.querySelector('#full .now .seg .on').focus({ preventScroll: true });
+    toSwatch(swatches.at);
+    useCard(swatches.at);
+    sayColour(tr('Now you swipe through all colours'));
   },
   barecolour() {
     if (justPulled()) return;

@@ -4699,7 +4699,20 @@ test('the colour fan: every RAL colour to turn or as tiles, one by one in full s
     await page.goBack();
     await atRest(21);
     assert.ok((await front()).includes(last));
-    // as tiles, by groups, with a tick on what is there; the look stays for the next time, the group doesn't
+    // a group turns it there. The button for the tiles stays where it is, and from a group the fan is turned to it
+    const held = () => page.locator('#fanswitch').boundingBox(),
+      frontIs = (code) =>
+        page.waitForFunction((c) => document.querySelector('.strip.front')?.innerText.includes(c), code);
+    await page.tap('#b-fangroup-yellow');
+    await frontIs('1003');
+    const place = await held();
+    await page.tap('#fanswitch');
+    assert.deepEqual(await held(), place);
+    await page.tap('#b-fangroup-blue');
+    await page.tap('#fanswitch');
+    await frontIs('5015');
+    assert.deepEqual(await held(), place);
+    // as tiles, by groups, with a tick on what is there. The next time it is a fan again
     await page.tap('#fanswitch');
     assert.equal(await page.locator('.fan button').count(), 216);
     // all of the same height, however long the name
@@ -4719,7 +4732,8 @@ test('the colour fan: every RAL colour to turn or as tiles, one by one in full s
     await page.tap('#back');
     await page.tap('#back');
     await page.tap('#b-start-fan');
-    assert.equal(await page.locator('.fan button').count(), 216);
+    assert.equal(await page.locator('.strip button').count(), 216);
+    assert.equal(await page.locator('.fan button').count(), 0);
     // found by its name
     await page.tap('#search');
     await page.fill('#n-search', 'anthrazit');
@@ -4820,6 +4834,7 @@ test('colours are bookmarked from full screen, and shown together on a page of t
     await page.tap('#savecolour');
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.querySelector('#full .now [data-a=savecolour]').ariaPressed === 'false');
+    await page.waitForSelector('#swatches:not(.moving)');
     await page.tap('#shut');
     // together, the last one first or by colour, with nothing else to swipe to
     await page.tap('#bookmarks');
@@ -4834,22 +4849,23 @@ test('colours are bookmarked from full screen, and shown together on a page of t
     await page.tap('#flip');
     assert.deepEqual(await order(), ['5010', '3003']);
     assert.match(await page.locator('#count').innerText(), /2 colours/);
-    // from one of them on to all colours and back, on the same card all the time
+    // from one of them on to all colours, on the same card, with a button that is there once
     await page.tap('#fan-5010');
-    const shown = () => page.locator('#full .now h2').innerText(),
-      swipe = (v) => page.tap(`#full .now [data-a=swipeall][data-v="${v}"]`);
-    await swipe('1');
+    assert.equal(await page.locator('#full article').count(), 2);
+    await page.tap('#full .now [data-a=allcolours]');
     assert.equal(await page.locator('#full article').count(), 216);
-    assert.equal(await shown(), 'RAL 5010');
+    assert.equal(await page.locator('#full .now h2').innerText(), 'RAL 5010');
+    assert.equal(await page.locator('[data-a=allcolours]').count(), 0);
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.querySelector('#full .now h2').innerText !== 'RAL 5010');
-    await swipe(''); // that one is not bookmarked, so it is the one he came from
-    assert.equal(await page.locator('#full article').count(), 2);
-    assert.equal(await shown(), 'RAL 5010');
-    await page.waitForTimeout(300);
-    assert.equal(await shown(), 'RAL 5010');
+    await page.waitForSelector('#swatches:not(.moving)');
+    await page.tap('#shut');
+    assert.equal(await page.locator('#where').innerText(), 'Bookmarked colours');
+    await page.tap('#fan-5010');
+    assert.equal(await page.locator('#full .now [data-a=allcolours]').count(), 1);
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.querySelector('#full .now h2').innerText === 'RAL 3003');
+    await page.waitForSelector('#swatches:not(.moving)');
     assert.equal(await page.locator('#full article').count(), 2);
     await page.tap('#savecolour');
     assert.equal(await pressed(), 'false');

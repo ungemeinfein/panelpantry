@@ -3,11 +3,11 @@
 //
 //   the fan   after the paper one of a paint shop, but only the idea of it: plain strips side by side, none on top of another, and the
 //             chosen one stands upright with a dot below, while the numbers on the others are dimmed. They are in the order of the rainbow, so what is alike lies side by side. Browns are with the yellows and reds they are made of, greys, white and black are at the end
-//   the tiles two beside each other, by number, with a chip for each group of colours. Searching always shows these
+//   the tiles two beside each other, by number. The chips above, one for each group of colours, turn the fan there, and leave only those as tiles. Searching always shows these
 //
 // In both a tap opens the colour full screen, where a swipe leads to the next one, see colour-card.js. What he has in stock has a tick.
 //
-//   state.fan   list 1 = as tiles (stays as it is), g = the group that is picked, txt = what is searched for, see search.js,
+//   state.fan   list 1 = as tiles, until it is opened from the home screen again, g = the group that is picked, txt = what is searched for, see search.js,
 //               sort = how the bookmarked ones are sorted, see saved-colours.js
 
 const fanState = () => (state.fan ??= { g: '', txt: null });
@@ -35,6 +35,15 @@ const fanStrips = (() => {
   ].map((strip) => strip.sort(byLight).map(([c]) => c));
 })();
 const fanOrder = fanStrips.flat();
+// where the fan turns to for a group: the strip with most of it, where a colour that is in other groups too, like an orange brown, counts for
+// less. Of several the one in the middle
+const stripOf = (k) => {
+  const groups = Object.fromEntries(Object.keys(COLOUR_GROUPS).map((g) => [g, ralsIn(g)])),
+    shares = (c) => Object.values(groups).filter((codes) => codes.includes(c)).length,
+    has = fanStrips.map((s) => s.reduce((n, c) => n + (groups[k].includes(c) && 1 / shares(c)), 0)),
+    most = has.map((n, i) => (n > Math.max(...has) - 0.01 ? i : -1)).filter((i) => i >= 0);
+  return most[Math.floor((most.length - 1) / 2)];
+};
 
 // ---- the screen
 
@@ -76,7 +85,7 @@ Object.assign(screens, {
       groups = Object.keys(COLOUR_GROUPS).filter((k) => k !== CLEAR);
     return {
       h: `<h1 class="vh">${tr('Colour fan')}</h1>${searchHtml()}${
-        tiles && typeof txt !== 'string'
+        typeof txt !== 'string'
           ? filterChips(
               groups.map((k) => {
                 const name = `${groupDot(k)}${COLOUR_GROUPS[k][2]}`;
@@ -171,24 +180,24 @@ function showInFan(code) {
 
 Object.assign(actions, {
   fanview() {
-    fanState().list = fanState().list ? 0 : 1;
+    const f = fanState();
+    f.list = f.list ? 0 : 1;
+    if (!f.list && COLOUR_GROUPS[f.g]) fanAt = stripOf(f.g); // the fan shows them all, turned to what he was looking at
+    f.g = '';
     render();
   },
-  // a second tap shows all of them again
+  // the fan turns there, the tiles are only these then, until a second tap shows all of them again
   fangroup(d) {
     const f = fanState();
+    if (!fanAsTiles()) return turnFan(stripOf(d.v), 1);
     f.g = f.g === d.v ? '' : d.v;
     render();
     $('view').scrollTop = 0;
   },
   fancolour(d) {
     if (justPulled()) return;
-    const { g, txt } = fanState(),
-      some =
-        state.v === 'bookmarks'
-          ? { name: tr('Bookmarked|colours'), codes: savedCodes }
-          : { name: typeof txt === 'string' ? tr('Found|colours') : COLOUR_GROUPS[g]?.[2], codes: fanCodes };
-    openColours(some.codes(), d.v, some);
+    const few = state.v === 'bookmarks';
+    openColours(few ? savedCodes() : fanCodes(), d.v, few);
   },
   // from full screen: the paint he has in this colour, or all of them
   colourstock(d) {

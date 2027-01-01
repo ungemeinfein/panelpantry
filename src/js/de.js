@@ -117,9 +117,8 @@ const DE = {
   '{0} bookmarked colour': '{0} gemerkter Farbton',
   '{0} bookmarked colours': '{0} gemerkte Farbtöne',
   // colour-card.js
-  'Swipe through': 'Wischen durch',
-  'Bookmarked|colours': 'Gemerkte',
-  'Found|colours': 'Gefundene',
+  'Swipe through all colours': 'Durch alle Farbtöne wischen',
+  'Now you swipe through all colours': 'Jetzt mit allen Farbtönen',
   'Bookmark this colour': 'Diesen Farbton merken',
   'Swipe to move between colours': 'Wischen für andere Farbtöne',
   'Tap again to leave full screen': 'Noch einmal tippen, um zurückzukommen',
