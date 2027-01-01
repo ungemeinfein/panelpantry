@@ -4481,6 +4481,17 @@ dl.details dd {
   font-weight: 400;
   color: var(--soft);
 }
+/* above the keyboard there is little room, and the colours that fit have to be seen there */
+.typing #view:has(#ralnow) h1 {
+  display: none;
+}
+.typing #ralnow h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.typing #ralnow .fan i {
+  flex-basis: 44px;
+}
 /* colours as on a colour fan, as big as two beside each other get, see ralCard() */
 .fan {
   display: grid;

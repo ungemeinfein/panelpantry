@@ -4505,6 +4505,71 @@ test('all RAL colours are there to browse without typing, Colourless first, and 
     assert.match(await page.locator('#r-u_ral').innerText(), /Colourless/);
   }));
 
+test('what fits is in sight above the keyboard while typing a colour: in the form, in the colour fan and in My paint', () =>
+  phone(async (page) => {
+    const keyboard = (open) => page.setViewportSize({ width: 360, height: open ? 440 : 740 }),
+      // all of it between the top bar and the button at the bottom, or the keyboard
+      seen = async (selector) => {
+        await page.waitForSelector('#phone.typing.above');
+        const [b, v] = [await page.locator(selector).boundingBox(), await page.locator('#view').boundingBox()];
+        assert.ok(b && b.y >= v.y && b.y + b.height <= v.y + v.height + 1, `${selector} ${JSON.stringify([b, v])}`);
+      },
+      typed = async (field, text) => {
+        await page.locator(field).tap();
+        await keyboard(1);
+        await page.locator(field).fill('');
+        await page.keyboard.type(text);
+      };
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Shelf', size: '1' });
+    for (const [text, code] of [
+      ['7016', '7016'],
+      ['sulfur', '1016'],
+      ['Schwefel', '1016'],
+    ]) {
+      await page.tap('#r-u_ral');
+      await closeKeyboard(page);
+      await typed('[id="n-sup.ral"]', text);
+      await seen(text === code ? '#showcolour' : `#ral-${code}`);
+      if (text !== code) await page.tap(`#ral-${code}`);
+      else await page.tap('#next');
+      await keyboard(0);
+      assert.match(await page.locator('#r-u_ral').innerText(), new RegExp(`RAL ${code}`));
+    }
+    await page.tap('#next');
+    await page.tap('#search');
+    await typed('#n-search', 'sulf');
+    await seen('.supply b');
+    await keyboard(0);
+    await closeKeyboard(page);
+    // changing one that is there, and a stain, which asks for a wood tone first
+    await page.tap('.supply');
+    await onPage(page, '#u-editsupply');
+    await page.tap('#r-u_type');
+    await page.tap('#b-painttype-stain');
+    await page.tap('#r-u_ral');
+    if (
+      await page
+        .locator('#b-tones-')
+        .innerText()
+        .then((t) => /RAL code/.test(t))
+    )
+      await page.tap('#b-tones-');
+    await closeKeyboard(page);
+    await typed('[id="n-sup.ral"]', '3003');
+    await seen('#showcolour');
+    await page.fill('[id="n-sup.ral"]', 'ruby');
+    await seen('#ral-3003');
+    await page.tap('#ral-3003');
+    await keyboard(0);
+    await page.tap('#next');
+    for (let i = 0; i < 4 && !(await page.locator('#b-start-fan').count()); i++) await page.tap('#back');
+    await page.tap('#b-start-fan');
+    await page.tap('#search');
+    await typed('#n-search', 'sulf');
+    await seen('#fan-1016');
+  }));
+
 test('a colour without a RAL code is described in his own words, and shown and found wherever the code would be', () =>
   phone(async (page) => {
     const field = page.locator('[id="n-sup.ral"]'),

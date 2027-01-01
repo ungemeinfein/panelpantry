@@ -10,8 +10,9 @@ function startTyping(e) {
   scrollBeforeTyping ??= v.scrollTop;
   let n = e.closest('.num,.notef,.partin,.search') || e.closest('li,label,.col2') || e;
   const lone = n.matches('.notef'),
-    // one item after another: what is on the list stays in sight, and so does what a search finds, and scanning instead of typing
-    stays = n.matches('.extra') ? '.others,.others > .rows,.err' : n.matches('.search') ? '#hits' : '.scanit';
+    // one item after another: what is on the list stays in sight, and so does what a search finds, the colours that fit,
+    // and scanning instead of typing
+    stays = n.matches('.extra') ? '.others,.others > .rows,.err' : n.matches('.search') ? '#hits' : '.scanit,#ralnow';
   if (n.matches('.search')) scrollBeforeTyping = 0;
   const pair = n.matches('.col2');
   for (; n !== v; n = n.parentNode)

@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.117.1',
+    '1 Jan 2027, 16:11',
+    [
+      'Entering the colour of a paint, the colours that fit are shown again while you type a number or a name. Since 0.109 they were hidden for as long as the keyboard was open.',
+      'They sit right below the field, in smaller cards as long as the keyboard takes up the room.',
+    ],
+  ],
+  [
     '0.117',
     '1 Jan 2027, 16:20',
     [

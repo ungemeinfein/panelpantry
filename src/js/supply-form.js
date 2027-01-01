@@ -190,6 +190,7 @@ const paintRal = () => {
   if (!$('ralnow')) return;
   const { title, cards } = ralShown(state.sup.ral || '');
   $('ralnow').innerHTML = cards;
+  $('view').scrollTop = 0; // the best ones are on top
   $('ralsaid').textContent = title; // read out, without the cards
 };
 // at the end of "Check and save": the barcodes it has, or a way to scan the first

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-n6CFXWX9fUw75UjBn7efVodH6HroMaWf1y/VFX/LK5s=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+ROvfy4ptDdsyTZqq1eA2bq+UoWKUR+WUuRZaT+1rFo=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4497,6 +4497,17 @@ dl.details dd {
   font-size: 16px;
   font-weight: 400;
   color: var(--soft);
+}
+/* above the keyboard there is little room, and the colours that fit have to be seen there */
+.typing #view:has(#ralnow) h1 {
+  display: none;
+}
+.typing #ralnow h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.typing #ralnow .fan i {
+  flex-basis: 44px;
 }
 /* colours as on a colour fan, as big as two beside each other get, see ralCard() */
 .fan {
@@ -13531,6 +13542,14 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.117.1',
+    '1 Jan 2027, 16:11',
+    [
+      'Entering the colour of a paint, the colours that fit are shown again while you type a number or a name. Since 0.109 they were hidden for as long as the keyboard was open.',
+      'They sit right below the field, in smaller cards as long as the keyboard takes up the room.',
+    ],
+  ],
+  [
     '0.117',
     '1 Jan 2027, 16:20',
     [
@@ -17756,8 +17775,9 @@ function startTyping(e) {
   scrollBeforeTyping ??= v.scrollTop;
   let n = e.closest('.num,.notef,.partin,.search') || e.closest('li,label,.col2') || e;
   const lone = n.matches('.notef'),
-    // one item after another: what is on the list stays in sight, and so does what a search finds, and scanning instead of typing
-    stays = n.matches('.extra') ? '.others,.others > .rows,.err' : n.matches('.search') ? '#hits' : '.scanit';
+    // one item after another: what is on the list stays in sight, and so does what a search finds, the colours that fit,
+    // and scanning instead of typing
+    stays = n.matches('.extra') ? '.others,.others > .rows,.err' : n.matches('.search') ? '#hits' : '.scanit,#ralnow';
   if (n.matches('.search')) scrollBeforeTyping = 0;
   const pair = n.matches('.col2');
   for (; n !== v; n = n.parentNode)
@@ -20662,6 +20682,7 @@ const paintRal = () => {
   if (!$('ralnow')) return;
   const { title, cards } = ralShown(state.sup.ral || '');
   $('ralnow').innerHTML = cards;
+  $('view').scrollTop = 0; // the best ones are on top
   $('ralsaid').textContent = title; // read out, without the cards
 };
 // at the end of "Check and save": the barcodes it has, or a way to scan the first
@@ -31626,7 +31647,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-1f6e854c') {
+    if (all.length && all.at(-1) !== 'sheet-stock-6f37ad7b') {
       due = true;
       swap();
     }
