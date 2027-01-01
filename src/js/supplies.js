@@ -1,10 +1,10 @@
 // Supplies: hardware, screws and paint. Unlike wood they are only counted, never measured.
 //
-//   state.supplies  id, k = how it is counted: piece (hinges), box (screws), bucket (paint, varnish and everything else liquid) or
-//                   can (paint in a spray can),
+//   state.supplies  id, k = how it is counted: piece (hinges), box (screws), bucket or tin (paint, varnish and everything
+//                   else liquid) or can (paint in a spray can),
 //                   name, q = how many are there, of all but pieces the unopened ones, o = how many are open. On the
 //                   screen it is always both together, “3 buckets, 1 open”, see supplyTotal() and allOf(),
-//                   ml = size of a bucket or spray can in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
+//                   ml = size of a bucket, tin or spray can in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
 //                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces
@@ -49,6 +49,7 @@ const NUMBER_WORDS = {
   piece: (n) => piecesText(n),
   box: (n) => trN(n, '1 box', '{0} boxes'),
   bucket: (n) => trN(n, '1 bucket', '{0} buckets'),
+  tin: (n) => trN(n, '1 tin', '{0} tins'),
   can: (n) => trN(n, '1 spray can', '{0} spray cans'),
   item: (n) => trN(n, '1 item', '{0} items'),
   litre: (n) => trN(n, '1 litre', '{0} litres'),
@@ -57,7 +58,7 @@ const NUMBER_WORDS = {
 };
 const plural = (n, word) => NUMBER_WORDS[word](n);
 const volumeText = (ml) => (ml >= 1000 ? plural(ml / 1000, 'litre') : `${ml} ml`);
-// the size of a paint, and what it comes in where that is not a bucket: it makes another product of it
+// the size of a paint, and that it is a spray can, as that is another product. Bucket or tin says nothing about the paint
 const paintSize = (s) => (s.k === 'can' ? tr`Spray can ${volumeText(s.ml)}` : volumeText(s.ml));
 // the same beside amountText(), which says “2 spray cans” already as long as there are any
 const sizeBeside = (s) => (supplyTotal(s) ? volumeText(s.ml) : paintSize(s));
@@ -129,7 +130,7 @@ function migrateSupplies() {
 function readSupplies(list, photos, locs) {
   const count = (x) => Math.min(MOST_SUPPLY, Math.floor(toNumber(x))),
     text = (x) => String(x ?? '').slice(0, 80);
-  return (Array.isArray(list) ? list : [])
+  const all = (Array.isArray(list) ? list : [])
     .map((s) => ({
       k: ['piece', 'box', ...Object.keys(CONTAINERS)].includes(s?.k) ? s.k : '',
       name: text(s?.name).trim(),
@@ -155,6 +156,7 @@ function readSupplies(list, photos, locs) {
     }))
     .filter((s) => s.k && s.name && (!inPaint(s) || s.ml))
     .map((s) => ({ id: newId(), ...s }));
+  return bucketsToTins(all);
 }
 
 function paintBought() {
@@ -204,19 +206,19 @@ const supplyCounter = (s) => {
   return `<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="${tr('One fewer')}"${n ? '' : ' disabled'}>−1</button><div class="tally"><span>${tr('In stock')}</span><output id="n-${path}" data-in="${path}">${n}</output><span>${unit}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="${tr('One more')}"${n < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>`;
 };
 const openText = (s) =>
-  s.k === 'box' ? tr('Open a new box') : s.k === 'can' ? tr('Open a new spray can') : tr('Open a new bucket');
+  ({
+    box: tr('Open a new box'),
+    can: tr('Open a new spray can'),
+    tin: tr('Open a new tin'),
+    bucket: tr('Open a new bucket'),
+  })[s.k];
 const emptyText = (s) =>
-  s.k === 'box'
-    ? s.o > 1
-      ? tr('An open box is empty')
-      : tr('The open box is empty')
-    : s.k === 'can'
-      ? s.o > 1
-        ? tr('An open spray can is empty')
-        : tr('The open spray can is empty')
-      : s.o > 1
-        ? tr('An open bucket is empty')
-        : tr('The open bucket is empty');
+  ({
+    box: [tr('The open box is empty'), tr('An open box is empty')],
+    can: [tr('The open spray can is empty'), tr('An open spray can is empty')],
+    tin: [tr('The open tin is empty'), tr('An open tin is empty')],
+    bucket: [tr('The open bucket is empty'), tr('An open bucket is empty')],
+  })[s.k][+(s.o > 1)];
 // the same on two buttons side by side, where there is no room for what it is. In German a bucket needs other words than the rest
 const openShort = (s) => (s.k === 'bucket' ? tr('Open another') : tr('Open another|box'));
 const emptyShort = (s) =>

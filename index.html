@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zBZtpgtaF1yUORQljsVD0sBBOxEIPTEQfJr38Ge3vXI=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KDoThVPCezahkDFtj+mMjhnKOH4+7GJ+SQ1A/mAZeD8=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1361,6 +1361,9 @@ h1 > #howmany {
   padding-inline: 2px;
   font-size: 17px;
   white-space: nowrap;
+}
+.seg.holds {
+  grid-template-columns: 1fr 0.8fr 1.3fr;
 }
 .seg .on {
   background: var(--accent);
@@ -5066,6 +5069,42 @@ button small > .ral {
     grid-column-start: 6;
   }
 }
+/* My paint: a name instead of a size, and how many are open needs more room than its thickness */
+#deckcard strong {
+  overflow: hidden;
+  padding-right: 52px;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#phone #deckcard.named {
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+}
+#phone #deckcard.named > span:nth-child(n) {
+  grid-column: span 6;
+  padding: 0 4px 0 10px;
+}
+#phone #deckcard.named > span:is(:nth-child(2), :nth-child(5)) {
+  grid-column: 1 / span 11;
+  padding-left: var(--inset);
+}
+#phone #deckcard.named > span:nth-child(4) {
+  grid-column: span 7;
+}
+#phone #deckcard.named > span:nth-child(5) {
+  grid-column: 1 / span 14;
+}
+#phone #deckcard.named > span:nth-child(6) {
+  grid-column: 15 / -1;
+}
+#phone #deckcard.named > span:nth-child(5):last-child {
+  grid-column: 1 / -1;
+}
+#deckcard .ral {
+  width: 16px;
+  height: 16px;
+  vertical-align: -2px;
+}
 /* where in the row he is: a piece of line for each group */
 #deckbar {
   position: relative;
@@ -6361,6 +6400,9 @@ const DE = {
   '1 bucket': '1 Eimer',
   '{0} buckets': '{0} Eimer',
   Bucket: 'Eimer',
+  Tin: 'Dose',
+  '1 tin': '1 Dose',
+  '{0} tins': '{0} Dosen',
   'Spray can': 'Spraydose',
   '1 spray can': '1 Spraydose',
   '{0} spray cans': '{0} Spray\u00addosen',
@@ -6387,6 +6429,9 @@ const DE = {
   'The open box is empty': 'Die offene Packung ist leer',
   'An open bucket is empty': 'Ein offener Eimer ist leer',
   'The open bucket is empty': 'Der offene Eimer ist leer',
+  'Open a new tin': 'Neue Dose öffnen',
+  'An open tin is empty': 'Eine offene Dose ist leer',
+  'The open tin is empty': 'Die offene Dose ist leer',
   'Open a new spray can': 'Neue Spraydose öffnen',
   'An open spray can is empty': 'Eine offene Spraydose ist leer',
   'The open spray can is empty': 'Die offene Spraydose ist leer',
@@ -6436,6 +6481,7 @@ const DE = {
   'Such as Screws': 'Zum Beispiel Schrauben',
   'Such as Hinge 35 mm': 'Zum Beispiel Topfband 35 mm',
   Container: 'Gebinde',
+  'Tin size': 'Dosengröße',
   'Spray can size': 'Dosengröße',
   'Specify screw size': 'Schraubengröße angeben',
   'Bucket size': 'Eimergröße',
@@ -6743,6 +6789,9 @@ const DE = {
   'As of {0}': 'Stand {0}',
   // deck.js
   'Piece in front': 'Stück vorn',
+  'Paint in front': 'Farbe vorn',
+  // paint-scene.js
+  'No colour': 'Kein Farbton',
   'Show as 3D view': 'Als 3D-Ansicht zeigen',
   'Show as cutting plan': 'Als Schnittplan zeigen',
   'Show as cards': 'Als Karten zeigen',
@@ -6815,6 +6864,7 @@ const MOST = 200, // of one piece, in stock or in a search
   MOST_TEXT = tr`${MOST} pieces is the most`;
 const MOST_SUPPLY = 999; // of one kind of hardware or paint
 const MOST_ML = 1e6, // of a bucket
+  MOST_TIN = 1000, // paint up to here comes in a tin until he says otherwise, more of it in a bucket
   MOST_CAN = 1000, // of a spray can, bigger ones are not made
   MOST_LEN = 2000, // of a screw, and its thickness
   MOST_D = 30;
@@ -6989,7 +7039,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //   saw      the width of the saw blade in mm, set in App settings and the same on all devices; without it KERF counts
 //   flat 1   drawings with cuts show as a flat cutting plan, not in 3D, see plan.js
 //   deck 1   My stock shows as a stack to push through, not as cards, see deck.js
-//   deckFind 1  the same for what Find has found
+//   deckFind 1  the same for what Find has found, deckPaint 1 for My paint
 //   ref      the thing that shows the scale on small drawings, a key of REFERENCES in reference.js; also set there
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   sync     while signed in: what this device and the server agreed on, see sync.js; kept = photos of shared pieces while signed out
@@ -10071,13 +10121,26 @@ function workshopDays() {
 // can come as "White paint", "Paint, white" or "Whitepaint 10 l". This only finds what is worth asking about, see supply-twin.js:
 // nothing is ever put together without his yes.
 //
-// A real difference is never asked about: another size or container, colour, type, item number, or another number in the name (35 and 60 mm).
+// A real difference is never asked about: another size, a spray can, another colour, type, item number, or another number in the name (35 and 60 mm).
 // What one of the two doesn't say is no difference. Then all words of the shorter name have to be in the other, in any order,
 // where a typo or a plural doesn't count. So "White paint" is like "White wall paint", but not like "Blue paint".
 
 // what paint comes in; everything that is counted in one of these is paint
-const CONTAINERS = { bucket: tr('Bucket'), can: tr('Spray can') };
+const CONTAINERS = { bucket: tr('Bucket'), tin: tr('Tin'), can: tr('Spray can') };
 const inPaint = (s) => Object.hasOwn(CONTAINERS, s.k);
+// a tin and a bucket of the same size are the same paint, one of them just ticked differently
+const countedAs = (s) => (s.k === 'tin' ? 'bucket' : s.k);
+
+// Until 0.99 there were no tins, so whatever is small was entered as a bucket. Those become tins, unless they were changed after that:
+// whoever makes a bucket of one again means it. Nothing has to be remembered for it, and every device and backup comes to the same result.
+// Samples from before 0.79 are left alone: they go as soon as they are recognised, see samples.js
+const TINS_SINCE = Date.UTC(2027, 0, 1, 12, 30);
+function bucketsToTins(list) {
+  for (const s of list)
+    if (s.k === 'bucket' && s.ml <= MOST_TIN && Math.max(s.on || 0, s.ed || 0) < TINS_SINCE && !isSampleSupply(s))
+      s.k = 'tin';
+  return list;
+}
 
 const MOST_SIMILAR = 3;
 const NO_MATTER = ['and', 'und', 'with', 'mit', 'for', 'fur', 'of', 'the', 'mm', 'ral'];
@@ -10140,7 +10203,9 @@ function similarSupplies(x, list) {
   return list
     .filter(
       (s) =>
-        s.k === x.k && (!inPaint(x) || s.ml === x.ml) && !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)),
+        countedAs(s) === countedAs(x) &&
+        (!inPaint(x) || s.ml === x.ml) &&
+        !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)),
     )
     .map((s) => [x.no && s.no === x.no ? 0 : nameDistance(x, s), s])
     .filter(([far]) => far < Infinity)
@@ -10669,6 +10734,7 @@ const ICONS = {
     nut: 'M12 2l8.7 5v10L12 22l-8.7-5V7zm0 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
     bucket:
       'M12 3a7 7 0 0 0-7 7H4v2h1.2l1.3 8.3c.1.4.5.7 1 .7h9c.5 0 .9-.3 1-.7L18.8 12H20v-2h-1a7 7 0 0 0-7-7zm0 2a5 5 0 0 1 5 5H7a5 5 0 0 1 5-5z',
+    tin: 'M4 4h16v3H4zM5 8.5h14V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm3 3v5h8v-5z',
     can: 'M10 2h5v3h-5zM9 6h7v2H9zM7 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1zm2 2v4h7v-4zM6 2h2v2H6zM3 1h2v2H3zM3 4h2v2H3z',
     camera:
       'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z',
@@ -12411,6 +12477,18 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.100',
+    '1 Jan 2027, 13:30',
+    [
+      'My paint can be looked at as a row of containers: the small button beside the sorting changes between it and the cards, as for sheet wood. White buckets, metal tins and spray cans stand one behind the other, true to scale, each with a printed card for its colour. Swipe through them, tap the one in front to open it, hold it for its options. They pass beside each other and never through each other.',
+      'The containers look the same for every brand on purpose. Only kind and size differ, and the card shows what is entered: RAL colour, “Transparent” or no colour.',
+      'The card below says type, size, quantity, colour and location, like the one for sheet wood.',
+      '“Tin” is a new container for paint, beside “Bucket” and “Spray can”, also in the filter “Container”. While you type the size of a new paint, up to 1 litre picks “Tin” and more picks “Bucket”; tap another one if that is wrong.',
+      'Paint saved as a bucket of up to 1 litre is a tin now. This happens once; change it under “Edit” where it isn’t right.',
+      'Adding paint: a bucket and a tin of the same size and name count as the same paint when the app asks whether you already have it.',
+    ],
+  ],
   [
     '0.99.3',
     '1 Jan 2027, 13:15',
@@ -18607,11 +18685,11 @@ Object.assign(actions, {
 /* ==== supplies.js ==== */
 // Supplies: hardware, screws and paint. Unlike wood they are only counted, never measured.
 //
-//   state.supplies  id, k = how it is counted: piece (hinges), box (screws), bucket (paint, varnish and everything else liquid) or
-//                   can (paint in a spray can),
+//   state.supplies  id, k = how it is counted: piece (hinges), box (screws), bucket or tin (paint, varnish and everything
+//                   else liquid) or can (paint in a spray can),
 //                   name, q = how many are there, of all but pieces the unopened ones, o = how many are open. On the
 //                   screen it is always both together, “3 buckets, 1 open”, see supplyTotal() and allOf(),
-//                   ml = size of a bucket or spray can in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
+//                   ml = size of a bucket, tin or spray can in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
 //                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces
@@ -18656,6 +18734,7 @@ const NUMBER_WORDS = {
   piece: (n) => piecesText(n),
   box: (n) => trN(n, '1 box', '{0} boxes'),
   bucket: (n) => trN(n, '1 bucket', '{0} buckets'),
+  tin: (n) => trN(n, '1 tin', '{0} tins'),
   can: (n) => trN(n, '1 spray can', '{0} spray cans'),
   item: (n) => trN(n, '1 item', '{0} items'),
   litre: (n) => trN(n, '1 litre', '{0} litres'),
@@ -18664,7 +18743,7 @@ const NUMBER_WORDS = {
 };
 const plural = (n, word) => NUMBER_WORDS[word](n);
 const volumeText = (ml) => (ml >= 1000 ? plural(ml / 1000, 'litre') : `${ml} ml`);
-// the size of a paint, and what it comes in where that is not a bucket: it makes another product of it
+// the size of a paint, and that it is a spray can, as that is another product. Bucket or tin says nothing about the paint
 const paintSize = (s) => (s.k === 'can' ? tr`Spray can ${volumeText(s.ml)}` : volumeText(s.ml));
 // the same beside amountText(), which says “2 spray cans” already as long as there are any
 const sizeBeside = (s) => (supplyTotal(s) ? volumeText(s.ml) : paintSize(s));
@@ -18736,7 +18815,7 @@ function migrateSupplies() {
 function readSupplies(list, photos, locs) {
   const count = (x) => Math.min(MOST_SUPPLY, Math.floor(toNumber(x))),
     text = (x) => String(x ?? '').slice(0, 80);
-  return (Array.isArray(list) ? list : [])
+  const all = (Array.isArray(list) ? list : [])
     .map((s) => ({
       k: ['piece', 'box', ...Object.keys(CONTAINERS)].includes(s?.k) ? s.k : '',
       name: text(s?.name).trim(),
@@ -18762,6 +18841,7 @@ function readSupplies(list, photos, locs) {
     }))
     .filter((s) => s.k && s.name && (!inPaint(s) || s.ml))
     .map((s) => ({ id: newId(), ...s }));
+  return bucketsToTins(all);
 }
 
 function paintBought() {
@@ -18811,19 +18891,19 @@ const supplyCounter = (s) => {
   return `<div class="num"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="${tr('One fewer')}"${n ? '' : ' disabled'}>−1</button><div class="tally"><span>${tr('In stock')}</span><output id="n-${path}" data-in="${path}">${n}</output><span>${unit}</span></div><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="${tr('One more')}"${n < MOST_SUPPLY ? '' : ' disabled'}>+1</button></div>`;
 };
 const openText = (s) =>
-  s.k === 'box' ? tr('Open a new box') : s.k === 'can' ? tr('Open a new spray can') : tr('Open a new bucket');
+  ({
+    box: tr('Open a new box'),
+    can: tr('Open a new spray can'),
+    tin: tr('Open a new tin'),
+    bucket: tr('Open a new bucket'),
+  })[s.k];
 const emptyText = (s) =>
-  s.k === 'box'
-    ? s.o > 1
-      ? tr('An open box is empty')
-      : tr('The open box is empty')
-    : s.k === 'can'
-      ? s.o > 1
-        ? tr('An open spray can is empty')
-        : tr('The open spray can is empty')
-      : s.o > 1
-        ? tr('An open bucket is empty')
-        : tr('The open bucket is empty');
+  ({
+    box: [tr('The open box is empty'), tr('An open box is empty')],
+    can: [tr('The open spray can is empty'), tr('An open spray can is empty')],
+    tin: [tr('The open tin is empty'), tr('An open tin is empty')],
+    bucket: [tr('The open bucket is empty'), tr('An open bucket is empty')],
+  })[s.k][+(s.o > 1)];
 // the same on two buttons side by side, where there is no room for what it is. In German a bucket needs other words than the rest
 const openShort = (s) => (s.k === 'bucket' ? tr('Open another') : tr('Open another|box'));
 const emptyShort = (s) =>
@@ -18995,6 +19075,7 @@ const stepsOf = (s) =>
     piece: ['u_kind', 'u_name', 'u_loc', 'u_form'],
     box: ['u_kind', 'u_name', 'u_size', 'u_loc', 'u_form'],
     bucket: PAINT_STEPS,
+    tin: PAINT_STEPS,
     can: PAINT_STEPS,
   })[s.k];
 const SUPPLY_STEPS = [
@@ -19027,6 +19108,7 @@ const toStep = (v) => {
   const s = state.sup;
   if (v === 'u_name' && !s.name) $('n-sup.name').focus();
   if (v === 'u_size') {
+    followSize();
     const first = $(inPaint(s) ? 'n-sup.amt' : 'n-sup.len');
     if (!first.value) first.focus();
   }
@@ -19045,7 +19127,7 @@ const supplyAnswered = () => {
   go(v, 1);
 };
 const millilitres = (s) => Math.round(toNumber(s.amt) * (s.unit === 'l' ? 1000 : 1));
-// Most paint comes in buckets, so that is what it is until he says otherwise, or the name does. Nearly every spray can has 400 ml
+// Bucket or tin goes by the size until he says otherwise, or the name does. Nearly every spray can has 400 ml
 const USUAL_CAN = { amt: '400', unit: 'ml' };
 const inSprayCan = (name) => /spray|sprüh|aerosol/i.test(name);
 function putInto(s, k) {
@@ -19054,8 +19136,20 @@ function putInto(s, k) {
   if (k === 'can' && !toNumber(s.amt)) Object.assign(s, USUAL_CAN);
   else if (k === 'can' && millilitres(s) > MOST_CAN)
     s.unit = 'ml'; // “400” typed before
-  else if (k === 'bucket' && s.amt === USUAL_CAN.amt && s.unit === USUAL_CAN.unit)
+  else if (k !== 'can' && s.amt === USUAL_CAN.amt && s.unit === USUAL_CAN.unit)
     Object.assign(s, { amt: '', unit: 'l' });
+}
+const sizeLabel = (s) => ({ bucket: tr('Bucket size'), tin: tr('Tin size'), can: tr('Spray can size') })[s.k];
+// while he types the size of something new, the container above it follows, without drawing the field again
+function followSize() {
+  const s = state.sup;
+  if (s.id || s.named || !['bucket', 'tin'].includes(s.k)) return;
+  s.k = millilitres(s) && millilitres(s) <= MOST_TIN ? 'tin' : 'bucket';
+  for (const k in CONTAINERS) {
+    $('is-' + k)?.classList.toggle('on', k === s.k);
+    $('is-' + k)?.setAttribute('aria-pressed', k === s.k);
+  }
+  if ($('n-sup.amt')) $('n-sup.amt').previousSibling.data = sizeLabel(s);
 }
 // what is wrong with the size, if anything
 const sizeError = (s) => {
@@ -19116,8 +19210,8 @@ const eanLinks = (s) =>
     : SCANNER
       ? `<section class="field"><h2>${tr('Barcode')}</h2>${actionButton('supplyfix', 'u_scan', `${icon('barcode')}<span>${tr('Scan the barcode')}</span>`)}</section>`
       : '';
-const twoWays = (label, action, now, choices) =>
-  `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
+const waysHtml = (label, action, now, choices) =>
+  `<div class="seg${choices.length > 2 ? ' holds' : ''}" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
 
 // how many there are, and how many of them are open, as in “3 buckets, 1 open”; also for adding to one that is there, see supply-twin.js
 const countSupply = (x) =>
@@ -19146,7 +19240,7 @@ Object.assign(screens, {
     return {
       h: `${supplyPills(1)}<h1>${inPaint(s) ? tr('Specify size') : tr('Specify screw size')}</h1><div class="partin details">${
         inPaint(s)
-          ? `${twoWays(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', s.k === 'can' ? tr('Spray can size') : tr('Bucket size'), s.amt, 'next', ' inputmode="decimal"')}${twoWays(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div>` // prettier-ignore
+          ? `${waysHtml(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', sizeLabel(s), s.amt, 'next', ' inputmode="decimal"')}${waysHtml(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div>` // prettier-ignore
           : `<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'next', ' inputmode="decimal"')}</div>` // prettier-ignore
       }</div>`,
       b: (inPaint(s) ? '' : actionButton('nosize', '', tr("Doesn't matter"), 'link')) + nextButton(),
@@ -19189,7 +19283,7 @@ Object.assign(screens, {
           ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t || tr('nothing entered'))}`}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
           : '';
     return {
-      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), s.k === 'bucket' && typedSize(s) ? `${CONTAINERS.bucket}, ${typedSize(s)}` : typedSize(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), ralText(readColour(s.ral)), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
+      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), s.k !== 'can' && inPaint(s) && typedSize(s) ? `${CONTAINERS[s.k]}, ${typedSize(s)}` : typedSize(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), ralText(readColour(s.ral)), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
 ${countSupply(s)}
 <section class="field"><h2>${tr('Pictures')}</h2>${
         pics.length
@@ -19211,7 +19305,8 @@ function showSupply(s) {
   state.hist = ['home'];
   if (supplyFilter().txt || !suitsSupplyFilter(supplyFilter())(s)) Object.assign(supplyFilter(), blankSupplyFilter());
   go('supplies', 1);
-  $('supply-' + s.id).scrollIntoView({ block: 'center' });
+  $('supply-' + s.id)?.scrollIntoView({ block: 'center' });
+  showInDeck(s.id);
 }
 
 Object.assign(actions, {
@@ -19267,6 +19362,7 @@ Object.assign(actions, {
   },
   unit(d) {
     state.sup.unit = d.v;
+    followSize();
     render();
   },
   nosize() {
@@ -19903,6 +19999,7 @@ Object.assign(actions, {
 /* ==== supply-list.js ==== */
 // My hardware and My paint: the same list as My stock, with the same filters, count and sorting on top (filterChips and listTools in
 // parts.js). Whatever changes in one of the three lists changes in all of them, or has its reason in docs/list-items.md.
+// My paint can also be looked at as a row of buckets, tins and spray cans, see paint-deck.js.
 //
 //   state.uf  one entry per list, hardware and paint: c, b, p, k, st = what is picked of each filter below, empty = everything;
 //             by and rev = the sorting, txt = what is searched for, see search.js. The picks of an open question are in state.sf.pick, as in My stock
@@ -19996,19 +20093,21 @@ Object.assign(screens, {
       };
     return {
       h: `${head}${searchHtml()}${filterChips(filtersOf(state.tab).map((x) => ['spick', x, SUPPLY_FILTERS[x].name, filterNames(x, f[x])]))}
-${listTools(any ? tr`${list.length} of ${all.length}` : plural(all.length, 'item'), any, all.length > 1)}
+${listTools(any ? tr`${list.length} of ${all.length}` : plural(all.length, 'item'), any, all.length > 1, paint && all.length > 1 ? deckSwitch() : '')}
 <div id="hits">${
         !list.length
           ? `<h2>${tr('Nothing like that on the list.')}</h2>`
-          : by === 'loc'
-            ? unique(list.map((s) => s.loc))
-                .sort(cmp)
-                .map(
-                  (l) =>
-                    `<section class="field"><h2>${esc(nameShown(l)) || tr('No location')}</h2>${listHtml(list.filter((s) => s.loc === l).map((s) => supplyRow(s, { place: false })))}</section>`,
-                )
-                .join('')
-            : listHtml(list.map((s) => supplyRow(s)))
+          : deckOn() && all.length > 1
+            ? deckHtml([list])
+            : by === 'loc'
+              ? unique(list.map((s) => s.loc))
+                  .sort(cmp)
+                  .map(
+                    (l) =>
+                      `<section class="field"><h2>${esc(nameShown(l)) || tr('No location')}</h2>${listHtml(list.filter((s) => s.loc === l).map((s) => supplyRow(s, { place: false })))}</section>`,
+                  )
+                  .join('')
+              : listHtml(list.map((s) => supplyRow(s)))
       }</div>`,
     };
   },
@@ -20585,7 +20684,7 @@ void main(){
 }`,
     `#version 300 es
 ${SCENE_LIGHT}
-in vec3 p; in vec3 n; in float along; out vec4 o; uniform vec2 room; uniform float top; uniform int many; uniform vec4 feet[${SCENE_MOST}]; uniform vec3 feetSize[${SCENE_MOST}];
+in vec3 p; in vec3 n; in float along; out vec4 o; uniform vec2 room; uniform float top; uniform int many; uniform bool oval; uniform vec4 feet[${SCENE_MOST}]; uniform vec3 feetSize[${SCENE_MOST}];
 uniform mat4 low; uniform vec3 lowSize; uniform sampler2DShadow lowDark; uniform sampler2D lowDepths; // the lamp for the wall
 void main(){
   float side = p.x/(room.x*.95), pool = exp(-2.6*side*side)*smoothstep(1.,.75,abs(p.x)/room.x);
@@ -20594,7 +20693,7 @@ void main(){
   float open = 1.;
   for(int i=0;i<many;i++){
     vec2 d = p.xz-feet[i].xy, u = feet[i].zw, m = .5*feetSize[i].xy;
-    vec2 e = abs(vec2(dot(d,u)+m.x, dot(d,vec2(u.y,-u.x))-m.y))-m;
+    vec2 c = vec2(dot(d,u)+m.x, dot(d,vec2(u.y,-u.x))-m.y), e = oval ? vec2((length(c/m)-1.)*min(m.x,m.y),0) : abs(c)-m;
     float far = length(vec3(max(e,0.),p.y)), high = feetSize[i].z;
     open *= 1.-.5*exp(-far/(3.+min(high,150.)*.07));
   }
@@ -20610,31 +20709,33 @@ void main(){
   ],
 };
 
+// two shaders as one program with the places of what it has to be told, or nothing where the phone can't
+function sceneProgram(gl, sources) {
+  const pr = gl.createProgram();
+  sources.forEach((source, i) => {
+    const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    gl.attachShader(pr, s);
+  });
+  ['q', 'n', 'uv'].forEach((name, i) => gl.bindAttribLocation(pr, i, name));
+  gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+  const at = {};
+  for (let i = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
+    const u = gl.getActiveUniform(pr, i).name;
+    at[u.replace('[0]', '')] = gl.getUniformLocation(pr, u);
+  }
+  return { pr, at };
+}
 function getScene() {
   if (scene === 0 || (scene && !scene.gl.isContextLost())) return scene;
   const cv = document.createElement('canvas'),
     gl = cv.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'low-power' });
   if (!gl) return (scene = 0);
   const programs = {};
-  for (const [name, sources] of Object.entries(SCENE_PROGRAMS)) {
-    const pr = gl.createProgram();
-    sources.forEach((source, i) => {
-      const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
-      gl.shaderSource(s, source);
-      gl.compileShader(s);
-      gl.attachShader(pr, s);
-    });
-    gl.bindAttribLocation(pr, 0, 'q');
-    gl.bindAttribLocation(pr, 1, 'n');
-    gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return (scene = 0);
-    const at = {};
-    for (let i = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
-      const u = gl.getActiveUniform(pr, i).name;
-      at[u.replace('[0]', '')] = gl.getUniformLocation(pr, u);
-    }
-    programs[name] = { pr, at };
-  }
+  for (const [name, sources] of Object.entries(SCENE_PROGRAMS))
+    if (!(programs[name] = sceneProgram(gl, sources))) return (scene = 0);
   // a box from 0 to 1, six corners to a side: first the three that are seen, face, right, top, then the others, and the floor
   const corners = [],
     wall = (n, a, b, c, d) => [a, b, c, a, c, d].forEach((q) => corners.push(...q, ...n));
@@ -20740,18 +20841,12 @@ const sceneSpot = ({ width, height, floor, far }, [x, y, z]) => {
     k = far / (far - y * s - z * c);
   return [width / 2 + x * k, height - floor - (y * c - z * s) * k];
 };
-// The sheets: { x, z, a, wide, high, deep, slabs: [how far back each of several alike stands], face, top, side }, each picture as
-// [canvas, share in x, share in y, turned], from the left to the right
-// absent: one of them that casts its shadow but isn't drawn, as it is on its way somewhere else
-function drawScene(camera, sheets, sharp, absent) {
-  const { cv, gl, programs, maps } = scene,
-    { width, height, floor, far, wall = [-320, width * 1.15] } = camera,
+// The camera and the lamps for a room in which nothing is higher than tall or farther back than behind. Comes back as what starts a
+// program and tells it all of that; which = the lamp, 1 = the one for the wall
+function sceneView({ width, height, floor, far, wall = [-320, width * 1.15] }, tall, behind) {
+  const { gl, maps } = scene,
     c = Math.cos(SCENE_TILT),
-    s = Math.sin(SCENE_TILT),
-    pw = Math.round(width * sharp),
-    ph = Math.round(height * sharp);
-  if (cv.width !== pw) cv.width = pw;
-  if (cv.height !== ph) cv.height = ph;
+    s = Math.sin(SCENE_TILT);
   // the camera; the floor stays where it is in the picture, so it is shifted instead of turned further
   const near = far * 0.5,
     back = far * 2.5,
@@ -20769,14 +20864,13 @@ function drawScene(camera, sheets, sharp, absent) {
     eye = matrix(rows);
   // the lamp, with just what can be seen in its view
   const room = [width / 2 + 60, 620],
-    tall = Math.max(40, ...sheets.map((e) => e.high)) + 4,
     shine = (from) => {
       const L = unit(from),
         R = unit(cross([0, 1, 0], L)),
         U = cross(L, R),
         span = [R, U, L].map((v) => {
           const d = [];
-          for (const x of [-room[0] - 130, room[0] + 130]) for (const y of [0, tall]) for (const z of [-330, 170]) d.push(dot(v, [x, y, z])); // prettier-ignore
+          for (const x of [-room[0] - 130, room[0] + 130]) for (const y of [0, tall]) for (const z of [-behind, 170]) d.push(dot(v, [x, y, z])); // prettier-ignore
           return [Math.min(...d), Math.max(...d)];
         });
       return {
@@ -20793,8 +20887,7 @@ function drawScene(camera, sheets, sharp, absent) {
       };
     },
     lamps = [SCENE_LAMP, SCENE_LOW].map(shine);
-  const use = (name, which = 0) => {
-    const { pr, at } = programs[name];
+  const use = ({ pr, at }, which = 0) => {
     gl.useProgram(pr);
     const { lamp, L, size } = lamps[which];
     if (at.lamp) gl.uniformMatrix4fv(at.lamp, false, lamp);
@@ -20803,10 +20896,75 @@ function drawScene(camera, sheets, sharp, absent) {
     if (at.depths) gl.uniform1i(at.depths, maps[which].first + 1);
     if (at.toLamp) gl.uniform3fv(at.toLamp, L);
     if (at.lampSize) gl.uniform3fv(at.lampSize, size);
+    if (at.cam) gl.uniform3f(at.cam, 0, far * s, far * c);
     if (at.room) gl.uniform2fv(at.room, room);
     if (at.wall) gl.uniform2fv(at.wall, wall);
     return at;
   };
+  use.lamps = lamps;
+  return use;
+}
+// What the lamps see, then an empty picture with their shadows ready to be read. drawAll(n) draws everything as lamp n sees it
+function sceneShadows(drawAll) {
+  const { gl, maps, cv } = scene;
+  // their own picture must not be held as a texture meanwhile
+  holdMaps(false);
+  for (const n of [0, 1]) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, maps[n].frame);
+    gl.viewport(0, 0, maps[n].w, maps[n].h);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    drawAll(n);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  holdMaps(true);
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+}
+// last of all, behind everything. feet: where each thing stands, as [x, z, cos, sin] of its near right corner and [width, depth, height];
+// oval: they are round
+function drawStage({ width, height, floor, far, wall = [-320, width * 1.15] }, use, feet, oval) {
+  const { gl, programs, maps } = scene,
+    { lamp, size } = use.lamps[1],
+    at = use(programs.stage),
+    c = Math.cos(SCENE_TILT),
+    s = Math.sin(SCENE_TILT),
+    over = height - floor,
+    near = feet.slice(0, SCENE_MOST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.disable(gl.CULL_FACE);
+  gl.uniformMatrix4fv(at.low, false, lamp);
+  gl.uniform3fv(at.lowSize, size);
+  gl.uniform1i(at.lowDark, maps[1].first);
+  gl.uniform1i(at.lowDepths, maps[1].first + 1);
+  // the height at which the wall leaves the picture; until there its light has faded
+  gl.uniform1f(at.top, ((over * (far - wall[0] * c)) / far + wall[0] * s) / (c + (over * s) / far));
+  gl.uniform1i(at.oval, oval ? 1 : 0);
+  gl.uniform1i(at.many, near.length);
+  if (near.length) {
+    gl.uniform4fv(
+      at.feet,
+      near.flatMap(([spot]) => spot),
+    );
+    gl.uniform3fv(
+      at.feetSize,
+      near.flatMap(([, size]) => size),
+    );
+  }
+  gl.drawArraysInstanced(gl.TRIANGLES, 30, 6, SCENE_BENDS * (SCENE_RISE + 2));
+}
+// The sheets: { x, z, a, wide, high, deep, slabs: [how far back each of several alike stands], face, top, side }, each picture as
+// [canvas, share in x, share in y, turned], from the left to the right
+// absent: one of them that casts its shadow but isn't drawn, as it is on its way somewhere else
+function drawScene(camera, sheets, sharp, absent) {
+  const { cv, gl, programs } = scene,
+    { width, height } = camera,
+    pw = Math.round(width * sharp),
+    ph = Math.round(height * sharp);
+  if (cv.width !== pw) cv.width = pw;
+  if (cv.height !== ph) cv.height = ph;
+  const use = sceneView(camera, Math.max(40, ...sheets.map((e) => e.high)) + 4, 330);
   const stand = (at, e, slab) => {
     gl.uniform4f(at.at, e.x, e.z, Math.cos(e.a), Math.sin(e.a));
     gl.uniform4f(at.size, e.wide, e.high, e.deep, slab);
@@ -20814,27 +20972,15 @@ function drawScene(camera, sheets, sharp, absent) {
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
   gl.disable(gl.BLEND);
-  // what the lamp sees. Its own picture must not be held as a texture meanwhile
-  holdMaps(false);
-  let at;
-  lamps.forEach((_, n) => {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, maps[n].frame);
-    gl.viewport(0, 0, maps[n].w, maps[n].h);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    at = use('depth', n);
+  sceneShadows((n) => {
+    const at = use(programs.depth, n);
     for (const e of sheets)
       for (const slab of e.slabs) {
         stand(at, e, slab);
         gl.drawArrays(gl.TRIANGLES, 0, 36);
       }
   });
-  // what the viewer sees
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  holdMaps(true);
-  gl.viewport(0, 0, pw, ph);
-  gl.clearColor(0, 0, 0, 0);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  at = use('board');
+  let at = use(programs.board);
   gl.uniform1i(at.wood, 0);
   sheets.forEach((e, i) => {
     if (e === absent) return;
@@ -20854,24 +21000,7 @@ function drawScene(camera, sheets, sharp, absent) {
       });
     }
   });
-  gl.enable(gl.BLEND);
-  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.disable(gl.CULL_FACE);
-  at = use('stage');
-  gl.uniformMatrix4fv(at.low, false, lamps[1].lamp);
-  gl.uniform3fv(at.lowSize, lamps[1].size);
-  gl.uniform1i(at.lowDark, maps[1].first);
-  gl.uniform1i(at.lowDepths, maps[1].first + 1);
-  // the height at which the wall leaves the picture; until there its light has faded
-  const over = height - floor;
-  gl.uniform1f(at.top, ((over * (far - wall[0] * c)) / far + wall[0] * s) / (c + (over * s) / far));
-  const feet = sheets.slice(0, SCENE_MOST);
-  gl.uniform1i(at.many, feet.length);
-  if (feet.length) {
-    gl.uniform4fv(at.feet, feet.flatMap((e) => [e.x, e.z, Math.cos(e.a), Math.sin(e.a)])); // prettier-ignore
-    gl.uniform3fv(at.feetSize, feet.flatMap((e) => [e.wide, e.slabs.at(-1) + e.deep, e.high])); // prettier-ignore
-  }
-  gl.drawArraysInstanced(gl.TRIANGLES, 30, 6, SCENE_BENDS * (SCENE_RISE + 2));
+  drawStage(camera, use, sheets.map((e) => [[e.x, e.z, Math.cos(e.a), Math.sin(e.a)], [e.wide, e.slabs.at(-1) + e.deep, e.high]])); // prettier-ignore
   // pictures nobody needs any more
   for (const canvas of [...scene.pictures.keys()].slice(0, Math.max(0, scene.pictures.size - 90))) dropPicture(canvas);
 }
@@ -20950,6 +21079,17 @@ function drawLoose(width, height, sharp, e, pose) {
 // all it offers is there a second time: the slider below names each piece and moves the row, the text under the picture is a
 // button that opens the piece, and the dots beside it lead to the menu that holding a sheet opens.
 // A browser without WebGL 2 has no stack and no button for it.
+//
+// My paint has it too, with containers instead of sheets, see paint-deck.js. What the finger, the keyboard and the card do is the same and
+// stands here. What is in the row, where it stands, how it is drawn and what the card says is different and stands in DECK_KINDS:
+//   floor    px from the lower edge of the picture to the front of the row
+//   slide    what the slider is called
+//   find     the item behind an id
+//   measure  sizes of all in deckRow, px for the screen
+//   draw     everything, with place at in front (between two whole numbers on the way), pulled aside by over where there is no more
+//   hit      which one is at that spot of the picture, −1 = none
+//   card     [title, facts] for frontCard(), dots = the button for its menu, words = the same for a screen reader
+//   tap, hold  the actions that open its page and its menu; row = how the id of its card in the list begins
 
 const DECK_TURN = (56 * Math.PI) / 180, // how far those in the rack are turned away
   DECK_REST = (17 * Math.PI) / 180, // and the one in front, so that it still shows its edge
@@ -20961,6 +21101,8 @@ const DECK_TURN = (56 * Math.PI) / 180, // how far those in the rack are turned 
   DECK_HOLD = 500, // ms until a press is a hold
   SLAB_GAP = 2.5, // px between several alike
   BAR_GAP = 4; // px between two groups in the bar below
+const DECK_KINDS = {};
+const deckKind = () => DECK_KINDS[state.v === 'supplies' ? 'paint' : 'wood'];
 let deckRow = [], // the sheets, from left to right
   deckAt = 0, // what is in front; between two whole numbers while it moves
   deckId = 0, // the piece that is or will be in front, which finds it again after the list has changed
@@ -20977,8 +21119,8 @@ let deckRow = [], // the sheets, from left to right
   deckSharp = 3; // at most so many dots for a px while it moves, fewer on a phone that can't keep up
 
 const deckCan = () => scene !== 0 && !!window.WebGL2RenderingContext;
-const deckKey = () => (state.v === 'results' ? 'deckFind' : 'deck');
-const deckOn = () => !!state[deckKey()] && deckCan();
+const deckKey = () => ({ results: 'deckFind', supplies: 'deckPaint' })[state.v] || 'deck';
+const deckOn = () => !!state[deckKey()] && deckCan() && !(state.v === 'supplies' && state.tab !== 'paint');
 // what decides where the row begins: another order, or another search, starts at the beginning
 const deckOrderNow = () => {
   const { by, dir } = sorting(),
@@ -21005,8 +21147,8 @@ const deckHtml = (groups, hit = () => ({})) => {
     }),
   );
   return `<div id="deck" data-a="decktap" data-row="${esc(JSON.stringify(row))}"></div>
-<div id="deckbelow"><button id="deckcard" data-a="open"></button><div id="deckdots"></div></div>
-<div id="deckbar"${row.length < 2 ? ' hidden' : ''}><input type="range" id="deckslide" min="1" max="${row.length}" step="1" aria-label="${tr('Piece in front')}">${groups.map((list) => `<i style="flex:${list.length}"></i>`).join('')}<b></b></div>
+<div id="deckbelow"><button id="deckcard"${state.v === 'supplies' ? ' class="named"' : ''} data-a="${deckKind().tap}"></button><div id="deckdots"></div></div>
+<div id="deckbar"${state.v === 'supplies' ? ' class="vh"' : ''}${row.length < 2 ? ' hidden' : ''}><input type="range" id="deckslide" min="1" max="${row.length}" step="1" aria-label="${deckKind().slide}">${groups.map((list) => `<i style="flex:${list.length}"></i>`).join('')}<b></b></div>
 <p id="decksaid" class="vh" aria-live="polite"></p>`;
 };
 // beside the sorting: small, as it is not what the screen is about, and it shows where it leads
@@ -21022,9 +21164,12 @@ function measureDeck() {
     H = box.clientHeight;
   for (const e of deckRow) forgetSheet(e);
   deckRow = JSON.parse(box.dataset.row).map(([id, group, count, tag, extra]) => {
-    return { id, group, count, tag, extra, p: pieceById(id) };
+    return { id, group, count, tag, extra, p: deckKind().find(id) };
   });
-  deckCamera = sceneCamera(W, H, DECK_FLOOR);
+  deckCamera = sceneCamera(W, H, deckKind().floor);
+  deckKind().measure(W, H);
+}
+function measureSheets(W, H) {
   const k = Math.min(
     (H - DECK_FLOOR - 44) / Math.max(...deckRow.map(({ p }) => longSide(p))),
     (W * 0.58) / Math.max(...deckRow.map(({ p }) => shortSide(p))),
@@ -21070,8 +21215,8 @@ function measureDeck() {
     W * 1.15,
   ];
   paintWall(wall.getContext('2d'), sharp, k);
-  box.querySelector('.wall')?.remove();
-  box.prepend(wall);
+  $('deck').querySelector('.wall')?.remove();
+  $('deck').prepend(wall);
 }
 // Something for the eye to tell how big it all is without reading: behind the rack, as if on the curved back of a stage that itself can't
 // be seen, a faint line for each metre, or closer together where there are only small pieces, as then all is drawn larger.
@@ -21205,11 +21350,30 @@ function paintDeck() {
   if (!box || !all.length || !getScene()) return;
   const last = all.length - 1,
     at = Math.max(0, Math.min(last, deckAt)), // beyond it only where it is pulled past an end
+    moving = !!deckFrame || !!deckDrag?.going;
+  deckKind().draw(at, at - deckAt, Math.min(devicePixelRatio || 1, moving ? deckSharp : 3)); // at rest always as sharp as it gets
+  const front = Math.round(at);
+  if (front !== deckFront) {
+    deckFront = front;
+    describeDeck(all[front], front, all.length);
+  }
+  const bar = $('deckbar'),
+    groups = bar.querySelectorAll('i').length,
+    one = (bar.clientWidth - 32 - BAR_GAP * (groups - 1)) / all.length, // 16 px of room at each side
+    mark = bar.lastElementChild,
+    wide = Math.max(one, 18);
+  mark.style.width = `${wide}px`;
+  mark.style.transform = `translateX(${16 + (at + 0.5) * one + BAR_GAP * all[front].group - wide / 2}px)`;
+  box.classList.toggle('moving', moving);
+}
+function drawSheets(at, over, sharp) {
+  const all = deckRow,
+    last = all.length - 1,
     low = Math.floor(at),
     from = deckPlaces(all, low),
     to = low < last ? deckPlaces(all, low + 1) : from,
     share = at - low,
-    shift = (at - deckAt) * 90,
+    shift = over * 90,
     seen = [],
     fresh = [];
   all.forEach((e, i) => {
@@ -21226,27 +21390,16 @@ function paintDeck() {
   });
   // racing through a long row, only a few are painted at a time, and the others are plain wood until then
   fresh.sort(([a], [b]) => a - b).forEach(([, e], i) => (i < 2 || !deckFrame) && paintSheet(e));
-  const moving = !!deckFrame || !!deckDrag?.going;
-  drawScene(deckCamera, seen, Math.min(devicePixelRatio || 1, moving ? deckSharp : 3)); // at rest always as sharp as it gets
-  const front = Math.round(at);
-  if (front !== deckFront) {
-    deckFront = front;
-    describeDeck(all[front], front, all.length);
-  }
-  const bar = $('deckbar'),
-    groups = bar.querySelectorAll('i').length,
-    one = (bar.clientWidth - 32 - BAR_GAP * (groups - 1)) / all.length, // 16 px of room at each side
-    mark = bar.lastElementChild,
-    wide = Math.max(one, 18);
-  mark.style.width = `${wide}px`;
-  mark.style.transform = `translateX(${16 + (at + 0.5) * one + BAR_GAP * all[front].group - wide / 2}px)`;
-  box.classList.toggle('moving', moving);
+  drawScene(deckCamera, seen, sharp);
 }
 // Which sheet is at that spot of the screen: the one in front first, then from the left, as each stands in front of the next.
 // A small offcut is a small target, so the nearest within a finger's width counts too
-function deckHit(x, y) {
-  const r = $('deck').getBoundingClientRect(),
-    front = Math.round(Math.max(0, Math.min(deckRow.length - 1, deckAt))),
+const deckHit = (x, y) => {
+  const r = $('deck').getBoundingClientRect();
+  return deckKind().hit(x - r.left, y - r.top);
+};
+function sheetAt(x, y) {
+  const front = Math.round(Math.max(0, Math.min(deckRow.length - 1, deckAt))),
     order = [front, ...deckRow.keys()].filter((i) => deckRow[i].spot);
   let near = -1,
     best = 26;
@@ -21257,11 +21410,11 @@ function deckHit(x, y) {
       back = [e.x + e.depth * u[1], e.z - e.depth * u[0]],
       spot = ([px, pz], py) => sceneSpot(deckCamera, [px, py, pz]),
       outline = [spot(left, 0), spot([e.x, e.z], 0), spot(back, 0), spot(back, e.high), spot(left, e.high)];
-    if (inPolygon(outline, x - r.left, y - r.top)) return i;
+    if (inPolygon(outline, x, y)) return i;
     const xs = outline.map((q) => q[0]),
       ys = outline.map((q) => q[1]),
       off = (v, all) => Math.max(0, Math.min(...all) - v, v - Math.max(...all)),
-      far = Math.hypot(off(x - r.left, xs), off(y - r.top, ys));
+      far = Math.hypot(off(x, xs), off(y, ys));
     if (far < best) [best, near] = [far, i];
   }
   return near;
@@ -21271,29 +21424,48 @@ function deckHit(x, y) {
 const frontCard = (title, facts) =>
   `<b>${title}</b>${facts.map(([name, text, long]) => `<span${long ? ' class="long"' : ''}><small>${name}</small><em>${text}</em></span>`).join('')}`;
 function describeDeck(e, i, of) {
-  const { p, tag, extra } = e,
-    card = $('deckcard'),
+  const card = $('deckcard'),
     slide = $('deckslide'),
-    planned = plannedText(p);
-  card.dataset.v = p.id;
+    { dots, words } = deckKind();
+  card.dataset.v = e.id;
   card.dataset.n = e.count;
-  card.innerHTML = frontCard(plateHtml(p) + bigSizeHtml(p), [
-    [tr('Material'), esc(nameShown(p.m))],
-    [tr('Thickness'), mmText(p.t)],
-    [tr('Quantity'), p.q],
-    ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(p.loc))]]),
-    [tr('Status'), [tag && esc(tag), extra && esc(extra), (!tag || planned) && (planned || tr('Free'))].filter(Boolean).join(', '), tag || (extra && planned)], // prettier-ignore
-  ]);
-  $('deckdots').innerHTML = dotsButton('cardmenu', p.id, `${esc(pieceName(p))}, ${sizeText(p)}`, { n: e.count, id: 'deckmenu' }); // prettier-ignore
+  card.innerHTML = frontCard(...deckKind().card(e));
+  $('deckdots').innerHTML = dots(e);
   slide.value = i + 1;
-  slide.setAttribute('aria-valuetext', `${deckWords(e)}. ${tr`${i + 1} of ${of}`}`);
+  slide.setAttribute('aria-valuetext', `${words(e)}. ${tr`${i + 1} of ${of}`}`);
 }
-const deckWords = ({ p, tag }) => [shortLabel(p), pieceName(p), sizeText(p), tag].filter(Boolean).join(', ');
+const sheetFacts = ({ p, tag, extra }) => {
+  const planned = plannedText(p);
+  return [
+    plateHtml(p) + bigSizeHtml(p),
+    [
+      [tr('Material'), esc(nameShown(p.m))],
+      [tr('Thickness'), mmText(p.t)],
+      [tr('Quantity'), p.q],
+      ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(p.loc))]]),
+      [tr('Status'), [tag && esc(tag), extra && esc(extra), (!tag || planned) && (planned || tr('Free'))].filter(Boolean).join(', '), tag || (extra && planned)], // prettier-ignore
+    ],
+  ];
+};
+DECK_KINDS.wood = {
+  floor: DECK_FLOOR,
+  slide: tr('Piece in front'),
+  find: (id) => pieceById(id),
+  measure: measureSheets,
+  draw: drawSheets,
+  hit: sheetAt,
+  card: sheetFacts,
+  dots: ({ p, count }) => dotsButton('cardmenu', p.id, `${esc(pieceName(p))}, ${sizeText(p)}`, { n: count, id: 'deckmenu' }), // prettier-ignore
+  words: ({ p, tag }) => [shortLabel(p), pieceName(p), sizeText(p), tag].filter(Boolean).join(', '),
+  tap: 'open',
+  hold: 'cardmenu',
+  row: 'p-',
+};
 // for a screen reader, once the row has come to rest; the slider says it by itself
 function sayDeck() {
   const e = deckRow[deckFront],
     said = $('decksaid');
-  if (e && said) said.textContent = document.activeElement === $('deckslide') ? '' : `${deckWords(e)}. ${tr`${deckFront + 1} of ${deckRow.length}`}`; // prettier-ignore
+  if (e && said) said.textContent = document.activeElement === $('deckslide') ? '' : `${deckKind().words(e)}. ${tr`${deckFront + 1} of ${deckRow.length}`}`; // prettier-ignore
 }
 // after every change of the screen; was = the screen before
 function placeDeck(was = state.v) {
@@ -21377,13 +21549,13 @@ const deckFromBar = (x) => {
 function holdDeck(target, x, y, byHand) {
   const i = target.closest('#deckcard') ? deckFront : deckHit(x, y),
     e = deckRow[i],
-    d = e && { a: 'cardmenu', v: String(e.id), n: String(e.count) };
+    d = e && { a: deckKind().hold, v: String(e.id), n: String(e.count) };
   if (!d || document.querySelector('dialog[open]') || (isGuest() && !guestMay(d))) return;
   deckDrag = null;
   deckHeld = true;
   vibrate(15);
   $('deckmenu')?.focus({ preventScroll: true }); // where it goes back to when the menu closes
-  actions.cardmenu(d);
+  actions[d.a](d);
   // the menu as a whole, or its first line would look chosen, which is only meant for the keyboard
   if (byHand) {
     sheet.tabIndex = -1;
@@ -21504,7 +21676,7 @@ Object.assign(actions, {
       front = Math.round(deckAt),
       r = $('deck').getBoundingClientRect(),
       side = (deckTap[0] - r.left) / r.width - 0.5;
-    if (hit === front) actions.open({ v: deckRow[front].id, n: deckRow[front].count });
+    if (hit === front) actions[deckKind().tap]({ v: deckRow[front].id, n: deckRow[front].count });
     else if (hit >= 0) turnDeck(hit);
     else if (Math.abs(side) > 0.15) turnDeck(front + Math.sign(side));
   },
@@ -21512,8 +21684,8 @@ Object.assign(actions, {
     const v = $('view'),
       top = v.getBoundingClientRect().top,
       // the first card in full view, unless the list is still at its beginning
-      first = v.scrollTop > 40 && [...document.querySelectorAll('#view [id^=p-]')].find((e) => e.getBoundingClientRect().top >= top); // prettier-ignore
-    if (!deckOn()) deckId = first ? +first.dataset.v : 0;
+      first = v.scrollTop > 40 && [...document.querySelectorAll(`#view [id^=${deckKind().row}]`)].find((e) => e.getBoundingClientRect().top >= top); // prettier-ignore
+    if (!deckOn()) deckId = first ? +(first.dataset.v || first.id.slice(deckKind().row.length)) : 0;
     const id = deckOn() && deckAt ? deckId : 0;
     state[deckKey()] = deckOn() || !getScene() ? 0 : 1;
     listMenu = '';
@@ -21524,7 +21696,8 @@ Object.assign(actions, {
     render();
     v.scrollTop = 0;
     if (deckOn()) return openDeck();
-    if (id) document.querySelector(`#view [id^=p-][data-v="${id}"]`)?.scrollIntoView({ block: 'center' });
+    if (id)
+      document.querySelector(`#view [id^=p-][data-v="${id}"], #supply-${id}`)?.scrollIntoView({ block: 'center' });
     if (!reducedMotion()) $('hits').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   },
 });
@@ -21764,6 +21937,595 @@ function takeOff(start) {
 document.addEventListener('pointerdown', () => flying?.(), true);
 addEventListener('resize', () => flying?.());
 
+/* ==== paint-row.js ==== */
+// Paint as a row of containers, see paint-deck.js: how big a bucket, tin or spray can is, and where each one stands. No screen and no
+// graphics in here, so all of it can be tested.
+//
+// Containers are generic on purpose: they differ by kind and size and by nothing else, so nobody looks for one that doesn't exist.
+// Two of them never share a spot, also not on the way: what goes back and what comes forward make room and pass beside each other.
+
+// Outside, in mm, measured from what is sold: the volume decides the size, the shape stays the same. Beyond these volumes the pictures
+// stop growing or shrinking, or a barrel in the list would leave only dots of all the others
+const DRAWN_LEAST = 50,
+  DRAWN_MOST = 25000; // ml
+function containerSize(k, volume) {
+  const ml = Math.max(DRAWN_LEAST, Math.min(DRAWN_MOST, volume));
+  if (k === 'can') {
+    const f = Math.cbrt(ml / 400);
+    return { w: 66 * f, d: 66 * f, h: 190 * f, ears: 0 };
+  }
+  if (k === 'bucket') {
+    const h = Math.cbrt((ml * 1100) / 0.824);
+    return { w: 1.3 * h, d: 0.95 * h, h, ears: 0.022 * h }; // ears = how far the ends of its handle stick out
+  }
+  const big = ml >= 2000, // these have a handle and are as wide as high
+    ratio = big ? 1 : 1.18,
+    d = Math.cbrt((ml * 1120 * 4) / Math.PI / ratio);
+  return { w: d, d, h: d * ratio, ears: big ? 3.5 : 0 };
+}
+
+const ROW_SIDE = 0.56, // how far those at the sides are turned, so that the card looks out of what is seen of them
+  ROW_AIR = 3, // px between two at least
+  ROW_FRONT = 78, // how far forward the one in front reaches
+  ROW_NEAR = 12, // so many at each side are worked out
+  ROW_WAYS = Array.from({ length: 45 }, (_, i) => [
+    Math.cos(((i / 44) * Math.PI) / 2),
+    Math.sin(((i / 44) * Math.PI) / 2),
+  ]);
+// how far an oval, turned by a, reaches in direction [x, z]
+const ovalReach = ({ w, d, ears = 0 }, a, x, z) =>
+  Math.hypot(
+    (w / 2 + ears) * (x * Math.cos(a) - z * Math.sin(a)),
+    (d / 2 + ears) * (x * Math.sin(a) + z * Math.cos(a)),
+  );
+// Two ovals are apart as soon as there is one direction in which they don't reach each other. So how far does q have to go back (or
+// aside) to be apart from p, when it is so far aside (or back) already? dir = at which side of p it stands
+function ovalSpace(p, a, q, b, dir, aside, back) {
+  let best = Infinity;
+  for (const [x, z] of ROW_WAYS) {
+    const left =
+        ovalReach(p, a, dir * x, -z) + ovalReach(q, b, dir * x, -z) + ROW_AIR - (aside ?? 0) * x - (back ?? 0) * z,
+      along = back === undefined ? z : x;
+    if (left <= 0) return 0;
+    if (along > 1e-6) best = Math.min(best, left / along);
+  }
+  return best;
+}
+const spaceBehind = (p, a, q, b, dir, aside) => Math.max(6, ovalSpace(p, a, q, b, dir, aside) + 2),
+  spaceBeside = (p, a, q, b, dir, back) => ovalSpace(p, a, q, b, dir, undefined, back);
+
+// Seen from above, in px: [x, z, angle] of each, with place at in front, between two whole numbers on the way.
+// The others stand at both sides, each farther back than the one before
+function containerRow(sizes, at) {
+  const from = Math.max(0, Math.floor(at) - ROW_NEAR),
+    shown = sizes.slice(from, Math.floor(at) + ROW_NEAR + 2),
+    out = sizes.map(() => null);
+  placeContainers(shown, at - from).forEach((spot, i) => (out[from + i] = spot));
+  return out;
+}
+function placeContainers(all, at) {
+  const last = all.length - 1,
+    front = (e) => ROW_FRONT - e.d / 2;
+  if (!last) return [[0, front(all[0]), 0]];
+  const low = Math.min(Math.floor(at), last - 1),
+    high = low + 1,
+    t = at - low,
+    mix = (a, b) => a + (b - a) * t,
+    half = (e) => e.w / 2 + e.ears,
+    // beside the one in front, and never past the middle, where those of the other side begin
+    nextToFront = (p, q) => Math.max(p.w / 2 + q.w * 0.3, half(q) + ROW_AIR),
+    inRow = (p, q) => Math.max((p.w + q.w) * 0.3, p.w / 2 + q.w * 0.12),
+    out = [],
+    // the one that goes back and the one that comes forward
+    [p, q] = [all[low], all[high]],
+    [before, after] = [nextToFront(p, q), nextToFront(q, p)],
+    zp = mix(front(p), front(q) - spaceBehind(q, 0, p, -ROW_SIDE, -1, after)),
+    zq = mix(front(p) - spaceBehind(p, 0, q, ROW_SIDE, 1, before), front(q)),
+    [ap, aq] = [-ROW_SIDE * t, ROW_SIDE * (1 - t)],
+    beside = zp >= zq ? spaceBeside(p, ap, q, aq, 1, zp - zq) : spaceBeside(q, aq, p, ap, -1, zq - zp),
+    apart = Math.max(mix(before, after), beside);
+  out[low] = [-t * apart, zp, ap];
+  out[high] = [(1 - t) * apart, zq, aq];
+  for (const [dir, start, share] of [
+    [1, high, t], // share = how much the first of them is the one in front
+    [-1, low, 1 - t],
+  ])
+    for (let i = start + dir; all[i]; i += dir) {
+      const near = all[i - dir],
+        e = all[i],
+        [nx, nz, na] = out[i - dir],
+        usual = inRow(near, e),
+        step = i === start + dir ? usual + (nextToFront(near, e) - usual) * share : usual,
+        z = nz - spaceBehind(near, na, e, dir * ROW_SIDE, dir, step);
+      let x = nx * dir + step;
+      // a big one before a small one can reach past it, so all others nearer to the middle count too
+      for (let n = i - 2 * dir; out[n] && (n - start) * dir >= 0; n -= dir) {
+        const back = out[n][1] - z,
+          more =
+            back >= 0
+              ? spaceBeside(all[n], out[n][2], e, dir * ROW_SIDE, dir, back)
+              : spaceBeside(e, dir * ROW_SIDE, all[n], out[n][2], -dir, -back);
+        x = Math.max(x, out[n][0] * dir + more);
+      }
+      out[i] = [x * dir, z, dir * ROW_SIDE];
+    }
+  return out;
+}
+
+/* ==== paint-scene.js ==== */
+// Buckets, tins and spray cans in the room of the stack (deck-scene.js): same camera, lamp, floor and soft shadows, other things in it.
+// Each is made of outlines that go round once, see containerParts(), and carries its colour as a printed card, containerCard(). There is
+// no other colour on them: what it says on the card is what the app knows, the rest would be made up.
+//
+// Lengths of the parts are mm. A part: mesh = corners as [x, y, z, normal, where on the front], colour, metal, gloss, card 1 = the card
+// sticks on it.
+
+const PAINT_MIRROR = `
+// what shiny things mirror: a dark room with a big soft window at the left, a strip at the right and a lamp above
+float mirrored(vec3 r){
+  float e = .17 + .22*smoothstep(-.3,.9,r.y), a = atan(r.x, r.z), b = abs(a+.05);
+  e += 1.25*smoothstep(-1.25,-1.,a)*smoothstep(-.42,-.62,a)*smoothstep(-.35,0.,r.y)*smoothstep(1.,.75,r.y);
+  e += .55*smoothstep(1.15,1.3,a)*smoothstep(1.75,1.55,a)*smoothstep(-.4,0.,r.y);
+  e += 1.5*smoothstep(1.62,1.8,b)*smoothstep(2.3,2.05,b)*smoothstep(-.5,.1,r.y); // the bright lines along a round tin
+  e += .34*smoothstep(1.,.2,abs(a-.25));
+  return e + .5*smoothstep(.72,.95,r.y);
+}`;
+const PAINT_PLACE = `
+in vec3 q; in vec3 n; in vec2 uv; uniform vec4 at; uniform float scale; // at: x, z, cos and sin of its angle
+vec3 turned(vec3 a){ return vec3(a.x*at.z+a.z*at.w, a.y, a.z*at.z-a.x*at.w); }
+vec3 placed(){ return turned(q*scale) + vec3(at.x,0,at.y); }`;
+const PAINT_PROGRAMS = {
+  depth: [
+    `#version 300 es
+uniform mat4 lamp;${PAINT_PLACE}
+void main(){ gl_Position = lamp*vec4(placed(),1); }`,
+    `#version 300 es
+precision mediump float; void main(){}`,
+  ],
+  thing: [
+    `#version 300 es
+uniform mat4 eye;${PAINT_PLACE}
+out vec3 p; out vec3 nn; out vec2 t;
+void main(){ p = placed(); nn = turned(n); t = uv; gl_Position = eye*vec4(p,1); }`,
+    `#version 300 es
+${SCENE_LIGHT}${PAINT_MIRROR}
+in vec3 p; in vec3 nn; in vec2 t; out vec4 o;
+uniform vec3 colour, cam; uniform float metal, gloss; uniform sampler2D print; uniform vec4 card; // where on the front it sticks
+void main(){
+  vec3 n = normalize(nn), v = normalize(cam-p);
+  if(dot(n,v)<0.) n = -n;
+  vec3 c = pow(colour, vec3(2.2)); float m = metal, g = gloss;
+  if(card.z>0.){
+    vec2 s = (t-card.xy)/card.zw, soft = fwidth(s), edge = smoothstep(vec2(0),soft,s)*smoothstep(vec2(0),soft,1.-s);
+    float on = t.x>0. ? edge.x*edge.y : 0.;
+    c = mix(c, pow(texture(print, vec2(s.x,1.-s.y)).rgb, vec3(2.2)), on); m *= 1.-on; g *= 1.-.75*on;
+  }
+  // little light gets down to the floor
+  float open = 1.-.5*exp(-p.y/14.), sun = max(dot(n,toLamp),0.), here = sun>0. ? lit(p + n*.6, n, 18., 260.) : 0.;
+  vec3 light = vec3(.40,.37,.36)*open*(.8+.2*n.y) + vec3(1.14,1.08,.99)*sun*here*.9,
+    h = normalize(toLamp+v);
+  float e = mirrored(reflect(-v,n))*open, rim = .04+.96*pow(1.-max(dot(n,v),0.),5.), glint = max(dot(n,h),0.);
+  vec3 plain = c*light + vec3(1,.96,.9)*g*(rim*e*.9 + .35*pow(glint,90.)*here + .05*e),
+    steel = c*(e*1.12 + .16*light + .5*pow(glint,60.)*here);
+  o = vec4(pow(mix(plain,steel,m), vec3(1./2.2)),1);
+}`,
+  ],
+};
+
+// ---- the shapes
+
+const ROUND = 96; // steps once round
+// An outline that goes round an oval of w × d. profile: [[mm from the middle on the short side, height], ...]; where two pieces of it meet
+// at a small angle it is smooth, else a sharp edge. front: [from, to], the heights between which the card can stick
+function latheMesh(profile, w, d, front) {
+  const out = [],
+    rows = profile.slice(1).map((b, i) => [profile[i], b]).filter(([[r, y], [s, z]]) => Math.hypot(s - r, z - y) > 1e-6), // prettier-ignore
+    normals = rows.map(([[r, y], [s, z]]) => unit([z - y, r - s])),
+    smooth = (a, b) => (b && a[0] * b[0] + a[1] * b[1] > 0.76 ? unit([a[0] + b[0], a[1] + b[1]]) : a),
+    short = Math.min(w, d) / 2,
+    corner = ([r, y], [nr, ny], i) => {
+      const turn = (i / ROUND) * Math.PI * 2,
+        [c, s] = [Math.cos(turn), Math.sin(turn)],
+        [rx, rz] = [w, d].map((v) => Math.max(0, v / 2 + r - short)),
+        [x, z] = r > 0 ? [rx * c, rz * s] : [0, 0],
+        far = Math.hypot(c * rz, s * rx) || 1,
+        // −90° to 90° of the side towards the viewer as 0 to 1
+        u = !front || (i > ROUND / 2 && i < ROUND) ? -1 : 0.5 + Math.atan2(c, s) / Math.PI;
+      return [x, y, z, (nr * c * rz) / far, ny, (nr * s * rx) / far, u, front ? (y - front[0]) / (front[1] - front[0]) : 0]; // prettier-ignore
+    };
+  rows.forEach(([a, b], n) => {
+    const na = smooth(normals[n], normals[n - 1]),
+      nb = smooth(normals[n], normals[n + 1]);
+    for (let i = 0; i < ROUND; i++) {
+      const [p, q, r, s] = [corner(a, na, i), corner(a, na, i + 1), corner(b, nb, i + 1), corner(b, nb, i)];
+      out.push(...p, ...q, ...r, ...p, ...r, ...s);
+    }
+  });
+  return out;
+}
+// a wire or a pin along some points
+function tubeMesh(points, thick) {
+  const steps = 12,
+    out = [],
+    rings = points.map((p, i) => {
+      const [a, b] = [points[Math.max(0, i - 1)], points[Math.min(points.length - 1, i + 1)]],
+        along = unit(b.map((v, n) => v - a[n])),
+        u = unit(cross(along, [0.01, 0.3, 1])),
+        v = cross(along, u);
+      return Array.from({ length: steps + 1 }, (_, n) => {
+        const turn = (n / steps) * Math.PI * 2,
+          side = u.map((x, m) => x * Math.cos(turn) + v[m] * Math.sin(turn));
+        return [...p.map((x, m) => x + side[m] * thick), ...side, -1, 0];
+      });
+    });
+  for (let i = 1; i < rings.length; i++)
+    for (let n = 0; n < steps; n++) {
+      const [p, q, r, s] = [rings[i - 1][n], rings[i - 1][n + 1], rings[i][n + 1], rings[i][n]];
+      out.push(...p, ...q, ...r, ...p, ...r, ...s);
+    }
+  return out;
+}
+const discMesh = (y, z, r) =>
+  Array.from(
+    { length: 24 },
+    (_, i) =>
+    [[0, 0], [i, r], [i + 1, r]].flatMap(([n, far]) => [far * Math.cos((n / 12) * Math.PI), y + far * Math.sin((n / 12) * Math.PI), z, 0, 0, 1, -1, 0]), // prettier-ignore
+  ).flat();
+
+const PAINT_WHITE = '#e8e7e4', // plastic, never in the colour of the paint
+  PAINT_BARE = { metal: 1, gloss: 1 };
+function containerParts(k, ml) {
+  const { w, d, h } = containerSize(k, ml),
+    r = Math.min(w, d) / 2,
+    parts = [],
+    add = (mesh, colour, look) => parts.push({ mesh, colour, metal: 0, gloss: 0.6, ...look }),
+    // the rolled edge of a tin
+    bead = (at, y, high, out) => [[at, y], [at + out * 0.8, y + high * 0.2], [at + out, y + high * 0.5], [at + out * 0.8, y + high * 0.8], [at, y + high]], // prettier-ignore
+    // it hangs down behind, close to the wall, so only its two ends are seen
+    handle = (y, x, thick, plastic) => {
+      const drop = Math.min(y * 0.82, x * 0.9),
+        wire = Array.from({ length: 49 }, (_, i) => {
+          const [c, s] = [Math.cos((i / 48) * Math.PI), Math.sin((i / 48) * Math.PI)];
+          return [c * (x + thick * 1.2), y - s * drop, -s * (d / 2 + thick * 2)];
+        });
+      add(tubeMesh(wire, thick), '#cfcfcf', PAINT_BARE);
+      for (const e of [-1, 1])
+        add(tubeMesh([[e * (x - 4 * thick), y, 0], [e * (x + thick * 1.9), y, 0]], thick * 2.5), plastic ? PAINT_WHITE : '#cfcfcf', plastic ? { gloss: 0.5 } : PAINT_BARE); // prettier-ignore
+    };
+  if (k === 'can') {
+    const f = h / 190,
+      side = r - 1.2 * f,
+      top = 150 * f,
+      of = (...list) => latheMesh(list.map(([a, b]) => [a * f, b * f]), w, d); // prettier-ignore
+    add(latheMesh(bead(side - 0.6 * f, 0, 4 * f, 1.6 * f), w, d), '#d9d9d9', PAINT_BARE);
+    add(latheMesh([[side, 4 * f], [side, top]], w, d, [4 * f, top]), '#efeeec', { ...PAINT_BARE, card: [4 * f, top] }); // prettier-ignore
+    add(latheMesh(bead(side - 0.3 * f, top, 4 * f, 1.5 * f), w, d), '#dcdcdc', PAINT_BARE);
+    // no cap, so what it sprays with is seen: the shoulder, the cup that holds the valve, the button, and the hole in it
+    add(of([31, 154], [30.4, 157], [28.6, 160.5], [25.8, 163.6], [22, 166.2], [18, 168], [17.4, 168.2]), '#dcdcdc', PAINT_BARE); // prettier-ignore
+    add(of([16.6, 168], [17.6, 169], [17.8, 170.4], [17, 171.8], [15.4, 172.2], [14, 171.4], [13, 169.4], [8, 169], [6.4, 170.4], [5.6, 173.5], [4, 174]), '#cfcfcf', PAINT_BARE); // prettier-ignore
+    add(of([2.6, 173], [2.6, 178]), PAINT_WHITE, { gloss: 0.5 });
+    add(of([8.6, 176.4], [9, 177], [9, 186.4], [8.5, 188.6], [7.2, 189.8], [5.4, 189.6], [3, 188.7], [0, 188.4]), PAINT_WHITE, { gloss: 0.7 }); // prettier-ignore
+    add(tubeMesh([[0, 183.4 * f, 7.5 * f], [0, 183.4 * f, 9.7 * f]], 2.5 * f), '#b9b4ae', { gloss: 0.5 }); // prettier-ignore
+    add(discMesh(183.4 * f, 9.75 * f, 2.5 * f), '#b9b4ae', { gloss: 0.5 });
+    add(discMesh(183.4 * f, 9.85 * f, 0.9 * f), '#1b1817', { gloss: 0 });
+  } else if (k === 'tin') {
+    const s = Math.max(0.8, r / 50),
+      side = r - 1.5 * s,
+      top = h - 9 * s,
+      upper = top - 3 * s;
+    add(latheMesh(bead(side, 0, 4 * s, 1.5 * s), w, d), '#d4d4d4', PAINT_BARE);
+    add(latheMesh([[side, 4 * s], [side, upper]], w, d, [4 * s, upper]), '#efeeec', { ...PAINT_BARE, card: [4 * s, upper] }); // prettier-ignore
+    add(latheMesh(bead(side, upper, 4 * s, 1.7 * s), w, d), '#d4d4d4', PAINT_BARE);
+    // the lid goes over the edge, with a ring pressed into it
+    add(latheMesh([...[[0.4, 0.6 - 9], [1.3, 1.2 - 9], [1.3, -2], [0.7, -0.6], [-0.6, 0], [-4, 0], [-5, -0.8], [-6.4, -2.6], [-7.4, -2.8]].map(([a, b]) => [side + a * s, h + b * s]), [0, h - 2.8 * s]], w, d), '#efeeec', { metal: 1, gloss: 0.9 }); // prettier-ignore
+    if (ml >= 2000) handle(h * 0.8, side + 2.5 * s, 1.5 * s);
+  } else {
+    const s = h / 250,
+      upper = h * 0.8,
+      wall = (y) => r - 7 * s - (1 - y / upper) * r * 0.13, // a little narrower at the bottom
+      of = (...list) => latheMesh(list, w, d);
+    add(latheMesh([[wall(0) - 5 * s, 0], [wall(0) - 1.5 * s, 1.2 * s], [wall(0), 5 * s], [wall(upper), upper]], w, d, [5 * s, upper]), PAINT_WHITE, { gloss: 0.5, card: [5 * s, upper] }); // prettier-ignore
+    // two ribs below the lid, as on every such bucket
+    add(of([wall(upper), upper], ...[[2.5, 1], [2, 3.5], [5, 4.5], [6, 12], [2.5, 13], [2, 16], [5, 17]].map(([a, b]) => [r - a * s, upper + b * s]), [r - 5 * s, h - 20 * s]), PAINT_WHITE, { gloss: 0.5 }); // prettier-ignore
+    add(of(...[[3, 21], [0.3, 20], [0, 18], [0.8, 4], [2.4, 1], [5, 0], [10, 0], [13, 0.6], [18, 2.6], [22, 3]].map(([a, b]) => [r - a * s, h - b * s]), [0, h - 3 * s]), PAINT_WHITE); // prettier-ignore
+    handle(upper + 9 * s, w / 2 - 2 * s, 1.9 * s, 1);
+  }
+  return parts;
+}
+
+// ---- the card on it, like the one that fills the screen for a colour (colour-card.js): black on white, thin lines
+
+// its size in mm, and as shares of what of the front it sticks on
+function cardPlace(k, ml, [from, to]) {
+  const { w } = containerSize(k, ml),
+    [share, most, ratio, down] = { can: [0.8, 0.8, 1.95, 0.5], tin: [0.68, 0.94, 1.5, 0.5], bucket: [0.42, 0.92, 1.42, 0.45] }[k], // prettier-ignore
+    wide = w * share,
+    high = Math.min((to - from) * most, wide * ratio),
+    round = (Math.PI * w) / 2, // along the front
+    spare = 1 - high / (to - from);
+  return { wide, high, at: [0.5 - wide / round / 2, spare * (1 - down), wide / round, high / (to - from)] };
+}
+// ral: a code, CLEAR or nothing. Returns a canvas
+function containerCard({ k, ml, ral }, { wide, high }, font) {
+  const W = 560,
+    H = Math.round((W * high) / wide),
+    c = document.createElement('canvas'),
+    g = c.getContext('2d'),
+    big = k === 'bucket',
+    m = W * 0.06,
+    hair = W * 0.0055,
+    inner = W - 2 * m,
+    field = H - m - W * { bucket: 0.6, can: 0.68, tin: 0.56 }[k], // what the text leaves free
+    known = isRal(ral),
+    ink = '#1b1817',
+    line = (y, wide) => {
+      g.lineWidth = wide;
+      g.beginPath();
+      g.moveTo(m, y);
+      g.lineTo(W - m, y);
+      g.stroke();
+    },
+    text = (words, size, weight, y, { x = m, right, most = inner } = {}) => {
+      const set = (px) => (g.font = `${weight} ${px}px ${font}`);
+      set(size);
+      const long = g.measureText(words).width;
+      if (long > most) set((size * most) / long);
+      g.textAlign = right ? 'right' : 'left';
+      g.fillText(words, right ? W - m : x, y);
+    };
+  c.width = W;
+  c.height = H;
+  g.fillStyle = '#fbfaf8';
+  g.fillRect(0, 0, W, H);
+  g.strokeStyle = ink;
+  if (big) {
+    // white on white
+    g.globalAlpha = 0.55;
+    g.lineWidth = hair * 2;
+    g.strokeRect(0, 0, W, H);
+    g.globalAlpha = 1;
+  }
+  if (known) {
+    g.fillStyle = ralColour(ral);
+    g.fillRect(m, m, inner, field);
+  } else if (ral === CLEAR) {
+    const many = 8,
+      box = inner / many;
+    g.fillStyle = '#d4d0cc';
+    for (let i = 0; i < many; i++)
+      for (let n = 0; n * box < field; n++)
+        if ((i + n) % 2) g.fillRect(m + i * box, m + n * box, box, Math.min(box, field - n * box));
+  }
+  // an edge where the field would not end otherwise
+  g.globalAlpha = known ? 0.3 : 1;
+  g.lineWidth = hair;
+  g.strokeRect(m, m, inner, field);
+  g.globalAlpha = 1;
+  g.fillStyle = ink;
+  const title = known ? `RAL ${ral}` : ral === CLEAR ? tr('Transparent') : tr('No colour'),
+    name = known ? ralName(ral) : ral === CLEAR ? '' : tr('Not entered'),
+    size = ml < 1000 ? `${ml} ml` : `${decimal(ml / 1000)} l`;
+  let y = m + field;
+  if (big) {
+    y += W * 0.145;
+    text(title, W * 0.12, 700, y, { most: inner * 0.66 });
+    text(size, W * 0.12, 700, y, { right: 1, most: inner * 0.32 });
+    y += W * 0.09;
+    text(name, W * 0.066, 400, y);
+    y += W * 0.04;
+    line(y, hair);
+    const values = known ? colourValues(ral) : [['HEX'], ['RGB'], ['CMYK']],
+      row = W * 0.092;
+    values.slice(0, 3).forEach(([what, value = '–'], i) => {
+      text(what, W * 0.06, 400, y + row * (i + 0.74));
+      text(value, W * 0.06, 500, y + row * (i + 0.74), { x: m + inner * 0.34, most: inner * 0.66 });
+      if (i < 2) line(y + row * (i + 1), hair * 0.6);
+    });
+  } else {
+    const q = k === 'can' ? 1.2 : 1;
+    y += W * 0.155 * q;
+    text(title, W * 0.14 * q, 700, y);
+    y += W * 0.11 * q;
+    text(name, W * 0.085 * q, 400, y);
+    y += W * 0.045 * q;
+    line(y, hair);
+    text(size, W * 0.14 * q, 700, y + W * 0.165 * q);
+  }
+  return c;
+}
+
+// ---- drawing
+
+// what the graphics chip keeps for it: programs, and the corners of each kind and size that was seen so far
+function paintShop() {
+  const { gl } = scene;
+  if (scene.paint) return scene.paint;
+  const programs = {};
+  for (const [name, sources] of Object.entries(PAINT_PROGRAMS))
+    if (!(programs[name] = sceneProgram(gl, sources))) return null;
+  return (scene.paint = { programs, parts: new Map() });
+}
+function keepMesh(corners) {
+  const { gl } = scene,
+    all = gl.createVertexArray();
+  gl.bindVertexArray(all);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW);
+  [[3, 0], [3, 12], [2, 24]].forEach(([many, from], i) => {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, many, gl.FLOAT, false, 32, from);
+  }); // prettier-ignore
+  gl.bindVertexArray(null);
+  return { all, many: corners.length / 8 };
+}
+const partsKept = (shop, k, ml) => {
+  const key = `${k}|${ml}`;
+  if (!shop.parts.has(key)) {
+    const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    shop.parts.set(
+      key,
+      containerParts(k, ml).map((part) => ({
+        ...part,
+        mesh: keepMesh(part.mesh),
+        colour: rgb(part.colour),
+        place: part.card && cardPlace(k, ml, part.card),
+      })),
+    );
+  }
+  return shop.parts.get(key);
+};
+// things: { k, ml, scale = px for a mm, wide, high, deep in px, x, z, a = its angle, card = its canvas }
+function drawContainers(camera, things, sharp) {
+  const { cv, gl } = scene,
+    shop = paintShop(),
+    pw = Math.round(camera.width * sharp),
+    ph = Math.round(camera.height * sharp);
+  if (!shop) return;
+  if (cv.width !== pw) cv.width = pw;
+  if (cv.height !== ph) cv.height = ph;
+  const use = sceneView(camera, Math.max(40, ...things.map((e) => e.high)) + 4, -camera.wall[0]),
+    { depth, thing } = shop.programs,
+    each = (at, look) => {
+      for (const e of things) {
+        gl.uniform4f(at.at, e.x, e.z, Math.cos(e.a), Math.sin(e.a));
+        gl.uniform1f(at.scale, e.scale);
+        for (const part of partsKept(shop, e.k, e.ml)) {
+          look?.(e, part);
+          gl.bindVertexArray(part.mesh.all);
+          gl.drawArrays(gl.TRIANGLES, 0, part.mesh.many);
+        }
+      }
+    };
+  gl.enable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.disable(gl.BLEND);
+  sceneShadows((n) => each(use(depth, n)));
+  const at = use(thing);
+  gl.uniform1i(at.print, 0);
+  each(at, (e, { colour, metal, gloss, place }) => {
+    gl.uniform3fv(at.colour, colour);
+    gl.uniform1f(at.metal, metal);
+    gl.uniform1f(at.gloss, gloss);
+    gl.uniform4fv(at.card, place && e.card ? place.at : [0, 0, 0, 0]);
+    if (place && e.card) gl.bindTexture(gl.TEXTURE_2D, scenePicture(e.card));
+  });
+  gl.bindVertexArray(null);
+  // what touches the floor is a little smaller than the lid
+  const feet = things.map((e) => {
+    const [w, d] = [e.wide * 0.92, e.deep * 0.92],
+      [c, s] = [Math.cos(e.a), -Math.sin(e.a)];
+    return [
+      [e.x + (w * c - d * s) / 2, e.z + (w * s + d * c) / 2, c, s],
+      [w, d, e.high],
+    ];
+  });
+  drawStage(camera, use, feet, true);
+}
+
+/* ==== paint-deck.js ==== */
+// My paint as a row of buckets, tins and spray cans to push through, the other way to look at it beside the cards. All that the finger, the
+// keyboard and a screen reader do is the same as for sheet wood and stands in deck.js, this is only what is different. Where each one
+// stands is in paint-row.js, how it looks in paint-scene.js. Hardware has no such view: it has no size or colour to recognise it by.
+//
+// Like in a shelf that runs back at both sides: the one in front is seen in full, each of the others stands behind the one before. All
+// are true to scale with each other. There is no line below to push, unlike for wood, but the slider for the keyboard is there.
+
+const PAINT_FLOOR = 84; // px from the lower edge of the picture to the front of the row
+
+const inPaintView = (x, wide, W) => Math.abs(x) < W / 2 + wide / 2 + 60;
+function measureContainers(W, H) {
+  for (const e of deckRow) {
+    const { k, ml } = e.p,
+      size = containerSize(k, ml);
+    Object.assign(e, { k, ml, ral: e.p.ral, size });
+  }
+  const most = (f) => Math.max(...deckRow.map(({ size }) => size[f])),
+    scale = Math.min((W * 0.62) / most('w'), (H - PAINT_FLOOR - 46) / most('h'));
+  for (const e of deckRow) {
+    const { w, d, h, ears } = e.size;
+    Object.assign(e, { scale, wide: w * scale, deep: d * scale, high: h * scale });
+    e.foot = { w: e.wide, d: e.deep, ears: ears * scale };
+  }
+  // the wall stands still, so it is behind all that will ever be in view
+  const round = W * 1.15,
+    feet = deckRow.map((e) => e.foot);
+  let wall = -320;
+  for (const at of feet.keys())
+    containerRow(feet, at).forEach((spot, i) => {
+      if (!spot || !inPaintView(spot[0], feet[i].w, W)) return;
+      const side = Math.min(round * 0.9, Math.abs(spot[0]) + feet[i].w / 2);
+      wall = Math.min(wall, spot[1] - feet[i].w / 2 - 12 - (round - Math.sqrt(round * round - side * side)));
+    });
+  deckCamera.wall = [wall, round];
+}
+function paintCard(e) {
+  if (e.card) return;
+  const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
+  e.card = containerCard(e, part.place, getComputedStyle($('deck')).fontFamily);
+  e.face = [e.card]; // as for a sheet, so forgetSheet() lets go of it
+}
+function drawContainerRow(at, over, sharp) {
+  if (!paintShop()) return;
+  const spots = containerRow(deckRow.map((e) => e.foot), at), // prettier-ignore
+    seen = [];
+  deckRow.forEach((e, i) => {
+    e.spot = null;
+    if (!spots[i]) {
+      if (e.card) forgetSheet(e);
+      return (e.card = null);
+    }
+    [e.x, e.z, e.a] = spots[i];
+    e.x += over * 80 + (1 - deckSpread) * (i - at) * 34;
+    if (!inPaintView(e.x, e.wide, deckCamera.width)) return;
+    e.spot = [e.x, e.z];
+    seen.push(e);
+  });
+  // from the front to the back, so what is hidden costs nothing, and only a few new cards at a time while it moves
+  seen.sort((a, b) => b.z - a.z);
+  seen.filter((e) => !e.card).forEach((e, i) => (i < 2 || !deckFrame) && paintCard(e));
+  drawContainers(deckCamera, seen, sharp);
+}
+// the nearest first; a small tin is a small target, so within a finger's width counts too
+function containerAt(x, y) {
+  let near = -1,
+    best = 26;
+  const order = [...deckRow.keys()].filter((i) => deckRow[i].spot).sort((a, b) => deckRow[b].z - deckRow[a].z);
+  for (const i of order) {
+    const e = deckRow[i],
+      half = ovalReach(e.foot, e.a, 1, 0),
+      [left, low] = sceneSpot(deckCamera, [e.x - half, 0, e.z + e.deep * 0.35]),
+      [right] = sceneSpot(deckCamera, [e.x + half, 0, e.z + e.deep * 0.35]),
+      [, high] = sceneSpot(deckCamera, [e.x, e.high, e.z - e.deep * 0.35]),
+      far = Math.hypot(Math.max(0, left - x, x - right), Math.max(0, high - y, y - low));
+    if (!far) return i;
+    if (far < best) [best, near] = [far, i];
+  }
+  return near;
+}
+DECK_KINDS.paint = {
+  floor: PAINT_FLOOR,
+  slide: tr('Paint in front'),
+  find: (id) => supplyById(id),
+  measure: measureContainers,
+  draw: drawContainerRow,
+  hit: containerAt,
+  card: ({ p: s }) => [
+    `<strong>${nameHtml(s)}</strong>`,
+    [
+      [tr('Type'), BASES[s.base] || '–'],
+      [tr('Size'), s.ml < 1000 ? `${s.ml} ml` : `${decimal(s.ml / 1000)} l`],
+      [tr('Quantity'), supplyTotal(s) + (s.o ? tr`, ${s.o} open` : '')],
+      [tr('Colour'), s.ral ? `${ralDot(s.ral)} ${esc(ralText(s.ral))}` : '–'],
+      ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc)) || '–']]),
+    ],
+  ],
+  dots: ({ p }) => dotsButton('supplymenu', p.id, nameHtml(p), { id: 'deckmenu' }),
+  words: ({ p }) => [supplyName(p), isRal(p.ral) && ralName(p.ral), p.ral === CLEAR && tr('Transparent'), amountText(p)].filter(Boolean).join(', '), // prettier-ignore
+  tap: 'opensupply',
+  hold: 'supplymenu',
+  row: 'supply-',
+};
+
 /* ==== events.js ==== */
 // Taps, typing and keys, handed on to actions.
 
@@ -21808,6 +22570,7 @@ document.addEventListener('input', (e) => {
   o[k] = e.target.value;
   syncTape();
   if (p === 'sup.ral') paintRal();
+  if (p === 'sup.amt') followSize();
   save();
 });
 document.addEventListener('keydown', (e) => {
@@ -23747,7 +24510,7 @@ const woodShares = () => {
   for (const p of state.stock) all.set(p.m, (all.get(p.m) || 0) + area(p) * p.q);
   return [...all].sort((a, b) => b[1] - a[1]);
 };
-// an opened bucket or spray can counts as full, as nobody writes down what is left in it
+// an opened bucket, tin or spray can counts as full, as nobody writes down what is left in it
 const liquidMl = () => sum(suppliesIn('paint'), (s) => supplyTotal(s) * s.ml);
 // Every fact that is true right now and worth a look, as [name, text]. Each starts with what is counted, and none claims more than is known.
 function funFacts() {
@@ -27999,6 +28762,7 @@ const start = async (d) => {
   state.receipts ??= [];
   state.supplies ??= [];
   migrateSupplies();
+  if (!isGuest()) bucketsToTins(state.supplies); // a guest sees what the other side has
   state.extras ??= [];
   forgetTicked();
   state.given ??= {};
@@ -28116,7 +28880,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-68c72052') {
+    if (all.length && all.at(-1) !== 'sheet-stock-d1822172') {
       due = true;
       swap();
     }

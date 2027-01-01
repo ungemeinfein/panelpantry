@@ -1383,7 +1383,7 @@ test('the lists can be searched for a number, a material, a size or a note', () 
       await page.tap('#back');
       await page.locator('[data-a=pickkind][data-v=paint]:visible').first().tap();
       await page.tap('#b-start-supplies');
-      const paint = (await stored(page)).supplies.filter((s) => s.k === 'bucket');
+      const paint = (await stored(page)).supplies.filter((s) => ['bucket', 'tin'].includes(s.k));
       await page.tap('#search');
       await page.fill('#n-search', 'lacquer');
       assert.equal(await page.locator('#hits .piece').count(), paint.filter((s) => /lacquer/i.test(s.name)).length);
@@ -3751,6 +3751,14 @@ test('paint in a spray can: added, counted, filtered, bought, and changed into a
     assert.match(await page.locator('.check').innerText(), /Bucket, 500 ml/);
     await page.tap('#next');
     assert.equal((await stored(page)).supplies[1].k, 'bucket');
+    // and into a tin
+    await page.tap('#b-editsupply-' + (await stored(page)).supplies[1].id);
+    await page.tap('#r-u_size');
+    await page.tap('#is-tin');
+    await page.tap('#next');
+    assert.match(await page.locator('.check').innerText(), /Tin, 500 ml/);
+    await page.tap('#next');
+    assert.equal((await stored(page)).supplies[1].k, 'tin');
     // a name that says it is one is enough, too much in it is not
     await page.tap('#back');
     await page.tap('#addhere');
@@ -3760,6 +3768,122 @@ test('paint in a spray can: added, counted, filtered, bought, and changed into a
     await type('amt', '4000');
     await page.tap('#next');
     assert.match(await page.locator('.err').innerText(), /1 litre at most/);
+  }));
+
+test('paint in a tin: picked by the size until he says otherwise, and older small buckets became tins', () =>
+  phone(async (page) => {
+    const one = (id, ml, on) => ({ id, k: 'bucket', name: 'Oil ' + id, q: 1, o: 0, ml, len: 0, d: 0, loc: '', no: '', pics: [], low: 0, on }); // prettier-ignore
+    await setState(
+      page,
+      `(s) => { s.supplies = ${JSON.stringify([one(1, 750, 1), one(2, 10000, 1), one(3, 750, Date.UTC(2027, 1, 1))])}; }`,
+    );
+    assert.deepEqual(
+      (await stored(page)).supplies.map((s) => s.k),
+      ['tin', 'bucket', 'bucket'],
+    );
+    await lookAt(page, 'paint');
+    await page.tap('#b-start-supplies');
+    const size = page.locator('[id="n-sup.amt"]'),
+      on = () => page.locator('.holds .on').innerText();
+    await page.tap('#addhere');
+    await page.fill('[id="n-sup.name"]', 'Chalk paint');
+    await closeKeyboard(page);
+    await page.tap('#next');
+    assert.equal(await on(), 'Bucket');
+    await size.fill('0,75');
+    assert.equal(await on(), 'Tin');
+    assert.match(await page.locator('.volume .lab').innerText(), /Tin size/);
+    await size.fill('10');
+    assert.equal(await on(), 'Bucket');
+    await closeKeyboard(page);
+    await page.tap('#is-ml');
+    assert.equal(await on(), 'Tin');
+    await page.tap('#is-bucket'); // from here on it is what he says
+    await size.fill('750');
+    assert.equal(await on(), 'Bucket');
+  }));
+
+test('My paint as a row of containers: the switch, the card, opening, holding, the keyboard, search, and nothing for hardware', () =>
+  phone(async (page) => {
+    const one = (id, k, name, ml, more) => ({ id, k, name, q: 1, o: 0, ml, len: 0, d: 0, loc: 'Workshop', no: '', pics: [], low: 0, on: Date.now(), ...more }); // prettier-ignore
+    await setState(
+      page,
+      `(s) => { s.supplies = ${JSON.stringify([
+        one(901, 'bucket', 'Wall', 10000, { ral: '9010', q: 2, o: 1, base: 'water' }),
+        one(902, 'tin', 'Enamel', 750, { ral: 'clear' }),
+        one(903, 'can', 'Spray', 400),
+        one(904, 'piece', 'Hinge', 0),
+        one(905, 'piece', 'Handle', 0),
+      ])}; }`,
+    );
+    const card = page.locator('#deckcard'),
+      slide = page.locator('#deckslide'),
+      front = (id) => page.waitForFunction((id) => !document.querySelector('#deck.moving') && document.querySelector('#deckcard').dataset.v === String(id), id); // prettier-ignore
+    await lookAt(page, 'paint');
+    await page.tap('#b-start-supplies');
+    assert.equal(await page.locator('#deck').count(), 0, 'the cards are the usual way');
+    const bars = await barsAt(page);
+    await page.tap('#deckswitch');
+    assert.deepEqual(await barsAt(page), bars, 'nothing above the list moves');
+    await front(902); // by name
+    assert.equal(await page.locator('#deckbar.vh').count(), 1, 'no line to push');
+    await slide.focus();
+    await page.keyboard.press('End');
+    await front(901);
+    assert.match(
+      await slide.getAttribute('aria-valuetext'),
+      /Wall, 10 litres, RAL 9010, Pure white, 3 buckets, 1 open\. 3 of 3/,
+    );
+    assert.match(await card.innerText(), /Wall\s+Type\s+Water-based\s+Size\s+10 l\s+Quantity\s+3, 1 open\s+Colour\s+RAL 9010 Pure white\s+Location\s+Workshop/); // prettier-ignore
+    // something is drawn
+    assert.ok(
+      await page.evaluate(async () => {
+        const c = document.createElement('canvas'),
+          from = document.querySelector('#deck canvas');
+        c.width = c.height = 60;
+        dispatchEvent(new Event('resize')); // paints it again, as the picture is gone after it was shown
+        c.getContext('2d').drawImage(from, 0, 0, 60, 60);
+        const [r, , , a] = c.getContext('2d').getImageData(30, 36, 1, 1).data;
+        return a > 250 && r > 100;
+      }),
+    );
+    // holding opens the menu, counting there shows on the card
+    const box = await page.locator('#deck').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 110);
+    await page.mouse.down();
+    await page.waitForSelector('#sheet #less');
+    await page.mouse.up();
+    await page.tap('#sheet #less');
+    await page.goBack();
+    await page.waitForSelector('dialog[open]', { state: 'detached' });
+    await front(901);
+    assert.match(await card.innerText(), /2, 1 open/);
+    await page.waitForTimeout(450); // that long a tap after a hold is ignored
+    // a tap opens it, and the way back leads to the same one
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height - 110);
+    await page.waitForSelector('#pieceopts');
+    assert.match(await page.locator('#view').innerText(), /Wall/);
+    await page.tap('#back');
+    await front(901);
+    // search and filter change what is in the row
+    await page.tap('#search');
+    await page.fill('#n-search', 'spray');
+    await front(903);
+    await page.fill('#n-search', 'zzz');
+    assert.equal(await page.locator('#deck').count(), 0);
+    await page.tap('#endsearch');
+    await page.tap('#deckswitch');
+    assert.equal(await page.locator('.supply').count(), 3);
+    await page.tap('#deckswitch');
+    // what is added stands in front
+    await newSupply(page, { name: 'Oil', size: '0,5' });
+    await page.tap('#next');
+    await front((await supply(page, 'Oil')).id);
+    await page.tap('#back');
+    await lookAt(page, 'hardware');
+    await page.tap('#b-start-supplies');
+    assert.equal(await page.locator('#deck, #deckswitch').count(), 0);
+    assert.equal(await page.locator('.supply').count(), 2);
   }));
 
 test('buy more of a paint: how many, and off the list again', () =>

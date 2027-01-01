@@ -37,6 +37,7 @@ const start = async (d) => {
   state.receipts ??= [];
   state.supplies ??= [];
   migrateSupplies();
+  if (!isGuest()) bucketsToTins(state.supplies); // a guest sees what the other side has
   state.extras ??= [];
   forgetTicked();
   state.given ??= {};

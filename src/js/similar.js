@@ -2,13 +2,26 @@
 // can come as "White paint", "Paint, white" or "Whitepaint 10 l". This only finds what is worth asking about, see supply-twin.js:
 // nothing is ever put together without his yes.
 //
-// A real difference is never asked about: another size or container, colour, type, item number, or another number in the name (35 and 60 mm).
+// A real difference is never asked about: another size, a spray can, another colour, type, item number, or another number in the name (35 and 60 mm).
 // What one of the two doesn't say is no difference. Then all words of the shorter name have to be in the other, in any order,
 // where a typo or a plural doesn't count. So "White paint" is like "White wall paint", but not like "Blue paint".
 
 // what paint comes in; everything that is counted in one of these is paint
-const CONTAINERS = { bucket: tr('Bucket'), can: tr('Spray can') };
+const CONTAINERS = { bucket: tr('Bucket'), tin: tr('Tin'), can: tr('Spray can') };
 const inPaint = (s) => Object.hasOwn(CONTAINERS, s.k);
+// a tin and a bucket of the same size are the same paint, one of them just ticked differently
+const countedAs = (s) => (s.k === 'tin' ? 'bucket' : s.k);
+
+// Until 0.99 there were no tins, so whatever is small was entered as a bucket. Those become tins, unless they were changed after that:
+// whoever makes a bucket of one again means it. Nothing has to be remembered for it, and every device and backup comes to the same result.
+// Samples from before 0.79 are left alone: they go as soon as they are recognised, see samples.js
+const TINS_SINCE = Date.UTC(2027, 0, 1, 12, 30);
+function bucketsToTins(list) {
+  for (const s of list)
+    if (s.k === 'bucket' && s.ml <= MOST_TIN && Math.max(s.on || 0, s.ed || 0) < TINS_SINCE && !isSampleSupply(s))
+      s.k = 'tin';
+  return list;
+}
 
 const MOST_SIMILAR = 3;
 const NO_MATTER = ['and', 'und', 'with', 'mit', 'for', 'fur', 'of', 'the', 'mm', 'ral'];
@@ -71,7 +84,9 @@ function similarSupplies(x, list) {
   return list
     .filter(
       (s) =>
-        s.k === x.k && (!inPaint(x) || s.ml === x.ml) && !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)),
+        countedAs(s) === countedAs(x) &&
+        (!inPaint(x) || s.ml === x.ml) &&
+        !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)),
     )
     .map((s) => [x.no && s.no === x.no ? 0 : nameDistance(x, s), s])
     .filter(([far]) => far < Infinity)

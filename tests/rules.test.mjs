@@ -33,9 +33,10 @@ const files = [
   'parts',
   'backup',
   'barcode',
+  'paint-row',
 ];
 const names =
-  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
+  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerRow ovalReach newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
 const load = (language) =>
   new Function(
     'document',
@@ -928,6 +929,7 @@ test('hardware and paint: similar names are worth a question, real differences a
   assert.ok(alike(white, paint('White paint')), 'not said is no difference');
   for (const more of [{ ml: 2500 }, { ral: '9016' }, { base: 'solvent' }, { no: 'A2' }, { k: 'can' }])
     assert.ok(!alike(white, { ...white, ...more }), JSON.stringify(more));
+  assert.ok(alike(white, { ...white, k: 'tin' }), 'a tin or a bucket is no other paint');
   assert.ok(alike(white, paint('Something else', { no: 'A1' })), 'the same item number');
   assert.ok(alike(paint('Black 400 ml', { k: 'can', ml: 400 }), paint('Black', { k: 'can', ml: 400 })));
   assert.ok(alike(piece('Butt hinge 60 mm'), piece('Butt hinges 60mm')));
@@ -944,6 +946,55 @@ test('hardware and paint: similar names are worth a question, real differences a
     ['White paint', 'White paint matt', 'White paint B'],
     'the closest first, three at most',
   );
+});
+
+test('small buckets from before there were tins become tins, once', () => {
+  const now = Date.UTC(2027, 0, 3),
+    of = (...list) =>
+      app.bucketsToTins(list.map(([k, ml, on, ed]) => ({ k, ml, on, ...(ed && { ed }) }))).map((s) => s.k);
+  assert.deepEqual(of(['bucket', 750, 1], ['bucket', 1000], ['bucket', 1001, 1], ['can', 400, 1], ['piece', 0, 1]), [
+    'tin',
+    'tin',
+    'bucket',
+    'can',
+    'piece',
+  ]);
+  assert.deepEqual(of(['bucket', 750, 1, now], ['bucket', 500, now]), ['bucket', 'bucket'], 'said so since then');
+});
+
+test('paint in a row: no container ever touches another, and none jumps', () => {
+  const all = [['bucket', 10000], ['bucket', 5000], ['tin', 2500], ['tin', 750], ['tin', 375], ['tin', 125], ['can', 400], ['can', 400], ['bucket', 1000000], ['bucket', 2500]], // prettier-ignore
+    sizes = all.map(([k, ml]) => {
+      const { w, d, ears } = app.containerSize(k, ml);
+      return { w: w * 0.5, d: d * 0.5, ears: ears * 0.5 };
+    }),
+    mixed = (n) => sizes.map((e, i) => [Math.sin((i + 1) * n * 7.7), e]).sort(([a], [b]) => a - b).map(([, e]) => e), // prettier-ignore
+    ways = Array.from({ length: 90 }, (_, i) => [Math.cos(i * 4 * (Math.PI / 180)), Math.sin(i * 4 * (Math.PI / 180))]);
+  for (const row of [sizes, [...sizes].reverse(), mixed(3), mixed(4), mixed(5), [...sizes, ...mixed(6), ...mixed(7)]]) {
+    let before;
+    for (let n = 0; n <= (row.length - 1) * 50; n++) {
+      const spots = app.containerRow(row, n / 50);
+      assert.equal(
+        Math.hypot(...(n % 50 ? [0] : [spots[n / 50][0], spots[n / 50][2]])),
+        0,
+        'the middle one looks straight ahead',
+      );
+      for (const [i, p] of spots.entries())
+        for (let j = i + 1; p && spots[j]; j++) {
+          const q = spots[j],
+            gap = Math.max(...ways.map(([x, z]) => (q[0] - p[0]) * x + (q[1] - p[1]) * z - app.ovalReach(row[i], p[2], x, z) - app.ovalReach(row[j], q[2], x, z))); // prettier-ignore
+          assert.ok(gap > 2, `${i} and ${j} at ${n / 50}: ${gap}`);
+        }
+      if (before)
+        spots.forEach((p, i) => {
+          if (!p || !before[i] || Math.abs(p[0]) > 260) return;
+          const far = Math.hypot(p[0] - before[i][0], p[1] - before[i][1]);
+          assert.ok(far < 12, `${i} moves ${far} px at ${n / 50}`);
+        });
+      before = spots;
+    }
+  }
+  assert.deepEqual(app.containerRow(sizes.slice(0, 1), 0).length, 1);
 });
 
 test('the record of each day: what was added and used, slips left out, two devices added up', () => {

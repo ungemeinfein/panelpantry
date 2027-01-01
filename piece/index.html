@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8e4QUM1tcf5Hxpg83IYsw+5aeCQ1hKv/QFvup3hKG2c='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-n3EgU2TJj2pQCOdstgLxXt2U7nbN5UEu7+fjDdEfkvE='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -239,6 +239,7 @@ const MOST = 200, // of one piece, in stock or in a search
   MOST_TEXT = tr`${MOST} pieces is the most`;
 const MOST_SUPPLY = 999; // of one kind of hardware or paint
 const MOST_ML = 1e6, // of a bucket
+  MOST_TIN = 1000, // paint up to here comes in a tin until he says otherwise, more of it in a bucket
   MOST_CAN = 1000, // of a spray can, bigger ones are not made
   MOST_LEN = 2000, // of a screw, and its thickness
   MOST_D = 30;

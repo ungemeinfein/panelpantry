@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.100',
+    '1 Jan 2027, 13:30',
+    [
+      'My paint can be looked at as a row of containers: the small button beside the sorting changes between it and the cards, as for sheet wood. White buckets, metal tins and spray cans stand one behind the other, true to scale, each with a printed card for its colour. Swipe through them, tap the one in front to open it, hold it for its options. They pass beside each other and never through each other.',
+      'The containers look the same for every brand on purpose. Only kind and size differ, and the card shows what is entered: RAL colour, “Transparent” or no colour.',
+      'The card below says type, size, quantity, colour and location, like the one for sheet wood.',
+      '“Tin” is a new container for paint, beside “Bucket” and “Spray can”, also in the filter “Container”. While you type the size of a new paint, up to 1 litre picks “Tin” and more picks “Bucket”; tap another one if that is wrong.',
+      'Paint saved as a bucket of up to 1 litre is a tin now. This happens once; change it under “Edit” where it isn’t right.',
+      'Adding paint: a bucket and a tin of the same size and name count as the same paint when the app asks whether you already have it.',
+    ],
+  ],
+  [
     '0.99.3',
     '1 Jan 2027, 13:15',
     [

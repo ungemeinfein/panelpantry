@@ -58,7 +58,7 @@ const woodShares = () => {
   for (const p of state.stock) all.set(p.m, (all.get(p.m) || 0) + area(p) * p.q);
   return [...all].sort((a, b) => b[1] - a[1]);
 };
-// an opened bucket or spray can counts as full, as nobody writes down what is left in it
+// an opened bucket, tin or spray can counts as full, as nobody writes down what is left in it
 const liquidMl = () => sum(suppliesIn('paint'), (s) => supplyTotal(s) * s.ml);
 // Every fact that is true right now and worth a look, as [name, text]. Each starts with what is counted, and none claims more than is known.
 function funFacts() {

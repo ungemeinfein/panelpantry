@@ -1345,6 +1345,9 @@ h1 > #howmany {
   font-size: 17px;
   white-space: nowrap;
 }
+.seg.holds {
+  grid-template-columns: 1fr 0.8fr 1.3fr;
+}
 .seg .on {
   background: var(--accent);
   color: var(--on-accent);
@@ -5048,6 +5051,42 @@ button small > .ral {
   #deckcard > span:nth-child(6) {
     grid-column-start: 6;
   }
+}
+/* My paint: a name instead of a size, and how many are open needs more room than its thickness */
+#deckcard strong {
+  overflow: hidden;
+  padding-right: 52px;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#phone #deckcard.named {
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+}
+#phone #deckcard.named > span:nth-child(n) {
+  grid-column: span 6;
+  padding: 0 4px 0 10px;
+}
+#phone #deckcard.named > span:is(:nth-child(2), :nth-child(5)) {
+  grid-column: 1 / span 11;
+  padding-left: var(--inset);
+}
+#phone #deckcard.named > span:nth-child(4) {
+  grid-column: span 7;
+}
+#phone #deckcard.named > span:nth-child(5) {
+  grid-column: 1 / span 14;
+}
+#phone #deckcard.named > span:nth-child(6) {
+  grid-column: 15 / -1;
+}
+#phone #deckcard.named > span:nth-child(5):last-child {
+  grid-column: 1 / -1;
+}
+#deckcard .ral {
+  width: 16px;
+  height: 16px;
+  vertical-align: -2px;
 }
 /* where in the row he is: a piece of line for each group */
 #deckbar {

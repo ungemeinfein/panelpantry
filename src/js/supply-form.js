@@ -9,6 +9,7 @@ const stepsOf = (s) =>
     piece: ['u_kind', 'u_name', 'u_loc', 'u_form'],
     box: ['u_kind', 'u_name', 'u_size', 'u_loc', 'u_form'],
     bucket: PAINT_STEPS,
+    tin: PAINT_STEPS,
     can: PAINT_STEPS,
   })[s.k];
 const SUPPLY_STEPS = [
@@ -41,6 +42,7 @@ const toStep = (v) => {
   const s = state.sup;
   if (v === 'u_name' && !s.name) $('n-sup.name').focus();
   if (v === 'u_size') {
+    followSize();
     const first = $(inPaint(s) ? 'n-sup.amt' : 'n-sup.len');
     if (!first.value) first.focus();
   }
@@ -59,7 +61,7 @@ const supplyAnswered = () => {
   go(v, 1);
 };
 const millilitres = (s) => Math.round(toNumber(s.amt) * (s.unit === 'l' ? 1000 : 1));
-// Most paint comes in buckets, so that is what it is until he says otherwise, or the name does. Nearly every spray can has 400 ml
+// Bucket or tin goes by the size until he says otherwise, or the name does. Nearly every spray can has 400 ml
 const USUAL_CAN = { amt: '400', unit: 'ml' };
 const inSprayCan = (name) => /spray|sprüh|aerosol/i.test(name);
 function putInto(s, k) {
@@ -68,8 +70,20 @@ function putInto(s, k) {
   if (k === 'can' && !toNumber(s.amt)) Object.assign(s, USUAL_CAN);
   else if (k === 'can' && millilitres(s) > MOST_CAN)
     s.unit = 'ml'; // “400” typed before
-  else if (k === 'bucket' && s.amt === USUAL_CAN.amt && s.unit === USUAL_CAN.unit)
+  else if (k !== 'can' && s.amt === USUAL_CAN.amt && s.unit === USUAL_CAN.unit)
     Object.assign(s, { amt: '', unit: 'l' });
+}
+const sizeLabel = (s) => ({ bucket: tr('Bucket size'), tin: tr('Tin size'), can: tr('Spray can size') })[s.k];
+// while he types the size of something new, the container above it follows, without drawing the field again
+function followSize() {
+  const s = state.sup;
+  if (s.id || s.named || !['bucket', 'tin'].includes(s.k)) return;
+  s.k = millilitres(s) && millilitres(s) <= MOST_TIN ? 'tin' : 'bucket';
+  for (const k in CONTAINERS) {
+    $('is-' + k)?.classList.toggle('on', k === s.k);
+    $('is-' + k)?.setAttribute('aria-pressed', k === s.k);
+  }
+  if ($('n-sup.amt')) $('n-sup.amt').previousSibling.data = sizeLabel(s);
 }
 // what is wrong with the size, if anything
 const sizeError = (s) => {
@@ -130,8 +144,8 @@ const eanLinks = (s) =>
     : SCANNER
       ? `<section class="field"><h2>${tr('Barcode')}</h2>${actionButton('supplyfix', 'u_scan', `${icon('barcode')}<span>${tr('Scan the barcode')}</span>`)}</section>`
       : '';
-const twoWays = (label, action, now, choices) =>
-  `<div class="seg" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
+const waysHtml = (label, action, now, choices) =>
+  `<div class="seg${choices.length > 2 ? ' holds' : ''}" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
 
 // how many there are, and how many of them are open, as in “3 buckets, 1 open”; also for adding to one that is there, see supply-twin.js
 const countSupply = (x) =>
@@ -160,7 +174,7 @@ Object.assign(screens, {
     return {
       h: `${supplyPills(1)}<h1>${inPaint(s) ? tr('Specify size') : tr('Specify screw size')}</h1><div class="partin details">${
         inPaint(s)
-          ? `${twoWays(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', s.k === 'can' ? tr('Spray can size') : tr('Bucket size'), s.amt, 'next', ' inputmode="decimal"')}${twoWays(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div>` // prettier-ignore
+          ? `${waysHtml(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', sizeLabel(s), s.amt, 'next', ' inputmode="decimal"')}${waysHtml(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div>` // prettier-ignore
           : `<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'next', ' inputmode="decimal"')}</div>` // prettier-ignore
       }</div>`,
       b: (inPaint(s) ? '' : actionButton('nosize', '', tr("Doesn't matter"), 'link')) + nextButton(),
@@ -203,7 +217,7 @@ Object.assign(screens, {
           ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t || tr('nothing entered'))}`}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
           : '';
     return {
-      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), s.k === 'bucket' && typedSize(s) ? `${CONTAINERS.bucket}, ${typedSize(s)}` : typedSize(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), ralText(readColour(s.ral)), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
+      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), s.k !== 'can' && inPaint(s) && typedSize(s) ? `${CONTAINERS[s.k]}, ${typedSize(s)}` : typedSize(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), ralText(readColour(s.ral)), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
 ${countSupply(s)}
 <section class="field"><h2>${tr('Pictures')}</h2>${
         pics.length
@@ -225,7 +239,8 @@ function showSupply(s) {
   state.hist = ['home'];
   if (supplyFilter().txt || !suitsSupplyFilter(supplyFilter())(s)) Object.assign(supplyFilter(), blankSupplyFilter());
   go('supplies', 1);
-  $('supply-' + s.id).scrollIntoView({ block: 'center' });
+  $('supply-' + s.id)?.scrollIntoView({ block: 'center' });
+  showInDeck(s.id);
 }
 
 Object.assign(actions, {
@@ -281,6 +296,7 @@ Object.assign(actions, {
   },
   unit(d) {
     state.sup.unit = d.v;
+    followSize();
     render();
   },
   nosize() {

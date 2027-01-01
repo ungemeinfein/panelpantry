@@ -1,5 +1,6 @@
 // My hardware and My paint: the same list as My stock, with the same filters, count and sorting on top (filterChips and listTools in
 // parts.js). Whatever changes in one of the three lists changes in all of them, or has its reason in docs/list-items.md.
+// My paint can also be looked at as a row of buckets, tins and spray cans, see paint-deck.js.
 //
 //   state.uf  one entry per list, hardware and paint: c, b, p, k, st = what is picked of each filter below, empty = everything;
 //             by and rev = the sorting, txt = what is searched for, see search.js. The picks of an open question are in state.sf.pick, as in My stock
@@ -93,19 +94,21 @@ Object.assign(screens, {
       };
     return {
       h: `${head}${searchHtml()}${filterChips(filtersOf(state.tab).map((x) => ['spick', x, SUPPLY_FILTERS[x].name, filterNames(x, f[x])]))}
-${listTools(any ? tr`${list.length} of ${all.length}` : plural(all.length, 'item'), any, all.length > 1)}
+${listTools(any ? tr`${list.length} of ${all.length}` : plural(all.length, 'item'), any, all.length > 1, paint && all.length > 1 ? deckSwitch() : '')}
 <div id="hits">${
         !list.length
           ? `<h2>${tr('Nothing like that on the list.')}</h2>`
-          : by === 'loc'
-            ? unique(list.map((s) => s.loc))
-                .sort(cmp)
-                .map(
-                  (l) =>
-                    `<section class="field"><h2>${esc(nameShown(l)) || tr('No location')}</h2>${listHtml(list.filter((s) => s.loc === l).map((s) => supplyRow(s, { place: false })))}</section>`,
-                )
-                .join('')
-            : listHtml(list.map((s) => supplyRow(s)))
+          : deckOn() && all.length > 1
+            ? deckHtml([list])
+            : by === 'loc'
+              ? unique(list.map((s) => s.loc))
+                  .sort(cmp)
+                  .map(
+                    (l) =>
+                      `<section class="field"><h2>${esc(nameShown(l)) || tr('No location')}</h2>${listHtml(list.filter((s) => s.loc === l).map((s) => supplyRow(s, { place: false })))}</section>`,
+                  )
+                  .join('')
+              : listHtml(list.map((s) => supplyRow(s)))
       }</div>`,
     };
   },

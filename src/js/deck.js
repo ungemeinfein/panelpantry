@@ -14,6 +14,17 @@
 // all it offers is there a second time: the slider below names each piece and moves the row, the text under the picture is a
 // button that opens the piece, and the dots beside it lead to the menu that holding a sheet opens.
 // A browser without WebGL 2 has no stack and no button for it.
+//
+// My paint has it too, with containers instead of sheets, see paint-deck.js. What the finger, the keyboard and the card do is the same and
+// stands here. What is in the row, where it stands, how it is drawn and what the card says is different and stands in DECK_KINDS:
+//   floor    px from the lower edge of the picture to the front of the row
+//   slide    what the slider is called
+//   find     the item behind an id
+//   measure  sizes of all in deckRow, px for the screen
+//   draw     everything, with place at in front (between two whole numbers on the way), pulled aside by over where there is no more
+//   hit      which one is at that spot of the picture, −1 = none
+//   card     [title, facts] for frontCard(), dots = the button for its menu, words = the same for a screen reader
+//   tap, hold  the actions that open its page and its menu; row = how the id of its card in the list begins
 
 const DECK_TURN = (56 * Math.PI) / 180, // how far those in the rack are turned away
   DECK_REST = (17 * Math.PI) / 180, // and the one in front, so that it still shows its edge
@@ -25,6 +36,8 @@ const DECK_TURN = (56 * Math.PI) / 180, // how far those in the rack are turned 
   DECK_HOLD = 500, // ms until a press is a hold
   SLAB_GAP = 2.5, // px between several alike
   BAR_GAP = 4; // px between two groups in the bar below
+const DECK_KINDS = {};
+const deckKind = () => DECK_KINDS[state.v === 'supplies' ? 'paint' : 'wood'];
 let deckRow = [], // the sheets, from left to right
   deckAt = 0, // what is in front; between two whole numbers while it moves
   deckId = 0, // the piece that is or will be in front, which finds it again after the list has changed
@@ -41,8 +54,8 @@ let deckRow = [], // the sheets, from left to right
   deckSharp = 3; // at most so many dots for a px while it moves, fewer on a phone that can't keep up
 
 const deckCan = () => scene !== 0 && !!window.WebGL2RenderingContext;
-const deckKey = () => (state.v === 'results' ? 'deckFind' : 'deck');
-const deckOn = () => !!state[deckKey()] && deckCan();
+const deckKey = () => ({ results: 'deckFind', supplies: 'deckPaint' })[state.v] || 'deck';
+const deckOn = () => !!state[deckKey()] && deckCan() && !(state.v === 'supplies' && state.tab !== 'paint');
 // what decides where the row begins: another order, or another search, starts at the beginning
 const deckOrderNow = () => {
   const { by, dir } = sorting(),
@@ -69,8 +82,8 @@ const deckHtml = (groups, hit = () => ({})) => {
     }),
   );
   return `<div id="deck" data-a="decktap" data-row="${esc(JSON.stringify(row))}"></div>
-<div id="deckbelow"><button id="deckcard" data-a="open"></button><div id="deckdots"></div></div>
-<div id="deckbar"${row.length < 2 ? ' hidden' : ''}><input type="range" id="deckslide" min="1" max="${row.length}" step="1" aria-label="${tr('Piece in front')}">${groups.map((list) => `<i style="flex:${list.length}"></i>`).join('')}<b></b></div>
+<div id="deckbelow"><button id="deckcard"${state.v === 'supplies' ? ' class="named"' : ''} data-a="${deckKind().tap}"></button><div id="deckdots"></div></div>
+<div id="deckbar"${state.v === 'supplies' ? ' class="vh"' : ''}${row.length < 2 ? ' hidden' : ''}><input type="range" id="deckslide" min="1" max="${row.length}" step="1" aria-label="${deckKind().slide}">${groups.map((list) => `<i style="flex:${list.length}"></i>`).join('')}<b></b></div>
 <p id="decksaid" class="vh" aria-live="polite"></p>`;
 };
 // beside the sorting: small, as it is not what the screen is about, and it shows where it leads
@@ -86,9 +99,12 @@ function measureDeck() {
     H = box.clientHeight;
   for (const e of deckRow) forgetSheet(e);
   deckRow = JSON.parse(box.dataset.row).map(([id, group, count, tag, extra]) => {
-    return { id, group, count, tag, extra, p: pieceById(id) };
+    return { id, group, count, tag, extra, p: deckKind().find(id) };
   });
-  deckCamera = sceneCamera(W, H, DECK_FLOOR);
+  deckCamera = sceneCamera(W, H, deckKind().floor);
+  deckKind().measure(W, H);
+}
+function measureSheets(W, H) {
   const k = Math.min(
     (H - DECK_FLOOR - 44) / Math.max(...deckRow.map(({ p }) => longSide(p))),
     (W * 0.58) / Math.max(...deckRow.map(({ p }) => shortSide(p))),
@@ -134,8 +150,8 @@ function measureDeck() {
     W * 1.15,
   ];
   paintWall(wall.getContext('2d'), sharp, k);
-  box.querySelector('.wall')?.remove();
-  box.prepend(wall);
+  $('deck').querySelector('.wall')?.remove();
+  $('deck').prepend(wall);
 }
 // Something for the eye to tell how big it all is without reading: behind the rack, as if on the curved back of a stage that itself can't
 // be seen, a faint line for each metre, or closer together where there are only small pieces, as then all is drawn larger.
@@ -269,11 +285,30 @@ function paintDeck() {
   if (!box || !all.length || !getScene()) return;
   const last = all.length - 1,
     at = Math.max(0, Math.min(last, deckAt)), // beyond it only where it is pulled past an end
+    moving = !!deckFrame || !!deckDrag?.going;
+  deckKind().draw(at, at - deckAt, Math.min(devicePixelRatio || 1, moving ? deckSharp : 3)); // at rest always as sharp as it gets
+  const front = Math.round(at);
+  if (front !== deckFront) {
+    deckFront = front;
+    describeDeck(all[front], front, all.length);
+  }
+  const bar = $('deckbar'),
+    groups = bar.querySelectorAll('i').length,
+    one = (bar.clientWidth - 32 - BAR_GAP * (groups - 1)) / all.length, // 16 px of room at each side
+    mark = bar.lastElementChild,
+    wide = Math.max(one, 18);
+  mark.style.width = `${wide}px`;
+  mark.style.transform = `translateX(${16 + (at + 0.5) * one + BAR_GAP * all[front].group - wide / 2}px)`;
+  box.classList.toggle('moving', moving);
+}
+function drawSheets(at, over, sharp) {
+  const all = deckRow,
+    last = all.length - 1,
     low = Math.floor(at),
     from = deckPlaces(all, low),
     to = low < last ? deckPlaces(all, low + 1) : from,
     share = at - low,
-    shift = (at - deckAt) * 90,
+    shift = over * 90,
     seen = [],
     fresh = [];
   all.forEach((e, i) => {
@@ -290,27 +325,16 @@ function paintDeck() {
   });
   // racing through a long row, only a few are painted at a time, and the others are plain wood until then
   fresh.sort(([a], [b]) => a - b).forEach(([, e], i) => (i < 2 || !deckFrame) && paintSheet(e));
-  const moving = !!deckFrame || !!deckDrag?.going;
-  drawScene(deckCamera, seen, Math.min(devicePixelRatio || 1, moving ? deckSharp : 3)); // at rest always as sharp as it gets
-  const front = Math.round(at);
-  if (front !== deckFront) {
-    deckFront = front;
-    describeDeck(all[front], front, all.length);
-  }
-  const bar = $('deckbar'),
-    groups = bar.querySelectorAll('i').length,
-    one = (bar.clientWidth - 32 - BAR_GAP * (groups - 1)) / all.length, // 16 px of room at each side
-    mark = bar.lastElementChild,
-    wide = Math.max(one, 18);
-  mark.style.width = `${wide}px`;
-  mark.style.transform = `translateX(${16 + (at + 0.5) * one + BAR_GAP * all[front].group - wide / 2}px)`;
-  box.classList.toggle('moving', moving);
+  drawScene(deckCamera, seen, sharp);
 }
 // Which sheet is at that spot of the screen: the one in front first, then from the left, as each stands in front of the next.
 // A small offcut is a small target, so the nearest within a finger's width counts too
-function deckHit(x, y) {
-  const r = $('deck').getBoundingClientRect(),
-    front = Math.round(Math.max(0, Math.min(deckRow.length - 1, deckAt))),
+const deckHit = (x, y) => {
+  const r = $('deck').getBoundingClientRect();
+  return deckKind().hit(x - r.left, y - r.top);
+};
+function sheetAt(x, y) {
+  const front = Math.round(Math.max(0, Math.min(deckRow.length - 1, deckAt))),
     order = [front, ...deckRow.keys()].filter((i) => deckRow[i].spot);
   let near = -1,
     best = 26;
@@ -321,11 +345,11 @@ function deckHit(x, y) {
       back = [e.x + e.depth * u[1], e.z - e.depth * u[0]],
       spot = ([px, pz], py) => sceneSpot(deckCamera, [px, py, pz]),
       outline = [spot(left, 0), spot([e.x, e.z], 0), spot(back, 0), spot(back, e.high), spot(left, e.high)];
-    if (inPolygon(outline, x - r.left, y - r.top)) return i;
+    if (inPolygon(outline, x, y)) return i;
     const xs = outline.map((q) => q[0]),
       ys = outline.map((q) => q[1]),
       off = (v, all) => Math.max(0, Math.min(...all) - v, v - Math.max(...all)),
-      far = Math.hypot(off(x - r.left, xs), off(y - r.top, ys));
+      far = Math.hypot(off(x, xs), off(y, ys));
     if (far < best) [best, near] = [far, i];
   }
   return near;
@@ -335,29 +359,48 @@ function deckHit(x, y) {
 const frontCard = (title, facts) =>
   `<b>${title}</b>${facts.map(([name, text, long]) => `<span${long ? ' class="long"' : ''}><small>${name}</small><em>${text}</em></span>`).join('')}`;
 function describeDeck(e, i, of) {
-  const { p, tag, extra } = e,
-    card = $('deckcard'),
+  const card = $('deckcard'),
     slide = $('deckslide'),
-    planned = plannedText(p);
-  card.dataset.v = p.id;
+    { dots, words } = deckKind();
+  card.dataset.v = e.id;
   card.dataset.n = e.count;
-  card.innerHTML = frontCard(plateHtml(p) + bigSizeHtml(p), [
-    [tr('Material'), esc(nameShown(p.m))],
-    [tr('Thickness'), mmText(p.t)],
-    [tr('Quantity'), p.q],
-    ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(p.loc))]]),
-    [tr('Status'), [tag && esc(tag), extra && esc(extra), (!tag || planned) && (planned || tr('Free'))].filter(Boolean).join(', '), tag || (extra && planned)], // prettier-ignore
-  ]);
-  $('deckdots').innerHTML = dotsButton('cardmenu', p.id, `${esc(pieceName(p))}, ${sizeText(p)}`, { n: e.count, id: 'deckmenu' }); // prettier-ignore
+  card.innerHTML = frontCard(...deckKind().card(e));
+  $('deckdots').innerHTML = dots(e);
   slide.value = i + 1;
-  slide.setAttribute('aria-valuetext', `${deckWords(e)}. ${tr`${i + 1} of ${of}`}`);
+  slide.setAttribute('aria-valuetext', `${words(e)}. ${tr`${i + 1} of ${of}`}`);
 }
-const deckWords = ({ p, tag }) => [shortLabel(p), pieceName(p), sizeText(p), tag].filter(Boolean).join(', ');
+const sheetFacts = ({ p, tag, extra }) => {
+  const planned = plannedText(p);
+  return [
+    plateHtml(p) + bigSizeHtml(p),
+    [
+      [tr('Material'), esc(nameShown(p.m))],
+      [tr('Thickness'), mmText(p.t)],
+      [tr('Quantity'), p.q],
+      ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(p.loc))]]),
+      [tr('Status'), [tag && esc(tag), extra && esc(extra), (!tag || planned) && (planned || tr('Free'))].filter(Boolean).join(', '), tag || (extra && planned)], // prettier-ignore
+    ],
+  ];
+};
+DECK_KINDS.wood = {
+  floor: DECK_FLOOR,
+  slide: tr('Piece in front'),
+  find: (id) => pieceById(id),
+  measure: measureSheets,
+  draw: drawSheets,
+  hit: sheetAt,
+  card: sheetFacts,
+  dots: ({ p, count }) => dotsButton('cardmenu', p.id, `${esc(pieceName(p))}, ${sizeText(p)}`, { n: count, id: 'deckmenu' }), // prettier-ignore
+  words: ({ p, tag }) => [shortLabel(p), pieceName(p), sizeText(p), tag].filter(Boolean).join(', '),
+  tap: 'open',
+  hold: 'cardmenu',
+  row: 'p-',
+};
 // for a screen reader, once the row has come to rest; the slider says it by itself
 function sayDeck() {
   const e = deckRow[deckFront],
     said = $('decksaid');
-  if (e && said) said.textContent = document.activeElement === $('deckslide') ? '' : `${deckWords(e)}. ${tr`${deckFront + 1} of ${deckRow.length}`}`; // prettier-ignore
+  if (e && said) said.textContent = document.activeElement === $('deckslide') ? '' : `${deckKind().words(e)}. ${tr`${deckFront + 1} of ${deckRow.length}`}`; // prettier-ignore
 }
 // after every change of the screen; was = the screen before
 function placeDeck(was = state.v) {
@@ -441,13 +484,13 @@ const deckFromBar = (x) => {
 function holdDeck(target, x, y, byHand) {
   const i = target.closest('#deckcard') ? deckFront : deckHit(x, y),
     e = deckRow[i],
-    d = e && { a: 'cardmenu', v: String(e.id), n: String(e.count) };
+    d = e && { a: deckKind().hold, v: String(e.id), n: String(e.count) };
   if (!d || document.querySelector('dialog[open]') || (isGuest() && !guestMay(d))) return;
   deckDrag = null;
   deckHeld = true;
   vibrate(15);
   $('deckmenu')?.focus({ preventScroll: true }); // where it goes back to when the menu closes
-  actions.cardmenu(d);
+  actions[d.a](d);
   // the menu as a whole, or its first line would look chosen, which is only meant for the keyboard
   if (byHand) {
     sheet.tabIndex = -1;
@@ -568,7 +611,7 @@ Object.assign(actions, {
       front = Math.round(deckAt),
       r = $('deck').getBoundingClientRect(),
       side = (deckTap[0] - r.left) / r.width - 0.5;
-    if (hit === front) actions.open({ v: deckRow[front].id, n: deckRow[front].count });
+    if (hit === front) actions[deckKind().tap]({ v: deckRow[front].id, n: deckRow[front].count });
     else if (hit >= 0) turnDeck(hit);
     else if (Math.abs(side) > 0.15) turnDeck(front + Math.sign(side));
   },
@@ -576,8 +619,8 @@ Object.assign(actions, {
     const v = $('view'),
       top = v.getBoundingClientRect().top,
       // the first card in full view, unless the list is still at its beginning
-      first = v.scrollTop > 40 && [...document.querySelectorAll('#view [id^=p-]')].find((e) => e.getBoundingClientRect().top >= top); // prettier-ignore
-    if (!deckOn()) deckId = first ? +first.dataset.v : 0;
+      first = v.scrollTop > 40 && [...document.querySelectorAll(`#view [id^=${deckKind().row}]`)].find((e) => e.getBoundingClientRect().top >= top); // prettier-ignore
+    if (!deckOn()) deckId = first ? +(first.dataset.v || first.id.slice(deckKind().row.length)) : 0;
     const id = deckOn() && deckAt ? deckId : 0;
     state[deckKey()] = deckOn() || !getScene() ? 0 : 1;
     listMenu = '';
@@ -588,7 +631,8 @@ Object.assign(actions, {
     render();
     v.scrollTop = 0;
     if (deckOn()) return openDeck();
-    if (id) document.querySelector(`#view [id^=p-][data-v="${id}"]`)?.scrollIntoView({ block: 'center' });
+    if (id)
+      document.querySelector(`#view [id^=p-][data-v="${id}"], #supply-${id}`)?.scrollIntoView({ block: 'center' });
     if (!reducedMotion()) $('hits').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   },
 });

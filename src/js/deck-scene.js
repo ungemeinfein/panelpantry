@@ -103,7 +103,7 @@ void main(){
 }`,
     `#version 300 es
 ${SCENE_LIGHT}
-in vec3 p; in vec3 n; in float along; out vec4 o; uniform vec2 room; uniform float top; uniform int many; uniform vec4 feet[${SCENE_MOST}]; uniform vec3 feetSize[${SCENE_MOST}];
+in vec3 p; in vec3 n; in float along; out vec4 o; uniform vec2 room; uniform float top; uniform int many; uniform bool oval; uniform vec4 feet[${SCENE_MOST}]; uniform vec3 feetSize[${SCENE_MOST}];
 uniform mat4 low; uniform vec3 lowSize; uniform sampler2DShadow lowDark; uniform sampler2D lowDepths; // the lamp for the wall
 void main(){
   float side = p.x/(room.x*.95), pool = exp(-2.6*side*side)*smoothstep(1.,.75,abs(p.x)/room.x);
@@ -112,7 +112,7 @@ void main(){
   float open = 1.;
   for(int i=0;i<many;i++){
     vec2 d = p.xz-feet[i].xy, u = feet[i].zw, m = .5*feetSize[i].xy;
-    vec2 e = abs(vec2(dot(d,u)+m.x, dot(d,vec2(u.y,-u.x))-m.y))-m;
+    vec2 c = vec2(dot(d,u)+m.x, dot(d,vec2(u.y,-u.x))-m.y), e = oval ? vec2((length(c/m)-1.)*min(m.x,m.y),0) : abs(c)-m;
     float far = length(vec3(max(e,0.),p.y)), high = feetSize[i].z;
     open *= 1.-.5*exp(-far/(3.+min(high,150.)*.07));
   }
@@ -128,31 +128,33 @@ void main(){
   ],
 };
 
+// two shaders as one program with the places of what it has to be told, or nothing where the phone can't
+function sceneProgram(gl, sources) {
+  const pr = gl.createProgram();
+  sources.forEach((source, i) => {
+    const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    gl.attachShader(pr, s);
+  });
+  ['q', 'n', 'uv'].forEach((name, i) => gl.bindAttribLocation(pr, i, name));
+  gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+  const at = {};
+  for (let i = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
+    const u = gl.getActiveUniform(pr, i).name;
+    at[u.replace('[0]', '')] = gl.getUniformLocation(pr, u);
+  }
+  return { pr, at };
+}
 function getScene() {
   if (scene === 0 || (scene && !scene.gl.isContextLost())) return scene;
   const cv = document.createElement('canvas'),
     gl = cv.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'low-power' });
   if (!gl) return (scene = 0);
   const programs = {};
-  for (const [name, sources] of Object.entries(SCENE_PROGRAMS)) {
-    const pr = gl.createProgram();
-    sources.forEach((source, i) => {
-      const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
-      gl.shaderSource(s, source);
-      gl.compileShader(s);
-      gl.attachShader(pr, s);
-    });
-    gl.bindAttribLocation(pr, 0, 'q');
-    gl.bindAttribLocation(pr, 1, 'n');
-    gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return (scene = 0);
-    const at = {};
-    for (let i = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
-      const u = gl.getActiveUniform(pr, i).name;
-      at[u.replace('[0]', '')] = gl.getUniformLocation(pr, u);
-    }
-    programs[name] = { pr, at };
-  }
+  for (const [name, sources] of Object.entries(SCENE_PROGRAMS))
+    if (!(programs[name] = sceneProgram(gl, sources))) return (scene = 0);
   // a box from 0 to 1, six corners to a side: first the three that are seen, face, right, top, then the others, and the floor
   const corners = [],
     wall = (n, a, b, c, d) => [a, b, c, a, c, d].forEach((q) => corners.push(...q, ...n));
@@ -258,18 +260,12 @@ const sceneSpot = ({ width, height, floor, far }, [x, y, z]) => {
     k = far / (far - y * s - z * c);
   return [width / 2 + x * k, height - floor - (y * c - z * s) * k];
 };
-// The sheets: { x, z, a, wide, high, deep, slabs: [how far back each of several alike stands], face, top, side }, each picture as
-// [canvas, share in x, share in y, turned], from the left to the right
-// absent: one of them that casts its shadow but isn't drawn, as it is on its way somewhere else
-function drawScene(camera, sheets, sharp, absent) {
-  const { cv, gl, programs, maps } = scene,
-    { width, height, floor, far, wall = [-320, width * 1.15] } = camera,
+// The camera and the lamps for a room in which nothing is higher than tall or farther back than behind. Comes back as what starts a
+// program and tells it all of that; which = the lamp, 1 = the one for the wall
+function sceneView({ width, height, floor, far, wall = [-320, width * 1.15] }, tall, behind) {
+  const { gl, maps } = scene,
     c = Math.cos(SCENE_TILT),
-    s = Math.sin(SCENE_TILT),
-    pw = Math.round(width * sharp),
-    ph = Math.round(height * sharp);
-  if (cv.width !== pw) cv.width = pw;
-  if (cv.height !== ph) cv.height = ph;
+    s = Math.sin(SCENE_TILT);
   // the camera; the floor stays where it is in the picture, so it is shifted instead of turned further
   const near = far * 0.5,
     back = far * 2.5,
@@ -287,14 +283,13 @@ function drawScene(camera, sheets, sharp, absent) {
     eye = matrix(rows);
   // the lamp, with just what can be seen in its view
   const room = [width / 2 + 60, 620],
-    tall = Math.max(40, ...sheets.map((e) => e.high)) + 4,
     shine = (from) => {
       const L = unit(from),
         R = unit(cross([0, 1, 0], L)),
         U = cross(L, R),
         span = [R, U, L].map((v) => {
           const d = [];
-          for (const x of [-room[0] - 130, room[0] + 130]) for (const y of [0, tall]) for (const z of [-330, 170]) d.push(dot(v, [x, y, z])); // prettier-ignore
+          for (const x of [-room[0] - 130, room[0] + 130]) for (const y of [0, tall]) for (const z of [-behind, 170]) d.push(dot(v, [x, y, z])); // prettier-ignore
           return [Math.min(...d), Math.max(...d)];
         });
       return {
@@ -311,8 +306,7 @@ function drawScene(camera, sheets, sharp, absent) {
       };
     },
     lamps = [SCENE_LAMP, SCENE_LOW].map(shine);
-  const use = (name, which = 0) => {
-    const { pr, at } = programs[name];
+  const use = ({ pr, at }, which = 0) => {
     gl.useProgram(pr);
     const { lamp, L, size } = lamps[which];
     if (at.lamp) gl.uniformMatrix4fv(at.lamp, false, lamp);
@@ -321,10 +315,75 @@ function drawScene(camera, sheets, sharp, absent) {
     if (at.depths) gl.uniform1i(at.depths, maps[which].first + 1);
     if (at.toLamp) gl.uniform3fv(at.toLamp, L);
     if (at.lampSize) gl.uniform3fv(at.lampSize, size);
+    if (at.cam) gl.uniform3f(at.cam, 0, far * s, far * c);
     if (at.room) gl.uniform2fv(at.room, room);
     if (at.wall) gl.uniform2fv(at.wall, wall);
     return at;
   };
+  use.lamps = lamps;
+  return use;
+}
+// What the lamps see, then an empty picture with their shadows ready to be read. drawAll(n) draws everything as lamp n sees it
+function sceneShadows(drawAll) {
+  const { gl, maps, cv } = scene;
+  // their own picture must not be held as a texture meanwhile
+  holdMaps(false);
+  for (const n of [0, 1]) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, maps[n].frame);
+    gl.viewport(0, 0, maps[n].w, maps[n].h);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    drawAll(n);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  holdMaps(true);
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+}
+// last of all, behind everything. feet: where each thing stands, as [x, z, cos, sin] of its near right corner and [width, depth, height];
+// oval: they are round
+function drawStage({ width, height, floor, far, wall = [-320, width * 1.15] }, use, feet, oval) {
+  const { gl, programs, maps } = scene,
+    { lamp, size } = use.lamps[1],
+    at = use(programs.stage),
+    c = Math.cos(SCENE_TILT),
+    s = Math.sin(SCENE_TILT),
+    over = height - floor,
+    near = feet.slice(0, SCENE_MOST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.disable(gl.CULL_FACE);
+  gl.uniformMatrix4fv(at.low, false, lamp);
+  gl.uniform3fv(at.lowSize, size);
+  gl.uniform1i(at.lowDark, maps[1].first);
+  gl.uniform1i(at.lowDepths, maps[1].first + 1);
+  // the height at which the wall leaves the picture; until there its light has faded
+  gl.uniform1f(at.top, ((over * (far - wall[0] * c)) / far + wall[0] * s) / (c + (over * s) / far));
+  gl.uniform1i(at.oval, oval ? 1 : 0);
+  gl.uniform1i(at.many, near.length);
+  if (near.length) {
+    gl.uniform4fv(
+      at.feet,
+      near.flatMap(([spot]) => spot),
+    );
+    gl.uniform3fv(
+      at.feetSize,
+      near.flatMap(([, size]) => size),
+    );
+  }
+  gl.drawArraysInstanced(gl.TRIANGLES, 30, 6, SCENE_BENDS * (SCENE_RISE + 2));
+}
+// The sheets: { x, z, a, wide, high, deep, slabs: [how far back each of several alike stands], face, top, side }, each picture as
+// [canvas, share in x, share in y, turned], from the left to the right
+// absent: one of them that casts its shadow but isn't drawn, as it is on its way somewhere else
+function drawScene(camera, sheets, sharp, absent) {
+  const { cv, gl, programs } = scene,
+    { width, height } = camera,
+    pw = Math.round(width * sharp),
+    ph = Math.round(height * sharp);
+  if (cv.width !== pw) cv.width = pw;
+  if (cv.height !== ph) cv.height = ph;
+  const use = sceneView(camera, Math.max(40, ...sheets.map((e) => e.high)) + 4, 330);
   const stand = (at, e, slab) => {
     gl.uniform4f(at.at, e.x, e.z, Math.cos(e.a), Math.sin(e.a));
     gl.uniform4f(at.size, e.wide, e.high, e.deep, slab);
@@ -332,27 +391,15 @@ function drawScene(camera, sheets, sharp, absent) {
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
   gl.disable(gl.BLEND);
-  // what the lamp sees. Its own picture must not be held as a texture meanwhile
-  holdMaps(false);
-  let at;
-  lamps.forEach((_, n) => {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, maps[n].frame);
-    gl.viewport(0, 0, maps[n].w, maps[n].h);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    at = use('depth', n);
+  sceneShadows((n) => {
+    const at = use(programs.depth, n);
     for (const e of sheets)
       for (const slab of e.slabs) {
         stand(at, e, slab);
         gl.drawArrays(gl.TRIANGLES, 0, 36);
       }
   });
-  // what the viewer sees
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  holdMaps(true);
-  gl.viewport(0, 0, pw, ph);
-  gl.clearColor(0, 0, 0, 0);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  at = use('board');
+  let at = use(programs.board);
   gl.uniform1i(at.wood, 0);
   sheets.forEach((e, i) => {
     if (e === absent) return;
@@ -372,24 +419,7 @@ function drawScene(camera, sheets, sharp, absent) {
       });
     }
   });
-  gl.enable(gl.BLEND);
-  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.disable(gl.CULL_FACE);
-  at = use('stage');
-  gl.uniformMatrix4fv(at.low, false, lamps[1].lamp);
-  gl.uniform3fv(at.lowSize, lamps[1].size);
-  gl.uniform1i(at.lowDark, maps[1].first);
-  gl.uniform1i(at.lowDepths, maps[1].first + 1);
-  // the height at which the wall leaves the picture; until there its light has faded
-  const over = height - floor;
-  gl.uniform1f(at.top, ((over * (far - wall[0] * c)) / far + wall[0] * s) / (c + (over * s) / far));
-  const feet = sheets.slice(0, SCENE_MOST);
-  gl.uniform1i(at.many, feet.length);
-  if (feet.length) {
-    gl.uniform4fv(at.feet, feet.flatMap((e) => [e.x, e.z, Math.cos(e.a), Math.sin(e.a)])); // prettier-ignore
-    gl.uniform3fv(at.feetSize, feet.flatMap((e) => [e.wide, e.slabs.at(-1) + e.deep, e.high])); // prettier-ignore
-  }
-  gl.drawArraysInstanced(gl.TRIANGLES, 30, 6, SCENE_BENDS * (SCENE_RISE + 2));
+  drawStage(camera, use, sheets.map((e) => [[e.x, e.z, Math.cos(e.a), Math.sin(e.a)], [e.wide, e.slabs.at(-1) + e.deep, e.high]])); // prettier-ignore
   // pictures nobody needs any more
   for (const canvas of [...scene.pictures.keys()].slice(0, Math.max(0, scene.pictures.size - 90))) dropPicture(canvas);
 }
