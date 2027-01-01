@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.116',
+    '1 Jan 2027, 16:05',
+    [
+      'The sample of a colour hints at how glossy the paint is: very fine grain for matt, a soft glow for satin, a blurred strip of light for semi-gloss and a sharp one for high gloss. Without a sheen it stays plain.',
+      'It is on the round samples in My paint, on the page of a paint and in the shopping list, and on the labels of the drawn tins, buckets and cans. Wood tones and colourless have it too.',
+      'The four answers for the sheen each show it, in the colour you have picked.',
+      'A colour in full screen, the colour fan and the cards to pick a colour stay plain, so that the colour can be judged.',
+    ],
+  ],
+  [
     '0.115',
     '1 Jan 2027, 16:00',
     [

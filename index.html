@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZmWUoYGpjix1yuBJlGQNrbsC6y2G4z8iOkdYzDd6FIw=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-en+OYyLDAzkzZdtp3vt5TUG5kb+F8yrVFArqdf7FU/0=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4379,6 +4379,39 @@ dl.details dd {
 /* transparent: the squares that picture editors show where there is nothing */
 .ral.clear {
   background: repeating-conic-gradient(var(--ink) 0 25%, var(--line) 0 50%) 50% / 12px 12px;
+}
+/* how it dries, see SHINE in paint-types.js. The shade beside the light is for white, where light alone would not show */
+.shine {
+  position: relative;
+  overflow: hidden;
+}
+.shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.shine.matt::after {
+  background: var(--specks) 50% / 48px;
+}
+.shine.satin::after {
+  background: radial-gradient(circle at 34% 28%, #fff5, #fff0 62%), linear-gradient(130deg, #0000 45%, #0002);
+}
+.shine.semi::after {
+  background: linear-gradient(120deg, #fff0 14%, #fff9 34%, #fff0 54%, #0003);
+}
+.shine.high::after {
+  background: linear-gradient(120deg, #fff0 23%, #fffa 26% 39%, #fff0 42% 48%, #fff6 51% 55%, #fff0 58%, #0004);
+}
+.pairs > button:has(.ral) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-inline: 12px 10px;
+}
+.pairs .ral {
+  width: 30px;
+  height: 30px;
 }
 /* all types on one screen, and the answers for sheen and base: two beside each other, in German as well */
 .col2.kinds,
@@ -11110,17 +11143,18 @@ function findRal(text) {
     .map(([code]) => code);
 }
 // the round sample. The code stands beside it as text wherever there is room; where it doesn't, say = 1 reads it out
-const ralDot = (code, say) =>
+// look = a class for how it shines, see sheenLook() in paint-types.js
+const ralDot = (code, say, look = '') =>
   ralText(code)
-    ? `<i class="ral${code === CLEAR ? ' clear' : ''}"${isRal(code) ? ` style="background:${ralColour(code)}"` : ''}${say ? ` role="img" aria-label="${ralText(code)}"` : ''}></i>`
+    ? `<i class="ral${code === CLEAR ? ' clear' : ''}${look}"${isRal(code) ? ` style="background:${ralColour(code)}"` : ''}${say ? ` role="img" aria-label="${ralText(code)}"` : ''}></i>`
     : '';
 // a colour as on a colour fan, for a list with the class "fan": the colour big, number and name below it. more = a last line, on = the one he has,
 // mark = what stands on the colour itself
 const ralCard = (code, action, { more, on, mark = '', id = `ral-${code}` } = {}) =>
   `<button id="${id}" data-a="${action}" data-v="${code}" class="${code === CLEAR || id === 'showcolour' ? 'wide' : ''}${on ? ' on' : ''}"${on ? ' aria-pressed="true"' : ''}><i${code === CLEAR ? ' class="clear"' : ` style="background:${ralColour(code)}"`}>${mark}</i><span>${code === CLEAR ? tr('Colourless') : code}<small>${code === CLEAR ? '' : ralName(code)}${more ? `${code === CLEAR ? '' : '<br>'}${more}` : ''}</small></span></button>`;
-const ralHtml = (code) =>
+const ralHtml = (code, look) =>
   ralText(code)
-    ? `<span class="fact">${ralDot(code)}<span>${ralText(code).replace('RAL ', 'RAL\u00a0')}</span></span>`
+    ? `<span class="fact">${ralDot(code, 0, look)}<span>${ralText(code).replace('RAL ', 'RAL\u00a0')}</span></span>`
     : '';
 
 // The same colour in other systems, as [name, value]: only what is of use for something printed or painted, so no HEX, RGB or HSL, which are for
@@ -11371,12 +11405,62 @@ const toneStyle = (k) => {
   toneGrain();
   return ` style="background-color:${TONES[k][1]}"`;
 };
+// A hint of how it dries on every sample of its colour: fine specks for matt, a soft glow for satin, and a strip of light that gets
+// sharper the glossier it is. Never on a colour in full screen, which is there to be judged, nor where a colour is picked. SHINE is the same for
+// the printed labels, as [where on the way across, how white]; the samples on the screen have theirs in styles.css
+const SHINE = {
+  satin: [[0, 0.02], [0.35, 0.22], [0.75, 0]],
+  semi: [[0.14, 0], [0.34, 0.5], [0.54, 0]],
+  high: [[0.24, 0], [0.26, 0.62], [0.4, 0.62], [0.42, 0], [0.47, 0], [0.49, 0.38], [0.53, 0.38], [0.55, 0]],
+}; // prettier-ignore
+let speckPicture = null;
+function paintSpecks() {
+  if (speckPicture) return speckPicture;
+  const c = (speckPicture = document.createElement('canvas')),
+    g = c.getContext('2d'),
+    R = chance(5);
+  c.width = c.height = 96;
+  const d = g.createImageData(96, 96);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const k = R(2) - 1;
+    d.data.fill(k > 0 ? 255 : 0, i, i + 3);
+    d.data[i + 3] = Math.abs(k) * 30;
+  }
+  g.putImageData(d, 0, 0);
+  document.documentElement.style.setProperty('--specks', `url(${c.toDataURL()})`);
+  return c;
+}
+const sheenLook = (s) => {
+  if (!sheenName(s)) return '';
+  if (s.sheen === 'matt') paintSpecks();
+  return ` shine ${s.sheen}`;
+};
+// the same on a label: x, y, w, h = the field with the colour
+function shineOn(g, s, x, y, w, h) {
+  if (!sheenName(s)) return;
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.clip();
+  if (s.sheen === 'matt') {
+    g.fillStyle = g.createPattern(paintSpecks(), 'repeat');
+    g.translate(x, y);
+    g.scale(2, 2); // or nothing is left of it at the size of a label
+    g.fillRect(0, 0, w / 2, h / 2);
+  } else {
+    const fill = g.createLinearGradient(x, y, x + w, y + h * 0.5);
+    for (const [at, white] of SHINE[s.sheen]) fill.addColorStop(at, `rgba(255,255,255,${white})`);
+    g.fillStyle = fill;
+    g.fillRect(x, y, w, h);
+  }
+  g.restore();
+}
 // the round sample of whatever colour a paint has, see ralDot()
 const colourDot = (s, say) => {
   const k = !ralText(s.ral) && toneOf(s);
   return k
-    ? `<i class="ral tone"${toneStyle(k)}${say ? ` role="img" aria-label="${esc(colourText(s))}"` : ''}></i>`
-    : ralDot(s.ral, say);
+    ? `<i class="ral tone${sheenLook(s)}"${toneStyle(k)}${say ? ` role="img" aria-label="${esc(colourText(s))}"` : ''}></i>`
+    : ralDot(s.ral, say, sheenLook(s));
 };
 const toneCard = (k, on) =>
   `<button id="tone-${k}" data-a="picktone" data-v="${k}" class="${on ? 'on' : ''}"${on ? ' aria-pressed="true"' : ''}><i class="tone"${toneStyle(k)}></i><span>${toneName(k)}</span></button>`;
@@ -13338,6 +13422,16 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.116',
+    '1 Jan 2027, 16:05',
+    [
+      'The sample of a colour hints at how glossy the paint is: very fine grain for matt, a soft glow for satin, a blurred strip of light for semi-gloss and a sharp one for high gloss. Without a sheen it stays plain.',
+      'It is on the round samples in My paint, on the page of a paint and in the shopping list, and on the labels of the drawn tins, buckets and cans. Wood tones and colourless have it too.',
+      'The four answers for the sheen each show it, in the colour you have picked.',
+      'A colour in full screen, the colour fan and the cards to pick a colour stay plain, so that the colour can be judged.',
+    ],
+  ],
   [
     '0.115',
     '1 Jan 2027, 16:00',
@@ -17469,7 +17563,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             facts: [
               inPaint(s) && sizeBeside(s),
               esc(paintKind(s)),
-              ralHtml(typeOf(s).clear === 2 ? '' : s.ral) ||
+              ralHtml(typeOf(s).clear === 2 ? '' : s.ral, sheenLook(s)) ||
                 (toneOf(s) && `<span class="fact">${colourDot(s)}<span>${esc(colourText(s))}</span></span>`) ||
                 esc(s.col || ''),
               supplyTotal(s) ? tr`In stock: ${amountText(s)}` : amountText(s),
@@ -20132,7 +20226,7 @@ Object.assign(screens, {
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
           ...(inPaint(s) && colourSaid(s)
-            ? [[tr('Colour'), s.ral ? colourButton(s.ral) : `${colourDot(s)} ${esc(colourText(s))}`, 1]]
+            ? [[tr('Colour'), s.ral ? colourButton(s.ral, sheenLook(s)) : `${colourDot(s)} ${esc(colourText(s))}`, 1]]
             : []),
           ...(isGuest()
             ? []
@@ -20360,6 +20454,11 @@ const KINDS = { piece: tr('Single pieces'), box: tr('Boxes of screws') };
 // with what it comes in, which “Spray can 400 ml” says already
 const sizeAnswer = (s) =>
   s.k !== 'can' && inPaint(s) && typedSize(s) ? `${CONTAINERS[s.k]}, ${typedSize(s)}` : typedSize(s);
+// on each answer for the sheen: how it looks in the colour he has picked, or in a red where there is none
+const sheenSample = (s, sheen) => {
+  const x = { ...s, sheen, ral: readColour(s.ral) };
+  return colourDot(x) || colourDot({ sheen, ral: '3003' });
+};
 const sheenAndBase = (s) =>
   [sheenName(s), BASES[s.base]]
     .filter(Boolean)
@@ -20486,7 +20585,9 @@ Object.assign(screens, {
     const s = state.sup,
       pick = (k, title, all) =>
         `<section class="field">${hasSheen(s) ? `<h2>${title}</h2>` : ''}<div class="col2 pairs">${Object.entries(all)
-          .map(([v, t]) => actionButton(k, v, t, s[k] === v ? 'on' : ''))
+          .map(([v, t]) =>
+            actionButton(k, v, k === 'sheen' ? `<span>${t}</span>${sheenSample(s, v)}` : t, s[k] === v ? 'on' : ''),
+          )
           .join('')}</div></section>`;
     return {
       h: `${supplyPills('u_base')}<h1>${hasSheen(s) ? tr('Specify sheen and base') : tr('Specify base')}</h1>${hasSheen(s) ? pick('sheen', tr('Sheen'), SHEENS) : ''}${pick('base', tr('Base'), BASES)}`,
@@ -20983,10 +21084,10 @@ function setBare(bare) {
   $('bare').setAttribute('aria-pressed', bare);
 }
 
-const colourButton = (code) =>
+const colourButton = (code, look) =>
   isRal(code)
-    ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code)}<span class="vh">${tr(', show full screen')}</span>${icon('more')}</button>`
-    : ralHtml(code);
+    ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code, look)}<span class="vh">${tr(', show full screen')}</span>${icon('more')}</button>`
+    : ralHtml(code, look);
 
 let swatches = null; // while it is open: codes = what a swipe goes through, at = the one on show
 
@@ -24281,6 +24382,7 @@ function containerCard(p, { wide, high }, font) {
       for (let n = 0; n * box < field; n++)
         if ((i + n) % 2) g.fillRect(m + i * box, m + n * box, box, Math.min(box, field - n * box));
   }
+  if (known || tone || ral === CLEAR) shineOn(g, p, m, m, inner, field);
   // an edge where the field would not end otherwise
   g.globalAlpha = known || tone ? 0.3 : 1;
   g.lineWidth = hair;
@@ -31321,7 +31423,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-20226b50') {
+    if (all.length && all.at(-1) !== 'sheet-stock-256103cd') {
       due = true;
       swap();
     }

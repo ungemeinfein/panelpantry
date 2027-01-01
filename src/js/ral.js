@@ -279,17 +279,18 @@ function findRal(text) {
     .map(([code]) => code);
 }
 // the round sample. The code stands beside it as text wherever there is room; where it doesn't, say = 1 reads it out
-const ralDot = (code, say) =>
+// look = a class for how it shines, see sheenLook() in paint-types.js
+const ralDot = (code, say, look = '') =>
   ralText(code)
-    ? `<i class="ral${code === CLEAR ? ' clear' : ''}"${isRal(code) ? ` style="background:${ralColour(code)}"` : ''}${say ? ` role="img" aria-label="${ralText(code)}"` : ''}></i>`
+    ? `<i class="ral${code === CLEAR ? ' clear' : ''}${look}"${isRal(code) ? ` style="background:${ralColour(code)}"` : ''}${say ? ` role="img" aria-label="${ralText(code)}"` : ''}></i>`
     : '';
 // a colour as on a colour fan, for a list with the class "fan": the colour big, number and name below it. more = a last line, on = the one he has,
 // mark = what stands on the colour itself
 const ralCard = (code, action, { more, on, mark = '', id = `ral-${code}` } = {}) =>
   `<button id="${id}" data-a="${action}" data-v="${code}" class="${code === CLEAR || id === 'showcolour' ? 'wide' : ''}${on ? ' on' : ''}"${on ? ' aria-pressed="true"' : ''}><i${code === CLEAR ? ' class="clear"' : ` style="background:${ralColour(code)}"`}>${mark}</i><span>${code === CLEAR ? tr('Colourless') : code}<small>${code === CLEAR ? '' : ralName(code)}${more ? `${code === CLEAR ? '' : '<br>'}${more}` : ''}</small></span></button>`;
-const ralHtml = (code) =>
+const ralHtml = (code, look) =>
   ralText(code)
-    ? `<span class="fact">${ralDot(code)}<span>${ralText(code).replace('RAL ', 'RAL\u00a0')}</span></span>`
+    ? `<span class="fact">${ralDot(code, 0, look)}<span>${ralText(code).replace('RAL ', 'RAL\u00a0')}</span></span>`
     : '';
 
 // The same colour in other systems, as [name, value]: only what is of use for something printed or painted, so no HEX, RGB or HSL, which are for

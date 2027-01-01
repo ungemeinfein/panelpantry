@@ -125,6 +125,11 @@ const KINDS = { piece: tr('Single pieces'), box: tr('Boxes of screws') };
 // with what it comes in, which “Spray can 400 ml” says already
 const sizeAnswer = (s) =>
   s.k !== 'can' && inPaint(s) && typedSize(s) ? `${CONTAINERS[s.k]}, ${typedSize(s)}` : typedSize(s);
+// on each answer for the sheen: how it looks in the colour he has picked, or in a red where there is none
+const sheenSample = (s, sheen) => {
+  const x = { ...s, sheen, ral: readColour(s.ral) };
+  return colourDot(x) || colourDot({ sheen, ral: '3003' });
+};
 const sheenAndBase = (s) =>
   [sheenName(s), BASES[s.base]]
     .filter(Boolean)
@@ -251,7 +256,9 @@ Object.assign(screens, {
     const s = state.sup,
       pick = (k, title, all) =>
         `<section class="field">${hasSheen(s) ? `<h2>${title}</h2>` : ''}<div class="col2 pairs">${Object.entries(all)
-          .map(([v, t]) => actionButton(k, v, t, s[k] === v ? 'on' : ''))
+          .map(([v, t]) =>
+            actionButton(k, v, k === 'sheen' ? `<span>${t}</span>${sheenSample(s, v)}` : t, s[k] === v ? 'on' : ''),
+          )
           .join('')}</div></section>`;
     return {
       h: `${supplyPills('u_base')}<h1>${hasSheen(s) ? tr('Specify sheen and base') : tr('Specify base')}</h1>${hasSheen(s) ? pick('sheen', tr('Sheen'), SHEENS) : ''}${pick('base', tr('Base'), BASES)}`,

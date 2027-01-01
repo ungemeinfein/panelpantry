@@ -66,10 +66,10 @@ function setBare(bare) {
   $('bare').setAttribute('aria-pressed', bare);
 }
 
-const colourButton = (code) =>
+const colourButton = (code, look) =>
   isRal(code)
-    ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code)}<span class="vh">${tr(', show full screen')}</span>${icon('more')}</button>`
-    : ralHtml(code);
+    ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code, look)}<span class="vh">${tr(', show full screen')}</span>${icon('more')}</button>`
+    : ralHtml(code, look);
 
 let swatches = null; // while it is open: codes = what a swipe goes through, at = the one on show
 

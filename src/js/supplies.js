@@ -287,7 +287,7 @@ Object.assign(screens, {
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
           ...(inPaint(s) && colourSaid(s)
-            ? [[tr('Colour'), s.ral ? colourButton(s.ral) : `${colourDot(s)} ${esc(colourText(s))}`, 1]]
+            ? [[tr('Colour'), s.ral ? colourButton(s.ral, sheenLook(s)) : `${colourDot(s)} ${esc(colourText(s))}`, 1]]
             : []),
           ...(isGuest()
             ? []

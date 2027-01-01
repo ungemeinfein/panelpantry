@@ -6020,6 +6020,9 @@ test('what it is comes first: a stain has wood tones and no sheen, a clear lacqu
     assert.match(await page.locator('#where').innerText(), /Step 2 of 6/);
     await closeKeyboard(page);
     await page.tap('#next');
+    // each answer shows how it looks
+    for (const v of ['matt', 'satin', 'semi', 'high'])
+      assert.equal(await page.locator(`#b-sheen-${v} .ral.shine.${v}`).count(), 1, v);
     await page.tap('#b-sheen-matt');
     await page.tap('#b-sheen-satin');
     await page.tap('#b-base-water');
@@ -6031,6 +6034,7 @@ test('what it is comes first: a stain has wood tones and no sheen, a clear lacqu
     await page.tap('#next');
     const { type, sheen, base, ral } = await supply(page, 'Clear lacquer');
     assert.deepEqual([type, sheen, base, ral], ['clear', 'satin', 'water', 'clear']);
+    assert.equal(await page.locator('.supply .ral.shine.satin').count(), 1);
     assert.match(await page.locator('.supply').innerText(), /Clear lacquer\s+Satin/);
     assert.doesNotMatch(await page.locator('.supply').innerText(), /Colourless/);
     // a stain

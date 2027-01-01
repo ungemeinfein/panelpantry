@@ -423,6 +423,7 @@ function containerCard(p, { wide, high }, font) {
       for (let n = 0; n * box < field; n++)
         if ((i + n) % 2) g.fillRect(m + i * box, m + n * box, box, Math.min(box, field - n * box));
   }
+  if (known || tone || ral === CLEAR) shineOn(g, p, m, m, inner, field);
   // an edge where the field would not end otherwise
   g.globalAlpha = known || tone ? 0.3 : 1;
   g.lineWidth = hair;

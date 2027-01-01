@@ -502,7 +502,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             facts: [
               inPaint(s) && sizeBeside(s),
               esc(paintKind(s)),
-              ralHtml(typeOf(s).clear === 2 ? '' : s.ral) ||
+              ralHtml(typeOf(s).clear === 2 ? '' : s.ral, sheenLook(s)) ||
                 (toneOf(s) && `<span class="fact">${colourDot(s)}<span>${esc(colourText(s))}</span></span>`) ||
                 esc(s.col || ''),
               supplyTotal(s) ? tr`In stock: ${amountText(s)}` : amountText(s),

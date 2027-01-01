@@ -4363,6 +4363,39 @@ dl.details dd {
 .ral.clear {
   background: repeating-conic-gradient(var(--ink) 0 25%, var(--line) 0 50%) 50% / 12px 12px;
 }
+/* how it dries, see SHINE in paint-types.js. The shade beside the light is for white, where light alone would not show */
+.shine {
+  position: relative;
+  overflow: hidden;
+}
+.shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.shine.matt::after {
+  background: var(--specks) 50% / 48px;
+}
+.shine.satin::after {
+  background: radial-gradient(circle at 34% 28%, #fff5, #fff0 62%), linear-gradient(130deg, #0000 45%, #0002);
+}
+.shine.semi::after {
+  background: linear-gradient(120deg, #fff0 14%, #fff9 34%, #fff0 54%, #0003);
+}
+.shine.high::after {
+  background: linear-gradient(120deg, #fff0 23%, #fffa 26% 39%, #fff0 42% 48%, #fff6 51% 55%, #fff0 58%, #0004);
+}
+.pairs > button:has(.ral) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-inline: 12px 10px;
+}
+.pairs .ral {
+  width: 30px;
+  height: 30px;
+}
 /* all types on one screen, and the answers for sheen and base: two beside each other, in German as well */
 .col2.kinds,
 .col2.pairs {

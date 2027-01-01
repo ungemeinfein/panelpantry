@@ -107,12 +107,62 @@ const toneStyle = (k) => {
   toneGrain();
   return ` style="background-color:${TONES[k][1]}"`;
 };
+// A hint of how it dries on every sample of its colour: fine specks for matt, a soft glow for satin, and a strip of light that gets
+// sharper the glossier it is. Never on a colour in full screen, which is there to be judged, nor where a colour is picked. SHINE is the same for
+// the printed labels, as [where on the way across, how white]; the samples on the screen have theirs in styles.css
+const SHINE = {
+  satin: [[0, 0.02], [0.35, 0.22], [0.75, 0]],
+  semi: [[0.14, 0], [0.34, 0.5], [0.54, 0]],
+  high: [[0.24, 0], [0.26, 0.62], [0.4, 0.62], [0.42, 0], [0.47, 0], [0.49, 0.38], [0.53, 0.38], [0.55, 0]],
+}; // prettier-ignore
+let speckPicture = null;
+function paintSpecks() {
+  if (speckPicture) return speckPicture;
+  const c = (speckPicture = document.createElement('canvas')),
+    g = c.getContext('2d'),
+    R = chance(5);
+  c.width = c.height = 96;
+  const d = g.createImageData(96, 96);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const k = R(2) - 1;
+    d.data.fill(k > 0 ? 255 : 0, i, i + 3);
+    d.data[i + 3] = Math.abs(k) * 30;
+  }
+  g.putImageData(d, 0, 0);
+  document.documentElement.style.setProperty('--specks', `url(${c.toDataURL()})`);
+  return c;
+}
+const sheenLook = (s) => {
+  if (!sheenName(s)) return '';
+  if (s.sheen === 'matt') paintSpecks();
+  return ` shine ${s.sheen}`;
+};
+// the same on a label: x, y, w, h = the field with the colour
+function shineOn(g, s, x, y, w, h) {
+  if (!sheenName(s)) return;
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.clip();
+  if (s.sheen === 'matt') {
+    g.fillStyle = g.createPattern(paintSpecks(), 'repeat');
+    g.translate(x, y);
+    g.scale(2, 2); // or nothing is left of it at the size of a label
+    g.fillRect(0, 0, w / 2, h / 2);
+  } else {
+    const fill = g.createLinearGradient(x, y, x + w, y + h * 0.5);
+    for (const [at, white] of SHINE[s.sheen]) fill.addColorStop(at, `rgba(255,255,255,${white})`);
+    g.fillStyle = fill;
+    g.fillRect(x, y, w, h);
+  }
+  g.restore();
+}
 // the round sample of whatever colour a paint has, see ralDot()
 const colourDot = (s, say) => {
   const k = !ralText(s.ral) && toneOf(s);
   return k
-    ? `<i class="ral tone"${toneStyle(k)}${say ? ` role="img" aria-label="${esc(colourText(s))}"` : ''}></i>`
-    : ralDot(s.ral, say);
+    ? `<i class="ral tone${sheenLook(s)}"${toneStyle(k)}${say ? ` role="img" aria-label="${esc(colourText(s))}"` : ''}></i>`
+    : ralDot(s.ral, say, sheenLook(s));
 };
 const toneCard = (k, on) =>
   `<button id="tone-${k}" data-a="picktone" data-v="${k}" class="${on ? 'on' : ''}"${on ? ' aria-pressed="true"' : ''}><i class="tone"${toneStyle(k)}></i><span>${toneName(k)}</span></button>`;
