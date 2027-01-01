@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.110',
+    '1 Jan 2027, 14:59',
+    [
+      'Adding paint, the name is asked last: first size, type, colour and place, then the name, with all of that above it. So it is clear what is left to say, and nobody types “spray can” or “water-based” twice. The same for boxes of screws. Single pieces such as hinges still start with the name, as there is nothing else to go by.',
+      'Where a paint has a RAL colour and nothing more needs saying, “Call it Traffic white” below the name takes the name of the colour.',
+      'The most common size is filled in: 10 litres for a bucket, 750 ml for a tin, 400 ml for a spray can. Other common sizes are one tap away, and a tap on the field replaces the number.',
+      'A tin starts with millilitres. A size that was typed before is kept.',
+      'The question whether it is something you already have comes after the name, so at the end.',
+    ],
+  ],
+  [
     '0.109',
     '1 Jan 2027, 14:53',
     [

@@ -3701,6 +3701,20 @@ input[type='date'] {
   gap: 10px;
   align-items: end;
 }
+/* the sizes paint is mostly sold in */
+#soldin {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 8px;
+}
+#soldin button {
+  min-height: 56px;
+  padding: 0;
+  justify-content: center;
+  font-size: 17px;
+  white-space: nowrap;
+}
 /* which stock the home screen is about, see wheel.js. The row never moves, or a second swipe would miss it: without Find, two buttons share the room of three */
 #view.home .big {
   grid-template-rows: 56px minmax(min-content, 1fr);

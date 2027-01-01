@@ -334,6 +334,7 @@ Object.assign(actions, {
     s.eans = [code];
     if (d.v && typeof look === 'object') {
       Object.assign(s, look);
+      if (look.amt) delete s.usual;
       if (!inPaint(s) && s.len) Object.assign(s, { k: 'box', named: 1 });
     }
     state.scan = null;

@@ -22,10 +22,12 @@ const unsavedPiece = () => {
     ? { form: f, used: state.used, job: state.job, hist: state.hist, v: state.v, flow: state.flow }
     : null;
 };
+// without a name yet: a size of his own, or the question after it answered. The size that was filled in is no answer
+const begunPaint = (sup) => sup && inPaint(sup) && toNumber(sup.amt) > 0 && (!sup.usual || sup.base !== undefined);
 // the same for hardware or paint
 const unsavedSupply = () => {
   const { sup, hist, v, flow, tab } = state;
-  if (!SUPPLY_STEPS.includes(v) || !sup?.name.trim()) return null;
+  if (!SUPPLY_STEPS.includes(v) || !(sup?.name.trim() || begunPaint(sup))) return null;
   const { was, ...now } = sup;
   return was && was === JSON.stringify(now) ? null : { sup, hist, v, flow, tab };
 };
@@ -33,7 +35,9 @@ const draftText = ({ form, sup }) =>
   sup
     ? sup.id
       ? tr`Changes to ${sup.name.trim()} not saved.`
-      : tr`${sup.name.trim()} not saved.`
+      : sup.name.trim()
+        ? tr`${sup.name.trim()} not saved.`
+        : tr('New paint not saved.')
     : form.id
       ? tr`Changes to ${nameShown(form.m)} not saved.`
       : form.left

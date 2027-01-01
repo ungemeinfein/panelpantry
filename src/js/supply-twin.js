@@ -1,13 +1,11 @@
 // "You already have something like this": while hardware or paint is added, or changed so that it looks like another one. What counts
-// as similar is in similar.js. It is asked as soon as name and size are known, so that he doesn't fill in the rest for nothing, and
+// as similar is in similar.js. It is asked as soon as the name is known, which is the last question (see supply-form.js), and
 // once more on saving, for what was only said after that. He decides; what he called different isn't asked about again.
 //
 //   state.sup   twins = the similar ones, pick = the one that is ticked, apart = the ones he said are something else,
 //               q = how many in all while it is typed, the open ones (o) included; supplyTyped() tells them apart
 //               saving = 1 while it is asked on saving, when the numbers are typed already
 
-// the last question before it is known what it is
-const knownAfter = (s) => (s.k === 'piece' ? 'u_name' : 'u_size');
 // what is being added or edited, as it will be saved
 const supplyTyped = (x) => {
   const paint = inPaint(x),

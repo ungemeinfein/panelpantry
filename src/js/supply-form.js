@@ -1,13 +1,14 @@
 // Adding hardware or paint, one question after the other as for a piece of wood, with "Check and save" at the end. Editing starts there:
-// each line leads to its question and back (state.sup.fix). What is asked depends on what it is, see stepsOf().
+// each line leads to its question and back (state.sup.fix). What is asked depends on what it is, see stepsOf(). The name comes last, below
+// all that is known by then, so that nobody types the size or “spray can” into it. Only single pieces have nothing else to go by.
 //
 //   state.sup   what is being added or edited, see supplies.js; was = as it was when editing started, fix = { v, hist } where one answer is being changed from, old = all of it before that
 
-const PAINT_STEPS = ['u_name', 'u_size', 'u_type', 'u_ral', 'u_loc', 'u_form'];
+const PAINT_STEPS = ['u_size', 'u_type', 'u_ral', 'u_loc', 'u_name', 'u_form'];
 const stepsOf = (s) =>
   ({
     piece: ['u_kind', 'u_name', 'u_loc', 'u_form'],
-    box: ['u_kind', 'u_name', 'u_size', 'u_loc', 'u_form'],
+    box: ['u_kind', 'u_size', 'u_loc', 'u_name', 'u_form'],
     bucket: PAINT_STEPS,
     tin: PAINT_STEPS,
     can: PAINT_STEPS,
@@ -27,7 +28,7 @@ const SUPPLY_STEPS = [
   'u_more',
 ];
 const stepNow = () => {
-  if (['u_twin', 'u_more'].includes(state.v)) return state.sup.saving ? 'u_form' : knownAfter(state.sup);
+  if (['u_twin', 'u_more'].includes(state.v)) return state.sup.saving ? 'u_form' : 'u_name';
   return { u_locnew: 'u_loc', u_col: 'u_ral' }[state.v] || state.v;
 };
 // for the bar at the top: [which step, of how many], nothing while only one answer is changed
@@ -53,7 +54,7 @@ const toStep = (v) => {
 const supplyAnswered = () => {
   const s = state.sup;
   if (!s.fix) {
-    if (!s.id && stepNow() === knownAfter(s) && askTwin(0)) return;
+    if (!s.id && stepNow() === 'u_name' && askTwin(0)) return;
     const all = askedOf(s);
     return toStep(all[all.indexOf(stepNow()) + 1]);
   }
@@ -64,24 +65,39 @@ const supplyAnswered = () => {
   go(v, 1);
 };
 const millilitres = (s) => Math.round(toNumber(s.amt) * (s.unit === 'l' ? 1000 : 1));
-// Bucket or tin goes by the size until he says otherwise, or the name does. Nearly every spray can has 400 ml
-const USUAL_CAN = { amt: '400', unit: 'ml' };
+// Bucket or tin goes by the size until he says otherwise, or the name does.
+// The sizes that each is mostly sold in, in millilitres, one tap each. The one in USUAL is filled in (s.usual) until he picks or types another
+const SOLD_IN = { bucket: [2500, 5000, 10000, 12500], tin: [125, 375, 750, 2500], can: [150, 400, 600] };
+const USUAL = { bucket: 10000, tin: 750, can: 400 };
+const MOST_IN = { bucket: MOST_ML, tin: 30000, can: MOST_CAN };
+const sizeTyped = (ml) => (ml < 1000 ? { amt: String(ml), unit: 'ml' } : { amt: String(ml / 1000), unit: 'l' });
 const inSprayCan = (name) => /spray|sprüh|aerosol/i.test(name);
 function putInto(s, k) {
   if (s.k === k) return;
   s.k = k;
-  if (k === 'can' && !toNumber(s.amt)) Object.assign(s, USUAL_CAN);
-  else if (k === 'can' && millilitres(s) > MOST_CAN)
-    s.unit = 'ml'; // “400” typed before
-  else if (k !== 'can' && s.amt === USUAL_CAN.amt && s.unit === USUAL_CAN.unit)
-    Object.assign(s, { amt: '', unit: 'l' });
+  const n = toNumber(s.amt);
+  if (s.usual || !n) Object.assign(s, sizeTyped(USUAL[k]), { usual: 1 });
+  else if (millilitres(s) > MOST_IN[k]) {
+    if (n >= 50)
+      s.unit = 'ml'; // “400” typed before, which can't be litres
+    else Object.assign(s, sizeTyped(USUAL[k]), { usual: 1 });
+  }
 }
+const soldIn = (s) =>
+  SOLD_IN[s.k]
+    .map((ml) => {
+      const now = ml === millilitres(s);
+      return `<button id="ml-${ml}" data-a="soldin" data-v="${ml}" class="${now ? 'on' : ''}" aria-pressed="${now}">${ml < 1000 ? `${ml} ml` : `${decimal(ml / 1000)} l`}</button>`;
+    })
+    .join('');
 const sizeLabel = (s) => ({ bucket: tr('Bucket size'), tin: tr('Tin size'), can: tr('Spray can size') })[s.k];
 // while he types the size of something new, the container above it follows, without drawing the field again
 function followSize() {
-  const s = state.sup;
-  if (s.id || s.named || !['bucket', 'tin'].includes(s.k)) return;
-  s.k = millilitres(s) && millilitres(s) <= MOST_TIN ? 'tin' : 'bucket';
+  const s = state.sup,
+    sold = () => $('soldin') && ($('soldin').innerHTML = soldIn(s));
+  if (s.id || s.named || !['bucket', 'tin'].includes(s.k) || !millilitres(s)) return sold();
+  s.k = millilitres(s) <= MOST_TIN ? 'tin' : 'bucket';
+  sold();
   for (const k in CONTAINERS) {
     $('is-' + k)?.classList.toggle('on', k === s.k);
     $('is-' + k)?.setAttribute('aria-pressed', k === s.k);
@@ -104,16 +120,23 @@ const typedSize = (s) =>
     ? millilitres(s) && paintSize({ k: s.k, ml: millilitres(s) })
     : screwText({ len: Math.round(toNumber(s.len)), d: oneDecimal(s.d) });
 const KINDS = { piece: tr('Single pieces'), box: tr('Boxes of screws') };
-// what has been answered so far, each a way back to its question
-const supplyPills = (n) => {
+// with what it comes in, which “Spray can 400 ml” says already
+const sizeAnswer = (s) =>
+  s.k !== 'can' && inPaint(s) && typedSize(s) ? `${CONTAINERS[s.k]}, ${typedSize(s)}` : typedSize(s);
+// what has been answered before this question, each a way back to its own
+const supplyPills = (v) => {
   const s = state.sup,
+    steps = stepsOf(s),
     all = [
-      [s.name.trim(), 'u_name'],
-      [stepsOf(s).includes('u_size') && typedSize(s), 'u_size'],
+      [sizeAnswer(s), 'u_size'],
       [BASES[s.base], 'u_type'],
       [s.ral === CLEAR ? tr('Transparent') : readRal(s.ral) ? `RAL ${readRal(s.ral)}` : s.col, 'u_ral'],
-    ];
-  return s.fix ? '' : answerPills(...all.slice(0, s.known ? 3 : n).slice(0, n), ...(s.known ? [all[3]] : []));
+      [nameShown(s.loc), 'u_loc'],
+      [s.name.trim(), 'u_name'],
+    ].filter(
+      ([, step]) => steps.includes(step) && (steps.indexOf(step) < steps.indexOf(v) || (s.known && step === 'u_ral')),
+    );
+  return s.fix ? '' : answerPills(...all);
 };
 const supplyField = (k, label, value, go, more = '') =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${['no', 'col'].includes(k) ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
@@ -175,26 +198,27 @@ Object.assign(screens, {
     };
   },
   u_name() {
-    const { name, k } = state.sup;
+    const s = state.sup,
+      colour = !s.name.trim() && inPaint(s) && readRal(s.ral);
     return {
-      h: `${state.sup.known ? supplyPills(0) : ''}<h1>${tr('Specify name')}</h1>${textInput('sup.name', name, inPaint(state.sup) ? tr('Such as White paint') : k === 'box' ? tr('Such as Screws') : tr('Such as Hinge 35 mm'))}${inPaint(state.sup) ? scanButton() : ''}`,
-      b: nextButton(),
+      h: `${supplyPills('u_name')}<h1>${tr('Specify name')}</h1>${textInput('sup.name', s.name, inPaint(s) ? tr('Such as Radiator paint') : s.k === 'box' ? tr('Such as Screws') : tr('Such as Hinge 35 mm'))}`,
+      b: (colour ? actionButton('namebycolour', '', tr`Call it ${ralName(colour)}`, 'link') : '') + nextButton(),
     };
   },
   u_size() {
     const s = state.sup;
     return {
-      h: `${supplyPills(1)}<h1>${inPaint(s) ? tr('Specify size') : tr('Specify screw size')}</h1><div class="partin details">${
+      h: `${supplyPills('u_size')}<h1>${inPaint(s) ? tr('Specify size') : tr('Specify screw size')}</h1><div class="partin details">${
         inPaint(s)
-          ? `${waysHtml(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', sizeLabel(s), s.amt, 'next', ' inputmode="decimal"')}${waysHtml(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div>` // prettier-ignore
+          ? `${waysHtml(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', sizeLabel(s), s.amt, 'next', ' inputmode="decimal"')}${waysHtml(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div><div id="soldin" role="group" aria-label="${tr('Common sizes')}">${soldIn(s)}</div>` // prettier-ignore
           : `<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'next', ' inputmode="decimal"')}</div>` // prettier-ignore
-      }</div>`,
+      }</div>${inPaint(s) ? scanButton() : ''}`,
       b: (inPaint(s) ? '' : actionButton('nosize', '', tr("Doesn't matter"), 'link')) + nextButton(),
     };
   },
   u_type() {
     return {
-      h: `${supplyPills(2)}<h1>${tr('Specify type')}</h1><div class="col1">${Object.entries(BASES)
+      h: `${supplyPills('u_type')}<h1>${tr('Specify type')}</h1><div class="col1">${Object.entries(BASES)
         .map(([v, t]) => actionButton('base', v, t, state.sup.base === v ? 'on' : ''))
         .join('')}</div>`,
       b: actionButton('base', '', tr('Not sure'), 'link'),
@@ -203,20 +227,20 @@ Object.assign(screens, {
   u_ral() {
     const typed = state.sup.ral || '';
     return {
-      h: `${supplyPills(3)}<h1>${tr('Specify colour')}</h1><div class="partin details">${supplyField('ral', tr('RAL number or name'), typed === CLEAR ? '' : typed, 'next', ` autocapitalize="off" spellcheck="false" placeholder="${tr('Such as 9010 or white')}"`)}<p class="vh" id="ralsaid" aria-live="polite"></p></div><div id="ralnow">${ralShown(typed).cards}</div>`,
+      h: `${supplyPills('u_ral')}<h1>${tr('Specify colour')}</h1><div class="partin details">${supplyField('ral', tr('RAL number or name'), typed === CLEAR ? '' : typed, 'next', ` autocapitalize="off" spellcheck="false" placeholder="${tr('Such as 9010 or white')}"`)}<p class="vh" id="ralsaid" aria-live="polite"></p></div><div id="ralnow">${ralShown(typed).cards}</div>`,
       b: actionButton('noral', '', tr('No RAL code'), 'link') + nextButton(),
     };
   },
   u_col() {
     return {
-      h: `${supplyPills(3)}<h1>${tr('Describe the colour')}</h1><div class="partin details">${supplyField('col', tr('Colour in your own words'), state.sup.col, 'next', ` placeholder="${tr('Such as dark green')}"`)}</div>`,
+      h: `${supplyPills('u_ral')}<h1>${tr('Describe the colour')}</h1><div class="partin details">${supplyField('col', tr('Colour in your own words'), state.sup.col, 'next', ` placeholder="${tr('Such as dark green')}"`)}</div>`,
       b: actionButton('nocolour', '', tr('Not sure'), 'link') + nextButton(),
     };
   },
   u_loc() {
     const s = state.sup;
     return {
-      h: `${supplyPills(4)}<h1>${tr('Specify storage location')}</h1><div class="col1">${state.locs.map((l) => placeButton('supplyloc', l, s.loc === l ? 'on' : '')).join('')}</div><div class="links">${actionButton('supplylocnew', '', tr('+ New location'), 'link')}</div>`,
+      h: `${supplyPills('u_loc')}<h1>${tr('Specify storage location')}</h1><div class="col1">${state.locs.map((l) => placeButton('supplyloc', l, s.loc === l ? 'on' : '')).join('')}</div><div class="links">${actionButton('supplylocnew', '', tr('+ New location'), 'link')}</div>`,
       b: actionButton('supplyloc', '', tr('No fixed place'), 'link'),
     };
   },
@@ -235,7 +259,7 @@ Object.assign(screens, {
           ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t || tr('nothing entered'))}`}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
           : '';
     return {
-      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), s.k !== 'can' && inPaint(s) && typedSize(s) ? `${CONTAINERS[s.k]}, ${typedSize(s)}` : typedSize(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
+      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), sizeAnswer(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
 ${countSupply(s)}
 <section class="field"><h2>${tr('Pictures')}</h2>${
         pics.length
@@ -272,8 +296,9 @@ Object.assign(actions, {
     state.scan = null;
     const paint = state.tab === 'paint';
     state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', note: '', pics: [], eans: [] }; // prettier-ignore
+    if (paint) Object.assign(state.sup, sizeTyped(USUAL.bucket), { usual: 1 });
     if (d === 1) return; // from a barcode, which says where to go on
-    toStep(paint ? 'u_name' : 'u_kind');
+    toStep(stepsOf(state.sup)[0]);
   },
   editsupply(d) {
     leaveOverlays();
@@ -314,11 +339,22 @@ Object.assign(actions, {
   },
   unit(d) {
     state.sup.unit = d.v;
+    delete state.sup.usual;
     followSize();
+    render();
+  },
+  soldin(d) {
+    Object.assign(state.sup, sizeTyped(+d.v), { named: 1 });
+    delete state.sup.usual;
     render();
   },
   nosize() {
     state.sup.len = state.sup.d = '';
+    supplyAnswered();
+  },
+  // nothing more to say about it than its colour
+  namebycolour() {
+    state.sup.name = ralName(readRal(state.sup.ral));
     supplyAnswered();
   },
   base(d) {
@@ -362,7 +398,7 @@ Object.assign(actions, {
     if (state.v === 'u_name') {
       if (!s.name.trim()) return showError(tr('Give it a name first.'));
       if (inPaint(s) && !s.col) s.ral ||= ralInName(s.name);
-      if (inPaint(s) && !s.named && inSprayCan(s.name)) putInto(s, 'can');
+      if (inPaint(s) && !s.named && inSprayCan(s.name) && millilitres(s) <= MOST_CAN) putInto(s, 'can');
       if (s.k === 'box' && !toNumber(s.len) && !toNumber(s.d)) Object.assign(s, sizeOutOfName(s.name));
     }
     if (state.v === 'u_size') {

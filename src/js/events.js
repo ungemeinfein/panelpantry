@@ -41,7 +41,10 @@ document.addEventListener('input', (e) => {
   o[k] = e.target.value;
   syncTape();
   if (p === 'sup.ral') paintRal();
-  if (p === 'sup.amt') followSize();
+  if (p === 'sup.amt') {
+    delete o.usual;
+    followSize();
+  }
   save();
 });
 document.addEventListener('keydown', (e) => {

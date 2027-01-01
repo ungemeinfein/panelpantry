@@ -3422,17 +3422,13 @@ const newSupply = async (page, { kind, name, size, thick, type = '', ral, loc = 
   };
   await page.tap((await page.locator('#addhere').count()) ? '#addhere' : '#b-startsupply-');
   if (kind) await page.tap(`#b-countby-${kind}`);
-  if (name !== undefined) await typed('name', name);
-  await page.tap('#next');
   if (kind === 'box') {
     if (size !== undefined) await typed('len', size);
     if (thick !== undefined) await typed('d', thick);
     await page.tap('#next');
-    if (similar) await page.tap('#b-nottwin-');
   } else if (!kind) {
     await typed('amt', size);
     await page.tap('#next');
-    if (similar) await page.tap('#b-nottwin-');
     await page.tap(`#b-base-${type}`);
     if (ral) await typed('ral', ral);
     else await closeKeyboard(page);
@@ -3443,7 +3439,13 @@ const newSupply = async (page, { kind, name, size, thick, type = '', ral, loc = 
     }
   }
   if (await page.locator('.err').count()) return;
-  await page.tap(loc ? `#b-supplyloc-${loc}` : '#b-supplyloc-');
+  // single pieces have nothing else to go by, so their name comes before the place
+  const place = () => page.tap(loc ? `#b-supplyloc-${loc}` : '#b-supplyloc-');
+  if (kind !== 'piece') await place();
+  if (name !== undefined) await typed('name', name);
+  await page.tap('#next');
+  if (similar) await page.tap('#b-nottwin-');
+  if (kind === 'piece') await place();
 };
 const supply = async (page, name) => (await stored(page)).supplies.find((s) => s.name === name);
 
@@ -3502,10 +3504,10 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await lookAt(page, 'paint');
     await page.tap('#b-startsupply-');
     assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 1 of 6/);
+    await page.fill('[id="n-sup.amt"]', '');
+    await closeKeyboard(page);
     await page.tap('#next');
-    assert.match(await page.locator('.err').innerText(), /name first/);
-    await page.fill('[id="n-sup.name"]', 'White');
-    await page.locator('[id="n-sup.name"]').press('Enter');
+    assert.match(await page.locator('.err').innerText(), /size first/);
     await page.fill('[id="n-sup.amt"]', '2,5');
     assert.equal(await page.locator('.limit:not([hidden])').count(), 0, 'litres are not rounded');
     await page.locator('[id="n-sup.amt"]').blur();
@@ -3530,6 +3532,12 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#b-supplylocnew-');
     await page.fill('[id="n-sup.newloc"]', 'Attic');
     await page.locator('[id="n-sup.newloc"]').press('Enter');
+    // the name comes last, below everything that is known
+    assert.match(await page.locator('.chosen').innerText(), /Bucket, 2\.5 litres\s*Water-based\s*Attic/);
+    await page.tap('#next');
+    assert.match(await page.locator('.err').innerText(), /name first/);
+    await page.fill('[id="n-sup.name"]', 'White');
+    await page.locator('[id="n-sup.name"]').press('Enter');
     // a line of the summary leads to its question; back leaves it as it was
     await page.tap('#r-u_type');
     await page.tap('#back');
@@ -3779,6 +3787,35 @@ test('a material without a full sheet size asks for the size right away', () =>
     assert.equal((await stored(page)).v, 'piece');
   }));
 
+test('a paint with nothing more to say than its colour is called that, and one without a name yet can be carried on with', () =>
+  phone(async (page) => {
+    await lookAt(page, 'paint');
+    // only looked at: nothing to carry on with
+    await page.tap('#b-startsupply-');
+    await page.tap('#back');
+    assert.equal(await page.locator('#undoit').count(), 0);
+    await page.tap('#b-startsupply-');
+    await page.fill('[id="n-sup.amt"]', '0,75');
+    await closeKeyboard(page);
+    await page.tap('#next');
+    await page.tap('#home');
+    await page.tap('#undoit');
+    await reopen(page, 6);
+    await page.waitForSelector('#b-start-stock');
+    assert.match(await page.locator('#undo').innerText(), /New paint not saved/);
+    await page.tap('#undoit');
+    await page.tap('#b-base-');
+    await page.fill('[id="n-sup.ral"]', '9016');
+    await closeKeyboard(page);
+    await page.tap('#next');
+    await page.tap('#b-supplyloc-');
+    await closeKeyboard(page);
+    await page.tap('#b-namebycolour-');
+    await page.tap('#next');
+    const { name, k, ral } = (await stored(page)).supplies[0];
+    assert.deepEqual([name, k, ral], ['Traffic white', 'tin', '9016']);
+  }));
+
 test('paint in a spray can: added, counted, filtered, bought, and changed into a bucket', () =>
   phone(async (page) => {
     const type = async (k, text) => {
@@ -3790,14 +3827,19 @@ test('paint in a spray can: added, counted, filtered, bought, and changed into a
     await page.tap('#next');
     // the same name and colour in a spray can is something else, so it isn't asked about
     await page.tap('#addhere');
-    await type('name', 'Black');
-    await page.tap('#next');
     assert.equal(await page.locator('#is-bucket').getAttribute('aria-pressed'), 'true');
-    await closeKeyboard(page);
+    // the most common size is filled in for each, until he says another
+    const size = async () => [await page.inputValue('[id="n-sup.amt"]'), await page.locator('.volume .on').innerText()];
+    assert.deepEqual(await size(), ['10', 'Litres']);
     await page.tap('#is-can');
-    assert.equal(await page.inputValue('[id="n-sup.amt"]'), '400', 'what nearly all of them have');
+    assert.deepEqual(await size(), ['400', 'ml']);
+    await page.tap('#is-tin');
+    assert.deepEqual(await size(), ['750', 'ml']);
+    await page.tap('#ml-2500');
+    assert.deepEqual(await size(), ['2.5', 'Litres']);
+    assert.equal(await page.locator('#soldin .on').innerText(), '2.5 l');
     await page.tap('#is-bucket');
-    assert.equal(await page.inputValue('[id="n-sup.amt"]'), '');
+    assert.deepEqual(await size(), ['2.5', 'Litres'], 'that was his own choice');
     await type('amt', '500');
     await page.tap('#is-can'); // 500 litres can't be meant
     await page.tap('#next');
@@ -3806,6 +3848,8 @@ test('paint in a spray can: added, counted, filtered, bought, and changed into a
     await type('ral', '9005');
     await page.tap('#next');
     await page.tap('#b-supplyloc-');
+    await type('name', 'Black');
+    await page.tap('#next');
     await type('q', '3');
     await type('o', '1');
     await page.tap('#next');
@@ -3845,15 +3889,25 @@ test('paint in a spray can: added, counted, filtered, bought, and changed into a
     assert.match(await page.locator('.check').innerText(), /Tin, 500 ml/);
     await page.tap('#next');
     assert.equal((await stored(page)).supplies[1].k, 'tin');
-    // a name that says it is one is enough, too much in it is not
+    // too much in it
     await page.tap('#back');
     await page.tap('#addhere');
-    await type('name', 'Spray paint red');
-    await page.tap('#next');
-    assert.equal(await page.inputValue('[id="n-sup.amt"]'), '400');
+    await closeKeyboard(page);
+    await page.tap('#is-can');
     await type('amt', '4000');
     await page.tap('#next');
     assert.match(await page.locator('.err').innerText(), /1 litre at most/);
+    await closeKeyboard(page);
+    await page.tap('#back');
+    // a name that says it is one is enough, unless it is too big for that
+    for (const [size, shown] of [
+      ['0,4', /Spray can 400 ml/],
+      ['2,5', /Bucket, 2\.5 litres/],
+    ]) {
+      await newSupply(page, { name: 'Spray paint red', size });
+      assert.match(await page.locator('.check').innerText(), shown);
+      await page.tap('#home');
+    }
   }));
 
 test('paint in a tin: picked by the size until he says otherwise, and older small buckets became tins', () =>
@@ -3870,11 +3924,9 @@ test('paint in a tin: picked by the size until he says otherwise, and older smal
     await lookAt(page, 'paint');
     await page.tap('#b-start-supplies');
     const size = page.locator('[id="n-sup.amt"]'),
-      on = () => page.locator('.holds .on').innerText();
+      on = () => page.locator('.holds .on').innerText(),
+      pressed = (id) => page.locator(id).getAttribute('aria-pressed').then(String);
     await page.tap('#addhere');
-    await page.fill('[id="n-sup.name"]', 'Chalk paint');
-    await closeKeyboard(page);
-    await page.tap('#next');
     assert.equal(await on(), 'Bucket');
     await size.fill('0,75');
     assert.equal(await on(), 'Tin');
@@ -3887,6 +3939,17 @@ test('paint in a tin: picked by the size until he says otherwise, and older smal
     await page.tap('#is-bucket'); // from here on it is what he says
     await size.fill('750');
     assert.equal(await on(), 'Bucket');
+    // what is typed already is kept, and goes by millilitres where it can't be litres
+    await size.fill('2,5');
+    await closeKeyboard(page);
+    await page.tap('#is-l');
+    await page.tap('#is-tin');
+    assert.deepEqual([await size.inputValue(), await pressed('#is-l')], ['2,5', 'true']);
+    await page.tap('#is-bucket');
+    await size.fill('750');
+    await closeKeyboard(page);
+    await page.tap('#is-tin');
+    assert.deepEqual([await size.inputValue(), await pressed('#is-ml')], ['750', 'true']);
   }));
 
 test('My paint as a row of containers: the switch, the card, opening, holding, the keyboard, search, and nothing for hardware', () =>
@@ -4183,7 +4246,7 @@ test('screws have a length and a thickness, typed on their own or as part of the
     assert.equal(await page.locator('.supply').count(), 3);
     // with a way to carry on, as with a piece of wood
     await page.tap('#undoit');
-    assert.match(await page.locator('#where').innerText(), /Step 3 of 5/);
+    assert.match(await page.locator('#where').innerText(), /Step 2 of 5/);
     assert.equal(await page.locator('[id="n-sup.len"]').inputValue(), '4');
     await reopen(page, 6);
     await page.waitForSelector('#b-start-stock');
@@ -4194,10 +4257,11 @@ test('screws have a length and a thickness, typed on their own or as part of the
     // the same once more is counted to what is there
     await page.tap('#addhere');
     await page.tap('#b-countby-box');
-    await page.tap('#next');
     await page.fill('[id="n-sup.len"]', '50');
     await page.locator('[id="n-sup.len"]').blur();
     await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('#next');
+    await page.tap('#b-supplyloc-');
     await page.tap('#next');
     assert.match(await page.locator('#view').innerText(), /Is it this one\?[^]*Screws 4\s×\s50\smm/);
   }));
@@ -4211,9 +4275,15 @@ test('adding something very similar offers to count it to the one that is there'
       },
       start = async (name, size) => {
         await page.tap('#addhere');
-        await type('name', name);
-        await page.tap('#next');
         await type('amt', size);
+        await page.tap('#next');
+        await page.tap('#b-base-water');
+        await closeKeyboard(page);
+        await page.tap('#b-noral-');
+        await closeKeyboard(page);
+        await page.tap('#b-nocolour-');
+        await page.tap('#b-supplyloc-');
+        await type('name', name);
         await page.tap('#next');
       },
       heading = () => page.locator('#view h1').innerText(),
@@ -4224,7 +4294,7 @@ test('adding something very similar offers to count it to the one that is there'
     // yes: how many, and that was it
     await start('Paint, white', '10');
     assert.equal(await heading(), 'Is it this one?');
-    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 2 of 6/);
+    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 5 of 6/);
     await page.tap('#next');
     assert.equal(await heading(), 'How many are you adding?');
     await type('q', '0');
@@ -4242,21 +4312,15 @@ test('adding something very similar offers to count it to the one that is there'
     assert.equal((await all())[0].q, 1);
     // another size is something else, and nothing is asked
     await start('White paint', '5');
-    assert.equal(await heading(), 'Specify type');
+    assert.equal(await heading(), 'Check and save');
     await page.tap('#home');
     // no: on with the next question, and it isn't asked again, not even on the way back
     await start('White wall paint', '10');
     await page.tap('#b-nottwin-');
-    assert.equal(await heading(), 'Specify type');
+    assert.equal(await heading(), 'Check and save');
     await page.tap('#back');
-    assert.equal(await heading(), 'Specify size');
+    assert.equal(await heading(), 'Specify name');
     await page.tap('#next');
-    await page.tap('#b-base-water');
-    await closeKeyboard(page);
-    await page.tap('#b-noral-');
-    await closeKeyboard(page);
-    await page.tap('#b-nocolour-');
-    await page.tap('#b-supplyloc-');
     await page.tap('#next');
     assert.equal((await all()).length, 2);
     // several: the closest is ticked, and he can pick another
@@ -5292,14 +5356,14 @@ test('a barcode: typed in once with the name from the public list, and from then
     assert.equal(asked[0].headers().referer, undefined, 'only the number is sent');
     await page.tap('#b-scannew-found');
     await page.tap('#b-countby-box');
+    assert.equal(await page.inputValue('[id="n-sup.len"]'), '40');
+    await page.tap('#next');
+    await page.tap('#b-supplyloc-');
     assert.equal(await page.inputValue('[id="n-sup.name"]'), 'Spax Senkkopf');
     await page.fill('[id="n-sup.name"]', 'Spax');
     await page.locator('[id="n-sup.name"]').blur();
     await page.waitForSelector('#phone:not(.typing)');
     await page.tap('#next');
-    assert.equal(await page.inputValue('[id="n-sup.len"]'), '40');
-    await page.tap('#next');
-    await page.tap('#b-supplyloc-');
     await page.tap('#next');
     let s = await supply(page, 'Spax');
     assert.deepEqual([s.k, s.d, s.len, s.q, s.eans], ['box', 4, 40, 1, [SEEN]]);
@@ -5346,7 +5410,6 @@ test('a barcode on something that is on the list already, and the same one on an
     await page.waitForSelector('#b-scandifferent-');
     assert.equal((await supply(page, 'Satin')).q, 2);
     await page.tap('#b-scandifferent-');
-    await page.tap('#next');
     assert.equal(await page.inputValue('[id="n-sup.amt"]'), '2.5');
     await page.tap('#next');
     await page.tap('#b-base-');
@@ -5355,6 +5418,8 @@ test('a barcode on something that is on the list already, and the same one on an
     await page.waitForSelector('#phone:not(.typing)');
     await page.tap('#next');
     await page.tap('#b-supplyloc-');
+    assert.equal(await page.inputValue('[id="n-sup.name"]'), 'Satin');
+    await page.tap('#next');
     await page.tap('#next');
     assert.deepEqual(
       (await stored(page)).supplies.map((s) => [s.ral, s.eans]),
