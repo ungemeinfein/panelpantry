@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YjY1V92zX9Ir2rGhfAjTKV6jIyFuh4mnZqhz7guhPec=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nmOE3p4ZSJVdjtnXW1dNc5ERHOQg8Ak1mUjg3ytLXcI=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3068,6 +3068,11 @@ li:has(> .more) {
   height: 30px;
   color: var(--line);
 }
+.check + .lost {
+  margin: -8px var(--inset) 0;
+  font-size: 16px;
+  color: var(--soft);
+}
 /* on or off, at the end of a row; the row itself is the button */
 .switch {
   position: relative;
@@ -6037,6 +6042,7 @@ const DE = {
     'Leg zuerst einen anderen Ort an, damit die Sachen von hier irgendwo hinkönnen.',
   '{0} needs {1}, so it stays.': '{0} braucht {1}, deshalb bleibt es.',
   'Removed {0}.': 'Entfernt: {0}.',
+  'Removed when you save: {0}': 'Wird beim Speichern entfernt: {0}',
   'Removed {0}. What was there is in {1} now.': 'Entfernt: {0}. Was dort war, ist jetzt hier: {1}.',
   'That name is already taken.': 'Diesen Namen gibt es schon.',
   'Renamed {0} to {1}.': '{0} heißt jetzt {1}.',
@@ -11488,16 +11494,29 @@ const readPaintType = (x) => {
     tone = !readColour(x?.ral) && isTone(x?.tone) ? x.tone : '';
   return { ...(type && { type }), ...(sheen && { sheen }), ...(tone && { tone }) };
 };
-// Another type: a colour that it can't have goes, a wood tone stays as a word
+// Another type: a colour or sheen that it can't have goes, a wood tone stays as a word, and a RAL code stays wherever there can be a colour,
+// also on a stain, as some are mixed by RAL. Until it is saved nothing is lost: s.had = { colour, sheen } from before that, and each
+// comes back with a type that can have it, unless he has entered another one since (left = what the type made of it)
+const colourParts = (s) => ({ ral: s.ral || '', tone: s.tone || '', col: s.col || '' });
 function setPaintType(s, type) {
-  s.type = type;
-  if (typeOf(s).clear === 2) {
-    Object.assign(s, { ral: CLEAR, tone: '', col: '' });
-    delete s.known;
-  } else if (s.ral === CLEAR && !mayBeClear(s)) s.ral = '';
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    { had } = s,
+    colour = had && same(colourParts(s), had.left.colour) ? had.colour : colourParts(s),
+    sheen = had && (s.sheen || '') === had.left.sheen ? had.sheen : s.sheen || '';
+  Object.assign(s, colour, { sheen, type });
+  if (typeOf(s).clear === 2) Object.assign(s, { ral: CLEAR, tone: '', col: '' });
+  else if (s.ral === CLEAR && !mayBeClear(s)) s.ral = '';
   if (type && !typeOf(s).tint && type !== 'other' && s.tone) Object.assign(s, { col: toneName(s.tone), tone: '' });
   if (!hasSheen(s)) s.sheen = '';
+  const left = { colour: colourParts(s), sheen: s.sheen };
+  if (same(left, { colour, sheen })) delete s.had;
+  else s.had = { colour, sheen, left };
 }
+// what of it goes for good on saving, in words
+const lostWithType = ({ had, ...s }) =>
+  had
+    ? [typeOf(s).clear === 2 && had.colour.ral !== CLEAR && colourText(had.colour), !hasSheen(s) && SHEENS[had.sheen]].filter(Boolean) // prettier-ignore
+    : [];
 
 // ---- on the screen: the tone over the grain of wood, so that nobody takes it for an exact colour. How it turns out is up to the wood below
 
@@ -13526,6 +13545,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.118',
+    '1 Jan 2027, 16:25',
+    [
+      'Changing the type of a paint loses nothing while you edit. A colour, wood tone or sheen that the new type can’t have comes back when you switch to one that can, for example from lacquer to clear lacquer and back.',
+      'What the new type can’t have is named below the answers before you save: “Removed when you save: RAL 3001 Signal red”. Only saving removes it.',
+      'A RAL colour stays when a paint becomes a stain, as some stains are mixed by RAL. Under Colour it can be changed to a wood tone.',
+    ],
+  ],
   [
     '0.117.3',
     '1 Jan 2027, 16:18',
@@ -20496,7 +20524,8 @@ Object.assign(actions, {
 // each line leads to its question and back (state.sup.fix). What is asked depends on what it is, see stepsOf(). The name comes last, below
 // all that is known by then, so that nobody types the size or “spray can” into it. Only single pieces have nothing else to go by.
 //
-//   state.sup   what is being added or edited, see supplies.js; was = as it was when editing started, fix = { v, hist } where one answer is being changed from, old = all of it before that
+//   state.sup   what is being added or edited, see supplies.js; was = as it was when editing started, fix = { v, hist } where one answer is being changed from, old = all of it before that,
+//               had = the colour and sheen that the type now chosen can't have, see setPaintType()
 
 const PAINT_STEPS = ['u_type', 'u_size', 'u_ral', 'u_base', 'u_loc', 'u_name', 'u_form'];
 const paintSteps = (s) => (typeOf(s).clear === 2 ? PAINT_STEPS.filter((v) => v !== 'u_ral') : PAINT_STEPS);
@@ -20796,12 +20825,13 @@ Object.assign(screens, {
     const s = state.sup,
       pics = s.pics.filter((k) => state.pics[k]),
       steps = stepsOf(s),
+      lost = lostWithType(s).map((x, i) => (i ? midSentence(x) : x).replace('RAL ', 'RAL\u00a0')),
       row = (v, k, t, mark = '') =>
         steps.includes(v)
           ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t || tr('nothing entered'))}`}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
           : '';
     return {
-      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_type', tr('Type'), typeName(s))}${row('u_size', tr('Size'), sizeAnswer(s))}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), colourDot({ ...s, ral: readColour(s.ral) }))}${row('u_base', hasSheen(s) ? tr('Sheen and base') : tr('Base'), sheenAndBase(s))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
+      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_type', tr('Type'), typeName(s))}${row('u_size', tr('Size'), sizeAnswer(s))}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), colourDot({ ...s, ral: readColour(s.ral) }))}${row('u_base', hasSheen(s) ? tr('Sheen and base') : tr('Base'), sheenAndBase(s))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>${lost.length ? `<p class="lost">${tr`Removed when you save: ${esc(lost.join(', '))}`}</p>` : ''}
 ${countSupply(s)}
 <section class="field"><h2>${tr('Pictures')}</h2>${
         pics.length
@@ -31703,7 +31733,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-a25b455f') {
+    if (all.length && all.at(-1) !== 'sheet-stock-fcc6913a') {
       due = true;
       swap();
     }

@@ -40,6 +40,7 @@ const DE = {
     'Leg zuerst einen anderen Ort an, damit die Sachen von hier irgendwo hinkönnen.',
   '{0} needs {1}, so it stays.': '{0} braucht {1}, deshalb bleibt es.',
   'Removed {0}.': 'Entfernt: {0}.',
+  'Removed when you save: {0}': 'Wird beim Speichern entfernt: {0}',
   'Removed {0}. What was there is in {1} now.': 'Entfernt: {0}. Was dort war, ist jetzt hier: {1}.',
   'That name is already taken.': 'Diesen Namen gibt es schon.',
   'Renamed {0} to {1}.': '{0} heißt jetzt {1}.',

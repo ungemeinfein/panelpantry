@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.118',
+    '1 Jan 2027, 16:25',
+    [
+      'Changing the type of a paint loses nothing while you edit. A colour, wood tone or sheen that the new type can’t have comes back when you switch to one that can, for example from lacquer to clear lacquer and back.',
+      'What the new type can’t have is named below the answers before you save: “Removed when you save: RAL 3001 Signal red”. Only saving removes it.',
+      'A RAL colour stays when a paint becomes a stain, as some stains are mixed by RAL. Under Colour it can be changed to a wood tone.',
+    ],
+  ],
+  [
     '0.117.3',
     '1 Jan 2027, 16:18',
     [

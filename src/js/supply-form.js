@@ -2,7 +2,8 @@
 // each line leads to its question and back (state.sup.fix). What is asked depends on what it is, see stepsOf(). The name comes last, below
 // all that is known by then, so that nobody types the size or “spray can” into it. Only single pieces have nothing else to go by.
 //
-//   state.sup   what is being added or edited, see supplies.js; was = as it was when editing started, fix = { v, hist } where one answer is being changed from, old = all of it before that
+//   state.sup   what is being added or edited, see supplies.js; was = as it was when editing started, fix = { v, hist } where one answer is being changed from, old = all of it before that,
+//               had = the colour and sheen that the type now chosen can't have, see setPaintType()
 
 const PAINT_STEPS = ['u_type', 'u_size', 'u_ral', 'u_base', 'u_loc', 'u_name', 'u_form'];
 const paintSteps = (s) => (typeOf(s).clear === 2 ? PAINT_STEPS.filter((v) => v !== 'u_ral') : PAINT_STEPS);
@@ -302,12 +303,13 @@ Object.assign(screens, {
     const s = state.sup,
       pics = s.pics.filter((k) => state.pics[k]),
       steps = stepsOf(s),
+      lost = lostWithType(s).map((x, i) => (i ? midSentence(x) : x).replace('RAL ', 'RAL\u00a0')),
       row = (v, k, t, mark = '') =>
         steps.includes(v)
           ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t || tr('nothing entered'))}`}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
           : '';
     return {
-      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_type', tr('Type'), typeName(s))}${row('u_size', tr('Size'), sizeAnswer(s))}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), colourDot({ ...s, ral: readColour(s.ral) }))}${row('u_base', hasSheen(s) ? tr('Sheen and base') : tr('Base'), sheenAndBase(s))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
+      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_type', tr('Type'), typeName(s))}${row('u_size', tr('Size'), sizeAnswer(s))}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), colourDot({ ...s, ral: readColour(s.ral) }))}${row('u_base', hasSheen(s) ? tr('Sheen and base') : tr('Base'), sheenAndBase(s))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>${lost.length ? `<p class="lost">${tr`Removed when you save: ${esc(lost.join(', '))}`}</p>` : ''}
 ${countSupply(s)}
 <section class="field"><h2>${tr('Pictures')}</h2>${
         pics.length

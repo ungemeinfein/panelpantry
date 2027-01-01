@@ -3051,6 +3051,11 @@ li:has(> .more) {
   height: 30px;
   color: var(--line);
 }
+.check + .lost {
+  margin: -8px var(--inset) 0;
+  font-size: 16px;
+  color: var(--soft);
+}
 /* on or off, at the end of a row; the row itself is the button */
 .switch {
   position: relative;

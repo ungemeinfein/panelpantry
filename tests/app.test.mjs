@@ -6169,6 +6169,34 @@ test('one more of a piece that was the only one: the new one is the second', () 
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/6-added.png` });
   }));
 
+test('another type keeps the colour and sheen until it is saved, and says what goes then', () =>
+  phone(async (page) => {
+    await setState(page, (s) => {
+      s.supplies = [{ id: 71, k: 'tin', name: 'Door', q: 1, o: 0, ml: 750, len: 0, d: 0, loc: '', no: '', pics: [], low: 0, type: 'lacquer', sheen: 'satin', ral: '3001' }]; // prettier-ignore
+    });
+    await lookAt(page, 'paint');
+    await page.tap('#b-start-supplies');
+    await page.tap('.supply');
+    await onPage(page, '#u-editsupply');
+    const become = async (type) => {
+        await page.tap('#r-u_type');
+        await page.tap(`#b-painttype-${type}`);
+      },
+      lost = () => page.locator('.lost').allInnerTexts();
+    assert.deepEqual(await lost(), []);
+    await become('clear');
+    assert.deepEqual(await lost(), ['Removed when you save: RAL\u00a03001 Signal red']);
+    await become('primer');
+    assert.deepEqual(await lost(), ['Removed when you save: Satin']);
+    await become('lacquer');
+    assert.deepEqual(await lost(), []);
+    assert.match(await page.locator('.check').innerText(), /RAL 3001[^]*Satin/);
+    await become('clear');
+    await page.tap('#next');
+    const { type, ral, sheen, had } = await supply(page, 'Door');
+    assert.deepEqual([type, ral, sheen, had], ['clear', 'clear', 'satin', undefined]);
+  }));
+
 test('what it is comes first: a stain has wood tones and no sheen, a clear lacquer is never asked for a colour', () =>
   phone(async (page) => {
     await lookAt(page, 'paint');

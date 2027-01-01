@@ -37,7 +37,7 @@ const files = [
   'paint-row',
 ];
 const names =
-  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readSaved readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace TONES toneOf readPaintType setPaintType readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
+  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readSaved readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace TONES toneOf readPaintType setPaintType lostWithType readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
 const load = (language) =>
   new Function(
     'document',
@@ -1182,6 +1182,26 @@ test('what a paint is decides which colours and sheens it can have', () => {
     '|walnut||',
     'the gloss of a stain is that of its top coat',
   );
+  // while it is edited nothing is lost: another type brings it back, unless something else was entered since
+  const s = { type: 'lacquer', ral: '3001', sheen: 'satin' };
+  assert.equal(as('clear', s), 'clear|||satin');
+  assert.equal(app.lostWithType(s).length, 1);
+  assert.equal(as('primer', s), '3001|||');
+  assert.equal(app.lostWithType(s).join(), 'Satin');
+  assert.equal(as('stain', s), '3001|||', 'some stains are mixed by RAL');
+  assert.equal(as('lacquer', s), '3001|||satin');
+  assert.equal('had' in s, false, 'and it counts as unchanged');
+  const wood = { type: 'glaze', tone: 'teak', sheen: 'matt' };
+  assert.equal(as('wall', wood), '||Teak|matt');
+  assert.deepEqual(app.lostWithType(wood), []);
+  assert.equal(as('clear', wood), 'clear|||matt');
+  assert.equal(app.lostWithType(wood).join(), 'Teak');
+  assert.equal(as('stain', wood), '|teak||');
+  Object.assign(wood, { tone: 'oak' });
+  assert.equal(as('glaze', wood), '|oak||matt', 'what he picked last counts');
+  const fresh = {};
+  assert.deepEqual([as('clear', fresh), app.lostWithType(fresh).length], ['clear|||', 0]);
+  assert.equal(as('glaze', fresh), '|||', 'colourless only came with the clear lacquer');
   // from a backup: only what is known, and one colour at most
   assert.deepEqual(app.readPaintType({ type: 'constructor', sheen: 'x', tone: 'toString' }), {});
   assert.deepEqual(app.readPaintType({ type: 'glaze', sheen: 'matt', tone: 'teak', ral: '3000' }), { type: 'glaze', sheen: 'matt' }); // prettier-ignore

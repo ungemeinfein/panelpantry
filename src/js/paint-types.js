@@ -71,16 +71,29 @@ const readPaintType = (x) => {
     tone = !readColour(x?.ral) && isTone(x?.tone) ? x.tone : '';
   return { ...(type && { type }), ...(sheen && { sheen }), ...(tone && { tone }) };
 };
-// Another type: a colour that it can't have goes, a wood tone stays as a word
+// Another type: a colour or sheen that it can't have goes, a wood tone stays as a word, and a RAL code stays wherever there can be a colour,
+// also on a stain, as some are mixed by RAL. Until it is saved nothing is lost: s.had = { colour, sheen } from before that, and each
+// comes back with a type that can have it, unless he has entered another one since (left = what the type made of it)
+const colourParts = (s) => ({ ral: s.ral || '', tone: s.tone || '', col: s.col || '' });
 function setPaintType(s, type) {
-  s.type = type;
-  if (typeOf(s).clear === 2) {
-    Object.assign(s, { ral: CLEAR, tone: '', col: '' });
-    delete s.known;
-  } else if (s.ral === CLEAR && !mayBeClear(s)) s.ral = '';
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    { had } = s,
+    colour = had && same(colourParts(s), had.left.colour) ? had.colour : colourParts(s),
+    sheen = had && (s.sheen || '') === had.left.sheen ? had.sheen : s.sheen || '';
+  Object.assign(s, colour, { sheen, type });
+  if (typeOf(s).clear === 2) Object.assign(s, { ral: CLEAR, tone: '', col: '' });
+  else if (s.ral === CLEAR && !mayBeClear(s)) s.ral = '';
   if (type && !typeOf(s).tint && type !== 'other' && s.tone) Object.assign(s, { col: toneName(s.tone), tone: '' });
   if (!hasSheen(s)) s.sheen = '';
+  const left = { colour: colourParts(s), sheen: s.sheen };
+  if (same(left, { colour, sheen })) delete s.had;
+  else s.had = { colour, sheen, left };
 }
+// what of it goes for good on saving, in words
+const lostWithType = ({ had, ...s }) =>
+  had
+    ? [typeOf(s).clear === 2 && had.colour.ral !== CLEAR && colourText(had.colour), !hasSheen(s) && SHEENS[had.sheen]].filter(Boolean) // prettier-ignore
+    : [];
 
 // ---- on the screen: the tone over the grain of wood, so that nobody takes it for an exact colour. How it turns out is up to the wood below
 
