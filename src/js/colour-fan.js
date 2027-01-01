@@ -8,7 +8,8 @@
 // In both a tap opens the colour full screen, where a swipe leads to the next one, see colour-card.js. What he has in stock has a tick.
 //
 //   state.fan   list 1 = as tiles (stays as it is), g = the group that is picked, txt = what is searched for, see search.js,
-//               only 1 = the saved ones, see saved-colours.js
+//               only 1 = the saved ones, see saved-colours.js, sort = how those are sorted,
+//               from = what Back leads to again, see infan()
 
 const fanState = () => (state.fan ??= { g: '', txt: null });
 const onlySaved = () => !!fanState().only && !!state.saved.length && typeof fanState().txt !== 'string';
@@ -90,7 +91,7 @@ Object.assign(screens, {
               }),
             )
           : ''
-      }${listTools(coloursText(codes.length), 0, 0, typeof txt === 'string' ? '' : savedSwitch() + (onlySaved() ? '' : fanSwitch()))}
+      }${listTools(coloursText(codes.length), 0, onlySaved() && codes.length > 1, typeof txt === 'string' ? '' : savedSwitch() + (onlySaved() ? '' : fanSwitch()))}
 <div id="hits">${tiles ? tilesHtml(codes) : fanHtml()}</div>`,
     };
   },
@@ -190,6 +191,15 @@ Object.assign(actions, {
   fancolour(d) {
     if (justPulled()) return;
     openColours(fanCodes(), d.v);
+  },
+  // from full screen, out of the saved ones or what was searched for: the same colour in the whole fan. Back leads to them again
+  infan(d) {
+    const f = fanState(),
+      { list, g, txt, only } = f;
+    (f.from ??= []).push({ list, g, txt, only });
+    state.hist.push('fan');
+    Object.assign(f, { list: 0, g: '', txt: null, only: 0 });
+    leaveOverlays(); // which shows the fan, turned to the colour
   },
   // from full screen: the paint he has in this colour, or all of them
   colourstock(d) {

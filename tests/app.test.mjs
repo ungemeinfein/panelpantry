@@ -4605,7 +4605,7 @@ test('the colour fan: every RAL colour to turn or as tiles, one by one in full s
     assert.ok((await page.locator('.fan button').count()) < 100);
     assert.equal(await page.locator('.fan .have').count(), 1);
     await page.tap('#fan-3003');
-    assert.match(await page.locator('#full .now').innerText(), /RAL 3003\s+Ruby red\s+Rubinrot[^]*In stock/);
+    assert.match(await page.locator('#full .now').innerText(), /RAL 3003\s+Ruby red\s+·\s+Rubinrot[^]*In stock/);
     await page.locator('#swatches').tap({ position: { x: 100, y: 60 } });
     assert.equal(await page.locator('#full .now section').isVisible(), false);
     await page.locator('#swatches').tap({ position: { x: 100, y: 60 } });
@@ -4694,6 +4694,16 @@ test('colours are saved from full screen, and shown together in the colour fan',
     assert.equal(await pressed(), 'false');
     await page.tap('#savecolour');
     assert.equal(await pressed(), 'true');
+    const said = page.locator('#said');
+    assert.equal(await said.innerText(), 'Added to saved colours');
+    // taken off by accident: back as it was, with the day it was saved
+    const before = (await stored(page)).saved;
+    await page.tap('#savecolour');
+    assert.match(await said.innerText(), /Removed from saved colours\s*Undo/);
+    assert.deepEqual(await saved(), []);
+    await said.locator('button').tap();
+    assert.equal(await pressed(), 'true');
+    assert.deepEqual((await stored(page)).saved, before);
     await page.tap('#shut');
     await page.tap('#back');
     await page.tap('#back');
@@ -4706,10 +4716,31 @@ test('colours are saved from full screen, and shown together in the colour fan',
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.querySelector('#full .now [data-a=savecolour]').ariaPressed === 'false');
     await page.tap('#shut');
-    // together, in the order they were saved, with nothing else to swipe to
+    // together, the last one first or by colour, with nothing else to swipe to
     await page.tap('#savedcolours');
-    assert.deepEqual(await page.locator('.fan button').evaluateAll((all) => all.map((x) => x.id)), ['fan-5010', 'fan-3003']); // prettier-ignore
+    const order = () => page.locator('.fan button').evaluateAll((all) => all.map((x) => x.id.slice(4)));
+    assert.deepEqual(await order(), ['3003', '5010']);
+    await page.tap('#flip');
+    assert.deepEqual(await order(), ['5010', '3003']);
+    await page.tap('#sort');
+    await page.tap('#by-c');
+    assert.deepEqual(await order(), ['3003', '5010']);
+    await page.tap('#flip');
+    assert.deepEqual(await order(), ['5010', '3003']);
     assert.match(await page.locator('#count').innerText(), /2 colours/);
+    // from one of them to its neighbours in the whole fan, and back to them
+    await page.tap('#fan-5010');
+    await page.tap('#full .now [data-a=infan]');
+    await page.waitForFunction(() =>
+      document.querySelector('.strip.front')?.contains(document.querySelector('#fan-5010')),
+    );
+    await page.tap('#fan-5010');
+    assert.equal(await page.locator('#full article').count(), 216);
+    assert.equal(await page.locator('#full [data-a=infan]').count(), 0);
+    await page.goBack();
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelectorAll('.fan button').length === 2);
+    assert.deepEqual(await order(), ['5010', '3003']);
     await page.tap('#fan-5010');
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => document.querySelector('#full .now h2').innerText === 'RAL 3003');
@@ -4736,7 +4767,22 @@ test('whole colour cards follow the finger, from the white part too, and how is 
     await page.tap('#fanswitch');
     await page.tap('#fan-1000');
     const now = page.locator('#full .now');
-    assert.match(await now.innerText(), /RAL 1000[^]*Swipe to move between colours/);
+    assert.match(await now.innerText(), /Swipe to move between colours[^]*RAL 1000/);
+    // readable on every colour
+    const contrast = await page.locator('#full .tip').evaluateAll((all) =>
+      all.map((x) => {
+        const light = (colour) => {
+            const [r, g, b] = colour
+              .match(/\d+/g)
+              .map((n) => (n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+          },
+          [a, b] = [light(getComputedStyle(x).color), light(getComputedStyle(x.parentElement).backgroundColor)];
+        return Math.max(a, b) / Math.min(a, b);
+      }),
+    );
+    assert.equal(contrast.length, 216);
+    assert.ok(Math.min(...contrast) >= 4.5, Math.min(...contrast));
     // a finger on the white part pulls the whole card
     const at = await now.locator('section').boundingBox(),
       touch = await page.context().newCDPSession(page),
@@ -4748,9 +4794,17 @@ test('whole colour cards follow the finger, from the white part too, and how is 
     const first = await page.locator('#full article').first().locator('h2').boundingBox(),
       second = await page.locator('#full article').nth(1).locator('section').boundingBox();
     assert.ok(first.x < 0 && second.x < 360 && second.x > 200, JSON.stringify([first, second]));
+    // the two colours touch, and a line parts the white below
+    const [a, b] = await page.locator('#full article > div').evaluateAll((all) => all.slice(0, 2).map((x) => x.getBoundingClientRect().toJSON())); // prettier-ignore
+    assert.equal(a.right, b.left);
+    const line = () => page.locator('#full article').nth(1).locator('section').evaluate((x) => getComputedStyle(x, '::before').opacity); // prettier-ignore
+    assert.equal(await line(), '1');
     for (let x = 160; x >= 20; x -= 20) await point('touchMove', x);
     await point('touchEnd');
     await page.waitForFunction(() => document.querySelector('#full .now h2').innerText === 'RAL 1001');
+    await page.waitForSelector('#swatches:not(.moving)');
+    assert.equal((await now.boundingBox()).height, 740);
+    assert.equal(await line(), '0');
     await page.tap('#shut');
     await page.tap('#fan-1002');
     assert.doesNotMatch(await now.innerText(), /Swipe/);
@@ -4765,7 +4819,7 @@ test('the colour of a paint fills the screen, with its values, or with nothing b
     const full = page.locator('#full'),
       open = () => full.evaluate((x) => x.open);
     await page.tap('#showcolour');
-    assert.match(await full.innerText(), /RAL 1016\s+Sulfur yellow\s+Schwefelgelb\s+CMYK\s+0 8 77 5/);
+    assert.match(await full.innerText(), /RAL 1016\s+Sulfur yellow\s+·\s+Schwefelgelb\s+CMYK\s+0 8 77 5/);
     assert.equal(await page.locator('#full .now > div').evaluate((x) => getComputedStyle(x).backgroundColor), 'rgb(241, 221, 56)'); // prettier-ignore
     const colour = page.locator('#full .now > div');
     await colour.tap();

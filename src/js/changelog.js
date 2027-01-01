@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.117',
+    '1 Jan 2027, 16:20',
+    [
+      'Saved colours can be sorted: the newest first, or by colour as in My paint. A swipe in full screen goes through them in the same order.',
+      'A saved colour in full screen has a small fan beside the bookmark. It shows the colour in the whole colour fan, among its neighbours. Back leads to the saved ones again. It is there for colours from a search or a group, too.',
+      'Saving a colour fills the bookmark and says so for a moment, and so does removing it, with Undo.',
+      'A dot between the English and the German name of a colour in full screen.',
+      'The dark strip that appeared below the white part after a swipe is gone.',
+      'The hint for swiping between colours is a tiny line on the colour itself, black or white, whichever is easier to read there. It is gone after the first swipe. The one for leaving full screen looks the same.',
+      'While swiping, the colours lie edge to edge, so a small difference between two of them shows. Only the white parts have a thin grey line in between.',
+    ],
+  ],
+  [
     '0.116.1',
     '1 Jan 2027, 16:15',
     [

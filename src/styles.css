@@ -4554,7 +4554,6 @@ button small > .ral {
   min-width: 0;
   min-height: 0;
   display: flex;
-  gap: 20px; /* dark, as the dialog itself: where one card ends and the next begins */
   overflow: auto hidden;
   overscroll-behavior: contain;
   scroll-snap-type: x mandatory;
@@ -4578,6 +4577,8 @@ button small > .ral {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  background: var(--colour);
+  box-shadow: 1px 0 var(--colour); /* under the next card, or a dark hairline could shine through between two colours */
 }
 #swatches section {
   position: relative;
@@ -4586,6 +4587,19 @@ button small > .ral {
   background: #fff;
   color: #1d1d1d;
   border-top: 1px solid #d9d9d9;
+  box-shadow: 1px 0 #fff;
+}
+/* where one card ends and the next begins. Not at rest, when it would lie along the edge of the screen */
+#swatches article + article section::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: #c4c4c4;
+  opacity: 0;
+}
+#swatches.moving article + article section::before {
+  opacity: 1;
 }
 #full[data-bare] section {
   display: none;
@@ -4600,9 +4614,13 @@ button small > .ral {
 #swatches p {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 12px;
+  gap: 0 8px;
   margin: 10px 0 14px;
   font-size: 20px;
+}
+#swatches p > i {
+  font-style: normal;
+  font-weight: 700;
 }
 #swatches :is(p span, dt) {
   color: #5c5c5c;
@@ -4626,13 +4644,13 @@ button small > .ral {
   position: absolute;
   z-index: 1;
   top: 10px;
-  right: calc(var(--side) - 14px);
+  right: calc(var(--side) - 12px);
   display: flex;
 }
 #swatches .two button {
   display: grid;
   place-items: center;
-  width: 52px;
+  width: 48px;
   min-height: 52px;
   margin: 0;
   padding: 0;
@@ -4644,6 +4662,62 @@ button small > .ral {
 #swatches .two .ic {
   width: 28px;
   height: 28px;
+}
+#swatches .filling .ic {
+  grid-area: 1 / 1;
+}
+#swatches .filling .ic + .ic {
+  animation: fill 0.35s ease-out;
+}
+@keyframes fill {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+/* what was done with the bookmark, see sayColour(); as #undo in the rest of the app */
+#said {
+  position: absolute;
+  z-index: 2;
+  inset: auto 12px calc(var(--above) + 12px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+#said:empty {
+  display: none;
+}
+#said > div {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 4px 0 18px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 17px;
+  line-height: 1.3;
+  pointer-events: auto;
+}
+#said p {
+  margin: 6px 14px 6px 0;
+}
+#said button {
+  flex: none;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+#full[data-bare] #said {
+  display: none;
 }
 #swatches .values {
   display: flex;
@@ -4672,32 +4746,42 @@ button small > .ral {
   width: 22px;
   height: 22px;
 }
-/* lies on the colour the very first time only */
-#swatches .barehint {
+/* lies on the colour the very first time only, as quiet as can still be read */
+#swatches .tip {
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: center;
+  gap: 6px;
   margin: 0;
-  padding: 0 var(--side) max(40px, env(safe-area-inset-bottom));
+  padding: 0 var(--side) 16px;
+  font-size: 14px;
+  line-height: 1.3;
   text-align: center;
+  transition: opacity 0.3s;
+}
+#swatches .tip .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+#swatches .tip.back {
+  padding-bottom: max(40px, env(safe-area-inset-bottom));
+}
+#swatches.swiped .tip.swipe {
+  opacity: 0;
+}
+#full[data-bare] .tip.swipe {
+  display: none;
 }
 #full.colour > .vh {
   top: 0;
 }
-/* until he has swiped once; the line keeps its place for as long as this is open, or the cards would jump */
-#swatches .swipehint {
-  align-items: center;
-  flex-wrap: nowrap;
-  margin: 16px 0 0;
-  padding-top: 14px;
-  border-top: 1px solid #d9d9d9;
-  font-size: 18px;
-  transition: opacity 0.3s;
-}
-#swatches.found .swipehint {
-  opacity: 0;
-}
-#swatches.first:not(.found) .now,
-#swatches.first:not(.found) .now + article {
+/* until he has swiped once */
+#swatches.first:not(.swiped) .now,
+#swatches.first:not(.swiped) .now + article {
   animation: peek 1.1s 0.5s ease-in-out;
+  position: relative;
+  z-index: 1; /* above the buttons of the card before it */
 }
 @keyframes peek {
   45% {
@@ -4705,11 +4789,12 @@ button small > .ral {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #swatches.first article {
+  #swatches.first article,
+  #swatches .filling .ic {
     animation: none !important;
   }
 }
-@media (max-width: 345px) {
+@media (max-width: 345px), (orientation: landscape) and (max-height: 500px) {
   #swatches h2 {
     font-size: 30px;
   }
@@ -4723,6 +4808,9 @@ button small > .ral {
     width: 320px;
     overflow-y: auto;
     border: 0;
+  }
+  #said {
+    inset: auto 332px 12px 12px;
   }
 }
 
@@ -5438,19 +5526,23 @@ button small > .ral {
   display: none;
 }
 @container view (max-width: 347px) {
-  .links.sort:has(#deckswitch) .narrow {
+  .links.sort:has(#deckswitch) .narrow,
+  .links.sort:has(#savedcolours.on) .narrow {
     display: inline;
   }
-  .links.sort:has(#deckswitch) .roomy {
+  .links.sort:has(#deckswitch) .roomy,
+  .links.sort:has(#savedcolours.on) .roomy {
     display: none;
   }
 }
 /* the sorting needs its short words first, then “Show all” */
 @container view (max-width: 407px) {
-  .links.sort:has(#deckswitch) #sort .narrow {
+  .links.sort:has(#deckswitch) #sort .narrow,
+  .links.sort:has(#savedcolours.on) #sort .narrow {
     display: inline;
   }
-  .links.sort:has(#deckswitch) #sort .roomy {
+  .links.sort:has(#deckswitch) #sort .roomy,
+  .links.sort:has(#savedcolours.on) #sort .roomy {
     display: none;
   }
 }
@@ -5462,7 +5554,8 @@ button small > .ral {
     display: none;
   }
 }
-.links.sort:has(#deckswitch) {
+.links.sort:has(#deckswitch),
+.links.sort:has(#savedcolours.on) {
   flex-wrap: nowrap;
   column-gap: 8px;
   white-space: nowrap;
@@ -5582,6 +5675,17 @@ button small > .ral {
 }
 #phone .sort:has(#fanswitch, #savedcolours) > #count {
   margin-right: auto;
+}
+/* beside the sorting there is no room for the word */
+#phone .sortby ~ #savedcolours {
+  justify-content: center;
+  width: 52px;
+  margin-left: -5px;
+  padding: 0;
+}
+#phone .sortby ~ #savedcolours span {
+  position: absolute;
+  clip-path: inset(50%);
 }
 #phone #savedcolours {
   display: flex;

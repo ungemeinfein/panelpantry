@@ -1,8 +1,8 @@
 // A RAL colour filling the screen, like the card of a paint shop: the colour, and below it, on white, what it is called. To hold the phone
 // next to a tin or lean it against something. A tap on the colour hides the rest, another brings it back. Nothing lies on the colour itself,
-// where it would distract from it.
-// It is always one of many, in the order of the colour fan, wherever it was opened from: whole cards in a row, which the finger moves from anywhere on them, with a gap in between, so that
-// it shows even where two colours are almost the same. No buttons for that, a line explains it until it was done once. Keys work too.
+// where it would distract from it, except for a tiny line the first time.
+// It is always one of many, in the order of the colour fan, wherever it was opened from: whole cards in a row, which the finger moves from anywhere on them, with the colours edge to
+// edge, so that even a small difference shows, and a thin line between the white parts while they move. No buttons for that, a line explains it until it was done once. Keys work too.
 //
 //   state.fan.swiped 1, bared 1   he has found out how to swipe, and how to get back from nothing but the colour, on this device
 //
@@ -50,7 +50,7 @@ function setBare(bare) {
     if (!f.bared)
       document
         .querySelector('#full .now > div')
-        .insertAdjacentHTML('beforeend', `<p class="barehint">${tr('Tap again to leave full screen')}</p>`);
+        .insertAdjacentHTML('beforeend', `<p class="tip back">${tr('Tap again to leave full screen')}</p>`);
     // the row and not the dialog, which a browser refuses
     if (matchMedia('(pointer: coarse)').matches)
       $('swatches')
@@ -58,7 +58,7 @@ function setBare(bare) {
         ?.catch(() => {});
   } else {
     delete $('full').dataset.bare;
-    document.querySelector('.barehint')?.remove();
+    document.querySelector('.tip.back')?.remove();
     f.bared = 1;
     save();
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -80,14 +80,25 @@ function colourLink(v) {
     ? `<button data-a="colourstock" data-v="${v}">${icon('tick')}<span>${tr('In stock')}</span><span class="vh">: ${own.length > 1 ? plural(own.length, 'item') : nameHtml(own[0])}</span></button>`
     : '';
 }
+// black or white, whichever is easier to read on it: enough for the smallest text on every colour there is
+const tinyInk = (code) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const x = parseInt(ralColour(code).slice(i, i + 2), 16) / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff';
+};
+// Where a swipe goes through some of the colours only, saved or searched for: to this one in the whole fan, among its neighbours
+const toFanButton = (v) =>
+  state.v === 'fan' && fanAsTiles()
+    ? `<button data-a="infan" data-v="${v}" aria-label="${tr('Show in the colour fan')}">${icon('fan')}</button>`
+    : '';
 const cardHtml = (v, hint) =>
-  `<article data-v="${v}" inert><div data-a="barecolour" style="background:${ralColour(v)};color:${inkOn(v)}"></div><section><div class="two">${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
+  `<article data-v="${v}" inert><div data-a="barecolour" style="--colour:${ralColour(v)};color:${tinyInk(v)}">${hint ? `<p class="tip swipe">${icon('along')}${tr('Swipe to move between colours')}</p>` : ''}</div><section><div class="two">${toFanButton(v)}${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<i aria-hidden="true">·</i><span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
     v,
   )
     .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
-    .join(
-      '',
-    )}</dl>${colourLink(v)}</div>${hint ? `<p class="swipehint">${icon('along')}<span>${tr('Swipe to move between colours')}</span></p>` : ''}</section></article>`;
+    .join('')}</dl>${colourLink(v)}</div></section></article>`;
 const cardAt = (i) => $('swatches').children[i];
 // how far it is from one card to the next
 const cardStep = () => (swatches.codes.length > 1 ? cardAt(1).offsetLeft - cardAt(0).offsetLeft : 1);
@@ -123,7 +134,7 @@ function openColours(codes, v) {
   swatches = { codes, at: codes.indexOf(v) };
   $('full').className = 'colour';
   $('full').innerHTML =
-    `<div id="swatches"${hint ? ' class="first"' : ''}>${codes.map((c) => cardHtml(c, hint)).join('')}</div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
+    `<div id="swatches"${hint ? ' class="first"' : ''}>${codes.map((c) => cardHtml(c, hint)).join('')}</div><div id="said" role="status"></div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
   $('full').showModal();
   toSwatch(swatches.at);
   useCard(swatches.at);
@@ -132,11 +143,13 @@ function openColours(codes, v) {
   const row = $('swatches');
   row.addEventListener('scroll', () => {
     if (!swatches || !$('full').open) return;
+    const off = row.scrollLeft % cardStep();
+    row.classList.toggle('moving', off > 1 && off < cardStep() - 1);
     const at = Math.max(0, Math.min(codes.length - 1, Math.round(row.scrollLeft / cardStep())));
     if (at === swatches.at) return;
     useCard(at);
     fanState().swiped = 1;
-    row.classList.add('found');
+    row.classList.add('swiped');
   }, { passive: true }); // prettier-ignore
   pullWithMouse(row);
 }

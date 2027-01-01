@@ -107,11 +107,15 @@ const DE = {
   'Show as tiles': 'Als Kacheln zeigen',
   ', in stock': ', im Lager',
   // saved-colours.js
+  'Recently saved': 'Zuletzt gemerkt',
+  'Added to saved colours': 'Farbton gemerkt',
+  'Removed from saved colours': 'Farbton nicht mehr gemerkt',
   ', saved|colour': ', gemerkt',
   'Saved|colour': 'Gemerkt',
   '{0} saved colour': '{0} gemerkter Farbton',
   '{0} saved colours': '{0} gemerkte Farbtöne',
   // colour-card.js
+  'Show in the colour fan': 'Im Farbfächer zeigen',
   'Save this colour': 'Diesen Farbton merken',
   'Swipe to move between colours': 'Wischen für andere Farbtöne',
   'Tap again to leave full screen': 'Noch einmal tippen, um zurückzukommen',

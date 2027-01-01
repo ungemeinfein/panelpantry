@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EfTJyuTKsvETPXTlrwZdp2DopiRIj/WzV6yGVMDo3Bo=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+AG4QG83RUO4HPQWVcuq++oqwI8srYvG+dpHyGdrWJs=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4571,7 +4571,6 @@ button small > .ral {
   min-width: 0;
   min-height: 0;
   display: flex;
-  gap: 20px; /* dark, as the dialog itself: where one card ends and the next begins */
   overflow: auto hidden;
   overscroll-behavior: contain;
   scroll-snap-type: x mandatory;
@@ -4595,6 +4594,8 @@ button small > .ral {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  background: var(--colour);
+  box-shadow: 1px 0 var(--colour); /* under the next card, or a dark hairline could shine through between two colours */
 }
 #swatches section {
   position: relative;
@@ -4603,6 +4604,19 @@ button small > .ral {
   background: #fff;
   color: #1d1d1d;
   border-top: 1px solid #d9d9d9;
+  box-shadow: 1px 0 #fff;
+}
+/* where one card ends and the next begins. Not at rest, when it would lie along the edge of the screen */
+#swatches article + article section::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: #c4c4c4;
+  opacity: 0;
+}
+#swatches.moving article + article section::before {
+  opacity: 1;
 }
 #full[data-bare] section {
   display: none;
@@ -4617,9 +4631,13 @@ button small > .ral {
 #swatches p {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 12px;
+  gap: 0 8px;
   margin: 10px 0 14px;
   font-size: 20px;
+}
+#swatches p > i {
+  font-style: normal;
+  font-weight: 700;
 }
 #swatches :is(p span, dt) {
   color: #5c5c5c;
@@ -4643,13 +4661,13 @@ button small > .ral {
   position: absolute;
   z-index: 1;
   top: 10px;
-  right: calc(var(--side) - 14px);
+  right: calc(var(--side) - 12px);
   display: flex;
 }
 #swatches .two button {
   display: grid;
   place-items: center;
-  width: 52px;
+  width: 48px;
   min-height: 52px;
   margin: 0;
   padding: 0;
@@ -4661,6 +4679,62 @@ button small > .ral {
 #swatches .two .ic {
   width: 28px;
   height: 28px;
+}
+#swatches .filling .ic {
+  grid-area: 1 / 1;
+}
+#swatches .filling .ic + .ic {
+  animation: fill 0.35s ease-out;
+}
+@keyframes fill {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+/* what was done with the bookmark, see sayColour(); as #undo in the rest of the app */
+#said {
+  position: absolute;
+  z-index: 2;
+  inset: auto 12px calc(var(--above) + 12px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+#said:empty {
+  display: none;
+}
+#said > div {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 4px 0 18px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 17px;
+  line-height: 1.3;
+  pointer-events: auto;
+}
+#said p {
+  margin: 6px 14px 6px 0;
+}
+#said button {
+  flex: none;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+#full[data-bare] #said {
+  display: none;
 }
 #swatches .values {
   display: flex;
@@ -4689,32 +4763,42 @@ button small > .ral {
   width: 22px;
   height: 22px;
 }
-/* lies on the colour the very first time only */
-#swatches .barehint {
+/* lies on the colour the very first time only, as quiet as can still be read */
+#swatches .tip {
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: center;
+  gap: 6px;
   margin: 0;
-  padding: 0 var(--side) max(40px, env(safe-area-inset-bottom));
+  padding: 0 var(--side) 16px;
+  font-size: 14px;
+  line-height: 1.3;
   text-align: center;
+  transition: opacity 0.3s;
+}
+#swatches .tip .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+#swatches .tip.back {
+  padding-bottom: max(40px, env(safe-area-inset-bottom));
+}
+#swatches.swiped .tip.swipe {
+  opacity: 0;
+}
+#full[data-bare] .tip.swipe {
+  display: none;
 }
 #full.colour > .vh {
   top: 0;
 }
-/* until he has swiped once; the line keeps its place for as long as this is open, or the cards would jump */
-#swatches .swipehint {
-  align-items: center;
-  flex-wrap: nowrap;
-  margin: 16px 0 0;
-  padding-top: 14px;
-  border-top: 1px solid #d9d9d9;
-  font-size: 18px;
-  transition: opacity 0.3s;
-}
-#swatches.found .swipehint {
-  opacity: 0;
-}
-#swatches.first:not(.found) .now,
-#swatches.first:not(.found) .now + article {
+/* until he has swiped once */
+#swatches.first:not(.swiped) .now,
+#swatches.first:not(.swiped) .now + article {
   animation: peek 1.1s 0.5s ease-in-out;
+  position: relative;
+  z-index: 1; /* above the buttons of the card before it */
 }
 @keyframes peek {
   45% {
@@ -4722,11 +4806,12 @@ button small > .ral {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #swatches.first article {
+  #swatches.first article,
+  #swatches .filling .ic {
     animation: none !important;
   }
 }
-@media (max-width: 345px) {
+@media (max-width: 345px), (orientation: landscape) and (max-height: 500px) {
   #swatches h2 {
     font-size: 30px;
   }
@@ -4740,6 +4825,9 @@ button small > .ral {
     width: 320px;
     overflow-y: auto;
     border: 0;
+  }
+  #said {
+    inset: auto 332px 12px 12px;
   }
 }
 
@@ -5455,19 +5543,23 @@ button small > .ral {
   display: none;
 }
 @container view (max-width: 347px) {
-  .links.sort:has(#deckswitch) .narrow {
+  .links.sort:has(#deckswitch) .narrow,
+  .links.sort:has(#savedcolours.on) .narrow {
     display: inline;
   }
-  .links.sort:has(#deckswitch) .roomy {
+  .links.sort:has(#deckswitch) .roomy,
+  .links.sort:has(#savedcolours.on) .roomy {
     display: none;
   }
 }
 /* the sorting needs its short words first, then “Show all” */
 @container view (max-width: 407px) {
-  .links.sort:has(#deckswitch) #sort .narrow {
+  .links.sort:has(#deckswitch) #sort .narrow,
+  .links.sort:has(#savedcolours.on) #sort .narrow {
     display: inline;
   }
-  .links.sort:has(#deckswitch) #sort .roomy {
+  .links.sort:has(#deckswitch) #sort .roomy,
+  .links.sort:has(#savedcolours.on) #sort .roomy {
     display: none;
   }
 }
@@ -5479,7 +5571,8 @@ button small > .ral {
     display: none;
   }
 }
-.links.sort:has(#deckswitch) {
+.links.sort:has(#deckswitch),
+.links.sort:has(#savedcolours.on) {
   flex-wrap: nowrap;
   column-gap: 8px;
   white-space: nowrap;
@@ -5599,6 +5692,17 @@ button small > .ral {
 }
 #phone .sort:has(#fanswitch, #savedcolours) > #count {
   margin-right: auto;
+}
+/* beside the sorting there is no room for the word */
+#phone .sortby ~ #savedcolours {
+  justify-content: center;
+  width: 52px;
+  margin-left: -5px;
+  padding: 0;
+}
+#phone .sortby ~ #savedcolours span {
+  position: absolute;
+  clip-path: inset(50%);
 }
 #phone #savedcolours {
   display: flex;
@@ -5989,11 +6093,15 @@ const DE = {
   'Show as tiles': 'Als Kacheln zeigen',
   ', in stock': ', im Lager',
   // saved-colours.js
+  'Recently saved': 'Zuletzt gemerkt',
+  'Added to saved colours': 'Farbton gemerkt',
+  'Removed from saved colours': 'Farbton nicht mehr gemerkt',
   ', saved|colour': ', gemerkt',
   'Saved|colour': 'Gemerkt',
   '{0} saved colour': '{0} gemerkter Farbton',
   '{0} saved colours': '{0} gemerkte Farbtöne',
   // colour-card.js
+  'Show in the colour fan': 'Im Farbfächer zeigen',
   'Save this colour': 'Diesen Farbton merken',
   'Swipe to move between colours': 'Wischen für andere Farbtöne',
   'Tap again to leave full screen': 'Noch einmal tippen, um zurückzukommen',
@@ -13423,6 +13531,19 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.117',
+    '1 Jan 2027, 16:20',
+    [
+      'Saved colours can be sorted: the newest first, or by colour as in My paint. A swipe in full screen goes through them in the same order.',
+      'A saved colour in full screen has a small fan beside the bookmark. It shows the colour in the whole colour fan, among its neighbours. Back leads to the saved ones again. It is there for colours from a search or a group, too.',
+      'Saving a colour fills the bookmark and says so for a moment, and so does removing it, with Undo.',
+      'A dot between the English and the German name of a colour in full screen.',
+      'The dark strip that appeared below the white part after a swipe is gone.',
+      'The hint for swiping between colours is a tiny line on the colour itself, black or white, whichever is easier to read there. It is gone after the first swipe. The one for leaving full screen looks the same.',
+      'While swiping, the colours lie edge to edge, so a small difference between two of them shows. Only the white parts have a thin grey line in between.',
+    ],
+  ],
+  [
     '0.116.1',
     '1 Jan 2027, 16:15',
     [
@@ -15296,8 +15417,9 @@ const listTools = (count, any, sort, view = '', note = '') =>
 const sorting = () => {
   const inFind = state.v === 'results',
     supplies = state.v === 'supplies',
-    sorts = supplies ? SUPPLY_SORTS : SORTS,
-    at = inFind ? state.find : supplies ? supplyFilter() : state,
+    saved = state.v === 'fan',
+    sorts = supplies ? SUPPLY_SORTS : saved ? SAVED_SORTS : SORTS,
+    at = inFind ? state.find : supplies ? supplyFilter() : saved ? (fanState().sort ??= {}) : state,
     keys = (supplies ? supplySortKeys() : Object.keys(sorts)).filter(
       (k) => k !== 'waste' && !(k === 'loc' && isGuest()),
     );
@@ -18091,7 +18213,7 @@ const actions = {
     emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     for (const f of Object.values(state.uf || {})) Object.assign(f, blankSupplyFilter()); // the sorting stays, as in My stock
-    if (state.fan) Object.assign(state.fan, { g: '', txt: null, only: 0 });
+    if (state.fan) Object.assign(state.fan, { g: '', txt: null, only: 0, from: [] });
     state.job = 0;
     state.find.got = 0;
     state.hist = [];
@@ -18151,6 +18273,7 @@ const actions = {
       }
     const was = state.v;
     state.v = state.hist.pop() || 'home';
+    if (was === 'fan' && state.v === 'fan') Object.assign(state.fan, state.fan.from?.pop());
     if (was === 'piece' && state.v === 'piece') {
       const x = state.trail?.pop();
       if (x) {
@@ -21039,9 +21162,9 @@ Object.assign(actions, {
 /* ==== colour-card.js ==== */
 // A RAL colour filling the screen, like the card of a paint shop: the colour, and below it, on white, what it is called. To hold the phone
 // next to a tin or lean it against something. A tap on the colour hides the rest, another brings it back. Nothing lies on the colour itself,
-// where it would distract from it.
-// It is always one of many, in the order of the colour fan, wherever it was opened from: whole cards in a row, which the finger moves from anywhere on them, with a gap in between, so that
-// it shows even where two colours are almost the same. No buttons for that, a line explains it until it was done once. Keys work too.
+// where it would distract from it, except for a tiny line the first time.
+// It is always one of many, in the order of the colour fan, wherever it was opened from: whole cards in a row, which the finger moves from anywhere on them, with the colours edge to
+// edge, so that even a small difference shows, and a thin line between the white parts while they move. No buttons for that, a line explains it until it was done once. Keys work too.
 //
 //   state.fan.swiped 1, bared 1   he has found out how to swipe, and how to get back from nothing but the colour, on this device
 //
@@ -21089,7 +21212,7 @@ function setBare(bare) {
     if (!f.bared)
       document
         .querySelector('#full .now > div')
-        .insertAdjacentHTML('beforeend', `<p class="barehint">${tr('Tap again to leave full screen')}</p>`);
+        .insertAdjacentHTML('beforeend', `<p class="tip back">${tr('Tap again to leave full screen')}</p>`);
     // the row and not the dialog, which a browser refuses
     if (matchMedia('(pointer: coarse)').matches)
       $('swatches')
@@ -21097,7 +21220,7 @@ function setBare(bare) {
         ?.catch(() => {});
   } else {
     delete $('full').dataset.bare;
-    document.querySelector('.barehint')?.remove();
+    document.querySelector('.tip.back')?.remove();
     f.bared = 1;
     save();
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -21119,14 +21242,25 @@ function colourLink(v) {
     ? `<button data-a="colourstock" data-v="${v}">${icon('tick')}<span>${tr('In stock')}</span><span class="vh">: ${own.length > 1 ? plural(own.length, 'item') : nameHtml(own[0])}</span></button>`
     : '';
 }
+// black or white, whichever is easier to read on it: enough for the smallest text on every colour there is
+const tinyInk = (code) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const x = parseInt(ralColour(code).slice(i, i + 2), 16) / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff';
+};
+// Where a swipe goes through some of the colours only, saved or searched for: to this one in the whole fan, among its neighbours
+const toFanButton = (v) =>
+  state.v === 'fan' && fanAsTiles()
+    ? `<button data-a="infan" data-v="${v}" aria-label="${tr('Show in the colour fan')}">${icon('fan')}</button>`
+    : '';
 const cardHtml = (v, hint) =>
-  `<article data-v="${v}" inert><div data-a="barecolour" style="background:${ralColour(v)};color:${inkOn(v)}"></div><section><div class="two">${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
+  `<article data-v="${v}" inert><div data-a="barecolour" style="--colour:${ralColour(v)};color:${tinyInk(v)}">${hint ? `<p class="tip swipe">${icon('along')}${tr('Swipe to move between colours')}</p>` : ''}</div><section><div class="two">${toFanButton(v)}${saveColourButton(v)}<button data-a="shut" aria-label="${tr('Close')}">${icon('clear')}</button></div><h2>RAL ${v}</h2><p>${ralName(v)}<i aria-hidden="true">·</i><span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><div class="values"><dl>${colourValues(
     v,
   )
     .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
-    .join(
-      '',
-    )}</dl>${colourLink(v)}</div>${hint ? `<p class="swipehint">${icon('along')}<span>${tr('Swipe to move between colours')}</span></p>` : ''}</section></article>`;
+    .join('')}</dl>${colourLink(v)}</div></section></article>`;
 const cardAt = (i) => $('swatches').children[i];
 // how far it is from one card to the next
 const cardStep = () => (swatches.codes.length > 1 ? cardAt(1).offsetLeft - cardAt(0).offsetLeft : 1);
@@ -21162,7 +21296,7 @@ function openColours(codes, v) {
   swatches = { codes, at: codes.indexOf(v) };
   $('full').className = 'colour';
   $('full').innerHTML =
-    `<div id="swatches"${hint ? ' class="first"' : ''}>${codes.map((c) => cardHtml(c, hint)).join('')}</div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
+    `<div id="swatches"${hint ? ' class="first"' : ''}>${codes.map((c) => cardHtml(c, hint)).join('')}</div><div id="said" role="status"></div><div class="vh"><button id="bare" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><button id="prevcolour" data-a="nextcolour" data-v="-1">${tr('Previous colour')}</button><button id="nextcolour" data-a="nextcolour" data-v="1">${tr('Next colour')}</button></div>`;
   $('full').showModal();
   toSwatch(swatches.at);
   useCard(swatches.at);
@@ -21171,11 +21305,13 @@ function openColours(codes, v) {
   const row = $('swatches');
   row.addEventListener('scroll', () => {
     if (!swatches || !$('full').open) return;
+    const off = row.scrollLeft % cardStep();
+    row.classList.toggle('moving', off > 1 && off < cardStep() - 1);
     const at = Math.max(0, Math.min(codes.length - 1, Math.round(row.scrollLeft / cardStep())));
     if (at === swatches.at) return;
     useCard(at);
     fanState().swiped = 1;
-    row.classList.add('found');
+    row.classList.add('swiped');
   }, { passive: true }); // prettier-ignore
   pullWithMouse(row);
 }
@@ -21742,7 +21878,8 @@ ${listTools(any ? orShorter(tr`${list.length} of ${all.length}`, `${list.length}
 // In both a tap opens the colour full screen, where a swipe leads to the next one, see colour-card.js. What he has in stock has a tick.
 //
 //   state.fan   list 1 = as tiles (stays as it is), g = the group that is picked, txt = what is searched for, see search.js,
-//               only 1 = the saved ones, see saved-colours.js
+//               only 1 = the saved ones, see saved-colours.js, sort = how those are sorted,
+//               from = what Back leads to again, see infan()
 
 const fanState = () => (state.fan ??= { g: '', txt: null });
 const onlySaved = () => !!fanState().only && !!state.saved.length && typeof fanState().txt !== 'string';
@@ -21824,7 +21961,7 @@ Object.assign(screens, {
               }),
             )
           : ''
-      }${listTools(coloursText(codes.length), 0, 0, typeof txt === 'string' ? '' : savedSwitch() + (onlySaved() ? '' : fanSwitch()))}
+      }${listTools(coloursText(codes.length), 0, onlySaved() && codes.length > 1, typeof txt === 'string' ? '' : savedSwitch() + (onlySaved() ? '' : fanSwitch()))}
 <div id="hits">${tiles ? tilesHtml(codes) : fanHtml()}</div>`,
     };
   },
@@ -21925,6 +22062,15 @@ Object.assign(actions, {
     if (justPulled()) return;
     openColours(fanCodes(), d.v);
   },
+  // from full screen, out of the saved ones or what was searched for: the same colour in the whole fan. Back leads to them again
+  infan(d) {
+    const f = fanState(),
+      { list, g, txt, only } = f;
+    (f.from ??= []).push({ list, g, txt, only });
+    state.hist.push('fan');
+    Object.assign(f, { list: 0, g: '', txt: null, only: 0 });
+    leaveOverlays(); // which shows the fan, turned to the colour
+  },
   // from full screen: the paint he has in this colour, or all of them
   colourstock(d) {
     const all = paintsIn(d.v);
@@ -21940,24 +22086,60 @@ Object.assign(actions, {
 // Colours he wants to find again, for example two reds to show to a client: a bookmark on every colour in full screen, and all of them
 // together in the colour fan. It is about the colour alone and has nothing to do with the stock, a project or the shopping list.
 //
-//   state.saved   one entry for each colour: c = the RAL code, on = when, which is also the order they are shown in.
+//   state.saved   one entry for each colour: c = the RAL code, on = when.
 //                 One list for now; several with names could be noted on each entry, so nothing would have to move
 //
 // They are on all his devices, see RAL_KEY in sync.js, and in the backup. Guests can't save any.
 
 const isSaved = (code) => state.saved.some((x) => x.c === code);
-const savedCodes = () => [...state.saved].sort((a, b) => a.on - b.on || (a.c < b.c ? -1 : 1)).map((x) => x.c);
+// as for the lists of what is there, see SORTS in parts.js. The rainbow is the one of My paint
+const SAVED_SORTS = {
+  id: [tr('Recently saved'), -1, tr('Newest first'), tr('Oldest first'), (x) => x.on || 0],
+  c: [tr('Colour'), 1, tr('Rainbow, red first'), tr('Rainbow, black first'), (x) => rainbowPlace[x.c]],
+};
+const savedCodes = () => [...state.saved].sort(sorting().compare).map((x) => x.c);
 
+const bookmark = (code) => icon(isSaved(code) ? 'mark' : 'unmarked');
 const saveColourButton = (code) =>
   isGuest()
     ? ''
-    : `<button data-a="savecolour" data-v="${code}" aria-pressed="${isSaved(code)}" aria-label="${tr('Save this colour')}">${icon(isSaved(code) ? 'mark' : 'unmarked')}</button>`;
+    : `<button data-a="savecolour" data-v="${code}" aria-pressed="${isSaved(code)}" aria-label="${tr('Save this colour')}">${bookmark(code)}</button>`;
+
+// What was done, for a moment, above the white part of the card. Undo puts a colour back as it was, with the day it was saved
+let saidUntil = 0,
+  droppedColour = null;
+function sayColour(text, undo) {
+  clearTimeout(saidUntil);
+  const box = $('said');
+  box.innerHTML = `<div><p>${text}</p>${undo ? `<button data-a="keepcolour">${tr('Undo')}</button>` : ''}</div>`;
+  box.style.setProperty('--above', $('full').querySelector('.now section').offsetHeight + 'px');
+  saidUntil = setTimeout(() => (box.innerHTML = ''), undo ? 6000 : 2200);
+}
+// the button may be on a card he has swiped away from since
+function showBookmark(v, filling) {
+  const b = document.querySelector(`#swatches [data-a=savecolour][data-v="${v}"]`);
+  if (!b) return;
+  b.innerHTML = filling ? icon('unmarked') + icon('mark') : bookmark(v);
+  b.classList.toggle('filling', !!filling);
+  b.setAttribute('aria-pressed', isSaved(v));
+}
 
 Object.assign(actions, {
   savecolour({ v }) {
-    state.saved = isSaved(v) ? state.saved.filter((x) => x.c !== v) : [...state.saved, { c: v, on: Date.now() }];
-    $('savecolour').innerHTML = icon(isSaved(v) ? 'mark' : 'unmarked');
-    $('savecolour').setAttribute('aria-pressed', isSaved(v));
+    droppedColour = state.saved.find((x) => x.c === v);
+    state.saved = droppedColour
+      ? state.saved.filter((x) => x !== droppedColour)
+      : [...state.saved, { c: v, on: Date.now() }];
+    showBookmark(v, !droppedColour);
+    sayColour(droppedColour ? tr('Removed from saved colours') : tr('Added to saved colours'), !!droppedColour);
+    if (!save()) warnNoRoom();
+  },
+  keepcolour() {
+    const { c } = droppedColour;
+    if (!isSaved(c)) state.saved = [...state.saved, droppedColour];
+    showBookmark(c, 1);
+    sayColour(tr('Added to saved colours'));
+    $('shut').focus({ preventScroll: true }); // the button he pressed is gone
     if (!save()) warnNoRoom();
   },
   // all the saved ones in the colour fan, and back to where he was with a second tap
@@ -30729,6 +30911,7 @@ const GUEST_ACTIONS = new Set([
     'fangroup',
     'fancolour',
     'colourstock',
+    'infan',
     'flat',
     'deck',
     'decktap',
@@ -31444,7 +31627,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-a47ff0f1') {
+    if (all.length && all.at(-1) !== 'sheet-stock-efeea245') {
       due = true;
       swap();
     }
