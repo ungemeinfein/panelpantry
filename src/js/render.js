@@ -101,6 +101,7 @@ function render() {
   placeDeck(was);
   placePaintPage(fresh && !flight);
   if (flight) takeOff(flight);
+  fillThumbs();
   placeFilters();
   paintReceipts();
   paintScanner();

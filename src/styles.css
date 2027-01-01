@@ -4331,12 +4331,37 @@ dl.details dd {
   width: 60px;
   height: 60px;
 }
-#phone .apart .supply .pic:has(img):has(.ral) {
+#phone .apart .supply .pic:has(img:not(.tub)):has(.ral) {
   --pic: 112px;
 }
-#phone .apart .supply .pic:has(img) .ral {
+#phone .apart .supply .pic:has(img:not(.tub)) .ral {
   width: 36px;
   height: 36px;
+}
+/* the container, and the sample on it as its label */
+#phone .apart .supply .pic:has(.tub) {
+  --pic: 88px;
+  gap: 0;
+  padding: 4px 0;
+}
+#phone .apart .supply .pic .tub {
+  grid-area: 1/1;
+  width: 84px;
+  height: 92px;
+  border-radius: 0;
+}
+#phone .apart .supply .pic .tub:not([src]) {
+  visibility: hidden;
+}
+#phone .apart .supply .pic:has(.tub) .ral {
+  grid-area: 1/1;
+  z-index: 1;
+  justify-self: center;
+  width: 42px;
+  height: 42px;
+  margin-top: 16px;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px #0006;
 }
 #ralnow p {
   margin: 0;

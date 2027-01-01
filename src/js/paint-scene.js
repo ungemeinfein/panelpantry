@@ -339,7 +339,8 @@ const partsKept = (shop, k, ml) => {
 };
 // things: { k, ml, scale = px for a mm, each = where those of it stand (containerPile), high = of all of them, x, z, a = its angle,
 // card = its canvas }, in px
-function drawContainers(camera, things, sharp) {
+// alone: only they, without the room around them
+function drawContainers(camera, things, sharp, alone) {
   const { cv, gl } = scene,
     shop = paintShop(),
     pw = Math.round(camera.width * sharp),
@@ -415,5 +416,5 @@ function drawContainers(camera, things, sharp) {
       [w, d, one.e.high],
     ];
   });
-  drawStage(camera, use, feet, true);
+  if (!alone) drawStage(camera, use, feet, true);
 }

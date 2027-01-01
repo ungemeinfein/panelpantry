@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Fe1nymMWFo9C7ihENXT6/McUkEDge9fxNUJAXyFnqnM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9VfBtPxfa20/w0b2RGemUQE1NYYkmjv8mIiwZ0hxgp4=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4348,12 +4348,37 @@ dl.details dd {
   width: 60px;
   height: 60px;
 }
-#phone .apart .supply .pic:has(img):has(.ral) {
+#phone .apart .supply .pic:has(img:not(.tub)):has(.ral) {
   --pic: 112px;
 }
-#phone .apart .supply .pic:has(img) .ral {
+#phone .apart .supply .pic:has(img:not(.tub)) .ral {
   width: 36px;
   height: 36px;
+}
+/* the container, and the sample on it as its label */
+#phone .apart .supply .pic:has(.tub) {
+  --pic: 88px;
+  gap: 0;
+  padding: 4px 0;
+}
+#phone .apart .supply .pic .tub {
+  grid-area: 1/1;
+  width: 84px;
+  height: 92px;
+  border-radius: 0;
+}
+#phone .apart .supply .pic .tub:not([src]) {
+  visibility: hidden;
+}
+#phone .apart .supply .pic:has(.tub) .ral {
+  grid-area: 1/1;
+  z-index: 1;
+  justify-self: center;
+  width: 42px;
+  height: 42px;
+  margin-top: 16px;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px #0006;
 }
 #ralnow p {
   margin: 0;
@@ -12638,6 +12663,14 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.103',
+    '1 Jan 2027, 14:03',
+    [
+      'My paint as cards: each card shows a small picture of its bucket, tin or spray can, with the round sample of the colour on it. Where there is a photo, that is shown instead, as before.',
+      'The same picture is there after scanning a barcode, and when the app asks whether a paint is one you already have.',
+    ],
+  ],
+  [
     '0.102.1',
     '1 Jan 2027, 13:51',
     [
@@ -16834,6 +16867,7 @@ function render() {
   placeDeck(was);
   placePaintPage(fresh && !flight);
   if (flight) takeOff(flight);
+  fillThumbs();
   placeFilters();
   paintReceipts();
   paintScanner();
@@ -19093,10 +19127,10 @@ const nameHtml = (s) =>
   esc(screwName(s))
     .replace(/ (?=(mm|cm|ml|l)\b)/g, '\u00a0')
     .replace(/ × /g, '\u00a0×\u00a0'); // no line break inside a size
-// beside its picture the round sample of its colour, or that alone and bigger
+// beside its picture the round sample of its colour. Paint without one has a drawing of its container, with the sample on it
 const supplyPicture = (s) => {
   const pic = state.pics[s.pics[0]];
-  return ralDot(s.ral, 1) + (pic ? `<img src="${esc(pic)}" alt="">` : '');
+  return ralDot(s.ral, 1) + (pic ? `<img src="${esc(pic)}" alt="">` : inPaint(s) && s.ml ? thumbHtml(s) : '');
 };
 // Only to read, like every list: name, how many, and what helps to find it. A tap opens its page, and what changes something without
 // opening it is behind the three dots.
@@ -22689,7 +22723,8 @@ const partsKept = (shop, k, ml) => {
 };
 // things: { k, ml, scale = px for a mm, each = where those of it stand (containerPile), high = of all of them, x, z, a = its angle,
 // card = its canvas }, in px
-function drawContainers(camera, things, sharp) {
+// alone: only they, without the room around them
+function drawContainers(camera, things, sharp, alone) {
   const { cv, gl } = scene,
     shop = paintShop(),
     pw = Math.round(camera.width * sharp),
@@ -22765,7 +22800,7 @@ function drawContainers(camera, things, sharp) {
       [w, d, one.e.high],
     ];
   });
-  drawStage(camera, use, feet, true);
+  if (!alone) drawStage(camera, use, feet, true);
 }
 
 /* ==== paint-deck.js ==== */
@@ -23054,6 +23089,49 @@ function paintTakeOff(start) {
   };
   flying = end;
   draw(performance.now());
+}
+
+/* ==== paint-thumb.js ==== */
+// The small still picture of a container on the cards of paint: bucket, tin or spray can at a glance, with the round sample of the colour on
+// it. Drawn once for each kind and size by the same scene as the row (paint-scene.js), then it is a plain image, so a long list
+// scrolls as before. Without a printed label, which nobody could read there. Without WebGL 2 the sample stands alone.
+
+const THUMB = [84, 92], // px
+  thumbs = new Map(); // kind|millilitres → data URL
+let thumbsDue = 0;
+
+const thumbHtml = (s) => {
+  const key = `${s.k}|${s.ml}`,
+    made = thumbs.get(key);
+  return scene === 0 && !made ? '' : `<img class="tub" data-tub="${key}"${made ? ` src="${made}"` : ''} alt="">`;
+};
+function drawThumb(key) {
+  const [k, ml] = key.split('|'),
+    thing = { p: { k, ml: +ml, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
+    [W, H] = THUMB;
+  pileUp([thing], W - 8, H - 16);
+  drawContainers(
+    Object.assign(sceneCamera(W, H, 9 + (H - 16 - thing.high) * 0.4), { wall: [-300, W * 4] }),
+    [thing],
+    3,
+    true,
+  );
+  return scene.cv.toDataURL();
+}
+// After every change of the screen: the cards are there at once, the pictures come right after, one at a time
+function fillThumbs() {
+  cancelAnimationFrame(thumbsDue);
+  const next = [...document.querySelectorAll('.tub:not([src])')];
+  if (!next.length) return;
+  thumbsDue = requestAnimationFrame(() => {
+    if (flying) return fillThumbs(); // the scene is busy
+    if (!getScene() || !paintShop()) return next.forEach((img) => img.remove());
+    if (scene.cv.isConnected) return; // and here it shows something else
+    const key = next[0].dataset.tub;
+    thumbs.set(key, drawThumb(key));
+    for (const img of next) if (img.dataset.tub === key) img.src = thumbs.get(key);
+    fillThumbs();
+  });
 }
 
 /* ==== events.js ==== */
@@ -29521,7 +29599,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-f806ed01') {
+    if (all.length && all.at(-1) !== 'sheet-stock-8abb99c1') {
       due = true;
       swap();
     }

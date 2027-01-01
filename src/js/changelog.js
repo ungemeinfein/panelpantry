@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.103',
+    '1 Jan 2027, 14:03',
+    [
+      'My paint as cards: each card shows a small picture of its bucket, tin or spray can, with the round sample of the colour on it. Where there is a photo, that is shown instead, as before.',
+      'The same picture is there after scanning a barcode, and when the app asks whether a paint is one you already have.',
+    ],
+  ],
+  [
     '0.102.1',
     '1 Jan 2027, 13:51',
     [

@@ -3843,6 +3843,9 @@ test('My paint as a row of containers: the switch, the card, opening, holding, t
     await lookAt(page, 'paint');
     await page.tap('#b-start-supplies');
     assert.equal(await page.locator('#deck').count(), 0, 'the cards are the usual way');
+    // each card has a still picture of its container, drawn right after
+    await page.waitForFunction(() => document.querySelectorAll('.supply .tub[src^="data:image/png"]').length === 3);
+    assert.equal(await page.locator('.supply .pic:has(.tub) .ral').count(), 2, 'the sample of the colour on it');
     const bars = await barsAt(page);
     await page.tap('#deckswitch');
     assert.deepEqual(await barsAt(page), bars, 'nothing above the list moves');
