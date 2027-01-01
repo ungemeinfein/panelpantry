@@ -122,6 +122,66 @@ function measureDeck() {
     e.top = edge(across, e.wide);
     e.plain = e.face = across ? [top, share, 1, 2] : [top, 1, share, 1];
   }
+  const sharp = Math.min(devicePixelRatio || 1, 3),
+    wall = document.createElement('canvas');
+  wall.width = W * sharp;
+  wall.height = H * sharp;
+  wall.className = 'wall';
+  wall.setAttribute('aria-hidden', 'true'); // the sizes are said with every piece
+  paintWall(wall.getContext('2d'), sharp, k);
+  box.querySelector('.wall')?.remove();
+  box.prepend(wall);
+}
+// Something for the eye to tell how big it all is without reading: behind the rack, as if on the curved back of a stage that itself can't
+// be seen, a faint line for each metre, or closer together where there are only small pieces, as then all is drawn larger.
+// The wall stands still while the row moves. Seen from a little above, a line so far back would not be as high as the same height on the
+// sheet in front, so each is moved to where it is right for that one. k: px for a mm
+// None is above the longest piece, and none below the shortest, where there is nothing to compare; but there is always one.
+function wallLines(lengths) {
+  const longest = Math.max(...lengths),
+    step = [1000, 500, 200, 100].find((v) => v <= longest) || 50,
+    all = Array.from({ length: Math.floor(longest / step) }, (_, i) => (i + 1) * step);
+  return all.filter((v, i) => v >= Math.min(...lengths) || i === all.length - 1);
+}
+function paintWall(g, sharp, k) {
+  const { width, height } = deckCamera,
+    heights = wallLines(deckRow.map(({ p }) => longSide(p))),
+    fronts = deckRow.map(deckFrontZ),
+    front = (Math.min(...fronts) + Math.max(...fronts)) / 2,
+    wall = -500 * k - Math.max(...deckRow.map((e) => e.wide)) * Math.sin(DECK_TURN), // half a metre behind the widest
+    round = width * 1.15, // radius of the stage
+    { color } = getComputedStyle($('deck'));
+  g.save();
+  g.scale(sharp, sharp);
+  g.strokeStyle = color;
+  g.lineWidth = 1;
+  g.font = `500 12px ${getComputedStyle($('deck')).fontFamily}`;
+  const labels = [];
+  g.globalAlpha = 0.2;
+  for (const high of heights) {
+    const spot = (x) => sceneSpot(deckCamera, [x, high * k, wall + round - Math.sqrt(round * round - x * x)]),
+      shift = sceneSpot(deckCamera, [0, high * k, front])[1] - spot(0)[1],
+      left = spot(-width * 0.55)[1] + shift;
+    g.beginPath();
+    for (let x = -0.7; x <= 0.7; x += 0.02) {
+      const [u, v] = spot(x * width);
+      g.lineTo(u, v + shift);
+    }
+    g.stroke();
+    labels.push([high < 1000 ? `${high} mm` : `${high / 1000} m`, left - 6]);
+  }
+  // the lines fade out to both sides, what is written beside them doesn't
+  const fade = g.createLinearGradient(0, 0, width, 0);
+  for (const [at, rest] of [[0, 0], [0.35, 1], [0.65, 1], [1, 0]]) fade.addColorStop(at, `rgba(0,0,0,${rest})`); // prettier-ignore
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'destination-in';
+  g.fillStyle = fade;
+  g.fillRect(0, 0, width, height);
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 0.4;
+  g.fillStyle = color;
+  for (const [text, y] of labels) g.fillText(text, 16, y);
+  g.restore();
 }
 // The face with all that is on it: wood, reserved areas, cuts and the number. Until then it is plain wood
 // number: where and how large, fine: how much sharper than it is needed in the stack (both for flight.js)

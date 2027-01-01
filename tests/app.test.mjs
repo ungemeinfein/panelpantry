@@ -284,6 +284,12 @@ test('My stock as a stack: the switch, pushing through it, opening, and back to 
     assert.equal(await page.locator('#deck').count(), 0, 'the cards are the usual way');
     const bars = await barsAt(page);
     await page.tap('#deckswitch');
+    const inkOfWall = () =>
+      page.evaluate(() => {
+        const wall = document.querySelector('#deck > .wall:first-child[aria-hidden]');
+        return wall.getContext('2d').getImageData(0, 0, wall.width, wall.height).data.some((v) => v); // prettier-ignore
+      });
+    assert.ok(await inkOfWall(), 'lines behind the sheets');
     assert.deepEqual(await barsAt(page), bars, 'nothing above the list moves');
     const { stock } = await stored(page);
     assert.equal(JSON.parse(await page.locator('#deck').getAttribute('data-row')).length, stock.length);
@@ -363,7 +369,7 @@ test('a sheet turns from the stack into its place on the page and back, and noth
         await page.waitForFunction(() => !document.querySelector('.flight, .flying'));
         return page.evaluate(() => {
           const drawing = document.querySelector('#view canvas.box[data-big]'),
-            deck = document.querySelector('#deck canvas');
+            deck = document.querySelector('#deck canvas:not(.wall)');
           return drawing ? getComputedStyle(drawing).opacity : deck && deck.style.cssText;
         });
       };

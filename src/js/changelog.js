@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.98',
+    '1 Jan 2027, 12:35',
+    [
+      'The stack in My stock and Find: faint lines on the back wall, one for each metre, give a feeling for how big the sheets are. They go no higher than the longest piece and start no lower than the shortest. With only small pieces, they are closer together.',
+    ],
+  ],
+  [
     '0.97.1',
     '1 Jan 2027, 12:28',
     [

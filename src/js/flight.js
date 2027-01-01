@@ -87,7 +87,8 @@ function rackWithout(e) {
   drawScene(deckCamera, deckRow.filter((x) => x.spot), Math.min(devicePixelRatio || 1, 2), e); // prettier-ignore
   c.width = scene.cv.width;
   c.height = scene.cv.height;
-  c.getContext('2d').drawImage(scene.cv, 0, 0);
+  for (const from of [document.querySelector('#deck .wall'), scene.cv])
+    c.getContext('2d').drawImage(from, 0, 0, c.width, c.height);
   return c;
 }
 // where a point of the sheets is in such a pose: x along, y across (0 to 1, as on the cutting plan), and how far down from the top of the
