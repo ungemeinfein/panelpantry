@@ -94,6 +94,7 @@ function render() {
   paintDrawings(fresh && !(['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was))); // the same piece doesn't turn again
   refreshSupplyOptions();
   paintWheel();
+  placeDeck(was);
   placeFilters();
   paintReceipts();
   paintScanner();

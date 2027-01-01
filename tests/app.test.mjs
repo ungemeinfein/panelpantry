@@ -255,6 +255,69 @@ test('of several alike it asks how many were used, and never takes more than the
     assert.equal((await stored(page)).v, 'stock', 'it has no page any more');
   }));
 
+test('My stock as a stack: the switch, pushing through it, opening, and back to the cards at the same piece', () =>
+  phone(async (page) => {
+    const front = () => page.locator('#deckcard').getAttribute('data-v'),
+      place = async () => +(await page.locator('#deckbar').getAttribute('aria-valuenow')),
+      at = (n) => page.waitForFunction((n) => !document.querySelector('#deck.moving') && document.querySelector('#deckbar').ariaValueNow === String(n), n), // prettier-ignore
+      swipe = (far) =>
+        page.evaluate(async (far) => {
+          const deck = document.querySelector('#deck'),
+            send = (type, x) =>
+              deck.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX: 200 + x, clientY: 400 })); // prettier-ignore
+          send('pointerdown', 0);
+          for (let i = 1; i <= 5; i++) {
+            send('pointermove', (far * i) / 5);
+            await new Promise((ok) => setTimeout(ok, 20));
+          }
+          await new Promise((ok) => setTimeout(ok, 90)); // held still, so it doesn't run on
+          send('pointerup', far);
+        }, far);
+    await page.tap('#b-start-stock');
+    assert.equal(await page.locator('#deck').count(), 0, 'the cards are the usual way');
+    await page.tap('#deckswitch');
+    const { stock } = await stored(page);
+    assert.equal(await page.locator('.sheet').count(), stock.length);
+    await at(1);
+    await swipe(150);
+    await at(1); // it has a beginning
+    await swipe(-100);
+    await at(2);
+    const second = await front();
+    await page.waitForTimeout(450); // that long a tap after a swipe is ignored
+    // one at the side comes to the front, the one in front opens
+    await page.evaluate(() => document.querySelectorAll('.sheet')[2].click());
+    await at(3);
+    const third = await front();
+    assert.notEqual(third, second);
+    await page.evaluate(() => document.querySelectorAll('.sheet')[2].click());
+    await page.waitForSelector('#use');
+    assert.equal((await stored(page)).id, +third);
+    await page.tap('#back');
+    assert.equal(await front(), third);
+    // the menu lies on top of the sheets, and another order starts at its beginning
+    await page.tap('#sort');
+    await page.tap('#by-t');
+    assert.equal(await place(), 1);
+    const first = +(await front());
+    assert.equal(stock.find((p) => p.id === first).t, Math.max(...stock.map((p) => p.t)));
+    await page.keyboard.press('End');
+    await at(stock.length);
+    const last = await front();
+    await page.reload();
+    await page.waitForSelector('#deck'); // remembered
+    await page.keyboard.press('End');
+    await at(stock.length);
+    await page.tap('#deckswitch');
+    assert.equal(await page.locator('#deck').count(), 0);
+    const seen = await page.locator(`#p-${last}`).evaluate((e) => {
+      const a = e.getBoundingClientRect(),
+        b = document.querySelector('#view').getBoundingClientRect();
+      return a.top >= b.top - 1 && a.top < b.bottom;
+    });
+    assert.equal(seen, true, 'the cards show the piece that was in front');
+  }));
+
 test('the cutting plan: one switch for every drawing with cuts, remembered, and grey areas can be tapped', () =>
   phone(async (page) => {
     const flat = page.locator('#view canvas[data-plan=flat]'),
@@ -2996,13 +3059,14 @@ test('My stock is one list, and Status picks what is free, reserved or used', ()
     await onlyStatus(page, 'free');
     assert.equal(await page.locator(`#p-${single.id}`).count(), 0);
     assert.equal(await page.locator(`#p-${many.id}`).count(), 1);
-    assert.equal(await page.locator('#count').innerText(), `${all - 2} of ${all}`);
+    // the short way to say it on a phone this narrow
+    assert.equal(await page.locator('#count').innerText(), `${all - 2}/${all}`);
     await page.tap('#b-sall-');
     assert.equal(await page.locator(`#p-${single.id}`).count(), 1);
     // reserved only, with the way to the list where cuts are ticked off, and back
     await onlyStatus(page, 'reserved');
     assert.equal(await page.locator('.rows li').count(), 2);
-    assert.equal(await page.locator('#count').innerText(), `2 of ${all}`);
+    assert.equal(await page.locator('#count').innerText(), `2/${all}`);
     await page.tap('#tickoff');
     assert.equal(await page.locator('.tick').count(), 2);
     await page.tap('#back');

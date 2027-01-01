@@ -276,6 +276,7 @@ const actions = {
       state.hist = ['home'];
       go('stock', 1);
       $('p-' + n)?.scrollIntoView({ block: 'center' });
+      showInDeck(n);
       return;
     }
     if (state.job && state.find.got < state.find.q) {

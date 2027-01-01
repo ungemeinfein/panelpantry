@@ -37,6 +37,8 @@ const GUEST_ACTIONS = new Set([
     'typed',
     'showcolour',
     'flat',
+    'deck',
+    'decktap',
     'fullflat',
     'enlarge',
     'real',

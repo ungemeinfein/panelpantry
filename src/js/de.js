@@ -1437,4 +1437,8 @@ const DE = {
   'Area of each': 'Fläche pro Stück',
   'Drawing of the piece, which can be turned': 'Zeichnung des Stücks, die sich drehen lässt',
   'As of {0}': 'Stand {0}',
+  // deck.js
+  'Piece in front': 'Stück vorn',
+  'Show as cards': 'Als Karten zeigen',
+  'Show as a stack': 'Als Stapel zeigen',
 };

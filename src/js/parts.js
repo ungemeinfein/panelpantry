@@ -63,8 +63,11 @@ function placeFilters() {
     filtersAt.tapped = [...row.children].indexOf(e.target.closest('button'));
   }, true); // prettier-ignore
 }
-const listTools = (count, any, sort) =>
-  `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', tr('Show all'), 'link') : ''}${sort ? sortButtons(any) : ''}</div>`;
+// two ways to say the same, the second one for narrow phones
+const orShorter = (text, short) => `<span class="roomy">${text}</span><span class="narrow">${short}</span>`;
+// view = the button for another way to look at the list, only in My stock
+const listTools = (count, any, sort, view = '') =>
+  `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', tr('Show all'), 'link') : ''}${sort ? sortButtons(any || (view && language === 'de')) : ''}${view}</div>`;
 // My stock remembers its sorting in state, hardware and paint beside their filters, and Find in the search itself, so each new search
 // starts with the least waste
 const sorting = () => {
@@ -88,7 +91,7 @@ const sortButtons = (short) => {
       (k) =>
         `<button id="by-${k}" data-a="by" data-v="${k}" class="${k === by ? 'on' : ''}" aria-pressed="${k === by}">${sorts[k][0]}</button>`,
     );
-  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? tr`By ${midSentence(name)}` : tr`Sort by: ${name}`}</button><button id="flip" data-a="flip" aria-label="${tr`${sorts[by][at.rev ? 3 : 2]}, tap to turn around`}">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
+  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? tr`By ${midSentence(name)}` : orShorter(tr`Sort by: ${name}`, tr`By ${midSentence(name)}`)}</button><button id="flip" data-a="flip" aria-label="${tr`${sorts[by][at.rev ? 3 : 2]}, tap to turn around`}">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
     sortMenuOpen ? `<div class="menu" role="group" aria-label="${tr('Sort by')}">${menu.join('')}</div>` : ''
   }`;
 };

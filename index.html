@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ADTvSBmDrDO593sULKOaZ+grO0xq6Xa9gRGImbS6CCQ=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+k0V9NAeugJfC201LBZF5hDpj6khBFluaXiK7cV6Idc=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4785,6 +4785,204 @@ button small > .ral {
   overflow-wrap: anywhere;
   font-size: 17px;
 }
+
+/* My stock as a stack to push through, see deck.js. The stack takes the height that is left */
+#view:has(#deck) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+#view:has(#deck) > * {
+  flex: none;
+}
+#view:has(#deck) > #hits {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+#hits:has(#deck) > * {
+  flex: none;
+}
+#hits > #deck {
+  position: relative;
+  isolation: isolate; /* the sheets lie in front of each other, never in front of the sort menu */
+  flex: 1 0 clamp(220px, 40vh, 300px);
+  max-height: 560px;
+  margin-inline: calc(var(--side) * -1);
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  background: radial-gradient(60% 34px at 50% calc(100% - 20px), rgba(224, 237, 228, 0.09), transparent);
+}
+#phone .sheet {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform-style: preserve-3d;
+  cursor: pointer;
+  touch-action: pan-y;
+  will-change: transform;
+}
+.sheet canvas,
+.sheet i {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: brightness(var(--light, 1));
+}
+.sheet .face {
+  box-shadow: 0 0 0 0.5px rgba(39, 20, 19, 0.7);
+}
+/* the edge that looks towards the viewer, as thick as in the other drawings */
+.sheet .side {
+  inset: 0 auto 0 100%;
+  transform-origin: 0 50%;
+  transform: rotateY(90deg);
+  filter: brightness(calc(var(--light, 1) * 1.08));
+}
+.sheet.left .side {
+  left: 0;
+}
+/* several alike: one or two more behind it */
+.sheet i {
+  background: #a98d68;
+  box-shadow: inset 0 0 0 1px rgba(39, 20, 19, 0.55);
+  transform: translate3d(5px, -5px, -6px);
+}
+.sheet i + i {
+  transform: translate3d(10px, -10px, -12px);
+}
+.sheet .plate {
+  position: absolute;
+  top: 7px;
+  left: calc(7px + (100% - 14px) * var(--corner, 1));
+  transform: translate3d(calc(-100% * var(--corner, 1)), 0, 1px);
+  border-color: transparent;
+  background: var(--bg);
+}
+.sheet.tiny .plate {
+  top: -36px;
+  left: 50%;
+  transform: translate3d(-50%, 0, 1px);
+}
+/* small offcuts are still easy to hit */
+.sheet.tiny::before {
+  content: '';
+  position: absolute;
+  inset: -36px -14px -18px;
+}
+#phone #deckcard {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  height: 128px; /* always the same, or the stack would jump */
+  min-height: 0;
+  padding: 8px 0 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--soft);
+  font-size: 17px;
+  font-weight: 400;
+  text-align: center;
+  touch-action: pan-y;
+}
+#deckcard b {
+  display: flex;
+  align-items: center;
+  padding-left: 22px; /* as much as the arrow, so the size stays in the middle */
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 650;
+  white-space: pre;
+}
+#deckcard b .ic {
+  width: 22px;
+  height: 22px;
+  color: var(--soft);
+}
+#deckcard .facts {
+  justify-content: center;
+  min-height: 24px;
+  margin-top: 2px;
+}
+#deckcard .facts > span {
+  flex: none;
+  max-width: 100%;
+}
+#deckcard .reserved {
+  margin: 0;
+}
+#deckcard .reserved .tag {
+  padding: 0;
+  box-shadow: none;
+}
+/* where in the row he is: a piece of line for each group */
+#deckbar {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  height: 44px;
+  margin-inline: calc(var(--side) * -1);
+  padding: 20px 16px;
+  cursor: pointer;
+  touch-action: none;
+}
+#deckbar[hidden] {
+  display: none;
+}
+#deckbar i {
+  min-width: 0;
+  border-radius: 2px;
+  background: var(--fill);
+}
+#deckbar b {
+  position: absolute;
+  left: 0;
+  top: 19px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+#phone #deckswitch {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  min-height: 52px;
+  margin-inline: -4px -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--soft);
+}
+#deckswitch .ic {
+  width: 26px;
+  height: 26px;
+}
+/* the line above the list stays one line, with the button always at its end */
+.narrow {
+  display: none;
+}
+@media (max-width: 379px) {
+  .links.sort:has(#deckswitch) .narrow {
+    display: inline;
+  }
+  .links.sort:has(#deckswitch) .roomy {
+    display: none;
+  }
+}
+.links.sort:has(#deckswitch) {
+  flex-wrap: nowrap;
+  column-gap: 8px;
+  white-space: nowrap;
+}
 </style>
   </head>
   <body>
@@ -6318,6 +6516,10 @@ const DE = {
   'Area of each': 'Fläche pro Stück',
   'Drawing of the piece, which can be turned': 'Zeichnung des Stücks, die sich drehen lässt',
   'As of {0}': 'Stand {0}',
+  // deck.js
+  'Piece in front': 'Stück vorn',
+  'Show as cards': 'Als Karten zeigen',
+  'Show as a stack': 'Als Stapel zeigen',
 };
 
 /* ==== language.js ==== */
@@ -6558,6 +6760,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
 //   saw      the width of the saw blade in mm, set in App settings and the same on all devices; without it KERF counts
 //   flat 1   drawings with cuts show as a flat cutting plan, not in 3D, see plan.js
+//   deck 1   My stock shows as a stack to push through, not as cards, see deck.js
 //   ref      the thing that shows the scale on small drawings, a key of REFERENCES in reference.js; also set there
 //   backed   the day of the last backup as shown, backedAt the same moment in ms (older phones have only the day)
 //   sync     while signed in: what this device and the server agreed on, see sync.js; kept = photos of shared pieces while signed out
@@ -10106,6 +10309,9 @@ const ICONS = {
     burger: 'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z', // the main menu
     menu: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
     tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+    deck: 'M7 19h10V4H7v15zm-5-2h4V6H2v11zM18 6v11h4V6h-4z',
+    cards:
+      'M20 13H4c-.55 0-1 .45-1 1v5c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-5c0-.55-.45-1-1-1zm0-9H4c-.55 0-1 .45-1 1v5c0 .55.45 1 1 1h16c.55 0 1-.45 1-1V5c0-.55-.45-1-1-1z',
     up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
     down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
     home: 'M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z',
@@ -11762,6 +11968,17 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.91',
+    '1 Jan 2027, 09:34',
+    [
+      'On trial: My stock has a second way to look through it. The small icon at the end of the line with the sorting turns the cards into a stack of sheets, each in its own wood, to swipe through. The same icon leads back. The cards stay the usual way, and each device remembers the last choice.',
+      'All sheets stand upright, longer side up, and are true to scale with each other. What is reserved is grey.',
+      'A tap on the sheet in front, or on its size below, opens it. A tap on one at the side brings it to the front.',
+      'Sorting, filters and search work in the stack too. By material, location or thickness, the line at the bottom has a part for each group; slide along it to get somewhere quickly.',
+      'On narrow phones the line above the list is shorter, such as “5/21” for “5 of 21”.',
+    ],
+  ],
+  [
     '0.90',
     '31 Dec 2026, 19:22',
     [
@@ -13157,8 +13374,11 @@ function placeFilters() {
     filtersAt.tapped = [...row.children].indexOf(e.target.closest('button'));
   }, true); // prettier-ignore
 }
-const listTools = (count, any, sort) =>
-  `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', tr('Show all'), 'link') : ''}${sort ? sortButtons(any) : ''}</div>`;
+// two ways to say the same, the second one for narrow phones
+const orShorter = (text, short) => `<span class="roomy">${text}</span><span class="narrow">${short}</span>`;
+// view = the button for another way to look at the list, only in My stock
+const listTools = (count, any, sort, view = '') =>
+  `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', tr('Show all'), 'link') : ''}${sort ? sortButtons(any || (view && language === 'de')) : ''}${view}</div>`;
 // My stock remembers its sorting in state, hardware and paint beside their filters, and Find in the search itself, so each new search
 // starts with the least waste
 const sorting = () => {
@@ -13182,7 +13402,7 @@ const sortButtons = (short) => {
       (k) =>
         `<button id="by-${k}" data-a="by" data-v="${k}" class="${k === by ? 'on' : ''}" aria-pressed="${k === by}">${sorts[k][0]}</button>`,
     );
-  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? tr`By ${midSentence(name)}` : tr`Sort by: ${name}`}</button><button id="flip" data-a="flip" aria-label="${tr`${sorts[by][at.rev ? 3 : 2]}, tap to turn around`}">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
+  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? tr`By ${midSentence(name)}` : orShorter(tr`Sort by: ${name}`, tr`By ${midSentence(name)}`)}</button><button id="flip" data-a="flip" aria-label="${tr`${sorts[by][at.rev ? 3 : 2]}, tap to turn around`}">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
     sortMenuOpen ? `<div class="menu" role="group" aria-label="${tr('Sort by')}">${menu.join('')}</div>` : ''
   }`;
 };
@@ -14498,7 +14718,8 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       showUsed = f.st.includes('used') || (!f.st.length && !!f.txt?.trim() && !found.length && gone.length > 0),
       cuts = f.st.includes('reserved') ? reservedLines().length : 0,
       size = minSizeText(f.l, f.w),
-      any = f.m.length || f.t.length || size || f.st.length || !!f.txt?.trim();
+      any = f.m.length || f.t.length || size || f.st.length || !!f.txt?.trim(),
+      deck = state.deck && state.stock.length > 1 && found.length;
     if (!state.stock.length && !state.uses.length)
       return {
         h: `<h1 class="vh">${tr('My stock')}</h1><h2>${tr('No stock yet.')}</h2>`,
@@ -14516,22 +14737,24 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
         ['ssize', '', tr('Size'), size],
         ...(state.stock.length || state.uses.length ? [['spick', 'st', tr('Status'), orList(Object.keys(STATES).filter((x) => f.st.includes(x)).map((x) => STATES[x]))]] : []), // prettier-ignore
       ])}
-${listTools(!state.stock.length || !there ? '' : any ? tr`${sum(found, statusCount(f.st))} of ${countPieces(state.stock)}` : piecesText(countPieces(state.stock)), any, state.stock.length > 1)}${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${trN(cuts, '1 reservation', '{0} reservations')}</small><span>${tr('Tick off what was cut')}</span>${icon('more')}</button></div>` : ''}
+${listTools(!state.stock.length || !there ? '' : any ? orShorter(tr`${sum(found, statusCount(f.st))} of ${countPieces(state.stock)}`, `${sum(found, statusCount(f.st))}/${countPieces(state.stock)}`) : piecesText(countPieces(state.stock)), any, state.stock.length > 1, there && state.stock.length > 1 ? deckSwitch() : '')}${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${trN(cuts, '1 reservation', '{0} reservations')}</small><span>${tr('Tick off what was cut')}</span>${icon('more')}</button></div>` : ''}
 <div id="hits">${
         !there
           ? ''
-          : flat && found.length
-            ? listHtml([...found].sort((a, b) => compare(a, b) || area(b) - area(a)).map(row))
-            : g
-                .map((x) => {
-                  const a = found
-                    .filter((p) => p[k] === x)
-                    .sort((p, q) => (k === 'm' ? p.t - q.t || area(q) - area(p) : area(q) - area(p)));
-                  return a.length
-                    ? `<section class="field"><h2>${esc(nameShown(x))}</h2>${listHtml(a.map(row))}</section>`
-                    : '';
-                })
-                .join('') || `<h2>${any ? tr('No piece like that in stock.') : tr('No stock yet.')}</h2>`
+          : deck
+            ? deckHtml(deckGroups(found))
+            : flat && found.length
+              ? listHtml([...found].sort((a, b) => compare(a, b) || area(b) - area(a)).map(row))
+              : g
+                  .map((x) => {
+                    const a = found
+                      .filter((p) => p[k] === x)
+                      .sort((p, q) => (k === 'm' ? p.t - q.t || area(q) - area(p) : area(q) - area(p)));
+                    return a.length
+                      ? `<section class="field"><h2>${esc(nameShown(x))}</h2>${listHtml(a.map(row))}</section>`
+                      : '';
+                  })
+                  .join('') || `<h2>${any ? tr('No piece like that in stock.') : tr('No stock yet.')}</h2>`
       }${showUsed ? usedHtml(gone) : ''}</div>`,
     };
   },
@@ -15625,6 +15848,7 @@ function render() {
   paintDrawings(fresh && !(['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was))); // the same piece doesn't turn again
   refreshSupplyOptions();
   paintWheel();
+  placeDeck(was);
   placeFilters();
   paintReceipts();
   paintScanner();
@@ -16032,6 +16256,7 @@ const actions = {
       state.hist = ['home'];
       go('stock', 1);
       $('p-' + n)?.scrollIntoView({ block: 'center' });
+      showInDeck(n);
       return;
     }
     if (state.job && state.find.got < state.find.q) {
@@ -19110,6 +19335,7 @@ document.addEventListener('input', (e) => {
     document.querySelector(`#view ${part}`).innerHTML = fresh.content.querySelector(part).innerHTML;
   $('view').scrollTop = 0;
   paintDrawings();
+  placeDeck();
   save();
 });
 document.addEventListener('keydown', (e) => {
@@ -19452,6 +19678,368 @@ Object.assign(actions, {
     const n = TAB_KEYS.length,
       half = Math.floor(n / 2);
     turnWheel(Math.round(wheelAt) + wrap(TAB_KEYS.indexOf(d.v) - wrap(Math.round(wheelAt), n) + half, n) - half);
+  },
+});
+
+/* ==== deck.js ==== */
+// The second way to look through My stock: every piece as a sheet in its own wood, one in front and the others turned aside, to be pushed
+// through with a finger like records in a box. The cards stay the usual way. A small button beside the sorting changes between the two,
+// and each keeps to the piece that was in view (state.deck, per device).
+//
+// The sheets are true to scale with each other, longer side upright, and stand on the same floor. Filters, search, status and sorting are
+// those of the list. The row has a beginning and an end on purpose: going round, nobody would know whether he has seen everything.
+//
+// Only CSS turns the sheets; the wood on them comes from textures.js. However many pieces there are, only those near the front are
+// painted and placed.
+
+const DECK_TURN = 62, // degrees, how far those at the side are turned away
+  DECK_STEP = 34, // px between two at the side
+  DECK_APART = 16, // more where another material (or location, or thickness) begins
+  DECK_GAP = 14, // beside the one in front
+  DECK_NEAR = 9, // how many at each side are placed
+  BAR_GAP = 4; // px between two groups in the bar below
+let deckAt = 0, // what is in front; between two whole numbers while it moves
+  deckId = 0, // the piece that is or will be in front, which finds it again after the list has changed
+  deckOrder = '', // what it was sorted by
+  deckSpread = 1, // 0 = all in one pile, while it opens
+  deckFrame = 0,
+  deckFront = -1, // the one the text below is about
+  deckDrag = null,
+  deckLetGo = 0;
+
+// The list in groups, as the headings of the cards do it. Within one the biggest comes first, so the row falls off evenly
+const deckGroups = (found) => {
+  const { by, cmp, compare } = sorting(),
+    key = { m: (p) => p.m, loc: (p) => p.loc, t: (p) => p.t }[by];
+  if (!key) return found.length ? [[...found].sort((a, b) => compare(a, b) || area(b) - area(a))] : [];
+  return unique(found.map(key))
+    .sort(cmp)
+    .map((x) => found.filter((p) => key(p) === x).sort((a, b) => area(b) - area(a) || a.t - b.t));
+};
+const deckHtml = (groups) =>
+  `<div id="deck">${groups
+    .flatMap((list, n) =>
+      list.map(
+        (p) =>
+          `<div class="sheet" data-a="decktap" data-v="${p.id}" data-group="${n}" aria-hidden="true">${'<i></i>'.repeat(Math.min(2, p.q - 1))}<canvas class="side"></canvas><canvas class="face"></canvas>${p.no ? `<span class="plate">${p.no}</span>` : ''}</div>`,
+      ),
+    )
+    .join('')}</div>
+<button id="deckcard" data-a="open"></button>
+<div id="deckbar" role="slider" tabindex="0" aria-label="${tr('Piece in front')}" aria-valuemin="1"${groups.flat().length < 2 ? ' hidden' : ''}>${groups.map((list) => `<i style="flex:${list.length}"></i>`).join('')}<b></b></div>`;
+// beside the sorting: small, as it is not what the screen is about, and it shows where it leads
+const deckSwitch = () =>
+  `<button id="deckswitch" data-a="deck" aria-label="${state.deck ? tr('Show as cards') : tr('Show as a stack')}">${icon(state.deck ? 'cards' : 'deck')}</button>`;
+
+const deckSheets = () => [...($('deck')?.children || [])];
+// how big each sheet is on the screen; all by the same measure
+function measureDeck() {
+  const box = $('deck'),
+    all = deckSheets().map((e) => [e, pieceById(+e.dataset.v)]),
+    k = Math.min(
+      (box.clientHeight - 62) / Math.max(...all.map(([, p]) => longSide(p))),
+      (box.clientWidth * 0.62) / Math.max(...all.map(([, p]) => shortSide(p))),
+    );
+  for (const [e, p] of all) {
+    e.wide = Math.max(3, shortSide(p) * k);
+    e.high = Math.max(3, longSide(p) * k);
+    e.deep = edgeHeight(p);
+    e.painted = 0;
+    e.style.width = `${e.wide}px`;
+    e.style.height = `${e.high}px`;
+    e.classList.toggle('tiny', e.wide < 62 || e.high < 40); // no room for the number on it
+  }
+}
+function paintSheet(e) {
+  if (e.painted) return;
+  e.painted = 1;
+  const p = pieceById(+e.dataset.v),
+    d = Math.min(devicePixelRatio || 1, 2),
+    [side, face] = e.querySelectorAll('canvas'),
+    across = showsGrain(p.m) && !!p.g,
+    L = longSide(p),
+    W = shortSide(p);
+  // upright: the pictures have the grain from left to right
+  const put = (cv, w, h, c, turned, sw, sh) => {
+    cv.width = Math.max(1, Math.round(w * d));
+    cv.height = Math.max(1, Math.round(h * d));
+    const g = cv.getContext('2d');
+    if (turned) {
+      g.translate(cv.width, 0);
+      g.rotate(Math.PI / 2);
+      g.drawImage(c, 0, 0, c.width * sw, c.height * sh, 0, 0, cv.height, cv.width);
+    } else g.drawImage(c, 0, 0, c.width * sw, c.height * sh, 0, 0, cv.width, cv.height);
+    return g;
+  };
+  const top = paintTexture(p.m, p.t, 'top', 100, 100).c,
+    g = across ? put(face, e.wide, e.high, top, 0, W / L, 1) : put(face, e.wide, e.high, top, 1, 1, W / L);
+  put(side, e.deep, e.high, paintTexture(p.m, p.t, across ? 'end' : 'long', 100, (100 * e.deep) / e.high).c, 1, 1, 1);
+  side.style.width = `${e.deep}px`;
+  // what is reserved, grey as on every other drawing
+  const k = face.height / L;
+  for (const [x, y, l, b] of drawnAreas(p).held) {
+    g.fillStyle = 'rgba(39,20,19,.55)';
+    g.fillRect(y * k, x * k, b * k, l * k);
+    g.strokeStyle = 'rgba(224,237,228,.9)';
+    g.lineWidth = d;
+    g.setLineDash([5 * d, 3 * d]);
+    g.strokeRect(y * k + d, x * k + d, b * k - 2 * d, l * k - 2 * d);
+  }
+}
+const forgetSheet = (e) => {
+  if (!e.painted) return;
+  e.painted = 0;
+  for (const cv of e.querySelectorAll('canvas')) cv.width = cv.height = 0;
+};
+// Where everything stands with sheet c in front: [from the middle in px, by number]. At the side each one shows an equally wide strip of
+// itself, whatever its size
+function deckPlaces(all, c) {
+  const out = new Map([[c, 0]]),
+    seen = Math.cos((DECK_TURN * Math.PI) / 180);
+  for (const s of [-1, 1]) {
+    let edge = 0;
+    for (let n = 1; n <= DECK_NEAR + 1 && all[c + s * n]; n++) {
+      const e = all[c + s * n],
+        half = (e.wide * seen) / 2,
+        other = e.dataset.group !== all[c + s * (n - 1)].dataset.group ? DECK_APART : 0;
+      edge = n === 1 ? all[c].wide / 2 + DECK_GAP + other + 2 * half : edge + DECK_STEP + other;
+      out.set(c + s * n, s * (edge - half));
+    }
+  }
+  return out;
+}
+function paintDeck() {
+  const box = $('deck'),
+    all = deckSheets();
+  if (!all.length) return;
+  const last = all.length - 1,
+    low = Math.max(0, Math.min(last, Math.floor(deckAt))),
+    high = Math.min(last, low + 1),
+    from = deckPlaces(all, low),
+    to = deckPlaces(all, high),
+    part = deckAt - low, // below 0 or above 1 only where it is pulled past an end
+    share = Math.max(0, Math.min(1, part)),
+    pulled = (deckAt - Math.max(0, Math.min(last, deckAt))) * -90;
+  all.forEach((e, i) => {
+    const away = i - Math.max(0, Math.min(last, deckAt)),
+      shown = Math.abs(away) <= DECK_NEAR;
+    e.style.display = shown ? '' : 'none';
+    if (!shown) return Math.abs(away) > DECK_NEAR + 4 && forgetSheet(e);
+    paintSheet(e);
+    const a = from.get(i) ?? to.get(i),
+      b = to.get(i) ?? a,
+      x = (a + (b - a) * share) * deckSpread + pulled,
+      turn = Math.max(-1, Math.min(1, away)),
+      side = Math.abs(turn);
+    e.style.transform = `translateX(calc(-50% + ${x.toFixed(2)}px)) perspective(900px) translateZ(${(-70 * side).toFixed(1)}px) rotateY(${(-DECK_TURN * turn * deckSpread).toFixed(2)}deg)`;
+    e.style.zIndex = 100 - Math.round(Math.abs(away) * 2);
+    e.style.setProperty('--light', (1 - 0.22 * side - 0.05 * Math.max(0, Math.abs(away) - 1)).toFixed(3));
+    e.classList.toggle('left', turn < 0);
+    e.style.setProperty('--corner', 1 + Math.min(0, turn)); // the number goes along to the edge that stays in view
+  });
+  const front = Math.max(0, Math.min(last, Math.round(deckAt)));
+  if (front !== deckFront) {
+    deckFront = front;
+    describeDeck(all[front], front, all.length);
+  }
+  const bar = $('deckbar'),
+    groups = bar.children.length - 1,
+    one = (bar.clientWidth - 32 - BAR_GAP * (groups - 1)) / all.length, // 16 px of room at each side
+    dot = bar.lastElementChild,
+    wide = Math.max(one, 18);
+  dot.style.width = `${wide}px`;
+  dot.style.transform = `translateX(${16 + (Math.max(0, Math.min(last, deckAt)) + 0.5) * one + BAR_GAP * +all[front].dataset.group - wide / 2}px)`;
+  box.classList.toggle('moving', !!deckFrame || !!deckDrag?.going);
+}
+function describeDeck(e, i, of) {
+  const p = pieceById(+e.dataset.v),
+    card = $('deckcard'),
+    bar = $('deckbar');
+  card.dataset.v = p.id;
+  card.innerHTML = `<b>${p.no ? `<span class="vh">${p.no}, </span>` : ''}${bigSizeHtml(p)}${icon('more')}</b><span>${esc(pieceName(p))}</span><span class="facts">${[p.q > 1 && `<span class="fact">${piecesText(p.q)}</span>`, p.loc && factHtml('place', esc(nameShown(p.loc))), plannedFor(p.id).length && plannedHtml(p, 1)].filter(Boolean).join('')}</span>`;
+  bar.setAttribute('aria-valuemax', of);
+  bar.setAttribute('aria-valuenow', i + 1);
+  bar.setAttribute('aria-valuetext', [p.no, pieceName(p), sizeText(p)].filter(Boolean).join(', '));
+}
+// after every change of the screen; was = the screen before
+function placeDeck(was = state.v) {
+  cancelAnimationFrame(deckFrame);
+  deckFrame = 0;
+  deckSpread = 1;
+  deckFront = -1;
+  const all = deckSheets(),
+    { by, dir } = sorting();
+  if (!all.length) return;
+  const order = by + dir;
+  if (order !== deckOrder || was === 'home') deckId = deckAt = 0; // another order begins at its beginning, as the list does
+  deckOrder = order;
+  const i = all.findIndex((e) => +e.dataset.v === deckId);
+  deckAt = i >= 0 ? i : Math.max(0, Math.min(all.length - 1, Math.round(deckAt))); // gone: its neighbour
+  deckId = +all[deckAt].dataset.v;
+  measureDeck();
+  paintDeck();
+}
+const showInDeck = (id) => {
+  if (!$('deck')) return;
+  deckId = id;
+  placeDeck();
+};
+function turnDeck(to, ms) {
+  const all = deckSheets(),
+    goal = Math.max(0, Math.min(all.length - 1, to)),
+    from = deckAt,
+    began = performance.now();
+  if (!all.length) return;
+  cancelAnimationFrame(deckFrame);
+  deckId = +all[goal].dataset.v;
+  ms ??= Math.min(1100, 320 + 70 * Math.abs(goal - from));
+  const move = (now) => {
+    const t = reducedMotion() ? 1 : Math.max(0, Math.min(1, (now - began) / ms)),
+      before = deckFront;
+    deckAt = t < 1 ? from + (goal - from) * (1 - (1 - t) ** 3) : goal;
+    deckFrame = t < 1 ? requestAnimationFrame(move) : 0;
+    paintDeck();
+    if (before !== deckFront) vibrate(8);
+  };
+  deckFrame = requestAnimationFrame(move);
+}
+const openDeck = () => {
+  if (reducedMotion()) return;
+  const began = performance.now(),
+    move = (now) => {
+      const t = Math.max(0, Math.min(1, (now - began) / 480));
+      deckSpread = 1 - (1 - t) ** 3;
+      deckFrame = t < 1 ? requestAnimationFrame(move) : 0;
+      paintDeck();
+    };
+  deckSpread = 0;
+  paintDeck();
+  deckFrame = requestAnimationFrame(move);
+};
+
+// ---- the finger
+
+const deckStride = () => Math.max(84, $('deck').clientWidth * 0.34); // px of a swipe for one sheet
+const deckFromBar = (x) => {
+  const r = $('deckbar').getBoundingClientRect();
+  return Math.round(((x - r.left - 16) / (r.width - 32)) * deckSheets().length - 0.5);
+};
+document.addEventListener('pointerdown', (e) => {
+  deckDrag = null;
+  if (e.button || !e.isPrimary || !$('deck')) return;
+  const bar = !!e.target.closest?.('#deckbar');
+  if (!bar && !e.target.closest?.('#deck, #deckcard')) return;
+  if (!bar && e.clientX - $('phone').getBoundingClientRect().left < 24) return; // from the edge it is the phone's way back
+  deckDrag = { bar, from: deckAt, x: e.clientX, y: e.clientY, going: bar, last: e.clientX, at: e.timeStamp, speed: 0 };
+  if (bar) turnDeck(deckFromBar(e.clientX));
+});
+document.addEventListener('pointermove', (e) => {
+  const d = deckDrag;
+  if (!d || !e.isPrimary || !$('deck')) return;
+  if (d.bar) {
+    const to = Math.max(0, Math.min(deckSheets().length - 1, deckFromBar(e.clientX)));
+    if (+deckSheets()[to].dataset.v !== deckId) turnDeck(to, 220);
+    return;
+  }
+  if (!d.going) {
+    const across = Math.abs(e.clientX - d.x);
+    if (across < 8 || across < Math.abs(e.clientY - d.y)) return;
+    d.going = true;
+    cancelAnimationFrame(deckFrame); // caught while it was still moving
+    deckFrame = 0;
+    deckSpread = 1;
+    d.from = deckAt;
+    d.x = d.last = e.clientX;
+  }
+  const ms = e.timeStamp - d.at;
+  if (ms > 0) d.speed = d.speed * 0.4 + ((e.clientX - d.last) / ms) * 0.6;
+  d.last = e.clientX;
+  d.at = e.timeStamp;
+  const last = deckSheets().length - 1,
+    to = d.from - (e.clientX - d.x) / deckStride(),
+    over = to < 0 ? to : to > last ? to - last : 0, // past an end it gives way a little and comes back
+    before = deckFront;
+  deckAt = over ? to - over + Math.sign(over) * 0.45 * (1 - Math.exp(-Math.abs(over))) : to;
+  paintDeck();
+  if (before !== deckFront) vibrate(8);
+});
+document.addEventListener('touchmove', (e) => deckDrag?.going && e.cancelable && e.preventDefault(), {
+  passive: false,
+});
+for (const end of ['pointerup', 'pointercancel'])
+  document.addEventListener(end, (e) => {
+    const d = deckDrag;
+    if (!d || !e.isPrimary) return;
+    deckDrag = null;
+    if (!d.going || d.bar || !$('deck')) return;
+    deckLetGo = Date.now();
+    const speed = e.timeStamp - d.at < 60 && end === 'pointerup' ? d.speed : 0,
+      start = Math.round(d.from);
+    let to = Math.round(deckAt - (speed * 190) / deckStride()); // a quick push runs on over several
+    if (to === start && Math.abs(deckAt - start) > 0.18 && Math.sign(-speed) !== -Math.sign(deckAt - start))
+      to += Math.sign(deckAt - start); // a short swipe is enough
+    turnDeck(to);
+  });
+// the end of a swipe is not a tap on what is under the finger
+document.addEventListener(
+  'click',
+  (e) => {
+    if (Date.now() - deckLetGo < 400 && e.target.closest('#deck, #deckcard')) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  },
+  true,
+);
+// on a computer: arrow keys, and two fingers sideways on a touchpad
+document.addEventListener('keydown', (e) => {
+  if (!$('deck') || e.target.matches(TEXT_FIELDS) || document.querySelector('dialog[open]')) return;
+  const now = deckSheets().findIndex((x) => +x.dataset.v === deckId),
+    to = { ArrowRight: now + 1, ArrowLeft: now - 1, Home: 0, End: 1e9 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  turnDeck(to);
+});
+let deckWheel = 0;
+document.addEventListener(
+  'wheel',
+  (e) => {
+    if (!e.target.closest?.('#deck') || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    deckWheel += e.deltaX;
+    if (Math.abs(deckWheel) < 50) return;
+    turnDeck(deckSheets().findIndex((x) => +x.dataset.v === deckId) + Math.sign(deckWheel));
+    deckWheel = 0;
+  },
+  { passive: false },
+);
+addEventListener('resize', () => $('deck') && placeDeck());
+
+Object.assign(actions, {
+  // the one in front opens, one at the side comes to the front
+  decktap(d) {
+    const i = deckSheets().findIndex((e) => e.dataset.v === d.v);
+    if (i === Math.round(deckAt)) actions.open({ v: d.v });
+    else turnDeck(i);
+  },
+  deck() {
+    const v = $('view'),
+      top = v.getBoundingClientRect().top,
+      // the first card in full view, unless the list is still at its beginning
+      first = v.scrollTop > 40 && [...document.querySelectorAll('#hits [id^=p-]')].find((e) => e.getBoundingClientRect().top >= top); // prettier-ignore
+    if (!state.deck) deckId = first ? +first.dataset.v : 0;
+    const id = state.deck && deckAt ? deckId : 0;
+    state.deck = state.deck ? 0 : 1;
+    sortMenuOpen = 0;
+    if (state.deck) {
+      deckOrder = sorting().by + sorting().dir;
+      deckAt = 0;
+    }
+    render();
+    v.scrollTop = 0;
+    if (state.deck) return openDeck();
+    if (id) $(`p-${id}`)?.scrollIntoView({ block: 'center' });
+    if (!reducedMotion()) $('hits').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   },
 });
 
@@ -25024,6 +25612,8 @@ const GUEST_ACTIONS = new Set([
     'typed',
     'showcolour',
     'flat',
+    'deck',
+    'decktap',
     'fullflat',
     'enlarge',
     'real',
@@ -25731,7 +26321,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-2ee09b4b') {
+    if (all.length && all.at(-1) !== 'sheet-stock-b445dff0') {
       due = true;
       swap();
     }

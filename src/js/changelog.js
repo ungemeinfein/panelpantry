@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.91',
+    '1 Jan 2027, 09:34',
+    [
+      'On trial: My stock has a second way to look through it. The small icon at the end of the line with the sorting turns the cards into a stack of sheets, each in its own wood, to swipe through. The same icon leads back. The cards stay the usual way, and each device remembers the last choice.',
+      'All sheets stand upright, longer side up, and are true to scale with each other. What is reserved is grey.',
+      'A tap on the sheet in front, or on its size below, opens it. A tap on one at the side brings it to the front.',
+      'Sorting, filters and search work in the stack too. By material, location or thickness, the line at the bottom has a part for each group; slide along it to get somewhere quickly.',
+      'On narrow phones the line above the list is shorter, such as “5/21” for “5 of 21”.',
+    ],
+  ],
+  [
     '0.90',
     '31 Dec 2026, 19:22',
     [

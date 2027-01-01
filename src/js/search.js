@@ -91,6 +91,7 @@ document.addEventListener('input', (e) => {
     document.querySelector(`#view ${part}`).innerHTML = fresh.content.querySelector(part).innerHTML;
   $('view').scrollTop = 0;
   paintDrawings();
+  placeDeck();
   save();
 });
 document.addEventListener('keydown', (e) => {
