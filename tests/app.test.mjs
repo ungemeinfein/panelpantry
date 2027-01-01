@@ -331,6 +331,49 @@ test('My stock as a stack: the switch, pushing through it, opening, and back to 
     assert.equal(seen, true, 'the cards show the piece that was in front');
   }));
 
+test('what Find has found as a stack: remembered by itself, in the order of the sorting, with the cut and what is tight', () =>
+  phone(async (page) => {
+    const find = async (...size) => {
+        await page.tap('#b-start-find');
+        await page.tap('#b-skip-');
+        await page.tap('#b-skip-');
+        await answer(page, size);
+      },
+      ids = (what) => page.locator(what).evaluateAll((all) => all.map((e) => e.dataset.v));
+    await page.tap('#b-start-stock');
+    await page.tap('#deckswitch');
+    await page.tap('#back');
+    await find('1250', '600', '1');
+    assert.equal(await page.locator('#deck').count(), 0, 'cards here, whatever My stock shows');
+    const cards = await ids('#view [id^=p-]'),
+      fit = (await ids('#hits [id^=p-]')).length;
+    assert.ok(fit > 1 && cards.length > fit);
+    await page.tap('#deckswitch');
+    assert.deepEqual(await ids('.sheet'), cards, 'the same pieces in the same order');
+    assert.equal(await page.locator('#deckcard').getAttribute('data-n'), '1');
+    await page.keyboard.press('End');
+    await page.waitForFunction((n) => !document.querySelector('#deck.moving') && document.querySelector('#deckbar').ariaValueNow === String(n), cards.length); // prettier-ignore
+    assert.match(await page.locator('#deckcard').innerText(), /measure first/);
+    await page.keyboard.press('Home');
+    await page.waitForFunction(() => !document.querySelector('#deck.moving') && document.querySelector('#deckbar').ariaValueNow === '1'); // prettier-ignore
+    // it opens with the cut, as a card does
+    await page.tap('#deckcard');
+    await page.waitForSelector('#use');
+    const { id, cut } = await stored(page);
+    assert.deepEqual([String(id), cut], [cards[0], 1]);
+    await page.tap('#back');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => document.querySelector('#deckbar').ariaValueNow === '2');
+    // remembered, and the next search starts at its beginning
+    await page.tap('#home');
+    await find('600', '400', '1');
+    assert.equal(await page.locator('#deckbar').getAttribute('aria-valuenow'), '1');
+    await page.tap('#deckswitch');
+    await page.tap('#home');
+    await page.tap('#b-start-stock');
+    assert.equal(await page.locator('#deck').count(), 1, 'My stock stays as it was');
+  }));
+
 test('the cutting plan: one switch for every drawing with cuts, remembered, and grey areas can be tapped', () =>
   phone(async (page) => {
     const flat = page.locator('#view canvas[data-plan=flat]'),
@@ -477,7 +520,7 @@ test('results: offcuts first, then least waste, sorted on their own, and no such
     await page.waitForSelector('#phone:not(.typing)'); // the page moves back once the keyboard is gone
     await page.tap('#next');
     await page.tap('#b-skip-');
-    assert.match(await page.locator('#sort').innerText(), /Least waste/);
+    assert.match(await page.locator('#sort').innerText(), /least waste/i);
     const least = await areas();
     const full = least.indexOf(2800 * 2070);
     assert.ok(least.length > 2 && full > 0 && sorted(least.slice(0, full)) && sorted(least.slice(full)));

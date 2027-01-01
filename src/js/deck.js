@@ -1,6 +1,7 @@
-// The second way to look through My stock: every piece as a sheet in its own wood, standing in one row like in a rack, to be pushed
+// The second way to look through My stock and through what Find has found: every piece as a sheet in its own wood, standing in one row like in a rack, to be pushed
 // through with a finger. The cards stay the usual way. A small button beside the sorting changes between the two,
-// and each keeps to the piece that was in view (state.deck, per device).
+// and each keeps to the piece that was in view. It is remembered per device, for My stock and for Find by itself: browsing and looking
+// for something are different things to do (state.deck, state.deckFind).
 //
 // The sheets are true to scale with each other, longer side upright, and stand on the same floor. Filters, search, status and sorting are
 // those of the list. The row has a beginning and an end on purpose: going round, nobody would know whether he has seen everything.
@@ -30,10 +31,20 @@ let deckAt = 0, // what is in front; between two whole numbers while it moves
   deckDrag = null,
   deckLetGo = 0;
 
-// The list in groups, as the headings of the cards do it. Within one the biggest comes first, so the row falls off evenly
-const deckGroups = (found) => {
+const deckKey = () => (state.v === 'results' ? 'deckFind' : 'deck');
+const deckOn = () => !!state[deckKey()];
+// what decides where the row begins: another order, or another search, starts at the beginning
+const deckOrderNow = () => {
+  const { by, dir } = sorting(),
+    { m, t, l, w } = state.find || {};
+  return by + dir + (state.v === 'results' ? JSON.stringify([m, t, l, w]) : '');
+};
+// The list in groups, as the headings of the cards do it. Within one the biggest comes first, so the row falls off evenly.
+// inOrder: it is sorted already and stays like that, as in Find, where the order says what fits best
+const deckGroups = (found, inOrder) => {
   const { by, cmp, compare } = sorting(),
     key = { m: (p) => p.m, loc: (p) => p.loc, t: (p) => p.t }[by];
+  if (inOrder) return key ? unique(found.map(key)).map((x) => found.filter((p) => key(p) === x)) : [found];
   if (!key) return found.length ? [[...found].sort((a, b) => compare(a, b) || area(b) - area(a))] : [];
   return unique(found.map(key))
     .sort(cmp)
@@ -41,20 +52,21 @@ const deckGroups = (found) => {
 };
 // one board without its face, which only the first of several alike needs
 const slab = '<div class="slab"><i></i><canvas class="upper"></canvas><canvas class="side"></canvas></div>';
-const deckHtml = (groups) =>
+// hit(p) = what Find says about a piece: how many cuts to show on it, a warning, and a remark
+const deckHtml = (groups, hit = () => ({})) =>
   `<div id="deck">${groups
     .flatMap((list, n) =>
-      list.map(
-        (p) =>
-          `<div class="sheet" data-a="decktap" data-v="${p.id}" data-group="${n}" aria-hidden="true"><div class="ground"></div>${slab.repeat(Math.min(3, p.q))}<div class="face"><canvas></canvas><canvas class="shade"></canvas></div></div>`,
-      ),
+      list.map((p) => {
+        const { count = 0, tag, extra } = hit(p);
+        return `<div class="sheet" data-a="decktap" data-v="${p.id}" data-n="${count}" data-tag="${esc(tag || '')}" data-extra="${esc(extra || '')}" data-group="${n}" aria-hidden="true"><div class="ground"></div>${slab.repeat(Math.min(3, p.q))}<div class="face"><canvas></canvas><canvas class="shade"></canvas></div></div>`;
+      }),
     )
     .join('')}</div>
 <button id="deckcard" data-a="open"></button>
 <div id="deckbar" role="slider" tabindex="0" aria-label="${tr('Piece in front')}" aria-valuemin="1"${groups.flat().length < 2 ? ' hidden' : ''}>${groups.map((list) => `<i style="flex:${list.length}"></i>`).join('')}<b></b></div>`;
 // beside the sorting: small, as it is not what the screen is about, and it shows where it leads
 const deckSwitch = () =>
-  `<button id="deckswitch" data-a="deck" aria-label="${state.deck ? tr('Show as cards') : tr('Show as a stack')}">${icon(state.deck ? 'cards' : 'deck')}</button>`;
+  `<button id="deckswitch" data-a="deck" aria-label="${deckOn() ? tr('Show as cards') : tr('Show as a stack')}">${icon(deckOn() ? 'cards' : 'deck')}</button>`;
 
 const deckSheets = () => [...($('deck')?.children || [])];
 // The sheet to its left stands in front of it and takes the light away, as high as it reaches. A small soft picture, stretched over the
@@ -157,13 +169,28 @@ function paintSheet(e) {
     cv.style.height = `${e.deep}px`;
   }
   // what is reserved, grey as on every other drawing
-  const k = face.height / L;
-  for (const [x, y, l, b] of drawnAreas(p).held) {
+  const k = face.height / L,
+    n = neededSize(),
+    count = +e.dataset.n,
+    { held, at } = drawnAreas(p, n, count);
+  for (const [x, y, l, b] of held) {
     g.fillStyle = 'rgba(39,20,19,.55)';
     g.fillRect(y * k, x * k, b * k, l * k);
     g.strokeStyle = 'rgba(224,237,228,.9)';
     g.lineWidth = d;
     g.setLineDash([5 * d, 3 * d]);
+    g.strokeRect(y * k + d, x * k + d, b * k - 2 * d, l * k - 2 * d);
+  }
+  // what Find would cut from it, red as everywhere
+  const red = getComputedStyle(e).getPropertyValue('--cut');
+  for (const [x, y, l, b] of count ? at || cutPlaces(cutLayout(p, n), count) : []) {
+    g.globalAlpha = 0.24;
+    g.fillStyle = red;
+    g.fillRect(y * k, x * k, b * k, l * k);
+    g.globalAlpha = 1;
+    g.strokeStyle = red;
+    g.setLineDash([]);
+    g.lineWidth = 2 * d;
     g.strokeRect(y * k + d, x * k + d, b * k - 2 * d, l * k - 2 * d);
   }
   wash(g, [0.35, 1], 'rgba(255,250,240,.1)', 'rgba(255,250,240,0)', 'rgba(20,8,6,.22)');
@@ -259,9 +286,11 @@ function paintDeck() {
 function describeDeck(e, i, of) {
   const p = pieceById(+e.dataset.v),
     card = $('deckcard'),
-    bar = $('deckbar');
+    bar = $('deckbar'),
+    { tag, extra } = e.dataset;
   card.dataset.v = p.id;
-  card.innerHTML = `<b>${plateHtml(p)}${bigSizeHtml(p)}${icon('more')}</b><span>${esc(pieceName(p))}</span><span class="facts">${[p.q > 1 && `<span class="fact">${piecesText(p.q)}</span>`, p.loc && factHtml('place', esc(nameShown(p.loc))), plannedFor(p.id).length && plannedHtml(p, 1)].filter(Boolean).join('')}</span>`;
+  card.dataset.n = e.dataset.n;
+  card.innerHTML = `<b>${plateHtml(p)}${bigSizeHtml(p)}${icon('more')}</b><span>${esc(pieceName(p))}</span><span class="facts">${[tag && `<span class="fact tag">${esc(tag)}</span>`, extra && `<span class="fact">${esc(extra)}</span>`, p.q > 1 && `<span class="fact">${piecesText(p.q)}</span>`, p.loc && factHtml('place', esc(nameShown(p.loc))), plannedFor(p.id).length && plannedHtml(p, 1)].filter(Boolean).join('')}</span>`;
   bar.setAttribute('aria-valuemax', of);
   bar.setAttribute('aria-valuenow', i + 1);
   bar.setAttribute('aria-valuetext', [p.no, pieceName(p), sizeText(p)].filter(Boolean).join(', '));
@@ -272,10 +301,9 @@ function placeDeck(was = state.v) {
   deckFrame = 0;
   deckSpread = 1;
   deckFront = -1;
-  const all = deckSheets(),
-    { by, dir } = sorting();
+  const all = deckSheets();
   if (!all.length) return;
-  const order = by + dir;
+  const order = deckOrderNow();
   if (order !== deckOrder || was === 'home') deckId = deckAt = 0; // another order begins at its beginning, as the list does
   deckOrder = order;
   const i = all.findIndex((e) => +e.dataset.v === deckId);
@@ -424,26 +452,26 @@ Object.assign(actions, {
   // the one in front opens, one at the side comes to the front
   decktap(d) {
     const i = deckSheets().findIndex((e) => e.dataset.v === d.v);
-    if (i === Math.round(deckAt)) actions.open({ v: d.v });
+    if (i === Math.round(deckAt)) actions.open(d);
     else turnDeck(i);
   },
   deck() {
     const v = $('view'),
       top = v.getBoundingClientRect().top,
       // the first card in full view, unless the list is still at its beginning
-      first = v.scrollTop > 40 && [...document.querySelectorAll('#hits [id^=p-]')].find((e) => e.getBoundingClientRect().top >= top); // prettier-ignore
-    if (!state.deck) deckId = first ? +first.dataset.v : 0;
-    const id = state.deck && deckAt ? deckId : 0;
-    state.deck = state.deck ? 0 : 1;
+      first = v.scrollTop > 40 && [...document.querySelectorAll('#view [id^=p-]')].find((e) => e.getBoundingClientRect().top >= top); // prettier-ignore
+    if (!deckOn()) deckId = first ? +first.dataset.v : 0;
+    const id = deckOn() && deckAt ? deckId : 0;
+    state[deckKey()] = deckOn() ? 0 : 1;
     sortMenuOpen = 0;
-    if (state.deck) {
-      deckOrder = sorting().by + sorting().dir;
+    if (deckOn()) {
+      deckOrder = deckOrderNow();
       deckAt = 0;
     }
     render();
     v.scrollTop = 0;
-    if (state.deck) return openDeck();
-    if (id) $(`p-${id}`)?.scrollIntoView({ block: 'center' });
+    if (deckOn()) return openDeck();
+    if (id) document.querySelector(`#view [id^=p-][data-v="${id}"]`)?.scrollIntoView({ block: 'center' });
     if (!reducedMotion()) $('hits').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   },
 });

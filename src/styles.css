@@ -930,7 +930,7 @@ canvas.box[data-corner] {
   margin: 0 0 10px;
 }
 /* a new section keeps its distance from the one before and sits close to its own cards */
-#view > :is(.rows, .list) + h2,
+#view > :is(.rows, .list, #hits) + h2,
 #view > .alike,
 #view > .field + .field,
 #hits > .field + .field {
@@ -4769,7 +4769,7 @@ button small > .ral {
   font-size: 17px;
 }
 
-/* My stock as a stack to push through, see deck.js. The stack takes the height that is left */
+/* My stock, or what Find has found, as a stack to push through, see deck.js. The stack takes the height that is left */
 #view:has(#deck) {
   display: flex;
   flex-direction: column;
@@ -4791,7 +4791,7 @@ button small > .ral {
 #hits > #deck {
   position: relative;
   isolation: isolate; /* the sheets lie in front of each other, never in front of the sort menu */
-  flex: 1 0 clamp(220px, 40vh, 300px);
+  flex: 1 0 clamp(216px, 33vh, 300px);
   max-height: 560px;
   margin-inline: calc(var(--side) * -1);
   overflow: hidden;
@@ -4962,4 +4962,23 @@ button small > .ral {
   flex-wrap: nowrap;
   column-gap: 8px;
   white-space: nowrap;
+}
+.links.sort:has(#deckswitch) h1 {
+  margin-right: auto;
+}
+#view:has(#deck) > .links.sort:has(h1) {
+  margin-top: 6px;
+}
+/* in German the line in Find is too long for a phone, so what fits stands above it */
+@media (max-width: 439px) {
+  .links.sort:lang(de):has(h1):has(#deckswitch) {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .links.sort:lang(de):has(#deckswitch) h1 {
+    flex: 0 0 100%;
+  }
+  .links.sort:lang(de):has(h1) #deckswitch {
+    margin-left: auto;
+  }
 }

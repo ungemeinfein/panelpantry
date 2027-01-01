@@ -74,16 +74,25 @@ function resultsHtml() {
     return h;
   }
   let h = '';
-  const one = (p) => {
-    const [room] = n[1] ? roomsOf(p, n) : [],
-      c = room && room.tier < 3 ? room.cap : 0;
-    return resultCard(p, n, n[1] ? 1 : 0, c > 1 ? tr`Room for ${c}` : '');
-  };
+  const more = (p) => {
+      const [room] = n[1] ? roomsOf(p, n) : [],
+        c = room && room.tier < 3 ? room.cap : 0;
+      return c > 1 ? tr`Room for ${c}` : '';
+    },
+    one = (p) => resultCard(p, n, n[1] ? 1 : 0, more(p));
   if (ok.length === 1) h = `<h1>${tr('This one fits')}</h1>` + ul(ok.map(one));
   if (ok.length > 1) {
     const { by, compare } = sorting();
     ok.sort((a, b) => (by === 'waste' && first(a, b)) || compare(a, b) || asc(a, b));
-    h = `<div class="links sort"><h1>${tr`${ok.length} fit`}</h1>${sortButtons()}</div>` + ul(ok.map(one));
+    h = `<div class="links sort"><h1>${tr`${ok.length} fit`}</h1>${sortButtons(language === 'de')}${deckSwitch()}</div>`;
+    // as a stack, what might just work stands at the end of the row, with the same words below it
+    if (deckOn())
+      return `${h}<div id="hits">${deckHtml([...deckGroups(ok, 1), ...(tight.length ? [tight] : [])], (p) =>
+        tight.includes(p)
+          ? { tag: tightText(slack(p, n)) }
+          : { count: n[1] ? 1 : 0, tag: n[1] && tightFit(p, n, 1), extra: more(p) },
+      )}</div>`;
+    h += `<div id="hits">${ul(ok.map(one))}</div>`;
   }
   // an exact fit may still do; anything smaller is a miss and has to look like one
   if (tight.length && (ok.length || tight.some((p) => slack(p, n) >= 0)))

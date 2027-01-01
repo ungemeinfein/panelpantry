@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.93',
+    '1 Jan 2027, 10:03',
+    [
+      'Find can show what fits as a stack too: when more than one piece fits, the same small button stands beside the sorting. Cards stay the usual way.',
+      'Find and My stock each remember by themselves how they were left.',
+      'In Find the sheets stand in the order of the sorting, with the cut marked in red. What might just work stands at the end of the row, and the text below says by how much.',
+    ],
+  ],
+  [
     '0.92',
     '1 Jan 2027, 09:47',
     [
