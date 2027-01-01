@@ -171,11 +171,14 @@ const shareSupply = async (s) => {
     photo = first && (await loadPicture(first));
   return paintShare({
     title: screwName(s),
-    middle: isRal(s.ral) ? withSample(photo, ralColour(s.ral)) : photo,
+    middle: isRal(s.ral)
+      ? withSample(photo, ralColour(s.ral))
+      : toneOf(s)
+        ? withSample(photo, TONES[toneOf(s)][1])
+        : photo,
     cells: [
       ...(inPaint(s) ? [[sizeBeside(s)]] : []),
-      ...(BASES[s.base] ? [[BASES[s.base]]] : []),
-      ...(colourText(s) ? [[colourText(s)]] : []),
+      ...[typeName(s), sheenName(s), BASES[s.base], colourSaid(s)].filter(Boolean).map((x) => [x]),
       [amountText(s)],
       ...(s.no ? [[tr`Item no. ${s.no}`]] : []),
     ],

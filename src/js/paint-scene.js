@@ -365,9 +365,12 @@ function ownWords(g, words, wide, size, font) {
   while (all.length && fits([...first, all[0]].join(' '), size * 0.7)) first.push(all.shift());
   return [first.join(' '), all.join(' ')].filter(Boolean).map(cut);
 }
-// ral: a code, CLEAR or nothing, col: the colour in his own words instead. Returns a canvas
-function containerCard({ ml, ral, col }, { wide, high }, font) {
-  const W = 560,
+// p: the paint, of which the size and the colour are on it. Returns a canvas
+function containerCard(p, { wide, high }, font) {
+  const { ml, ral } = p,
+    tone = !ralText(ral) && toneOf(p),
+    col = toneName(p.tone) || p.col,
+    W = 560,
     H = Math.round((W * high) / wide),
     c = document.createElement('canvas'),
     g = c.getContext('2d'),
@@ -405,6 +408,13 @@ function containerCard({ ml, ral, col }, { wide, high }, font) {
   if (known) {
     g.fillStyle = ralColour(ral);
     g.fillRect(m, m, inner, field);
+  } else if (tone) {
+    g.fillStyle = TONES[tone][1];
+    g.fillRect(m, m, inner, field);
+    g.globalCompositeOperation = 'soft-light';
+    g.drawImage(toneGrain(), 0, 0, 480, 240, m, m, inner, inner / 2);
+    if (field > inner / 2) g.drawImage(toneGrain(), 0, 0, 480, 240, m, m + inner / 2, inner, inner / 2);
+    g.globalCompositeOperation = 'source-over';
   } else if (ral === CLEAR) {
     const many = 8,
       box = inner / many;
@@ -414,13 +424,13 @@ function containerCard({ ml, ral, col }, { wide, high }, font) {
         if ((i + n) % 2) g.fillRect(m + i * box, m + n * box, box, Math.min(box, field - n * box));
   }
   // an edge where the field would not end otherwise
-  g.globalAlpha = known ? 0.3 : 1;
+  g.globalAlpha = known || tone ? 0.3 : 1;
   g.lineWidth = hair;
   g.strokeRect(m, m, inner, field);
   g.globalAlpha = 1;
   g.fillStyle = ink;
-  const title = known ? `RAL ${ral}` : ral === CLEAR ? tr('Transparent') : own[0] || tr('No colour'),
-    name = known ? ralName(ral) : ral === CLEAR ? '' : col ? tr('No RAL code') : tr('Not entered'),
+  const title = known ? `RAL ${ral}` : ral === CLEAR ? tr('Colourless') : own[0] || tr('No colour'),
+    name = known ? ralName(ral) : ral === CLEAR ? '' : tone ? '' : col ? tr('No RAL code') : tr('Not entered'),
     size = ml < 1000 ? `${ml} ml` : `${decimal(ml / 1000)} l`;
   // RAL is what paint is ordered by. HEX, RGB or CMYK are for screens and printers and have no place on a tin
   const y = H - W * 0.62;

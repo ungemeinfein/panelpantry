@@ -18,14 +18,13 @@ function pileUp(items, wide, high) {
     );
   items.forEach((e, i) => {
     const { w, d, h, span, ears, each } = piles[i],
-      { k, ml, ral, col, o } = e.p,
+      { k, ml, ral, o } = e.p,
       // the open ones are in front; as long as there are others too, one of those is among those drawn
       open = supplyTotal(e.p) > o ? Math.min(o, each.length - 1) : supplyTotal(e.p);
     Object.assign(e, {
       k,
       ml,
       ral,
-      col,
       scale,
       each: each.map((spot, n) => [...spot, n < open]),
       wide: span * scale,
@@ -52,7 +51,7 @@ function measureContainers(W, H) {
 function paintCard(e) {
   if (e.card) return;
   const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
-  e.card = containerCard(e, part.place, getComputedStyle($('phone')).fontFamily);
+  e.card = containerCard(e.p, part.place, getComputedStyle($('phone')).fontFamily);
   e.note = e.each.some((one) => one[3]) ? openCard(e.card) : null;
 }
 function dropCard(e) {
@@ -107,15 +106,15 @@ DECK_KINDS.paint = {
   card: ({ p: s }) => [
     `<strong>${nameHtml(s)}</strong>`,
     [
-      [tr('Type'), BASES[s.base] || '–'],
+      [tr('Type'), typeName(s) || '–'],
       [tr('Size'), s.ml < 1000 ? `${s.ml} ml` : `${decimal(s.ml / 1000)} l`],
       [tr('Quantity'), supplyTotal(s) + (s.o ? tr`, ${s.o} open` : '')],
-      [tr('Colour'), s.ral ? `${ralDot(s.ral)} ${esc(ralText(s.ral))}` : esc(s.col || '–')],
+      [tr('Colour'), colourText(s) ? `${colourDot(s)} ${esc(colourText(s))}` : '–'],
       ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc)) || '–']]),
     ],
   ],
   dots: ({ p }) => dotsButton('supplymenu', p.id, nameHtml(p), { id: 'deckmenu' }),
-  words: ({ p }) => [supplyName(p), isRal(p.ral) && ralName(p.ral), p.ral === CLEAR && tr('Transparent'), amountText(p)].filter(Boolean).join(', '), // prettier-ignore
+  words: ({ p }) => [supplyName(p), isRal(p.ral) && ralName(p.ral), p.ral === CLEAR && tr('Colourless'), amountText(p)].filter(Boolean).join(', '), // prettier-ignore
   tap: 'opensupply',
   hold: 'supplymenu',
   row: 'supply-',

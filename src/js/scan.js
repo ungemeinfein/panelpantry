@@ -221,7 +221,7 @@ const eanRow = (s, action) =>
     name: 1,
     title: nameHtml(s),
     what: amountText(s),
-    facts: [inPaint(s) && sizeBeside(s), esc(colourText(s)), s.loc && factHtml('place', esc(s.loc))],
+    facts: [inPaint(s) && sizeBeside(s), esc(typeName(s)), esc(colourSaid(s)), s.loc && factHtml('place', esc(s.loc))],
     pic: supplyPicture(s),
   });
 
@@ -319,6 +319,8 @@ Object.assign(actions, {
           name: like.name,
           amt: String(like.ml < 1000 ? like.ml : like.ml / 1000),
           unit: like.ml < 1000 ? 'ml' : 'l',
+          type: like.type,
+          sheen: like.sheen,
           base: like.base,
         }
       : 'none';

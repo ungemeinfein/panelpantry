@@ -21,8 +21,9 @@ const supplyTyped = (x) => {
     len: x.k === 'box' ? Math.round(toNumber(x.len)) : 0,
     d: x.k === 'box' ? oneDecimal(x.d) : 0,
     ...(paint && x.base && { base: x.base }),
+    ...(paint && readPaintType(x)),
     ...(paint && ral && { ral }),
-    ...(paint && !ral && x.col?.trim() && { col: x.col.trim() }),
+    ...(paint && !ral && !x.tone && x.col?.trim() && { col: x.col.trim() }),
     loc: x.loc,
     no: x.no.trim(),
     ...(x.note?.trim() && { note: x.note.trim() }),
@@ -37,7 +38,9 @@ function askTwin(saving) {
     was = supplyById(x.id);
   if (
     was &&
-    ['k', 'name', 'ml', 'len', 'd', 'base', 'ral', 'col', 'no'].every((f) => (was[f] || '') === (now[f] || ''))
+    ['k', 'name', 'ml', 'len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'col', 'no'].every(
+      (f) => (was[f] || '') === (now[f] || ''),
+    )
   )
     return false; // only its number, place or pictures were changed
   const found = similarSupplies(
@@ -57,8 +60,10 @@ function addToSupply(s, x, id) {
   rememberUndo(old ? tr`${old.name} is now part of ${s.name}.` : tr`Added ${plural(n, s.k)} to ${s.name}.`);
   s.q = Math.min(MOST_SUPPLY, s.q + x.q);
   s.o = Math.min(MOST_SUPPLY, s.o + x.o);
-  for (const f of ['base', 'ral', 'loc', 'no', 'len', 'd']) if (!s[f] && x[f]) s[f] = x[f];
-  if (s.ral) delete s.col;
+  for (const f of ['type', 'sheen', 'base', 'ral', 'loc', 'no', 'len', 'd']) if (!s[f] && x[f]) s[f] = x[f];
+  if (!s.ral && !s.tone && x.tone) s.tone = x.tone;
+  if (s.ral) delete s.tone;
+  if (s.ral || s.tone) delete s.col;
   else if (!s.col && x.col) s.col = x.col;
   if (x.note) s.note = unique([s.note, x.note].filter(Boolean)).join(', ').slice(0, 300);
   s.pics = [...new Set([...s.pics, ...x.pics])].slice(0, MAXPICS);

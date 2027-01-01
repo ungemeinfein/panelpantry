@@ -4363,6 +4363,32 @@ dl.details dd {
 .ral.clear {
   background: repeating-conic-gradient(var(--ink) 0 25%, var(--line) 0 50%) 50% / 12px 12px;
 }
+/* all types on one screen, and the answers for sheen and base: two beside each other, in German as well */
+.col2.kinds,
+.col2.pairs {
+  gap: 10px;
+}
+.col2.kinds > button,
+.col2.pairs > button {
+  padding: 10px 8px 10px 14px;
+  font-size: 18px;
+}
+.kinds small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+.kinds .on small {
+  color: inherit;
+}
+/* a wood tone: over grain, see paint-types.js */
+.tone {
+  background-image: var(--grain);
+  background-size: 240px 120px;
+  background-blend-mode: soft-light;
+}
 #phone .apart .supply .pic:has(.ral) {
   grid-auto-flow: column;
   align-items: center;

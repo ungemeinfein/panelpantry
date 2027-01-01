@@ -5,6 +5,22 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.113',
+    '1 Jan 2027, 15:40',
+    [
+      'Adding a paint starts with what it is: wall paint, coloured lacquer, clear lacquer, wood glaze, stain, oil or wax, primer, or something else. “Not sure” skips it. What was called type until now, water-based or solvent-based, is the base.',
+      'A clear lacquer is not asked for a colour any more. “Transparent” is now called “Colourless”, and is only offered where it makes sense, so not for wall paint, coloured lacquer and stain.',
+      'Glaze, stain, oil and wax offer 15 wood tones from pine to ebony instead of RAL colours, each over the grain of wood. “Another tone” takes your own words, such as Osmo 3166 walnut, and shows the tone it recognises in them. “It has a RAL code” leads to the RAL colours.',
+      'New: how glossy it is, from matt to high gloss, on one screen with the base. Both can be left open. Stain and primer are only asked for the base.',
+      'Type and sheen are on the cards, on the page of a paint, in the shopping list, in shared pictures and in the search. My paint can be filtered by both, and by base as before. Filtering by brown finds walnut, and sorted by colour the wood tones stand with the browns.',
+      'The size that is filled in goes by the type: 10 litres in a bucket for wall paint, 750 ml in a tin for lacquer, glaze, stain, oil and primer.',
+      'The button to scan a barcode is on the first screen, which is now the one for the type.',
+      'The label of a drawn tin shows the wood tone.',
+      'The same paint in another type or sheen counts as another paint.',
+      'Paint from before keeps everything. Its type and sheen are empty until you enter them under Edit.',
+    ],
+  ],
+  [
     '0.112.3',
     '1 Jan 2027, 15:40',
     [

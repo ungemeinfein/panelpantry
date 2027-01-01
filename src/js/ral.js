@@ -3,7 +3,7 @@
 // Numbers and colours come from the package ral-colors (MIT licence), its RGB values and not its older hex values; 6039 was added by hand. The German names
 // are there because they are what stands on tins here, sometimes without the number.
 //
-//   ral   on a paint in state.supplies: the number as text, "7016", or "clear" for varnish, wax and oil, missing = not said
+//   ral   on a paint in state.supplies: the number as text, "7016", or "clear" for what has no colour, missing = not said
 
 const RAL = {
   1000: '#cdba88 Green beige|Grünbeige',
@@ -229,14 +229,18 @@ const ralColour = (code) => RAL[code].slice(0, 7);
 const ralNames = (code) => RAL[code].slice(8).split('|'); // English, German
 const ralName = (code) => ralNames(code)[language === 'de' ? 1 : 0];
 const ralOther = (code) => ralNames(code)[language === 'de' ? 0 : 1];
-const ralText = (code) => (code === CLEAR ? tr('Transparent') : isRal(code) ? `RAL ${code} ${ralName(code)}` : '');
+const ralText = (code) => (code === CLEAR ? tr('Colourless') : isRal(code) ? `RAL ${code} ${ralName(code)}` : '');
 // from what was typed: "7016", "RAL 7016" or "ral7016". What isn't a code comes back empty
 const readRal = (text) => {
   const [, code] = /^\s*(?:RAL)?[\s-]*(\d{4})\s*$/i.exec(text ?? '') || [];
   return isRal(code) ? code : '';
 };
-// what is said of a paint's colour: the RAL code with its name, or his own words (col) where there is none
-const colourText = (s) => ralText(s.ral) || s.col || '';
+// what is said of a paint's colour: the RAL code with its name, a wood tone (see paint-types.js), or his own words (col)
+const colourText = (s) => ralText(s.ral) || toneName(s.tone) || s.col || '';
+// the same, but not where the type says it already: a clear lacquer is colourless
+const colourSaid = (s) => (typeOf(s).clear === 2 ? '' : colourText(s));
+// short, for the end of a name
+const colourShort = (s) => (isRal(s.ral) ? `RAL ${s.ral}` : toneName(s.tone) || s.col || '');
 // what is saved of an answer
 const readColour = (x) => (x === CLEAR ? CLEAR : readRal(x));
 // from a name such as "White RAL 9010, matt"
@@ -282,7 +286,7 @@ const ralDot = (code, say) =>
 // a colour as on a colour fan, for a list with the class "fan": the colour big, number and name below it. more = a last line, on = the one he has,
 // mark = what stands on the colour itself
 const ralCard = (code, action, { more, on, mark = '', id = `ral-${code}` } = {}) =>
-  `<button id="${id}" data-a="${action}" data-v="${code}" class="${code === CLEAR || id === 'showcolour' ? 'wide' : ''}${on ? ' on' : ''}"${on ? ' aria-pressed="true"' : ''}><i${code === CLEAR ? ' class="clear"' : ` style="background:${ralColour(code)}"`}>${mark}</i><span>${code === CLEAR ? tr('Transparent') : code}<small>${code === CLEAR ? '' : ralName(code)}${more ? `${code === CLEAR ? '' : '<br>'}${more}` : ''}</small></span></button>`;
+  `<button id="${id}" data-a="${action}" data-v="${code}" class="${code === CLEAR || id === 'showcolour' ? 'wide' : ''}${on ? ' on' : ''}"${on ? ' aria-pressed="true"' : ''}><i${code === CLEAR ? ' class="clear"' : ` style="background:${ralColour(code)}"`}>${mark}</i><span>${code === CLEAR ? tr('Colourless') : code}<small>${code === CLEAR ? '' : ralName(code)}${more ? `${code === CLEAR ? '' : '<br>'}${more}` : ''}</small></span></button>`;
 const ralHtml = (code) =>
   ralText(code)
     ? `<span class="fact">${ralDot(code)}<span>${ralText(code).replace('RAL ', 'RAL\u00a0')}</span></span>`
@@ -315,7 +319,7 @@ const COLOUR_GROUPS = {
   brown: [tr('Brown'), '#6d462b', tr('Browns')],
   grey: [tr('Grey'), '#8e9291', tr('Greys')],
   black: [tr('Black'), '#0e0e10', tr('Blacks')],
-  clear: [tr('Transparent')],
+  clear: [tr('Colourless')],
 };
 // how light a colour is (0 to 100), how strong, and its place on the colour wheel in degrees, as the eye sees it (CIE LCh)
 function lightStrongHue(hex) {
@@ -406,7 +410,9 @@ const RAINBOW = Object.keys(RAL)
 const rainbowPlace = Object.fromEntries(RAINBOW.map((code, i) => [code, i]));
 // A colour in his own words stands right behind a typical one of its group. Of two groups the later one says more: "reddish brown" is a brown
 const TYPICAL = { white: '9010', beige: '1014', yellow: '1023', orange: '2009', red: '3020', pink: '4003', violet: '4008', blue: '5017', green: '6024', brown: '8017', grey: '7042', black: '9005' }; // prettier-ignore
+// A wood tone stands behind the closest colour of RAL's
 const typicalOf = (s) =>
+  closestRal[toneOf(s)] ||
   TYPICAL[
     wordGroups(s.col)
       .filter((k) => k !== CLEAR)
@@ -414,7 +420,7 @@ const typicalOf = (s) =>
   ];
 const isClear = (s) => s.ral === CLEAR || (!isRal(s.ral) && !typicalOf(s) && wordGroups(s.col).includes(CLEAR));
 const paintBand = (s) => (isRal(s.ral) ? rainbowBand(s.ral) : typicalOf(s) ? rainbowBand(typicalOf(s)) : isClear(s) ? CLEAR : ''); // prettier-ignore
-// Where a paint stands. What has no colour that is known comes after all others, transparent first, also with the order turned around (dir −1)
+// Where a paint stands. What has no colour that is known comes after all others, colourless first, also with the order turned around (dir −1)
 const colourPlace = (s, dir = 1) =>
   isRal(s.ral) ? rainbowPlace[s.ral] : typicalOf(s) ? rainbowPlace[typicalOf(s)] + 0.5 : dir * (isClear(s) ? 1e4 : 1e5);
 const groupDot = (k) =>

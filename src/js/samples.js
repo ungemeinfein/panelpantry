@@ -21,6 +21,7 @@ const supplyLook = (s) =>
   JSON.stringify([
     ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
     ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
+    ...(s.type || s.sheen || s.tone ? [s.type, s.sheen, s.tone] : []),
     ...(s.base ? [s.base] : []),
     ...(s.ral || s.col ? [s.ral || s.col] : []),
   ]);

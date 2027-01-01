@@ -23,7 +23,7 @@ const unsavedPiece = () => {
     : null;
 };
 // without a name yet: a size of his own, or the question after it answered. The size that was filled in is no answer
-const begunPaint = (sup) => sup && inPaint(sup) && toNumber(sup.amt) > 0 && (!sup.usual || sup.base !== undefined);
+const begunPaint = (sup) => sup && inPaint(sup) && toNumber(sup.amt) > 0 && (!sup.usual || !!sup.type || !!sup.base);
 // the same for hardware or paint
 const unsavedSupply = () => {
   const { sup, hist, v, flow, tab } = state;

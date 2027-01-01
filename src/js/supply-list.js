@@ -2,9 +2,9 @@
 // parts.js). Whatever changes in one of the three lists changes in all of them, or has its reason in docs/list-items.md.
 // My paint can also be looked at as a row of buckets, tins and spray cans, see paint-deck.js.
 //
-//   state.uf  one entry per list, hardware and paint: c, b, p, k, st = what is picked of each filter below, empty = everything;
+//   state.uf  one entry per list, hardware and paint: c, y, g, b, p, k, st = what is picked of each filter below, empty = everything;
 //             by and rev = the sorting, txt = what is searched for, see search.js. The picks of an open question are in state.sf.pick, as in My stock
-//   state.uq  which filter is being asked for: c, b, p, k or st
+//   state.uq  which filter is being asked for: c, y, g, b, p, k or st
 
 const SUPPLY_FILTERS = {
   c: {
@@ -18,16 +18,35 @@ const SUPPLY_FILTERS = {
     },
     of(s) {
       if (ralText(s.ral)) return colourGroups(s.ral);
+      if (toneOf(s)) return TONES[toneOf(s)][2];
       const named = wordGroups(s.col);
       return named.length ? named : [s.col ? 'other' : 'none'];
     },
     mark: groupDot,
     some: 1, // there are many, so only those he has
   },
-  b: {
+  y: {
     name: tr('Type'),
     title: tr('Filter by type'),
     all: tr('All types'),
+    values: {
+      ...Object.fromEntries(Object.entries(PAINT_TYPES).map(([k, { name }]) => [k, name])),
+      none: tr('Not entered'),
+    },
+    of: (s) => [typeName(s) ? s.type : 'none'],
+    some: 1,
+  },
+  g: {
+    name: tr('Sheen'),
+    title: tr('Filter by sheen'),
+    all: tr('Any sheen'),
+    values: { ...SHEENS, none: tr('Not entered') },
+    of: (s) => [sheenName(s) ? s.sheen : 'none'],
+  },
+  b: {
+    name: tr('Base'),
+    title: tr('Filter by base'),
+    all: tr('Any base'),
     values: { ...BASES, none: tr('Not entered') },
     of: (s) => [s.base || 'none'],
   },
@@ -53,14 +72,16 @@ const SUPPLY_FILTERS = {
     of: (s) => [s.q && s.k !== 'piece' && 'full', s.o && 'open', s.low && 'low'],
   },
 };
-const filtersOf = (tab) => (tab === 'paint' ? ['c', 'b', 'p', 'st'] : ['k', 'st']);
-const blankSupplyFilter = () => ({ c: [], b: [], p: [], k: [], st: [], txt: null });
+const filtersOf = (tab) => (tab === 'paint' ? ['c', 'y', 'g', 'b', 'p', 'st'] : ['k', 'st']);
+const blankSupplyFilter = () => ({ c: [], y: [], g: [], b: [], p: [], k: [], st: [], txt: null });
 const supplyFilter = () => {
   const tab = state.tab === 'paint' ? 'paint' : 'hardware';
   state.uf ??= {};
   const f = (state.uf[tab] ??= blankSupplyFilter());
   f.c ??= []; // since 0.61
   f.p ??= []; // since 0.90
+  f.y ??= []; // these two since 0.113
+  f.g ??= [];
   if (tab === 'paint' && f.by === 'left') f.by = f.rev = undefined; // gone for paint since 0.111
   return f;
 };

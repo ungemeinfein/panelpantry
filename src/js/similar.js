@@ -2,7 +2,7 @@
 // can come as "White paint", "Paint, white" or "Whitepaint 10 l". This only finds what is worth asking about, see supply-twin.js:
 // nothing is ever put together without his yes.
 //
-// A real difference is never asked about: another size, a spray can, another colour, type, item number, or another number in the name (35 and 60 mm).
+// A real difference is never asked about: another size, a spray can, another colour, type, sheen, item number, or another number in the name (35 and 60 mm).
 // What one of the two doesn't say is no difference. Then all words of the shorter name have to be in the other, in any order,
 // where a typo or a plural doesn't count. So "White paint" is like "White wall paint", but not like "Blue paint".
 
@@ -86,7 +86,8 @@ function similarSupplies(x, list) {
       (s) =>
         countedAs(s) === countedAs(x) &&
         (!inPaint(x) || s.ml === x.ml) &&
-        !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)) &&
+        !['len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'no'].some((f) => differ(s, f)) &&
+        !((s.ral && x.tone) || (s.tone && x.ral)) &&
         !(s.col && x.col && plainWords(s.col).join() !== plainWords(x.col).join()),
     )
     .map((s) => [x.no && s.no === x.no ? 0 : nameDistance(x, s), s])

@@ -43,7 +43,7 @@ function paintBuying() {
 const supplyLine = (s) =>
   nameHtml(s) +
   (inPaint(s) ? `, ${midSentence(paintSize(s)).replace(/(\d) /, '$1\u00a0')}` : '') +
-  (isRal(s.ral) ? `, RAL\u00a0${s.ral}` : s.col ? `, ${esc(s.col)}` : '');
+  (colourShort(s) ? `, ${esc(colourShort(s)).replace('RAL ', 'RAL\u00a0')}` : '');
 const mostToBuy = () => (buying.s ? MOST_SUPPLY : MOST);
 
 // without a project, as one line per size

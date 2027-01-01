@@ -5,6 +5,7 @@
 //                   name, q = how many are there, of all but pieces the unopened ones, o = how many are open. On the
 //                   screen it is always both together, “3 buckets, 1 open”, see supplyTotal() and allOf(),
 //                   ml = size of a bucket, tin or spray can in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
+//                   type, sheen and tone = what a paint is, how glossy, and its wood tone, see paint-types.js
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
 //                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces
@@ -29,6 +30,7 @@ const SUPPLY_SCREENS = [
   'u_name',
   'u_size',
   'u_type',
+  'u_base',
   'u_ral',
   'u_col',
   'u_loc',
@@ -76,9 +78,7 @@ const screwText = (s) =>
         : '';
 const screwName = (s) => [s.name, screwText(s)].filter(Boolean).join(' ');
 const supplyName = (s) =>
-  screwName(s) +
-  (inPaint(s) ? `, ${midSentence(paintSize(s))}` : '') +
-  (isRal(s.ral) ? `, RAL ${s.ral}` : s.col ? `, ${s.col}` : '');
+  screwName(s) + (inPaint(s) ? `, ${midSentence(paintSize(s))}` : '') + (colourShort(s) ? `, ${colourShort(s)}` : '');
 // a size typed into the name, such as “Screws 4x50”, belongs into the fields for it
 function sizeOutOfName(name) {
   const [, rest, d, len] = /^(|.*\s)(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)(?:\s*mm)?\s*$/i.exec(name) || [];
@@ -115,9 +115,23 @@ const supplyChanged = (s, before) => {
   if (before && !supplyTotal(s)) askWhenSettled(s.id); // see ran-out.js
   if (!before && supplyTotal(s) && s.low === 2) s.low = 0;
 };
+// what to ask for in a shop, unless the name says it already: “Clear lacquer, satin”
+const paintKind = (s, name = '') =>
+  [typeName(s), sheenName(s)]
+    .filter((x) => x && !name.toLowerCase().includes(x.toLowerCase()))
+    .map((x, i) => (i ? midSentence(x) : x))
+    .join(', ');
 // for the end of the copied shopping list
 const suppliesToBuy = (list) =>
-  list.map((s) => (wanted(s) ? `${wanted(s)}x  ` : '') + supplyName(s) + (s.no ? `  (${s.no})` : '')).join('\n');
+  list
+    .map(
+      (s) =>
+        (wanted(s) ? `${wanted(s)}x  ` : '') +
+        [supplyName(s), paintKind(s, s.name)].filter(Boolean).join(', ') +
+        (s.no ? `  (${s.no})` : ''),
+    )
+    .join('\n')
+    .replace(/\u00ad/g, '');
 
 // Up to 0.33 each had one picture, and the size of screws was part of the name
 function migrateSupplies() {
@@ -145,8 +159,13 @@ function readSupplies(list, photos, locs) {
       len: s?.k === 'box' ? Math.min(MOST_LEN, Math.round(toNumber(s.len))) : 0,
       d: s?.k === 'box' ? Math.min(MOST_D, oneDecimal(s.d)) : 0,
       ...(s && inPaint(s) && Object.hasOwn(BASES, s.base ?? '') && { base: s.base }),
+      ...(s && inPaint(s) && readPaintType(s)),
       ...(s && inPaint(s) && readColour(s.ral) && { ral: readColour(s.ral) }),
-      ...(s && inPaint(s) && !readColour(s.ral) && text(s.col).trim() && { col: text(s.col).slice(0, 40).trim() }),
+      ...(s &&
+        inPaint(s) &&
+        !readColour(s.ral) &&
+        !isTone(s.tone) &&
+        text(s.col).trim() && { col: text(s.col).slice(0, 40).trim() }),
       loc: locs.includes(s?.loc) ? s.loc : '',
       no: text(s?.no).slice(0, 40),
       pics: [...new Set(Array.isArray(s?.pics) ? s.pics : [s?.pic])]
@@ -182,7 +201,7 @@ const nameHtml = (s) =>
 // beside its picture the round sample of its colour. Paint without one has a drawing of its container, with the sample on it
 const supplyPicture = (s) => {
   const pic = state.pics[s.pics[0]];
-  return ralDot(s.ral, 1) + (pic ? `<img src="${esc(pic)}" alt="">` : inPaint(s) && s.ml ? thumbHtml(s) : '');
+  return colourDot(s, 1) + (pic ? `<img src="${esc(pic)}" alt="">` : inPaint(s) && s.ml ? thumbHtml(s) : '');
 };
 // Only to read, like every list: name, how many, and what helps to find it. A tap opens its page, and what changes something without
 // opening it is behind the three dots.
@@ -191,8 +210,9 @@ const supplyItem = (s, { place = true } = {}) => ({
   title: nameHtml(s),
   what: amountText(s),
   facts: [
+    sideBySide(typeName(s), sheenName(s)),
     sideBySide(inPaint(s) && sizeBeside(s), BASES[s.base]),
-    esc(colourText(s)),
+    esc(colourSaid(s)),
     sideBySide(place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
   ],
   extra: remarkHtml(s) + (s.low ? tagsHtml([wanted(s) ? tr`${wanted(s)} to buy` : tr('To buy')], 'tobuy') : ''),
@@ -264,10 +284,12 @@ Object.assign(screens, {
       h: `${inPaint(s) && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymenu" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
-          ...(inPaint(s) ? [[tr('Type'), BASES[s.base]], [tr('Size'), sizeBeside(s)]] : []), // prettier-ignore
+          ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
-          ...(inPaint(s) && colourText(s) ? [[tr('Colour'), s.ral ? colourButton(s.ral) : esc(s.col), 1]] : []),
+          ...(inPaint(s) && colourSaid(s)
+            ? [[tr('Colour'), s.ral ? colourButton(s.ral) : `${colourDot(s)} ${esc(colourText(s))}`, 1]]
+            : []),
           ...(isGuest()
             ? []
             : [

@@ -3414,7 +3414,7 @@ const closeKeyboard = async (page) => {
   await page.waitForSelector('#phone:not(.typing)');
 };
 // through the questions up to "Check and save"
-const newSupply = async (page, { kind, name, size, thick, type = '', ral, loc = '', similar }) => {
+const newSupply = async (page, { kind, name, size, thick, what = '', type = '', ral, loc = '', similar }) => {
   const typed = async (k, text) => {
     await page.fill(`[id="n-sup.${k}"]`, text);
     await page.locator(`[id="n-sup.${k}"]`).blur();
@@ -3427,9 +3427,10 @@ const newSupply = async (page, { kind, name, size, thick, type = '', ral, loc = 
     if (thick !== undefined) await typed('d', thick);
     await page.tap('#next');
   } else if (!kind) {
+    await page.tap(`#b-painttype-${what}`);
     await typed('amt', size);
     await page.tap('#next');
-    await page.tap(`#b-base-${type}`);
+    if (await page.locator('.err').count()) return;
     if (ral) await typed('ral', ral);
     else await closeKeyboard(page);
     await page.tap(ral ? '#next' : '#b-noral-');
@@ -3437,6 +3438,8 @@ const newSupply = async (page, { kind, name, size, thick, type = '', ral, loc = 
       await closeKeyboard(page);
       await page.tap('#b-nocolour-');
     }
+    if (type) await page.tap(`#b-base-${type}`);
+    await page.tap('#next');
   }
   if (await page.locator('.err').count()) return;
   // single pieces have nothing else to go by, so their name comes before the place
@@ -3503,7 +3506,8 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.tap('#back');
     await lookAt(page, 'paint');
     await page.tap('#b-startsupply-');
-    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 1 of 6/);
+    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 1 of 7/);
+    await page.tap('#b-painttype-');
     await page.fill('[id="n-sup.amt"]', '');
     await closeKeyboard(page);
     await page.tap('#next');
@@ -3513,15 +3517,16 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.locator('[id="n-sup.amt"]').blur();
     await page.waitForSelector('#phone:not(.typing)');
     await page.tap('#next');
-    await page.tap('#b-base-water');
-    // one step back and on again keeps the answers
-    await page.tap('#back');
-    assert.equal(await page.locator('#b-base-water').getAttribute('aria-pressed'), 'true');
-    await page.tap('#b-base-water');
     await closeKeyboard(page);
     await page.tap('#b-noral-');
     await closeKeyboard(page);
     await page.tap('#b-nocolour-');
+    await page.tap('#b-base-water');
+    await page.tap('#next');
+    // one step back and on again keeps the answers
+    await page.tap('#back');
+    assert.equal(await page.locator('#b-base-water').getAttribute('aria-pressed'), 'true');
+    await page.tap('#next');
     // an answer on top of the question can be changed, and leads back here
     await page.tap('#j-u_size');
     await page.fill('[id="n-sup.amt"]', '3');
@@ -3539,11 +3544,12 @@ test('hinges by the piece, paint by the bucket: open one, empty it, buy more fro
     await page.fill('[id="n-sup.name"]', 'White');
     await page.locator('[id="n-sup.name"]').press('Enter');
     // a line of the summary leads to its question; back leaves it as it was
-    await page.tap('#r-u_type');
+    await page.tap('#r-u_base');
     await page.tap('#back');
     assert.match(await page.locator('.check').innerText(), /White[^]*2\.5 litres[^]*Water-based[^]*Attic/);
-    await page.tap('#r-u_type');
+    await page.tap('#r-u_base');
     await page.tap('#b-base-solvent');
+    await page.tap('#next');
     assert.match(await page.locator('.check').innerText(), /Solvent-based/);
     await page.tap('#next');
     assert.equal(await page.locator('.supply').count(), 1, 'the hinge is not among the paint');
@@ -3795,6 +3801,7 @@ test('a paint with nothing more to say than its colour is called that, and one w
     await page.tap('#back');
     assert.equal(await page.locator('#undoit').count(), 0);
     await page.tap('#b-startsupply-');
+    await page.tap('#b-painttype-');
     await page.fill('[id="n-sup.amt"]', '0,75');
     await closeKeyboard(page);
     await page.tap('#next');
@@ -3804,9 +3811,9 @@ test('a paint with nothing more to say than its colour is called that, and one w
     await page.waitForSelector('#b-start-stock');
     assert.match(await page.locator('#undo').innerText(), /New paint not saved/);
     await page.tap('#undoit');
-    await page.tap('#b-base-');
     await page.fill('[id="n-sup.ral"]', '9016');
     await closeKeyboard(page);
+    await page.tap('#next');
     await page.tap('#next');
     await page.tap('#b-supplyloc-');
     await closeKeyboard(page);
@@ -3827,6 +3834,7 @@ test('paint in a spray can: added, counted, filtered, bought, and changed into a
     await page.tap('#next');
     // the same name and colour in a spray can is something else, so it isn't asked about
     await page.tap('#addhere');
+    await page.tap('#b-painttype-');
     assert.equal(await page.locator('#is-bucket').getAttribute('aria-pressed'), 'true');
     // the most common size is filled in for each, until he says another
     const size = async () => [await page.inputValue('[id="n-sup.amt"]'), await page.locator('.volume .on').innerText()];
@@ -3844,8 +3852,9 @@ test('paint in a spray can: added, counted, filtered, bought, and changed into a
     await page.tap('#is-can'); // 500 litres can't be meant
     await page.tap('#next');
     assert.match(await page.locator('.chosen').innerText(), /Spray can 500 ml/);
-    await page.tap('#b-base-solvent');
     await type('ral', '9005');
+    await page.tap('#next');
+    await page.tap('#b-base-solvent');
     await page.tap('#next');
     await page.tap('#b-supplyloc-');
     await type('name', 'Black');
@@ -3892,12 +3901,14 @@ test('paint in a spray can: added, counted, filtered, bought, and changed into a
     // too much in it
     await page.tap('#back');
     await page.tap('#addhere');
+    await page.tap('#b-painttype-');
     await closeKeyboard(page);
     await page.tap('#is-can');
     await type('amt', '4000');
     await page.tap('#next');
     assert.match(await page.locator('.err').innerText(), /1 litre at most/);
     await closeKeyboard(page);
+    await page.tap('#back');
     await page.tap('#back');
     // a name that says it is one is enough, unless it is too big for that
     for (const [size, shown] of [
@@ -3927,6 +3938,7 @@ test('paint in a tin: picked by the size until he says otherwise, and older smal
       on = () => page.locator('.holds .on').innerText(),
       pressed = (id) => page.locator(id).getAttribute('aria-pressed').then(String);
     await page.tap('#addhere');
+    await page.tap('#b-painttype-');
     assert.equal(await on(), 'Bucket');
     await size.fill('0,75');
     assert.equal(await on(), 'Tin');
@@ -3987,7 +3999,7 @@ test('My paint as a row of containers: the switch, the card, opening, holding, t
     await setState(
       page,
       `(s) => { s.supplies = ${JSON.stringify([
-        one(901, 'bucket', 'Wall', 10000, { ral: '9010', q: 2, o: 1, base: 'water' }),
+        one(901, 'bucket', 'Wall', 10000, { type: 'wall', ral: '9010', q: 2, o: 1, base: 'water' }),
         one(902, 'tin', 'Enamel', 750, { ral: 'clear' }),
         one(903, 'can', 'Spray', 400),
         one(904, 'piece', 'Hinge', 0),
@@ -4015,7 +4027,7 @@ test('My paint as a row of containers: the switch, the card, opening, holding, t
       await slide.getAttribute('aria-valuetext'),
       /Wall, 10 litres, RAL 9010, Pure white, 3 buckets, 1 open\. 3 of 3/,
     );
-    assert.match(await card.innerText(), /Wall\s+Type\s+Water-based\s+Size\s+10 l\s+Quantity\s+3, 1 open\s+Colour\s+RAL 9010 Pure white\s+Location\s+Workshop/); // prettier-ignore
+    assert.match(await card.innerText(), /Wall\s+Type\s+Wall paint\s+Size\s+10 l\s+Quantity\s+3, 1 open\s+Colour\s+RAL 9010 Pure white\s+Location\s+Workshop/); // prettier-ignore
     // something is drawn
     assert.ok(
       await page.evaluate(async () => {
@@ -4207,8 +4219,9 @@ test('hardware and paint are filtered and sorted like the stock, each list on it
     await page.tap('.supply');
     assert.match(await page.locator('.summary').innerText(), /Solvent-based/);
     await onPage(page, '#u-editsupply');
-    await page.tap('#r-u_type');
+    await page.tap('#r-u_base');
     await page.tap('#b-base-water');
+    await page.tap('#next');
     await page.tap('#next');
     assert.match(await page.locator('.summary').innerText(), /Water-based/, 'back on its page');
     await page.tap('#back');
@@ -4304,13 +4317,15 @@ test('adding something very similar offers to count it to the one that is there'
       },
       start = async (name, size) => {
         await page.tap('#addhere');
+        await page.tap('#b-painttype-');
         await type('amt', size);
         await page.tap('#next');
-        await page.tap('#b-base-water');
         await closeKeyboard(page);
         await page.tap('#b-noral-');
         await closeKeyboard(page);
         await page.tap('#b-nocolour-');
+        await page.tap('#b-base-water');
+        await page.tap('#next');
         await page.tap('#b-supplyloc-');
         await type('name', name);
         await page.tap('#next');
@@ -4323,7 +4338,7 @@ test('adding something very similar offers to count it to the one that is there'
     // yes: how many, and that was it
     await start('Paint, white', '10');
     assert.equal(await heading(), 'Is it this one?');
-    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 5 of 6/);
+    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 6 of 7/);
     await page.tap('#next');
     assert.equal(await heading(), 'How many are you adding?');
     await type('q', '0');
@@ -4459,7 +4474,7 @@ test('paint has a RAL colour, found by number or name, with a sample in the list
     assert.match(await page.locator('#view').innerText(), /2\.5 litres\s+RAL.1016 Sulfur yellow/);
   }));
 
-test('all RAL colours are there to browse without typing, Transparent first, and a search shows every one that fits', () =>
+test('all RAL colours are there to browse without typing, Colourless first, and a search shows every one that fits', () =>
   phone(async (page) => {
     const field = page.locator('[id="n-sup.ral"]'),
       cards = page.locator('#ralnow [data-a=pickral]');
@@ -4487,7 +4502,7 @@ test('all RAL colours are there to browse without typing, Transparent first, and
     await closeKeyboard(page);
     assert.equal(await cards.count(), 1);
     await page.tap('#next');
-    assert.match(await page.locator('#r-u_ral').innerText(), /Transparent/);
+    assert.match(await page.locator('#r-u_ral').innerText(), /Colourless/);
   }));
 
 test('a colour without a RAL code is described in his own words, and shown and found wherever the code would be', () =>
@@ -4609,7 +4624,7 @@ test('the colour fan: every RAL colour to turn or as tiles, one by one in full s
     await shows('7016');
     await page.tap('#c-addcolour');
     await closeKeyboard(page);
-    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 1 of 5/);
+    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 1 of 6/);
     assert.match(await page.locator('.chosen').innerText(), /RAL 7016/);
     await page.tap('#back');
     assert.equal(await page.locator('#where').innerText(), 'Colour fan');
@@ -4722,7 +4737,7 @@ test('paint is filtered by colour: red reaches from pink to purple, varnish is t
     await page.locator('[id="n-sup.ral"]').blur();
     await page.waitForSelector('#phone:not(.typing)');
     await page.tap('#ral-clear');
-    assert.match(await page.locator('#r-u_ral').innerText(), /Transparent/);
+    assert.match(await page.locator('#r-u_ral').innerText(), /Colourless/);
     await page.tap('#next');
     assert.equal((await supply(page, 'Varnish')).ral, 'clear');
     await page.tap('#b-spick-c');
@@ -5507,12 +5522,13 @@ test('a barcode on something that is on the list already, and the same one on an
     await page.waitForSelector('#b-scandifferent-');
     assert.equal((await supply(page, 'Satin')).q, 2);
     await page.tap('#b-scandifferent-');
+    await page.tap('#b-painttype-');
     assert.equal(await page.inputValue('[id="n-sup.amt"]'), '2.5');
     await page.tap('#next');
-    await page.tap('#b-base-');
     await page.fill('[id="n-sup.ral"]', '7016');
     await page.locator('[id="n-sup.ral"]').blur();
     await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('#next');
     await page.tap('#next');
     await page.tap('#b-supplyloc-');
     assert.equal(await page.inputValue('[id="n-sup.name"]'), 'Satin');
@@ -5920,4 +5936,79 @@ test('one more of a piece that was the only one: the new one is the second', () 
     assert.match(text, /M\d+-2/);
     assert.match(text, /The one you had is M\d+-1 now/);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/6-added.png` });
+  }));
+
+test('what it is comes first: a stain has wood tones and no sheen, a clear lacquer is never asked for a colour', () =>
+  phone(async (page) => {
+    await lookAt(page, 'paint');
+    await page.tap('#b-startsupply-');
+    await page.tap('#b-painttype-clear');
+    assert.match(await page.locator('#where').innerText(), /Step 2 of 6/);
+    await closeKeyboard(page);
+    await page.tap('#next');
+    await page.tap('#b-sheen-matt');
+    await page.tap('#b-sheen-satin');
+    await page.tap('#b-base-water');
+    await page.tap('#next');
+    await page.tap('#b-supplyloc-');
+    await closeKeyboard(page);
+    await page.tap('#b-namebycolour-');
+    assert.doesNotMatch(await page.locator('.check').innerText(), /Colour/);
+    await page.tap('#next');
+    const { type, sheen, base, ral } = await supply(page, 'Clear lacquer');
+    assert.deepEqual([type, sheen, base, ral], ['clear', 'satin', 'water', 'clear']);
+    assert.match(await page.locator('.supply').innerText(), /Clear lacquer\s+Satin/);
+    assert.doesNotMatch(await page.locator('.supply').innerText(), /Colourless/);
+    // a stain
+    await page.tap('#addhere');
+    await page.tap('#b-painttype-stain');
+    await closeKeyboard(page);
+    assert.equal(await page.inputValue('[id="n-sup.amt"]'), '750', 'what is for wood comes in tins');
+    await page.tap('#next');
+    assert.equal(await page.locator('#ralnow [data-a=picktone]').count(), 15);
+    assert.equal(await page.locator('#ral-clear').count(), 0);
+    assert.match(await page.locator('#tone-walnut i').evaluate((x) => getComputedStyle(x).backgroundImage), /^url/);
+    await page.tap('#b-tones-');
+    assert.equal(await page.locator('[id="n-sup.ral"]').count(), 1, 'a RAL code is still possible');
+    await page.tap('#b-tones-');
+    await page.tap('#tone-walnut');
+    assert.equal(await page.locator('[data-a=sheen]').count(), 0);
+    await page.tap('#next');
+    await page.tap('#b-supplyloc-');
+    await closeKeyboard(page);
+    await page.tap('#b-namebycolour-');
+    await page.tap('#next');
+    const stain = await supply(page, 'Walnut');
+    assert.deepEqual([stain.type, stain.tone, 'ral' in stain, 'sheen' in stain], ['stain', 'walnut', false, false]);
+    // found as a brown, and by what it is
+    await page.tap('#b-spick-c');
+    await page.tap('#k-brown');
+    await page.tap('#next');
+    assert.deepEqual(await page.locator('.supply b').allInnerTexts(), ['Walnut']);
+    await page.tap('#b-spick-c');
+    await page.tap('#k-brown');
+    await page.tap('#next');
+    await page.tap('#b-spick-y');
+    assert.equal(await page.locator('#view [id^=k-]').count(), 2, 'only the types that are there');
+    await page.tap('#k-clear');
+    await page.tap('#next');
+    assert.deepEqual(await page.locator('.supply b').allInnerTexts(), ['Clear lacquer']);
+    await page.tap('.supply');
+    assert.match(
+      await page.locator('.summary').innerText(),
+      /Type\s+Clear lacquer[^]*Base\s+Water-based\s+Sheen\s+Satin/,
+    );
+    // words of the maker instead of a card
+    await onPage(page, '#u-editsupply');
+    await page.tap('#r-u_type');
+    await page.tap('#b-painttype-glaze');
+    await page.tap('#r-u_ral');
+    await page.tap('#b-noral-');
+    await page.fill('[id="n-sup.col"]', 'Osmo 3164 Eiche');
+    await closeKeyboard(page);
+    await page.tap('#next');
+    assert.equal(await page.locator('#r-u_ral .tone').count(), 1);
+    await page.tap('#next');
+    const now = await supply(page, 'Clear lacquer');
+    assert.deepEqual([now.type, now.col, 'ral' in now], ['glaze', 'Osmo 3164 Eiche', false]);
   }));

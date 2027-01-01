@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UuAC3u0EO7YnmoIkKaDHFO88LKPsnq2JOOskVfGOefE=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QfQbRj+qlprwoeMM5Jz4SEHhXMHU6A1J+itAKSPSlC0=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4380,6 +4380,32 @@ dl.details dd {
 .ral.clear {
   background: repeating-conic-gradient(var(--ink) 0 25%, var(--line) 0 50%) 50% / 12px 12px;
 }
+/* all types on one screen, and the answers for sheen and base: two beside each other, in German as well */
+.col2.kinds,
+.col2.pairs {
+  gap: 10px;
+}
+.col2.kinds > button,
+.col2.pairs > button {
+  padding: 10px 8px 10px 14px;
+  font-size: 18px;
+}
+.kinds small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+.kinds .on small {
+  color: inherit;
+}
+/* a wood tone: over grain, see paint-types.js */
+.tone {
+  background-image: var(--grain);
+  background-size: 240px 120px;
+  background-blend-mode: soft-light;
+}
 #phone .apart .supply .pic:has(.ral) {
   grid-auto-flow: column;
   align-items: center;
@@ -6389,7 +6415,7 @@ const DE = {
   Browns: 'Brauntöne',
   Greys: 'Grautöne',
   Blacks: 'Schwarztöne',
-  Transparent: 'Transparent',
+  Colourless: 'Farblos',
   White: 'Weiß',
   Beige: 'Beige',
   Yellow: 'Gelb',
@@ -7069,7 +7095,52 @@ const DE = {
   'Enter the size first.': 'Gib zuerst die Größe ein.',
   'Pick one of the colours first.': 'Wähle zuerst einen der Farbtöne.',
   'There is no RAL colour like that.': 'Diesen RAL-Farbton gibt es nicht.',
+  'Specify sheen and base': 'Glanzgrad und Basis angeben',
+  'Specify base': 'Basis angeben',
+  'Sheen and base': 'Glanzgrad und Basis',
+  'Another tone': 'Anderer Farbton',
+  'It has a RAL code': 'Hat einen RAL-Code',
+  'Wood tones': 'Holztöne',
+  'Such as Osmo 3166 walnut': 'Zum Beispiel Osmo 3166 Nussbaum',
+  // paint-types.js
+  'Wall paint': 'Wandfarbe',
+  'For walls and ceilings': 'Für Wände und Decken',
+  'Coloured lacquer': 'Buntlack',
+  'Covers what is below': 'Deckt den Untergrund ab',
+  'Clear lacquer': 'Klarlack',
+  'Varnish, without colour': 'Ohne Farbe',
+  'Wood glaze': 'Lasur',
+  'Tints and protects': 'Tönt und schützt',
+  Stain: 'Beize',
+  'Only tints, needs a top coat': 'Tönt nur, braucht einen Überzug',
+  'Oil or wax': 'Öl oder Wachs',
+  'Soaks into the wood': 'Zieht ins Holz ein',
+  Primer: 'Grundierung',
+  'Goes on first': 'Kommt zuerst drauf',
+  'Something else': 'Etwas anderes',
+  Matt: 'Matt',
+  Satin: 'Seiden\u00admatt',
+  'Semi-gloss': 'Seiden\u00adglänzend',
+  'High gloss': 'Hoch\u00adglänzend',
+  Pine: 'Kiefer',
+  Beech: 'Buche',
+  'Light oak': 'Eiche hell',
+  Oak: 'Eiche',
+  Cherry: 'Kirschbaum',
+  'Dark walnut': 'Nussbaum dunkel',
+  Walnut: 'Nussbaum',
+  Teak: 'Teak',
+  Mahogany: 'Mahagoni',
+  Rosewood: 'Palisander',
+  Ebony: 'Ebenholz',
+  Anthracite: 'Anthrazit',
   // supply-list.js
+  Sheen: 'Glanzgrad',
+  Base: 'Basis',
+  'Filter by sheen': 'Nach Glanzgrad filtern',
+  'Any sheen': 'Jeder Glanzgrad',
+  'Filter by base': 'Nach Basis filtern',
+  'Any base': 'Jede Basis',
   'Filter by colour': 'Nach Farbton filtern',
   'All colours': 'Alle Farbtöne',
   'Not entered': 'Ohne Angabe',
@@ -9164,6 +9235,7 @@ const supplyLook = (s) =>
   JSON.stringify([
     ...[s.k, s.name, s.ml, s.loc, s.no, s.pics[0] || ''],
     ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
+    ...(s.type || s.sheen || s.tone ? [s.type, s.sheen, s.tone] : []),
     ...(s.base ? [s.base] : []),
     ...(s.ral || s.col ? [s.ral || s.col] : []),
   ]);
@@ -10691,7 +10763,7 @@ function workshopDays() {
 // can come as "White paint", "Paint, white" or "Whitepaint 10 l". This only finds what is worth asking about, see supply-twin.js:
 // nothing is ever put together without his yes.
 //
-// A real difference is never asked about: another size, a spray can, another colour, type, item number, or another number in the name (35 and 60 mm).
+// A real difference is never asked about: another size, a spray can, another colour, type, sheen, item number, or another number in the name (35 and 60 mm).
 // What one of the two doesn't say is no difference. Then all words of the shorter name have to be in the other, in any order,
 // where a typo or a plural doesn't count. So "White paint" is like "White wall paint", but not like "Blue paint".
 
@@ -10775,7 +10847,8 @@ function similarSupplies(x, list) {
       (s) =>
         countedAs(s) === countedAs(x) &&
         (!inPaint(x) || s.ml === x.ml) &&
-        !['len', 'd', 'base', 'ral', 'no'].some((f) => differ(s, f)) &&
+        !['len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'no'].some((f) => differ(s, f)) &&
+        !((s.ral && x.tone) || (s.tone && x.ral)) &&
         !(s.col && x.col && plainWords(s.col).join() !== plainWords(x.col).join()),
     )
     .map((s) => [x.no && s.no === x.no ? 0 : nameDistance(x, s), s])
@@ -10791,7 +10864,7 @@ function similarSupplies(x, list) {
 // Numbers and colours come from the package ral-colors (MIT licence), its RGB values and not its older hex values; 6039 was added by hand. The German names
 // are there because they are what stands on tins here, sometimes without the number.
 //
-//   ral   on a paint in state.supplies: the number as text, "7016", or "clear" for varnish, wax and oil, missing = not said
+//   ral   on a paint in state.supplies: the number as text, "7016", or "clear" for what has no colour, missing = not said
 
 const RAL = {
   1000: '#cdba88 Green beige|Grünbeige',
@@ -11017,14 +11090,18 @@ const ralColour = (code) => RAL[code].slice(0, 7);
 const ralNames = (code) => RAL[code].slice(8).split('|'); // English, German
 const ralName = (code) => ralNames(code)[language === 'de' ? 1 : 0];
 const ralOther = (code) => ralNames(code)[language === 'de' ? 0 : 1];
-const ralText = (code) => (code === CLEAR ? tr('Transparent') : isRal(code) ? `RAL ${code} ${ralName(code)}` : '');
+const ralText = (code) => (code === CLEAR ? tr('Colourless') : isRal(code) ? `RAL ${code} ${ralName(code)}` : '');
 // from what was typed: "7016", "RAL 7016" or "ral7016". What isn't a code comes back empty
 const readRal = (text) => {
   const [, code] = /^\s*(?:RAL)?[\s-]*(\d{4})\s*$/i.exec(text ?? '') || [];
   return isRal(code) ? code : '';
 };
-// what is said of a paint's colour: the RAL code with its name, or his own words (col) where there is none
-const colourText = (s) => ralText(s.ral) || s.col || '';
+// what is said of a paint's colour: the RAL code with its name, a wood tone (see paint-types.js), or his own words (col)
+const colourText = (s) => ralText(s.ral) || toneName(s.tone) || s.col || '';
+// the same, but not where the type says it already: a clear lacquer is colourless
+const colourSaid = (s) => (typeOf(s).clear === 2 ? '' : colourText(s));
+// short, for the end of a name
+const colourShort = (s) => (isRal(s.ral) ? `RAL ${s.ral}` : toneName(s.tone) || s.col || '');
 // what is saved of an answer
 const readColour = (x) => (x === CLEAR ? CLEAR : readRal(x));
 // from a name such as "White RAL 9010, matt"
@@ -11070,7 +11147,7 @@ const ralDot = (code, say) =>
 // a colour as on a colour fan, for a list with the class "fan": the colour big, number and name below it. more = a last line, on = the one he has,
 // mark = what stands on the colour itself
 const ralCard = (code, action, { more, on, mark = '', id = `ral-${code}` } = {}) =>
-  `<button id="${id}" data-a="${action}" data-v="${code}" class="${code === CLEAR || id === 'showcolour' ? 'wide' : ''}${on ? ' on' : ''}"${on ? ' aria-pressed="true"' : ''}><i${code === CLEAR ? ' class="clear"' : ` style="background:${ralColour(code)}"`}>${mark}</i><span>${code === CLEAR ? tr('Transparent') : code}<small>${code === CLEAR ? '' : ralName(code)}${more ? `${code === CLEAR ? '' : '<br>'}${more}` : ''}</small></span></button>`;
+  `<button id="${id}" data-a="${action}" data-v="${code}" class="${code === CLEAR || id === 'showcolour' ? 'wide' : ''}${on ? ' on' : ''}"${on ? ' aria-pressed="true"' : ''}><i${code === CLEAR ? ' class="clear"' : ` style="background:${ralColour(code)}"`}>${mark}</i><span>${code === CLEAR ? tr('Colourless') : code}<small>${code === CLEAR ? '' : ralName(code)}${more ? `${code === CLEAR ? '' : '<br>'}${more}` : ''}</small></span></button>`;
 const ralHtml = (code) =>
   ralText(code)
     ? `<span class="fact">${ralDot(code)}<span>${ralText(code).replace('RAL ', 'RAL\u00a0')}</span></span>`
@@ -11103,7 +11180,7 @@ const COLOUR_GROUPS = {
   brown: [tr('Brown'), '#6d462b', tr('Browns')],
   grey: [tr('Grey'), '#8e9291', tr('Greys')],
   black: [tr('Black'), '#0e0e10', tr('Blacks')],
-  clear: [tr('Transparent')],
+  clear: [tr('Colourless')],
 };
 // how light a colour is (0 to 100), how strong, and its place on the colour wheel in degrees, as the eye sees it (CIE LCh)
 function lightStrongHue(hex) {
@@ -11194,7 +11271,9 @@ const RAINBOW = Object.keys(RAL)
 const rainbowPlace = Object.fromEntries(RAINBOW.map((code, i) => [code, i]));
 // A colour in his own words stands right behind a typical one of its group. Of two groups the later one says more: "reddish brown" is a brown
 const TYPICAL = { white: '9010', beige: '1014', yellow: '1023', orange: '2009', red: '3020', pink: '4003', violet: '4008', blue: '5017', green: '6024', brown: '8017', grey: '7042', black: '9005' }; // prettier-ignore
+// A wood tone stands behind the closest colour of RAL's
 const typicalOf = (s) =>
+  closestRal[toneOf(s)] ||
   TYPICAL[
     wordGroups(s.col)
       .filter((k) => k !== CLEAR)
@@ -11202,7 +11281,7 @@ const typicalOf = (s) =>
   ];
 const isClear = (s) => s.ral === CLEAR || (!isRal(s.ral) && !typicalOf(s) && wordGroups(s.col).includes(CLEAR));
 const paintBand = (s) => (isRal(s.ral) ? rainbowBand(s.ral) : typicalOf(s) ? rainbowBand(typicalOf(s)) : isClear(s) ? CLEAR : ''); // prettier-ignore
-// Where a paint stands. What has no colour that is known comes after all others, transparent first, also with the order turned around (dir −1)
+// Where a paint stands. What has no colour that is known comes after all others, colourless first, also with the order turned around (dir −1)
 const colourPlace = (s, dir = 1) =>
   isRal(s.ral) ? rainbowPlace[s.ral] : typicalOf(s) ? rainbowPlace[typicalOf(s)] + 0.5 : dir * (isClear(s) ? 1e4 : 1e5);
 const groupDot = (k) =>
@@ -11211,6 +11290,126 @@ const groupDot = (k) =>
     : k === CLEAR
       ? '<i class="ral clear"></i>'
       : `<i class="ral" style="background:${COLOUR_GROUPS[k][1]}"></i>`;
+
+/* ==== paint-types.js ==== */
+// What a paint is, how glossy it dries, and the wood tones that glazes, stains and oils come in. Sorted as in German DIY shops: what it is
+// decides whether the wood shows through, and so which colours make sense. A clear lacquer is never asked for a colour, a
+// wall paint is never colourless, and a stain goes by “dark walnut” and not by RAL.
+//
+//   type    on a paint in state.supplies: a key of PAINT_TYPES, missing = not said (all from before 0.113)
+//   sheen   a key of SHEENS, missing = not said
+//   tone    a key of TONES, missing = none. A paint has one colour at most: ral, tone or col, see colourText() in ral.js
+//
+// clear 1 = may be colourless, 2 = always is, tint 1 = comes in wood tones, sheen 1 = has a sheen of its own
+
+const PAINT_TYPES = {
+  wall: { name: tr('Wall paint'), hint: tr('For walls and ceilings'), sheen: 1 },
+  lacquer: { name: tr('Coloured lacquer'), hint: tr('Covers what is below'), sheen: 1 },
+  clear: { name: tr('Clear lacquer'), hint: tr('Varnish, without colour'), clear: 2, sheen: 1 },
+  glaze: { name: tr('Wood glaze'), hint: tr('Tints and protects'), clear: 1, tint: 1, sheen: 1 },
+  stain: { name: tr('Stain'), hint: tr('Only tints, needs a top coat'), tint: 1 },
+  oil: { name: tr('Oil or wax'), hint: tr('Soaks into the wood'), clear: 1, tint: 1, sheen: 1 },
+  primer: { name: tr('Primer'), hint: tr('Goes on first'), clear: 1 },
+  other: { name: tr('Something else'), clear: 1, sheen: 1 },
+};
+const SHEENS = { matt: tr('Matt'), satin: tr('Satin'), semi: tr('Semi-gloss'), high: tr('High gloss') };
+// [name, colour on the screen, groups of the filter, how it is written on a tin, in plainWords()]. What is more exact comes first, so “dark
+// walnut” is not just walnut
+const TONES = {
+  pine: [tr('Pine'), '#dca968', ['yellow', 'brown'], /kiefer|\bpine\b/],
+  beech: [tr('Beech'), '#d3a077', ['beige', 'brown'], /buche|beech/],
+  oaklight: [tr('Light oak'), '#cfa974', ['beige', 'brown'], /(eiche|\boak).*(hell|light)|(hell|light).*(eiche|\boak)/],
+  oak: [tr('Oak'), '#b0804a', ['brown'], /eiche|\boak/],
+  cherry: [tr('Cherry'), '#a95f38', ['brown', 'red'], /kirsch|cherry/],
+  walnutdark: [tr('Dark walnut'), '#4d3020', ['brown'], /(nuss|walnut).*(dunkel|dark)|(dunkel|dark).*(nuss|walnut)/],
+  walnut: [tr('Walnut'), '#78502f', ['brown'], /nuss|walnut/],
+  teak: [tr('Teak'), '#a06a35', ['brown', 'orange'], /teak/],
+  mahogany: [tr('Mahogany'), '#7a3423', ['brown', 'red'], /mahagoni|mahogany/],
+  rosewood: [tr('Rosewood'), '#52281f', ['brown', 'red'], /palisander|rosewood/],
+  ebony: [tr('Ebony'), '#2d231e', ['black', 'brown'], /ebenholz|ebony/],
+  white: [tr('White'), '#ece7dc', ['white'], /weiss|white/],
+  grey: [tr('Grey'), '#a3a19b', ['grey'], /grau|gr[ea]y/],
+  anthracite: [tr('Anthracite'), '#474b4f', ['grey', 'black'], /anthra[cz]it/],
+  black: [tr('Black'), '#232222', ['black'], /schwarz|black/],
+};
+const isTone = (k) => Object.hasOwn(TONES, k ?? '');
+const toneName = (k) => (isTone(k) ? TONES[k][0] : '');
+const typeOf = (s) => (Object.hasOwn(PAINT_TYPES, s.type ?? '') ? PAINT_TYPES[s.type] : {});
+const typeName = (s) => typeOf(s).name || '';
+// without a type nothing is ruled out
+const hasSheen = (s) => !s.type || !!typeOf(s).sheen;
+const mayBeClear = (s) => !s.type || !!typeOf(s).clear;
+const sheenName = (s) => (hasSheen(s) && Object.hasOwn(SHEENS, s.sheen ?? '') ? SHEENS[s.sheen] : '');
+// The tone to show: the one he picked, or what his own words say on something that tints: “Osmo 3166 Nussbaum” is walnut
+const toneOf = (s) => {
+  if (isTone(s.tone)) return s.tone;
+  if (!typeOf(s).tint || !s.col || isRal(s.ral)) return '';
+  const words = String(s.col).toLowerCase().replace(/ß/g, 'ss');
+  // “anthracite grey” and “black walnut”: the wood or the rarer word says more
+  const said = Object.keys(TONES).filter((k) => TONES[k][3].test(words));
+  return said.find((k) => !['white', 'grey', 'black'].includes(k)) || said[0] || '';
+};
+// the closest of RAL's, only to know where a tone stands among them when sorted by colour
+const closestRal = Object.fromEntries(
+  Object.entries(TONES).map(([k, [, hex]]) => {
+    const parts = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)),
+      here = parts(hex),
+      far = (code) => Math.hypot(...parts(ralColour(code)).map((v, i) => v - here[i]));
+    return [k, Object.keys(RAL).reduce((a, b) => (far(b) < far(a) ? b : a))];
+  }),
+);
+// what is saved of these three. Something without a sheen of its own keeps none
+const readPaintType = (x) => {
+  const type = Object.hasOwn(PAINT_TYPES, x?.type ?? '') ? x.type : '',
+    sheen = hasSheen({ type }) && Object.hasOwn(SHEENS, x?.sheen ?? '') ? x.sheen : '',
+    tone = !readColour(x?.ral) && isTone(x?.tone) ? x.tone : '';
+  return { ...(type && { type }), ...(sheen && { sheen }), ...(tone && { tone }) };
+};
+// Another type: a colour that it can't have goes, a wood tone stays as a word
+function setPaintType(s, type) {
+  s.type = type;
+  if (typeOf(s).clear === 2) {
+    Object.assign(s, { ral: CLEAR, tone: '', col: '' });
+    delete s.known;
+  } else if (s.ral === CLEAR && !mayBeClear(s)) s.ral = '';
+  if (type && !typeOf(s).tint && type !== 'other' && s.tone) Object.assign(s, { col: toneName(s.tone), tone: '' });
+  if (!hasSheen(s)) s.sheen = '';
+}
+
+// ---- on the screen: the tone over the grain of wood, so that nobody takes it for an exact colour. How it turns out is up to the wood below
+
+// one picture of grain in greys for all tones, painted when it is first needed
+let grainPicture = null;
+function toneGrain() {
+  if (grainPicture) return grainPicture;
+  const c = (grainPicture = document.createElement('canvas')),
+    g = c.getContext('2d'),
+    look = { ring: 1.5, late: 0.5, sharp: 2.5, cloud: 0.12 };
+  c.width = 480;
+  c.height = 240;
+  const d = g.createImageData(c.width, c.height);
+  for (let i = 0; i < c.width * c.height; i++) {
+    const k = sawn(look, 5, 9, 3, (i % c.width) / 10, Math.floor(i / c.width) / 13, 0);
+    d.data.fill(Math.max(0, Math.min(255, 128 + (k - 0.84) * 330)), i * 4, i * 4 + 3);
+    d.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(d, 0, 0);
+  document.documentElement.style.setProperty('--grain', `url(${c.toDataURL()})`);
+  return c;
+}
+const toneStyle = (k) => {
+  toneGrain();
+  return ` style="background-color:${TONES[k][1]}"`;
+};
+// the round sample of whatever colour a paint has, see ralDot()
+const colourDot = (s, say) => {
+  const k = !ralText(s.ral) && toneOf(s);
+  return k
+    ? `<i class="ral tone"${toneStyle(k)}${say ? ` role="img" aria-label="${esc(colourText(s))}"` : ''}></i>`
+    : ralDot(s.ral, say);
+};
+const toneCard = (k, on) =>
+  `<button id="tone-${k}" data-a="picktone" data-v="${k}" class="${on ? 'on' : ''}"${on ? ' aria-pressed="true"' : ''}><i class="tone"${toneStyle(k)}></i><span>${toneName(k)}</span></button>`;
 
 /* ==== barcode.js ==== */
 // The number of a barcode, and what the public list of products says about it. No screen in here, see scan.js.
@@ -13169,6 +13368,22 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.113',
+    '1 Jan 2027, 15:40',
+    [
+      'Adding a paint starts with what it is: wall paint, coloured lacquer, clear lacquer, wood glaze, stain, oil or wax, primer, or something else. “Not sure” skips it. What was called type until now, water-based or solvent-based, is the base.',
+      'A clear lacquer is not asked for a colour any more. “Transparent” is now called “Colourless”, and is only offered where it makes sense, so not for wall paint, coloured lacquer and stain.',
+      'Glaze, stain, oil and wax offer 15 wood tones from pine to ebony instead of RAL colours, each over the grain of wood. “Another tone” takes your own words, such as Osmo 3166 walnut, and shows the tone it recognises in them. “It has a RAL code” leads to the RAL colours.',
+      'New: how glossy it is, from matt to high gloss, on one screen with the base. Both can be left open. Stain and primer are only asked for the base.',
+      'Type and sheen are on the cards, on the page of a paint, in the shopping list, in shared pictures and in the search. My paint can be filtered by both, and by base as before. Filtering by brown finds walnut, and sorted by colour the wood tones stand with the browns.',
+      'The size that is filled in goes by the type: 10 litres in a bucket for wall paint, 750 ml in a tin for lacquer, glaze, stain, oil and primer.',
+      'The button to scan a barcode is on the first screen, which is now the one for the type.',
+      'The label of a drawn tin shows the wood tone.',
+      'The same paint in another type or sheen counts as another paint.',
+      'Paint from before keeps everything. Its type and sheen are empty until you enter them under Edit.',
+    ],
+  ],
   [
     '0.112.3',
     '1 Jan 2027, 15:40',
@@ -17263,7 +17478,10 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             apart: 0,
             facts: [
               inPaint(s) && sizeBeside(s),
-              ralHtml(s.ral) || esc(s.col || ''),
+              esc(paintKind(s)),
+              ralHtml(typeOf(s).clear === 2 ? '' : s.ral) ||
+                (toneOf(s) && `<span class="fact">${colourDot(s)}<span>${esc(colourText(s))}</span></span>`) ||
+                esc(s.col || ''),
               supplyTotal(s) ? tr`In stock: ${amountText(s)}` : amountText(s),
               s.no && tr`No. ${esc(s.no)}`,
             ],
@@ -19644,6 +19862,7 @@ Object.assign(actions, {
 //                   name, q = how many are there, of all but pieces the unopened ones, o = how many are open. On the
 //                   screen it is always both together, “3 buckets, 1 open”, see supplyTotal() and allOf(),
 //                   ml = size of a bucket, tin or spray can in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
+//                   type, sheen and tone = what a paint is, how glossy, and its wood tone, see paint-types.js
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
 //                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces
@@ -19668,6 +19887,7 @@ const SUPPLY_SCREENS = [
   'u_name',
   'u_size',
   'u_type',
+  'u_base',
   'u_ral',
   'u_col',
   'u_loc',
@@ -19715,9 +19935,7 @@ const screwText = (s) =>
         : '';
 const screwName = (s) => [s.name, screwText(s)].filter(Boolean).join(' ');
 const supplyName = (s) =>
-  screwName(s) +
-  (inPaint(s) ? `, ${midSentence(paintSize(s))}` : '') +
-  (isRal(s.ral) ? `, RAL ${s.ral}` : s.col ? `, ${s.col}` : '');
+  screwName(s) + (inPaint(s) ? `, ${midSentence(paintSize(s))}` : '') + (colourShort(s) ? `, ${colourShort(s)}` : '');
 // a size typed into the name, such as “Screws 4x50”, belongs into the fields for it
 function sizeOutOfName(name) {
   const [, rest, d, len] = /^(|.*\s)(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)(?:\s*mm)?\s*$/i.exec(name) || [];
@@ -19754,9 +19972,23 @@ const supplyChanged = (s, before) => {
   if (before && !supplyTotal(s)) askWhenSettled(s.id); // see ran-out.js
   if (!before && supplyTotal(s) && s.low === 2) s.low = 0;
 };
+// what to ask for in a shop, unless the name says it already: “Clear lacquer, satin”
+const paintKind = (s, name = '') =>
+  [typeName(s), sheenName(s)]
+    .filter((x) => x && !name.toLowerCase().includes(x.toLowerCase()))
+    .map((x, i) => (i ? midSentence(x) : x))
+    .join(', ');
 // for the end of the copied shopping list
 const suppliesToBuy = (list) =>
-  list.map((s) => (wanted(s) ? `${wanted(s)}x  ` : '') + supplyName(s) + (s.no ? `  (${s.no})` : '')).join('\n');
+  list
+    .map(
+      (s) =>
+        (wanted(s) ? `${wanted(s)}x  ` : '') +
+        [supplyName(s), paintKind(s, s.name)].filter(Boolean).join(', ') +
+        (s.no ? `  (${s.no})` : ''),
+    )
+    .join('\n')
+    .replace(/\u00ad/g, '');
 
 // Up to 0.33 each had one picture, and the size of screws was part of the name
 function migrateSupplies() {
@@ -19784,8 +20016,13 @@ function readSupplies(list, photos, locs) {
       len: s?.k === 'box' ? Math.min(MOST_LEN, Math.round(toNumber(s.len))) : 0,
       d: s?.k === 'box' ? Math.min(MOST_D, oneDecimal(s.d)) : 0,
       ...(s && inPaint(s) && Object.hasOwn(BASES, s.base ?? '') && { base: s.base }),
+      ...(s && inPaint(s) && readPaintType(s)),
       ...(s && inPaint(s) && readColour(s.ral) && { ral: readColour(s.ral) }),
-      ...(s && inPaint(s) && !readColour(s.ral) && text(s.col).trim() && { col: text(s.col).slice(0, 40).trim() }),
+      ...(s &&
+        inPaint(s) &&
+        !readColour(s.ral) &&
+        !isTone(s.tone) &&
+        text(s.col).trim() && { col: text(s.col).slice(0, 40).trim() }),
       loc: locs.includes(s?.loc) ? s.loc : '',
       no: text(s?.no).slice(0, 40),
       pics: [...new Set(Array.isArray(s?.pics) ? s.pics : [s?.pic])]
@@ -19821,7 +20058,7 @@ const nameHtml = (s) =>
 // beside its picture the round sample of its colour. Paint without one has a drawing of its container, with the sample on it
 const supplyPicture = (s) => {
   const pic = state.pics[s.pics[0]];
-  return ralDot(s.ral, 1) + (pic ? `<img src="${esc(pic)}" alt="">` : inPaint(s) && s.ml ? thumbHtml(s) : '');
+  return colourDot(s, 1) + (pic ? `<img src="${esc(pic)}" alt="">` : inPaint(s) && s.ml ? thumbHtml(s) : '');
 };
 // Only to read, like every list: name, how many, and what helps to find it. A tap opens its page, and what changes something without
 // opening it is behind the three dots.
@@ -19830,8 +20067,9 @@ const supplyItem = (s, { place = true } = {}) => ({
   title: nameHtml(s),
   what: amountText(s),
   facts: [
+    sideBySide(typeName(s), sheenName(s)),
     sideBySide(inPaint(s) && sizeBeside(s), BASES[s.base]),
-    esc(colourText(s)),
+    esc(colourSaid(s)),
     sideBySide(place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
   ],
   extra: remarkHtml(s) + (s.low ? tagsHtml([wanted(s) ? tr`${wanted(s)} to buy` : tr('To buy')], 'tobuy') : ''),
@@ -19903,10 +20141,12 @@ Object.assign(screens, {
       h: `${inPaint(s) && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymenu" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
-          ...(inPaint(s) ? [[tr('Type'), BASES[s.base]], [tr('Size'), sizeBeside(s)]] : []), // prettier-ignore
+          ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
-          ...(inPaint(s) && colourText(s) ? [[tr('Colour'), s.ral ? colourButton(s.ral) : esc(s.col), 1]] : []),
+          ...(inPaint(s) && colourSaid(s)
+            ? [[tr('Colour'), s.ral ? colourButton(s.ral) : `${colourDot(s)} ${esc(colourText(s))}`, 1]]
+            : []),
           ...(isGuest()
             ? []
             : [
@@ -20012,21 +20252,20 @@ Object.assign(actions, {
 //
 //   state.sup   what is being added or edited, see supplies.js; was = as it was when editing started, fix = { v, hist } where one answer is being changed from, old = all of it before that
 
-const PAINT_STEPS = ['u_size', 'u_type', 'u_ral', 'u_loc', 'u_name', 'u_form'];
+const PAINT_STEPS = ['u_type', 'u_size', 'u_ral', 'u_base', 'u_loc', 'u_name', 'u_form'];
+const paintSteps = (s) => (typeOf(s).clear === 2 ? PAINT_STEPS.filter((v) => v !== 'u_ral') : PAINT_STEPS);
 const stepsOf = (s) =>
   ({
     piece: ['u_kind', 'u_name', 'u_loc', 'u_form'],
     box: ['u_kind', 'u_size', 'u_loc', 'u_name', 'u_form'],
-    bucket: PAINT_STEPS,
-    tin: PAINT_STEPS,
-    can: PAINT_STEPS,
-  })[s.k];
+  })[s.k] || paintSteps(s);
 const SUPPLY_STEPS = [
   ...SCAN_SCREENS,
   'u_kind',
   'u_name',
   'u_size',
   'u_type',
+  'u_base',
   'u_ral',
   'u_col',
   'u_loc',
@@ -20050,8 +20289,10 @@ const supplyStep = () => {
 };
 // the next question, with the keyboard already open where there is something to type
 const toStep = (v) => {
-  go(v);
   const s = state.sup;
+  // which colours are on offer first; the other ones are a tap away
+  if (v === 'u_ral') s.tones = isRal(readRal(s.ral)) ? 0 : +(isTone(s.tone) || !!typeOf(s).tint);
+  go(v);
   if (v === 'u_name' && !s.name) $('n-sup.name').focus();
   if (v === 'u_size') {
     followSize();
@@ -20061,6 +20302,7 @@ const toStep = (v) => {
 };
 const supplyAnswered = () => {
   const s = state.sup;
+  delete s.tones;
   if (!s.fix) {
     if (!s.id && stepNow() === 'u_name' && askTwin(0)) return;
     const all = askedOf(s);
@@ -20127,18 +20369,26 @@ const typedSize = (s) =>
   inPaint(s)
     ? millilitres(s) && paintSize({ k: s.k, ml: millilitres(s) })
     : screwText({ len: Math.round(toNumber(s.len)), d: oneDecimal(s.d) });
+// what it could be called where there is nothing more to say
+const nameOnOffer = (s) => (readRal(s.ral) ? ralName(readRal(s.ral)) : toneName(s.tone) || typeName(s));
 const KINDS = { piece: tr('Single pieces'), box: tr('Boxes of screws') };
 // with what it comes in, which “Spray can 400 ml” says already
 const sizeAnswer = (s) =>
   s.k !== 'can' && inPaint(s) && typedSize(s) ? `${CONTAINERS[s.k]}, ${typedSize(s)}` : typedSize(s);
+const sheenAndBase = (s) =>
+  [sheenName(s), BASES[s.base]]
+    .filter(Boolean)
+    .map((x, i) => (i ? midSentence(x) : x))
+    .join(', ');
 // what has been answered before this question, each a way back to its own
 const supplyPills = (v) => {
   const s = state.sup,
     steps = stepsOf(s),
     all = [
+      [typeName(s), 'u_type'],
       [sizeAnswer(s), 'u_size'],
-      [BASES[s.base], 'u_type'],
-      [s.ral === CLEAR ? tr('Transparent') : readRal(s.ral) ? `RAL ${readRal(s.ral)}` : s.col, 'u_ral'],
+      [s.ral === CLEAR ? tr('Colourless') : colourShort({ ...s, ral: readRal(s.ral) }), 'u_ral'],
+      [sheenAndBase(s), 'u_base'],
       [nameShown(s.loc), 'u_loc'],
       [s.name.trim(), 'u_name'],
     ].filter(
@@ -20151,14 +20401,21 @@ const supplyField = (k, label, value, go, more = '') =>
 // Below the field, as cards: the colour he has, then all to browse, or the ones that fit what is typed so far. Transparent comes first,
 // wide, as it isn't one of RAL's and nobody should have to look for it
 const clearFits = (text) => {
-  const words = plainWords(`${tr('Transparent')} ${tr('Varnish, wax, oil')} clear`);
+  const words = plainWords(`${tr('Colourless')} ${tr('Varnish, wax, oil')} clear transparent`);
   return text.trim().length > 1 && plainWords(text).every((w) => words.some((x) => x.startsWith(w)));
 };
+// for what tints: wood tones instead of RAL's colours, with his own words on top if he has some
+const tonesShown = (s) =>
+  `${s.col ? `<button id="owncolour" data-a="noral">“${esc(s.col)}”<small>${tr('Change the description')}</small></button>` : ''}<div class="fan">${mayBeClear(s) ? ralCard(CLEAR, 'pickral', { on: s.ral === CLEAR }) : ''}${Object.keys(
+    TONES,
+  )
+    .map((k) => toneCard(k, k === s.tone))
+    .join('')}</div>`;
 const ralShown = (typed) => {
   const now = readColour(typed),
     searching = !now && !!typed.trim(),
     found = searching ? findRal(typed) : Object.keys(RAL),
-    clear = !searching || clearFits(typed),
+    clear = mayBeClear(state.sup) && (!searching || clearFits(typed)),
     title = !searching
       ? tr('Browse colours')
       : found.length || clear
@@ -20169,9 +20426,11 @@ const ralShown = (typed) => {
     own = !searching ? !now && state.sup.col : !found.length && !clear && typed.trim().length > 1 && typed.trim();
   return {
     title,
-    cards: `${isRal(now) ? `<div class="fan">${ralCard(now, 'showcolour', { more: ralOther(now), id: 'showcolour' })}</div>` : ''}${own ? `<button id="owncolour" data-a="noral">“${esc(own)}”<small>${searching ? tr('Use this as a description') : tr('Change the description')}</small></button>` : ''}<h2>${title}</h2><div class="fan">${clear ? ralCard(CLEAR, 'pickral', { more: tr('Varnish, wax, oil'), on: now === CLEAR }) : ''}${found
-      .map((c) => ralCard(c, 'pickral', { more: searching && ralOther(c), on: c === now }))
-      .join('')}</div>`,
+    cards: state.sup.tones
+      ? tonesShown(state.sup)
+      : `${isRal(now) ? `<div class="fan">${ralCard(now, 'showcolour', { more: ralOther(now), id: 'showcolour' })}</div>` : ''}${own ? `<button id="owncolour" data-a="noral">“${esc(own)}”<small>${searching ? tr('Use this as a description') : tr('Change the description')}</small></button>` : ''}<h2>${title}</h2><div class="fan">${clear ? ralCard(CLEAR, 'pickral', { more: !state.sup.type && tr('Varnish, wax, oil'), on: now === CLEAR }) : ''}${found
+          .map((c) => ralCard(c, 'pickral', { more: searching && ralOther(c), on: c === now }))
+          .join('')}</div>`,
   };
 };
 const paintRal = () => {
@@ -20207,10 +20466,10 @@ Object.assign(screens, {
   },
   u_name() {
     const s = state.sup,
-      colour = !s.name.trim() && inPaint(s) && readRal(s.ral);
+      call = !s.name.trim() && inPaint(s) && nameOnOffer(s);
     return {
       h: `${supplyPills('u_name')}<h1>${tr('Specify name')}</h1>${textInput('sup.name', s.name, inPaint(s) ? tr('Such as Radiator paint') : s.k === 'box' ? tr('Such as Screws') : tr('Such as Hinge 35 mm'))}`,
-      b: (colour ? actionButton('namebycolour', '', tr`Call it ${ralName(colour)}`, 'link') : '') + nextButton(),
+      b: (call ? actionButton('namebycolour', '', tr`Call it ${call}`, 'link') : '') + nextButton(),
     };
   },
   u_size() {
@@ -20220,28 +20479,53 @@ Object.assign(screens, {
         inPaint(s)
           ? `${waysHtml(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', sizeLabel(s), s.amt, 'next', ' inputmode="decimal"')}${waysHtml(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div><div id="soldin" role="group" aria-label="${tr('Common sizes')}">${soldIn(s)}</div>` // prettier-ignore
           : `<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'next', ' inputmode="decimal"')}</div>` // prettier-ignore
-      }</div>${inPaint(s) ? scanButton() : ''}`,
+      }</div>`,
       b: (inPaint(s) ? '' : actionButton('nosize', '', tr("Doesn't matter"), 'link')) + nextButton(),
     };
   },
   u_type() {
     return {
-      h: `${supplyPills('u_type')}<h1>${tr('Specify type')}</h1><div class="col1">${Object.entries(BASES)
-        .map(([v, t]) => actionButton('base', v, t, state.sup.base === v ? 'on' : ''))
-        .join('')}</div>`,
-      b: actionButton('base', '', tr('Not sure'), 'link'),
+      h: `${supplyPills('u_type')}<h1>${tr('Specify type')}</h1><div class="col2 kinds">${Object.entries(PAINT_TYPES)
+        .map(([v, { name, hint }]) =>
+          actionButton(
+            'painttype',
+            v,
+            `<span>${name}${hint ? `<small>${hint}</small>` : ''}</span>`,
+            state.sup.type === v ? 'on' : '',
+          ),
+        )
+        .join('')}</div>${scanButton()}`,
+      b: actionButton('painttype', '', tr('Not sure'), 'link'),
+    };
+  },
+  // two short questions on one screen, and both can be left open. A tap on the answer takes it back
+  u_base() {
+    const s = state.sup,
+      pick = (k, title, all) =>
+        `<section class="field">${hasSheen(s) ? `<h2>${title}</h2>` : ''}<div class="col2 pairs">${Object.entries(all)
+          .map(([v, t]) => actionButton(k, v, t, s[k] === v ? 'on' : ''))
+          .join('')}</div></section>`;
+    return {
+      h: `${supplyPills('u_base')}<h1>${hasSheen(s) ? tr('Specify sheen and base') : tr('Specify base')}</h1>${hasSheen(s) ? pick('sheen', tr('Sheen'), SHEENS) : ''}${pick('base', tr('Base'), BASES)}`,
+      b: nextButton(),
     };
   },
   u_ral() {
-    const typed = state.sup.ral || '';
+    const typed = state.sup.ral || '',
+      others = (t) => actionButton('tones', '', t, 'link');
+    if (state.sup.tones)
+      return {
+        h: `${supplyPills('u_ral')}<h1>${tr('Specify colour')}</h1><div id="ralnow">${tonesShown(state.sup)}</div>`,
+        b: actionButton('noral', '', tr('Another tone'), 'link') + others(tr('It has a RAL code')),
+      };
     return {
-      h: `${supplyPills('u_ral')}<h1>${tr('Specify colour')}</h1><div class="partin details">${supplyField('ral', tr('RAL number or name'), typed === CLEAR ? '' : typed, 'next', ` autocapitalize="off" spellcheck="false" placeholder="${tr('Such as 9010 or white')}"`)}<p class="vh" id="ralsaid" aria-live="polite"></p></div><div id="ralnow">${ralShown(typed).cards}</div>`,
+      h: `${supplyPills('u_ral')}<h1>${tr('Specify colour')}</h1><div class="partin details">${supplyField('ral', tr('RAL number or name'), typed === CLEAR ? '' : typed, 'next', ` autocapitalize="off" spellcheck="false" placeholder="${tr('Such as 9010 or white')}"`)}<p class="vh" id="ralsaid" aria-live="polite"></p></div>${!state.sup.type || state.sup.type === 'other' || typeOf(state.sup).tint ? `<div class="links">${others(tr('Wood tones'))}</div>` : ''}<div id="ralnow">${ralShown(typed).cards}</div>`,
       b: actionButton('noral', '', tr('No RAL code'), 'link') + nextButton(),
     };
   },
   u_col() {
     return {
-      h: `${supplyPills('u_ral')}<h1>${tr('Describe the colour')}</h1><div class="partin details">${supplyField('col', tr('Colour in your own words'), state.sup.col, 'next', ` placeholder="${tr('Such as dark green')}"`)}</div>`,
+      h: `${supplyPills('u_ral')}<h1>${tr('Describe the colour')}</h1><div class="partin details">${supplyField('col', tr('Colour in your own words'), state.sup.col, 'next', ` placeholder="${typeOf(state.sup).tint ? tr('Such as Osmo 3166 walnut') : tr('Such as dark green')}"`)}</div>`,
       b: actionButton('nocolour', '', tr('Not sure'), 'link') + nextButton(),
     };
   },
@@ -20267,7 +20551,7 @@ Object.assign(screens, {
           ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t || tr('nothing entered'))}`}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
           : '';
     return {
-      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_size', tr('Size'), sizeAnswer(s))}${row('u_type', tr('Type'), BASES[s.base])}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), ralDot(readColour(s.ral)))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
+      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_type', tr('Type'), typeName(s))}${row('u_size', tr('Size'), sizeAnswer(s))}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), colourDot({ ...s, ral: readColour(s.ral) }))}${row('u_base', hasSheen(s) ? tr('Sheen and base') : tr('Base'), sheenAndBase(s))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>
 ${countSupply(s)}
 <section class="field"><h2>${tr('Pictures')}</h2>${
         pics.length
@@ -20311,9 +20595,29 @@ Object.assign(actions, {
   editsupply(d) {
     leaveOverlays();
     const s = supplyById(+d.v),
-      { id, k, name, q, o, ml, len, d: thick, base = '', ral = '', col = '', loc, no, note = '', pics, eans = [] } = s,
+      {
+        id,
+        k,
+        name,
+        q,
+        o,
+        ml,
+        len,
+        d: thick,
+        base = '',
+        type = '',
+        sheen = '',
+        tone = '',
+        ral = '',
+        col = '',
+        loc,
+        no,
+        note = '',
+        pics,
+        eans = [],
+      } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, type, sheen, tone, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
@@ -20360,18 +20664,37 @@ Object.assign(actions, {
     state.sup.len = state.sup.d = '';
     supplyAnswered();
   },
-  // nothing more to say about it than its colour
+  // nothing more to say about it than its colour, or what it is
   namebycolour() {
-    state.sup.name = ralName(readRal(state.sup.ral));
+    state.sup.name = nameOnOffer(state.sup);
     supplyAnswered();
   },
+  painttype(d) {
+    const s = state.sup;
+    setPaintType(s, d.v);
+    // wall paint mostly comes in buckets and everything for wood in tins, until he says otherwise
+    if (s.usual && !s.named && d.v) putInto(s, ['wall', 'other'].includes(d.v) ? 'bucket' : 'tin');
+    supplyAnswered();
+  },
+  sheen(d) {
+    state.sup.sheen = state.sup.sheen === d.v ? '' : d.v;
+    render();
+  },
   base(d) {
-    state.sup.base = d.v;
+    state.sup.base = state.sup.base === d.v ? '' : d.v;
+    render();
+  },
+  // from RAL's colours to the wood tones and back
+  tones() {
+    state.sup.tones = state.sup.tones ? 0 : 1;
+    render();
+  },
+  picktone(d) {
+    Object.assign(state.sup, { tone: d.v, ral: '', col: '' });
     supplyAnswered();
   },
   pickral(d) {
-    state.sup.ral = d.v;
-    state.sup.col = '';
+    Object.assign(state.sup, { ral: d.v, tone: '', col: '' });
     supplyAnswered();
   },
   // without a code he says it in his own words. What he typed and isn't a colour of RAL's is taken along
@@ -20383,7 +20706,7 @@ Object.assign(actions, {
     if (!s.col) $('n-sup.col').focus();
   },
   nocolour() {
-    state.sup.ral = state.sup.col = '';
+    state.sup.ral = state.sup.tone = state.sup.col = '';
     supplyAnswered();
   },
   supplyloc(d) {
@@ -20405,7 +20728,7 @@ Object.assign(actions, {
     if (state.v === 'u_code') return actions.codetyped();
     if (state.v === 'u_name') {
       if (!s.name.trim()) return showError(tr('Give it a name first.'));
-      if (inPaint(s) && !s.col) s.ral ||= ralInName(s.name);
+      if (inPaint(s) && !s.col && !s.tone) s.ral ||= ralInName(s.name);
       if (inPaint(s) && !s.named && inSprayCan(s.name) && millilitres(s) <= MOST_CAN) putInto(s, 'can');
       if (s.k === 'box' && !toNumber(s.len) && !toNumber(s.d)) Object.assign(s, sizeOutOfName(s.name));
     }
@@ -20420,11 +20743,12 @@ Object.assign(actions, {
       if (found.length + clear > 1) return showError(tr('Pick one of the colours first.'));
       if (!code && s.ral?.trim()) return showError(tr('There is no RAL colour like that.'));
       s.ral = code;
-      if (code) s.col = '';
+      if (code) s.col = s.tone = '';
     }
     if (state.v === 'u_col') {
       s.col = (s.col || '').trim();
       if (!s.col) return showError(tr('Describe the colour first.'));
+      s.tone = '';
       s.ral = readRal(s.col);
       if (s.ral) s.col = '';
     }
@@ -20446,7 +20770,7 @@ Object.assign(actions, {
     let s = supplyById(x.id);
     const before = s ? supplyTotal(s) : 0;
     if (s) {
-      delete s.base;
+      for (const k of ['base', 'type', 'sheen', 'tone']) delete s[k];
       delete s.ral;
       delete s.col;
       delete s.eans;
@@ -20485,8 +20809,9 @@ const supplyTyped = (x) => {
     len: x.k === 'box' ? Math.round(toNumber(x.len)) : 0,
     d: x.k === 'box' ? oneDecimal(x.d) : 0,
     ...(paint && x.base && { base: x.base }),
+    ...(paint && readPaintType(x)),
     ...(paint && ral && { ral }),
-    ...(paint && !ral && x.col?.trim() && { col: x.col.trim() }),
+    ...(paint && !ral && !x.tone && x.col?.trim() && { col: x.col.trim() }),
     loc: x.loc,
     no: x.no.trim(),
     ...(x.note?.trim() && { note: x.note.trim() }),
@@ -20501,7 +20826,9 @@ function askTwin(saving) {
     was = supplyById(x.id);
   if (
     was &&
-    ['k', 'name', 'ml', 'len', 'd', 'base', 'ral', 'col', 'no'].every((f) => (was[f] || '') === (now[f] || ''))
+    ['k', 'name', 'ml', 'len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'col', 'no'].every(
+      (f) => (was[f] || '') === (now[f] || ''),
+    )
   )
     return false; // only its number, place or pictures were changed
   const found = similarSupplies(
@@ -20521,8 +20848,10 @@ function addToSupply(s, x, id) {
   rememberUndo(old ? tr`${old.name} is now part of ${s.name}.` : tr`Added ${plural(n, s.k)} to ${s.name}.`);
   s.q = Math.min(MOST_SUPPLY, s.q + x.q);
   s.o = Math.min(MOST_SUPPLY, s.o + x.o);
-  for (const f of ['base', 'ral', 'loc', 'no', 'len', 'd']) if (!s[f] && x[f]) s[f] = x[f];
-  if (s.ral) delete s.col;
+  for (const f of ['type', 'sheen', 'base', 'ral', 'loc', 'no', 'len', 'd']) if (!s[f] && x[f]) s[f] = x[f];
+  if (!s.ral && !s.tone && x.tone) s.tone = x.tone;
+  if (s.ral) delete s.tone;
+  if (s.ral || s.tone) delete s.col;
   else if (!s.col && x.col) s.col = x.col;
   if (x.note) s.note = unique([s.note, x.note].filter(Boolean)).join(', ').slice(0, 300);
   s.pics = [...new Set([...s.pics, ...x.pics])].slice(0, MAXPICS);
@@ -20954,7 +21283,7 @@ const eanRow = (s, action) =>
     name: 1,
     title: nameHtml(s),
     what: amountText(s),
-    facts: [inPaint(s) && sizeBeside(s), esc(colourText(s)), s.loc && factHtml('place', esc(s.loc))],
+    facts: [inPaint(s) && sizeBeside(s), esc(typeName(s)), esc(colourSaid(s)), s.loc && factHtml('place', esc(s.loc))],
     pic: supplyPicture(s),
   });
 
@@ -21052,6 +21381,8 @@ Object.assign(actions, {
           name: like.name,
           amt: String(like.ml < 1000 ? like.ml : like.ml / 1000),
           unit: like.ml < 1000 ? 'ml' : 'l',
+          type: like.type,
+          sheen: like.sheen,
           base: like.base,
         }
       : 'none';
@@ -21096,9 +21427,9 @@ Object.assign(actions, {
 // parts.js). Whatever changes in one of the three lists changes in all of them, or has its reason in docs/list-items.md.
 // My paint can also be looked at as a row of buckets, tins and spray cans, see paint-deck.js.
 //
-//   state.uf  one entry per list, hardware and paint: c, b, p, k, st = what is picked of each filter below, empty = everything;
+//   state.uf  one entry per list, hardware and paint: c, y, g, b, p, k, st = what is picked of each filter below, empty = everything;
 //             by and rev = the sorting, txt = what is searched for, see search.js. The picks of an open question are in state.sf.pick, as in My stock
-//   state.uq  which filter is being asked for: c, b, p, k or st
+//   state.uq  which filter is being asked for: c, y, g, b, p, k or st
 
 const SUPPLY_FILTERS = {
   c: {
@@ -21112,16 +21443,35 @@ const SUPPLY_FILTERS = {
     },
     of(s) {
       if (ralText(s.ral)) return colourGroups(s.ral);
+      if (toneOf(s)) return TONES[toneOf(s)][2];
       const named = wordGroups(s.col);
       return named.length ? named : [s.col ? 'other' : 'none'];
     },
     mark: groupDot,
     some: 1, // there are many, so only those he has
   },
-  b: {
+  y: {
     name: tr('Type'),
     title: tr('Filter by type'),
     all: tr('All types'),
+    values: {
+      ...Object.fromEntries(Object.entries(PAINT_TYPES).map(([k, { name }]) => [k, name])),
+      none: tr('Not entered'),
+    },
+    of: (s) => [typeName(s) ? s.type : 'none'],
+    some: 1,
+  },
+  g: {
+    name: tr('Sheen'),
+    title: tr('Filter by sheen'),
+    all: tr('Any sheen'),
+    values: { ...SHEENS, none: tr('Not entered') },
+    of: (s) => [sheenName(s) ? s.sheen : 'none'],
+  },
+  b: {
+    name: tr('Base'),
+    title: tr('Filter by base'),
+    all: tr('Any base'),
     values: { ...BASES, none: tr('Not entered') },
     of: (s) => [s.base || 'none'],
   },
@@ -21147,14 +21497,16 @@ const SUPPLY_FILTERS = {
     of: (s) => [s.q && s.k !== 'piece' && 'full', s.o && 'open', s.low && 'low'],
   },
 };
-const filtersOf = (tab) => (tab === 'paint' ? ['c', 'b', 'p', 'st'] : ['k', 'st']);
-const blankSupplyFilter = () => ({ c: [], b: [], p: [], k: [], st: [], txt: null });
+const filtersOf = (tab) => (tab === 'paint' ? ['c', 'y', 'g', 'b', 'p', 'st'] : ['k', 'st']);
+const blankSupplyFilter = () => ({ c: [], y: [], g: [], b: [], p: [], k: [], st: [], txt: null });
 const supplyFilter = () => {
   const tab = state.tab === 'paint' ? 'paint' : 'hardware';
   state.uf ??= {};
   const f = (state.uf[tab] ??= blankSupplyFilter());
   f.c ??= []; // since 0.61
   f.p ??= []; // since 0.90
+  f.y ??= []; // these two since 0.113
+  f.g ??= [];
   if (tab === 'paint' && f.by === 'left') f.by = f.rev = undefined; // gone for paint since 0.111
   return f;
 };
@@ -21553,6 +21905,9 @@ const supplyWords = (s) =>
     supplyName(s),
     colourText(s),
     isRal(s.ral) && ralOther(s.ral),
+    s.ral === CLEAR && 'transparent',
+    typeName(s),
+    sheenName(s),
     BASES[s.base],
     KINDS[s.k] || CONTAINERS[s.k],
     s.loc,
@@ -23860,9 +24215,12 @@ function ownWords(g, words, wide, size, font) {
   while (all.length && fits([...first, all[0]].join(' '), size * 0.7)) first.push(all.shift());
   return [first.join(' '), all.join(' ')].filter(Boolean).map(cut);
 }
-// ral: a code, CLEAR or nothing, col: the colour in his own words instead. Returns a canvas
-function containerCard({ ml, ral, col }, { wide, high }, font) {
-  const W = 560,
+// p: the paint, of which the size and the colour are on it. Returns a canvas
+function containerCard(p, { wide, high }, font) {
+  const { ml, ral } = p,
+    tone = !ralText(ral) && toneOf(p),
+    col = toneName(p.tone) || p.col,
+    W = 560,
     H = Math.round((W * high) / wide),
     c = document.createElement('canvas'),
     g = c.getContext('2d'),
@@ -23900,6 +24258,13 @@ function containerCard({ ml, ral, col }, { wide, high }, font) {
   if (known) {
     g.fillStyle = ralColour(ral);
     g.fillRect(m, m, inner, field);
+  } else if (tone) {
+    g.fillStyle = TONES[tone][1];
+    g.fillRect(m, m, inner, field);
+    g.globalCompositeOperation = 'soft-light';
+    g.drawImage(toneGrain(), 0, 0, 480, 240, m, m, inner, inner / 2);
+    if (field > inner / 2) g.drawImage(toneGrain(), 0, 0, 480, 240, m, m + inner / 2, inner, inner / 2);
+    g.globalCompositeOperation = 'source-over';
   } else if (ral === CLEAR) {
     const many = 8,
       box = inner / many;
@@ -23909,13 +24274,13 @@ function containerCard({ ml, ral, col }, { wide, high }, font) {
         if ((i + n) % 2) g.fillRect(m + i * box, m + n * box, box, Math.min(box, field - n * box));
   }
   // an edge where the field would not end otherwise
-  g.globalAlpha = known ? 0.3 : 1;
+  g.globalAlpha = known || tone ? 0.3 : 1;
   g.lineWidth = hair;
   g.strokeRect(m, m, inner, field);
   g.globalAlpha = 1;
   g.fillStyle = ink;
-  const title = known ? `RAL ${ral}` : ral === CLEAR ? tr('Transparent') : own[0] || tr('No colour'),
-    name = known ? ralName(ral) : ral === CLEAR ? '' : col ? tr('No RAL code') : tr('Not entered'),
+  const title = known ? `RAL ${ral}` : ral === CLEAR ? tr('Colourless') : own[0] || tr('No colour'),
+    name = known ? ralName(ral) : ral === CLEAR ? '' : tone ? '' : col ? tr('No RAL code') : tr('Not entered'),
     size = ml < 1000 ? `${ml} ml` : `${decimal(ml / 1000)} l`;
   // RAL is what paint is ordered by. HEX, RGB or CMYK are for screens and printers and have no place on a tin
   const y = H - W * 0.62;
@@ -24076,14 +24441,13 @@ function pileUp(items, wide, high) {
     );
   items.forEach((e, i) => {
     const { w, d, h, span, ears, each } = piles[i],
-      { k, ml, ral, col, o } = e.p,
+      { k, ml, ral, o } = e.p,
       // the open ones are in front; as long as there are others too, one of those is among those drawn
       open = supplyTotal(e.p) > o ? Math.min(o, each.length - 1) : supplyTotal(e.p);
     Object.assign(e, {
       k,
       ml,
       ral,
-      col,
       scale,
       each: each.map((spot, n) => [...spot, n < open]),
       wide: span * scale,
@@ -24110,7 +24474,7 @@ function measureContainers(W, H) {
 function paintCard(e) {
   if (e.card) return;
   const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
-  e.card = containerCard(e, part.place, getComputedStyle($('phone')).fontFamily);
+  e.card = containerCard(e.p, part.place, getComputedStyle($('phone')).fontFamily);
   e.note = e.each.some((one) => one[3]) ? openCard(e.card) : null;
 }
 function dropCard(e) {
@@ -24165,15 +24529,15 @@ DECK_KINDS.paint = {
   card: ({ p: s }) => [
     `<strong>${nameHtml(s)}</strong>`,
     [
-      [tr('Type'), BASES[s.base] || '–'],
+      [tr('Type'), typeName(s) || '–'],
       [tr('Size'), s.ml < 1000 ? `${s.ml} ml` : `${decimal(s.ml / 1000)} l`],
       [tr('Quantity'), supplyTotal(s) + (s.o ? tr`, ${s.o} open` : '')],
-      [tr('Colour'), s.ral ? `${ralDot(s.ral)} ${esc(ralText(s.ral))}` : esc(s.col || '–')],
+      [tr('Colour'), colourText(s) ? `${colourDot(s)} ${esc(colourText(s))}` : '–'],
       ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc)) || '–']]),
     ],
   ],
   dots: ({ p }) => dotsButton('supplymenu', p.id, nameHtml(p), { id: 'deckmenu' }),
-  words: ({ p }) => [supplyName(p), isRal(p.ral) && ralName(p.ral), p.ral === CLEAR && tr('Transparent'), amountText(p)].filter(Boolean).join(', '), // prettier-ignore
+  words: ({ p }) => [supplyName(p), isRal(p.ral) && ralName(p.ral), p.ral === CLEAR && tr('Colourless'), amountText(p)].filter(Boolean).join(', '), // prettier-ignore
   tap: 'opensupply',
   hold: 'supplymenu',
   row: 'supply-',
@@ -25248,7 +25612,7 @@ function paintBuying() {
 const supplyLine = (s) =>
   nameHtml(s) +
   (inPaint(s) ? `, ${midSentence(paintSize(s)).replace(/(\d) /, '$1\u00a0')}` : '') +
-  (isRal(s.ral) ? `, RAL\u00a0${s.ral}` : s.col ? `, ${esc(s.col)}` : '');
+  (colourShort(s) ? `, ${esc(colourShort(s)).replace('RAL ', 'RAL\u00a0')}` : '');
 const mostToBuy = () => (buying.s ? MOST_SUPPLY : MOST);
 
 // without a project, as one line per size
@@ -26276,11 +26640,14 @@ const shareSupply = async (s) => {
     photo = first && (await loadPicture(first));
   return paintShare({
     title: screwName(s),
-    middle: isRal(s.ral) ? withSample(photo, ralColour(s.ral)) : photo,
+    middle: isRal(s.ral)
+      ? withSample(photo, ralColour(s.ral))
+      : toneOf(s)
+        ? withSample(photo, TONES[toneOf(s)][1])
+        : photo,
     cells: [
       ...(inPaint(s) ? [[sizeBeside(s)]] : []),
-      ...(BASES[s.base] ? [[BASES[s.base]]] : []),
-      ...(colourText(s) ? [[colourText(s)]] : []),
+      ...[typeName(s), sheenName(s), BASES[s.base], colourSaid(s)].filter(Boolean).map((x) => [x]),
       [amountText(s)],
       ...(s.no ? [[tr`Item no. ${s.no}`]] : []),
     ],
@@ -27978,7 +28345,7 @@ const unsavedPiece = () => {
     : null;
 };
 // without a name yet: a size of his own, or the question after it answered. The size that was filled in is no answer
-const begunPaint = (sup) => sup && inPaint(sup) && toNumber(sup.amt) > 0 && (!sup.usual || sup.base !== undefined);
+const begunPaint = (sup) => sup && inPaint(sup) && toNumber(sup.amt) > 0 && (!sup.usual || !!sup.type || !!sup.base);
 // the same for hardware or paint
 const unsavedSupply = () => {
   const { sup, hist, v, flow, tab } = state;
@@ -29532,7 +29899,7 @@ function windowItems() {
   }
   for (const s of state.supplies)
     put('u:' + s.id, {
-      ...only(s, ['id', 'k', 'name', 'q', 'o', 'ml', 'len', 'd', 'base', 'ral', 'col']),
+      ...only(s, ['id', 'k', 'name', 'q', 'o', 'ml', 'len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'col']),
       pics: s.pics,
     });
   return out;
@@ -30947,7 +31314,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-29b7133f') {
+    if (all.length && all.at(-1) !== 'sheet-stock-31fe95c2') {
       due = true;
       swap();
     }

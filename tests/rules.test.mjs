@@ -29,6 +29,7 @@ const files = [
   'days',
   'similar',
   'ral',
+  'paint-types',
   'textures',
   'parts',
   'backup',
@@ -36,7 +37,7 @@ const files = [
   'paint-row',
 ];
 const names =
-  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readSaved readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
+  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readSaved readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace TONES toneOf readPaintType setPaintType readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
 const load = (language) =>
   new Function(
     'document',
@@ -969,9 +970,17 @@ test('hardware and paint: similar names are worth a question, real differences a
     ['10', '20'],
   ])
     assert.ok(!alike(paint(a), paint(b)), `${a} is not ${b}`);
-  const white = paint('White paint', { ral: '9010', base: 'water', no: 'A1' });
+  const white = paint('White paint', { type: 'lacquer', sheen: 'satin', ral: '9010', base: 'water', no: 'A1' });
   assert.ok(alike(white, paint('White paint')), 'not said is no difference');
-  for (const more of [{ ml: 2500 }, { ral: '9016' }, { base: 'solvent' }, { no: 'A2' }, { k: 'can' }])
+  for (const more of [
+    { ml: 2500 },
+    { ral: '9016' },
+    { base: 'solvent' },
+    { no: 'A2' },
+    { k: 'can' },
+    { type: 'wall' },
+    { sheen: 'matt' },
+  ])
     assert.ok(!alike(white, { ...white, ...more }), JSON.stringify(more));
   assert.ok(alike(white, { ...white, k: 'tin' }), 'a tin or a bucket is no other paint');
   assert.ok(alike(white, paint('Something else', { no: 'A1' })), 'the same item number');
@@ -1157,4 +1166,42 @@ test('two devices take the samples out of the same entry at the same time: nothi
     task = { id: 'blades', text: 'Blades', done: 0, last: time, was: 0, s: time },
     ticked = { ...task, done: 1, last: 9e11, was: time };
   assert.deepEqual(app.mergeItem('t', task, { id: 'blades', text: 'Blades', done: 0, last: 0, was: 0 }, ticked), { id: 'blades', text: 'Blades', done: 1, last: 9e11, was: 0 }); // prettier-ignore
+});
+
+test('what a paint is decides which colours and sheens it can have', () => {
+  const as = (type, s) => {
+    app.setPaintType(s, type);
+    return app.readPaintType(s).type === type && [s.ral || '', s.tone || '', s.col || '', s.sheen || ''].join('|');
+  };
+  assert.equal(as('clear', { ral: '9010', sheen: 'matt' }), 'clear|||matt');
+  assert.equal(as('wall', { ral: 'clear' }), '|||', 'a wall paint is never colourless');
+  assert.equal(as('oil', { ral: 'clear' }), 'clear|||');
+  assert.equal(as('lacquer', { tone: 'walnut' }), '||Walnut|', 'a tone is kept as a word');
+  assert.equal(
+    as('stain', { tone: 'walnut', sheen: 'high' }),
+    '|walnut||',
+    'the gloss of a stain is that of its top coat',
+  );
+  // from a backup: only what is known, and one colour at most
+  assert.deepEqual(app.readPaintType({ type: 'constructor', sheen: 'x', tone: 'toString' }), {});
+  assert.deepEqual(app.readPaintType({ type: 'glaze', sheen: 'matt', tone: 'teak', ral: '3000' }), { type: 'glaze', sheen: 'matt' }); // prettier-ignore
+});
+test('a wood tone is recognised in the words on the tin, and stands among the browns', () => {
+  const tone = (col, type = 'glaze') => app.toneOf({ type, col });
+  for (const [words, k] of [
+    ['Osmo 3166 Nussbaum', 'walnut'],
+    ['Nussbaum dunkel', 'walnutdark'],
+    ['dark walnut', 'walnutdark'],
+    ['Eiche hell', 'oaklight'],
+    ['black walnut', 'walnut'],
+    ['Anthrazitgrau', 'anthracite'],
+    ['Weiß', 'white'],
+    ['like the door', ''],
+  ])
+    // prettier-ignore
+    assert.equal(tone(words), k, words);
+  assert.equal(tone('walnut', 'wall'), '', 'only on what tints');
+  const at = (s) => app.colourPlace(s);
+  assert.ok(at({ tone: 'walnut' }) > at({ ral: '5017' }) && at({ tone: 'walnut' }) < at({ ral: '9010' }));
+  assert.ok(at({ tone: 'black' }) < at({ ral: 'clear' }));
 });
