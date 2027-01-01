@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.107',
+    '1 Jan 2027, 14:36',
+    [
+      'Frosted glass where something lies over the page. The bar at the top and the one at the bottom let what scrolls under them shine through, blurred, on every screen that scrolls.',
+      'The same for the menu that says what a list is sorted by, and for the small buttons in the corner of the drawing on the page of a piece.',
+      'While a menu or a question is open from below, the page behind it is out of focus. The menu or question itself stays solid, and so does the message with Undo.',
+      'The last line of every screen can still be scrolled clear of the button at the bottom.',
+      'Where the phone is set to less transparency or more contrast, everything stays solid as before.',
+    ],
+  ],
+  [
     '0.106',
     '1 Jan 2027, 14:36',
     [

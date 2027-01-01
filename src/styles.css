@@ -28,6 +28,11 @@
   --on-tag: #ffd0cb;
   --mark: #ff5348;
   --dim: rgba(8, 5, 5, 0.66);
+  /* frosted glass, for what lies over the page: solid here, see-through further down where the phone can blur what is behind */
+  --glass-bar: var(--bg);
+  --glass-pop: var(--pop);
+  --glass-fill: var(--fill);
+  --frost: none;
   --float: 0 14px 40px rgba(0, 0, 0, 0.5);
   --shade: rgba(0, 0, 0, 0.5);
   --glow: 0.055; /* how much light lies on the floor under the big drawing, and the shadow on it */
@@ -39,6 +44,18 @@
   --text: 20px; /* everything reads at arm's length */
   --tap: 76px;
 } /* smallest height of a main button */
+/* Tuned so that the text keeps its contrast (4.5 or more) with a light board right behind it. More blur than 10 px leaves sharp letters
+   in some browsers */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media not ((prefers-reduced-transparency: reduce) or (prefers-contrast: more)) {
+    :root {
+      --glass-bar: color-mix(in srgb, var(--bg) 62%, transparent);
+      --glass-pop: color-mix(in srgb, var(--pop) 74%, transparent);
+      --glass-fill: color-mix(in srgb, var(--fill) 62%, transparent);
+      --frost: blur(10px) saturate(1.5);
+    }
+  }
+}
 /* which job am I in, and how far along */
 /* one bar for everything about moving around: back, where you are, home */
 #head {
@@ -57,11 +74,26 @@
 /* above a stretched screen, see stretch.js */
 #phone:not(.athome) #head {
   position: relative;
-  z-index: 1;
-  background: var(--bg);
+  z-index: 5; /* above all of the page, which scrolls through under both bars */
 }
-#bar {
-  background: var(--bg);
+/* The glass reaches 24 px further than what it belongs to and is cut off there: near its own edge a browser may blur less, and the
+   letters behind it would show */
+#phone:not(.athome) #head::before,
+#bar::before,
+.menu::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -24px;
+  clip-path: inset(24px);
+  background: var(--glass-bar);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+  pointer-events: none;
+}
+.menu::before {
+  clip-path: inset(24px round var(--radius));
+  background: var(--glass-pop);
 }
 /* no second effect from the browser on top of ours */
 .ownstretch,
@@ -313,10 +345,20 @@ textarea:focus-visible {
   color: var(--ink);
   overflow: hidden;
 }
+/* The page goes on under the bar at the top and the one at the bottom. How high they are is measured in bars.js. Not on the home
+   screen, and not while typing, when every bit of room counts. A screen that needs other space sets --pad-top and --pad-bottom */
+#phone:not(.athome, .typing) {
+  --over-top: var(--head-high, 0px);
+  --over-bottom: var(--bar-high, 0px);
+}
 #view {
+  --pad-top: 20px;
+  --pad-bottom: 28px;
   flex: 1;
   overflow-y: auto;
-  padding: 20px var(--side) 28px;
+  margin-block: calc(-1 * var(--over-top, 0px)) calc(-1 * var(--over-bottom, 0px));
+  padding: calc(var(--pad-top) + var(--over-top, 0px)) var(--side) calc(var(--pad-bottom) + var(--over-bottom, 0px));
+  scroll-padding-block: calc(var(--over-top, 0px) + 10px) calc(var(--over-bottom, 0px) + 10px);
   display: grid;
   gap: 20px;
   align-content: start;
@@ -328,11 +370,11 @@ textarea:focus-visible {
   grid-template-rows: minmax(min-content, 1fr) minmax(min-content, min(66%, 500px));
   grid-auto-rows: auto;
   gap: 12px;
-  padding-bottom: 14px;
+  --pad-bottom: 14px;
 }
 #bar {
   position: relative;
-  z-index: 2;
+  z-index: 5;
   flex: none;
   display: grid;
   padding: 12px var(--side) max(16px, env(safe-area-inset-bottom));
@@ -591,7 +633,7 @@ ul.plain {
 #view:has(.corner) {
   align-content: stretch;
   grid-auto-rows: minmax(max-content, 1fr);
-  padding-bottom: 0;
+  --pad-bottom: 0px;
 }
 canvas.box[data-corner] {
   position: absolute;
@@ -1285,7 +1327,6 @@ h1 > #howmany {
   width: min(270px, 100%);
   padding: 6px;
   border-radius: var(--radius);
-  background: var(--pop);
   box-shadow:
     0 0 0 1px var(--rim),
     var(--float);
@@ -1895,6 +1936,12 @@ canvas.flat {
 .drawtools > * {
   pointer-events: auto;
 }
+/* these lie on the drawing itself */
+#phone #view .drawtools .viewswitch {
+  background: var(--glass-fill) padding-box;
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+}
 #view .drawtools {
   margin-top: -71px;
 }
@@ -2106,7 +2153,7 @@ button.stage,
 @media (max-height: 700px) {
   #view:has(canvas.live) {
     gap: 12px;
-    padding-top: 14px;
+    --pad-top: 14px;
   }
 }
 .cutkey {
@@ -2578,8 +2625,16 @@ button.stage {
 #sheet.out {
   transition: transform 0.18s ease-in;
 }
+/* the page behind a menu or a question goes out of focus; what is in front stays solid, as it is there to be read */
 #sheet::backdrop {
   background: var(--dim);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  #sheet::backdrop {
+    background: rgba(8, 5, 5, 0.5);
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
+  }
 }
 @keyframes rise {
   from {
@@ -3370,7 +3425,7 @@ input[type='date'] {
 /* takes no room itself, so the message floats over the page, right above the bottom bar, and nothing moves when it comes or goes */
 #toast {
   position: relative;
-  z-index: 3; /* above the cards of a page, which would take the tap on Undo */
+  z-index: 6; /* above the cards of a page, which would take the tap on Undo */
   flex: none;
   height: 0;
 }
@@ -3402,7 +3457,7 @@ input[type='date'] {
 #view.ended,
 #view:has(> .summary .tolist),
 #view:has(> .summary + .still) {
-  padding-bottom: 110px;
+  --pad-bottom: 110px;
 }
 #undo.slide {
   transition:
@@ -3419,7 +3474,8 @@ input[type='date'] {
 }
 .typing #view {
   flex: 0 1 auto;
-  padding-block: 12px 10px;
+  --pad-top: 12px;
+  --pad-bottom: 10px;
   gap: 10px;
 }
 .typing #view h1 {
@@ -5034,7 +5090,7 @@ button small > .ral {
 #view:has(#deck) {
   display: flex;
   flex-direction: column;
-  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  --pad-bottom: max(10px, env(safe-area-inset-bottom));
 }
 #view:has(#deck) > * {
   flex: none;

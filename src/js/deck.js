@@ -617,7 +617,7 @@ Object.assign(actions, {
   },
   deck() {
     const v = $('view'),
-      top = v.getBoundingClientRect().top,
+      top = seenTop(),
       // the first card in full view, unless the list is still at its beginning
       first = v.scrollTop > 40 && [...document.querySelectorAll(`#view [id^=${deckKind().row}]`)].find((e) => e.getBoundingClientRect().top >= top); // prettier-ignore
     if (!deckOn()) deckId = first ? +(first.dataset.v || first.id.slice(deckKind().row.length)) : 0;

@@ -26,9 +26,9 @@ const UNDO_SCREENS = [
 let tappedId = '';
 function keepInView(room) {
   const v = $('view'),
-    row = tappedId && v.clientHeight < room && $(tappedId);
+    row = tappedId && seenBottom() < room && $(tappedId);
   if (!row || !v.contains(row)) return;
-  const below = (row.closest('li') || row).getBoundingClientRect().bottom + 12 - v.getBoundingClientRect().bottom;
+  const below = (row.closest('li') || row).getBoundingClientRect().bottom + 12 - seenBottom();
   if (below > 0) v.scrollBy({ top: below, behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 function render() {
@@ -45,7 +45,7 @@ function render() {
   const act = typed && !state.err ? '' : el?.id,
     v = $('view'),
     top = v.scrollTop,
-    room = v.clientHeight;
+    room = seenBottom();
   tidyProjects();
   if (screenIsStale()) {
     state.v = 'home';
@@ -72,6 +72,7 @@ function render() {
   v.innerHTML = newsHtml() + (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';
   onlyForGuests($('head'), v, $('bar'));
+  measureBars();
   const u = $('undo');
   u.hidden = !(state.undo && (state.undo.stays ? state.v === 'home' : UNDO_SCREENS.includes(state.v)));
   const on =

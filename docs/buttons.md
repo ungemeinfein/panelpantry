@@ -19,6 +19,10 @@ A number with a small i beside it is no action: a tap only explains it, so it ha
 
 Never put an action into a row of a card that looks like the facts beside it. The two exceptions are screens that consist of nothing but choices: the answers to a question, and "Check and save", where every line leads to its question.
 
+## What lies over the page
+
+Both bars, the sort menu and the small buttons on a drawing are frosted glass: what is behind shines through, blurred. Use `--glass-bar`, `--glass-pop` or `--glass-fill` together with `--frost` from the top of `styles.css`, never a see-through colour of your own. They are tuned so that text stays readable with a light board right behind it, and turn solid where the phone asks for it. Anything there to be read or answered (cards, menus and questions from below, the message with Undo) stays solid; the page behind a question is blurred instead.
+
 ## What stays at the bottom
 
 The bar at the bottom never scrolls away. It holds only what the screen is for:

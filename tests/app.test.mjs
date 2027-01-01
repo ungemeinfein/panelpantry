@@ -576,6 +576,42 @@ test('the cutting plan: one switch for every drawing with cuts, remembered, and 
     assert.match(await page.locator('#full').innerText(), /Saw blade 2.8 mm, included/);
   }));
 
+test('the page scrolls through under both bars, and nothing stays hidden behind them', () =>
+  phone(async (page) => {
+    const places = () =>
+      page.evaluate(() => {
+        const at = (e) => e.getBoundingClientRect(),
+          view = document.querySelector('#view');
+        return {
+          screen: at(document.querySelector('#phone')),
+          head: at(document.querySelector('#head')),
+          bar: at(document.querySelector('#bar')),
+          view: at(view),
+          first: at([...view.children].find((e) => at(e).height > 2)),
+          last: at(view.lastElementChild),
+        };
+      });
+    const toEnd = () => page.locator('#view').evaluate((v) => (v.scrollTop = v.scrollHeight));
+    await page.tap('#b-start-stock');
+    let now = await places();
+    assert.equal(now.view.top, now.screen.top);
+    assert.ok(now.first.top >= now.head.bottom + 10, 'it starts below the bar');
+    // what the app scrolls to is not under the bar either
+    await toEnd();
+    await page.locator('#view .piece').first().evaluate((e) => e.scrollIntoView({ block: 'start' })); // prettier-ignore
+    assert.ok((await page.locator('#view .piece').first().boundingBox()).y >= now.head.bottom);
+    await page.locator('#view .piece').first().tap();
+    await page.waitForSelector('#bar .seg');
+    await toEnd();
+    now = await places();
+    assert.equal(now.view.bottom, now.screen.bottom);
+    assert.ok(now.bar.height > 60 && now.last.bottom <= now.bar.top - 10, 'the end comes clear of the buttons');
+    const glass = (id) => page.locator(id).evaluate((e) => getComputedStyle(e, '::before').backdropFilter);
+    assert.match(await glass('#bar'), /blur/);
+    await page.emulateMedia({ contrast: 'more' });
+    assert.equal(await glass('#bar'), 'none', 'solid for whoever asked for more contrast');
+  }));
+
 test('a finger on the drawing turns it, beside it the page scrolls', () =>
   phone(
     async (page, context) => {
