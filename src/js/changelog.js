@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.96',
+    '1 Jan 2027, 11:01',
+    [
+      'Open a sheet from the stack, and that same sheet turns into its place on the page of the piece while everything else appears around it. Going back, it returns to its place in the stack. In My stock and in Find; a touch ends the movement at once.',
+      'The grain on a sheet in the stack is the same as on its drawing, and so are the figures of its number.',
+    ],
+  ],
+  [
     '0.95.1',
     '1 Jan 2027, 10:53',
     [

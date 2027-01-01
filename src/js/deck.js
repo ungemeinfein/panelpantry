@@ -120,14 +120,15 @@ function measureDeck() {
       share = shortSide(p) / longSide(p);
     e.side = edge(!across, e.high);
     e.top = edge(across, e.wide);
-    e.plain = e.face = across ? [top, share, 1, 0] : [top, 1, share, 1];
+    e.plain = e.face = across ? [top, share, 1, 2] : [top, 1, share, 1];
   }
 }
 // The face with all that is on it: wood, reserved areas, cuts and the number. Until then it is plain wood
-function paintSheet(e) {
+// number: where and how large, fine: how much sharper than it is needed in the stack (both for flight.js)
+function paintSheet(e, number = e.number, fine = 1) {
   if (e.face !== e.plain) return;
   const { p, areas } = e,
-    d = Math.min(devicePixelRatio || 1, 2),
+    d = Math.min(devicePixelRatio || 1, 2) * fine,
     face = document.createElement('canvas'),
     g = face.getContext('2d'),
     [wood, sx, sy, turned] = e.plain;
@@ -135,11 +136,10 @@ function paintSheet(e) {
   face.height = Math.max(1, Math.round(e.high * d));
   // upright: the pictures have the grain from left to right
   g.save();
-  if (turned) {
-    g.translate(face.width, 0);
-    g.rotate(Math.PI / 2);
-  }
-  g.drawImage(wood, 0, 0, wood.width * sx, wood.height * sy, 0, 0, ...(turned ? [face.height, face.width] : [face.width, face.height])); // prettier-ignore
+  // and the number lies on the same spot of the grain as on the other drawings
+  if (turned === 1) g.transform(0, -1, -1, 0, face.width, face.height);
+  else g.transform(1, 0, 0, -1, 0, face.height);
+  g.drawImage(wood, 0, 0, wood.width * sx, wood.height * sy, 0, 0, ...(turned === 1 ? [face.height, face.width] : [face.width, face.height])); // prettier-ignore
   g.restore();
   const k = face.height / longSide(p),
     // measured from the lower right corner, so they lie to the number as on the other drawings
@@ -170,7 +170,7 @@ function paintSheet(e) {
     g.setLineDash([]);
   }
   // what Find would cut from it, red as everywhere
-  const red = getComputedStyle($('deck')).getPropertyValue('--cut');
+  const red = getComputedStyle($('phone')).getPropertyValue('--cut');
   for (const cut of e.cuts) {
     g.globalAlpha = 0.24;
     g.fillStyle = red;
@@ -181,8 +181,8 @@ function paintSheet(e) {
     outline(area(cut));
   }
   // the number, written on the wood in the top right corner as on every other drawing, and left out where it can't be read
-  if (e.number) {
-    const { high, middle } = e.number;
+  if (number) {
+    const { high, middle } = number;
     writeLetters(g, areas.no, (u, v) => [(e.wide - middle[1] + (u * high) / 100) * d, (e.high - middle[0] - (v * high) / 100) * d], penFor(p)); // prettier-ignore
   }
   e.face = [face, 1, 1, 0];

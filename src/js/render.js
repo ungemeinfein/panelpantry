@@ -61,7 +61,8 @@ function render() {
   }[state.v];
   if (sz && shownScreen !== state.v && !toNumber(state[sz[0]][sz[1]]))
     state[sz[0]][sz[1]] = String(Math.min(sz[2], state[sz[0]].max || sz[2]));
-  const o = screens[state.v](),
+  const flight = beforeFlight(),
+    o = screens[state.v](),
     again = shownScreen === state.v,
     first = !shownScreen;
   $('head').innerHTML = headerHtml(o.nobar);
@@ -91,10 +92,11 @@ function render() {
   shownScreen = state.v;
   syncTape();
   if (fresh) glideTape();
-  paintDrawings(fresh && !(['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was))); // the same piece doesn't turn again
+  paintDrawings(fresh && !flight && !(['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was))); // the same piece doesn't turn again
   refreshSupplyOptions();
   paintWheel();
   placeDeck(was);
+  if (flight) takeOff(flight);
   placeFilters();
   paintReceipts();
   paintScanner();

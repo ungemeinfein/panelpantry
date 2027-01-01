@@ -147,9 +147,16 @@ function paintFaces(g, w, h, faces, m, t, turn) {
     }
 }
 const LETTERING = '650 100px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+// A canvas takes the shape of its figures (all equally wide, as everywhere in the app) from the page, so one that isn't part of it has to
+// lie here while it is written on
+const desk = document.createElement('div');
+desk.hidden = true;
+document.body.append(desk);
 // Writes on a surface letter by letter, each one leaning the way the wood leans at that spot.
 // spot(u, v): where a point lands on the screen; u along the line, v up from the middle of the letters, in a 100 px font
 function writeLetters(g, s, spot, colour, outline) {
+  const loose = !g.canvas.isConnected;
+  if (loose) desk.append(g.canvas);
   g.save();
   g.font = LETTERING;
   g.textAlign = 'left';
@@ -174,13 +181,14 @@ function writeLetters(g, s, spot, colour, outline) {
   if (outline) each((...a) => g.strokeText(...a)); // all outlines first, so none covers the letter before it
   each((...a) => g.fillText(...a));
   g.restore();
+  if (loose) g.canvas.remove();
 }
 // The number in the top right corner of a piece that stands upright: how high the letters are, how far from the edges, and what it covers,
 // as x and y from, x and y to, along and across from there. The same for every drawing, whatever the unit of W and L, one of which is 1 / k px.
 // Left out (0) where it can't be read, or where a cut would run through it
 const NUMBER_SIZE = 20, // px, in lists and in the stack
   NUMBER_SIZE_BIG = 26; // on the page of a piece
-const ruled = document.createElement('canvas').getContext('2d');
+const ruled = desk.appendChild(document.createElement('canvas')).getContext('2d');
 function numberOnWood(no, W, L, k, most) {
   ruled.font = LETTERING;
   const wide = ruled.measureText(no).width / 100,
@@ -374,6 +382,7 @@ function paintBox(cv) {
         ['long', side(L, W, 0, W, Y), 0.88, (L / U) * 100, Tu, turn],
         ['end', side(L, 0, L, W, Y), 0.76, (W / U) * 100, Tu],
       ].filter((f) => seen(f[1]));
+  if (big) cv.view = { cy, sy, cp, sp, k, D, T, ox, oy, sheets, drop }; // for the way from and to the stack, see flight.js
   const look = getComputedStyle(cv);
   g.save();
   if (big) {

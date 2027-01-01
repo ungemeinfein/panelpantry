@@ -55,11 +55,12 @@ void main(){ b = q; p = placeOf(q); nn = normalOf(n); gl_Position = eye*vec4(p,1
 ${SCENE_LIGHT}
 in vec3 p; in vec3 nn; in vec3 b; out vec4 o;
 uniform sampler2D wood; uniform vec4 size; uniform vec4 at; uniform int side; // 0 face, 1 right, 2 top
-uniform vec4 cut; // which share of the picture, and whether it is turned
+uniform vec4 plain; // how far it has become a plain drawing, and how bright its three sides are there
+uniform vec4 cut; // which share of the picture, and how it lies: 0 = as it is, 1 = its left side below and its top on the right, 2 = upside down
 uniform vec4 before; // the sheet in front of it: how far away, how far its edge lies back from this one's, its height, how parallel
 void main(){
-  vec2 s = side==0 ? vec2(b.x,1.-b.y) : side==1 ? vec2(1.-b.y,b.z) : vec2(b.x,b.z);
-  if(cut.z>.5) s = vec2(s.y,1.-s.x);
+  vec2 s = side==0 ? vec2(b.x,1.-b.y) : side==1 ? vec2(b.y,b.z) : vec2(1.-b.x,b.z);
+  if(cut.z>1.5) s.y = 1.-s.y; else if(cut.z>.5) s = 1.-s.yx;
   vec3 c = pow(texture(wood, s*cut.xy).rgb, vec3(2.2)), n = normalize(nn);
   // little light gets in between two sheets, and down to the floor
   float open = 1.-.45*exp(-p.y/16.);
@@ -70,12 +71,13 @@ void main(){
   if(size.w>0. && side==0) open *= .25;
   float sun = max(dot(n,toLamp),0.);
   vec3 light = vec3(.40,.37,.36)*open*(.8+.2*n.y) + vec3(1.14,1.08,.99)*(sun>0. ? sun*lit(p,n)*(.88+.2*smoothstep(0.,420.,p.y)) : 0.);
+  vec3 drawn = pow(c, vec3(1./2.2))*(side==0 ? (size.w>0. ? .5 : 1.)*plain.y : side==1 ? plain.z : plain.w);
   c *= light;
   // the corners are a little rounded and catch the light
   vec2 px = side==0 ? vec2((1.-b.x)*size.x,(1.-b.y)*size.y) : side==1 ? vec2(b.z*size.z,(1.-b.y)*size.y) : vec2(b.z*size.z);
   float rim = 1.-smoothstep(0.,1.1,min(px.x,px.y));
   c += rim*.16*light*vec3(1,.95,.86);
-  o = vec4(pow(c, vec3(1./2.2)),1);
+  o = vec4(mix(pow(c, vec3(1./2.2)), drawn, plain.x),1);
 }`,
   ],
   floor: [
@@ -218,7 +220,8 @@ const sceneSpot = ({ width, height, floor, far }, [x, y, z]) => {
 };
 // The sheets: { x, z, a, wide, high, deep, slabs: [how far back each of several alike stands], face, top, side }, each picture as
 // [canvas, share in x, share in y, turned], from the left to the right
-function drawScene(camera, sheets, sharp) {
+// absent: one of them that casts its shadow but isn't drawn, as it is on its way somewhere else
+function drawScene(camera, sheets, sharp, absent) {
   const { cv, gl, programs, map } = scene,
     { width, height, floor, far } = camera,
     c = Math.cos(SCENE_TILT),
@@ -308,7 +311,9 @@ function drawScene(camera, sheets, sharp) {
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   at = use('board');
   gl.uniform1i(at.wood, 0);
+  gl.uniform4f(at.plain, 0, 1, 1, 1);
   sheets.forEach((e, i) => {
+    if (e === absent) return;
     const b = sheets[i - 1],
       dx = b ? e.x - b.x : 0,
       dz = b ? e.z - b.z : 0,
@@ -319,7 +324,7 @@ function drawScene(camera, sheets, sharp) {
       stand(at, e, slab);
       [slab ? e.plain : e.face, e.side, e.top].forEach(([canvas, sx, sy, turned], n) => {
         gl.bindTexture(gl.TEXTURE_2D, scenePicture(canvas));
-        gl.uniform4f(at.cut, sx, sy, turned ? 1 : 0, 0);
+        gl.uniform4f(at.cut, sx, sy, turned, 0);
         gl.uniform1i(at.side, n);
         gl.drawArrays(gl.TRIANGLES, n * 6, 6);
       });
@@ -337,4 +342,71 @@ function drawScene(camera, sheets, sharp) {
   gl.drawArrays(gl.TRIANGLES, 30, 6);
   // pictures nobody needs any more
   for (const canvas of [...scene.pictures.keys()].slice(0, Math.max(0, scene.pictures.size - 90))) dropPicture(canvas);
+}
+// One sheet by itself, anywhere in the picture and turned in any way, see flight.js for what a pose is. plain: 0 = lit as in the stack,
+// 1 = as on the drawings
+function drawLoose(width, height, sharp, e, pose, plain) {
+  const { cv, gl, programs, map } = scene,
+    { turn, middle, axis, scale, depth, deep, slabs } = pose,
+    pw = Math.round(width * sharp),
+    ph = Math.round(height * sharp);
+  if (cv.width !== pw) cv.width = pw;
+  if (cv.height !== ph) cv.height = ph;
+  // the sheet stands straight in a room of its own, with the middle of its face at 0, 0, 0, and the camera goes around it
+  const reach = Math.hypot(e.wide, e.high, slabs.at(-1) + deep) * scale,
+    near = Math.max(0.05, 1 - reach * depth * 1.05),
+    back = 1 + reach * depth * 1.05,
+    A = (back + near) / (back - near),
+    B = (-2 * back * near) / (back - near),
+    along = (i) => [...turn.map((v) => v[i] * scale), 0],
+    w = along(2).map((v, i) => (i < 3 ? -v * depth : 1)),
+    row = (i, size, flip) => {
+      const c = (flip * (2 * axis[i] - size)) / size,
+        move = (flip * 2 * (middle[i] - axis[i])) / size;
+      return along(i).map((v, n) => (2 * v) / size + c * w[n] + (n === 3 ? move : 0));
+    },
+    eye = [row(0, width, 1), row(1, height, -1), w.map((v, i) => A * v + (i === 3 ? B : 0)), w],
+    lamp = unit(SCENE_LAMP),
+    at = programs.board.at;
+  for (const r of eye) r[3] -= (r[1] * e.high) / 2; // it stands on the floor of that room
+  // nothing stands between it and the lamp
+  for (const u of [1, 2]) {
+    gl.activeTexture(gl.TEXTURE0 + u);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, map.frame);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  for (const u of [1, 2]) {
+    gl.activeTexture(gl.TEXTURE0 + u);
+    gl.bindTexture(gl.TEXTURE_2D, map.texture);
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.disable(gl.BLEND);
+  gl.viewport(0, 0, pw, ph);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(programs.board.pr);
+  gl.uniformMatrix4fv(at.eye, false, new Float32Array([0, 1, 2, 3].flatMap((i) => eye.map((r) => r[i]))));
+  gl.uniformMatrix4fv(at.lamp, false, new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]));
+  gl.uniform3fv(at.toLamp, turn.map((v) => dot(v, lamp))); // prettier-ignore
+  gl.uniform3f(at.lampSize, 1000, 1000, 1000);
+  gl.uniform1i(at.dark, 1);
+  gl.uniform1i(at.depths, 2);
+  gl.uniform1i(at.wood, 0);
+  gl.uniform4f(at.at, e.wide / 2, 0, 1, 0);
+  gl.uniform4f(at.before, 1, 0, 0, 0);
+  gl.uniform4f(at.plain, plain, 1, 0.88, 0.76);
+  for (const slab of slabs) {
+    gl.uniform4f(at.size, e.wide, e.high, deep, slab);
+    [slab ? e.plain : e.face, e.side, e.top, e.plain, e.side, e.top].forEach(([canvas, sx, sy, turned], n) => {
+      gl.bindTexture(gl.TEXTURE_2D, scenePicture(canvas));
+      gl.uniform4f(at.cut, sx, sy, turned, 0);
+      gl.uniform1i(at.side, n % 3);
+      gl.drawArrays(gl.TRIANGLES, n * 6, 6);
+    });
+  }
 }

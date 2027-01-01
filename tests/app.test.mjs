@@ -354,6 +354,43 @@ test('My stock as a stack: the switch, pushing through it, opening, and back to 
     assert.equal(seen, true, 'the cards show the piece that was in front');
   }));
 
+test('a sheet turns from the stack into its place on the page and back, and nothing of that is left behind', () =>
+  phone(async (page) => {
+    const open = () =>
+        page.evaluate(() => (document.querySelector('#deckcard').click(), !!document.querySelector('.flight'))),
+      back = () => page.evaluate(() => (document.querySelector('#back').click(), !!document.querySelector('.flight'))),
+      landed = async () => {
+        await page.waitForFunction(() => !document.querySelector('.flight, .flying'));
+        return page.evaluate(() => {
+          const drawing = document.querySelector('#view canvas.box[data-big]'),
+            deck = document.querySelector('#deck canvas');
+          return drawing ? getComputedStyle(drawing).opacity : deck && deck.style.cssText;
+        });
+      };
+    await page.tap('#b-start-stock');
+    await page.tap('#deckswitch');
+    assert.equal(await open(), true);
+    assert.equal(await landed(), '1', 'the drawing is there');
+    assert.equal(await back(), true);
+    assert.equal(await landed(), '', 'the picture is back in the stack');
+    // going back while it is still on its way, and a touch ends it
+    await open();
+    await back();
+    await landed();
+    await open();
+    await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointerdown')));
+    assert.equal(await page.locator('.flight, .flying').count(), 0);
+    await back();
+    await landed();
+    // from a card, and for who wants no movement, the page is just there
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await open(), false);
+    assert.equal(await back(), false);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.tap('#deckswitch');
+    await page.locator('#view [id^=p-]').first().click();
+    assert.equal(await page.locator('.flight').count(), 0);
+  }));
 test('what Find has found as a stack: remembered by itself, in the order of the sorting, with the cut and what is tight', () =>
   phone(async (page) => {
     const find = async (...size) => {

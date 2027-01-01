@@ -5004,3 +5004,28 @@ button small > .ral {
     margin-left: auto;
   }
 }
+/* the sheet on its way between the stack and its page, see flight.js. It passes behind the card at the top, as the drawing does */
+#view.flying {
+  position: relative;
+}
+.flight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.flight canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.landing > .summary {
+  position: relative;
+  z-index: 3;
+}
+.flying > :not(.flight),
+#bar.flying > * {
+  animation: appear 0.34s 0.08s ease-out backwards;
+}

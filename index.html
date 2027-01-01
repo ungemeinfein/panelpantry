@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Fz53cvzTPpYbgt/JsRpopFwOt7pzfJ+jKHSUQEQBh9Y=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-s2Jv8b94kXGN7siK4LwCzuhxMsmDvHt3uQyT/oY0hmQ=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -5020,6 +5020,31 @@ button small > .ral {
   .links.sort:lang(de):has(h1) #deckswitch {
     margin-left: auto;
   }
+}
+/* the sheet on its way between the stack and its page, see flight.js. It passes behind the card at the top, as the drawing does */
+#view.flying {
+  position: relative;
+}
+.flight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.flight canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.landing > .summary {
+  position: relative;
+  z-index: 3;
+}
+.flying > :not(.flight),
+#bar.flying > * {
+  animation: appear 0.34s 0.08s ease-out backwards;
 }
 </style>
   </head>
@@ -11331,9 +11356,16 @@ function paintFaces(g, w, h, faces, m, t, turn) {
     }
 }
 const LETTERING = '650 100px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+// A canvas takes the shape of its figures (all equally wide, as everywhere in the app) from the page, so one that isn't part of it has to
+// lie here while it is written on
+const desk = document.createElement('div');
+desk.hidden = true;
+document.body.append(desk);
 // Writes on a surface letter by letter, each one leaning the way the wood leans at that spot.
 // spot(u, v): where a point lands on the screen; u along the line, v up from the middle of the letters, in a 100 px font
 function writeLetters(g, s, spot, colour, outline) {
+  const loose = !g.canvas.isConnected;
+  if (loose) desk.append(g.canvas);
   g.save();
   g.font = LETTERING;
   g.textAlign = 'left';
@@ -11358,13 +11390,14 @@ function writeLetters(g, s, spot, colour, outline) {
   if (outline) each((...a) => g.strokeText(...a)); // all outlines first, so none covers the letter before it
   each((...a) => g.fillText(...a));
   g.restore();
+  if (loose) g.canvas.remove();
 }
 // The number in the top right corner of a piece that stands upright: how high the letters are, how far from the edges, and what it covers,
 // as x and y from, x and y to, along and across from there. The same for every drawing, whatever the unit of W and L, one of which is 1 / k px.
 // Left out (0) where it can't be read, or where a cut would run through it
 const NUMBER_SIZE = 20, // px, in lists and in the stack
   NUMBER_SIZE_BIG = 26; // on the page of a piece
-const ruled = document.createElement('canvas').getContext('2d');
+const ruled = desk.appendChild(document.createElement('canvas')).getContext('2d');
 function numberOnWood(no, W, L, k, most) {
   ruled.font = LETTERING;
   const wide = ruled.measureText(no).width / 100,
@@ -11558,6 +11591,7 @@ function paintBox(cv) {
         ['long', side(L, W, 0, W, Y), 0.88, (L / U) * 100, Tu, turn],
         ['end', side(L, 0, L, W, Y), 0.76, (W / U) * 100, Tu],
       ].filter((f) => seen(f[1]));
+  if (big) cv.view = { cy, sy, cp, sp, k, D, T, ox, oy, sheets, drop }; // for the way from and to the stack, see flight.js
   const look = getComputedStyle(cv);
   g.save();
   if (big) {
@@ -12133,6 +12167,14 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.96',
+    '1 Jan 2027, 11:01',
+    [
+      'Open a sheet from the stack, and that same sheet turns into its place on the page of the piece while everything else appears around it. Going back, it returns to its place in the stack. In My stock and in Find; a touch ends the movement at once.',
+      'The grain on a sheet in the stack is the same as on its drawing, and so are the figures of its number.',
+    ],
+  ],
   [
     '0.95.1',
     '1 Jan 2027, 10:53',
@@ -16062,7 +16104,8 @@ function render() {
   }[state.v];
   if (sz && shownScreen !== state.v && !toNumber(state[sz[0]][sz[1]]))
     state[sz[0]][sz[1]] = String(Math.min(sz[2], state[sz[0]].max || sz[2]));
-  const o = screens[state.v](),
+  const flight = beforeFlight(),
+    o = screens[state.v](),
     again = shownScreen === state.v,
     first = !shownScreen;
   $('head').innerHTML = headerHtml(o.nobar);
@@ -16092,10 +16135,11 @@ function render() {
   shownScreen = state.v;
   syncTape();
   if (fresh) glideTape();
-  paintDrawings(fresh && !(['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was))); // the same piece doesn't turn again
+  paintDrawings(fresh && !flight && !(['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was))); // the same piece doesn't turn again
   refreshSupplyOptions();
   paintWheel();
   placeDeck(was);
+  if (flight) takeOff(flight);
   placeFilters();
   paintReceipts();
   paintScanner();
@@ -20018,11 +20062,12 @@ void main(){ b = q; p = placeOf(q); nn = normalOf(n); gl_Position = eye*vec4(p,1
 ${SCENE_LIGHT}
 in vec3 p; in vec3 nn; in vec3 b; out vec4 o;
 uniform sampler2D wood; uniform vec4 size; uniform vec4 at; uniform int side; // 0 face, 1 right, 2 top
-uniform vec4 cut; // which share of the picture, and whether it is turned
+uniform vec4 plain; // how far it has become a plain drawing, and how bright its three sides are there
+uniform vec4 cut; // which share of the picture, and how it lies: 0 = as it is, 1 = its left side below and its top on the right, 2 = upside down
 uniform vec4 before; // the sheet in front of it: how far away, how far its edge lies back from this one's, its height, how parallel
 void main(){
-  vec2 s = side==0 ? vec2(b.x,1.-b.y) : side==1 ? vec2(1.-b.y,b.z) : vec2(b.x,b.z);
-  if(cut.z>.5) s = vec2(s.y,1.-s.x);
+  vec2 s = side==0 ? vec2(b.x,1.-b.y) : side==1 ? vec2(b.y,b.z) : vec2(1.-b.x,b.z);
+  if(cut.z>1.5) s.y = 1.-s.y; else if(cut.z>.5) s = 1.-s.yx;
   vec3 c = pow(texture(wood, s*cut.xy).rgb, vec3(2.2)), n = normalize(nn);
   // little light gets in between two sheets, and down to the floor
   float open = 1.-.45*exp(-p.y/16.);
@@ -20033,12 +20078,13 @@ void main(){
   if(size.w>0. && side==0) open *= .25;
   float sun = max(dot(n,toLamp),0.);
   vec3 light = vec3(.40,.37,.36)*open*(.8+.2*n.y) + vec3(1.14,1.08,.99)*(sun>0. ? sun*lit(p,n)*(.88+.2*smoothstep(0.,420.,p.y)) : 0.);
+  vec3 drawn = pow(c, vec3(1./2.2))*(side==0 ? (size.w>0. ? .5 : 1.)*plain.y : side==1 ? plain.z : plain.w);
   c *= light;
   // the corners are a little rounded and catch the light
   vec2 px = side==0 ? vec2((1.-b.x)*size.x,(1.-b.y)*size.y) : side==1 ? vec2(b.z*size.z,(1.-b.y)*size.y) : vec2(b.z*size.z);
   float rim = 1.-smoothstep(0.,1.1,min(px.x,px.y));
   c += rim*.16*light*vec3(1,.95,.86);
-  o = vec4(pow(c, vec3(1./2.2)),1);
+  o = vec4(mix(pow(c, vec3(1./2.2)), drawn, plain.x),1);
 }`,
   ],
   floor: [
@@ -20181,7 +20227,8 @@ const sceneSpot = ({ width, height, floor, far }, [x, y, z]) => {
 };
 // The sheets: { x, z, a, wide, high, deep, slabs: [how far back each of several alike stands], face, top, side }, each picture as
 // [canvas, share in x, share in y, turned], from the left to the right
-function drawScene(camera, sheets, sharp) {
+// absent: one of them that casts its shadow but isn't drawn, as it is on its way somewhere else
+function drawScene(camera, sheets, sharp, absent) {
   const { cv, gl, programs, map } = scene,
     { width, height, floor, far } = camera,
     c = Math.cos(SCENE_TILT),
@@ -20271,7 +20318,9 @@ function drawScene(camera, sheets, sharp) {
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   at = use('board');
   gl.uniform1i(at.wood, 0);
+  gl.uniform4f(at.plain, 0, 1, 1, 1);
   sheets.forEach((e, i) => {
+    if (e === absent) return;
     const b = sheets[i - 1],
       dx = b ? e.x - b.x : 0,
       dz = b ? e.z - b.z : 0,
@@ -20282,7 +20331,7 @@ function drawScene(camera, sheets, sharp) {
       stand(at, e, slab);
       [slab ? e.plain : e.face, e.side, e.top].forEach(([canvas, sx, sy, turned], n) => {
         gl.bindTexture(gl.TEXTURE_2D, scenePicture(canvas));
-        gl.uniform4f(at.cut, sx, sy, turned ? 1 : 0, 0);
+        gl.uniform4f(at.cut, sx, sy, turned, 0);
         gl.uniform1i(at.side, n);
         gl.drawArrays(gl.TRIANGLES, n * 6, 6);
       });
@@ -20300,6 +20349,73 @@ function drawScene(camera, sheets, sharp) {
   gl.drawArrays(gl.TRIANGLES, 30, 6);
   // pictures nobody needs any more
   for (const canvas of [...scene.pictures.keys()].slice(0, Math.max(0, scene.pictures.size - 90))) dropPicture(canvas);
+}
+// One sheet by itself, anywhere in the picture and turned in any way, see flight.js for what a pose is. plain: 0 = lit as in the stack,
+// 1 = as on the drawings
+function drawLoose(width, height, sharp, e, pose, plain) {
+  const { cv, gl, programs, map } = scene,
+    { turn, middle, axis, scale, depth, deep, slabs } = pose,
+    pw = Math.round(width * sharp),
+    ph = Math.round(height * sharp);
+  if (cv.width !== pw) cv.width = pw;
+  if (cv.height !== ph) cv.height = ph;
+  // the sheet stands straight in a room of its own, with the middle of its face at 0, 0, 0, and the camera goes around it
+  const reach = Math.hypot(e.wide, e.high, slabs.at(-1) + deep) * scale,
+    near = Math.max(0.05, 1 - reach * depth * 1.05),
+    back = 1 + reach * depth * 1.05,
+    A = (back + near) / (back - near),
+    B = (-2 * back * near) / (back - near),
+    along = (i) => [...turn.map((v) => v[i] * scale), 0],
+    w = along(2).map((v, i) => (i < 3 ? -v * depth : 1)),
+    row = (i, size, flip) => {
+      const c = (flip * (2 * axis[i] - size)) / size,
+        move = (flip * 2 * (middle[i] - axis[i])) / size;
+      return along(i).map((v, n) => (2 * v) / size + c * w[n] + (n === 3 ? move : 0));
+    },
+    eye = [row(0, width, 1), row(1, height, -1), w.map((v, i) => A * v + (i === 3 ? B : 0)), w],
+    lamp = unit(SCENE_LAMP),
+    at = programs.board.at;
+  for (const r of eye) r[3] -= (r[1] * e.high) / 2; // it stands on the floor of that room
+  // nothing stands between it and the lamp
+  for (const u of [1, 2]) {
+    gl.activeTexture(gl.TEXTURE0 + u);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, map.frame);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  for (const u of [1, 2]) {
+    gl.activeTexture(gl.TEXTURE0 + u);
+    gl.bindTexture(gl.TEXTURE_2D, map.texture);
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.disable(gl.BLEND);
+  gl.viewport(0, 0, pw, ph);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(programs.board.pr);
+  gl.uniformMatrix4fv(at.eye, false, new Float32Array([0, 1, 2, 3].flatMap((i) => eye.map((r) => r[i]))));
+  gl.uniformMatrix4fv(at.lamp, false, new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]));
+  gl.uniform3fv(at.toLamp, turn.map((v) => dot(v, lamp))); // prettier-ignore
+  gl.uniform3f(at.lampSize, 1000, 1000, 1000);
+  gl.uniform1i(at.dark, 1);
+  gl.uniform1i(at.depths, 2);
+  gl.uniform1i(at.wood, 0);
+  gl.uniform4f(at.at, e.wide / 2, 0, 1, 0);
+  gl.uniform4f(at.before, 1, 0, 0, 0);
+  gl.uniform4f(at.plain, plain, 1, 0.88, 0.76);
+  for (const slab of slabs) {
+    gl.uniform4f(at.size, e.wide, e.high, deep, slab);
+    [slab ? e.plain : e.face, e.side, e.top, e.plain, e.side, e.top].forEach(([canvas, sx, sy, turned], n) => {
+      gl.bindTexture(gl.TEXTURE_2D, scenePicture(canvas));
+      gl.uniform4f(at.cut, sx, sy, turned, 0);
+      gl.uniform1i(at.side, n % 3);
+      gl.drawArrays(gl.TRIANGLES, n * 6, 6);
+    });
+  }
 }
 
 /* ==== deck.js ==== */
@@ -20425,14 +20541,15 @@ function measureDeck() {
       share = shortSide(p) / longSide(p);
     e.side = edge(!across, e.high);
     e.top = edge(across, e.wide);
-    e.plain = e.face = across ? [top, share, 1, 0] : [top, 1, share, 1];
+    e.plain = e.face = across ? [top, share, 1, 2] : [top, 1, share, 1];
   }
 }
 // The face with all that is on it: wood, reserved areas, cuts and the number. Until then it is plain wood
-function paintSheet(e) {
+// number: where and how large, fine: how much sharper than it is needed in the stack (both for flight.js)
+function paintSheet(e, number = e.number, fine = 1) {
   if (e.face !== e.plain) return;
   const { p, areas } = e,
-    d = Math.min(devicePixelRatio || 1, 2),
+    d = Math.min(devicePixelRatio || 1, 2) * fine,
     face = document.createElement('canvas'),
     g = face.getContext('2d'),
     [wood, sx, sy, turned] = e.plain;
@@ -20440,11 +20557,10 @@ function paintSheet(e) {
   face.height = Math.max(1, Math.round(e.high * d));
   // upright: the pictures have the grain from left to right
   g.save();
-  if (turned) {
-    g.translate(face.width, 0);
-    g.rotate(Math.PI / 2);
-  }
-  g.drawImage(wood, 0, 0, wood.width * sx, wood.height * sy, 0, 0, ...(turned ? [face.height, face.width] : [face.width, face.height])); // prettier-ignore
+  // and the number lies on the same spot of the grain as on the other drawings
+  if (turned === 1) g.transform(0, -1, -1, 0, face.width, face.height);
+  else g.transform(1, 0, 0, -1, 0, face.height);
+  g.drawImage(wood, 0, 0, wood.width * sx, wood.height * sy, 0, 0, ...(turned === 1 ? [face.height, face.width] : [face.width, face.height])); // prettier-ignore
   g.restore();
   const k = face.height / longSide(p),
     // measured from the lower right corner, so they lie to the number as on the other drawings
@@ -20475,7 +20591,7 @@ function paintSheet(e) {
     g.setLineDash([]);
   }
   // what Find would cut from it, red as everywhere
-  const red = getComputedStyle($('deck')).getPropertyValue('--cut');
+  const red = getComputedStyle($('phone')).getPropertyValue('--cut');
   for (const cut of e.cuts) {
     g.globalAlpha = 0.24;
     g.fillStyle = red;
@@ -20486,8 +20602,8 @@ function paintSheet(e) {
     outline(area(cut));
   }
   // the number, written on the wood in the top right corner as on every other drawing, and left out where it can't be read
-  if (e.number) {
-    const { high, middle } = e.number;
+  if (number) {
+    const { high, middle } = number;
     writeLetters(g, areas.no, (u, v) => [(e.wide - middle[1] + (u * high) / 100) * d, (e.high - middle[0] - (v * high) / 100) * d], penFor(p)); // prettier-ignore
   }
   e.face = [face, 1, 1, 0];
@@ -20843,6 +20959,190 @@ Object.assign(actions, {
     if (!reducedMotion()) $('hits').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   },
 });
+
+/* ==== flight.js ==== */
+// From the stack to the page of a piece and back: the sheet in front doesn't disappear and come up again as a drawing, it is lifted out
+// of the rack, turns and lies down where the drawing is, while everything else of the new screen appears around it. Going back it
+// returns to its place.
+//
+// Both pictures show the same box, each through a camera of its own (deck-scene.js, drawing.js). So where it is in a picture comes down
+// to a few numbers, and every moment in between is a mix of the two:
+//   turn    the directions of its width, its length and its face, as seen by the viewer
+//   middle  where the middle of its face is, and axis = the point the camera looks at, both in px of the screen
+//   scale   px for one px in the stack
+//   depth   how strong the perspective is, 0 = none
+//   deep, slabs  its thickness, and how far back each of several alike lies
+// At the end the picture is the same as the drawing's, which fades in over it with its sizes and its shadow.
+
+const FLIGHT = 560, // ms
+  FLIGHT_BACK = 460,
+  FLIGHT_FADE = 200; // from the sheet to the drawing
+let flying = null; // the one that is going on: a function that ends it at once
+
+// in the stack
+function poseInRack(e, room) {
+  const { far, width, height, floor } = deckCamera,
+    [c, s, cs, sn] = [Math.cos(e.a), Math.sin(e.a), Math.cos(SCENE_TILT), Math.sin(SCENE_TILT)],
+    middle = [e.x - (e.wide / 2) * c, e.high / 2, e.z - (e.wide / 2) * s],
+    seen = ([x, y, z]) => [x, y * cs - z * sn, y * sn + z * cs],
+    [x, y] = sceneSpot(deckCamera, middle);
+  return {
+    turn: [seen([c, 0, s]), seen([0, 1, 0]), seen([-s, 0, c])],
+    middle: [room.left + x, room.top + y],
+    axis: [room.left + width / 2, room.top + height - floor],
+    scale: far / (far - seen(middle)[2]),
+    depth: 1 / far,
+    deep: e.deep,
+    slabs: e.slabs,
+  };
+}
+// on the page; size = px in the stack for 1 mm
+function poseOnPage({ view, room }, size) {
+  const { cy, sy, cp, sp, k, D, T, ox, oy, sheets, drop } = view,
+    // along the sheet, across it, and up from it
+    seen = (X, Y, Z) => [X * cy + Z * sy, Y * cp - (Z * cy - X * sy) * sp, Y * sp + (Z * cy - X * sy) * cp],
+    up = seen(0, T, 0),
+    scale = (k * D) / (D - up[2]);
+  return {
+    turn: [seen(0, 0, 1), seen(1, 0, 0), seen(0, 1, 0)],
+    middle: [room.left + ox + up[0] * scale, room.top + oy - up[1] * scale],
+    axis: [room.left + ox, room.top + oy],
+    scale: scale / size,
+    depth: 1 / (k * D),
+    deep: T * size,
+    slabs: Array.from({ length: sheets }, (_, i) => i * drop * size),
+  };
+}
+// three directions as one turn around one axis, which can be divided, and back
+function toQuaternion([[a, b, c], [d, e, f], [g, h, i]]) {
+  const q = [1 + a + e + i, 1 + a - e - i, 1 - a + e - i, 1 - a - e + i].map((v) => Math.sqrt(Math.max(0, v)) / 2);
+  return [q[0], q[1] * Math.sign(f - h || 1), q[2] * Math.sign(g - c || 1), q[3] * Math.sign(b - d || 1)];
+}
+const fromQuaternion = ([w, x, y, z]) => [
+  [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)],
+  [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)],
+  [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)],
+];
+function mixPoses(a, b, t) {
+  const mix = (u, v) => (Array.isArray(u) ? u.map((x, i) => mix(x, v[i])) : u + (v - u) * t),
+    p = toQuaternion(a.turn);
+  let q = toQuaternion(b.turn);
+  if (p.reduce((sum, v, i) => sum + v * q[i], 0) < 0) q = q.map((v) => -v); // the short way round
+  const r = mix(p, q),
+    many = Math.max(a.slabs.length, b.slabs.length),
+    slabs = ({ slabs }) => Array.from({ length: many }, (_, i) => slabs[i] ?? slabs.at(-1));
+  return {
+    turn: fromQuaternion(r.map((v) => v / Math.hypot(...r))),
+    middle: mix(a.middle, b.middle),
+    axis: mix(a.axis, b.axis),
+    scale: a.scale * (b.scale / a.scale) ** t,
+    depth: mix(a.depth, b.depth),
+    deep: mix(a.deep, b.deep),
+    slabs: mix(slabs(a), slabs(b)),
+  };
+}
+
+// the rack as it stands, without one of them but still with its shadow
+function rackWithout(e) {
+  const c = document.createElement('canvas');
+  drawScene(deckCamera, deckRow.filter((x) => x.spot), Math.min(devicePixelRatio || 1, 2), e); // prettier-ignore
+  c.width = scene.cv.width;
+  c.height = scene.cv.height;
+  c.getContext('2d').drawImage(scene.cv, 0, 0);
+  return c;
+}
+const bigDrawing = () => document.querySelector('#view canvas.box[data-big]:not([data-plan="flat"])');
+// Before the screen changes: what is there to start from, if this is a way from the stack to its piece or back
+function beforeFlight() {
+  flying?.();
+  if (reducedMotion() || state.v === shownScreen) return null;
+  const c = bigDrawing(),
+    front = deckRow[deckFront];
+  if (state.v === 'piece' && $('deck') && front?.id === state.id && front.spot)
+    return { to: 'page', e: front, others: rackWithout(front), room: $('deck').getBoundingClientRect() };
+  if (shownScreen === 'piece' && ['stock', 'results'].includes(state.v) && c?.view && +c.dataset.p === state.id)
+    return { to: 'rack', view: c.view, room: c.getBoundingClientRect() };
+  return null;
+}
+// and once the new one is there
+function takeOff(start) {
+  const v = $('view'),
+    home = v.getBoundingClientRect(),
+    there = start.to === 'page',
+    drawing = there && bigDrawing(),
+    deck = $('deck'),
+    e = there ? start.e : deckRow[deckFront];
+  if (there ? !drawing?.view : !deck || e?.id !== state.id || v.scrollTop) return;
+  if (!getScene()) return;
+  const size = e.high / longSide(e.p),
+    page = poseOnPage(there ? { view: drawing.view, room: drawing.getBoundingClientRect() } : start, size),
+    rack = poseInRack(e, there ? start.room : deck.getBoundingClientRect()),
+    others = there ? start.others : rackWithout(e),
+    layer = document.createElement('div'),
+    { cv } = scene;
+  paintSheet(e);
+  layer.className = 'flight';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.cssText = `width:${home.width}px;height:${home.height}px`;
+  const where = there ? start.room : deck.getBoundingClientRect();
+  others.style.cssText = `left:${where.left - home.left}px;top:${where.top - home.top}px;width:${where.width}px;height:${where.height}px`;
+  cv.style.cssText = `width:${home.width}px;height:${home.height}px`;
+  layer.append(others, cv);
+  v.append(layer);
+  v.classList.add('flying', there ? 'landing' : 'returning');
+  $('bar').classList.add('flying');
+  if (there) drawing.style.opacity = 0;
+  const ms = there ? FLIGHT : FLIGHT_BACK;
+  others.animate([{ opacity: +there }, { opacity: +!there }], { duration: ms * 0.6, delay: there ? 0 : ms * 0.4, fill: 'both', easing: 'ease-out' }); // prettier-ignore
+  // the number on the wood is a little larger on the page than in the stack, so it grows on the way
+  const { k } = (there ? drawing : start).view,
+    written = e.number && numberOnWood(e.areas.no, shortSide(e.p), longSide(e.p), k, NUMBER_SIZE_BIG),
+    writeNumber = (far) => {
+      if (!written) return;
+      const mix = (a, b) => a + (b * size - a) * far;
+      forgetSheet(e);
+      paintSheet(e, { high: mix(e.number.high, written.high), middle: e.number.middle.map((v, i) => mix(v, written.middle[i])) }, Math.max(1, page.scale)); // prettier-ignore
+    };
+  let began = 0,
+    frame = 0;
+  const end = () => {
+    if (flying !== end) return;
+    flying = null;
+    cancelAnimationFrame(frame);
+    cv.style.cssText = '';
+    layer.remove();
+    v.classList.remove('flying', 'landing', 'returning');
+    $('bar').classList.remove('flying');
+    if (drawing) drawing.style.opacity = '';
+    forgetSheet(e);
+    if ($('deck')) {
+      $('deck').append(cv);
+      paintDeck();
+    }
+  };
+  const draw = (now) => {
+    if (!layer.isConnected) return end();
+    began ||= now;
+    const t = Math.min(1, (now - began) / ms),
+      far = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, // gently off and gently down
+      pose = mixPoses(rack, page, there ? far : 1 - far);
+    for (const at of [pose.middle, pose.axis]) {
+      at[0] -= home.left;
+      at[1] -= home.top;
+    }
+    writeNumber(there ? far : 1 - far);
+    drawLoose(home.width, home.height, Math.min(devicePixelRatio || 1, 2), e, pose, there ? far : 1 - far);
+    if (t < 1) return (frame = requestAnimationFrame(draw));
+    if (!there) return end();
+    drawing.style.opacity = '';
+    drawing.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FLIGHT_FADE }).finished.then(end, end);
+  };
+  flying = end;
+  draw(performance.now());
+}
+// a finger doesn't have to wait for it
+document.addEventListener('pointerdown', () => flying?.(), true);
+addEventListener('resize', () => flying?.());
 
 /* ==== events.js ==== */
 // Taps, typing and keys, handed on to actions.
@@ -27178,7 +27478,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-7a5c7502') {
+    if (all.length && all.at(-1) !== 'sheet-stock-ac47692e') {
       due = true;
       swap();
     }
