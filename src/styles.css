@@ -2173,7 +2173,7 @@ button.stage,
 }
 /* on the page of a piece the drawing takes the whole width and starts behind the card above it */
 .summary + * {
-  --under: 46px;
+  --under: 28px;
   margin-top: calc(-20px - var(--under));
 }
 .summary + .stage {

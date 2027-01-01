@@ -373,6 +373,25 @@ test('a sheet turns from the stack into its place on the page and back, and noth
     assert.equal(await landed(), '1', 'the drawing is there');
     assert.equal(await back(), true);
     assert.equal(await landed(), '', 'the picture is back in the stack');
+    // turned by hand, and the next one still lies as they all do, with its number upright
+    const lies = () => page.evaluate(() => document.querySelector('#view canvas.box[data-big]').view.sy);
+    await open();
+    await landed();
+    const usual = await lies();
+    assert.ok(usual > 0.85, 'the long side leads away from the viewer');
+    const { x, y, width, height } = await page.locator('#view canvas.box[data-big]').boundingBox();
+    await page.mouse.move(x + width * 0.3, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width * 0.7, y + height / 2, { steps: 5 });
+    await page.mouse.up();
+    assert.notEqual(await lies(), usual);
+    await back();
+    await landed();
+    await open();
+    await landed();
+    assert.equal(await lies(), usual);
+    await back();
+    await landed();
     // going back while it is still on its way, and a touch ends it
     await open();
     await back();

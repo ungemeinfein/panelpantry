@@ -75,7 +75,10 @@ const stackStyle = (p, big) => {
   const n = Math.min(STACK, p.q || 1);
   return n > 1 ? ` style="--stack:${Math.round(big ? (n - 1) * (edgeHeight(p) + gapIn(n)) : LINES * LINE_GAP)}px"` : '';
 };
-let yaw = YAW,
+// The big drawing lies as the sheet would after falling over backwards from the stack: the long side leads away from the viewer, so the
+// number stands upright in the far right corner, whatever the shape of the piece
+const YAW_BIG = 1.14;
+let yaw = YAW_BIG,
   lean = 0; // the way the big drawing is turned, and how far it is tipped from its usual tilt
 const fraction = (v, a) => Math.max(0, Math.min(1, v / a)); // 0 to 1, for fading
 // The surfaces, in perspective. Each: name, corners top left, top right, bottom right, bottom left (x, y, distance), brightness,
@@ -775,7 +778,8 @@ function easeIn(cv, ms, put) {
   put(1);
   requestAnimationFrame(step);
 }
-function paintDrawings(fresh) {
+// still: a piece that wasn't there before lies as every one does, however the last one was turned by hand, but it doesn't turn in
+function paintDrawings(fresh, still) {
   paintWhenSeen.disconnect();
   document.querySelectorAll('canvas.box:not([data-big], [data-corner])').forEach((c) => paintWhenSeen.observe(c));
   const corner = document.querySelector('canvas.box[data-corner]'),
@@ -786,10 +790,11 @@ function paintDrawings(fresh) {
   }
   if (!b) return;
   floatDrawing();
+  if (still) [yaw, lean] = [YAW_BIG, 0];
   if (!fresh || b.dataset.plan === 'flat') return paintBox(b);
   // one turn in one direction; it stays on one side, so no measurement jumps
   easeIn(b, 1500, (e) => {
-    yaw = YAW + 0.85 * e;
+    yaw = YAW_BIG - 0.7 * e;
     lean = 0.14 * e;
     paintBox(b);
   });

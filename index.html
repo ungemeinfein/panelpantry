@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4NP0rSlb1sEvysnXW+87f90bC6VQg/EidquLWRNZyVY=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2JWw+tyNmD1oD8Ynw7mmXrzp+NDn4ckMBIiEEceQO/4=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2190,7 +2190,7 @@ button.stage,
 }
 /* on the page of a piece the drawing takes the whole width and starts behind the card above it */
 .summary + * {
-  --under: 46px;
+  --under: 28px;
   margin-top: calc(-20px - var(--under));
 }
 .summary + .stage {
@@ -10487,9 +10487,9 @@ const ICONS = {
     burger: 'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z', // the main menu
     menu: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
     tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
-    deck: 'M7 19h10V4H7v15zm-5-2h4V6H2v11zM18 6v11h4V6h-4z',
+    deck: 'M2 7h3v10H2V7zm5 12h10V5H7v14zM9 7h6v10H9V7zm10 0h3v10h-3V7z', // view_carousel, outlined like the next, with narrower sides for more air
     cards:
-      'M20 13H4c-.55 0-1 .45-1 1v5c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-5c0-.55-.45-1-1-1zm0-9H4c-.55 0-1 .45-1 1v5c0 .55.45 1 1 1h16c.55 0 1-.45 1-1V5c0-.55-.45-1-1-1z',
+      'M19 13H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-4c0-1.1-.9-2-2-2zm0 6H5v-4h14v4zm0-16H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 6H5V5h14v4z', // view_agenda
     up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
     down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
     home: 'M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z',
@@ -11291,7 +11291,10 @@ const stackStyle = (p, big) => {
   const n = Math.min(STACK, p.q || 1);
   return n > 1 ? ` style="--stack:${Math.round(big ? (n - 1) * (edgeHeight(p) + gapIn(n)) : LINES * LINE_GAP)}px"` : '';
 };
-let yaw = YAW,
+// The big drawing lies as the sheet would after falling over backwards from the stack: the long side leads away from the viewer, so the
+// number stands upright in the far right corner, whatever the shape of the piece
+const YAW_BIG = 1.14;
+let yaw = YAW_BIG,
   lean = 0; // the way the big drawing is turned, and how far it is tipped from its usual tilt
 const fraction = (v, a) => Math.max(0, Math.min(1, v / a)); // 0 to 1, for fading
 // The surfaces, in perspective. Each: name, corners top left, top right, bottom right, bottom left (x, y, distance), brightness,
@@ -11991,7 +11994,8 @@ function easeIn(cv, ms, put) {
   put(1);
   requestAnimationFrame(step);
 }
-function paintDrawings(fresh) {
+// still: a piece that wasn't there before lies as every one does, however the last one was turned by hand, but it doesn't turn in
+function paintDrawings(fresh, still) {
   paintWhenSeen.disconnect();
   document.querySelectorAll('canvas.box:not([data-big], [data-corner])').forEach((c) => paintWhenSeen.observe(c));
   const corner = document.querySelector('canvas.box[data-corner]'),
@@ -12002,10 +12006,11 @@ function paintDrawings(fresh) {
   }
   if (!b) return;
   floatDrawing();
+  if (still) [yaw, lean] = [YAW_BIG, 0];
   if (!fresh || b.dataset.plan === 'flat') return paintBox(b);
   // one turn in one direction; it stays on one side, so no measurement jumps
   easeIn(b, 1500, (e) => {
-    yaw = YAW + 0.85 * e;
+    yaw = YAW_BIG - 0.7 * e;
     lean = 0.14 * e;
     paintBox(b);
   });
@@ -12193,6 +12198,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.96.3',
+    '1 Jan 2027, 12:01',
+    [
+      'On the page of a piece, every sheet now lies with its number upright in the far right corner, whatever its shape. Opened from the stack it simply falls over backwards.',
+      'A sheet no longer takes over the angle to which the last one was turned by hand, which made some spin and land with the number upside down.',
+      'Lighter icons for the button that changes between cards and stack.',
+    ],
+  ],
   [
     '0.96.2',
     '1 Jan 2027, 11:55',
@@ -16176,7 +16190,9 @@ function render() {
   shownScreen = state.v;
   syncTape();
   if (fresh) glideTape();
-  paintDrawings(fresh && !flight && !(['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was))); // the same piece doesn't turn again
+  const samePiece = ['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was), // doesn't turn again
+    another = fresh && !samePiece;
+  paintDrawings(another && !flight, another);
   refreshSupplyOptions();
   paintWheel();
   placeDeck(was);
@@ -21613,7 +21629,7 @@ const showDrawing = (from) => {
   f.showModal();
   $('shut').focus();
   historyForOverlay();
-  yaw = YAW;
+  yaw = YAW_BIG;
   lean = 0;
   paintBox(c);
 };
@@ -21681,7 +21697,7 @@ $('full').addEventListener('close', () => {
   }
   const b = document.querySelector('#view canvas.box[data-big]');
   if (b) {
-    yaw = YAW;
+    yaw = YAW_BIG;
     lean = 0;
     paintBox(b);
   }
@@ -27564,7 +27580,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-0264baee') {
+    if (all.length && all.at(-1) !== 'sheet-stock-c4519733') {
       due = true;
       swap();
     }

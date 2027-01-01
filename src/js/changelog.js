@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.96.3',
+    '1 Jan 2027, 12:01',
+    [
+      'On the page of a piece, every sheet now lies with its number upright in the far right corner, whatever its shape. Opened from the stack it simply falls over backwards.',
+      'A sheet no longer takes over the angle to which the last one was turned by hand, which made some spin and land with the number upside down.',
+      'Lighter icons for the button that changes between cards and stack.',
+    ],
+  ],
+  [
     '0.96.2',
     '1 Jan 2027, 11:55',
     [

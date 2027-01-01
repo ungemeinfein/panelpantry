@@ -92,7 +92,9 @@ function render() {
   shownScreen = state.v;
   syncTape();
   if (fresh) glideTape();
-  paintDrawings(fresh && !flight && !(['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was))); // the same piece doesn't turn again
+  const samePiece = ['piece', 'used'].includes(state.v) && ['piece', 'used'].includes(was), // doesn't turn again
+    another = fresh && !samePiece;
+  paintDrawings(another && !flight, another);
   refreshSupplyOptions();
   paintWheel();
   placeDeck(was);

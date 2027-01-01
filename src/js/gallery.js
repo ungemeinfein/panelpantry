@@ -33,7 +33,7 @@ const showDrawing = (from) => {
   f.showModal();
   $('shut').focus();
   historyForOverlay();
-  yaw = YAW;
+  yaw = YAW_BIG;
   lean = 0;
   paintBox(c);
 };
@@ -101,7 +101,7 @@ $('full').addEventListener('close', () => {
   }
   const b = document.querySelector('#view canvas.box[data-big]');
   if (b) {
-    yaw = YAW;
+    yaw = YAW_BIG;
     lean = 0;
     paintBox(b);
   }
