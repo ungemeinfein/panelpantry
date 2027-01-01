@@ -7,7 +7,7 @@ let undoTimer = 0,
   undoPull = null;
 function startUndoTimer() {
   const u = $('undo');
-  if (u.hidden || state.undo.stays || ['used', 'rests'].includes(state.v)) {
+  if (u.hidden || state.undo.stays || ['used', 'rests'].includes(state.v) || searchEnd()) {
     clearTimeout(undoTimer);
     undoTimerFor = null;
     return;

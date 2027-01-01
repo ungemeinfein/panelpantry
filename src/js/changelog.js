@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.97',
+    '1 Jan 2027, 12:19',
+    [
+      'Find a piece and reserve it: the message that it is reserved stays, with Undo, and below it is one button, “Back to the home screen”. Nothing else has to be confirmed. The phone’s back button does the same instead of going back through the questions.',
+      'The same after “I used it” in Find, where an offcut can be added first. A search that started in a project leads back to that project.',
+      'Looking for several and only some of them are reserved: the button says “Find 9 more”, and the results count what is reserved already.',
+      'Undo after reserving brings the cut back too, so it can be reserved for another project right away.',
+      'The results have “Close” at the top right instead of “Done”.',
+    ],
+  ],
+  [
     '0.96.4',
     '1 Jan 2027, 12:06',
     [

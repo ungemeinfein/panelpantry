@@ -361,6 +361,7 @@ Object.assign(actions, {
     state.work = state.pr;
     actions.start({ v: 'find' });
     state.hist = ['home', 'projects', 'project'];
+    state.find.from = state.pr;
   },
   fromstock() {
     go('p_stock');
@@ -410,6 +411,8 @@ Object.assign(actions, {
         ? piecesText(q)
         : tr('Piece');
     rememberUndo(tr`${what} reserved for ${pr.name}.${pr.done ? ` ${tr('It is in progress again.')}` : ''}`);
+    state.undo.cut = [p.id, state.cut];
+    if (inSearch()) endSearch(pr, p, cuts ? cuts.n * q : 0, top !== undefined);
     reopen(pr);
     if (!given) state.work = pr.id; // it stays picked until he picks another one
     if (!cuts) reservePiece(pr, p, q, ends);

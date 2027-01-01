@@ -868,6 +868,12 @@ const DE = {
   'A full sheet of what? Size is open': 'Eine ganze Platte wovon? Die Größe bleibt offen',
   'No thickness like that in your materials, so it is open':
     'Diese Dicke gibt es nicht in deinen Materialien, sie bleibt also offen',
+  // found.js
+  'Find one more': 'Noch eins suchen',
+  'Find {0} more': 'Noch {0} suchen',
+  'Back to {0}': 'Zurück zu {0}',
+  'Back to the home screen': 'Zur Startseite',
+  'All {0} found': 'Alle {0} gefunden',
   // settings.js
   'Example with {0}': 'Beispiel mit {0}',
   'Realistic thickness': 'Echte Dicke',

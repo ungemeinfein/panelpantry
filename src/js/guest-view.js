@@ -24,7 +24,20 @@ const GUEST_SCREENS = [
   ...['s_mat', 's_thick', 's_state', 's_long', 's_wide', 'u_filter', 'f_mat', 'f_thick', 'f_len', 'f_wid', 'f_qty'],
 ];
 const GUEST_ACTIONS = new Set([
-  ...['home', 'back', 'open', 'opensupply', 'pickkind', 'opts', 'shutsheet', 'shut', 'look', 'nextpic', 'changes'],
+  ...[
+    'home',
+    'searchdone',
+    'back',
+    'open',
+    'opensupply',
+    'pickkind',
+    'opts',
+    'shutsheet',
+    'shut',
+    'look',
+    'nextpic',
+    'changes',
+  ],
   ...['tick', 'unpick', 'skip', 'spick', 'ssize', 'sany', 'filterSize', 'sall', 'menu', 'by', 'flip', 'search'],
   ...[
     'endsearch',

@@ -131,6 +131,8 @@ const actions = {
       return render();
     }
     if (state.v === 'label') return actions.written();
+    const end = searchEnd();
+    if (end && (!end.left || state.v === 'piece')) return end.left ? actions.searchon() : actions.searchdone();
     if (state.v === 'used') return actions.finish();
     if (SUPPLY_STEPS.includes(state.v)) actions.supplyback();
     const f = state.form;
@@ -244,6 +246,7 @@ const actions = {
     // no offcut was big enough for these
     if (state.used?.waiting?.length && state.undo)
       state.undo.text += tr` No longer reserved: ${state.used.waiting.map(waitingText).join('; ')}.`;
+    if (state.used?.found) return stillToFind() ? actions.searchon() : actions.searchdone();
     if (state.used?.back) return returnTo(state.used.back);
     // a sheet cut for a project: back to it
     if (state.used?.pr) {
@@ -378,6 +381,8 @@ const actions = {
     if (d.v[0] === 'u') return actions.supplyfix(d);
     const f = state.find;
     f.heard = 0;
+    if (f.end && !f.end.left) f.got = 0; // that one is over, so this is a new search
+    f.end = null;
     if (!f.fix) {
       f.old = JSON.stringify({ was: null, m: f.m, t: f.t, l: f.l, w: f.w, q: f.q });
       f.fix = { v: state.v, hist: [...state.hist] };
@@ -534,6 +539,7 @@ const actions = {
     micMessage = '';
     state.find = {
       ...blankSearch(),
+      from: f.from,
       say: say1,
       heard: 1,
       m: r.m,
@@ -663,6 +669,7 @@ const actions = {
       // where it goes on: the page of the piece or the results, also by way of a new project. Jobs, projects and My stock have their own ways
       at = state.hist.lastIndexOf('piece'),
       job = state.cut && state.find.q > 1,
+      found = inSearch() && (job || !neededSize()[1] || !(state.find.q > 1)), // that was it, or a part of the job
       back =
         top !== undefined || job || (pr && state.flow === 'projects' && pr.id === state.pr)
           ? null
@@ -687,6 +694,7 @@ const actions = {
     state.used = {
       ...withEnds(p, took),
       n,
+      ...(found && { found: 1 }),
       log: logUse(p, n, pr, took),
       waiting,
       ...(cuts.length && { rest: restsBeside(was, taken, cuts, waiting) }),
@@ -729,6 +737,8 @@ const actions = {
     if (days) restoreDays(days);
     forgetDay();
     state.find.got = g || 0;
+    state.find.end = null;
+    if (state.v === 'piece' && u.cut?.[0] === state.id) state.cut = u.cut[1]; // the cut from Find, to reserve it after all
     removeSamples();
     numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {

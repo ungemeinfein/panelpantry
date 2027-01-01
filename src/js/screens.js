@@ -57,7 +57,15 @@ const screens = {
   },
   results() {
     const f = state.find,
-      [top, found] = resultsHtml();
+      end = searchEnd(),
+      over = end && !end.left,
+      [top, found] =
+        over && f.q > 1 && neededSize()[1]
+          ? [
+              `<h1>${tr`All ${f.q} found`}</h1>`,
+              listHtml(state.stock.filter((p) => end.on.includes(p.id)).map((p) => stockRow(p, pieceName(p)))),
+            ]
+          : resultsHtml();
     return {
       h:
         (f.heard && !f.got ? `<p class="heard">“${esc(f.say.trim())}”</p>` : '') +
@@ -66,8 +74,10 @@ const screens = {
         top +
         planSwitchFor(found) +
         found,
-      b:
-        missingInSearch() || nothingFits()
+      nobar: over,
+      b: over
+        ? endButton(0, 'searchdone')
+        : missingInSearch() || nothingFits()
           ? `${workProject() ? actionButton('tolist', 'ask', tr('Change project'), 'link') : ''}<button class="main" id="next" data-a="tolist"><span>${workProject() ? `${tr('Put it on the shopping list')}<small>${esc(workProject().name)}</small>` : tr('Put it on a shopping list')}</span></button>`
           : '',
     };
@@ -76,6 +86,7 @@ const screens = {
     const p = pieceById(state.id),
       n = neededSize(),
       c = state.cut,
+      end = searchEnd(),
       cut = c && n[1], // from Find with a size: reserving that cut is what he came for, so there it is a bright button
       drawing = drawingHtml(p, c ? n : 0, c, 1);
     return {
@@ -86,7 +97,10 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
         ? actionButton('askfor', '', icon('share') + `<span>${tr('Ask for this piece')}</span>`, 'main withicon')
         : cut
           ? `${reservable(p, c).can ? `<button id="reserve" data-a="reserve" class="main">${icon('mark')}<span>${workProject() ? tr`Reserve for ${`<small>${esc(workProject().name)}</small>`}` : tr('Reserve for a project')}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>${tr('I used it')}</span></button>`
-          : stateSwitch(p),
+          : end
+            ? endButton(end.left, end.left ? 'searchon' : 'searchdone')
+            : stateSwitch(p),
+      nobar: !!end,
     };
   },
   howmany() {
@@ -128,7 +142,15 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
       ].filter(Boolean);
     return {
       h: `${summaryHtml(p, 0, p.n)}${facts.length || rest.length ? `<section class="field offcuts"><h2>${tr('Offcuts')}</h2>${facts.map((t) => `<p>${t}</p>`).join('')}${rest.map((r) => actionButton('suggested', p.rest.indexOf(r), `<span>${tr`Keep ${r[0]} × ${r[1]} mm`}<small>${tr('Calculated')}</small></span>`, 'quiet')).join('')}</section>` : ''}<div class="stage gone">${drawingHtml({ ...p, q: p.n }, 0, 0, 1)}</div>`,
-      b: `<div class="after">${actionButton('left', '', kept.length || rest.length ? tr('Add another offcut') : tr('Add an offcut'))}${actionButton('finish', '', tr('Done'))}</div>${stateSwitch(p, 1)}`,
+      b: p.found
+        ? actionButton(
+            'left',
+            '',
+            kept.length || rest.length ? tr('Add another offcut') : tr('Add an offcut'),
+            'quiet',
+          ) + endButton(stillToFind(), 'finish')
+        : `<div class="after">${actionButton('left', '', kept.length || rest.length ? tr('Add another offcut') : tr('Add an offcut'))}${actionButton('finish', '', tr('Done'))}</div>${stateSwitch(p, 1)}`,
+      nobar: p.found,
     };
   },
   // add or edit a piece
@@ -604,10 +626,10 @@ function headerHtml(stay) {
     ? supplyStep()
     : [a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v]];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
-  const out = n > 1 ? tr('Cancel') : state.v === 'results' ? tr('Done') : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
+  const out = n > 1 ? tr('Cancel') : state.v === 'results' ? tr('Close') : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', tr('Back'))}<div id="where">${t}</div>${state.part.id ? '' : `<button id="home" data-a="partsdone">${tr('Done')}</button>`}`;
-  return `${nav('back', tr('Back'))}<div id="where">${title}${n ? `<small>${tr`Step ${n} of ${of}`}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', tr('Back'))}<div id="where">${title}${n ? `<small>${tr`Step ${n} of ${of}`}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="${state.v === 'results' ? 'searchdone' : 'home'}">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (isVisitor() && !VISITOR_SCREENS.includes(state.v)) ||

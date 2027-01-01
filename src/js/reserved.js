@@ -205,6 +205,7 @@ const releaseLines = (keys) => {
       .filter(Boolean)
       .join(' '),
   );
+  countBack(lines);
   lines.forEach(dropLine);
   state.picked = [];
   render();

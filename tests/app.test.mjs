@@ -1627,16 +1627,13 @@ test('reserving a cut from Find: greyed out for others, and it moves to the offc
     };
     await reserve('800', '300', 1);
     assert.match(await page.locator('#view').innerText(), /Reserved[\s\S]+Bed/);
-    assert.match(await page.locator('#bar .on').innerText(), /Reserved\s+partly/);
     assert.equal(await page.locator('canvas[data-big][data-held]').count(), 1);
-    await page.tap('#back');
-    await page.tap('#home');
+    await page.tap('#b-searchdone-');
     await reserve('600', '400', 2);
     let s = await stored(page);
     assert.deepEqual(s.projects.map((pr) => [pr.plan.length, pr.parts[0].l, pr.parts[0].w]), [[1, 800, 300], [1, 600, 400]]); // prettier-ignore
     // more than is left: a warning, and still his choice
-    await page.tap('#back');
-    await page.tap('#home');
+    await page.tap('#b-searchdone-');
     await reserve('1900', '900', 2);
     assert.match(await page.locator('#undo').innerText(), /may be tight/);
     await page.tap('#undoit');
@@ -1653,7 +1650,8 @@ test('reserving a cut from Find: greyed out for others, and it moves to the offc
     assert.deepEqual([s.stock.length, s.projects[0].plan[0].p, s.projects[1].parts[0].cut], [1, s.stock[0].id, 1]);
     // nothing left of the next one
     await page.tap('#b-finish-');
-    await page.tap('#home');
+    await page.waitForSelector('.rows, #home, #b-start-stock');
+    if (await page.locator('#home').count()) await page.tap('#home');
     await page.tap('#b-start-stock');
     await page.locator('[data-a=open]').first().tap();
     await page.tap('#use');
@@ -2100,6 +2098,94 @@ test('reserve a piece, use it for a project, and no question without projects', 
     assert.deepEqual([s.projects[0].plan.length, s.projects[0].used.length], [many.q - 1, 2]);
   }));
 
+test('a search ends with one button: nothing to confirm, and no way back into the questions', () =>
+  phone(
+    async (page) => {
+      const { projects } = await stored(page),
+        results = async (find) => {
+          await page.evaluate((find) => {
+            const s = JSON.parse(localStorage.getItem('sheet-stock')),
+              f = { m: ['MDF'], t: [], l: '600', w: '400', q: 1, got: 0, ...find };
+            Object.assign(s, { v: 'results', hist: ['home', 'f_mat', 'f_thick', 'f_len', 'f_wid', 'f_qty'], find: f, flow: 'find', undo: null }); // prettier-ignore
+            addEventListener('pagehide', () => localStorage.setItem('sheet-stock', JSON.stringify(s)));
+          }, find);
+          await page.reload();
+          await page.waitForSelector('.piece');
+        },
+        reserve = async () => {
+          await page.tap('#reserve');
+          if (await page.locator('#askgo').count()) {
+            await page.locator('[data-a=askpick]').first().tap();
+            await page.tap('#askgo');
+          }
+        },
+        onlyButton = async (text) => {
+          assert.equal((await page.locator('#bar').innerText()).replace(/\s+/g, ' ').trim(), text);
+          assert.equal(await page.locator('#bar button').count(), 1);
+          assert.equal(await page.locator('#back, #home').count(), 0, 'no second way out');
+          assert.match(await page.locator('#undo').innerText(), /reserved for/);
+        };
+      assert.equal(await page.locator('#home').count(), 0);
+      await results();
+      assert.equal(await page.locator('#home').innerText(), 'Close');
+      await page.locator('[data-a=open]').first().tap();
+      await reserve();
+      await onlyButton('Back to the home screen');
+      // Undo: as before, with the cut still there to reserve
+      await page.tap('#undoit');
+      assert.match(await page.locator('#reserve').innerText(), /^Reserve for/);
+      assert.equal(await page.locator('#back').count(), 1);
+      await reserve();
+      await page.goBack();
+      await page.waitForSelector('#b-start-find');
+      assert.deepEqual((await stored(page)).hist, []);
+      // from the menu in the results, which stay
+      await results();
+      await page.locator('[data-a=cardmenu]').first().tap();
+      await page.tap('#c-quickreserve');
+      await onlyButton('Back to the home screen');
+      assert.equal((await stored(page)).v, 'results');
+      await page.tap('#b-searchdone-');
+      await page.waitForSelector('#b-start-find');
+      // part of a job: on with the rest, which knows what is reserved; taking that back counts too
+      await results({ l: '1200', w: '600', q: 12 });
+      await page.locator('[data-a=open]').first().tap();
+      await reserve();
+      const { got } = (await stored(page)).find;
+      assert.ok(got > 0 && got < 12);
+      await onlyButton(`Find ${12 - got} more`);
+      await page.tap('#b-searchon-');
+      assert.match(await page.locator('#view').innerText(), new RegExp(`${got} of 12 done`));
+      await page.tap('#undoit');
+      assert.equal((await stored(page)).find.got, 0);
+      // all of a job at once, and the list shows where it is
+      await results({ l: '300', w: '200', q: 3 });
+      await page.locator('[data-a=cardmenu]').first().tap();
+      await page.tap('#c-quickreserve');
+      await onlyButton('Back to the home screen');
+      assert.equal(await page.locator('#view h1').innerText(), 'All 3 found');
+      // started on the page of a project, it ends there
+      await results({ from: projects[1].id });
+      await page.locator('[data-a=open]').first().tap();
+      await reserve();
+      await onlyButton(`Back to ${projects[1].name}`);
+      await page.tap('#b-searchdone-');
+      assert.ok((await title(page)).startsWith(projects[1].name));
+      // used: the offcut is the only question left
+      await results({ m: ['Birch ply'] });
+      await page.locator('[data-a=open]').first().tap();
+      await page.tap('#use');
+      if (await page.locator('#b-useother-').count()) await page.tap('#b-useother-');
+      if (await page.locator('#askgo').count()) await page.tap('#askgo');
+      await page.waitForSelector('#b-left-');
+      assert.equal(await page.locator('#b-finish-').innerText(), 'Back to the home screen');
+      assert.equal(await page.locator('#back, .seg.state').count(), 0);
+      await page.tap('#b-finish-');
+      await page.waitForSelector('#b-start-find');
+    },
+    { has: 'all' },
+  ));
+
 test('Find asks for a project only at Reserve, and the one picked last stays until it is changed', () =>
   phone(async (page) => {
     const search = async () => {
@@ -2138,8 +2224,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
       await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
       return name;
     };
-    await page.tap('#back');
-    await page.tap('#home');
+    await page.tap('#b-searchdone-');
     await page.tap('#b-start-stock');
     await page.locator('.rows [data-a=open]').first().tap();
     assert.match(await picked(), /Desk/);
@@ -2168,9 +2253,7 @@ test('Find asks for a project only at Reserve, and the one picked last stays unt
     assert.match(await picked(), /Bed/);
     // a project that is done is not reserved for by mistake
     await page.tap('#back');
-    await page.tap('#home');
-    await openProjects(page);
-    await page.locator('[data-a=openproject]', { hasText: 'Bed' }).tap();
+    await page.tap('#home'); // closing that search leads to the project it started from
     await setStatus(page, 'done');
     await page.tap('#back');
     await page.tap('#back');

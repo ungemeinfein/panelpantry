@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kFolXHhRueBCZfgCEqRMJyLg4hoB4ZJzFsZk79NaCAo=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HZUIjAQiOUjjL0YFzvrnZdB9Dhj6ZktG+F4KH36irSs=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3289,6 +3289,7 @@ input[type='date'] {
   text-align: left;
 }
 #view.used,
+#view.ended,
 #view:has(> .summary .tolist),
 #view:has(> .summary + .still) {
   padding-bottom: 110px;
@@ -6021,6 +6022,12 @@ const DE = {
   'A full sheet of what? Size is open': 'Eine ganze Platte wovon? Die Größe bleibt offen',
   'No thickness like that in your materials, so it is open':
     'Diese Dicke gibt es nicht in deinen Materialien, sie bleibt also offen',
+  // found.js
+  'Find one more': 'Noch eins suchen',
+  'Find {0} more': 'Noch {0} suchen',
+  'Back to {0}': 'Zurück zu {0}',
+  'Back to the home screen': 'Zur Startseite',
+  'All {0} found': 'Alle {0} gefunden',
   // settings.js
   'Example with {0}': 'Beispiel mit {0}',
   'Realistic thickness': 'Echte Dicke',
@@ -6819,7 +6826,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //   locs     places, lastLoc the one used last
 //   pics     photos as data URLs; kept in IndexedDB, everything else in localStorage
 //   v, hist  the screen on show and the ones before it
-//   find     the search: m, t, l, w, q as above, got = pieces already cut, was = thicknesses the new material doesn't come in, by and rev = sorting of the results
+//   find     the search: m, t, l, w, q as above, got = pieces already cut or reserved, end, from and held = see found.js, was = thicknesses the new material doesn't come in, by and rev = sorting of the results
 //   form     the piece being added or edited; used = the piece just used, while offcuts are added; take = how many of it, while that is asked
 //   projects builds with their parts, planned cuts and shopping list, see projects.js; pr = the open one, part = the part being typed in,
 //            np = its details being typed in, shopOf = the projects the shopping list is filtered by, 0 = no project, empty = all of it,
@@ -12272,6 +12279,17 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.97',
+    '1 Jan 2027, 12:19',
+    [
+      'Find a piece and reserve it: the message that it is reserved stays, with Undo, and below it is one button, “Back to the home screen”. Nothing else has to be confirmed. The phone’s back button does the same instead of going back through the questions.',
+      'The same after “I used it” in Find, where an offcut can be added first. A search that started in a project leads back to that project.',
+      'Looking for several and only some of them are reserved: the button says “Find 9 more”, and the results count what is reserved already.',
+      'Undo after reserving brings the cut back too, so it can be reserved for another project right away.',
+      'The results have “Close” at the top right instead of “Done”.',
+    ],
+  ],
+  [
     '0.96.4',
     '1 Jan 2027, 12:06',
     [
@@ -14928,7 +14946,15 @@ const screens = {
   },
   results() {
     const f = state.find,
-      [top, found] = resultsHtml();
+      end = searchEnd(),
+      over = end && !end.left,
+      [top, found] =
+        over && f.q > 1 && neededSize()[1]
+          ? [
+              `<h1>${tr`All ${f.q} found`}</h1>`,
+              listHtml(state.stock.filter((p) => end.on.includes(p.id)).map((p) => stockRow(p, pieceName(p)))),
+            ]
+          : resultsHtml();
     return {
       h:
         (f.heard && !f.got ? `<p class="heard">“${esc(f.say.trim())}”</p>` : '') +
@@ -14937,8 +14963,10 @@ const screens = {
         top +
         planSwitchFor(found) +
         found,
-      b:
-        missingInSearch() || nothingFits()
+      nobar: over,
+      b: over
+        ? endButton(0, 'searchdone')
+        : missingInSearch() || nothingFits()
           ? `${workProject() ? actionButton('tolist', 'ask', tr('Change project'), 'link') : ''}<button class="main" id="next" data-a="tolist"><span>${workProject() ? `${tr('Put it on the shopping list')}<small>${esc(workProject().name)}</small>` : tr('Put it on a shopping list')}</span></button>`
           : '',
     };
@@ -14947,6 +14975,7 @@ const screens = {
     const p = pieceById(state.id),
       n = neededSize(),
       c = state.cut,
+      end = searchEnd(),
       cut = c && n[1], // from Find with a size: reserving that cut is what he came for, so there it is a bright button
       drawing = drawingHtml(p, c ? n : 0, c, 1);
     return {
@@ -14957,7 +14986,10 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
         ? actionButton('askfor', '', icon('share') + `<span>${tr('Ask for this piece')}</span>`, 'main withicon')
         : cut
           ? `${reservable(p, c).can ? `<button id="reserve" data-a="reserve" class="main">${icon('mark')}<span>${workProject() ? tr`Reserve for ${`<small>${esc(workProject().name)}</small>`}` : tr('Reserve for a project')}</span></button>` : ''}<button id="use" data-a="use">${icon('tick')}<span>${tr('I used it')}</span></button>`
-          : stateSwitch(p),
+          : end
+            ? endButton(end.left, end.left ? 'searchon' : 'searchdone')
+            : stateSwitch(p),
+      nobar: !!end,
     };
   },
   howmany() {
@@ -14999,7 +15031,15 @@ ${linesHtml(p, drawnAreas(p, c ? n : 0, c).held)}${detailsHtml(p)}${similarHtml(
       ].filter(Boolean);
     return {
       h: `${summaryHtml(p, 0, p.n)}${facts.length || rest.length ? `<section class="field offcuts"><h2>${tr('Offcuts')}</h2>${facts.map((t) => `<p>${t}</p>`).join('')}${rest.map((r) => actionButton('suggested', p.rest.indexOf(r), `<span>${tr`Keep ${r[0]} × ${r[1]} mm`}<small>${tr('Calculated')}</small></span>`, 'quiet')).join('')}</section>` : ''}<div class="stage gone">${drawingHtml({ ...p, q: p.n }, 0, 0, 1)}</div>`,
-      b: `<div class="after">${actionButton('left', '', kept.length || rest.length ? tr('Add another offcut') : tr('Add an offcut'))}${actionButton('finish', '', tr('Done'))}</div>${stateSwitch(p, 1)}`,
+      b: p.found
+        ? actionButton(
+            'left',
+            '',
+            kept.length || rest.length ? tr('Add another offcut') : tr('Add an offcut'),
+            'quiet',
+          ) + endButton(stillToFind(), 'finish')
+        : `<div class="after">${actionButton('left', '', kept.length || rest.length ? tr('Add another offcut') : tr('Add an offcut'))}${actionButton('finish', '', tr('Done'))}</div>${stateSwitch(p, 1)}`,
+      nobar: p.found,
     };
   },
   // add or edit a piece
@@ -15475,10 +15515,10 @@ function headerHtml(stay) {
     ? supplyStep()
     : [a && (f.left || f.id || f.fix) ? 0 : STEPS[state.v]];
   const nav = (a, t) => (stay ? '' : `<button id="${a}" data-a="${a}"><span class="vh">${t}</span>${icon(a)}</button>`);
-  const out = n > 1 ? tr('Cancel') : state.v === 'results' ? tr('Done') : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
+  const out = n > 1 ? tr('Cancel') : state.v === 'results' ? tr('Close') : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', tr('Back'))}<div id="where">${t}</div>${state.part.id ? '' : `<button id="home" data-a="partsdone">${tr('Done')}</button>`}`;
-  return `${nav('back', tr('Back'))}<div id="where">${title}${n ? `<small>${tr`Step ${n} of ${of}`}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="home">${out}</button>`}`;
+  return `${nav('back', tr('Back'))}<div id="where">${title}${n ? `<small>${tr`Step ${n} of ${of}`}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="${state.v === 'results' ? 'searchdone' : 'home'}">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (isVisitor() && !VISITOR_SCREENS.includes(state.v)) ||
@@ -16244,7 +16284,7 @@ function render() {
     again = shownScreen === state.v,
     first = !shownScreen;
   $('head').innerHTML = headerHtml(o.nobar);
-  v.className = ['home', 'used'].includes(state.v) ? state.v : '';
+  v.className = ['home', 'used'].includes(state.v) ? state.v : searchEnd() ? 'ended' : '';
   $('phone').className = state.v === 'home' && !isVisitor() ? 'athome' : '';
   v.innerHTML = newsHtml() + (state.err ? `<p class="err" role="alert">${esc(state.err)}</p>` : '') + o.h;
   $('bar').innerHTML = o.b || '';
@@ -16313,7 +16353,7 @@ let undoTimer = 0,
   undoPull = null;
 function startUndoTimer() {
   const u = $('undo');
-  if (u.hidden || state.undo.stays || ['used', 'rests'].includes(state.v)) {
+  if (u.hidden || state.undo.stays || ['used', 'rests'].includes(state.v) || searchEnd()) {
     clearTimeout(undoTimer);
     undoTimerFor = null;
     return;
@@ -16539,6 +16579,8 @@ const actions = {
       return render();
     }
     if (state.v === 'label') return actions.written();
+    const end = searchEnd();
+    if (end && (!end.left || state.v === 'piece')) return end.left ? actions.searchon() : actions.searchdone();
     if (state.v === 'used') return actions.finish();
     if (SUPPLY_STEPS.includes(state.v)) actions.supplyback();
     const f = state.form;
@@ -16652,6 +16694,7 @@ const actions = {
     // no offcut was big enough for these
     if (state.used?.waiting?.length && state.undo)
       state.undo.text += tr` No longer reserved: ${state.used.waiting.map(waitingText).join('; ')}.`;
+    if (state.used?.found) return stillToFind() ? actions.searchon() : actions.searchdone();
     if (state.used?.back) return returnTo(state.used.back);
     // a sheet cut for a project: back to it
     if (state.used?.pr) {
@@ -16786,6 +16829,8 @@ const actions = {
     if (d.v[0] === 'u') return actions.supplyfix(d);
     const f = state.find;
     f.heard = 0;
+    if (f.end && !f.end.left) f.got = 0; // that one is over, so this is a new search
+    f.end = null;
     if (!f.fix) {
       f.old = JSON.stringify({ was: null, m: f.m, t: f.t, l: f.l, w: f.w, q: f.q });
       f.fix = { v: state.v, hist: [...state.hist] };
@@ -16942,6 +16987,7 @@ const actions = {
     micMessage = '';
     state.find = {
       ...blankSearch(),
+      from: f.from,
       say: say1,
       heard: 1,
       m: r.m,
@@ -17071,6 +17117,7 @@ const actions = {
       // where it goes on: the page of the piece or the results, also by way of a new project. Jobs, projects and My stock have their own ways
       at = state.hist.lastIndexOf('piece'),
       job = state.cut && state.find.q > 1,
+      found = inSearch() && (job || !neededSize()[1] || !(state.find.q > 1)), // that was it, or a part of the job
       back =
         top !== undefined || job || (pr && state.flow === 'projects' && pr.id === state.pr)
           ? null
@@ -17095,6 +17142,7 @@ const actions = {
     state.used = {
       ...withEnds(p, took),
       n,
+      ...(found && { found: 1 }),
       log: logUse(p, n, pr, took),
       waiting,
       ...(cuts.length && { rest: restsBeside(was, taken, cuts, waiting) }),
@@ -17137,6 +17185,8 @@ const actions = {
     if (days) restoreDays(days);
     forgetDay();
     state.find.got = g || 0;
+    state.find.end = null;
+    if (state.v === 'piece' && u.cut?.[0] === state.id) state.cut = u.cut[1]; // the cut from Find, to reserve it after all
     removeSamples();
     numberStock(); // in case it goes back to before there were numbers
     if (state.v === 'used' && u.used) {
@@ -17422,6 +17472,83 @@ const actions = {
     render();
   },
 };
+
+/* ==== found.js ==== */
+// How a search in Find ends. Once what was looked for is reserved or used there is nothing left to confirm and no reason to walk back
+// through the questions: the message with Undo stays, and below it is one button that says where it leads. The phone's back button
+// does the same, and there is no other way out at the top.
+//
+// state.find.end = it was just reserved: pr for which project, id the piece whose page shows it (0 = it was done in the results),
+// left = how many of a job are still missing. state.find.from = the project whose page the search started from,
+// state.find.held = the projects that parts of a job were reserved for, which count as done.
+
+// still inside a search, also by way of a new project
+const inSearch = () => [state.v, ...state.hist].includes('results');
+// the ending on show here, unless that reservation is gone again
+const searchEnd = () => {
+  const { end } = state.find,
+    here = end && (end.id ? state.v === 'piece' && end.id === state.id && !state.cut : state.v === 'results');
+  return here && projectById(end.pr)?.plan.some((s) => end.on.includes(s.p)) ? end : null;
+};
+// how many of a job are missing after one was used
+const stillToFind = () => (state.job ? Math.max(0, state.find.q - state.find.got) : 0);
+// left = how many are still to be found
+const endButton = (left, action) => {
+  const from = projectById(state.find.from);
+  return actionButton(
+    action,
+    '',
+    `<span>${
+      left
+        ? trN(left, 'Find one more', 'Find {0} more')
+        : from
+          ? tr`Back to ${`<small>${esc(from.name)}</small>`}`
+          : tr('Back to the home screen')
+    }</span>`,
+    'main',
+  );
+};
+// from forproject(), before the cuts are noted as reserved. n = how many of the size that was asked for, 0 = the whole piece
+function endSearch(pr, p, n, inResults) {
+  const f = state.find,
+    size = neededSize()[1],
+    job = size && f.q > 1;
+  if (job && !n) return; // another piece as a whole, which says nothing about the job
+  const left = job ? Math.max(0, f.q - f.got - n) : 0;
+  f.end = { pr: pr.id, id: inResults ? 0 : p.id, left, on: unique([...(f.end?.on || []), p.id]) };
+  if (!job) return;
+  f.held = unique([...(f.held || []), pr.id]);
+  if (!f.got) f.lock = { m: p.m, t: p.t };
+  f.got = f.q - left;
+}
+// a reservation made during this search is taken back
+function countBack(lines) {
+  const f = state.find,
+    [l, w] = neededSize(),
+    same = lines.filter((x) => x.c && f.held?.includes(x.pr.id) && sizeText(sizeOfLine(x)) === sizeText({ l, w }));
+  f.got = Math.max(0, (f.got || 0) - same.length);
+}
+
+Object.assign(actions, {
+  // to where the search was started
+  searchdone() {
+    const from = projectById(state.find.from);
+    state.find.end = null;
+    state.job = 0;
+    state.form = state.used = null;
+    if (!from) return actions.home();
+    state.flow = 'projects';
+    openProject(from.id);
+  },
+  // on with the job, straight from the results
+  searchon() {
+    state.find.end = null;
+    state.job = 0;
+    state.form = state.used = null;
+    state.hist = state.find.from ? ['home', 'projects', 'project'] : ['home'];
+    go('results', 1);
+  },
+});
 
 /* ==== project-actions.js ==== */
 // What a tap does in projects and shopping lists, see projects.js.
@@ -17787,6 +17914,7 @@ Object.assign(actions, {
     state.work = state.pr;
     actions.start({ v: 'find' });
     state.hist = ['home', 'projects', 'project'];
+    state.find.from = state.pr;
   },
   fromstock() {
     go('p_stock');
@@ -17836,6 +17964,8 @@ Object.assign(actions, {
         ? piecesText(q)
         : tr('Piece');
     rememberUndo(tr`${what} reserved for ${pr.name}.${pr.done ? ` ${tr('It is in progress again.')}` : ''}`);
+    state.undo.cut = [p.id, state.cut];
+    if (inSearch()) endSearch(pr, p, cuts ? cuts.n * q : 0, top !== undefined);
     reopen(pr);
     if (!given) state.work = pr.id; // it stays picked until he picks another one
     if (!cuts) reservePiece(pr, p, q, ends);
@@ -24229,6 +24359,7 @@ const releaseLines = (keys) => {
       .filter(Boolean)
       .join(' '),
   );
+  countBack(lines);
   lines.forEach(dropLine);
   state.picked = [];
   render();
@@ -26916,7 +27047,20 @@ const GUEST_SCREENS = [
   ...['s_mat', 's_thick', 's_state', 's_long', 's_wide', 'u_filter', 'f_mat', 'f_thick', 'f_len', 'f_wid', 'f_qty'],
 ];
 const GUEST_ACTIONS = new Set([
-  ...['home', 'back', 'open', 'opensupply', 'pickkind', 'opts', 'shutsheet', 'shut', 'look', 'nextpic', 'changes'],
+  ...[
+    'home',
+    'searchdone',
+    'back',
+    'open',
+    'opensupply',
+    'pickkind',
+    'opts',
+    'shutsheet',
+    'shut',
+    'look',
+    'nextpic',
+    'changes',
+  ],
   ...['tick', 'unpick', 'skip', 'spick', 'ssize', 'sany', 'filterSize', 'sall', 'menu', 'by', 'flip', 'search'],
   ...[
     'endsearch',
@@ -27639,7 +27783,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-500736ea') {
+    if (all.length && all.at(-1) !== 'sheet-stock-aa257ecf') {
       due = true;
       swap();
     }
