@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.125.2',
+    '1 Jan 2027, 22:24',
+    [
+      'The drawings on “What is it?” for hardware are proper technical drawings now: each part is drawn from a model in real measures, so perspective and holes are right.',
+    ],
+  ],
+  [
     '0.125.1',
     '1 Jan 2027, 21:04',
     [
