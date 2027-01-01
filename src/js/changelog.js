@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.121',
+    '1 Jan 2027, 17:10',
+    [
+      'The page of a box of screws or nails shows the box in 3D, and a finger turns it. Its label has the size, the shape of the head, the drive and how many are in it, and in the window you see the screws. Several boxes stand together, and an opened one has its lid up.',
+      'The box is plain cardboard, and green when the name says Spax.',
+      '“How many in one box” can be added beside length and thickness. It is optional. It decides, together with the size of the screws, whether the box is drawn small, middle or large.',
+      'In My hardware the box is a small picture on the card of each of them, unless there is a photo. Hinges, handles and other single pieces stay without a drawing.',
+    ],
+  ],
+  [
     '0.120.1',
     '1 Jan 2027, 16:55',
     [

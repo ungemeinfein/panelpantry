@@ -38,7 +38,7 @@ const files = [
   'paint-row',
 ];
 const names =
-  'readHardware hardwareInName kindBeside toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readSaved readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace TONES toneOf readPaintType setPaintType lostWithType readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
+  'readHardware hardwareInName kindBeside toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize boxSize perBox containerPile containerRow ovalReach newId canon timeAgo readRal readSaved readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace TONES toneOf readPaintType setPaintType lostWithType readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
 const load = (language) =>
   new Function(
     'document',
@@ -1076,6 +1076,37 @@ test('paint in a row: no container ever touches another, and none jumps', () => 
             );
         });
         assert.deepEqual(app.containerPile(k, ml, many, seed).each, each, 'always the same');
+      }
+});
+
+test('boxes of screws: three sizes by how much room the screws take, and several never stand in each other', () => {
+  const size = (per, d, len) => app.boxSize({ k: 'box', per, d, len });
+  assert.deepEqual([size(200, 3.5, 30), size(200, 4, 40), size(200, 5, 80)], [1, 2, 3]);
+  assert.equal(size(0, 5, 80), 2, 'the one in the middle where nobody said how many');
+  assert.deepEqual([app.perBox({ k: 'box', per: '1e9' }), app.perBox({ k: 'piece', per: 5 })], [9999, 0]);
+  const ways = Array.from({ length: 180 }, (_, n) => [Math.cos((n * Math.PI) / 90), Math.sin((n * Math.PI) / 90)]);
+  for (const volume of [1, 2, 3])
+    for (const many of [2, 3])
+      for (const seed of [1, 2, 9, 77, 1767268800000]) {
+        const { w, d } = app.containerSize('box', volume),
+          { each, span } = app.containerPile('box', volume, many, seed),
+          corners = each.map(([x, z, a]) =>
+            [1, -1].flatMap((i) =>
+              [1, -1].map((j) => [
+                x + ((i * w) / 2) * Math.cos(a) + ((j * d) / 2) * Math.sin(a),
+                z - ((i * w) / 2) * Math.sin(a) + ((j * d) / 2) * Math.cos(a),
+              ]),
+            ),
+          ),
+          along = (c, [X, Z]) => c.map(([x, z]) => x * X + z * Z),
+          apart = (a, b) => ways.some((way) => Math.max(...along(a, way)) < Math.min(...along(b, way)));
+        assert.ok(
+          corners.flat().every(([x]) => Math.abs(x) <= span / 2 + w * 0.1),
+          'about as wide as they say, turned corners reach a little farther',
+        );
+        corners.forEach((a, i) =>
+          corners.slice(i + 1).forEach((b) => assert.ok(apart(a, b), `${volume} ${many} ${seed}`)),
+        );
       }
 });
 

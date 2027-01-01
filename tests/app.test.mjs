@@ -6420,6 +6420,7 @@ test('hardware has a kind, screws have a head and a drive, and nails have neithe
     assert.match(await page.locator('#where').innerText(), /Step 2 of 6/);
     await page.fill('[id="n-sup.len"]', '50');
     await page.fill('[id="n-sup.d"]', '4');
+    await page.fill('[id="n-sup.per"]', '250');
     await closeKeyboard(page);
     await page.tap('#is-nails');
     assert.match(await page.locator('#where').innerText(), /Step 2 of 5/, 'nails are not asked for a head');
@@ -6437,7 +6438,9 @@ test('hardware has a kind, screws have a head and a drive, and nails have neithe
     await page.tap('#next');
     await page.tap('#next');
     let s = await supply(page, 'Screws');
-    assert.deepEqual([s.k, s.kind, s.head, s.drive], ['box', undefined, 'sunk', 'torx']);
+    assert.deepEqual([s.k, s.kind, s.head, s.drive, s.per], ['box', undefined, 'sunk', 'torx', 250]);
+    assert.match(await page.locator('.supply').innerText(), /250 in one box/);
+    await page.waitForSelector('.supply .tub[src^="data:"]'); // the small drawing of the box
     assert.match(await page.locator('.supply').innerText(), /Counter\u00adsunk\s+Torx TX/);
     // a single piece: its kind is the first answer, and on the card only where the name doesn't say it
     await page.tap('#addhere');
@@ -6461,7 +6464,13 @@ test('hardware has a kind, screws have a head and a drive, and nails have neithe
     assert.match(await page.locator('.supply').innerText(), /Blum/);
     await page.tap('#b-sall-');
     // made into nails: the name follows, what goes is named, and it goes only on saving
+    await page.tap('.supply:has-text("Blum")');
+    await page.waitForSelector('.summary');
+    assert.equal(await page.locator('#paintbox').count(), 0, 'nothing made up for single pieces');
+    await page.tap('#back');
     await page.tap('.supply:has-text("Screws")');
+    await page.waitForSelector('#paintbox canvas');
+    assert.match(await page.locator('.summary').innerText(), /In one box\s+250 pieces/);
     assert.match(await page.locator('.summary').innerText(), /Head\s+Counter\u00adsunk\s+Drive\s+Torx TX/);
     await onPage(page, '#u-editsupply');
     await page.tap('#r-u_kind');
@@ -6473,5 +6482,5 @@ test('hardware has a kind, screws have a head and a drive, and nails have neithe
     assert.equal(await page.locator('#r-u_head').count(), 0);
     await page.tap('#next');
     s = await supply(page, 'Nails');
-    assert.deepEqual([s.kind, s.head, s.drive, s.len], ['nails', undefined, undefined, 50]);
+    assert.deepEqual([s.kind, s.head, s.drive, s.len, s.per], ['nails', undefined, undefined, 50, 250]);
   }));

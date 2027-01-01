@@ -14,6 +14,15 @@ function containerSize(k, volume) {
     const f = Math.cbrt(ml / 400);
     return { w: 66 * f, d: 66 * f, h: 190 * f, ears: 0 };
   }
+  // of cardboard, 1 to 3 instead of a volume, see boxSize()
+  if (k === 'box') {
+    const [w, h, d] = [
+      [104, 66, 54],
+      [126, 80, 64],
+      [156, 100, 80],
+    ][volume - 1];
+    return { w, d, h, ears: 0 };
+  }
   if (k === 'bucket') {
     const h = Math.cbrt(ml * 1148); // as the oval ones for 12.5 litres, which are 343 × 258 mm and 243 mm high
     return { w: 1.41 * h, d: 1.06 * h, h, ears: 0.022 * h }; // ears = how far the ends of its handle stick out
@@ -37,6 +46,12 @@ function containerPile(k, volume, many, seed = 1) {
   for (let n = 1; n < many; n++) {
     const x = (n > 1 ? -beside : beside) + chance(n + 2) * 0.03,
       turn = (chance(n + 4) < 0 ? -1 : 1) * (0.1 + 0.14 * Math.abs(chance(n + 6))) * (k === 'bucket' ? 0.8 : 1.8);
+    if (k === 'box') {
+      // corners reach farther than an oval does, so they stand straighter and farther back
+      const lean = turn / 3;
+      each.push([x * w * 1.06, -d * (1.1 + 0.05 * Math.abs(chance(n + 8))) - w * Math.sin(Math.abs(lean)) * 0.6, lean]);
+      continue;
+    }
     each.push([x * w, -d * (Math.sqrt(1 - x * x) + 0.1 + 0.05 * Math.abs(chance(n + 8))) - ears, turn]);
   }
   // around the middle of them all

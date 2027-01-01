@@ -1,6 +1,7 @@
 // My paint as a row of buckets, tins and spray cans to push through, the other way to look at it beside the cards. All that the finger, the
 // keyboard and a screen reader do is the same as for sheet wood and stands in deck.js, this is only what is different. Where each one
-// stands is in paint-row.js, how it looks in paint-scene.js. Hardware has no such view: it has no size or colour to recognise it by.
+// stands is in paint-row.js, how it looks in paint-scene.js. Hardware has no such view: boxes of screws
+// only differ by what is written on them, and a drawn hinge would not be his. A box of screws is only drawn on its page (screw-box.js).
 //
 // Like in a shelf that runs back at both sides: the one in front is seen in full, each of the others stands behind the one before. All
 // are true to scale with each other. Several alike are one group, see containerPile().
@@ -12,13 +13,22 @@ const inPaintView = (x, wide, W) => Math.abs(x) < W / 2 + wide / 2 + 60;
 // What the scene has to know about some items, all in the same scale: what there is room for, wide and high, in px. Of several alike up to
 // three are drawn, but only two big buckets, or all the others would have to be tiny. It is the same number on the page of each
 function pileUp(items, wide, high) {
-  const piles = items.map(({ p }) => containerPile(p.k, p.ml, Math.max(1, Math.min(p.k === 'bucket' ? 2 : 3, supplyTotal(p))), p.id)), // prettier-ignore
+  const sizeIn = (p) => (p.k === 'box' ? boxSize(p) : p.ml),
+    flap = (p, d) => (p.k === 'box' && p.o ? d * 0.95 : 0), // the lid of an open box stands up
+    piles = items.map(({ p }) => containerPile(p.k, sizeIn(p), Math.max(1, Math.min(p.k === 'bucket' ? 2 : 3, supplyTotal(p))), p.id)), // prettier-ignore
     scale = Math.min(
-      ...piles.map(({ w, h, span, each }) => Math.min((each.length > 1 ? wide * 1.3 : wide) / span, high / h)),
+      ...piles.map(({ h, span, each }, i) => {
+        const { p } = items[i];
+        return Math.min(
+          (each.length > 1 ? wide * 1.3 : wide) / span,
+          high / (h + flap(p, containerSize(p.k, sizeIn(p)).d)),
+        );
+      }),
     );
   items.forEach((e, i) => {
     const { w, d, h, span, ears, each } = piles[i],
-      { k, ml, ral, o } = e.p,
+      { k, ral, o } = e.p,
+      ml = sizeIn(e.p),
       // the open ones are in front; as long as there are others too, one of those is among those drawn
       open = supplyTotal(e.p) > o ? Math.min(o, each.length - 1) : supplyTotal(e.p);
     Object.assign(e, {
@@ -29,7 +39,7 @@ function pileUp(items, wide, high) {
       each: each.map((spot, n) => [...spot, n < open]),
       wide: span * scale,
       deep: d * scale,
-      high: h * scale,
+      high: (h + flap(e.p, containerSize(k, ml).d)) * scale,
     });
     e.foot = { w: w * scale, d: d * scale, ears: ears * scale };
   });
@@ -52,6 +62,12 @@ function measureContainers(W, H) {
 function paintCard(e) {
   if (e.card) return;
   const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
+  if (e.k === 'box') {
+    const font = getComputedStyle($('phone')).fontFamily;
+    e.card = boxFront(e.p, font);
+    e.note = e.each.some((one) => one[3]) ? boxFront(e.p, font, 1) : null;
+    return;
+  }
   e.card = containerCard(e.p, part.place, getComputedStyle($('phone')).fontFamily);
   e.note = e.each.some((one) => one[3]) ? openCard(e.card) : null;
 }

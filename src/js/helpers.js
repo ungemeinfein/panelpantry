@@ -37,7 +37,8 @@ const MOST_ML = 1e6, // of a bucket
   MOST_TIN = 1000, // paint up to here comes in a tin until he says otherwise, more of it in a bucket
   MOST_CAN = 1000, // of a spray can, bigger ones are not made
   MOST_LEN = 2000, // of a screw, and its thickness
-  MOST_D = 30;
+  MOST_D = 30,
+  MOST_PER = 9999; // screws in one box
 const oneDecimal = (x) => Math.round(toNumber(x) * 10) / 10;
 const upperFirst = (t) => t[0].toUpperCase() + t.slice(1),
   lowerFirst = (t) => (language === 'de' ? t : t[0].toLowerCase() + t.slice(1));

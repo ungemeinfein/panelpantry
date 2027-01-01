@@ -115,6 +115,7 @@ const sizeError = (s) => {
   if (s.k !== 'box') return '';
   if (len > MOST_LEN) return tr('2000 mm is the longest.');
   if (d > MOST_D) return tr('30 mm is the thickest. Are length and thickness mixed up?');
+  if (Math.round(toNumber(s.per)) > MOST_PER) return tr('9999 in one box is the most.');
   return len && d && d >= len ? tr('Are length and thickness mixed up?') : '';
 };
 // boxes are called “Screws” or “Nails” until he says otherwise
@@ -267,7 +268,7 @@ Object.assign(screens, {
       h: `${supplyPills('u_size')}<h1>${tr('Specify size')}</h1><div class="partin details">${
         inPaint(s)
           ? `${waysHtml(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', sizeLabel(s), s.amt, 'next', ' inputmode="decimal"')}${waysHtml(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div><div id="soldin" role="group" aria-label="${tr('Common sizes')}">${soldIn(s)}</div>` // prettier-ignore
-          : `${waysHtml(tr('Kind'), 'nails', hardwareKind(s), ['screws', 'nails'].map((k) => [k, HARDWARE[k].name]))}<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'next', ' inputmode="decimal"')}</div>` // prettier-ignore
+          : `${waysHtml(tr('Kind'), 'nails', hardwareKind(s), ['screws', 'nails'].map((k) => [k, HARDWARE[k].name]))}<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'toperbox', ' inputmode="decimal"')}</div>${supplyField('per', tr('How many in one box (optional)'), s.per, 'next', ' inputmode="numeric"')}` // prettier-ignore
       }</div>`,
       b: (inPaint(s) ? '' : actionButton('nosize', '', tr("Doesn't matter"), 'link')) + nextButton(),
     };
@@ -405,6 +406,7 @@ Object.assign(actions, {
         kind = '',
         head = '',
         drive = '',
+        per = '',
         ral = '',
         col = '',
         loc,
@@ -414,7 +416,7 @@ Object.assign(actions, {
         eans = [],
       } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, type, sheen, tone, kind, head, drive, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, type, sheen, tone, kind, head, drive, per, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
@@ -458,6 +460,9 @@ Object.assign(actions, {
   tothickness() {
     $('n-sup.d').focus();
   },
+  toperbox() {
+    $('n-sup.per').focus();
+  },
   putinto(d) {
     putInto(state.sup, d.v);
     state.sup.named = 1;
@@ -475,7 +480,7 @@ Object.assign(actions, {
     render();
   },
   nosize() {
-    state.sup.len = state.sup.d = '';
+    state.sup.len = state.sup.d = state.sup.per = '';
     supplyAnswered();
   },
   // nothing more to say about it than its colour, or what it is
@@ -584,7 +589,7 @@ Object.assign(actions, {
     let s = supplyById(x.id);
     const before = s ? supplyTotal(s) : 0;
     if (s) {
-      for (const k of ['base', 'type', 'sheen', 'tone', 'kind', 'head', 'drive']) delete s[k];
+      for (const k of ['base', 'type', 'sheen', 'tone', 'kind', 'head', 'drive', 'per']) delete s[k];
       delete s.ral;
       delete s.col;
       delete s.eans;

@@ -7,21 +7,24 @@ const THUMB = [84, 92], // px
 let thumbsDue = 0;
 
 const thumbHtml = (s) => {
-  const key = `${s.k}|${s.ml}|${(s.k === 'can' && s.ral) || ''}`,
+  const key = s.k === 'box' ? `box|${boxLook(s)}` : `${s.k}|${s.ml}|${(s.k === 'can' && s.ral) || ''}`,
     made = thumbs.get(key);
-  return scene === 0 && !made ? '' : `<img class="tub" data-tub="${key}"${made ? ` src="${made}"` : ''} alt="">`;
+  return scene === 0 && !made ? '' : `<img class="tub" data-tub="${esc(key)}"${made ? ` src="${made}"` : ''} alt="">`;
 };
 function drawThumb(key) {
   const [k, ml, ral] = key.split('|'),
-    thing = { p: { k, ml: +ml, ral, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
+    p = k === 'box' ? JSON.parse(ml) : { k, ml: +ml, ral },
+    thing = { p: { ...p, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
     [W, H] = THUMB;
   pileUp([thing], W - 8, H - 16);
+  if (k === 'box') paintCard(thing);
   drawContainers(
     Object.assign(sceneCamera(W, H, 9 + (H - 16 - thing.high) * 0.4), { wall: [-300, W * 4] }),
     [thing],
     3,
     true,
   );
+  dropCard(thing);
   return scene.cv.toDataURL();
 }
 // After every change of the screen: the cards are there at once, the pictures come right after, one at a time

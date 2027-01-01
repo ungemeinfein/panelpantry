@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KmL95X4TRyR8y4Qe3GZJ9nHbFu0K2F0Fb9nLTjrTB3E=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VSCCOQwxIeU/IRt0cjSqrkchcYSfAL0XXtYkjkLNDuE=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -7306,6 +7306,11 @@ const DE = {
   'All heads': 'Alle Köpfe',
   'Filter by drive': 'Nach Antrieb filtern',
   'All drives': 'Alle Antriebe',
+  // screw-box.js, and how many are in a box
+  'How many in one box (optional)': 'Wie viele pro Packung (optional)',
+  '9999 in one box is the most.': 'Mehr als 9999 pro Packung geht nicht.',
+  'In one box': 'Pro Packung',
+  '{0} in one box': '{0} pro Packung',
   // supply-list.js
   Sheen: 'Glanzgrad',
   Base: 'Basis',
@@ -7676,7 +7681,8 @@ const MOST_ML = 1e6, // of a bucket
   MOST_TIN = 1000, // paint up to here comes in a tin until he says otherwise, more of it in a bucket
   MOST_CAN = 1000, // of a spray can, bigger ones are not made
   MOST_LEN = 2000, // of a screw, and its thickness
-  MOST_D = 30;
+  MOST_D = 30,
+  MOST_PER = 9999; // screws in one box
 const oneDecimal = (x) => Math.round(toNumber(x) * 10) / 10;
 const upperFirst = (t) => t[0].toUpperCase() + t.slice(1),
   lowerFirst = (t) => (language === 'de' ? t : t[0].toLowerCase() + t.slice(1));
@@ -11641,6 +11647,7 @@ const toneCard = (k, on) =>
 //
 //   kind    on hardware in state.supplies: a key of HARDWARE. For what is counted by the piece missing = not said (all from before
 //           0.120). A box holds screws unless it says nails
+//   per     how many are in one box, missing = not said. Together with their size it says how big the box is, see boxSize()
 //   head    a key of HEADS, drive a key of DRIVES: only on screws, missing = not said
 
 // eg = what such a name could look like
@@ -11701,13 +11708,21 @@ const kindBeside = (s) => {
   return hardwareKind(s) !== 'other' && !kind.every((w) => words.some((x) => sameWord(x, w))) ? kindName(s) : '';
 };
 const headAndDrive = (s) => [headName(s), driveName(s)].filter(Boolean).join(', ');
-// what is saved of these three
+const perBox = (s) => (s.k === 'box' ? Math.min(MOST_PER, Math.round(toNumber(s.per))) : 0);
+// Three sizes of boxes, as by far not every box has its own. Shops fill about the same box with 200 short ones or 50 long ones, so it goes by how
+// much room they take and not by their number alone. Without a number it is the one in the middle
+const boxSize = (s) => {
+  const room = perBox(s) * (toNumber(s.len) || 40) * (toNumber(s.d) || 4) ** 2;
+  return !room ? 2 : room < 90000 ? 1 : room < 300000 ? 2 : 3;
+};
+// what is saved of these
 const readHardware = (x) => {
   const kind = hardwareKind(x);
   return {
     ...(kind && kind !== 'screws' && { kind }),
     ...(headName(x) && { head: x.head }),
     ...(driveName(x) && { drive: x.drive }),
+    ...(perBox(x) && { per: perBox(x) }),
   };
 };
 // what a name on a box says about them, for one found by its barcode: “Spax Senkkopf TX 4 x 40”
@@ -13698,6 +13713,16 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.121',
+    '1 Jan 2027, 17:10',
+    [
+      'The page of a box of screws or nails shows the box in 3D, and a finger turns it. Its label has the size, the shape of the head, the drive and how many are in it, and in the window you see the screws. Several boxes stand together, and an opened one has its lid up.',
+      'The box is plain cardboard, and green when the name says Spax.',
+      '“How many in one box” can be added beside length and thickness. It is optional. It decides, together with the size of the screws, whether the box is drawn small, middle or large.',
+      'In My hardware the box is a small picture on the card of each of them, unless there is a photo. Hinges, handles and other single pieces stay without a drawing.',
+    ],
+  ],
   [
     '0.120.1',
     '1 Jan 2027, 16:55',
@@ -20525,7 +20550,10 @@ const nameHtml = (s) =>
 // beside its picture the round sample of its colour. Paint without one has a drawing of its container, with the sample on it
 const supplyPicture = (s) => {
   const pic = state.pics[s.pics[0]];
-  return colourDot(s, 1) + (pic ? `<img src="${esc(pic)}" alt="">` : inPaint(s) && s.ml ? thumbHtml(s) : '');
+  return (
+    colourDot(s, 1) +
+    (pic ? `<img src="${esc(pic)}" alt="">` : (inPaint(s) && s.ml) || s.k === 'box' ? thumbHtml(s) : '')
+  );
 };
 // Only to read, like every list: name, how many, and what helps to find it. A tap opens its page, and what changes something without
 // opening it is behind the three dots.
@@ -20536,6 +20564,7 @@ const supplyItem = (s, { place = true } = {}) => ({
   facts: [
     sideBySide(typeName(s), sheenName(s)),
     sideBySide(headName(s), driveName(s)),
+    perBox(s) ? tr`${perBox(s)} in one box` : '',
     sideBySide(inPaint(s) && sizeBeside(s), BASES[s.base]),
     esc(colourSaid(s)),
     sideBySide(kindBeside(s), place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
@@ -20606,13 +20635,14 @@ Object.assign(screens, {
       button = (a, t, i = '') =>
         `<button id="u-${a}" class="quiet withicon" data-a="${a}" data-v="${s.id}">${i && icon(i)}<span>${t}</span></button>`;
     return {
-      h: `${inPaint(s) && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
+      h: `${(inPaint(s) || s.k === 'box') && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymenu" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
           ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : [[tr('Kind'), kindName(s)]]), // prettier-ignore
           ...(isScrews(s) ? [[tr('Head'), headName(s)], [tr('Drive'), driveName(s)]] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
+          ...(s.k === 'box' ? [[tr('In one box'), perBox(s) ? piecesText(perBox(s)) : '']] : []),
           ...(inPaint(s) && colourSaid(s)
             ? [[tr('Colour'), s.ral ? colourButton(s.ral, sheenLook(s)) : `${colourDot(s)} ${esc(colourText(s))}`, 1]]
             : []),
@@ -20832,6 +20862,7 @@ const sizeError = (s) => {
   if (s.k !== 'box') return '';
   if (len > MOST_LEN) return tr('2000 mm is the longest.');
   if (d > MOST_D) return tr('30 mm is the thickest. Are length and thickness mixed up?');
+  if (Math.round(toNumber(s.per)) > MOST_PER) return tr('9999 in one box is the most.');
   return len && d && d >= len ? tr('Are length and thickness mixed up?') : '';
 };
 // boxes are called “Screws” or “Nails” until he says otherwise
@@ -20984,7 +21015,7 @@ Object.assign(screens, {
       h: `${supplyPills('u_size')}<h1>${tr('Specify size')}</h1><div class="partin details">${
         inPaint(s)
           ? `${waysHtml(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', sizeLabel(s), s.amt, 'next', ' inputmode="decimal"')}${waysHtml(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div><div id="soldin" role="group" aria-label="${tr('Common sizes')}">${soldIn(s)}</div>` // prettier-ignore
-          : `${waysHtml(tr('Kind'), 'nails', hardwareKind(s), ['screws', 'nails'].map((k) => [k, HARDWARE[k].name]))}<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'next', ' inputmode="decimal"')}</div>` // prettier-ignore
+          : `${waysHtml(tr('Kind'), 'nails', hardwareKind(s), ['screws', 'nails'].map((k) => [k, HARDWARE[k].name]))}<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'toperbox', ' inputmode="decimal"')}</div>${supplyField('per', tr('How many in one box (optional)'), s.per, 'next', ' inputmode="numeric"')}` // prettier-ignore
       }</div>`,
       b: (inPaint(s) ? '' : actionButton('nosize', '', tr("Doesn't matter"), 'link')) + nextButton(),
     };
@@ -21122,6 +21153,7 @@ Object.assign(actions, {
         kind = '',
         head = '',
         drive = '',
+        per = '',
         ral = '',
         col = '',
         loc,
@@ -21131,7 +21163,7 @@ Object.assign(actions, {
         eans = [],
       } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, type, sheen, tone, kind, head, drive, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, type, sheen, tone, kind, head, drive, per, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
@@ -21175,6 +21207,9 @@ Object.assign(actions, {
   tothickness() {
     $('n-sup.d').focus();
   },
+  toperbox() {
+    $('n-sup.per').focus();
+  },
   putinto(d) {
     putInto(state.sup, d.v);
     state.sup.named = 1;
@@ -21192,7 +21227,7 @@ Object.assign(actions, {
     render();
   },
   nosize() {
-    state.sup.len = state.sup.d = '';
+    state.sup.len = state.sup.d = state.sup.per = '';
     supplyAnswered();
   },
   // nothing more to say about it than its colour, or what it is
@@ -21301,7 +21336,7 @@ Object.assign(actions, {
     let s = supplyById(x.id);
     const before = s ? supplyTotal(s) : 0;
     if (s) {
-      for (const k of ['base', 'type', 'sheen', 'tone', 'kind', 'head', 'drive']) delete s[k];
+      for (const k of ['base', 'type', 'sheen', 'tone', 'kind', 'head', 'drive', 'per']) delete s[k];
       delete s.ral;
       delete s.col;
       delete s.eans;
@@ -21379,7 +21414,7 @@ function addToSupply(s, x, id) {
   rememberUndo(old ? tr`${old.name} is now part of ${s.name}.` : tr`Added ${plural(n, s.k)} to ${s.name}.`);
   s.q = Math.min(MOST_SUPPLY, s.q + x.q);
   s.o = Math.min(MOST_SUPPLY, s.o + x.o);
-  for (const f of ['type', 'sheen', 'base', 'ral', 'loc', 'no', 'len', 'd', 'kind', 'head', 'drive'])
+  for (const f of ['type', 'sheen', 'base', 'ral', 'loc', 'no', 'len', 'd', 'kind', 'head', 'drive', 'per'])
     if (!s[f] && x[f]) s[f] = x[f];
   if (!s.ral && !s.tone && x.tone) s.tone = x.tone;
   if (s.ral) delete s.tone;
@@ -24427,6 +24462,15 @@ function containerSize(k, volume) {
     const f = Math.cbrt(ml / 400);
     return { w: 66 * f, d: 66 * f, h: 190 * f, ears: 0 };
   }
+  // of cardboard, 1 to 3 instead of a volume, see boxSize()
+  if (k === 'box') {
+    const [w, h, d] = [
+      [104, 66, 54],
+      [126, 80, 64],
+      [156, 100, 80],
+    ][volume - 1];
+    return { w, d, h, ears: 0 };
+  }
   if (k === 'bucket') {
     const h = Math.cbrt(ml * 1148); // as the oval ones for 12.5 litres, which are 343 × 258 mm and 243 mm high
     return { w: 1.41 * h, d: 1.06 * h, h, ears: 0.022 * h }; // ears = how far the ends of its handle stick out
@@ -24450,6 +24494,12 @@ function containerPile(k, volume, many, seed = 1) {
   for (let n = 1; n < many; n++) {
     const x = (n > 1 ? -beside : beside) + chance(n + 2) * 0.03,
       turn = (chance(n + 4) < 0 ? -1 : 1) * (0.1 + 0.14 * Math.abs(chance(n + 6))) * (k === 'bucket' ? 0.8 : 1.8);
+    if (k === 'box') {
+      // corners reach farther than an oval does, so they stand straighter and farther back
+      const lean = turn / 3;
+      each.push([x * w * 1.06, -d * (1.1 + 0.05 * Math.abs(chance(n + 8))) - w * Math.sin(Math.abs(lean)) * 0.6, lean]);
+      continue;
+    }
     each.push([x * w, -d * (Math.sqrt(1 - x * x) + 0.1 + 0.05 * Math.abs(chance(n + 8))) - ears, turn]);
   }
   // around the middle of them all
@@ -24752,6 +24802,7 @@ function looseLid(corners, up, bent, far) {
 }
 // open = its lid was off before, so some of the paint is on its edge
 function containerParts(k, ml, open) {
+  if (k === 'box') return boxParts(ml, open);
   const { w, d, h } = containerSize(k, ml),
     r = Math.min(w, d) / 2,
     parts = [],
@@ -24856,6 +24907,7 @@ function containerParts(k, ml, open) {
 const LABEL = [58, 82]; // mm
 // its size in mm, and as shares of what of the front it sticks on
 function cardPlace(k, ml, [from, to]) {
+  if (k === 'box') return { at: [0, 0, 1, 1], open: [0, 0, 1, 1] }; // all of its front is printed
   const { w } = containerSize(k, ml),
     fits = Math.min(1, (w * 0.92) / LABEL[0], ((to - from) * 0.94) / LABEL[1]),
     [wide, high] = LABEL.map((v) => v * fits),
@@ -24886,10 +24938,14 @@ function openCard(card) {
   c.width = Math.round(W + 2 * side);
   c.height = Math.round(card.height + top);
   g.drawImage(card, side, top);
-  // the tape: a little see-through and askew, torn off at both ends
+  tapeOn(g, c.width / 2, top + W * 0.108, W);
+  return c;
+}
+// the tape: a little see-through and askew, torn off at both ends. x, y = its middle, W = how wide what it sticks on is
+function tapeOn(g, x0, y0, W) {
   const wide = W * 1.14,
     high = W * 0.3;
-  g.translate(c.width / 2, top + high * 0.36);
+  g.translate(x0, y0);
   g.rotate(-0.035);
   g.beginPath();
   for (let i = 0; i <= 8; i++) g.lineTo(-wide / 2 + [0, 7, 2, 9, 3, 8, 1, 6, 2][i], -high / 2 + (i / 8) * high);
@@ -24925,7 +24981,6 @@ function openCard(card) {
     }
     x += w * size;
   });
-  return c;
 }
 // his own words for a colour, on two lines where one would get much smaller than the other titles, and cut off after that
 function ownWords(g, words, wide, size, font) {
@@ -25132,14 +25187,14 @@ function drawContainers(camera, things, sharp, alone) {
       const { w, d } = containerSize(one.e.k, one.e.ml);
       gl.uniform2fv(at.coat, PAINT_COAT[one.e.p.sheen] || [0, 0]);
       gl.uniform1f(at.bend, Math.min(1, (LABEL[0] * d) / w ** 2 / 0.58));
-      const beside = one.e.k === 'bucket' ? [] : nearest(one); // plastic mirrors nothing worth the work
+      const beside = ['bucket', 'box'].includes(one.e.k) ? [] : nearest(one); // plastic mirrors nothing worth the work
       gl.uniform1i(at.many, beside.length);
       if (!beside.length) return;
       gl.uniform4fv(at.near, beside.flatMap((o) => [o.x, o.z, (o.w + o.d) / 4, o.e.high])); // prettier-ignore
       gl.uniform1fv(at.nearTone, beside.map((o) => ({ bucket: 1.15, can: 0.5, tin: 0.42 })[o.e.k])); // prettier-ignore
     },
-    ({ e, open }, { colour, metal, gloss, place, tint }) => {
-      gl.uniform3fv(at.colour, tint && isRal(e.ral) ? paintTint(e.ral) : colour);
+    ({ e, open }, { colour, metal, gloss, place, tint, paper }) => {
+      gl.uniform3fv(at.colour, paper ? shares(boxPaper(e.p)) : tint && isRal(e.ral) ? paintTint(e.ral) : colour);
       gl.uniform1f(at.metal, metal);
       gl.uniform1f(at.gloss, gloss);
       gl.uniform4fv(at.card, place && e.card ? (open ? place.open : place.at) : [0, 0, 0, 0]);
@@ -25149,20 +25204,275 @@ function drawContainers(camera, things, sharp, alone) {
   gl.bindVertexArray(null);
   // what touches the floor is a little smaller than the lid
   const feet = all.map((one) => {
-    const [w, d] = [one.w * 0.92, one.d * 0.92],
+    const [w, d] = [one.w, one.d].map((v) => v * (one.e.k === 'box' ? 1 : 0.92)),
       [c, s] = [Math.cos(one.a), -Math.sin(one.a)];
     return [
       [one.x + (w * c - d * s) / 2, one.z + (w * s + d * c) / 2, c, s],
       [w, d, one.e.high],
     ];
   });
-  if (!alone) drawStage(camera, use, feet, true);
+  if (!alone) drawStage(camera, use, feet, things[0]?.k !== 'box');
+}
+
+/* ==== screw-box.js ==== */
+// A cardboard box of screws or nails, in the same room as buckets and tins (paint-scene.js): on its page, where a finger turns it, and as
+// a small still picture on its card. Only these have one: a made-up hinge or handle would look different from his.
+//
+// The box is built like those in the DIY shop: a printed front with a white label and a window in which the screws are seen. No maker's name
+// or logo is on it. Spax is green, as everybody knows it from the shelf, all others are plain cardboard. Three sizes, see boxSize().
+
+const BOX_BROWN = '#b3895c',
+  BOX_GREEN = '#1c7447',
+  BOX_WINDOW = [0.645, 0.13, 0.95, 0.87]; // left, top, right, bottom as shares of the front
+const boxPaper = (s) => (/\bspax\b/i.test(s.name || '') ? BOX_GREEN : BOX_BROWN);
+// all that changes how it looks, for the small pictures
+const boxLook = (s) =>
+  JSON.stringify({ k: 'box', kind: hardwareKind(s), name: boxPaper(s) === BOX_GREEN ? 'Spax' : '', len: s.len, d: s.d, per: perBox(s), head: s.head, drive: s.drive }); // prettier-ignore
+
+// A box with edges that are a little round, as light catches them. print = where on the front the picture is: 1 = all of it
+function boxMesh(w, h, d, round, print) {
+  const half = [w / 2, h / 2, d / 2],
+    out = [],
+    steps = (i) => {
+      const a = half[i];
+      return [-a, -a + round * 0.3, -a + round, a - round, a - round * 0.3, a];
+    };
+  for (const [n, side] of [
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [2, 1],
+    [2, -1],
+  ]) {
+    const [u, v] = [(n + 1) % 3, (n + 2) % 3],
+      corner = (a, b) => {
+        const p = [0, 0, 0];
+        p[n] = side * half[n];
+        p[u] = a;
+        p[v] = b;
+        const inner = p.map((x, i) => Math.max(-half[i] + round, Math.min(half[i] - round, x))),
+          normal = unit(p.map((x, i) => x - inner[i])),
+          at = inner.map((x, i) => x + normal[i] * round),
+          front = print && n === 2 && side > 0;
+        return [at[0], at[1] + h / 2, at[2], ...normal, front ? at[0] / w + 0.5 : -1, front ? at[1] / h + 0.5 : 0];
+      };
+    const [us, vs] = [steps(u), steps(v)];
+    for (let i = 1; i < 6; i++)
+      for (let j = 1; j < 6; j++) {
+        const [p, q, r, s] = [corner(us[i - 1], vs[j - 1]), corner(us[i], vs[j - 1]), corner(us[i], vs[j]), corner(us[i - 1], vs[j])]; // prettier-ignore
+        out.push(...p, ...q, ...r, ...p, ...r, ...s);
+      }
+  }
+  return out;
+}
+// tipped back around the line at height y and depth z, then moved
+function tipped(corners, turn, [y0, z0], move = [0, 0]) {
+  const [c, s] = [Math.cos(turn), Math.sin(turn)],
+    made = corners.slice(),
+    about = (y, z) => [y * c - z * s, y * s + z * c];
+  for (let i = 0; i < made.length; i += 8) {
+    const [y, z] = about(made[i + 1] - y0, made[i + 2] - z0),
+      [ny, nz] = about(made[i + 4], made[i + 5]);
+    made.splice(i + 1, 2, y + y0 + move[0], z + z0 + move[1]);
+    made.splice(i + 4, 2, ny, nz);
+  }
+  return made;
+}
+function boxParts(size, open) {
+  const { w, d, h } = containerSize('box', size),
+    body = (mesh, more) => ({ mesh, colour: BOX_BROWN, paper: 1, metal: 0, gloss: 0.18, ...more }),
+    parts = [body(boxMesh(w, h, d, 1.1, 1), { card: [0, h] })];
+  if (!open) {
+    // the lid is one more layer that is tucked in at the front
+    return [...parts, body(boxMesh(w - 1.5, 1.2, d - 1.2, 0.5).map((v, i) => (i % 8 === 1 ? v + h - 0.5 : v)))];
+  }
+  // Open: the lid stands up behind, with the flap that is tucked in bent forward, and the screws lie up to the edge. They are the same
+  // ones as in the window
+  const [x0, y0, x1, y1] = BOX_WINDOW,
+    lid = d * 0.94,
+    lean = -Math.PI / 2 - 0.28,
+    edge = -d / 2 + 0.8,
+    flat = boxMesh(w - 2, 1.2, lid, 0.5).map((v, i) => (i % 8 === 1 ? v + h : i % 8 === 2 ? v + edge + lid / 2 : v)),
+    flap = tipped(
+      boxMesh(w - 8, 1.2, d * 0.22, 0.5).map((v, i) =>
+        i % 8 === 1 ? v + h : i % 8 === 2 ? v + edge + lid + d * 0.11 : v,
+      ),
+      0.9,
+      [h, edge + lid],
+    ),
+    // three by two pieces of the window below the tape, each the mirror of the one beside it, so that none is stretched and no seam shows
+    lower = 1 - (y0 + (y1 - y0) * 0.38),
+    corner = (i, j) => [(i / 3 - 0.5) * (w - 4.8), h + 0.35, (j / 2 - 0.5) * (d - 4.8), 0, 1, 0, i % 2 ? x1 - 0.01 : x0 + 0.01, j % 2 ? 1 - y1 + 0.01 : lower], // prettier-ignore
+    two = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]], // prettier-ignore
+    top = [0, 1, 2].flatMap((i) => [0, 1].flatMap((j) => two.flatMap(([a, b]) => corner(i + a, j + b))));
+  return [
+    ...parts,
+    body(top, { card: [0, 1] }),
+    body(tipped(flat, lean, [h, edge])),
+    body(tipped(flap, lean, [h, edge])),
+  ];
+}
+
+// ---- what is printed on the front
+
+// Outlines of heads from the top of the screw down: [how far along, half as wide], in thicknesses of the screw. The last one is the shank
+const HEAD_SHAPES = {
+  sunk: [[0, 1], [0.12, 1], [0.8, 0.45]],
+  raised: [[0, 0.3], [0.1, 0.7], [0.3, 1], [0.42, 1], [1.1, 0.45]],
+  round: [[0, 0.35], [0.1, 0.75], [0.35, 1], [0.65, 1], [0.66, 0.45]],
+  washer: [[0, 0.5], [0.12, 0.9], [0.4, 1.3], [0.6, 1.35], [0.64, 0.75], [1.15, 0.45]],
+  hex: [[0, 0.85], [0.06, 0.95], [0.75, 0.95], [0.76, 0.45]],
+  cylinder: [[0, 0.72], [0.06, 0.78], [0.85, 0.78], [0.86, 0.45]],
+  nail: [[0, 1.05], [0.16, 1.05], [0.4, 0.45]],
+}; // prettier-ignore
+// one lying from x, y to the right, turned by a. len and d in px
+function drawFastener(g, x, y, a, len, d, shape, light = 1) {
+  const head = HEAD_SHAPES[shape],
+    nail = shape === 'nail',
+    tone = (v) => `rgb(${[v, v * 0.985, v * 0.95].map((c) => Math.round(Math.min(255, c * light))).join()})`,
+    shade = g.createLinearGradient(0, -d, 0, d),
+    from = head.at(-1)[0] * d,
+    tip = len - d * (nail ? 1.1 : 1.7),
+    at = [...head.map(([p, r]) => [p * d, r * d]), [tip, 0.45 * d], [len, 0]];
+  for (const [p, v] of [
+    [0, 120],
+    [0.3, 222],
+    [0.45, 250],
+    [0.7, 150],
+    [1, 84],
+  ])
+    shade.addColorStop(p, tone(v));
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  g.beginPath();
+  at.forEach(([p, r], i) => g[i ? 'lineTo' : 'moveTo'](p, -r));
+  at.toReversed().forEach(([p, r]) => g.lineTo(p, r));
+  g.closePath();
+  g.fillStyle = shade;
+  g.fill();
+  if (!nail) {
+    // the thread: it stands out a little at both edges
+    g.lineWidth = Math.max(0.8, d * 0.13);
+    for (let p = from + d * 0.5; p < len - d * 0.4; p += d * 0.5) {
+      const r = (p < tip ? 0.56 : 0.56 * (1 - (p - tip) / (len - tip))) * d;
+      for (const [off, v] of [
+        [0, 78],
+        [d * 0.13, 236],
+      ]) {
+        g.strokeStyle = tone(v);
+        g.beginPath();
+        g.moveTo(p + off - d * 0.1, r);
+        g.lineTo(p + off + d * 0.1, -r);
+        g.stroke();
+      }
+    }
+  }
+  g.restore();
+}
+// s = the box of screws, open = with the strip of tape that says so. Returns a canvas
+function boxFront(s, font, open) {
+  const { w, h } = containerSize('box', boxSize(s)),
+    W = 1100,
+    H = Math.round((W * h) / w),
+    px = W / w,
+    c = document.createElement('canvas'),
+    g = c.getContext('2d'),
+    shape = hardwareKind(s) === 'nails' ? 'nail' : headName(s) ? s.head : 'sunk',
+    [len, d] = [toNumber(s.len) || 40, toNumber(s.d) || 4],
+    ink = '#1b1817',
+    panel = (x, y, x1, y1, r) => (g.beginPath(), g.roundRect(x, y, x1 - x, y1 - y, r));
+  c.width = W;
+  c.height = H;
+  g.fillStyle = boxPaper(s);
+  g.fillRect(0, 0, W, H);
+  // the window, with as many as fit, lying as they fell
+  const [x0, y0, x1, y1] = BOX_WINDOW.map((v, i) => v * (i % 2 ? H : W)),
+    R = chance(7);
+  g.save();
+  panel(x0, y0, x1, y1, 14);
+  g.fillStyle = '#26211e';
+  g.fill();
+  g.clip();
+  const [l, t] = [Math.min(len * px, W * 0.5), Math.max(d * px, W * 0.02)],
+    many = Math.min(260, Math.round((((x1 - x0) * (y1 - y0)) / (l * t)) * 4.5));
+  for (let i = 0; i < many; i++) {
+    const a = (R(2) > 1 ? Math.PI : 0) + (R(2) - 1) * 0.75,
+      [mx, my] = [x0 + R(x1 - x0), y0 + R(y1 - y0)];
+    drawFastener(g, mx - (Math.cos(a) * l) / 2, my - (Math.sin(a) * l) / 2, a, l, t, shape, 0.42 + (0.6 * i) / many);
+  }
+  // the film over it
+  const film = g.createLinearGradient(x0, y0, x1, y1);
+  for (const [p, v] of [
+    [0, 0.24],
+    [0.36, 0.05],
+    [0.37, 0],
+    [1, 0.05],
+  ])
+    film.addColorStop(p, `rgba(255,255,255,${v})`);
+  g.fillStyle = film;
+  g.fillRect(x0, y0, x1 - x0, y1 - y0);
+  g.restore();
+  g.strokeStyle = '#0005';
+  g.lineWidth = 4;
+  panel(x0, y0, x1, y1, 14);
+  g.stroke();
+  // the label: one of them from the side, its size, then what it is
+  const [a, top, b, low] = [W * 0.05, H * 0.13, W * 0.605, H * 0.87],
+    m = W * 0.032,
+    inner = b - a - 2 * m,
+    high = low - top,
+    text = (words, size, weight, y, x = a + m, room = inner) => {
+      const set = (v) => (g.font = `${weight} ${v}px ${font}`);
+      set(size);
+      const long = g.measureText(words).width;
+      if (long > room) set((size * room) / long);
+      g.fillText(words, x, y);
+    };
+  panel(a, top, b, low, 10);
+  g.fillStyle = '#fbfaf8';
+  g.fill();
+  const thick = Math.min(high * 0.13, Math.max(high * 0.055, (inner * d) / len));
+  drawFastener(g, a + m, top + high * 0.19, 0, inner, thick, shape);
+  g.fillStyle = ink;
+  const size = screwText(s).replace(/ mm$/, '');
+  text(size || kindName(s), high * 0.34, 700, top + high * 0.63);
+  const mark = high * 0.19,
+    drive = driveName(s);
+  if (drive) {
+    g.save();
+    g.translate(b - m - mark, top + high * 0.755);
+    g.scale(mark / 24, mark / 24);
+    g.fill(new Path2D(DRIVES[s.drive][1]), 'evenodd');
+    g.restore();
+  }
+  // the head is seen in the drawing, so its name only stands there without a number, as both would get too small to read
+  const count = perBox(s) ? piecesText(perBox(s)) : '',
+    first =
+      hardwareKind(s) === 'nails' && size
+        ? kindName(s)
+        : count
+          ? ''
+          : headName(s).replace(/\u00ad/g, '') || (size ? kindName(s) : '');
+  if (first || count || drive) g.fillRect(a + m, top + high * 0.7, inner, 3);
+  text(
+    [first, count].filter(Boolean).join(' · '),
+    high * 0.15,
+    600,
+    top + high * 0.9,
+    a + m,
+    inner - (drive ? mark * 1.25 : 0),
+  );
+  if (open) tapeOn(g, (x0 + x1) / 2, y0 + (y1 - y0) * 0.2, (x1 - x0) * 0.98); // on the window, where it hides nothing that is written
+  return c;
 }
 
 /* ==== paint-deck.js ==== */
 // My paint as a row of buckets, tins and spray cans to push through, the other way to look at it beside the cards. All that the finger, the
 // keyboard and a screen reader do is the same as for sheet wood and stands in deck.js, this is only what is different. Where each one
-// stands is in paint-row.js, how it looks in paint-scene.js. Hardware has no such view: it has no size or colour to recognise it by.
+// stands is in paint-row.js, how it looks in paint-scene.js. Hardware has no such view: boxes of screws
+// only differ by what is written on them, and a drawn hinge would not be his. A box of screws is only drawn on its page (screw-box.js).
 //
 // Like in a shelf that runs back at both sides: the one in front is seen in full, each of the others stands behind the one before. All
 // are true to scale with each other. Several alike are one group, see containerPile().
@@ -25174,13 +25484,22 @@ const inPaintView = (x, wide, W) => Math.abs(x) < W / 2 + wide / 2 + 60;
 // What the scene has to know about some items, all in the same scale: what there is room for, wide and high, in px. Of several alike up to
 // three are drawn, but only two big buckets, or all the others would have to be tiny. It is the same number on the page of each
 function pileUp(items, wide, high) {
-  const piles = items.map(({ p }) => containerPile(p.k, p.ml, Math.max(1, Math.min(p.k === 'bucket' ? 2 : 3, supplyTotal(p))), p.id)), // prettier-ignore
+  const sizeIn = (p) => (p.k === 'box' ? boxSize(p) : p.ml),
+    flap = (p, d) => (p.k === 'box' && p.o ? d * 0.95 : 0), // the lid of an open box stands up
+    piles = items.map(({ p }) => containerPile(p.k, sizeIn(p), Math.max(1, Math.min(p.k === 'bucket' ? 2 : 3, supplyTotal(p))), p.id)), // prettier-ignore
     scale = Math.min(
-      ...piles.map(({ w, h, span, each }) => Math.min((each.length > 1 ? wide * 1.3 : wide) / span, high / h)),
+      ...piles.map(({ h, span, each }, i) => {
+        const { p } = items[i];
+        return Math.min(
+          (each.length > 1 ? wide * 1.3 : wide) / span,
+          high / (h + flap(p, containerSize(p.k, sizeIn(p)).d)),
+        );
+      }),
     );
   items.forEach((e, i) => {
     const { w, d, h, span, ears, each } = piles[i],
-      { k, ml, ral, o } = e.p,
+      { k, ral, o } = e.p,
+      ml = sizeIn(e.p),
       // the open ones are in front; as long as there are others too, one of those is among those drawn
       open = supplyTotal(e.p) > o ? Math.min(o, each.length - 1) : supplyTotal(e.p);
     Object.assign(e, {
@@ -25191,7 +25510,7 @@ function pileUp(items, wide, high) {
       each: each.map((spot, n) => [...spot, n < open]),
       wide: span * scale,
       deep: d * scale,
-      high: h * scale,
+      high: (h + flap(e.p, containerSize(k, ml).d)) * scale,
     });
     e.foot = { w: w * scale, d: d * scale, ears: ears * scale };
   });
@@ -25214,6 +25533,12 @@ function measureContainers(W, H) {
 function paintCard(e) {
   if (e.card) return;
   const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
+  if (e.k === 'box') {
+    const font = getComputedStyle($('phone')).fontFamily;
+    e.card = boxFront(e.p, font);
+    e.note = e.each.some((one) => one[3]) ? boxFront(e.p, font, 1) : null;
+    return;
+  }
   e.card = containerCard(e.p, part.place, getComputedStyle($('phone')).fontFamily);
   e.note = e.each.some((one) => one[3]) ? openCard(e.card) : null;
 }
@@ -25319,7 +25644,8 @@ function placePaintPage(turnsIn) {
   if (!getScene() || !paintShop()) return box.remove();
   const p = supplyById(state.sid);
   pageThing = { p, x: 0, z: 0, a: 0, yaw: !turnsIn && was?.p.id === p.id ? was.yaw : 0 };
-  pileUp([pageThing], box.clientWidth * 0.6, box.clientHeight - PAGE_FLOOR - 14);
+  const size = pageThing.p.k === 'box' ? containerSize('box', boxSize(pageThing.p)).w / containerSize('box', 3).w : 1; // a small box looks small
+  pileUp([pageThing], box.clientWidth * 0.62 * size, box.clientHeight - PAGE_FLOOR - 14);
   paintCard(pageThing);
   if (!turnsIn || reducedMotion()) return paintPage(pageThing.yaw);
   let began;
@@ -25476,21 +25802,24 @@ const THUMB = [84, 92], // px
 let thumbsDue = 0;
 
 const thumbHtml = (s) => {
-  const key = `${s.k}|${s.ml}|${(s.k === 'can' && s.ral) || ''}`,
+  const key = s.k === 'box' ? `box|${boxLook(s)}` : `${s.k}|${s.ml}|${(s.k === 'can' && s.ral) || ''}`,
     made = thumbs.get(key);
-  return scene === 0 && !made ? '' : `<img class="tub" data-tub="${key}"${made ? ` src="${made}"` : ''} alt="">`;
+  return scene === 0 && !made ? '' : `<img class="tub" data-tub="${esc(key)}"${made ? ` src="${made}"` : ''} alt="">`;
 };
 function drawThumb(key) {
   const [k, ml, ral] = key.split('|'),
-    thing = { p: { k, ml: +ml, ral, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
+    p = k === 'box' ? JSON.parse(ml) : { k, ml: +ml, ral },
+    thing = { p: { ...p, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
     [W, H] = THUMB;
   pileUp([thing], W - 8, H - 16);
+  if (k === 'box') paintCard(thing);
   drawContainers(
     Object.assign(sceneCamera(W, H, 9 + (H - 16 - thing.high) * 0.4), { wall: [-300, W * 4] }),
     [thing],
     3,
     true,
   );
+  dropCard(thing);
   return scene.cv.toDataURL();
 }
 // After every change of the screen: the cards are there at once, the pictures come right after, one at a time
@@ -27391,6 +27720,7 @@ const shareSupply = async (s) => {
         .filter(Boolean)
         .map((x) => [x]),
       [amountText(s)],
+      ...(perBox(s) ? [[tr`${perBox(s)} in one box`]] : []),
       ...(s.no ? [[tr`Item no. ${s.no}`]] : []),
     ],
   });
@@ -30660,6 +30990,7 @@ function windowItems() {
         'kind',
         'head',
         'drive',
+        'per',
       ]),
       pics: s.pics,
     });
@@ -32074,7 +32405,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-841bfb95') {
+    if (all.length && all.at(-1) !== 'sheet-stock-09dbc2e5') {
       due = true;
       swap();
     }

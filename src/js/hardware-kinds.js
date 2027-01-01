@@ -3,6 +3,7 @@
 //
 //   kind    on hardware in state.supplies: a key of HARDWARE. For what is counted by the piece missing = not said (all from before
 //           0.120). A box holds screws unless it says nails
+//   per     how many are in one box, missing = not said. Together with their size it says how big the box is, see boxSize()
 //   head    a key of HEADS, drive a key of DRIVES: only on screws, missing = not said
 
 // eg = what such a name could look like
@@ -63,13 +64,21 @@ const kindBeside = (s) => {
   return hardwareKind(s) !== 'other' && !kind.every((w) => words.some((x) => sameWord(x, w))) ? kindName(s) : '';
 };
 const headAndDrive = (s) => [headName(s), driveName(s)].filter(Boolean).join(', ');
-// what is saved of these three
+const perBox = (s) => (s.k === 'box' ? Math.min(MOST_PER, Math.round(toNumber(s.per))) : 0);
+// Three sizes of boxes, as by far not every box has its own. Shops fill about the same box with 200 short ones or 50 long ones, so it goes by how
+// much room they take and not by their number alone. Without a number it is the one in the middle
+const boxSize = (s) => {
+  const room = perBox(s) * (toNumber(s.len) || 40) * (toNumber(s.d) || 4) ** 2;
+  return !room ? 2 : room < 90000 ? 1 : room < 300000 ? 2 : 3;
+};
+// what is saved of these
 const readHardware = (x) => {
   const kind = hardwareKind(x);
   return {
     ...(kind && kind !== 'screws' && { kind }),
     ...(headName(x) && { head: x.head }),
     ...(driveName(x) && { drive: x.drive }),
+    ...(perBox(x) && { per: perBox(x) }),
   };
 };
 // what a name on a box says about them, for one found by its barcode: “Spax Senkkopf TX 4 x 40”

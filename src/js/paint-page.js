@@ -33,7 +33,8 @@ function placePaintPage(turnsIn) {
   if (!getScene() || !paintShop()) return box.remove();
   const p = supplyById(state.sid);
   pageThing = { p, x: 0, z: 0, a: 0, yaw: !turnsIn && was?.p.id === p.id ? was.yaw : 0 };
-  pileUp([pageThing], box.clientWidth * 0.6, box.clientHeight - PAGE_FLOOR - 14);
+  const size = pageThing.p.k === 'box' ? containerSize('box', boxSize(pageThing.p)).w / containerSize('box', 3).w : 1; // a small box looks small
+  pileUp([pageThing], box.clientWidth * 0.62 * size, box.clientHeight - PAGE_FLOOR - 14);
   paintCard(pageThing);
   if (!turnsIn || reducedMotion()) return paintPage(pageThing.yaw);
   let began;

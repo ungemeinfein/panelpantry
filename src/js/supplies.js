@@ -204,7 +204,10 @@ const nameHtml = (s) =>
 // beside its picture the round sample of its colour. Paint without one has a drawing of its container, with the sample on it
 const supplyPicture = (s) => {
   const pic = state.pics[s.pics[0]];
-  return colourDot(s, 1) + (pic ? `<img src="${esc(pic)}" alt="">` : inPaint(s) && s.ml ? thumbHtml(s) : '');
+  return (
+    colourDot(s, 1) +
+    (pic ? `<img src="${esc(pic)}" alt="">` : (inPaint(s) && s.ml) || s.k === 'box' ? thumbHtml(s) : '')
+  );
 };
 // Only to read, like every list: name, how many, and what helps to find it. A tap opens its page, and what changes something without
 // opening it is behind the three dots.
@@ -215,6 +218,7 @@ const supplyItem = (s, { place = true } = {}) => ({
   facts: [
     sideBySide(typeName(s), sheenName(s)),
     sideBySide(headName(s), driveName(s)),
+    perBox(s) ? tr`${perBox(s)} in one box` : '',
     sideBySide(inPaint(s) && sizeBeside(s), BASES[s.base]),
     esc(colourSaid(s)),
     sideBySide(kindBeside(s), place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
@@ -285,13 +289,14 @@ Object.assign(screens, {
       button = (a, t, i = '') =>
         `<button id="u-${a}" class="quiet withicon" data-a="${a}" data-v="${s.id}">${i && icon(i)}<span>${t}</span></button>`;
     return {
-      h: `${inPaint(s) && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
+      h: `${(inPaint(s) || s.k === 'box') && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymenu" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
           ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : [[tr('Kind'), kindName(s)]]), // prettier-ignore
           ...(isScrews(s) ? [[tr('Head'), headName(s)], [tr('Drive'), driveName(s)]] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
+          ...(s.k === 'box' ? [[tr('In one box'), perBox(s) ? piecesText(perBox(s)) : '']] : []),
           ...(inPaint(s) && colourSaid(s)
             ? [[tr('Colour'), s.ral ? colourButton(s.ral, sheenLook(s)) : `${colourDot(s)} ${esc(colourText(s))}`, 1]]
             : []),

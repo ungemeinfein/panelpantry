@@ -186,6 +186,7 @@ function looseLid(corners, up, bent, far) {
 }
 // open = its lid was off before, so some of the paint is on its edge
 function containerParts(k, ml, open) {
+  if (k === 'box') return boxParts(ml, open);
   const { w, d, h } = containerSize(k, ml),
     r = Math.min(w, d) / 2,
     parts = [],
@@ -290,6 +291,7 @@ function containerParts(k, ml, open) {
 const LABEL = [58, 82]; // mm
 // its size in mm, and as shares of what of the front it sticks on
 function cardPlace(k, ml, [from, to]) {
+  if (k === 'box') return { at: [0, 0, 1, 1], open: [0, 0, 1, 1] }; // all of its front is printed
   const { w } = containerSize(k, ml),
     fits = Math.min(1, (w * 0.92) / LABEL[0], ((to - from) * 0.94) / LABEL[1]),
     [wide, high] = LABEL.map((v) => v * fits),
@@ -320,10 +322,14 @@ function openCard(card) {
   c.width = Math.round(W + 2 * side);
   c.height = Math.round(card.height + top);
   g.drawImage(card, side, top);
-  // the tape: a little see-through and askew, torn off at both ends
+  tapeOn(g, c.width / 2, top + W * 0.108, W);
+  return c;
+}
+// the tape: a little see-through and askew, torn off at both ends. x, y = its middle, W = how wide what it sticks on is
+function tapeOn(g, x0, y0, W) {
   const wide = W * 1.14,
     high = W * 0.3;
-  g.translate(c.width / 2, top + high * 0.36);
+  g.translate(x0, y0);
   g.rotate(-0.035);
   g.beginPath();
   for (let i = 0; i <= 8; i++) g.lineTo(-wide / 2 + [0, 7, 2, 9, 3, 8, 1, 6, 2][i], -high / 2 + (i / 8) * high);
@@ -359,7 +365,6 @@ function openCard(card) {
     }
     x += w * size;
   });
-  return c;
 }
 // his own words for a colour, on two lines where one would get much smaller than the other titles, and cut off after that
 function ownWords(g, words, wide, size, font) {
@@ -566,14 +571,14 @@ function drawContainers(camera, things, sharp, alone) {
       const { w, d } = containerSize(one.e.k, one.e.ml);
       gl.uniform2fv(at.coat, PAINT_COAT[one.e.p.sheen] || [0, 0]);
       gl.uniform1f(at.bend, Math.min(1, (LABEL[0] * d) / w ** 2 / 0.58));
-      const beside = one.e.k === 'bucket' ? [] : nearest(one); // plastic mirrors nothing worth the work
+      const beside = ['bucket', 'box'].includes(one.e.k) ? [] : nearest(one); // plastic mirrors nothing worth the work
       gl.uniform1i(at.many, beside.length);
       if (!beside.length) return;
       gl.uniform4fv(at.near, beside.flatMap((o) => [o.x, o.z, (o.w + o.d) / 4, o.e.high])); // prettier-ignore
       gl.uniform1fv(at.nearTone, beside.map((o) => ({ bucket: 1.15, can: 0.5, tin: 0.42 })[o.e.k])); // prettier-ignore
     },
-    ({ e, open }, { colour, metal, gloss, place, tint }) => {
-      gl.uniform3fv(at.colour, tint && isRal(e.ral) ? paintTint(e.ral) : colour);
+    ({ e, open }, { colour, metal, gloss, place, tint, paper }) => {
+      gl.uniform3fv(at.colour, paper ? shares(boxPaper(e.p)) : tint && isRal(e.ral) ? paintTint(e.ral) : colour);
       gl.uniform1f(at.metal, metal);
       gl.uniform1f(at.gloss, gloss);
       gl.uniform4fv(at.card, place && e.card ? (open ? place.open : place.at) : [0, 0, 0, 0]);
@@ -583,12 +588,12 @@ function drawContainers(camera, things, sharp, alone) {
   gl.bindVertexArray(null);
   // what touches the floor is a little smaller than the lid
   const feet = all.map((one) => {
-    const [w, d] = [one.w * 0.92, one.d * 0.92],
+    const [w, d] = [one.w, one.d].map((v) => v * (one.e.k === 'box' ? 1 : 0.92)),
       [c, s] = [Math.cos(one.a), -Math.sin(one.a)];
     return [
       [one.x + (w * c - d * s) / 2, one.z + (w * s + d * c) / 2, c, s],
       [w, d, one.e.high],
     ];
   });
-  if (!alone) drawStage(camera, use, feet, true);
+  if (!alone) drawStage(camera, use, feet, things[0]?.k !== 'box');
 }

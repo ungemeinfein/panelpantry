@@ -50,6 +50,7 @@ function windowItems() {
         'kind',
         'head',
         'drive',
+        'per',
       ]),
       pics: s.pics,
     });

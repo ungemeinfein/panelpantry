@@ -182,6 +182,7 @@ const shareSupply = async (s) => {
         .filter(Boolean)
         .map((x) => [x]),
       [amountText(s)],
+      ...(perBox(s) ? [[tr`${perBox(s)} in one box`]] : []),
       ...(s.no ? [[tr`Item no. ${s.no}`]] : []),
     ],
   });

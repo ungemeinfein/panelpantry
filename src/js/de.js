@@ -1301,6 +1301,11 @@ const DE = {
   'All heads': 'Alle Köpfe',
   'Filter by drive': 'Nach Antrieb filtern',
   'All drives': 'Alle Antriebe',
+  // screw-box.js, and how many are in a box
+  'How many in one box (optional)': 'Wie viele pro Packung (optional)',
+  '9999 in one box is the most.': 'Mehr als 9999 pro Packung geht nicht.',
+  'In one box': 'Pro Packung',
+  '{0} in one box': '{0} pro Packung',
   // supply-list.js
   Sheen: 'Glanzgrad',
   Base: 'Basis',
