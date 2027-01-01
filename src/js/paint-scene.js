@@ -1,6 +1,6 @@
 // Buckets, tins and spray cans in the room of the stack (deck-scene.js): same camera, lamp, floor and soft shadows, other things in it.
 // Each is made of outlines that go round once, see containerParts(), and carries its colour as a printed card, containerCard(). Only the
-// shoulder of a spray can has the colour too, as most cans do; the rest would be made up.
+// shoulder of a spray can has the colour too, as most cans do, and a thin line below the lid of what is open; the rest would be made up.
 //
 // Lengths of the parts are mm. A part: mesh = corners as [x, y, z, normal, where on the front], colour, metal, gloss, card 1 = the card
 // sticks on it.
@@ -157,7 +157,25 @@ const discMesh = (y, z, r) =>
 const PAINT_WHITE = '#e8e7e4', // plastic, never in the colour of the paint
   PAINT_BARE = { metal: 1, gloss: 1 },
   PAINT_TIN = { metal: 1, gloss: 0.4 }; // tinplate, which is duller
-function containerParts(k, ml) {
+// A lid that was opened before and only laid on again: it touches at one side and stands off at the other, which is where the card is, a
+// little to the right, and there it is bent where the screwdriver was. up, bent = mm, far = its radius
+function looseLid(corners, up, bent, far) {
+  const height = (x, z) => {
+      const turn = Math.atan2(z, x) - 1.1,
+        out = Math.hypot(x, z) / far;
+      return (up * (1 + out * Math.cos(turn))) / 2 + bent * out ** 6 * Math.exp(-((turn / 0.3) ** 2));
+    },
+    made = corners.slice();
+  for (let i = 0; i < made.length; i += 8) {
+    const [x, y, z, nx, ny, nz] = made.slice(i, i + 6),
+      here = height(x, z);
+    made[i + 1] = y + here;
+    made.splice(i + 3, 3, ...unit([nx - (height(x + 0.5, z) - here) * 2 * ny, ny, nz - (height(x, z + 0.5) - here) * 2 * ny])); // prettier-ignore
+  }
+  return made;
+}
+// open = its lid was off before, so some of the paint is on its edge
+function containerParts(k, ml, open) {
   const { w, d, h } = containerSize(k, ml),
     r = Math.min(w, d) / 2,
     parts = [],
@@ -210,9 +228,18 @@ function containerParts(k, ml) {
     // a narrow groove, and up to its flat middle. The gutter and the groove are darker, as little light gets in
     add(ring([0, -4.4], [1.4, -4], [1.7, -2.2], [1.4, -0.6], [0.5, 0], [-0.6, 0], [-1.2, -0.5], [-1.3, -2.2]), '#dedede', PAINT_TIN); // prettier-ignore
     add(ring([-1.3, -2.2], [-1.4, -4.6], [-2, -5.2], [-4.4, -5.2], [-5.2, -4.4], [-5.3, -2.8]), '#8f8f8f', PAINT_TIN);
-    add(ring([-5.3, -2.8], [-5.2, -1.9], [-5.8, -1.2], [-6.8, -1.1], [-9, -1.4], [-9.5, -1.9]), '#e4e4e2', PAINT_TIN);
-    add(ring([-9.5, -1.9], [-10, -4.6], [-11.4, -4.6], [-12.2, -2]), '#9a9a9a', PAINT_TIN);
-    add(ring([-12.2, -2], [-13, -1.5], [-22, -1.5], [-23.4, -2.3], [-side / s, -2.3]), '#e4e4e2', PAINT_TIN);
+    const lid = [
+      [[-5.3, -2.8], [-5.2, -1.9], [-5.8, -1.2], [-6.8, -1.1], [-9, -1.4], [-9.5, -1.9]],
+      [[-9.5, -1.9], [-10, -4.6], [-11.4, -4.6], [-12.2, -2]],
+      [[-12.2, -2], [-13, -1.5], [-22, -1.5], [-23.4, -2.3], [-side / s, -2.3]],
+    ].map((list) => ring(...list)); // prettier-ignore
+    const laid = (mesh) => (open ? looseLid(mesh, 3.6 * s, 1.1 * s, side - 5.3 * s) : mesh);
+    lid.forEach((mesh, i) => add(laid(mesh), ['#e4e4e2', '#9a9a9a', '#e4e4e2'][i], PAINT_TIN));
+    if (open) {
+      // what of it was in the paint: a thin line where it sat on the ring, and its edge below, seen where it stands off
+      add(ring([-5.1, -2.9], [-5.4, -2.5], [-5.9, -2.9], [-6, -9]), '#b9b9b9', { gloss: 0.5, tint: 1 });
+      add(laid(ring([-5.3, -2.8], [-6.3, -3.4], [-6.4, -8])), '#b9b9b9', { gloss: 0.5, tint: 1 });
+    }
     if (ml >= 2000) handle(h * 0.8, side + 2.5 * s, 1.5 * s);
   } else {
     const s = h / 250,
@@ -230,9 +257,17 @@ function containerParts(k, ml) {
       PAINT_WHITE,
       { gloss: 0.4 },
     );
-    add(of(...[[3, 25], [0.6, 24.6], [0.2, 23.6], [0.4, 18.8], [2, 18.3], [2, 17.5]].map(([a, b]) => [r - a * s, h - b * s])), '#dcdbd8', { gloss: 0.5 }); // prettier-ignore
-    add(tubeMesh(Array.from({ length: 7 }, (_, i) => round(0.72 + i * 0.022, -0.6, h - 25.5 * s)), 2.6 * s), '#dcdbd8', { gloss: 0.5 }); // prettier-ignore
-    add(of(...[[2, 17.5], [0.2, 17], [0, 15.5], [0.8, 4], [2.4, 1], [5, 0], [8, 0], [10, 0.8], [11, 4.6], [15, 5], [16.5, 2.8], [18, 2.4], [30, 2.4], [31.5, 1], [35, 1], [36.5, 2.8]].map(([a, b]) => [r - a * s, h - b * s]), [0, h - 2.8 * s]), PAINT_WHITE); // prettier-ignore
+    const lid = of(...[[2, 17.5], [0.2, 17], [0, 15.5], [0.8, 4], [2.4, 1], [5, 0], [8, 0], [10, 0.8], [11, 4.6], [15, 5], [16.5, 2.8], [18, 2.4], [30, 2.4], [31.5, 1], [35, 1], [36.5, 2.8]].map(([a, b]) => [r - a * s, h - b * s]), [0, h - 2.8 * s]); // prettier-ignore
+    if (open) {
+      // the strip is gone, and some paint ran down on the edge below the lid
+      add(of([r - 5 * s, h - 20 * s], [r - 5 * s, h - 6 * s]), PAINT_WHITE, { gloss: 0.5 });
+      add(of([r - 4.8 * s, h - 19 * s], [r - 4.2 * s, h - 18.4 * s], [r - 4.2 * s, h - 8 * s]), PAINT_WHITE, { gloss: 0.6, tint: 1 }); // prettier-ignore
+      add(looseLid(lid, 5 * s, 0, r), PAINT_WHITE);
+    } else {
+      add(lid, PAINT_WHITE);
+      add(of(...[[3, 25], [0.6, 24.6], [0.2, 23.6], [0.4, 18.8], [2, 18.3], [2, 17.5]].map(([a, b]) => [r - a * s, h - b * s])), '#dcdbd8', { gloss: 0.5 }); // prettier-ignore
+      add(tubeMesh(Array.from({ length: 7 }, (_, i) => round(0.72 + i * 0.022, -0.6, h - 25.5 * s)), 2.6 * s), '#dcdbd8', { gloss: 0.5 }); // prettier-ignore
+    }
     handle(upper + 9 * s, w / 2 - 2 * s, 1.9 * s, 1);
   }
   return parts;
@@ -412,12 +447,12 @@ const paintTint = (ral) => {
     more = Math.max(0, 0.17 - Math.max(...c));
   return c.map((v) => v + more);
 };
-const partsKept = (shop, k, ml) => {
-  const key = `${k}|${ml}`;
+const partsKept = (shop, k, ml, open) => {
+  const key = `${k}|${ml}|${open ? 1 : 0}`;
   if (!shop.parts.has(key)) {
     shop.parts.set(
       key,
-      containerParts(k, ml).map((part) => ({
+      containerParts(k, ml, open).map((part) => ({
         ...part,
         mesh: keepMesh(part.mesh),
         colour: shares(part.colour),
@@ -465,7 +500,7 @@ function drawContainers(camera, things, sharp, alone) {
         gl.uniform4f(at.at, one.x, one.z, Math.cos(one.a), Math.sin(one.a));
         gl.uniform1f(at.scale, one.e.scale);
         start?.(one);
-        for (const part of partsKept(shop, one.e.k, one.e.ml)) {
+        for (const part of partsKept(shop, one.e.k, one.e.ml, one.open)) {
           look?.(one, part);
           gl.bindVertexArray(part.mesh.all);
           gl.drawArrays(gl.TRIANGLES, 0, part.mesh.many);

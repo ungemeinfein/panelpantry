@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.108.2',
+    '1 Jan 2027, 14:50',
+    [
+      'The lid of an open tin of paint no longer sits quite flat: it stands off a little, is slightly bent where the screwdriver was, and a thin line of the paint shows below it. An open bucket has lost the strip it is torn open with, and its lid is only laid on. In the row and on the page of the paint.',
+    ],
+  ],
+  [
     '0.108.1',
     '1 Jan 2027, 14:49',
     ['The spray head of a can is narrower now, with an open ring around it, instead of growing out of the can.'],
