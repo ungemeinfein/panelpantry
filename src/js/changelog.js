@@ -5,6 +5,11 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.107.1',
+    '1 Jan 2027, 14:39',
+    ['A RAL colour in full screen shows its name and CMYK. HEX, RGB and HSL are gone, as they are for screens.'],
+  ],
+  [
     '0.107',
     '1 Jan 2027, 14:36',
     [

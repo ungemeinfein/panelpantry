@@ -4399,7 +4399,7 @@ test('the colour of a paint fills the screen, with its values, or with nothing b
     const full = page.locator('#full'),
       open = () => full.evaluate((x) => x.open);
     await page.tap('#showcolour');
-    assert.match(await full.innerText(), /RAL 1016\s+Sulfur yellow\s+Schwefelgelb[^]*#F1DD38[^]*241 221 56/);
+    assert.match(await full.innerText(), /RAL 1016\s+Sulfur yellow\s+Schwefelgelb\s+CMYK\s+0 8 77 5/);
     assert.equal(await full.evaluate((x) => getComputedStyle(x).backgroundColor), 'rgb(241, 221, 56)');
     await page.tap('#bare');
     assert.equal(await page.locator('#full section').isVisible(), false);
@@ -4501,7 +4501,11 @@ test('hardware, paint and projects have a note: written, shown as text, found, k
           await page.tap('#next');
         },
         { supplies } = await stored(page);
-      for (const [tab, fits] of [['hardware', (s) => s.k === 'box'], ['paint', (s) => s.k === 'bucket']]) { // prettier-ignore
+      for (const [tab, fits] of [
+        ['hardware', (s) => s.k === 'box'],
+        ['paint', (s) => s.k === 'bucket'],
+      ]) {
+        // prettier-ignore
         const at = supplies.findIndex(fits);
         await lookAt(page, tab);
         await page.tap('#b-start-supplies');
@@ -4526,7 +4530,10 @@ test('hardware, paint and projects have a note: written, shown as text, found, k
         await page.waitForSelector('#phone:not(.typing)');
       };
       await page.tap('#b-start-supplies');
-      for (const [size, note] of [['7', 'Kitchen'], ['6', 'Hall']]) {
+      for (const [size, note] of [
+        ['7', 'Kitchen'],
+        ['6', 'Hall'],
+      ]) {
         await newSupply(page, { name: 'Zebra grey', size });
         await type('note', note);
         await page.tap('#next');

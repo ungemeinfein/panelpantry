@@ -282,26 +282,15 @@ const ralHtml = (code) =>
     ? `<span class="fact">${ralDot(code)}<span>${ralText(code).replace('RAL ', 'RAL\u00a0')}</span></span>`
     : '';
 
-// The same colour in other systems, as [name, value]. All of them are worked out from the screen colour. CMYK is the plain formula
-// without the profile of any printer, so it is a start and not a print order. Pantone and NCS can't be worked out, only looked up.
+// The same colour in other systems, as [name, value]: only what is of use for something printed or painted, so no HEX, RGB or HSL, which are for
+// screens. CMYK is worked out from the screen colour by the plain formula, without the profile of any printer, so it is a start and not
+// a print order. Pantone and NCS can't be worked out, only looked up.
 function colourValues(code) {
   const hex = ralColour(code),
-    [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
-    top = Math.max(r, g, b),
-    low = Math.min(r, g, b),
-    span = top - low,
-    light = (top + low) / 510,
-    turn = !span ? 0 : top === r ? ((g - b) / span + 6) % 6 : top === g ? (b - r) / span + 2 : (r - g) / span + 4,
+    parts = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+    top = Math.max(...parts),
     percent = (x) => Math.round(x * 100);
-  return [
-    ['HEX', hex.toUpperCase()],
-    ['RGB', [r, g, b].join(' ')],
-    ['CMYK', [...[r, g, b].map((x) => percent(top ? 1 - x / top : 0)), percent(1 - top / 255)].join(' ')],
-    [
-      'HSL',
-      `${Math.round(turn * 60) % 360}° ${percent(span ? span / 255 / (1 - Math.abs(2 * light - 1)) : 0)}% ${percent(light)}%`,
-    ],
-  ];
+  return [['CMYK', [...parts.map((x) => percent(top ? 1 - x / top : 0)), percent(1 - top / 255)].join(' ')]];
 }
 
 // ---- groups for the filter, as in a shop: "red" is everything that is roughly red, from pink to purple. A colour in between is in

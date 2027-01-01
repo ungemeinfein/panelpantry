@@ -873,8 +873,8 @@ test('colours fall into the groups of the filter, those in between into several,
 });
 
 test('a RAL colour in the other systems', () => {
-  assert.deepEqual(app.colourValues('1016'), [['HEX', '#F1DD38'], ['RGB', '241 221 56'], ['CMYK', '0 8 77 5'], ['HSL', '54° 87% 58%']]); // prettier-ignore
-  assert.deepEqual(app.colourValues('7004').slice(2), [['CMYK', '0 0 0 39'], ['HSL', '0° 0% 61%']]); // prettier-ignore
+  assert.deepEqual(app.colourValues('1016'), [['CMYK', '0 8 77 5']]); // prettier-ignore
+  assert.deepEqual(app.colourValues('7004'), [['CMYK', '0 0 0 39']]); // prettier-ignore
   for (const code in app.RAL) for (const [, x] of app.colourValues(code)) assert.doesNotMatch(x, /NaN|-/);
 });
 
