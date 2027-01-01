@@ -20,6 +20,7 @@
 //   days     what changed on which day, see days.js; fact = the day a fun fact was last on the home screen and which ones, nofact 1 = none there, see statistics.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go, held = see sync-receipts.js
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
+//   fan      the colour fan: as a fan or as tiles, and what is picked there, see colour-fan.js
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
 //   sf, by, rev  filters and sorting of My stock; sf.st = which of STATES to show, empty = all that is there; sf.txt = what is searched for, see search.js
 //   tasks    the maintenance checklist, see tasks.js; task = the item being typed in

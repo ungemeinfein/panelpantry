@@ -1,11 +1,11 @@
-// Searching a list for a word or a number, in My stock, My hardware and My paint. A second way in for when browsing and filtering don't
+// Searching a list for a word or a number, in My stock, My hardware, My paint and the colour fan. A second way in for when browsing and filtering don't
 // lead there, such as a number read off the wood, so it is only an icon in the bar until it is tapped.
 //
 //   txt   in state.sf for wood, in the filter of its list for hardware and paint: what is typed, null = the field is closed
 //
 // Every word typed has to be in the item, in any order: "birch 12", "P10", "1600 x 1250".
 
-const searchAt = () => (state.v === 'supplies' ? supplyFilter() : state.sf);
+const searchAt = () => (state.v === 'fan' ? fanState() : state.v === 'supplies' ? supplyFilter() : state.sf);
 const wordsIn = (text) =>
   String(text)
     .toLowerCase()
@@ -76,7 +76,12 @@ const supplyWords = (s) =>
 
 const searchHtml = () => {
   const { txt } = searchAt(),
-    hint = state.v === 'supplies' ? tr('Name, number or note') : tr('Number, material or note');
+    hint =
+      state.v === 'fan'
+        ? tr('RAL number or name')
+        : state.v === 'supplies'
+          ? tr('Name, number or note')
+          : tr('Number, material or note');
   return typeof txt === 'string'
     ? `<div class="search"><input type="text" id="n-search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="60" value="${esc(txt)}" placeholder="${hint}" aria-label="${tr`Search: ${hint}`}"><button id="endsearch" data-a="endsearch" aria-label="${tr('Close the search')}">${icon('clear')}</button></div>`
     : '';

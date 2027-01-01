@@ -99,7 +99,18 @@ const DE = {
   Edit: 'Bearbeiten',
   Share: 'Teilen',
   Delete: 'Löschen',
+  // colour-fan.js
+  'Colour fan': 'Farbfächer',
+  'All RAL colours': 'Alle RAL-Farbtöne',
+  'Turn the fan': 'Fächer drehen',
+  'Show as a fan': 'Als Fächer zeigen',
+  'Show as tiles': 'Als Kacheln zeigen',
+  ', in stock': ', im Lager',
+  'Real colours look a little different.': 'Echte Farbtöne sehen etwas anders aus.',
   // colour-card.js
+  'In stock: {0}': 'Im Lager: {0}',
+  'Previous colour': 'Voriger Farbton',
+  'Next colour': 'Nächster Farbton',
   ', show full screen': ', in voller Größe zeigen',
   'Show only the colour': 'Nur die Farbe zeigen',
   'Close, not exact. Judge it with the screen bright and night mode off.':

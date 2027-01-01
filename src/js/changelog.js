@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.108',
+    '1 Jan 2027, 14:45',
+    [
+      'Paint has a third button on the home screen: Colour fan. It shows all 216 RAL Classic colours, whether they are in stock or not, as a fan of paper strips. Swipe to turn it; what looks alike lies side by side, like on a rainbow, with the greys at the end. The coloured bar below gets you far quickly.',
+      'The button at the top right of it shows the same colours as tiles, by number, with a chip for each group such as Red or Green. The magnifying glass finds a number or a name.',
+      'A tap on a colour fills the screen with it, and a swipe or the arrows lead to the next one. A tap on the colour hides everything else, to hold the phone against something or show it to somebody.',
+      'Colours that are in stock have a tick, and full screen has a button that leads to the paint. For the others it says “Add paint”, and the colour is filled in already.',
+    ],
+  ],
+  [
     '0.107.1',
     '1 Jan 2027, 14:39',
     ['A RAL colour in full screen shows its name and CMYK. HEX, RGB and HSL are gone, as they are for screens.'],

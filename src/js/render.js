@@ -18,6 +18,7 @@ const UNDO_SCREENS = [
   'receipts',
   'supplies',
   'supply',
+  'fan',
   'tasks',
   'settings',
 ];
@@ -100,6 +101,7 @@ function render() {
   refreshSupplyOptions();
   paintWheel();
   placeDeck(was);
+  placeFan();
   placePaintPage(fresh && !flight);
   if (flight) takeOff(flight);
   fillThumbs();

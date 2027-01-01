@@ -4390,6 +4390,78 @@ test('all RAL colours can be browsed without typing, by groups, and a search sho
     assert.ok((await page.locator('#ralnow').innerText()).startsWith(`${n} colours`));
   }));
 
+test('the colour fan: every RAL colour to turn or as tiles, one by one in full screen, with what is in stock and a way to add one', () =>
+  phone(async (page) => {
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Front door', size: '1', ral: '3003' });
+    await page.tap('#next');
+    await page.tap('#back');
+    await page.tap('#b-start-fan');
+    const front = () => page.locator('.strip.front').innerText(),
+      atRest = (i) =>
+        page.waitForFunction(
+          (i) =>
+            document.querySelector('#fan').scrollLeft === i * 56 &&
+            document.querySelectorAll('.strip')[i].matches('.front'),
+          i,
+        ),
+      shows = (code) =>
+        page.waitForFunction((c) => document.querySelector('#swatch h2')?.innerText === `RAL ${c}`, code);
+    assert.equal(await page.locator('.strip button').count(), 216);
+    assert.equal(await page.locator('.strip.front').count(), 1);
+    // a tap on a strip at the side brings it to the front, and only then one opens a colour
+    const first = await front(),
+      side = await page.locator('.strip').nth(1).locator('button').first().boundingBox();
+    await page.touchscreen.tap(side.x + side.width - 12, side.y + side.height / 2);
+    await atRest(1);
+    assert.notEqual(await front(), first);
+    assert.equal(await page.locator('#full').evaluate((x) => x.open), false);
+    await page.locator('#fanslide').fill('20');
+    await atRest(20);
+    await page.locator('.strip.front button').first().tap();
+    assert.match(await page.locator('#full').innerText(), /RAL \d{4}[^]*Add paint\s+Close/);
+    // the colour that full screen was left with is the one in front
+    for (let i = 0; i < 7; i++) {
+      const was = await page.locator('#swatch h2').innerText();
+      await page.tap('#nextcolour');
+      await page.waitForFunction((t) => document.querySelector('#swatch h2').innerText !== t, was);
+    }
+    const last = (await page.locator('#swatch h2').innerText()).slice(4);
+    await page.goBack();
+    await atRest(21);
+    assert.ok((await front()).includes(last));
+    // as tiles, by groups, with a tick on what is there; the look stays for the next time, the group doesn't
+    await page.tap('#fanswitch');
+    assert.equal(await page.locator('.fan button').count(), 216);
+    await page.tap('#b-fangroup-red');
+    assert.ok((await page.locator('.fan button').count()) < 100);
+    assert.equal(await page.locator('.fan .have').count(), 1);
+    await page.tap('#fan-3003');
+    assert.match(await page.locator('#full').innerText(), /RAL 3003\s+Ruby red\s+Rubinrot[^]*In stock: Front door/);
+    await page.locator('#swatches').tap({ position: { x: 100, y: 60 } });
+    assert.equal(await page.locator('#full section').isVisible(), false);
+    await page.locator('#swatches').tap({ position: { x: 100, y: 60 } });
+    await page.tap('#c-colourstock');
+    assert.match(await page.locator('.summary').innerText(), /Front door/);
+    await page.tap('#back');
+    await page.tap('#back');
+    await page.tap('#b-start-fan');
+    assert.equal(await page.locator('.fan button').count(), 216);
+    // found by its name, and added with the colour filled in
+    await page.tap('#search');
+    await page.fill('#n-search', 'anthrazit');
+    await closeKeyboard(page);
+    assert.equal(await page.locator('.fan button').count(), 1);
+    await page.tap('#fan-7016');
+    await shows('7016');
+    await page.tap('#c-addcolour');
+    await closeKeyboard(page);
+    assert.match(await page.locator('#where').innerText(), /Add paint\s+Step 1 of 5/);
+    assert.match(await page.locator('.chosen').innerText(), /RAL 7016/);
+    await page.tap('#back');
+    assert.equal(await page.locator('#where').innerText(), 'Colour fan');
+  }));
+
 test('the colour of a paint fills the screen, with its values, or with nothing but the colour', () =>
   phone(async (page) => {
     await lookAt(page, 'paint');

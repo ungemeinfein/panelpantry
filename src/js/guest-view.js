@@ -13,6 +13,7 @@ const GUEST_SCREENS = [
     'results',
     'supplies',
     'supply',
+    'fan',
     'settings',
     'sizereference',
     'language',
@@ -38,7 +39,21 @@ const GUEST_ACTIONS = new Set([
     'nextpic',
     'changes',
   ],
-  ...['tick', 'unpick', 'skip', 'spick', 'ssize', 'sany', 'filterSize', 'sall', 'menu', 'countinfo', 'by', 'flip', 'search'],
+  ...[
+    'tick',
+    'unpick',
+    'skip',
+    'spick',
+    'ssize',
+    'sany',
+    'filterSize',
+    'sall',
+    'menu',
+    'countinfo',
+    'by',
+    'flip',
+    'search',
+  ],
   ...[
     'endsearch',
     'bump',
@@ -49,6 +64,12 @@ const GUEST_ACTIONS = new Set([
     'mic',
     'typed',
     'showcolour',
+    'barecolour',
+    'nextcolour',
+    'fanview',
+    'fangroup',
+    'fancolour',
+    'colourstock',
     'flat',
     'deck',
     'decktap',
@@ -60,7 +81,7 @@ const GUEST_ACTIONS = new Set([
   ],
   ...['newsread', 'synctry', 'askfor', 'leaveguest', 'stopguest'],
 ]);
-const GUEST_STARTS = ['find', 'stock', 'supplies'];
+const GUEST_STARTS = ['find', 'stock', 'supplies', 'fan'];
 const guestMay = ({ a, v, k = '' }) =>
   a === 'start'
     ? GUEST_STARTS.includes(v)

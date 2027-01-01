@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hP0AsP1Acy+5HTJssBotdQ24yoLNR4QIeNN1vztrLQ4=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8fcII1aOcRBIv7tfyPFDr5olQS34TlqEdUBICbXDhY0=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4599,6 +4599,86 @@ button small > .ral {
   background: #ececec;
   color: #1d1d1d;
 }
+/* one of many, from the colour fan: a row of colours to swipe through above the card, which keeps its height */
+#swatches {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+#swatches::-webkit-scrollbar {
+  display: none;
+}
+#swatches i {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+#full.colour:has(#swatches) section {
+  position: relative;
+}
+/* the fan has said already that a screen isn't exact, and here the colour needs the room */
+#full.colour:has(#swatches) small {
+  display: none;
+}
+#full.colour:has(#swatches) h2 {
+  padding: 8px 130px 8px 0;
+}
+#full.colour:has(#swatches) p span {
+  flex-basis: 100%;
+}
+#full.colour .turn {
+  position: absolute;
+  top: 16px;
+  right: var(--side);
+  display: flex;
+  gap: 8px;
+}
+#full.colour .turn button {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  min-height: 60px;
+  padding: 0;
+}
+#full.colour .turn button:disabled {
+  opacity: 0.35;
+}
+#full.colour #prevcolour .ic {
+  transform: scaleX(-1);
+}
+#full.colour section button:not(#bare) {
+  border-color: transparent;
+  background: #ececec;
+  color: #1d1d1d;
+}
+#full.colour #swatch .withicon {
+  width: 100%;
+  min-height: 64px;
+  margin-top: 14px;
+}
+#full.colour #swatch .withicon span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#full.colour:has(#swatches) #shut {
+  margin-top: 8px;
+}
+@media (max-width: 345px) {
+  #full.colour:has(#swatches) h2 {
+    font-size: 27px;
+    white-space: nowrap;
+  }
+}
+@media (max-height: 619px) {
+  #full.colour:has(#swatches) dl {
+    display: none;
+  }
+}
 /* the phone lying on its side: the card stands beside the colour */
 @media (orientation: landscape) and (max-height: 500px) {
   #full.colour[open] {
@@ -5433,6 +5513,176 @@ button small > .ral {
 #bar.flying > * {
   animation: appear 0.34s 0.08s ease-out backwards;
 }
+
+/* the colour fan, see colour-fan.js */
+.have {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fff;
+  color: #1d1d1d;
+  box-shadow: 0 1px 3px #0007;
+}
+.have .ic {
+  width: 20px;
+  height: 20px;
+}
+.fan i {
+  position: relative;
+}
+.fan .have {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+.filters button > .ral {
+  margin-right: 8px;
+  vertical-align: -5px;
+}
+#phone #fanswitch {
+  margin-left: auto;
+}
+.roughly {
+  margin: 0;
+  color: var(--soft);
+  font-size: 16px;
+  text-align: center;
+}
+#view:has(#fan) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  --pad-bottom: max(12px, env(safe-area-inset-bottom));
+}
+#view:has(#fan) > * {
+  flex: none;
+}
+#view:has(#fan) > #hits {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+#fan {
+  container: fan / size;
+  flex: 1 0 300px;
+  max-height: 620px;
+  display: grid;
+  grid-template-columns: max-content;
+  margin-inline: calc(var(--side) * -1);
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#fan::-webkit-scrollbar {
+  display: none;
+}
+#fansteps {
+  grid-area: 1 / 1;
+  display: flex;
+  pointer-events: none;
+}
+#fansteps i {
+  flex: 0 0 var(--step);
+  scroll-snap-align: start;
+}
+#fansteps i:last-child {
+  flex-basis: 100cqw;
+}
+/* stays where it is while the row behind it scrolls */
+#fanstage {
+  grid-area: 1 / 1;
+  position: sticky;
+  left: 0;
+  width: 100cqw;
+  height: 100cqh;
+  overflow: hidden;
+}
+.strip {
+  --wide: clamp(92px, 31cqw, 132px);
+  position: absolute;
+  left: calc(50% - var(--wide) / 2);
+  bottom: 10px;
+  width: var(--wide);
+  height: calc(95cqh - 18px);
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 4px;
+  padding: 5px 5px 17cqh;
+  border-radius: 10px;
+  background: #f3f1ec; /* paper, whatever the app looks like */
+  box-shadow: 0 0 7px #0009;
+  transform-origin: 50% calc(100% - 26px);
+}
+#phone .strip button {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: none;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: left;
+}
+.strip .have {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 24px;
+  height: 24px;
+}
+#rivet {
+  position: absolute;
+  z-index: 60;
+  left: calc(50% - 11px);
+  bottom: 25px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #b9b4ab 45%, #77726a);
+  box-shadow: 0 1px 4px #0009;
+}
+/* the whole rainbow at a glance, to get far quickly */
+#fanslide {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 56px;
+  margin: 0;
+  background: linear-gradient(90deg, var(--rainbow)) 50% / 100% 20px no-repeat;
+  clip-path: none;
+  cursor: pointer;
+  touch-action: none;
+}
+#fanslide::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 34px;
+  height: 44px;
+  border: 3px solid #fff;
+  border-radius: 10px;
+  background: #0000;
+  box-shadow:
+    0 0 0 1px #0009,
+    inset 0 0 0 1px #0009;
+}
+#fanslide::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 34px;
+  height: 44px;
+  border: 3px solid #fff;
+  border-radius: 10px;
+  background: #0000;
+  box-shadow:
+    0 0 0 1px #0009,
+    inset 0 0 0 1px #0009;
+}
 </style>
   </head>
   <body>
@@ -5628,7 +5878,18 @@ const DE = {
   Edit: 'Bearbeiten',
   Share: 'Teilen',
   Delete: 'Löschen',
+  // colour-fan.js
+  'Colour fan': 'Farbfächer',
+  'All RAL colours': 'Alle RAL-Farbtöne',
+  'Turn the fan': 'Fächer drehen',
+  'Show as a fan': 'Als Fächer zeigen',
+  'Show as tiles': 'Als Kacheln zeigen',
+  ', in stock': ', im Lager',
+  'Real colours look a little different.': 'Echte Farbtöne sehen etwas anders aus.',
   // colour-card.js
+  'In stock: {0}': 'Im Lager: {0}',
+  'Previous colour': 'Voriger Farbton',
+  'Next colour': 'Nächster Farbton',
   ', show full screen': ', in voller Größe zeigen',
   'Show only the colour': 'Nur die Farbe zeigen',
   'Close, not exact. Judge it with the screen bright and night mode off.':
@@ -7232,6 +7493,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //   days     what changed on which day, see days.js; fact = the day a fun fact was last on the home screen and which ones, nofact 1 = none there, see statistics.js
 //   receipts what is known about each receipt, see receipts.js; receipt = the open one, binned = removed ones whose files can go, held = see sync-receipts.js
 //   supplies hardware, screws and paint, see supplies.js; tab = which stock the home screen is about, sup = the one being typed in, bought = the one just bought
+//   fan      the colour fan: as a fan or as tiles, and what is picked there, see colour-fan.js
 //   extras   other items on the shopping list, only words, see extras.js; extra = the one being typed in
 //   sf, by, rev  filters and sorting of My stock; sf.st = which of STATES to show, empty = all that is there; sf.txt = what is searched for, see search.js
 //   tasks    the maintenance checklist, see tasks.js; task = the item being typed in
@@ -10925,6 +11187,7 @@ const ICONS = {
     grain: 'M3 6.5h18v1.8H3zM3 11.1h12v1.8H3zM17 11.1h4v1.8h-4zM3 15.7h7v1.8H3zM12 15.7h9v1.8h-9z',
     back: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
     barcode: 'M2 5h2v14H2zm4 0h1v14H6zm3 0h2v14H9zm4 0h1v14h-1zm3 0h3v14h-3zm5 0h1v14h-1z',
+    fan: 'M2.53 19.65l1.34.56v-9.03l-2.43 5.86c-.41 1.02.08 2.19 1.09 2.61zm19.5-3.7L17.07 3.98c-.31-.75-1.04-1.21-1.81-1.23-.26 0-.53.04-.79.15L7.1 5.95c-.75.31-1.21 1.03-1.23 1.8-.01.27.04.54.15.8l4.96 11.97c.31.76 1.05 1.22 1.83 1.23.26 0 .52-.05.77-.15l7.36-3.05c1.02-.42 1.51-1.59 1.09-2.6zM7.88 8.75c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-2 11c0 1.1.9 2 2 2h1.45l-3.45-8.34v6.34z', // style: a fan of colour cards
     more: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
     bin: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
     clear: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
@@ -12730,6 +12993,16 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.108',
+    '1 Jan 2027, 14:45',
+    [
+      'Paint has a third button on the home screen: Colour fan. It shows all 216 RAL Classic colours, whether they are in stock or not, as a fan of paper strips. Swipe to turn it; what looks alike lies side by side, like on a rainbow, with the greys at the end. The coloured bar below gets you far quickly.',
+      'The button at the top right of it shows the same colours as tiles, by number, with a chip for each group such as Red or Green. The magnifying glass finds a number or a name.',
+      'A tap on a colour fills the screen with it, and a swipe or the arrows lead to the next one. A tap on the colour hides everything else, to hold the phone against something or show it to somebody.',
+      'Colours that are in stock have a tick, and full screen has a button that leads to the paint. For the others it says “Add paint”, and the colour is filled in already.',
+    ],
+  ],
   [
     '0.107.1',
     '1 Jan 2027, 14:39',
@@ -16084,7 +16357,8 @@ const menuButton = () => {
   const due = backupIsDue();
   return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">${due ? tr('Menu, your stock is not saved anywhere else') : tr('Menu')}</span>${icon('burger')}</button>`;
 };
-// The big buttons of each stock, the most used first. Hardware and paint have nothing to match, so no Find.
+// The big buttons of each stock, the most used first. Hardware and paint have nothing to match, so no Find. The colour fan is no stock but
+// a reference, see colour-fan.js
 const homeButtons = (tab) => {
   if (tab === 'wood') {
     const n = countPieces(state.stock);
@@ -16092,7 +16366,7 @@ const homeButtons = (tab) => {
   }
   const n = suppliesIn(tab).length,
     paint = tab === 'paint';
-  return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>${paint ? (isGuest() ? tr('See the paint') : tr('See my paint')) : isGuest() ? tr('See the hardware') : tr('See my hardware')}<small>${plural(n, 'item')}</small></span>`)}${actionButton('startsupply', '', `${icon('add')}<span>${paint ? tr('Add paint') : tr('Add hardware')}<small>${paint ? tr('Varnish and stain too') : tr('Hinges or screws')}</small></span>`)}`;
+  return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>${paint ? (isGuest() ? tr('See the paint') : tr('See my paint')) : isGuest() ? tr('See the hardware') : tr('See my hardware')}<small>${plural(n, 'item')}</small></span>`)}${paint ? actionButton('start', 'fan', `${icon('fan')}<span>${tr('Colour fan')}<small>${tr('All RAL colours')}</small></span>`) : ''}${actionButton('startsupply', '', `${icon('add')}<span>${paint ? tr('Add paint') : tr('Add hardware')}<small>${paint ? tr('Varnish and stain too') : tr('Hinges or screws')}</small></span>`)}`;
 };
 // All of them are there at once, so that a swipe can fade the next ones in, see wheel.js. Only those on show can be used.
 const pagesHtml = () =>
@@ -16132,6 +16406,7 @@ const SECTIONS = {
   guests: tr('Guests'),
   leave: tr('Account'),
   privacy: tr('Privacy'),
+  fan: tr('Colour fan'),
   invited: tr('Invitation'),
   ownstocks: tr('Invite a person'),
   reserved: tr('Reserved'),
@@ -16193,7 +16468,7 @@ function headerHtml(stay) {
   const out = n > 1 ? tr('Cancel') : state.v === 'results' ? tr('Close') : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', tr('Back'))}<div id="where">${t}</div>${state.part.id ? '' : `<button id="home" data-a="partsdone">${tr('Done')}</button>`}`;
-  return `${nav('back', tr('Back'))}<div id="where">${title}${n ? `<small>${tr`Step ${n} of ${of}`}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="${state.v === 'results' ? 'searchdone' : 'home'}">${out}</button>`}`;
+  return `${nav('back', tr('Back'))}<div id="where">${title}${n ? `<small>${tr`Step ${n} of ${of}`}</small>` : ''}</div>${state.v === 'fan' ? `<div class="tools">${searchButton()}</div>` : stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="${state.v === 'results' ? 'searchdone' : 'home'}">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (isVisitor() && !VISITOR_SCREENS.includes(state.v)) ||
@@ -16933,6 +17208,7 @@ const UNDO_SCREENS = [
   'receipts',
   'supplies',
   'supply',
+  'fan',
   'tasks',
   'settings',
 ];
@@ -17015,6 +17291,7 @@ function render() {
   refreshSupplyOptions();
   paintWheel();
   placeDeck(was);
+  placeFan();
   placePaintPage(fresh && !flight);
   if (flight) takeOff(flight);
   fillThumbs();
@@ -17238,6 +17515,7 @@ const actions = {
     emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     for (const f of Object.values(state.uf || {})) Object.assign(f, blankSupplyFilter()); // the sorting stays, as in My stock
+    if (state.fan) Object.assign(state.fan, { g: '', txt: null });
     state.job = 0;
     state.find.got = 0;
     state.hist = [];
@@ -17258,12 +17536,12 @@ const actions = {
   home() {
     if (SUPPLY_STEPS.includes(state.v)) {
       // Cancel, while adding hardware or paint
-      const list = state.hist.includes('supplies'),
+      const list = ['supplies', 'fan'].find((v) => state.hist.includes(v)),
         draft = unsavedSupply();
       if (draft) state.undo = { text: tr('Not saved.'), draft };
       state.sup = null;
       state.hist = list ? ['home'] : [];
-      return go(list ? 'supplies' : 'home', 1);
+      return go(list || 'home', 1);
     }
     const f = state.form;
     const draft = unsavedPiece();
@@ -19120,6 +19398,7 @@ Object.assign(actions, {
 //   state.sup       the one being added or edited; amt and unit = that size as typed, len and d as typed too
 //                   at, n = when it was marked as bought and how many of them were added to the stock, see extras.js
 //                   want = how many to buy, from "Buy more", see buy-more.js; counts only while low is set
+//                   known 1 = it was added from its colour, which isn't asked for again, see colour-fan.js
 //   state.bought    while the shopping list asks how many were bought: id, q
 //
 // Whether a box is nearly empty is not kept: new or open is all that anyone keeps up to date.
@@ -19501,10 +19780,12 @@ const stepNow = () => {
   return { u_locnew: 'u_loc', u_rals: 'u_ral' }[state.v] || state.v;
 };
 // for the bar at the top: [which step, of how many], nothing while only one answer is changed
+// The colour isn't asked for where he came from it, see addcolour in colour-fan.js
+const askedOf = (s) => stepsOf(s).filter((v) => !(s.known && v === 'u_ral'));
 const supplyStep = () => {
   const s = state.sup;
   if (!SUPPLY_STEPS.includes(state.v) || s.id || s.fix) return [];
-  const all = stepsOf(s);
+  const all = askedOf(s);
   return [all.indexOf(stepNow()) + 1, all.length];
 };
 // the next question, with the keyboard already open where there is something to type
@@ -19522,7 +19803,7 @@ const supplyAnswered = () => {
   const s = state.sup;
   if (!s.fix) {
     if (!s.id && stepNow() === knownAfter(s) && askTwin(0)) return;
-    const all = stepsOf(s);
+    const all = askedOf(s);
     return toStep(all[all.indexOf(stepNow()) + 1]);
   }
   const { v, hist } = s.fix;
@@ -19581,7 +19862,7 @@ const supplyPills = (n) => {
       [BASES[s.base], 'u_type'],
       [s.ral === CLEAR ? tr('Transparent') : readRal(s.ral) && `RAL ${readRal(s.ral)}`, 'u_ral'],
     ];
-  return s.fix ? '' : answerPills(...all.slice(0, n));
+  return s.fix ? '' : answerPills(...all.slice(0, s.known ? 3 : n).slice(0, n), ...(s.known ? [all[3]] : []));
 };
 const supplyField = (k, label, value, go, more = '') =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${k === 'no' ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
@@ -19651,7 +19932,7 @@ Object.assign(screens, {
   u_name() {
     const { name, k } = state.sup;
     return {
-      h: `<h1>${tr('Specify name')}</h1>${textInput('sup.name', name, inPaint(state.sup) ? tr('Such as White paint') : k === 'box' ? tr('Such as Screws') : tr('Such as Hinge 35 mm'))}${inPaint(state.sup) ? scanButton() : ''}`,
+      h: `${state.sup.known ? supplyPills(0) : ''}<h1>${tr('Specify name')}</h1>${textInput('sup.name', name, inPaint(state.sup) ? tr('Such as White paint') : k === 'box' ? tr('Such as Screws') : tr('Such as Hinge 35 mm'))}${inPaint(state.sup) ? scanButton() : ''}`,
       b: nextButton(),
     };
   },
@@ -20026,7 +20307,8 @@ Object.assign(actions, {
 
 /* ==== colour-card.js ==== */
 // One RAL colour filling the screen, like the card of a paint shop: the colour, and below it what it is called in other systems. To hold
-// the phone next to a tin or lean it against something. A tap on the colour hides the rest, another brings it back.
+// the phone next to a tin or lean it against something. A tap on the colour hides the rest, another brings it back. From the colour fan it is
+// one of many: a swipe, the arrows or the keyboard lead to the next, and below it says whether he has it.
 
 // Leaning somewhere, the screen must not go dark. Phones that don't know this, or refuse, just do so as usual
 let awake = null;
@@ -20053,24 +20335,90 @@ const colourButton = (code) =>
     ? `<button class="showcolour" id="showcolour" data-a="showcolour" data-v="${code}">${ralHtml(code)}<span class="vh">${tr(', show full screen')}</span>${icon('more')}</button>`
     : ralHtml(code);
 
+const colourHtml = (v) =>
+  `<h2>RAL ${v}</h2><p>${ralName(v)}<span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><dl>${colourValues(
+    v,
+  )
+    .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
+    .join('')}</dl><small>${tr('Close, not exact. Judge it with the screen bright and night mode off.')}</small>`;
+const fillWith = (v) => {
+  $('full').className = 'colour';
+  $('full').style.setProperty('--colour', ralColour(v));
+  $('full').setAttribute('aria-label', ralText(v));
+};
+function showFull(html) {
+  $('full').innerHTML = `${html}<button id="shut" data-a="shut">${tr('Close')}</button></section>`;
+  $('full').showModal();
+  $('shut').focus({ preventScroll: true });
+  historyForOverlay();
+  stayAwake();
+}
+
+// ---- one of many
+
+let swatches = null; // codes = what a swipe goes through, at = the one on show
+// always one button of the same height, so that nothing moves while swiping
+function colourInStock(v) {
+  const all = paintsIn(v),
+    button = (a, i, t) =>
+      `<button id="c-${a}" class="withicon" data-a="${a}" data-v="${v}">${icon(i)}<span>${t}</span></button>`;
+  if (!all.length) return isGuest() ? '' : button('addcolour', 'add', tr('Add paint'));
+  return button('colourstock', 'tick', tr`In stock: ${all.length > 1 ? plural(all.length, 'item') : nameHtml(all[0])}`);
+}
+function paintSwatch() {
+  const { codes, at } = swatches,
+    v = codes[at];
+  fillWith(v);
+  $('swatch').innerHTML = colourHtml(v) + colourInStock(v);
+  $('prevcolour').disabled = !at;
+  $('nextcolour').disabled = at === codes.length - 1;
+}
+const toSwatch = (i, smooth) => {
+  const row = $('swatches');
+  row.scrollTo({ left: i * row.clientWidth, behavior: smooth && !reducedMotion() ? 'smooth' : 'instant' });
+};
+function openColours(codes, v) {
+  if ($('full').open) return;
+  swatches = { codes, at: codes.indexOf(v) };
+  fillWith(v);
+  showFull(
+    `<div id="swatches" data-a="barecolour">${codes.map((c) => `<i style="background:${ralColour(c)}"></i>`).join('')}</div><section><button id="bare" class="vh" data-a="barecolour" aria-pressed="false">${tr('Show only the colour')}</button><div id="swatch" aria-live="polite"></div><div class="turn"><button id="prevcolour" data-a="nextcolour" data-v="-1" aria-label="${tr('Previous colour')}">${icon('more')}</button><button id="nextcolour" data-a="nextcolour" data-v="1" aria-label="${tr('Next colour')}">${icon('more')}</button></div>`,
+  );
+  paintSwatch();
+  toSwatch(swatches.at);
+  $('swatches').addEventListener('scroll', (e) => {
+    if (!swatches || !$('full').open) return;
+    const at = Math.max(0, Math.min(codes.length - 1, Math.round(e.target.scrollLeft / e.target.clientWidth)));
+    if (at === swatches.at) return;
+    swatches.at = at;
+    paintSwatch();
+  }, { passive: true }); // prettier-ignore
+}
+$('full').addEventListener('keydown', (e) => {
+  const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!by || !swatches) return;
+  e.preventDefault();
+  actions.nextcolour({ v: by });
+});
+// the phone was turned: the same colour stays on show
+addEventListener('resize', () => swatches && $('swatches') && toSwatch(swatches.at));
+$('full').addEventListener('close', () => {
+  if (!swatches) return;
+  const v = swatches.codes[swatches.at];
+  swatches = null;
+  showInFan(v);
+});
+
 Object.assign(actions, {
+  nextcolour(d) {
+    toSwatch(Math.max(0, Math.min(swatches.codes.length - 1, swatches.at + +d.v)), 1);
+  },
   showcolour({ v }) {
     if (!isRal(v) || $('full').open) return;
-    const f = $('full');
-    f.className = 'colour';
-    f.style.setProperty('--colour', ralColour(v));
-    f.setAttribute('aria-label', ralText(v));
-    f.innerHTML = `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button><section><h2>RAL ${v}</h2><p>${ralName(v)}<span lang="${language === 'de' ? 'en' : 'de'}">${ralOther(v)}</span></p><dl>${colourValues(
-      v,
-    )
-      .map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`)
-      .join(
-        '',
-      )}</dl><small>${tr('Close, not exact. Judge it with the screen bright and night mode off.')}</small><button id="shut" data-a="shut">${tr('Close')}</button></section>`;
-    f.showModal();
-    $('shut').focus({ preventScroll: true });
-    historyForOverlay();
-    stayAwake();
+    fillWith(v);
+    showFull(
+      `<button id="bare" data-a="barecolour" aria-pressed="false" aria-label="${tr('Show only the colour')}"></button><section>${colourHtml(v)}`,
+    );
   },
   barecolour() {
     const bare = $('bare').getAttribute('aria-pressed') !== 'true';
@@ -20575,15 +20923,214 @@ ${listTools(any ? orShorter(tr`${list.length} of ${all.length}`, `${list.length}
   },
 });
 
+/* ==== colour-fan.js ==== */
+// The colour fan: every RAL Classic colour to look through, whether he has it or not. It is a reference and not stock, so it has a button of
+// its own on the home screen beside My paint. Two ways to look at it, and the button that changes between them is the one of the lists:
+//
+//   the fan   like the paper one of a paint shop: strips that turn around a rivet, in the order of the rainbow, so what is alike lies side
+//             by side. Browns are with the yellows and reds they are made of, greys, white and black are at the end
+//   the tiles two beside each other, by number, with a chip for each group of colours. Searching always shows these
+//
+// In both a tap opens the colour full screen, where a swipe leads to the next one, see colour-card.js. What he has in stock has a tick.
+//
+//   state.fan   list 1 = as tiles (stays as it is), g = the group that is picked, txt = what is searched for, see search.js
+
+const fanState = () => (state.fan ??= { g: '', txt: null });
+const fanAsTiles = () => !!fanState().list || typeof fanState().txt === 'string';
+const paintsIn = (code) => state.supplies.filter((s) => inPaint(s) && s.ral === code && supplyTotal(s));
+
+// ---- the order
+
+const STRIP = 6, // colours on one strip
+  GREYISH = 9; // less colourful than this counts as grey
+const fanStrips = (() => {
+  const seen = Object.keys(RAL).map((c) => [c, ...lightStrongHue(ralColour(c))]),
+    byLight = (a, b) => b[1] - a[1],
+    // as even as it gets, so that no strip has just one
+    cut = (list) => {
+      const n = Math.ceil(list.length / STRIP),
+        at = (i) => Math.round((i * list.length) / n);
+      return Array.from({ length: n }, (_, i) => list.slice(at(i), at(i + 1)));
+    },
+    wheel = (x) => (x[3] + 20) % 360; // from pink over red, yellow, green and blue to violet
+  return [
+    ...cut(seen.filter((x) => x[2] >= GREYISH).sort((a, b) => wheel(a) - wheel(b))),
+    ...cut(seen.filter((x) => x[2] < GREYISH).sort(byLight)),
+  ].map((strip) => strip.sort(byLight).map(([c]) => c));
+})();
+const fanOrder = fanStrips.flat();
+
+// ---- the screen
+
+const stockTick = (code) =>
+  paintsIn(code).length ? `<b class="have">${icon('tick')}<span class="vh">${tr(', in stock')}</span></b>` : '';
+const fanSwitch = () =>
+  `<button id="fanswitch" class="viewswitch" data-a="fanview" aria-label="${fanAsTiles() ? tr('Show as a fan') : tr('Show as tiles')}">${icon(fanAsTiles() ? 'fan' : 'cards')}</button>`;
+const inkOn = (code) => (lightStrongHue(ralColour(code))[0] > 58 ? '#1d1d1d' : '#fff');
+const fanHtml = () => {
+  const middle = fanStrips.map((s) => ralColour(s[Math.floor(s.length / 2)])),
+    swatch = (c) =>
+      `<button id="fan-${c}" data-a="fancolour" data-v="${c}" style="background:${ralColour(c)};color:${inkOn(c)}"><span>${c}</span><span class="vh"> ${ralName(c)}</span>${stockTick(c)}</button>`;
+  return `<div id="fan"><div id="fanstage">${fanStrips.map((s) => `<div class="strip">${s.map(swatch).join('')}</div>`).join('')}<i id="rivet"></i></div><div id="fansteps">${fanStrips.map(() => '<i></i>').join('')}</div></div>
+<input type="range" id="fanslide" min="0" max="${fanStrips.length - 1}" step="1" aria-label="${tr('Turn the fan')}" style="--rainbow:${middle.join()}">`;
+};
+const tilesHtml = (codes) =>
+  codes.length
+    ? `<div class="fan">${codes
+        .map(
+          (c) =>
+            `<button id="fan-${c}" data-a="fancolour" data-v="${c}"><i style="background:${ralColour(c)}">${stockTick(c)}</i><span>${c}<small>${ralName(c)}</small></span></button>`,
+        )
+        .join('')}</div>`
+    : `<h2>${tr('No RAL colour like that.')}</h2>`;
+// what the tiles show, and what a swipe goes through once one of them is open
+function fanCodes() {
+  const { g, txt } = fanState();
+  if (!fanAsTiles()) return fanOrder;
+  if (typeof txt === 'string') return txt.trim().length > 1 ? findRal(txt) : ralsIn('all');
+  return ralsIn(COLOUR_GROUPS[g] ? g : 'all');
+}
+Object.assign(screens, {
+  fan() {
+    const { g, txt } = fanState(),
+      tiles = fanAsTiles(),
+      codes = fanCodes(),
+      groups = Object.keys(COLOUR_GROUPS).filter((k) => k !== CLEAR);
+    return {
+      h: `<h1 class="vh">${tr('Colour fan')}</h1>${searchHtml()}${
+        tiles && typeof txt !== 'string'
+          ? filterChips(
+              groups.map((k) => {
+                const name = `${groupDot(k)}${COLOUR_GROUPS[k][0]}`;
+                return ['fangroup', k, name, k === g && name];
+              }),
+            )
+          : ''
+      }${listTools(coloursText(codes.length), 0, 0, typeof txt === 'string' ? '' : fanSwitch())}
+<div id="hits">${tiles ? tilesHtml(codes) : fanHtml()}</div><p class="roughly">${tr('Real colours look a little different.')}</p>`,
+    };
+  },
+});
+
+// ---- turning it
+
+const FAN_STEP = 56; // how far the finger goes from one strip to the next, in pixels
+let fanAt = 0, // the strip in front; in between while it turns
+  fanDraggedAt = 0;
+// The ones beside it open wide, and those further away lie ever closer together, or they would be upside down
+const fanAngle = (d) => 78 * Math.tanh(d * 0.16);
+function paintFan() {
+  const strips = document.querySelectorAll('#fanstage .strip'),
+    front = Math.round(fanAt);
+  strips.forEach((s, i) => {
+    const d = i - fanAt,
+      far = Math.abs(d);
+    s.classList.toggle('front', i === front);
+    s.setAttribute('aria-hidden', i !== front);
+    for (const b of s.children) b.tabIndex = i === front ? 0 : -1;
+    s.style.visibility = far > 12 ? 'hidden' : '';
+    if (far > 12) return;
+    s.style.transform = `rotate(${fanAngle(d).toFixed(2)}deg) scale(${(1 + 0.05 * Math.max(0, 1 - far)).toFixed(3)})`;
+    s.style.zIndex = 50 - Math.round(far * 2);
+  });
+  const slide = $('fanslide');
+  slide.value = front;
+  slide.setAttribute('aria-valuetext', `RAL ${fanStrips[front].join(', ')}`);
+}
+const turnFan = (to, smooth) =>
+  $('fan').scrollTo({ left: to * FAN_STEP, behavior: smooth && !reducedMotion() ? 'smooth' : 'instant' });
+// after every drawing of the screen. It is a row that scrolls, so the phone does the swinging and the stopping, with the fan standing still
+// in it and turning as far as the row went
+function placeFan() {
+  const box = $('fan');
+  if (!box) return;
+  box.style.setProperty('--step', FAN_STEP + 'px');
+  turnFan(Math.round(fanAt));
+  paintFan();
+  box.addEventListener('scroll', () => {
+    const was = Math.round(fanAt);
+    fanAt = Math.max(0, Math.min(fanStrips.length - 1, box.scrollLeft / FAN_STEP));
+    if (Math.round(fanAt) !== was) vibrate(6);
+    paintFan();
+  }, { passive: true }); // prettier-ignore
+  $('fanslide').addEventListener('input', (e) => turnFan(+e.target.value));
+  // a mouse pulls it too, which a row that scrolls doesn't do by itself
+  box.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button) return;
+    const from = box.scrollLeft,
+      move = (m) => {
+        if (Math.abs(m.clientX - e.clientX) > 6) fanDraggedAt = Infinity;
+        if (!fanDraggedAt) return;
+        box.style.scrollSnapType = 'none';
+        box.scrollLeft = from - (m.clientX - e.clientX);
+      },
+      up = () => {
+        removeEventListener('pointermove', move);
+        removeEventListener('pointerup', up);
+        box.style.scrollSnapType = '';
+        if (fanDraggedAt) fanDraggedAt = Date.now();
+      };
+    fanDraggedAt = 0;
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+  });
+}
+// the colour that full screen was left with is the one in view
+function showInFan(code) {
+  if (state.v !== 'fan') return;
+  if ($('fan')) turnFan(fanStrips.findIndex((s) => s.includes(code)));
+  $('fan-' + code)?.scrollIntoView({ block: 'nearest' });
+  $('fan-' + code)?.focus({ preventScroll: true });
+}
+
+Object.assign(actions, {
+  fanview() {
+    fanState().list = fanState().list ? 0 : 1;
+    render();
+  },
+  // a second tap shows all of them again
+  fangroup(d) {
+    const f = fanState();
+    f.g = f.g === d.v ? '' : d.v;
+    render();
+    $('view').scrollTop = 0;
+  },
+  fancolour(d) {
+    if (Date.now() - fanDraggedAt < 300) return; // the end of pulling it is no tap
+    const strip = $('fan') ? fanStrips.findIndex((s) => s.includes(d.v)) : -1;
+    if (strip >= 0 && strip !== Math.round(fanAt)) return turnFan(strip, 1); // one at the side comes to the front first
+    openColours(fanCodes(), d.v);
+  },
+  // from full screen: the paint he has in this colour, or all of them
+  colourstock(d) {
+    const all = paintsIn(d.v);
+    leaveOverlays();
+    state.tab = 'paint';
+    if (all.length === 1) return actions.opensupply({ v: all[0].id });
+    Object.assign(supplyFilter(), blankSupplyFilter(), { txt: d.v });
+    go('supplies');
+  },
+  // and a new one, where the colour isn't asked for any more
+  addcolour(d) {
+    leaveOverlays();
+    state.undo = null;
+    state.tab = 'paint';
+    state.flow = 'supplies';
+    actions.newsupply(1);
+    Object.assign(state.sup, { ral: d.v, known: 1 });
+    toStep(askedOf(state.sup)[0]);
+  },
+});
+
 /* ==== search.js ==== */
-// Searching a list for a word or a number, in My stock, My hardware and My paint. A second way in for when browsing and filtering don't
+// Searching a list for a word or a number, in My stock, My hardware, My paint and the colour fan. A second way in for when browsing and filtering don't
 // lead there, such as a number read off the wood, so it is only an icon in the bar until it is tapped.
 //
 //   txt   in state.sf for wood, in the filter of its list for hardware and paint: what is typed, null = the field is closed
 //
 // Every word typed has to be in the item, in any order: "birch 12", "P10", "1600 x 1250".
 
-const searchAt = () => (state.v === 'supplies' ? supplyFilter() : state.sf);
+const searchAt = () => (state.v === 'fan' ? fanState() : state.v === 'supplies' ? supplyFilter() : state.sf);
 const wordsIn = (text) =>
   String(text)
     .toLowerCase()
@@ -20654,7 +21201,12 @@ const supplyWords = (s) =>
 
 const searchHtml = () => {
   const { txt } = searchAt(),
-    hint = state.v === 'supplies' ? tr('Name, number or note') : tr('Number, material or note');
+    hint =
+      state.v === 'fan'
+        ? tr('RAL number or name')
+        : state.v === 'supplies'
+          ? tr('Name, number or note')
+          : tr('Number, material or note');
   return typeof txt === 'string'
     ? `<div class="search"><input type="text" id="n-search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="60" value="${esc(txt)}" placeholder="${hint}" aria-label="${tr`Search: ${hint}`}"><button id="endsearch" data-a="endsearch" aria-label="${tr('Close the search')}">${icon('clear')}</button></div>`
     : '';
@@ -29178,6 +29730,7 @@ const GUEST_SCREENS = [
     'results',
     'supplies',
     'supply',
+    'fan',
     'settings',
     'sizereference',
     'language',
@@ -29203,7 +29756,21 @@ const GUEST_ACTIONS = new Set([
     'nextpic',
     'changes',
   ],
-  ...['tick', 'unpick', 'skip', 'spick', 'ssize', 'sany', 'filterSize', 'sall', 'menu', 'countinfo', 'by', 'flip', 'search'],
+  ...[
+    'tick',
+    'unpick',
+    'skip',
+    'spick',
+    'ssize',
+    'sany',
+    'filterSize',
+    'sall',
+    'menu',
+    'countinfo',
+    'by',
+    'flip',
+    'search',
+  ],
   ...[
     'endsearch',
     'bump',
@@ -29214,6 +29781,12 @@ const GUEST_ACTIONS = new Set([
     'mic',
     'typed',
     'showcolour',
+    'barecolour',
+    'nextcolour',
+    'fanview',
+    'fangroup',
+    'fancolour',
+    'colourstock',
     'flat',
     'deck',
     'decktap',
@@ -29225,7 +29798,7 @@ const GUEST_ACTIONS = new Set([
   ],
   ...['newsread', 'synctry', 'askfor', 'leaveguest', 'stopguest'],
 ]);
-const GUEST_STARTS = ['find', 'stock', 'supplies'];
+const GUEST_STARTS = ['find', 'stock', 'supplies', 'fan'];
 const guestMay = ({ a, v, k = '' }) =>
   a === 'start'
     ? GUEST_STARTS.includes(v)
@@ -29926,7 +30499,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-f451da75') {
+    if (all.length && all.at(-1) !== 'sheet-stock-c4aa1577') {
       due = true;
       swap();
     }

@@ -529,7 +529,8 @@ const menuButton = () => {
   const due = backupIsDue();
   return `<button id="opts" data-a="opts"${due ? ' class="due"' : ''}><span class="vh">${due ? tr('Menu, your stock is not saved anywhere else') : tr('Menu')}</span>${icon('burger')}</button>`;
 };
-// The big buttons of each stock, the most used first. Hardware and paint have nothing to match, so no Find.
+// The big buttons of each stock, the most used first. Hardware and paint have nothing to match, so no Find. The colour fan is no stock but
+// a reference, see colour-fan.js
 const homeButtons = (tab) => {
   if (tab === 'wood') {
     const n = countPieces(state.stock);
@@ -537,7 +538,7 @@ const homeButtons = (tab) => {
   }
   const n = suppliesIn(tab).length,
     paint = tab === 'paint';
-  return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>${paint ? (isGuest() ? tr('See the paint') : tr('See my paint')) : isGuest() ? tr('See the hardware') : tr('See my hardware')}<small>${plural(n, 'item')}</small></span>`)}${actionButton('startsupply', '', `${icon('add')}<span>${paint ? tr('Add paint') : tr('Add hardware')}<small>${paint ? tr('Varnish and stain too') : tr('Hinges or screws')}</small></span>`)}`;
+  return `${actionButton('start', 'supplies', `${icon(TABS[tab].pic)}<span>${paint ? (isGuest() ? tr('See the paint') : tr('See my paint')) : isGuest() ? tr('See the hardware') : tr('See my hardware')}<small>${plural(n, 'item')}</small></span>`)}${paint ? actionButton('start', 'fan', `${icon('fan')}<span>${tr('Colour fan')}<small>${tr('All RAL colours')}</small></span>`) : ''}${actionButton('startsupply', '', `${icon('add')}<span>${paint ? tr('Add paint') : tr('Add hardware')}<small>${paint ? tr('Varnish and stain too') : tr('Hinges or screws')}</small></span>`)}`;
 };
 // All of them are there at once, so that a swipe can fade the next ones in, see wheel.js. Only those on show can be used.
 const pagesHtml = () =>
@@ -577,6 +578,7 @@ const SECTIONS = {
   guests: tr('Guests'),
   leave: tr('Account'),
   privacy: tr('Privacy'),
+  fan: tr('Colour fan'),
   invited: tr('Invitation'),
   ownstocks: tr('Invite a person'),
   reserved: tr('Reserved'),
@@ -638,7 +640,7 @@ function headerHtml(stay) {
   const out = n > 1 ? tr('Cancel') : state.v === 'results' ? tr('Close') : ''; // only a long flow needs a way out; My stock and the home screen have the menu there
   if (state.v === 'p_part')
     return `${nav('back', tr('Back'))}<div id="where">${t}</div>${state.part.id ? '' : `<button id="home" data-a="partsdone">${tr('Done')}</button>`}`;
-  return `${nav('back', tr('Back'))}<div id="where">${title}${n ? `<small>${tr`Step ${n} of ${of}`}</small>` : ''}</div>${stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="${state.v === 'results' ? 'searchdone' : 'home'}">${out}</button>`}`;
+  return `${nav('back', tr('Back'))}<div id="where">${title}${n ? `<small>${tr`Step ${n} of ${of}`}</small>` : ''}</div>${state.v === 'fan' ? `<div class="tools">${searchButton()}</div>` : stay || !out ? (['stock', 'supplies'].includes(state.v) ? `<div class="tools">${(state.v === 'stock' ? state.stock.length + state.uses.length : suppliesIn(state.tab).length) ? searchButton() : ''}${addButton()}${menuButton()}</div>` : '') : `<button id="home" data-a="${state.v === 'results' ? 'searchdone' : 'home'}">${out}</button>`}`;
 }
 const screenIsStale = () =>
   (isVisitor() && !VISITOR_SCREENS.includes(state.v)) ||

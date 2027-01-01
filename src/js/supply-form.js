@@ -31,10 +31,12 @@ const stepNow = () => {
   return { u_locnew: 'u_loc', u_rals: 'u_ral' }[state.v] || state.v;
 };
 // for the bar at the top: [which step, of how many], nothing while only one answer is changed
+// The colour isn't asked for where he came from it, see addcolour in colour-fan.js
+const askedOf = (s) => stepsOf(s).filter((v) => !(s.known && v === 'u_ral'));
 const supplyStep = () => {
   const s = state.sup;
   if (!SUPPLY_STEPS.includes(state.v) || s.id || s.fix) return [];
-  const all = stepsOf(s);
+  const all = askedOf(s);
   return [all.indexOf(stepNow()) + 1, all.length];
 };
 // the next question, with the keyboard already open where there is something to type
@@ -52,7 +54,7 @@ const supplyAnswered = () => {
   const s = state.sup;
   if (!s.fix) {
     if (!s.id && stepNow() === knownAfter(s) && askTwin(0)) return;
-    const all = stepsOf(s);
+    const all = askedOf(s);
     return toStep(all[all.indexOf(stepNow()) + 1]);
   }
   const { v, hist } = s.fix;
@@ -111,7 +113,7 @@ const supplyPills = (n) => {
       [BASES[s.base], 'u_type'],
       [s.ral === CLEAR ? tr('Transparent') : readRal(s.ral) && `RAL ${readRal(s.ral)}`, 'u_ral'],
     ];
-  return s.fix ? '' : answerPills(...all.slice(0, n));
+  return s.fix ? '' : answerPills(...all.slice(0, s.known ? 3 : n).slice(0, n), ...(s.known ? [all[3]] : []));
 };
 const supplyField = (k, label, value, go, more = '') =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${k === 'no' ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
@@ -181,7 +183,7 @@ Object.assign(screens, {
   u_name() {
     const { name, k } = state.sup;
     return {
-      h: `<h1>${tr('Specify name')}</h1>${textInput('sup.name', name, inPaint(state.sup) ? tr('Such as White paint') : k === 'box' ? tr('Such as Screws') : tr('Such as Hinge 35 mm'))}${inPaint(state.sup) ? scanButton() : ''}`,
+      h: `${state.sup.known ? supplyPills(0) : ''}<h1>${tr('Specify name')}</h1>${textInput('sup.name', name, inPaint(state.sup) ? tr('Such as White paint') : k === 'box' ? tr('Such as Screws') : tr('Such as Hinge 35 mm'))}${inPaint(state.sup) ? scanButton() : ''}`,
       b: nextButton(),
     };
   },

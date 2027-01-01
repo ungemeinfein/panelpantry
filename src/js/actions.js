@@ -89,6 +89,7 @@ const actions = {
     emptyReceiptBin();
     state.sf = freshNavigation().sf; // filters never outlive a visit, so no piece seems to have vanished
     for (const f of Object.values(state.uf || {})) Object.assign(f, blankSupplyFilter()); // the sorting stays, as in My stock
+    if (state.fan) Object.assign(state.fan, { g: '', txt: null });
     state.job = 0;
     state.find.got = 0;
     state.hist = [];
@@ -109,12 +110,12 @@ const actions = {
   home() {
     if (SUPPLY_STEPS.includes(state.v)) {
       // Cancel, while adding hardware or paint
-      const list = state.hist.includes('supplies'),
+      const list = ['supplies', 'fan'].find((v) => state.hist.includes(v)),
         draft = unsavedSupply();
       if (draft) state.undo = { text: tr('Not saved.'), draft };
       state.sup = null;
       state.hist = list ? ['home'] : [];
-      return go(list ? 'supplies' : 'home', 1);
+      return go(list || 'home', 1);
     }
     const f = state.form;
     const draft = unsavedPiece();
