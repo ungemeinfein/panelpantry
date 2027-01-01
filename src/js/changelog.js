@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.100.2',
+    '1 Jan 2027, 13:31',
+    [
+      'On a computer, the line above the list in My stock, My paint and Find uses the same short words as on a phone, so the number, the sorting and the button for the view no longer touch.',
+      'My paint on a narrow phone with a filter on: “2/12” instead of “2 of 12”, so the line has room for bigger numbers too.',
+    ],
+  ],
+  [
     '0.100.1',
     '1 Jan 2027, 13:22',
     [

@@ -854,6 +854,18 @@ test('the grain direction is also said in words', () =>
     assert.match(await swap.innerText(), /Grain along the width/, 'also clear when both sides are the same');
   }));
 
+test('on a computer the line above the list fits into the frame as it does on a phone', () =>
+  phone(
+    async (page) => {
+      await page.tap('#b-start-stock');
+      assert.equal(await page.locator('#howmany').count(), 1);
+      const [count, sort, view] = await page.locator('#howmany, .sortby, #deckswitch').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().toJSON())); // prettier-ignore
+      const flip = await page.locator('#flip').evaluate((e) => e.getBoundingClientRect().right);
+      assert.ok(count.right < sort.left && flip <= view.left + 5, 'the arrow has an invisible edge of 5 px');
+    },
+    { viewport: { width: 1280, height: 800 } },
+  ));
+
 test('my stock filters by size: length, width or both', () =>
   phone(async (page) => {
     const chip = page.locator('#b-ssize-'),
@@ -3991,7 +4003,7 @@ test('hardware and paint are filtered and sorted like the stock, each list on it
     await page.tap('#k-low');
     await page.tap('#next');
     assert.deepEqual(await names(), ['Blue', 'Red']);
-    assert.equal(await page.locator('#count').innerText(), '2 of 3');
+    assert.equal(await page.locator('#count').innerText(), '2/3', 'the short way to say it on a phone this narrow');
     await page.tap('#b-spick-b');
     await page.tap('#k-solvent');
     await page.tap('#next');

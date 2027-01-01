@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RYF/GogjkzyNfhSp9bRidvRqPXg4lrKb3QddLKGPQuA=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YeZutCBGaThOW2vH7SfgtPuCsDd7BdpNUNQJfHpRhfM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -5147,11 +5147,15 @@ button small > .ral {
   border-radius: 3px;
   background: var(--accent);
 }
-/* the line above the list stays one line, with the button always at its end */
+/* the line above the list stays one line, with the button always at its end. What fits depends on the width of the app, not of the
+   window, as on a computer it sits in a frame as narrow as a phone. Measured without the margins, so 32 px less than the phone */
+#view {
+  container: view / inline-size;
+}
 .narrow {
   display: none;
 }
-@media (max-width: 379px) {
+@container view (max-width: 347px) {
   .links.sort:has(#deckswitch) .narrow {
     display: inline;
   }
@@ -5160,7 +5164,7 @@ button small > .ral {
   }
 }
 /* the sorting needs its short words first, then “Show all” */
-@media (max-width: 439px) {
+@container view (max-width: 407px) {
   .links.sort:has(#deckswitch) #sort .narrow {
     display: inline;
   }
@@ -5168,7 +5172,7 @@ button small > .ral {
     display: none;
   }
 }
-@media (max-width: 399px) {
+@container view (max-width: 367px) {
   .links.sort:has(#deckswitch) #b-sall- .narrow {
     display: inline;
   }
@@ -5185,7 +5189,7 @@ button small > .ral {
   margin-right: auto;
 }
 /* in Find the line is too long for a narrow phone, in German for any, so what fits stands above it */
-@media (max-width: 439px) {
+@container view (max-width: 407px) {
   .links.sort:lang(de):has(h1):has(#deckswitch) {
     flex-wrap: wrap;
     justify-content: flex-start;
@@ -5197,7 +5201,7 @@ button small > .ral {
     margin-left: auto;
   }
 }
-@media (max-width: 379px) {
+@container view (max-width: 347px) {
   .links.sort:has(h1):has(#deckswitch) {
     flex-wrap: wrap;
     justify-content: flex-start;
@@ -12481,6 +12485,14 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.100.2',
+    '1 Jan 2027, 13:31',
+    [
+      'On a computer, the line above the list in My stock, My paint and Find uses the same short words as on a phone, so the number, the sorting and the button for the view no longer touch.',
+      'My paint on a narrow phone with a filter on: “2/12” instead of “2 of 12”, so the line has room for bigger numbers too.',
+    ],
+  ],
   [
     '0.100.1',
     '1 Jan 2027, 13:22',
@@ -20105,7 +20117,7 @@ Object.assign(screens, {
       };
     return {
       h: `${head}${searchHtml()}${filterChips(filtersOf(state.tab).map((x) => ['spick', x, SUPPLY_FILTERS[x].name, filterNames(x, f[x])]))}
-${listTools(any ? tr`${list.length} of ${all.length}` : plural(all.length, 'item'), any, all.length > 1, paint && all.length > 1 ? deckSwitch() : '')}
+${listTools(any ? orShorter(tr`${list.length} of ${all.length}`, `${list.length}/${all.length}`) : plural(all.length, 'item'), any, all.length > 1, paint && all.length > 1 ? deckSwitch() : '')}
 <div id="hits">${
         !list.length
           ? `<h2>${tr('Nothing like that on the list.')}</h2>`
@@ -28922,7 +28934,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-9cf09d7a') {
+    if (all.length && all.at(-1) !== 'sheet-stock-694eacb4') {
       due = true;
       swap();
     }
