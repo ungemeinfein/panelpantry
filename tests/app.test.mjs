@@ -3459,11 +3459,12 @@ const newSupply = async (page, { kind, name, size, thick, what = '', type = '', 
     await page.waitForSelector('#phone:not(.typing)');
   };
   await page.tap((await page.locator('#addhere').count()) ? '#addhere' : '#b-startsupply-');
-  if (kind) await page.tap(`#b-countby-${kind}`);
+  if (kind) await page.tap(kind === 'box' ? '#b-kind-screws' : '#b-kind-hinges');
   if (kind === 'box') {
     if (size !== undefined) await typed('len', size);
     if (thick !== undefined) await typed('d', thick);
     await page.tap('#next');
+    if (!(await page.locator('.err').count())) await page.tap('#next'); // head and drive
   } else if (!kind) {
     await page.tap(`#b-painttype-${what}`);
     await typed('amt', size);
@@ -4277,7 +4278,7 @@ test('hardware and paint are filtered and sorted like the stock, each list on it
     await page.tap('#b-start-supplies');
     assert.deepEqual(await names(), ['Hinge', 'Screws 4\u00a0×\u00a050\u00a0mm']);
     await page.tap('#b-spick-k');
-    await page.tap('#k-box');
+    await page.tap('#k-screws');
     await page.tap('#next');
     assert.equal(await page.locator('.supply').count(), 1);
     // filters never outlive a visit, the sorting does
@@ -4326,7 +4327,7 @@ test('screws have a length and a thickness, typed on their own or as part of the
     assert.equal(await page.locator('.supply').count(), 3);
     // with a way to carry on, as with a piece of wood
     await page.tap('#undoit');
-    assert.match(await page.locator('#where').innerText(), /Step 2 of 5/);
+    assert.match(await page.locator('#where').innerText(), /Step 2 of 6/);
     assert.equal(await page.locator('[id="n-sup.len"]').inputValue(), '4');
     await reopen(page, 6);
     await page.waitForSelector('#b-start-stock');
@@ -4336,10 +4337,11 @@ test('screws have a length and a thickness, typed on their own or as part of the
     await page.locator('#undoit').waitFor({ state: 'visible' });
     // the same once more is counted to what is there
     await page.tap('#addhere');
-    await page.tap('#b-countby-box');
+    await page.tap('#b-kind-screws');
     await page.fill('[id="n-sup.len"]', '50');
     await page.locator('[id="n-sup.len"]').blur();
     await page.waitForSelector('#phone:not(.typing)');
+    await page.tap('#next');
     await page.tap('#next');
     await page.tap('#b-supplyloc-');
     await page.tap('#next');
@@ -5709,8 +5711,14 @@ test('a barcode: typed in once with the name from the public list, and from then
     );
     assert.equal(asked[0].headers().referer, undefined, 'only the number is sent');
     await page.tap('#b-scannew-found');
-    await page.tap('#b-countby-box');
+    await page.tap('#b-kind-screws');
     assert.equal(await page.inputValue('[id="n-sup.len"]'), '40');
+    await page.tap('#next');
+    assert.equal(
+      await page.locator('#b-head-sunk').getAttribute('aria-pressed'),
+      'true',
+      'the name on the box says so',
+    );
     await page.tap('#next');
     await page.tap('#b-supplyloc-');
     assert.equal(await page.inputValue('[id="n-sup.name"]'), 'Spax Senkkopf');
@@ -6387,3 +6395,67 @@ test('the thin lines on cards never break, whatever a card has to say', async ()
     { has: 'all' },
   );
 });
+
+test('hardware has a kind, screws have a head and a drive, and nails have neither', () =>
+  phone(async (page) => {
+    await lookAt(page, 'hardware');
+    await page.tap('#b-startsupply-');
+    await page.tap('#b-kind-screws');
+    assert.match(await page.locator('#where').innerText(), /Step 2 of 6/);
+    await page.fill('[id="n-sup.len"]', '50');
+    await page.fill('[id="n-sup.d"]', '4');
+    await closeKeyboard(page);
+    await page.tap('#is-nails');
+    assert.match(await page.locator('#where').innerText(), /Step 2 of 5/, 'nails are not asked for a head');
+    await page.tap('#next');
+    assert.match(await page.locator('h1').innerText(), /location/);
+    await page.tap('#back');
+    await page.tap('#is-screws');
+    await page.tap('#next');
+    await page.tap('#b-head-sunk');
+    await page.tap('#b-drive-pozi');
+    await page.tap('#b-drive-torx');
+    await page.tap('#next');
+    await page.tap('#b-supplyloc-');
+    assert.equal(await page.inputValue('[id="n-sup.name"]'), 'Screws');
+    await page.tap('#next');
+    await page.tap('#next');
+    let s = await supply(page, 'Screws');
+    assert.deepEqual([s.k, s.kind, s.head, s.drive], ['box', undefined, 'sunk', 'torx']);
+    assert.match(await page.locator('.supply').innerText(), /Counter\u00adsunk\s+Torx TX/);
+    // a single piece: its kind is the first answer, and on the card only where the name doesn't say it
+    await page.tap('#addhere');
+    await page.tap('#b-kind-magnets');
+    await page.fill('[id="n-sup.name"]', 'Blum 955');
+    await closeKeyboard(page);
+    await page.tap('#next');
+    await page.tap('#b-supplyloc-');
+    await page.tap('#next');
+    assert.match(await page.locator('.supply', { hasText: 'Blum' }).innerText(), /Magnets/);
+    // the filters; the head only counts where there can be screws
+    await page.tap('#b-spick-h');
+    assert.equal(await page.locator('.ticks button').count(), 1, 'only what he has');
+    await page.tap('#k-sunk');
+    await page.tap('#next');
+    assert.equal(await page.locator('.supply').count(), 1);
+    await page.tap('#b-spick-k');
+    await page.tap('#k-magnets');
+    await page.tap('#next');
+    assert.equal(await page.locator('#b-spick-h').count(), 0);
+    assert.match(await page.locator('.supply').innerText(), /Blum/);
+    await page.tap('#b-sall-');
+    // made into nails: the name follows, what goes is named, and it goes only on saving
+    await page.tap('.supply:has-text("Screws")');
+    assert.match(await page.locator('.summary').innerText(), /Head\s+Counter\u00adsunk\s+Drive\s+Torx TX/);
+    await onPage(page, '#u-editsupply');
+    await page.tap('#r-u_kind');
+    await page.tap('#b-kind-screws');
+    await page.tap('#is-nails');
+    await closeKeyboard(page);
+    await page.tap('#next');
+    assert.match(await page.locator('.lost').innerText(), /Counter\u00adsunk, torx/i);
+    assert.equal(await page.locator('#r-u_head').count(), 0);
+    await page.tap('#next');
+    s = await supply(page, 'Nails');
+    assert.deepEqual([s.kind, s.head, s.drive, s.len], ['nails', undefined, undefined, 50]);
+  }));

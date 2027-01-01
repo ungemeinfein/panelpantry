@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-84XGyHxiCz2jKO5p9Nu//xlaI/N/rNbl7pCqUbdPnyA=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rE76qLIuurEZpc5mhEk+KFVJeDQL5owmazG3VYMRmDM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4438,6 +4438,33 @@ dl.details dd {
 .kinds .on small {
   color: inherit;
 }
+/* head and drive of a screw: what it looks like, and its name below */
+#phone .col3.fasteners {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+#phone .col3.fasteners > button {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 6px;
+  justify-items: center;
+  align-items: center;
+  padding: 12px 4px 10px;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+}
+.fastener {
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+.ticks small .fastener {
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  vertical-align: -4px;
+}
 /* a wood tone: over grain, see paint-types.js */
 .tone {
   background-image: var(--grain);
@@ -6865,6 +6892,7 @@ const DE = {
   'See my hardware': 'Meine Beschläge ansehen',
   'Add paint': 'Farbe hinzufügen',
   'Add hardware': 'Beschläge hinzufügen',
+  'Add hardware|bar': 'Neuer Beschlag', // there is no room for more beside “Abbrechen”
   'Varnish and stain too': 'Auch Lack und Beize',
   'Hinges or screws': 'Scharniere oder Schrauben',
   'Shopping list, {0} to buy': 'Einkaufsliste, {0} zu kaufen',
@@ -7084,6 +7112,8 @@ const DE = {
   'litres of paint, if every container is full': 'Liter Farbe, wenn alles noch voll wäre',
   'box of screws': 'Packung Schrauben',
   'boxes of screws': 'Packungen Schrauben',
+  'box of nails': 'Packung Nägel',
+  'boxes of nails': 'Packungen Nägel',
   'hinges and other hardware': 'Scharniere und andere Beschläge',
   'Busy and quiet times': 'Volle und ruhige Zeiten',
   Days: 'Tage',
@@ -7162,8 +7192,6 @@ const DE = {
   '30 mm is the thickest. Are length and thickness mixed up?':
     'Dicker als 30 mm geht nicht. Sind Länge und Dicke vertauscht?',
   'Are length and thickness mixed up?': 'Sind Länge und Dicke vertauscht?',
-  'Single pieces': 'Einzelne Teile',
-  'Boxes of screws': 'Schrauben',
   'Varnish, wax, oil': 'Lack, Wachs, Öl',
   'No RAL colour like that.': 'Diesen RAL-Farbton gibt es nicht.',
   'Keep typing to find it.': 'Tippe weiter, um ihn zu finden.',
@@ -7178,20 +7206,15 @@ const DE = {
   '1 colour': '1 Farbton',
   '{0} colours': '{0} Farbtöne',
   'How many of them are open?': 'Wie viele davon sind offen?',
-  'How do you count it?': 'Wie zählst du es?',
-  'By length and thickness': 'Nach Länge und Dicke',
-  'Hinges, handles, brackets': 'Scharniere, Griffe, Winkel',
   'Specify name': 'Namen angeben',
   'Such as Radiator paint': 'Zum Beispiel Heizkörperlack',
   'Call it {0}': '{0} nennen',
   'Common sizes': 'Übliche Größen',
   'New paint not saved.': 'Neue Farbe nicht gespeichert.',
   'Such as Screws': 'Zum Beispiel Schrauben',
-  'Such as Hinge 35 mm': 'Zum Beispiel Topfband 35 mm',
   Container: 'Gebinde',
   'Tin size': 'Dosengröße',
   'Spray can size': 'Dosengröße',
-  'Specify screw size': 'Schraubengröße angeben',
   'Bucket size': 'Eimergröße',
   Unit: 'Einheit',
   Litres: 'Liter',
@@ -7204,7 +7227,6 @@ const DE = {
   'No RAL code': 'Kein RAL-Code',
   'No fixed place': 'Kein fester Platz',
   'nothing entered': 'nichts eingetragen',
-  'Counted as': 'Gezählt als',
   Pictures: 'Bilder',
   'Show picture {0} full screen': 'Bild {0} in voller Größe zeigen',
   'Remove picture {0}': 'Bild {0} entfernen',
@@ -7253,6 +7275,50 @@ const DE = {
   Rosewood: 'Palisander',
   Ebony: 'Ebenholz',
   Anthracite: 'Anthrazit',
+  // hardware-kinds.js
+  Nails: 'Nägel',
+  Hinges: 'Scharniere',
+  'For doors and flaps': 'Für Türen und Klappen',
+  'Such as Hinge 35 mm': 'Zum Beispiel Topfband 35 mm',
+  Handles: 'Griffe',
+  'Knobs too': 'Auch Knöpfe',
+  'Such as Bar handle 128 mm': 'Zum Beispiel Bügelgriff 128 mm',
+  'Drawer runners': 'Auszüge',
+  'Sold in pairs': 'Für Schubladen',
+  'Such as Runner 450 mm': 'Zum Beispiel Vollauszug 450 mm',
+  Magnets: 'Magnete',
+  'Catches and locks too': 'Auch Schnäpper, Schlösser',
+  'Such as Magnet 10 mm': 'Zum Beispiel Magnet 10 mm',
+  Wheels: 'Rollen',
+  'Feet and gliders too': 'Auch Füße und Gleiter',
+  'Such as Castor 50 mm': 'Zum Beispiel Lenkrolle 50 mm',
+  Brackets: 'Winkel',
+  'Connectors, shelf supports': 'Verbinder, Bodenträger',
+  'Such as Angle bracket 40 mm': 'Zum Beispiel Winkel 40 mm',
+  'Such as Felt pads': 'Zum Beispiel Filzgleiter',
+  'Counter\u00adsunk': 'Senkkopf',
+  'Raised counter\u00adsunk': 'Linsen\u00adsenkkopf',
+  'Round head': 'Halbrund\u00adkopf',
+  'Washer head': 'Tellerkopf',
+  'Hex head': 'Sechskant\u00adkopf',
+  'Cylinder head': 'Zylinder\u00adkopf',
+  'Torx TX': 'Torx TX',
+  'Pozidriv PZ': 'Kreuz PZ',
+  'Phillips PH': 'Kreuz PH',
+  'Hex socket': 'Innen\u00adsechskant',
+  Slotted: 'Schlitz',
+  'Square drive': 'Vierkant',
+  'What is it?': 'Was ist es?',
+  'Screws or nails': 'Schrauben oder Nägel',
+  'By the box': 'In Packungen',
+  'Specify head and drive': 'Kopf und Antrieb angeben',
+  'Head and drive': 'Kopf und Antrieb',
+  Head: 'Kopf',
+  Drive: 'Antrieb',
+  'Filter by head': 'Nach Kopf filtern',
+  'All heads': 'Alle Köpfe',
+  'Filter by drive': 'Nach Antrieb filtern',
+  'All drives': 'Alle Antriebe',
   // supply-list.js
   Sheen: 'Glanzgrad',
   Base: 'Basis',
@@ -9356,6 +9422,7 @@ const supplyLook = (s) =>
     ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
     ...(s.type || s.sheen || s.tone ? [s.type, s.sheen, s.tone] : []),
     ...(s.base ? [s.base] : []),
+    ...(s.kind || s.head || s.drive ? [s.kind, s.head, s.drive] : []),
     ...(s.ral || s.col ? [s.ral || s.col] : []),
   ]);
 const lookOf = (x) => {
@@ -10882,7 +10949,7 @@ function workshopDays() {
 // can come as "White paint", "Paint, white" or "Whitepaint 10 l". This only finds what is worth asking about, see supply-twin.js:
 // nothing is ever put together without his yes.
 //
-// A real difference is never asked about: another size, a spray can, another colour, type, sheen, item number, or another number in the name (35 and 60 mm).
+// A real difference is never asked about: another size, a spray can, another colour, type, sheen, kind, head, drive, item number, or another number in the name (35 and 60 mm).
 // What one of the two doesn't say is no difference. Then all words of the shorter name have to be in the other, in any order,
 // where a typo or a plural doesn't count. So "White paint" is like "White wall paint", but not like "Blue paint".
 
@@ -10960,13 +11027,15 @@ function nameDistance(a, b) {
 }
 // x = the new one, as it would be saved; the closest first
 function similarSupplies(x, list) {
-  const differ = (s, f) => s[f] && x[f] && s[f] !== x[f];
+  const differ = (s, f) => s[f] && x[f] && s[f] !== x[f],
+    sameKind = (s) => !hardwareKind(s) || !hardwareKind(x) || hardwareKind(s) === hardwareKind(x);
   return list
     .filter(
       (s) =>
         countedAs(s) === countedAs(x) &&
         (!inPaint(x) || s.ml === x.ml) &&
-        !['len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'no'].some((f) => differ(s, f)) &&
+        sameKind(s) &&
+        !['len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'head', 'drive', 'no'].some((f) => differ(s, f)) &&
         !((s.ral && x.tone) || (s.tone && x.ral)) &&
         !(s.col && x.col && plainWords(s.col).join() !== plainWords(x.col).join()),
     )
@@ -11578,6 +11647,112 @@ const colourDot = (s, say) => {
 };
 const toneCard = (k, on) =>
   `<button id="tone-${k}" data-a="picktone" data-v="${k}" class="${on ? 'on' : ''}"${on ? ' aria-pressed="true"' : ''}><i class="tone"${toneStyle(k)}></i><span>${toneName(k)}</span></button>`;
+
+/* ==== hardware-kinds.js ==== */
+// What a piece of hardware is, and the head and drive of screws: what hardware shops sort by, kept to what helps to find it again. All of
+// it can be left open. Sizes stay in the name, except for what comes in boxes.
+//
+//   kind    on hardware in state.supplies: a key of HARDWARE. For what is counted by the piece missing = not said (all from before
+//           0.120). A box holds screws unless it says nails
+//   head    a key of HEADS, drive a key of DRIVES: only on screws, missing = not said
+
+// eg = what such a name could look like
+const HARDWARE = {
+  screws: { name: tr('Screws'), box: 1 },
+  nails: { name: tr('Nails'), box: 1 },
+  hinges: { name: tr('Hinges'), hint: tr('For doors and flaps'), eg: tr('Such as Hinge 35 mm') },
+  handles: { name: tr('Handles'), hint: tr('Knobs too'), eg: tr('Such as Bar handle 128 mm') },
+  runners: { name: tr('Drawer runners'), hint: tr('Sold in pairs'), eg: tr('Such as Runner 450 mm') },
+  magnets: { name: tr('Magnets'), hint: tr('Catches and locks too'), eg: tr('Such as Magnet 10 mm') },
+  wheels: { name: tr('Wheels'), hint: tr('Feet and gliders too'), eg: tr('Such as Castor 50 mm') },
+  brackets: { name: tr('Brackets'), hint: tr('Connectors, shelf supports'), eg: tr('Such as Angle bracket 40 mm') },
+  other: { name: tr('Something else'), eg: tr('Such as Felt pads') },
+};
+// [name, its outline seen from the side, in a field of 24 × 24]
+const HEADS = {
+  sunk: [tr('Counter\u00adsunk'), 'M4 5h16l-6.5 7v10h-3V12z'],
+  raised: [tr('Raised counter\u00adsunk'), 'M4 7q8-6.5 16 0l-6.5 6v9h-3v-9z'],
+  round: [tr('Round head'), 'M4.5 11.5a7.5 7.5 0 0 1 15 0h-6V22h-3V11.5z'],
+  washer: [tr('Washer head'), 'M2 9.5h3.5Q7 4.5 12 4.5t6.5 5H22V12h-8.5v10h-3V12H2z'],
+  hex: [tr('Hex head'), 'M5 4h3.4v7.5H5zM9.4 4h5.2v7.5H9.4zM15.6 4H19v7.5h-3.4zM10.5 12.3h3V22h-3z'],
+  cylinder: [tr('Cylinder head'), 'M7 3h10v8.5h-3.5V22h-3V11.5H7z'],
+};
+const SCREW_TOP = 'M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21z';
+const starPath = (n, out, into) => {
+  const at = (r, i) =>
+      [12 + r * Math.sin((i * Math.PI) / n), 12 - r * Math.cos((i * Math.PI) / n)].map((x) => x.toFixed(1)),
+    all = Array.from(
+      { length: 2 * n },
+      (_, i) => `${i ? 'L' : 'M'}${at(i % 2 ? into : out, i - 0.35)}L${at(i % 2 ? into : out, i + 0.35)}`,
+    );
+  return `${all.join('')}z`;
+};
+// [name, seen from above, other words for it]
+const DRIVES = {
+  torx: [tr('Torx TX'), `${SCREW_TOP}${starPath(6, 6.8, 4.1)}`],
+  pozi: [
+    tr('Pozidriv PZ'),
+    `${SCREW_TOP}M10.6 5.5h2.8v3.9l2.4-2.1.9.9-2.1 2.4h3.9v2.8h-3.9l2.1 2.4-.9.9-2.4-2.1v3.9h-2.8v-3.9l-2.4 2.1-.9-.9 2.1-2.4H5.5v-2.8h3.9L7.3 8.2l.9-.9 2.4 2.1z`,
+  ],
+  phillips: [tr('Phillips PH'), `${SCREW_TOP}M10.5 5.5h3v5h5v3h-5v5h-3v-5h-5v-3h5z`],
+  inbus: [tr('Hex socket'), `${SCREW_TOP}M12 5.5l5.6 3.250v6.5L12 18.5l-5.6-3.250v-6.5z`, 'Inbus Allen'],
+  slot: [tr('Slotted'), `${SCREW_TOP}M4.5 10.4h15v3.2h-15z`],
+  square: [tr('Square drive'), `${SCREW_TOP}M7.5 7.5h9v9h-9z`, 'Robertson'],
+};
+const hardwareKind = (s) => {
+  if (s.k === 'box') return s.kind === 'nails' ? 'nails' : 'screws';
+  return s.k === 'piece' && Object.hasOwn(HARDWARE, s.kind ?? '') && !HARDWARE[s.kind].box ? s.kind : '';
+};
+const kindName = (s) => HARDWARE[hardwareKind(s)]?.name || '';
+const isScrews = (s) => hardwareKind(s) === 'screws';
+const headName = (s) => (isScrews(s) && Object.hasOwn(HEADS, s.head ?? '') ? HEADS[s.head][0] : '');
+const driveName = (s) => (isScrews(s) && Object.hasOwn(DRIVES, s.drive ?? '') ? DRIVES[s.drive][0] : '');
+// the kind beside a name, unless that says it already: “Hinge 35 mm” needs no “Hinges”. Plurals count as the same word
+const kindBeside = (s) => {
+  const words = nameParts(s).words,
+    kind = nameParts({ name: kindName(s), k: '' }).words;
+  return hardwareKind(s) !== 'other' && !kind.every((w) => words.some((x) => sameWord(x, w))) ? kindName(s) : '';
+};
+const headAndDrive = (s) => [headName(s), driveName(s)].filter(Boolean).join(', ');
+// what is saved of these three
+const readHardware = (x) => {
+  const kind = hardwareKind(x);
+  return {
+    ...(kind && kind !== 'screws' && { kind }),
+    ...(headName(x) && { head: x.head }),
+    ...(driveName(x) && { drive: x.drive }),
+  };
+};
+// what a name on a box says about them, for one found by its barcode: “Spax Senkkopf TX 4 x 40”
+const SAID_ON_BOX = {
+  head: {
+    raised: /linsensenk|raised/i,
+    sunk: /senkkopf|senkk|countersunk/i,
+    washer: /tellerkopf|washer head/i,
+    round: /rundkopf|pan ?head|round head/i,
+    hex: /sechskantkopf|hex head/i,
+    cylinder: /zylinderkopf|cylinder head/i,
+  },
+  drive: {
+    torx: /torx|t-?star|\btx ?\d*\b/i,
+    pozi: /pozi|\bpz ?\d?\b/i,
+    phillips: /phillips|\bph ?\d?\b/i,
+    inbus: /inbus|innensechskant|hex socket/i,
+    slot: /schlitz|slotted/i,
+  },
+};
+const hardwareInName = (name) => {
+  if (/\bn[aä]gel|\bnails?\b/i.test(name)) return { kind: 'nails' };
+  const said = (all) => Object.keys(all).find((k) => all[k].test(name));
+  return Object.fromEntries(Object.entries(SAID_ON_BOX).flatMap(([f, all]) => (said(all) ? [[f, said(all)]] : [])));
+};
+// Changed to something that has none of it: what goes for good on saving, in words. Until then it stays in state.sup
+const lostWithKind = (s) => {
+  if (inPaint(s) || isScrews(s)) return [];
+  const before = { ...s, k: 'box', kind: '' };
+  return [s.k !== 'box' && typedSize(before), headName(before), driveName(before)].filter(Boolean);
+};
+const fastenerMark = (path) => `<svg class="fastener" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`; // prettier-ignore
 
 /* ==== barcode.js ==== */
 // The number of a barcode, and what the public list of products says about it. No screen in here, see scan.js.
@@ -13536,6 +13711,19 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.120',
+    '1 Jan 2027, 16:38',
+    [
+      'Adding hardware starts with “What is it?”: screws or nails, hinges, handles, drawer runners, magnets, wheels, brackets or something else. It takes the place of “How do you count it?”, so it is not a tap more.',
+      'Screws can have a head (countersunk, round, washer and so on) and a drive (Torx, Pozidriv, Phillips and so on), each with a small drawing. Both can be left open with Next.',
+      'A switch above the size makes it nails instead of screws. Then head and drive are not asked at all.',
+      'My hardware has filters for Kind, Head and Drive, and the search finds all three. Head and drive are only there as long as there can be screws on the list.',
+      'The kind, head and drive are on the card, the page, the shopping list and the shared picture. A kind that the name says already is not repeated in the list.',
+      'Hardware from before has no kind yet and is “Not entered” in the filter. Edit > Kind adds it. Boxes are screws, as before.',
+      'German: the title while adding hardware no longer runs into “Abbrechen”.',
+    ],
+  ],
   [
     '0.119',
     '1 Jan 2027, 16:40',
@@ -17186,7 +17374,7 @@ function headerHtml(stay) {
                 : tr('Add paint')
               : state.sup.id
                 ? tr('Edit hardware')
-                : tr('Add hardware')
+                : tr('Add hardware|bar')
             : RECEIPT_SCREENS.includes(state.v)
               ? tr('Receipts')
               : a
@@ -17756,10 +17944,11 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             apart: 0,
             facts: [
               inPaint(s) && sizeBeside(s),
-              esc(paintKind(s)),
+              esc(inPaint(s) ? paintKind(s) : kindBeside(s)),
               ralHtml(typeOf(s).clear === 2 ? '' : s.ral, sheenLook(s)) ||
                 (toneOf(s) && `<span class="fact">${colourDot(s)}<span>${esc(colourText(s))}</span></span>`) ||
                 esc(s.col || ''),
+              !inPaint(s) && esc(headAndDrive(s)),
               supplyTotal(s) ? tr`In stock: ${amountText(s)}` : amountText(s),
               s.no && tr`No. ${esc(s.no)}`,
             ],
@@ -20142,6 +20331,7 @@ Object.assign(actions, {
 //                   ml = size of a bucket, tin or spray can in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
 //                   type, sheen and tone = what a paint is, how glossy, and its wood tone, see paint-types.js
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
+//                   kind, head and drive = what a piece of hardware is, and what screws look like, see hardware-kinds.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
 //                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces
 //                   note = anything else worth knowing, missing = none
@@ -20163,6 +20353,7 @@ const SUPPLY_SCREENS = [
   'u_kind',
   'u_name',
   'u_size',
+  'u_head',
   'u_type',
   'u_base',
   'u_ral',
@@ -20250,6 +20441,8 @@ const supplyChanged = (s, before) => {
   if (!before && supplyTotal(s) && s.low === 2) s.low = 0;
 };
 // what to ask for in a shop, unless the name says it already: “Clear lacquer, satin”
+const supplyKind = (s, name = '') =>
+  inPaint(s) ? paintKind(s, name) : [kindBeside(s), headAndDrive(s)].filter(Boolean).join(', ');
 const paintKind = (s, name = '') =>
   [typeName(s), sheenName(s)]
     .filter((x) => x && !name.toLowerCase().includes(x.toLowerCase()))
@@ -20261,7 +20454,7 @@ const suppliesToBuy = (list) =>
     .map(
       (s) =>
         (wanted(s) ? `${wanted(s)}x  ` : '') +
-        [supplyName(s), paintKind(s, s.name)].filter(Boolean).join(', ') +
+        [supplyName(s), supplyKind(s, s.name)].filter(Boolean).join(', ') +
         (s.no ? `  (${s.no})` : ''),
     )
     .join('\n')
@@ -20293,7 +20486,7 @@ function readSupplies(list, photos, locs) {
       len: s?.k === 'box' ? Math.min(MOST_LEN, Math.round(toNumber(s.len))) : 0,
       d: s?.k === 'box' ? Math.min(MOST_D, oneDecimal(s.d)) : 0,
       ...(s && inPaint(s) && Object.hasOwn(BASES, s.base ?? '') && { base: s.base }),
-      ...(s && inPaint(s) && readPaintType(s)),
+      ...(s && (inPaint(s) ? readPaintType(s) : readHardware(s))),
       ...(s && inPaint(s) && readColour(s.ral) && { ral: readColour(s.ral) }),
       ...(s &&
         inPaint(s) &&
@@ -20345,9 +20538,10 @@ const supplyItem = (s, { place = true } = {}) => ({
   what: amountText(s),
   facts: [
     sideBySide(typeName(s), sheenName(s)),
+    sideBySide(headName(s), driveName(s)),
     sideBySide(inPaint(s) && sizeBeside(s), BASES[s.base]),
     esc(colourSaid(s)),
-    sideBySide(place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
+    sideBySide(kindBeside(s), place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
   ],
   extra: remarkHtml(s) + (s.low ? tagsHtml([wanted(s) ? tr`${wanted(s)} to buy` : tr('To buy')], 'tobuy') : ''),
   pic: supplyPicture(s),
@@ -20418,7 +20612,8 @@ Object.assign(screens, {
       h: `${inPaint(s) && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymenu" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
-          ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : []), // prettier-ignore
+          ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : [[tr('Kind'), kindName(s)]]), // prettier-ignore
+          ...(isScrews(s) ? [[tr('Head'), headName(s)], [tr('Drive'), driveName(s)]] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
           ...(inPaint(s) && colourSaid(s)
@@ -20525,7 +20720,7 @@ Object.assign(actions, {
 /* ==== supply-form.js ==== */
 // Adding hardware or paint, one question after the other as for a piece of wood, with "Check and save" at the end. Editing starts there:
 // each line leads to its question and back (state.sup.fix). What is asked depends on what it is, see stepsOf(). The name comes last, below
-// all that is known by then, so that nobody types the size or “spray can” into it. Only single pieces have nothing else to go by.
+// all that is known by then, so that nobody types the size or “spray can” into it. Single pieces are named right after their kind, as nothing else is asked.
 //
 //   state.sup   what is being added or edited, see supplies.js; was = as it was when editing started, fix = { v, hist } where one answer is being changed from, old = all of it before that,
 //               had = the colour and sheen that the type now chosen can't have, see setPaintType()
@@ -20535,13 +20730,14 @@ const paintSteps = (s) => (typeOf(s).clear === 2 ? PAINT_STEPS.filter((v) => v !
 const stepsOf = (s) =>
   ({
     piece: ['u_kind', 'u_name', 'u_loc', 'u_form'],
-    box: ['u_kind', 'u_size', 'u_loc', 'u_name', 'u_form'],
+    box: ['u_kind', 'u_size', ...(isScrews(s) ? ['u_head'] : []), 'u_loc', 'u_name', 'u_form'],
   })[s.k] || paintSteps(s);
 const SUPPLY_STEPS = [
   ...SCAN_SCREENS,
   'u_kind',
   'u_name',
   'u_size',
+  'u_head',
   'u_type',
   'u_base',
   'u_ral',
@@ -20641,13 +20837,20 @@ const sizeError = (s) => {
   if (d > MOST_D) return tr('30 mm is the thickest. Are length and thickness mixed up?');
   return len && d && d >= len ? tr('Are length and thickness mixed up?') : '';
 };
+// boxes are called “Screws” or “Nails” until he says otherwise
+const nameByKind = (s) => {
+  if (['', HARDWARE.screws.name, HARDWARE.nails.name].includes(s.name.trim()))
+    s.name = s.k === 'box' ? kindName(s) : '';
+};
 const typedSize = (s) =>
   inPaint(s)
     ? millilitres(s) && paintSize({ k: s.k, ml: millilitres(s) })
     : screwText({ len: Math.round(toNumber(s.len)), d: oneDecimal(s.d) });
 // what it could be called where there is nothing more to say
-const nameOnOffer = (s) => (readRal(s.ral) ? ralName(readRal(s.ral)) : toneName(s.tone) || typeName(s));
-const KINDS = { piece: tr('Single pieces'), box: tr('Boxes of screws') };
+const nameOnOffer = (s) =>
+  readRal(s.ral)
+    ? ralName(readRal(s.ral))
+    : toneName(s.tone) || typeName(s) || (hardwareKind(s) === 'other' ? '' : kindName(s));
 // with what it comes in, which “Spray can 400 ml” says already
 const sizeAnswer = (s) =>
   s.k !== 'can' && inPaint(s) && typedSize(s) ? `${CONTAINERS[s.k]}, ${typedSize(s)}` : typedSize(s);
@@ -20666,8 +20869,10 @@ const supplyPills = (v) => {
   const s = state.sup,
     steps = stepsOf(s),
     all = [
+      [v !== 'u_size' && kindName(s), 'u_kind'], // there the switch says it
       [typeName(s), 'u_type'],
       [sizeAnswer(s), 'u_size'],
+      [headAndDrive(s), 'u_head'],
       [s.ral === CLEAR ? tr('Colourless') : colourShort({ ...s, ral: readRal(s.ral) }), 'u_ral'],
       [sheenAndBase(s), 'u_base'],
       [nameShown(s.loc), 'u_loc'],
@@ -20734,31 +20939,55 @@ const countSupply = (x) =>
   `<section class="field"><h2>${tr('Quantity')}</h2>${countInput('sup.q', x.q, 'typed')}</section>${x.k === 'piece' ? '' : `<section class="field"><h2>${tr('How many of them are open?')}</h2>${countInput('sup.o', x.o, 'typed')}</section>`}`;
 
 Object.assign(screens, {
+  // screws and nails are one answer, as they are sold alike; which of the two it is stands above their size
   u_kind() {
+    const s = state.sup,
+      now = s.k === 'box' ? 'screws' : hardwareKind(s);
     return {
-      h: `<h1>${tr('How do you count it?')}</h1><div class="col1">${Object.entries(KINDS)
-        .map(
-          ([v, t]) =>
-          actionButton('countby', v, `<span>${t}<small>${v === 'box' ? tr('By length and thickness') : tr('Hinges, handles, brackets')}</small></span>`, state.sup.named && state.sup.k === v ? 'on' : ''), // prettier-ignore
+      h: `<h1>${tr('What is it?')}</h1><div class="col2 kinds">${Object.entries(HARDWARE)
+        .filter(([v]) => v !== 'nails')
+        .map(([v, { name, hint }]) =>
+          actionButton(
+            'kind',
+            v,
+            v === 'screws'
+              ? `<span>${tr('Screws or nails')}<small>${tr('By the box')}</small></span>`
+              : `<span>${name}${hint ? `<small>${hint}</small>` : ''}</span>`,
+            now === v && (s.named || s.id) ? 'on' : '',
+          ),
         )
         .join('')}</div>${scanButton()}`,
     };
   },
+  // both can be left open, and a tap on the answer takes it back
+  u_head() {
+    const s = state.sup,
+      pick = (k, title, all) =>
+        `<section class="field"><h2>${title}</h2><div class="col3 fasteners">${Object.entries(all)
+          .map(([v, [name, path]]) =>
+            actionButton(k, v, `${fastenerMark(path)}<span>${name}</span>`, s[k] === v ? 'on' : ''),
+          )
+          .join('')}</div></section>`;
+    return {
+      h: `${supplyPills('u_head')}<h1>${tr('Specify head and drive')}</h1>${pick('head', tr('Head'), HEADS)}${pick('drive', tr('Drive'), DRIVES)}`,
+      b: nextButton(),
+    };
+  },
   u_name() {
     const s = state.sup,
-      call = !s.name.trim() && inPaint(s) && nameOnOffer(s);
+      call = !s.name.trim() && nameOnOffer(s);
     return {
-      h: `${supplyPills('u_name')}<h1>${tr('Specify name')}</h1>${textInput('sup.name', s.name, inPaint(s) ? tr('Such as Radiator paint') : s.k === 'box' ? tr('Such as Screws') : tr('Such as Hinge 35 mm'))}`,
+      h: `${supplyPills('u_name')}<h1>${tr('Specify name')}</h1>${textInput('sup.name', s.name, inPaint(s) ? tr('Such as Radiator paint') : s.k === 'box' ? tr('Such as Screws') : HARDWARE[hardwareKind(s) || 'hinges'].eg)}`,
       b: (call ? actionButton('namebycolour', '', tr`Call it ${call}`, 'link') : '') + nextButton(),
     };
   },
   u_size() {
     const s = state.sup;
     return {
-      h: `${supplyPills('u_size')}<h1>${inPaint(s) ? tr('Specify size') : tr('Specify screw size')}</h1><div class="partin details">${
+      h: `${supplyPills('u_size')}<h1>${tr('Specify size')}</h1><div class="partin details">${
         inPaint(s)
           ? `${waysHtml(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', sizeLabel(s), s.amt, 'next', ' inputmode="decimal"')}${waysHtml(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div><div id="soldin" role="group" aria-label="${tr('Common sizes')}">${soldIn(s)}</div>` // prettier-ignore
-          : `<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'next', ' inputmode="decimal"')}</div>` // prettier-ignore
+          : `${waysHtml(tr('Kind'), 'nails', hardwareKind(s), ['screws', 'nails'].map((k) => [k, HARDWARE[k].name]))}<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'next', ' inputmode="decimal"')}</div>` // prettier-ignore
       }</div>`,
       b: (inPaint(s) ? '' : actionButton('nosize', '', tr("Doesn't matter"), 'link')) + nextButton(),
     };
@@ -20828,13 +21057,15 @@ Object.assign(screens, {
     const s = state.sup,
       pics = s.pics.filter((k) => state.pics[k]),
       steps = stepsOf(s),
-      lost = lostWithType(s).map((x, i) => (i ? midSentence(x) : x).replace('RAL ', 'RAL\u00a0')),
+      lost = [...lostWithType(s), ...lostWithKind(s)].map((x, i) =>
+        (i ? midSentence(x) : x).replace('RAL ', 'RAL\u00a0'),
+      ),
       row = (v, k, t, mark = '') =>
         steps.includes(v)
           ? `<button id="r-${v}" data-a="supplyfix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t || tr('nothing entered'))}`}"><small>${k}</small><span>${mark}${esc(t || '–')}</span>${icon('more')}</button>`
           : '';
     return {
-      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Counted as'), KINDS[s.k])}${row('u_name', tr('Name'), s.name.trim())}${row('u_type', tr('Type'), typeName(s))}${row('u_size', tr('Size'), sizeAnswer(s))}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), colourDot({ ...s, ral: readColour(s.ral) }))}${row('u_base', hasSheen(s) ? tr('Sheen and base') : tr('Base'), sheenAndBase(s))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>${lost.length ? `<p class="lost">${tr`Removed when you save: ${esc(lost.join(', '))}`}</p>` : ''}
+      h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Kind'), kindName(s))}${row('u_name', tr('Name'), s.name.trim())}${row('u_type', tr('Type'), typeName(s))}${row('u_size', tr('Size'), sizeAnswer(s))}${row('u_head', tr('Head and drive'), headAndDrive(s))}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), colourDot({ ...s, ral: readColour(s.ral) }))}${row('u_base', hasSheen(s) ? tr('Sheen and base') : tr('Base'), sheenAndBase(s))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>${lost.length ? `<p class="lost">${tr`Removed when you save: ${esc(lost.join(', '))}`}</p>` : ''}
 ${countSupply(s)}
 <section class="field"><h2>${tr('Pictures')}</h2>${
         pics.length
@@ -20870,7 +21101,7 @@ Object.assign(actions, {
   newsupply(d) {
     state.scan = null;
     const paint = state.tab === 'paint';
-    state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', note: '', pics: [], eans: [] }; // prettier-ignore
+    state.sup = { id: 0, k: paint ? 'bucket' : 'piece', kind: '', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', note: '', pics: [], eans: [] }; // prettier-ignore
     if (paint) Object.assign(state.sup, sizeTyped(USUAL.bucket), { usual: 1 });
     if (d === 1) return; // from a barcode, which says where to go on
     toStep(stepsOf(state.sup)[0]);
@@ -20891,6 +21122,9 @@ Object.assign(actions, {
         type = '',
         sheen = '',
         tone = '',
+        kind = '',
+        head = '',
+        drive = '',
         ral = '',
         col = '',
         loc,
@@ -20900,7 +21134,7 @@ Object.assign(actions, {
         eans = [],
       } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, type, sheen, tone, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, type, sheen, tone, kind, head, drive, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
@@ -20917,12 +21151,29 @@ Object.assign(actions, {
     const s = state.sup;
     if (s?.fix && state.hist.length === s.fix.hist.length + 1) state.sup = JSON.parse(s.old);
   },
-  countby(d) {
-    const s = state.sup;
-    s.k = d.v;
+  kind(d) {
+    const s = state.sup,
+      box = d.v === 'screws';
+    if (!box) Object.assign(s, { k: 'piece', kind: d.v });
+    else if (s.k !== 'box') Object.assign(s, { k: 'box', kind: '' });
     s.named = 1; // from now on the choice is marked
-    if (!s.id && ['', tr('Screws')].includes(s.name.trim())) s.name = d.v === 'box' ? tr('Screws') : '';
+    nameByKind(s);
+    // changed afterwards it goes on to the size, where the switch to nails is
+    if (box && s.fix) return toStep('u_size');
     supplyAnswered();
+  },
+  nails(d) {
+    state.sup.kind = d.v === 'nails' ? 'nails' : '';
+    nameByKind(state.sup);
+    render();
+  },
+  head(d) {
+    state.sup.head = state.sup.head === d.v ? '' : d.v;
+    render();
+  },
+  drive(d) {
+    state.sup.drive = state.sup.drive === d.v ? '' : d.v;
+    render();
   },
   tothickness() {
     $('n-sup.d').focus();
@@ -21053,7 +21304,7 @@ Object.assign(actions, {
     let s = supplyById(x.id);
     const before = s ? supplyTotal(s) : 0;
     if (s) {
-      for (const k of ['base', 'type', 'sheen', 'tone']) delete s[k];
+      for (const k of ['base', 'type', 'sheen', 'tone', 'kind', 'head', 'drive']) delete s[k];
       delete s.ral;
       delete s.col;
       delete s.eans;
@@ -21092,7 +21343,7 @@ const supplyTyped = (x) => {
     len: x.k === 'box' ? Math.round(toNumber(x.len)) : 0,
     d: x.k === 'box' ? oneDecimal(x.d) : 0,
     ...(paint && x.base && { base: x.base }),
-    ...(paint && readPaintType(x)),
+    ...(paint ? readPaintType(x) : readHardware(x)),
     ...(paint && ral && { ral }),
     ...(paint && !ral && !x.tone && x.col?.trim() && { col: x.col.trim() }),
     loc: x.loc,
@@ -21109,7 +21360,7 @@ function askTwin(saving) {
     was = supplyById(x.id);
   if (
     was &&
-    ['k', 'name', 'ml', 'len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'col', 'no'].every(
+    ['k', 'name', 'ml', 'len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'col', 'kind', 'head', 'drive', 'no'].every(
       (f) => (was[f] || '') === (now[f] || ''),
     )
   )
@@ -21131,7 +21382,8 @@ function addToSupply(s, x, id) {
   rememberUndo(old ? tr`${old.name} is now part of ${s.name}.` : tr`Added ${plural(n, s.k)} to ${s.name}.`);
   s.q = Math.min(MOST_SUPPLY, s.q + x.q);
   s.o = Math.min(MOST_SUPPLY, s.o + x.o);
-  for (const f of ['type', 'sheen', 'base', 'ral', 'loc', 'no', 'len', 'd']) if (!s[f] && x[f]) s[f] = x[f];
+  for (const f of ['type', 'sheen', 'base', 'ral', 'loc', 'no', 'len', 'd', 'kind', 'head', 'drive'])
+    if (!s[f] && x[f]) s[f] = x[f];
   if (!s.ral && !s.tone && x.tone) s.tone = x.tone;
   if (s.ral) delete s.tone;
   if (s.ral || s.tone) delete s.col;
@@ -21645,7 +21897,14 @@ const eanRow = (s, action) =>
     name: 1,
     title: nameHtml(s),
     what: amountText(s),
-    facts: [inPaint(s) && sizeBeside(s), esc(typeName(s)), esc(colourSaid(s)), s.loc && factHtml('place', esc(s.loc))],
+    facts: [
+      inPaint(s) && sizeBeside(s),
+      esc(typeName(s)),
+      esc(kindBeside(s)),
+      esc(headAndDrive(s)),
+      esc(colourSaid(s)),
+      s.loc && factHtml('place', esc(s.loc)),
+    ],
     pic: supplyPicture(s),
   });
 
@@ -21761,7 +22020,7 @@ Object.assign(actions, {
     if (d.v && typeof look === 'object') {
       Object.assign(s, look);
       if (look.amt) delete s.usual;
-      if (!inPaint(s) && s.len) Object.assign(s, { k: 'box', named: 1 });
+      if (!inPaint(s) && s.len) Object.assign(s, { k: 'box', named: 1, ...hardwareInName(look.name) });
     }
     state.scan = null;
     const v = stepsOf(s)[0];
@@ -21789,9 +22048,9 @@ Object.assign(actions, {
 // parts.js). Whatever changes in one of the three lists changes in all of them, or has its reason in docs/list-items.md.
 // My paint can also be looked at as a row of buckets, tins and spray cans, see paint-deck.js.
 //
-//   state.uf  one entry per list, hardware and paint: c, y, g, b, p, k, st = what is picked of each filter below, empty = everything;
+//   state.uf  one entry per list, hardware and paint: c, y, g, b, p, k, h, d, st = what is picked of each filter below, empty = everything;
 //             by and rev = the sorting, txt = what is searched for, see search.js. The picks of an open question are in state.sf.pick, as in My stock
-//   state.uq  which filter is being asked for: c, y, g, b, p, k or st
+//   state.uq  which filter is being asked for: c, y, g, b, p, k, h, d or st
 
 const SUPPLY_FILTERS = {
   c: {
@@ -21848,8 +22107,30 @@ const SUPPLY_FILTERS = {
     name: tr('Kind'),
     title: tr('Filter by kind'),
     all: tr('All kinds'),
-    values: KINDS,
-    of: (s) => [s.k],
+    values: {
+      ...Object.fromEntries(Object.entries(HARDWARE).map(([k, { name }]) => [k, name])),
+      none: tr('Not entered'),
+    },
+    of: (s) => [hardwareKind(s) || 'none'],
+    some: 1,
+  },
+  h: {
+    name: tr('Head'),
+    title: tr('Filter by head'),
+    all: tr('All heads'),
+    values: { ...Object.fromEntries(Object.entries(HEADS).map(([k, [name]]) => [k, name])), none: tr('Not entered') },
+    of: (s) => (isScrews(s) ? [headName(s) ? s.head : 'none'] : []),
+    mark: (v) => (HEADS[v] ? fastenerMark(HEADS[v][1]) : ''),
+    some: 1,
+  },
+  d: {
+    name: tr('Drive'),
+    title: tr('Filter by drive'),
+    all: tr('All drives'),
+    values: { ...Object.fromEntries(Object.entries(DRIVES).map(([k, [name]]) => [k, name])), none: tr('Not entered') },
+    of: (s) => (isScrews(s) ? [driveName(s) ? s.drive : 'none'] : []),
+    mark: (v) => (DRIVES[v] ? fastenerMark(DRIVES[v][1]) : ''),
+    some: 1,
   },
   st: {
     name: tr('Status'),
@@ -21859,8 +22140,13 @@ const SUPPLY_FILTERS = {
     of: (s) => [s.q && s.k !== 'piece' && 'full', s.o && 'open', s.low && 'low'],
   },
 };
-const filtersOf = (tab) => (tab === 'paint' ? ['c', 'y', 'g', 'b', 'p', 'st'] : ['k', 'st']);
-const blankSupplyFilter = () => ({ c: [], y: [], g: [], b: [], p: [], k: [], st: [], txt: null });
+// Head and drive only count as long as there can be screws on the list: not with “Nails” or “Hinges” picked, and not without any screws
+const filtersOf = (tab, f) => {
+  if (tab === 'paint') return ['c', 'y', 'g', 'b', 'p', 'st'];
+  const screws = (!f.k.length || f.k.includes('screws')) && state.supplies.some(isScrews);
+  return screws ? ['k', 'h', 'd', 'st'] : ['k', 'st'];
+};
+const blankSupplyFilter = () => ({ c: [], y: [], g: [], b: [], p: [], k: [], h: [], d: [], st: [], txt: null });
 const supplyFilter = () => {
   const tab = state.tab === 'paint' ? 'paint' : 'hardware';
   state.uf ??= {};
@@ -21869,11 +22155,14 @@ const supplyFilter = () => {
   f.p ??= []; // since 0.90
   f.y ??= []; // these two since 0.113
   f.g ??= [];
+  f.h ??= []; // these two since 0.120, when the kinds were no longer piece and box
+  f.d ??= [];
+  f.k = f.k.filter((k) => k === 'none' || Object.hasOwn(HARDWARE, k));
   if (tab === 'paint' && f.by === 'left') f.by = f.rev = undefined; // gone for paint since 0.111
   return f;
 };
 const suitsSupplyFilter = (f) => (s) =>
-  filtersOf(inPaint(s) ? 'paint' : 'hardware').every(
+  filtersOf(inPaint(s) ? 'paint' : 'hardware', f).every(
     (x) => !f[x].length || SUPPLY_FILTERS[x].of(s).some((v) => f[x].includes(v)),
   );
 const filterNames = (x, picked) =>
@@ -21908,7 +22197,7 @@ Object.assign(screens, {
       list = searchIn(all.filter(suitsSupplyFilter(f)), supplyWords, f.txt).sort(
         (a, b) => compare(a, b) || bySupplyName(a, b),
       ),
-      any = filtersOf(state.tab).some((x) => f[x].length) || !!f.txt?.trim(),
+      any = filtersOf(state.tab, f).some((x) => f[x].length) || !!f.txt?.trim(),
       head = `<h1 class="vh">${paint ? tr('My paint') : tr('My hardware')}</h1>`;
     if (!all.length)
       return {
@@ -21916,7 +22205,7 @@ Object.assign(screens, {
         b: `<button class="main" id="next" data-a="newsupply">${paint ? tr('Add your first paint') : tr('Add your first hardware')}</button>`,
       };
     return {
-      h: `${head}${searchHtml()}${filterChips(filtersOf(state.tab).map((x) => ['spick', x, SUPPLY_FILTERS[x].name, filterNames(x, f[x])]))}
+      h: `${head}${searchHtml()}${filterChips(filtersOf(state.tab, f).map((x) => ['spick', x, SUPPLY_FILTERS[x].name, filterNames(x, f[x])]))}
 ${listTools(any ? orShorter(tr`${list.length} of ${all.length}`, `${list.length}/${all.length}`) : plural(all.length, 'item'), any, all.length > 1, paint && all.length > 1 ? deckSwitch() : '')}
 <div id="hits">${
         !list.length
@@ -22309,7 +22598,12 @@ const supplyWords = (s) =>
     typeName(s),
     sheenName(s),
     BASES[s.base],
-    KINDS[s.k] || CONTAINERS[s.k],
+    CONTAINERS[s.k],
+    kindName(s),
+    HARDWARE[hardwareKind(s)]?.hint,
+    headName(s),
+    driveName(s),
+    driveName(s) && DRIVES[s.drive][2],
     s.loc,
     s.no,
     s.note,
@@ -27102,7 +27396,9 @@ const shareSupply = async (s) => {
         : photo,
     cells: [
       ...(inPaint(s) ? [[sizeBeside(s)]] : []),
-      ...[typeName(s), sheenName(s), BASES[s.base], colourSaid(s)].filter(Boolean).map((x) => [x]),
+      ...[typeName(s), kindBeside(s), headName(s), driveName(s), sheenName(s), BASES[s.base], colourSaid(s)]
+        .filter(Boolean)
+        .map((x) => [x]),
       [amountText(s)],
       ...(s.no ? [[tr`Item no. ${s.no}`]] : []),
     ],
@@ -27495,13 +27791,14 @@ Object.assign(screens, {
       today = dayNo(dayOf()),
       hardware = suppliesIn('hardware'),
       paint = suppliesIn('paint'),
-      boxes = sum(hardware.filter((s) => s.k === 'box'), supplyTotal), // prettier-ignore
+      boxes = sum(hardware.filter(isScrews), supplyTotal),
+      nails = sum(hardware.filter((s) => hardwareKind(s) === 'nails'), supplyTotal), // prettier-ignore
       single = sum(hardware.filter((s) => s.k === 'piece'), supplyTotal), // prettier-ignore
       tile = (n, t) => `<div><dd>${n}</dd><dt>${t}</dt></div>`,
       pieces = countPieces(state.stock);
     return {
       h: `<h1 class="vh">${tr('Statistics')}</h1>${pageFact ? `<section class="didyou"><h2>${tr('Did you know?')}</h2><p role="status">${esc(pageFact)}</p>${actionButton('otherfact', '', tr('Tell me another'), 'quiet')}</section>` : ''}
-<section class="field"><h2>${tr('In stock')}</h2>${pieces ? woodPie() : ''}<dl class="tiles">${tile(pieces, pieces === 1 ? tr('piece of wood') : tr('pieces of wood'))}${paint.length ? tile(about(litres(liquidMl())), tr('litres of paint, if every container is full')) : ''}${boxes ? tile(boxes, boxes === 1 ? tr('box of screws') : tr('boxes of screws')) : ''}${single ? tile(single, tr('hinges and other hardware')) : ''}</dl></section>
+<section class="field"><h2>${tr('In stock')}</h2>${pieces ? woodPie() : ''}<dl class="tiles">${tile(pieces, pieces === 1 ? tr('piece of wood') : tr('pieces of wood'))}${paint.length ? tile(about(litres(liquidMl())), tr('litres of paint, if every container is full')) : ''}${boxes ? tile(boxes, boxes === 1 ? tr('box of screws') : tr('boxes of screws')) : ''}${nails ? tile(nails, nails === 1 ? tr('box of nails') : tr('boxes of nails')) : ''}${single ? tile(single, tr('hinges and other hardware')) : ''}</dl></section>
 <section class="field"><h2>${tr('Busy and quiet times')}</h2>${settingSwitch('period', tr('Busy and quiet times'), period, [['days', tr('Days')], ['weeks', tr('Weeks')], ['months', tr('Months')]]).replace('class="seg"', 'class="seg thirds"')}${PERIODS[period](days, today)}</section>
 ${stockChart(days, from, today)}`, // prettier-ignore
     };
@@ -30354,7 +30651,25 @@ function windowItems() {
   }
   for (const s of state.supplies)
     put('u:' + s.id, {
-      ...only(s, ['id', 'k', 'name', 'q', 'o', 'ml', 'len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'col']),
+      ...only(s, [
+        'id',
+        'k',
+        'name',
+        'q',
+        'o',
+        'ml',
+        'len',
+        'd',
+        'type',
+        'sheen',
+        'base',
+        'ral',
+        'tone',
+        'col',
+        'kind',
+        'head',
+        'drive',
+      ]),
       pics: s.pics,
     });
   return out;
@@ -31769,7 +32084,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-8faa329c') {
+    if (all.length && all.at(-1) !== 'sheet-stock-35b64335') {
       due = true;
       swap();
     }

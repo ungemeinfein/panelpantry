@@ -7,6 +7,7 @@
 //                   ml = size of a bucket, tin or spray can in millilitres, len and d = length and thickness of screws in millimetres, 0 = not said,
 //                   type, sheen and tone = what a paint is, how glossy, and its wood tone, see paint-types.js
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
+//                   kind, head and drive = what a piece of hardware is, and what screws look like, see hardware-kinds.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
 //                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces
 //                   note = anything else worth knowing, missing = none
@@ -28,6 +29,7 @@ const SUPPLY_SCREENS = [
   'u_kind',
   'u_name',
   'u_size',
+  'u_head',
   'u_type',
   'u_base',
   'u_ral',
@@ -115,6 +117,8 @@ const supplyChanged = (s, before) => {
   if (!before && supplyTotal(s) && s.low === 2) s.low = 0;
 };
 // what to ask for in a shop, unless the name says it already: “Clear lacquer, satin”
+const supplyKind = (s, name = '') =>
+  inPaint(s) ? paintKind(s, name) : [kindBeside(s), headAndDrive(s)].filter(Boolean).join(', ');
 const paintKind = (s, name = '') =>
   [typeName(s), sheenName(s)]
     .filter((x) => x && !name.toLowerCase().includes(x.toLowerCase()))
@@ -126,7 +130,7 @@ const suppliesToBuy = (list) =>
     .map(
       (s) =>
         (wanted(s) ? `${wanted(s)}x  ` : '') +
-        [supplyName(s), paintKind(s, s.name)].filter(Boolean).join(', ') +
+        [supplyName(s), supplyKind(s, s.name)].filter(Boolean).join(', ') +
         (s.no ? `  (${s.no})` : ''),
     )
     .join('\n')
@@ -158,7 +162,7 @@ function readSupplies(list, photos, locs) {
       len: s?.k === 'box' ? Math.min(MOST_LEN, Math.round(toNumber(s.len))) : 0,
       d: s?.k === 'box' ? Math.min(MOST_D, oneDecimal(s.d)) : 0,
       ...(s && inPaint(s) && Object.hasOwn(BASES, s.base ?? '') && { base: s.base }),
-      ...(s && inPaint(s) && readPaintType(s)),
+      ...(s && (inPaint(s) ? readPaintType(s) : readHardware(s))),
       ...(s && inPaint(s) && readColour(s.ral) && { ral: readColour(s.ral) }),
       ...(s &&
         inPaint(s) &&
@@ -210,9 +214,10 @@ const supplyItem = (s, { place = true } = {}) => ({
   what: amountText(s),
   facts: [
     sideBySide(typeName(s), sheenName(s)),
+    sideBySide(headName(s), driveName(s)),
     sideBySide(inPaint(s) && sizeBeside(s), BASES[s.base]),
     esc(colourSaid(s)),
-    sideBySide(place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
+    sideBySide(kindBeside(s), place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
   ],
   extra: remarkHtml(s) + (s.low ? tagsHtml([wanted(s) ? tr`${wanted(s)} to buy` : tr('To buy')], 'tobuy') : ''),
   pic: supplyPicture(s),
@@ -283,7 +288,8 @@ Object.assign(screens, {
       h: `${inPaint(s) && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymenu" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
-          ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : []), // prettier-ignore
+          ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : [[tr('Kind'), kindName(s)]]), // prettier-ignore
+          ...(isScrews(s) ? [[tr('Head'), headName(s)], [tr('Drive'), driveName(s)]] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
           ...(inPaint(s) && colourSaid(s)

@@ -32,7 +32,25 @@ function windowItems() {
   }
   for (const s of state.supplies)
     put('u:' + s.id, {
-      ...only(s, ['id', 'k', 'name', 'q', 'o', 'ml', 'len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'col']),
+      ...only(s, [
+        'id',
+        'k',
+        'name',
+        'q',
+        'o',
+        'ml',
+        'len',
+        'd',
+        'type',
+        'sheen',
+        'base',
+        'ral',
+        'tone',
+        'col',
+        'kind',
+        'head',
+        'drive',
+      ]),
       pics: s.pics,
     });
   return out;

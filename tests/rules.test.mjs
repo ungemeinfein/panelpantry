@@ -30,6 +30,7 @@ const files = [
   'similar',
   'ral',
   'paint-types',
+  'hardware-kinds',
   'textures',
   'parts',
   'backup',
@@ -37,7 +38,7 @@ const files = [
   'paint-row',
 ];
 const names =
-  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readSaved readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace TONES toneOf readPaintType setPaintType lostWithType readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
+  'readHardware hardwareInName kindBeside toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readSaved readColour colourGroups wordGroups colourValues findRal ralInName ralText ralColour RAL RAINBOW rainbowBand colourPlace TONES toneOf readPaintType setPaintType lostWithType readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
 const load = (language) =>
   new Function(
     'document',
@@ -1224,4 +1225,23 @@ test('a wood tone is recognised in the words on the tin, and stands among the br
   const at = (s) => app.colourPlace(s);
   assert.ok(at({ tone: 'walnut' }) > at({ ral: '5017' }) && at({ tone: 'walnut' }) < at({ ral: '9010' }));
   assert.ok(at({ tone: 'black' }) < at({ ral: 'clear' }));
+});
+
+test('hardware: only screws have a head and a drive, and a kind is never guessed for old ones', () => {
+  const all = { kind: 'hinges', head: 'sunk', drive: 'torx' };
+  assert.deepEqual(app.readHardware({ k: 'box', ...all, kind: 'x' }), { head: 'sunk', drive: 'torx' });
+  assert.deepEqual(app.readHardware({ k: 'box', ...all, kind: 'nails' }), { kind: 'nails' });
+  assert.deepEqual(app.readHardware({ k: 'piece', ...all }), { kind: 'hinges' });
+  assert.deepEqual(app.readHardware({ k: 'piece', kind: 'screws' }), {});
+  assert.deepEqual(app.readHardware({ k: 'piece', kind: 'toString' }), {});
+  assert.deepEqual(app.readHardware({ k: 'box', head: 'constructor' }), {});
+  assert.equal(app.kindBeside({ k: 'piece', kind: 'hinges', name: 'Hinge 35 mm' }), '');
+  assert.equal(app.kindBeside({ k: 'piece', kind: 'hinges', name: 'Blum 71B3550' }), 'Hinges');
+  assert.deepEqual(app.hardwareInName('Spax Linsensenkkopf TX 20'), { head: 'raised', drive: 'torx' });
+  assert.deepEqual(app.hardwareInName('Nägel verzinkt'), { kind: 'nails' });
+  const box = (more) => ({ k: 'box', name: 'Spax', ml: 0, len: 50, d: 4, no: '', ...more }),
+    alike = (a, b) => app.similarSupplies(box(a), [box(b)]).length;
+  assert.equal(alike({ head: 'sunk' }, {}), 1);
+  assert.equal(alike({ head: 'sunk' }, { head: 'washer' }), 0);
+  assert.equal(alike({ kind: 'nails' }, {}), 0);
 });

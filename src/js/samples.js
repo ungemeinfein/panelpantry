@@ -23,6 +23,7 @@ const supplyLook = (s) =>
     ...(s.len || s.d || s.pics[1] ? [s.len, s.d, s.pics.slice(1)] : []),
     ...(s.type || s.sheen || s.tone ? [s.type, s.sheen, s.tone] : []),
     ...(s.base ? [s.base] : []),
+    ...(s.kind || s.head || s.drive ? [s.kind, s.head, s.drive] : []),
     ...(s.ral || s.col ? [s.ral || s.col] : []),
   ]);
 const lookOf = (x) => {

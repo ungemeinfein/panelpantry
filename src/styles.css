@@ -4421,6 +4421,33 @@ dl.details dd {
 .kinds .on small {
   color: inherit;
 }
+/* head and drive of a screw: what it looks like, and its name below */
+#phone .col3.fasteners {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+#phone .col3.fasteners > button {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 6px;
+  justify-items: center;
+  align-items: center;
+  padding: 12px 4px 10px;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+}
+.fastener {
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+.ticks small .fastener {
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  vertical-align: -4px;
+}
 /* a wood tone: over grain, see paint-types.js */
 .tone {
   background-image: var(--grain);

@@ -2,9 +2,9 @@
 // parts.js). Whatever changes in one of the three lists changes in all of them, or has its reason in docs/list-items.md.
 // My paint can also be looked at as a row of buckets, tins and spray cans, see paint-deck.js.
 //
-//   state.uf  one entry per list, hardware and paint: c, y, g, b, p, k, st = what is picked of each filter below, empty = everything;
+//   state.uf  one entry per list, hardware and paint: c, y, g, b, p, k, h, d, st = what is picked of each filter below, empty = everything;
 //             by and rev = the sorting, txt = what is searched for, see search.js. The picks of an open question are in state.sf.pick, as in My stock
-//   state.uq  which filter is being asked for: c, y, g, b, p, k or st
+//   state.uq  which filter is being asked for: c, y, g, b, p, k, h, d or st
 
 const SUPPLY_FILTERS = {
   c: {
@@ -61,8 +61,30 @@ const SUPPLY_FILTERS = {
     name: tr('Kind'),
     title: tr('Filter by kind'),
     all: tr('All kinds'),
-    values: KINDS,
-    of: (s) => [s.k],
+    values: {
+      ...Object.fromEntries(Object.entries(HARDWARE).map(([k, { name }]) => [k, name])),
+      none: tr('Not entered'),
+    },
+    of: (s) => [hardwareKind(s) || 'none'],
+    some: 1,
+  },
+  h: {
+    name: tr('Head'),
+    title: tr('Filter by head'),
+    all: tr('All heads'),
+    values: { ...Object.fromEntries(Object.entries(HEADS).map(([k, [name]]) => [k, name])), none: tr('Not entered') },
+    of: (s) => (isScrews(s) ? [headName(s) ? s.head : 'none'] : []),
+    mark: (v) => (HEADS[v] ? fastenerMark(HEADS[v][1]) : ''),
+    some: 1,
+  },
+  d: {
+    name: tr('Drive'),
+    title: tr('Filter by drive'),
+    all: tr('All drives'),
+    values: { ...Object.fromEntries(Object.entries(DRIVES).map(([k, [name]]) => [k, name])), none: tr('Not entered') },
+    of: (s) => (isScrews(s) ? [driveName(s) ? s.drive : 'none'] : []),
+    mark: (v) => (DRIVES[v] ? fastenerMark(DRIVES[v][1]) : ''),
+    some: 1,
   },
   st: {
     name: tr('Status'),
@@ -72,8 +94,13 @@ const SUPPLY_FILTERS = {
     of: (s) => [s.q && s.k !== 'piece' && 'full', s.o && 'open', s.low && 'low'],
   },
 };
-const filtersOf = (tab) => (tab === 'paint' ? ['c', 'y', 'g', 'b', 'p', 'st'] : ['k', 'st']);
-const blankSupplyFilter = () => ({ c: [], y: [], g: [], b: [], p: [], k: [], st: [], txt: null });
+// Head and drive only count as long as there can be screws on the list: not with “Nails” or “Hinges” picked, and not without any screws
+const filtersOf = (tab, f) => {
+  if (tab === 'paint') return ['c', 'y', 'g', 'b', 'p', 'st'];
+  const screws = (!f.k.length || f.k.includes('screws')) && state.supplies.some(isScrews);
+  return screws ? ['k', 'h', 'd', 'st'] : ['k', 'st'];
+};
+const blankSupplyFilter = () => ({ c: [], y: [], g: [], b: [], p: [], k: [], h: [], d: [], st: [], txt: null });
 const supplyFilter = () => {
   const tab = state.tab === 'paint' ? 'paint' : 'hardware';
   state.uf ??= {};
@@ -82,11 +109,14 @@ const supplyFilter = () => {
   f.p ??= []; // since 0.90
   f.y ??= []; // these two since 0.113
   f.g ??= [];
+  f.h ??= []; // these two since 0.120, when the kinds were no longer piece and box
+  f.d ??= [];
+  f.k = f.k.filter((k) => k === 'none' || Object.hasOwn(HARDWARE, k));
   if (tab === 'paint' && f.by === 'left') f.by = f.rev = undefined; // gone for paint since 0.111
   return f;
 };
 const suitsSupplyFilter = (f) => (s) =>
-  filtersOf(inPaint(s) ? 'paint' : 'hardware').every(
+  filtersOf(inPaint(s) ? 'paint' : 'hardware', f).every(
     (x) => !f[x].length || SUPPLY_FILTERS[x].of(s).some((v) => f[x].includes(v)),
   );
 const filterNames = (x, picked) =>
@@ -121,7 +151,7 @@ Object.assign(screens, {
       list = searchIn(all.filter(suitsSupplyFilter(f)), supplyWords, f.txt).sort(
         (a, b) => compare(a, b) || bySupplyName(a, b),
       ),
-      any = filtersOf(state.tab).some((x) => f[x].length) || !!f.txt?.trim(),
+      any = filtersOf(state.tab, f).some((x) => f[x].length) || !!f.txt?.trim(),
       head = `<h1 class="vh">${paint ? tr('My paint') : tr('My hardware')}</h1>`;
     if (!all.length)
       return {
@@ -129,7 +159,7 @@ Object.assign(screens, {
         b: `<button class="main" id="next" data-a="newsupply">${paint ? tr('Add your first paint') : tr('Add your first hardware')}</button>`,
       };
     return {
-      h: `${head}${searchHtml()}${filterChips(filtersOf(state.tab).map((x) => ['spick', x, SUPPLY_FILTERS[x].name, filterNames(x, f[x])]))}
+      h: `${head}${searchHtml()}${filterChips(filtersOf(state.tab, f).map((x) => ['spick', x, SUPPLY_FILTERS[x].name, filterNames(x, f[x])]))}
 ${listTools(any ? orShorter(tr`${list.length} of ${all.length}`, `${list.length}/${all.length}`) : plural(all.length, 'item'), any, all.length > 1, paint && all.length > 1 ? deckSwitch() : '')}
 <div id="hits">${
         !list.length

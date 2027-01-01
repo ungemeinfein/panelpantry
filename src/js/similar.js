@@ -2,7 +2,7 @@
 // can come as "White paint", "Paint, white" or "Whitepaint 10 l". This only finds what is worth asking about, see supply-twin.js:
 // nothing is ever put together without his yes.
 //
-// A real difference is never asked about: another size, a spray can, another colour, type, sheen, item number, or another number in the name (35 and 60 mm).
+// A real difference is never asked about: another size, a spray can, another colour, type, sheen, kind, head, drive, item number, or another number in the name (35 and 60 mm).
 // What one of the two doesn't say is no difference. Then all words of the shorter name have to be in the other, in any order,
 // where a typo or a plural doesn't count. So "White paint" is like "White wall paint", but not like "Blue paint".
 
@@ -80,13 +80,15 @@ function nameDistance(a, b) {
 }
 // x = the new one, as it would be saved; the closest first
 function similarSupplies(x, list) {
-  const differ = (s, f) => s[f] && x[f] && s[f] !== x[f];
+  const differ = (s, f) => s[f] && x[f] && s[f] !== x[f],
+    sameKind = (s) => !hardwareKind(s) || !hardwareKind(x) || hardwareKind(s) === hardwareKind(x);
   return list
     .filter(
       (s) =>
         countedAs(s) === countedAs(x) &&
         (!inPaint(x) || s.ml === x.ml) &&
-        !['len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'no'].some((f) => differ(s, f)) &&
+        sameKind(s) &&
+        !['len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'head', 'drive', 'no'].some((f) => differ(s, f)) &&
         !((s.ral && x.tone) || (s.tone && x.ral)) &&
         !(s.col && x.col && plainWords(s.col).join() !== plainWords(x.col).join()),
     )

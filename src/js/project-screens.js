@@ -501,10 +501,11 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             apart: 0,
             facts: [
               inPaint(s) && sizeBeside(s),
-              esc(paintKind(s)),
+              esc(inPaint(s) ? paintKind(s) : kindBeside(s)),
               ralHtml(typeOf(s).clear === 2 ? '' : s.ral, sheenLook(s)) ||
                 (toneOf(s) && `<span class="fact">${colourDot(s)}<span>${esc(colourText(s))}</span></span>`) ||
                 esc(s.col || ''),
+              !inPaint(s) && esc(headAndDrive(s)),
               supplyTotal(s) ? tr`In stock: ${amountText(s)}` : amountText(s),
               s.no && tr`No. ${esc(s.no)}`,
             ],

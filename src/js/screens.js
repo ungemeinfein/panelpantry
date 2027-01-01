@@ -615,7 +615,7 @@ function headerHtml(stay) {
                 : tr('Add paint')
               : state.sup.id
                 ? tr('Edit hardware')
-                : tr('Add hardware')
+                : tr('Add hardware|bar')
             : RECEIPT_SCREENS.includes(state.v)
               ? tr('Receipts')
               : a

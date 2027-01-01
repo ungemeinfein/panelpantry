@@ -326,13 +326,14 @@ Object.assign(screens, {
       today = dayNo(dayOf()),
       hardware = suppliesIn('hardware'),
       paint = suppliesIn('paint'),
-      boxes = sum(hardware.filter((s) => s.k === 'box'), supplyTotal), // prettier-ignore
+      boxes = sum(hardware.filter(isScrews), supplyTotal),
+      nails = sum(hardware.filter((s) => hardwareKind(s) === 'nails'), supplyTotal), // prettier-ignore
       single = sum(hardware.filter((s) => s.k === 'piece'), supplyTotal), // prettier-ignore
       tile = (n, t) => `<div><dd>${n}</dd><dt>${t}</dt></div>`,
       pieces = countPieces(state.stock);
     return {
       h: `<h1 class="vh">${tr('Statistics')}</h1>${pageFact ? `<section class="didyou"><h2>${tr('Did you know?')}</h2><p role="status">${esc(pageFact)}</p>${actionButton('otherfact', '', tr('Tell me another'), 'quiet')}</section>` : ''}
-<section class="field"><h2>${tr('In stock')}</h2>${pieces ? woodPie() : ''}<dl class="tiles">${tile(pieces, pieces === 1 ? tr('piece of wood') : tr('pieces of wood'))}${paint.length ? tile(about(litres(liquidMl())), tr('litres of paint, if every container is full')) : ''}${boxes ? tile(boxes, boxes === 1 ? tr('box of screws') : tr('boxes of screws')) : ''}${single ? tile(single, tr('hinges and other hardware')) : ''}</dl></section>
+<section class="field"><h2>${tr('In stock')}</h2>${pieces ? woodPie() : ''}<dl class="tiles">${tile(pieces, pieces === 1 ? tr('piece of wood') : tr('pieces of wood'))}${paint.length ? tile(about(litres(liquidMl())), tr('litres of paint, if every container is full')) : ''}${boxes ? tile(boxes, boxes === 1 ? tr('box of screws') : tr('boxes of screws')) : ''}${nails ? tile(nails, nails === 1 ? tr('box of nails') : tr('boxes of nails')) : ''}${single ? tile(single, tr('hinges and other hardware')) : ''}</dl></section>
 <section class="field"><h2>${tr('Busy and quiet times')}</h2>${settingSwitch('period', tr('Busy and quiet times'), period, [['days', tr('Days')], ['weeks', tr('Weeks')], ['months', tr('Months')]]).replace('class="seg"', 'class="seg thirds"')}${PERIODS[period](days, today)}</section>
 ${stockChart(days, from, today)}`, // prettier-ignore
     };

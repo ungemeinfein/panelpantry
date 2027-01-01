@@ -221,7 +221,14 @@ const eanRow = (s, action) =>
     name: 1,
     title: nameHtml(s),
     what: amountText(s),
-    facts: [inPaint(s) && sizeBeside(s), esc(typeName(s)), esc(colourSaid(s)), s.loc && factHtml('place', esc(s.loc))],
+    facts: [
+      inPaint(s) && sizeBeside(s),
+      esc(typeName(s)),
+      esc(kindBeside(s)),
+      esc(headAndDrive(s)),
+      esc(colourSaid(s)),
+      s.loc && factHtml('place', esc(s.loc)),
+    ],
     pic: supplyPicture(s),
   });
 
@@ -337,7 +344,7 @@ Object.assign(actions, {
     if (d.v && typeof look === 'object') {
       Object.assign(s, look);
       if (look.amt) delete s.usual;
-      if (!inPaint(s) && s.len) Object.assign(s, { k: 'box', named: 1 });
+      if (!inPaint(s) && s.len) Object.assign(s, { k: 'box', named: 1, ...hardwareInName(look.name) });
     }
     state.scan = null;
     const v = stepsOf(s)[0];

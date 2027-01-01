@@ -178,7 +178,9 @@ const shareSupply = async (s) => {
         : photo,
     cells: [
       ...(inPaint(s) ? [[sizeBeside(s)]] : []),
-      ...[typeName(s), sheenName(s), BASES[s.base], colourSaid(s)].filter(Boolean).map((x) => [x]),
+      ...[typeName(s), kindBeside(s), headName(s), driveName(s), sheenName(s), BASES[s.base], colourSaid(s)]
+        .filter(Boolean)
+        .map((x) => [x]),
       [amountText(s)],
       ...(s.no ? [[tr`Item no. ${s.no}`]] : []),
     ],

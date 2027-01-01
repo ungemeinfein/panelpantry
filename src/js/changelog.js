@@ -5,6 +5,19 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.120',
+    '1 Jan 2027, 16:38',
+    [
+      'Adding hardware starts with “What is it?”: screws or nails, hinges, handles, drawer runners, magnets, wheels, brackets or something else. It takes the place of “How do you count it?”, so it is not a tap more.',
+      'Screws can have a head (countersunk, round, washer and so on) and a drive (Torx, Pozidriv, Phillips and so on), each with a small drawing. Both can be left open with Next.',
+      'A switch above the size makes it nails instead of screws. Then head and drive are not asked at all.',
+      'My hardware has filters for Kind, Head and Drive, and the search finds all three. Head and drive are only there as long as there can be screws on the list.',
+      'The kind, head and drive are on the card, the page, the shopping list and the shared picture. A kind that the name says already is not repeated in the list.',
+      'Hardware from before has no kind yet and is “Not entered” in the filter. Edit > Kind adds it. Boxes are screws, as before.',
+      'German: the title while adding hardware no longer runs into “Abbrechen”.',
+    ],
+  ],
+  [
     '0.119',
     '1 Jan 2027, 16:40',
     [
