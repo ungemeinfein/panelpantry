@@ -13,7 +13,7 @@ What looks like a button, and what stays at the bottom of the screen. A new acti
 
 A button with only an icon is filled too. Two that belong together share one filled shape, like what a list is sorted by and the arrow that turns it around, with a thin line between them, as each can be tapped by itself. What is about something else stands beside it in a shape of its own.
 
-Another way to look at the same thing is always one such button with only an icon (`.viewswitch`), never a switch with words: cards or stack, 3D or cutting plan, full screen. The icon shows where it leads, and its name says so (“Show as cutting plan”). It lies in the line above a list, in the lower corner of a drawing, or beside “Close” in full screen. The bright switch with words is for what changes something, like free, reserved and used.
+Another way to look at the same thing is always one such button with only an icon (`.viewswitch`), never a switch with words: cards or stack, 3D or flat, full screen. The icon shows where it leads, and its name says so (“Show as 2D drawing”). It lies in the line above a list, in the lower corner of a drawing, or beside “Close” in full screen. The bright switch with words is for what changes something, like free, reserved and used.
 
 A number with a small i beside it is no action: a tap only explains it, so it has no filled shape.
 

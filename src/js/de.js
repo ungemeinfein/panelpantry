@@ -1469,7 +1469,7 @@ const DE = {
   // paint-scene.js
   'No colour': 'Kein Farbton',
   'Show as 3D view': 'Als 3D-Ansicht zeigen',
-  'Show as cutting plan': 'Als Schnittplan zeigen',
+  'Show as 2D drawing': 'Als 2D-Zeichnung zeigen',
   'Show as cards': 'Als Karten zeigen',
   'Show as a stack': 'Als Stapel zeigen',
 };

@@ -99,7 +99,7 @@ const screens = {
       saw = sawNote(p, size, count, pile?.sheet);
     return {
       h: `${summaryHtml(p, cut, 0, pile)}
-${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">${tr`Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm`}</p>` : '') + (saw || (pile?.marked ? `<span class="saw unseen">${sawText()}</span>` : '')))}${drawingTools(drawing, pile ? pileHtml(p, pile) : '')}
+${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">${tr`Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm`}</p>` : '') + (saw || (pile?.marked || state.flat ? `<span class="saw unseen">${sawText()}</span>` : '')))}${drawingTools(drawing, pile ? pileHtml(p, pile) : '')}
 ${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${similarHtml(p)}`,
       b: isGuest()
         ? actionButton('askfor', '', icon('share') + `<span>${tr('Ask for this piece')}</span>`, 'main withicon')

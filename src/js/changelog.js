@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.102.1',
+    '1 Jan 2027, 13:51',
+    [
+      'On the page of every piece, the small button in the corner of the drawing now changes between 3D and a flat 2D drawing with length, width, thickness and grain. Until now it was only there with cuts or reserved areas. Full screen has it too, and with several alike it works for each board.',
+      'The saw blade is only mentioned in full screen where there are cuts on the board in view.',
+    ],
+  ],
+  [
     '0.102',
     '1 Jan 2027, 13:50',
     [

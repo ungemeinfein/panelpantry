@@ -1,7 +1,7 @@
-// The cutting plan: the same cuts as on the 3D piece, seen straight from above like a technical drawing. To scale, with every size, and
+// The flat drawing, or cutting plan: the piece and the same cuts as on the 3D one, seen straight from above like a technical drawing. To scale, with every size, and
 // thin lines that show which way the grain runs, through the cuts as well. The 3D view stays the one to recognise the piece by.
 //
-// It is only there where something is to be cut or reserved, and one switch, state.flat, sets it for all of those drawings. It is
+// It is there on the page of every piece, and in lists where something is to be cut or reserved. One switch, state.flat, sets it for all of them. It is
 // painted on the same canvas as the 3D piece, see paintBox, so full screen and a tap on a grey area work the same.
 //
 // Sizes stand where they are measured: those of a cut inside it, or where that is too small beside the sheet, and those of the sheet
@@ -15,7 +15,7 @@ const planShape = (p) => {
   return `--shape:${wide}/${Math.round(Math.max(sheet, 44) + PLAN_ROOM.top + PLAN_ROOM.bottom)}`;
 };
 // One small button that shows where it leads, as the one between cards and stack does, see deckSwitch()
-const planWords = (flat) => (flat ? tr('Show as 3D view') : tr('Show as cutting plan'));
+const planWords = (flat) => (flat ? tr('Show as 3D view') : tr('Show as 2D drawing'));
 const planSwitch = (action = 'flat') =>
   `<button id="${action}" class="viewswitch planswitch" data-a="${action}" data-v="${state.flat ? 0 : 1}" aria-label="${planWords(state.flat)}">${icon(state.flat ? 'cube' : 'plan')}</button>`;
 // the switch, if there is a plan among these drawings

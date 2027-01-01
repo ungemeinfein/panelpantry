@@ -912,21 +912,23 @@ const areaData = ({ held, at, no }) =>
   (no ? ` data-no="${no}"` : '') +
   (held?.length ? ` data-held="${esc(JSON.stringify(held))}"` : '') +
   (at ? ` data-at="${esc(JSON.stringify(at))}"` : '');
-// Class, shape and mark of a drawing that shows cuts or reserved areas: there he can switch to the cutting plan, see plan.js.
-// A piece that is reserved as a whole has nothing to measure
+// Class, shape and mark of a drawing. On the page of a piece he can always switch to the flat drawing, see plan.js, in the lists where it
+// shows cuts or reserved areas; of those, one that is reserved as a whole has nothing to measure.
+// data-sawn: there are cuts on it, so the saw blade counts
 const drawingLook = (p, marked, big) => {
-  const flat = marked && state.flat;
-  return `class="box${big ? ' big' : ''}${flat ? ' flat' : ''}"${marked ? ` data-plan="${flat ? 'flat' : '3d'}"` : ''}${flat ? ` style="${planShape(p)}"` : stackStyle(p, big)}`;
+  const plan = marked || big,
+    flat = plan && state.flat;
+  return `class="box${big ? ' big' : ''}${flat ? ' flat' : ''}"${plan ? ` data-plan="${flat ? 'flat' : '3d'}"` : ''}${flat ? ` style="${planShape(p)}"` : stackStyle(p, big)}`;
 };
 const isMarked = (held) => held.length > 0 && !held.whole;
 // pile: for the page of a piece, which of several alike is on top and whether any of them has something to measure, see pile.js
 const drawingHtml = (p, n, count, big, pile) => {
   const areas = drawnAreas(p, n, count, pile?.sheet),
-    marked = pile?.marked || (count && n?.[1]) || isMarked(areas.held);
-  return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(count ? tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick`)}"></canvas>`;
+    marked = (count && n?.[1]) || isMarked(areas.held);
+  return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${marked ? ' data-sawn="1"' : ''}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(count ? tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick`)}"></canvas>`;
 };
 const cutsDrawing = (p, cuts, held, no) =>
-  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held, no })} data-cuts="${esc(JSON.stringify(cuts))}" role="img" aria-label="${esc(tr`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
+  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held, no })} data-cuts="${esc(JSON.stringify(cuts))}" data-sawn="1" role="img" aria-label="${esc(tr`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');

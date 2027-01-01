@@ -30,7 +30,7 @@
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
 //   saw      the width of the saw blade in mm, set in App settings and the same on all devices; without it KERF counts
-//   flat 1   drawings with cuts show as a flat cutting plan, not in 3D, see plan.js
+//   flat 1   the page of a piece and drawings with cuts show flat, as a cutting plan, not in 3D, see plan.js
 //   deck 1   My stock shows as a stack to push through, not as cards, see deck.js
 //   deckFind 1  the same for what Find has found, deckPaint 1 for My paint
 //   ref      the thing that shows the scale on small drawings, a key of REFERENCES in reference.js; also set there

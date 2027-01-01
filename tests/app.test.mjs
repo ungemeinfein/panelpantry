@@ -473,7 +473,14 @@ test('the cutting plan: one switch for every drawing with cuts, remembered, and 
       solid = page.locator('#view canvas[data-plan="3d"]');
     await page.tap('#b-start-stock');
     await page.locator('#view .piece').first().tap();
-    assert.equal(await page.locator('.planswitch').count(), 0, 'nothing to cut, nothing to switch');
+    // also without anything to cut, then without the saw blade
+    await page.tap('#flat');
+    assert.equal(await flat.count(), 1);
+    assert.equal(await page.locator('#view .saw:not(.unseen)').count(), 0);
+    await page.tap('#enlarge');
+    assert.deepEqual([await page.locator('#fullflat').count(), await page.locator('#full .saw').count()], [1, 0]);
+    await page.tap('#shut');
+    await page.tap('#flat');
     await page.tap('#back');
     await page.tap('#back');
     await page.tap('#b-start-find');
@@ -510,7 +517,7 @@ test('the cutting plan: one switch for every drawing with cuts, remembered, and 
     await page.tap('#fullflat');
     assert.equal(await mode(), 'flat');
     await page.tap('#fullflat');
-    assert.equal(await page.locator('#fullflat').getAttribute('aria-label'), 'Show as cutting plan');
+    assert.equal(await page.locator('#fullflat').getAttribute('aria-label'), 'Show as 2D drawing');
     await page.tap('#shut');
     await page.waitForSelector('#view canvas[data-plan="3d"]'); // the page behind follows
     assert.equal(await flat.count(), 0);

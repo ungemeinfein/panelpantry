@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TS5ZMrAyfDSPyNkyV+7MuBuxcQ4MKGrndAYUCmavWvw=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Fe1nymMWFo9C7ihENXT6/McUkEDge9fxNUJAXyFnqnM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -6896,7 +6896,7 @@ const DE = {
   // paint-scene.js
   'No colour': 'Kein Farbton',
   'Show as 3D view': 'Als 3D-Ansicht zeigen',
-  'Show as cutting plan': 'Als Schnittplan zeigen',
+  'Show as 2D drawing': 'Als 2D-Zeichnung zeigen',
   'Show as cards': 'Als Karten zeigen',
   'Show as a stack': 'Als Stapel zeigen',
 };
@@ -7140,7 +7140,7 @@ const cutPrice = (m) => m.cut ?? CUT_PRICE;
 //   swipes 1 the options on a piece show by swiping, not with a button, see card-menu.js
 //   real 1   drawings show the true thickness, not an exaggerated one; both are set in App settings, see settings.js
 //   saw      the width of the saw blade in mm, set in App settings and the same on all devices; without it KERF counts
-//   flat 1   drawings with cuts show as a flat cutting plan, not in 3D, see plan.js
+//   flat 1   the page of a piece and drawings with cuts show flat, as a cutting plan, not in 3D, see plan.js
 //   deck 1   My stock shows as a stack to push through, not as cards, see deck.js
 //   deckFind 1  the same for what Find has found, deckPaint 1 for My paint
 //   ref      the thing that shows the scale on small drawings, a key of REFERENCES in reference.js; also set there
@@ -12530,21 +12530,23 @@ const areaData = ({ held, at, no }) =>
   (no ? ` data-no="${no}"` : '') +
   (held?.length ? ` data-held="${esc(JSON.stringify(held))}"` : '') +
   (at ? ` data-at="${esc(JSON.stringify(at))}"` : '');
-// Class, shape and mark of a drawing that shows cuts or reserved areas: there he can switch to the cutting plan, see plan.js.
-// A piece that is reserved as a whole has nothing to measure
+// Class, shape and mark of a drawing. On the page of a piece he can always switch to the flat drawing, see plan.js, in the lists where it
+// shows cuts or reserved areas; of those, one that is reserved as a whole has nothing to measure.
+// data-sawn: there are cuts on it, so the saw blade counts
 const drawingLook = (p, marked, big) => {
-  const flat = marked && state.flat;
-  return `class="box${big ? ' big' : ''}${flat ? ' flat' : ''}"${marked ? ` data-plan="${flat ? 'flat' : '3d'}"` : ''}${flat ? ` style="${planShape(p)}"` : stackStyle(p, big)}`;
+  const plan = marked || big,
+    flat = plan && state.flat;
+  return `class="box${big ? ' big' : ''}${flat ? ' flat' : ''}"${plan ? ` data-plan="${flat ? 'flat' : '3d'}"` : ''}${flat ? ` style="${planShape(p)}"` : stackStyle(p, big)}`;
 };
 const isMarked = (held) => held.length > 0 && !held.whole;
 // pile: for the page of a piece, which of several alike is on top and whether any of them has something to measure, see pile.js
 const drawingHtml = (p, n, count, big, pile) => {
   const areas = drawnAreas(p, n, count, pile?.sheet),
-    marked = pile?.marked || (count && n?.[1]) || isMarked(areas.held);
-  return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(count ? tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick`)}"></canvas>`;
+    marked = (count && n?.[1]) || isMarked(areas.held);
+  return `<canvas ${drawingLook(p, marked, big)} data-p="${p.id}"${areaData(areas)} data-n="${count || 0}" data-need="${n || ''}"${marked ? ' data-sawn="1"' : ''}${big ? ' data-big="1"' : ''} role="img" aria-label="${esc(count ? tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick, with ${count} of ${n[0]} × ${n[1]} mm marked in red` : tr`Drawing of the piece, ${sizeText(p)}, ${decimal(p.t)} mm thick`)}"></canvas>`;
 };
 const cutsDrawing = (p, cuts, held, no) =>
-  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held, no })} data-cuts="${esc(JSON.stringify(cuts))}" role="img" aria-label="${esc(tr`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
+  `<canvas ${drawingLook(p, cuts.length)} data-p="${p.id}"${areaData({ held, no })} data-cuts="${esc(JSON.stringify(cuts))}" data-sawn="1" role="img" aria-label="${esc(tr`Drawing of the piece, ${sizeText(p)}, with ${cuts.length} cuts marked in red`)}"></canvas>`;
 // while a size is being set, the piece changes with it
 const paintLive = () => {
   const c = document.querySelector('canvas.box[data-live]');
@@ -12635,6 +12637,14 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.102.1',
+    '1 Jan 2027, 13:51',
+    [
+      'On the page of every piece, the small button in the corner of the drawing now changes between 3D and a flat 2D drawing with length, width, thickness and grain. Until now it was only there with cuts or reserved areas. Full screen has it too, and with several alike it works for each board.',
+      'The saw blade is only mentioned in full screen where there are cuts on the board in view.',
+    ],
+  ],
   [
     '0.102',
     '1 Jan 2027, 13:50',
@@ -15480,7 +15490,7 @@ const screens = {
       saw = sawNote(p, size, count, pile?.sheet);
     return {
       h: `${summaryHtml(p, cut, 0, pile)}
-${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">${tr`Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm`}</p>` : '') + (saw || (pile?.marked ? `<span class="saw unseen">${sawText()}</span>` : '')))}${drawingTools(drawing, pile ? pileHtml(p, pile) : '')}
+${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">${tr`Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm`}</p>` : '') + (saw || (pile?.marked || state.flat ? `<span class="saw unseen">${sawText()}</span>` : '')))}${drawingTools(drawing, pile ? pileHtml(p, pile) : '')}
 ${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${similarHtml(p)}`,
       b: isGuest()
         ? actionButton('askfor', '', icon('share') + `<span>${tr('Ask for this piece')}</span>`, 'main withicon')
@@ -23415,8 +23425,8 @@ document.addEventListener(
   },
   true,
 );
-// The drawing in full screen, taken from the page behind it with everything marked on it. With cuts the switch comes along, and the
-// cutting plan can also be swiped away to the right. In 3D a finger turns the piece, so there it is the switch that takes the swipe.
+// The drawing in full screen, taken from the page behind it with everything marked on it. The switch comes along, and the flat
+// drawing can also be swiped away to the right. In 3D a finger turns the piece, so there it is the switch that takes the swipe.
 let switchedInFull = false; // the page behind is only drawn anew once full screen is closed
 const showDrawing = (from) => {
   const f = $('full'),
@@ -23425,7 +23435,7 @@ const showDrawing = (from) => {
   c.dataset.big = 1;
   f.className = 'draw';
   f.setAttribute('aria-label', tr('Drawing'));
-  f.innerHTML = `${c.dataset.plan ? `<p class="saw">${sawText()}</p>` : ''}<div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button>${c.dataset.plan ? planSwitch('fullflat') : ''}</div>`;
+  f.innerHTML = `${c.dataset.sawn ? `<p class="saw">${sawText()}</p>` : ''}<div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button>${c.dataset.plan ? planSwitch('fullflat') : ''}</div>`;
   f.prepend(c);
   f.showModal();
   $('shut').focus();
@@ -25514,10 +25524,10 @@ Object.assign(actions, {
 });
 
 /* ==== plan.js ==== */
-// The cutting plan: the same cuts as on the 3D piece, seen straight from above like a technical drawing. To scale, with every size, and
+// The flat drawing, or cutting plan: the piece and the same cuts as on the 3D one, seen straight from above like a technical drawing. To scale, with every size, and
 // thin lines that show which way the grain runs, through the cuts as well. The 3D view stays the one to recognise the piece by.
 //
-// It is only there where something is to be cut or reserved, and one switch, state.flat, sets it for all of those drawings. It is
+// It is there on the page of every piece, and in lists where something is to be cut or reserved. One switch, state.flat, sets it for all of them. It is
 // painted on the same canvas as the 3D piece, see paintBox, so full screen and a tap on a grey area work the same.
 //
 // Sizes stand where they are measured: those of a cut inside it, or where that is too small beside the sheet, and those of the sheet
@@ -25531,7 +25541,7 @@ const planShape = (p) => {
   return `--shape:${wide}/${Math.round(Math.max(sheet, 44) + PLAN_ROOM.top + PLAN_ROOM.bottom)}`;
 };
 // One small button that shows where it leads, as the one between cards and stack does, see deckSwitch()
-const planWords = (flat) => (flat ? tr('Show as 3D view') : tr('Show as cutting plan'));
+const planWords = (flat) => (flat ? tr('Show as 3D view') : tr('Show as 2D drawing'));
 const planSwitch = (action = 'flat') =>
   `<button id="${action}" class="viewswitch planswitch" data-a="${action}" data-v="${state.flat ? 0 : 1}" aria-label="${planWords(state.flat)}">${icon(state.flat ? 'cube' : 'plan')}</button>`;
 // the switch, if there is a plan among these drawings
@@ -29511,7 +29521,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-b954a18c') {
+    if (all.length && all.at(-1) !== 'sheet-stock-f806ed01') {
       due = true;
       swap();
     }

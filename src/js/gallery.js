@@ -18,8 +18,8 @@ document.addEventListener(
   },
   true,
 );
-// The drawing in full screen, taken from the page behind it with everything marked on it. With cuts the switch comes along, and the
-// cutting plan can also be swiped away to the right. In 3D a finger turns the piece, so there it is the switch that takes the swipe.
+// The drawing in full screen, taken from the page behind it with everything marked on it. The switch comes along, and the flat
+// drawing can also be swiped away to the right. In 3D a finger turns the piece, so there it is the switch that takes the swipe.
 let switchedInFull = false; // the page behind is only drawn anew once full screen is closed
 const showDrawing = (from) => {
   const f = $('full'),
@@ -28,7 +28,7 @@ const showDrawing = (from) => {
   c.dataset.big = 1;
   f.className = 'draw';
   f.setAttribute('aria-label', tr('Drawing'));
-  f.innerHTML = `${c.dataset.plan ? `<p class="saw">${sawText()}</p>` : ''}<div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button>${c.dataset.plan ? planSwitch('fullflat') : ''}</div>`;
+  f.innerHTML = `${c.dataset.sawn ? `<p class="saw">${sawText()}</p>` : ''}<div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button>${c.dataset.plan ? planSwitch('fullflat') : ''}</div>`;
   f.prepend(c);
   f.showModal();
   $('shut').focus();
