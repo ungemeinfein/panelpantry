@@ -184,18 +184,20 @@ function containerParts(k, ml) {
     add(latheMesh(bead(side - 0.6 * f, 0, 4 * f, 1.6 * f), w, d), '#cfcfcf', PAINT_TIN);
     add(latheMesh([[side, 4 * f], [side, top]], w, d, [4 * f, top]), '#e6e5e3', { metal: 1, gloss: 0.15, card: [4 * f, top] }); // prettier-ignore
     add(latheMesh(bead(side - 0.3 * f, top, 4 * f, 1.5 * f), w, d), '#cfcfcf', PAINT_TIN);
-    // No cap, so what it sprays with is seen. The shoulder is painted in the colour of what is in it, and matt, in it sits the cup that holds the valve, and over that
-    // the wide head of today: a collar that runs up into a narrow neck, and on top a hollow for the finger with its front edge raised
+    // No cap, so what it sprays with is seen. The shoulder is painted in the colour of what is in it, and matt, in it sits the cup that holds
+    // the valve. The head of today sits low in that cup, wide at the bottom, and runs up into a narrow neck, with a hollow for the finger
+    // and its front edge raised. It is clearly narrower than the cup, so an open, dark ring stays free all round it
     add(of([31, 154], [30.4, 157], [28.6, 160.5], [25.8, 163.6], [22, 166.2], [19.6, 167.3]), '#bdbbb7', {
       gloss: 0.2,
       tint: 1,
     });
     add(of([19.6, 167], [20.2, 168], [20, 169.6], [19, 170.4], [17.6, 170], [16.8, 168.6]), '#bcbcbc', { metal: 1, gloss: 0.2 }); // prettier-ignore
-    const head = [[17, 168.6, 17, 0, 0], [17.1, 171, 17.1, 0, 0], [16.4, 172.6, 16.4, 0, 0], [13.4, 174.6, 13.8, 0, 0.02], [10.9, 177.4, 11.8, 0, 0.05], [9.9, 180.6, 11.2, 0.2, 0.1], [9.7, 184, 11.2, 0.4, 0.18], [9.5, 186.6, 11, 0.4, 0.24], [8.7, 187.8, 10.2, 0.3, 0.24], [7.6, 187.7, 9, 0.1, 0.22], [5.4, 186.5, 6.6, -0.2, 0.17], [2.8, 185.8, 3.4, -0.4, 0.14], [0, 185.6, 0, -0.4, 0.14]]; // prettier-ignore
+    add(of([16.8, 168.6], [16.2, 166], [15, 164.8], [0, 164.8]), '#77746f', { metal: 1, gloss: 0.2 });
+    const head = [[11.2, 166.6, 11.2, 0, 0], [11.5, 167.2, 11.5, 0, 0], [11.6, 171, 11.6, 0, 0], [11.3, 173, 11.5, 0, 0.01], [10.3, 175.4, 11.2, 0, 0.04], [9.7, 178.4, 11, 0.2, 0.1], [9.5, 182, 11, 0.4, 0.18], [9.3, 184.6, 10.8, 0.4, 0.24], [8.5, 185.8, 10, 0.3, 0.24], [7.4, 185.7, 8.8, 0.1, 0.22], [5.3, 184.5, 6.5, -0.2, 0.17], [2.8, 183.8, 3.4, -0.4, 0.14], [0, 183.6, 0, -0.4, 0.14]]; // prettier-ignore
     add(loftMesh(head.map(([a, y, b, z, lean]) => [a * f, y * f, b * f, z * f, lean])), PAINT_WHITE, { gloss: 0.35 });
-    add(tubeMesh([[0, 182.6 * f, 10 * f], [0, 182.6 * f, 12.3 * f]], 3 * f), '#8d8a86', { gloss: 0.3 }); // prettier-ignore
-    add(discMesh(182.6 * f, 12.35 * f, 3 * f), '#8d8a86', { gloss: 0.3 });
-    add(discMesh(182.6 * f, 12.45 * f, 0.9 * f), '#1b1817', { gloss: 0 });
+    add(tubeMesh([[0, 180.6 * f, 10 * f], [0, 180.6 * f, 12 * f]], 2.8 * f), '#8d8a86', { gloss: 0.3 }); // prettier-ignore
+    add(discMesh(180.6 * f, 12.05 * f, 2.8 * f), '#8d8a86', { gloss: 0.3 });
+    add(discMesh(180.6 * f, 12.15 * f, 0.9 * f), '#1b1817', { gloss: 0 });
   } else if (k === 'tin') {
     const s = Math.max(0.8, r / 50),
       side = r - 1.7 * s,

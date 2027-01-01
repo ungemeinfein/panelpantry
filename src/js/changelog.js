@@ -5,6 +5,11 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.108.1',
+    '1 Jan 2027, 14:49',
+    ['The spray head of a can is narrower now, with an open ring around it, instead of growing out of the can.'],
+  ],
+  [
     '0.108',
     '1 Jan 2027, 14:45',
     [
