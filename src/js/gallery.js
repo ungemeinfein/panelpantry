@@ -20,15 +20,19 @@ document.addEventListener(
 );
 // The drawing in full screen, taken from the page behind it with everything marked on it. The switch comes along, and the flat
 // drawing can also be swiped away to the right. In 3D a finger turns the piece, so there it is the switch that takes the swipe.
-let switchedInFull = false; // the page behind is only drawn anew once full screen is closed
+let changedInFull = false; // the page behind is only drawn anew once full screen is closed
+// The saw blade counts where there are cuts. Going through a pile the line keeps its place, so that nothing moves
+const sawInFull = (c, pile) =>
+  c.dataset.sawn || pile?.marked ? `<p class="saw${c.dataset.sawn ? '' : ' unseen'}">${sawText()}</p>` : '';
 const showDrawing = (from) => {
   const f = $('full'),
-    c = from.cloneNode();
+    c = from.cloneNode(),
+    pile = state.v === 'piece' && from.dataset.big ? pileOnPage() : null;
   c.classList.add('big');
   c.dataset.big = 1;
   f.className = 'draw';
   f.setAttribute('aria-label', tr('Drawing'));
-  f.innerHTML = `${c.dataset.sawn ? `<p class="saw">${sawText()}</p>` : ''}<div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button>${c.dataset.plan ? planSwitch('fullflat') : ''}</div>`;
+  f.innerHTML = `${sawInFull(c, pile)}${pile ? pileHtml(pieceById(state.id), pile, 'fullpile') : ''}<div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button>${c.dataset.plan ? planSwitch('fullflat') : ''}</div>`;
   f.prepend(c);
   f.showModal();
   $('shut').focus();
@@ -42,7 +46,7 @@ const switchInFull = (flat) => {
   if (!c || flat === +!!state.flat) return;
   state.flat = flat;
   save();
-  switchedInFull = true;
+  changedInFull = true;
   c.dataset.plan = flat ? 'flat' : '3d';
   c.classList.toggle('flat', !!flat);
   c.areas = [];
@@ -91,8 +95,8 @@ Object.assign(actions, {
 $('full').addEventListener('close', () => {
   $('full').innerHTML = '';
   historyAfterOverlay();
-  if (switchedInFull) {
-    switchedInFull = false;
+  if (changedInFull) {
+    changedInFull = false;
     render();
   }
   const b = document.querySelector('#view canvas.box[data-big]');

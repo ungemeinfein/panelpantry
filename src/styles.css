@@ -1911,71 +1911,49 @@ canvas.flat {
 :has(> .dots):has(+ .drawtools) .stage > :is(.saw, .cutkey) {
   padding-left: var(--side);
 }
-/* Several alike: which one is on top, and the way to the next. It lies close below the pile, where there is only its shadow, so both are
-   in view. Where that place is taken, by the cutting plan or by words, it gets a line of its own further down */
-.drawtools > .pile {
-  position: absolute;
-  inset: auto 0 calc(100% + 10px);
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-:is(:has(canvas.flat), :has(.cutkey), :has(> .dots):has(.saw)) + .drawtools:has(.pile) {
-  flex-wrap: wrap;
-}
-:is(:has(canvas.flat), :has(.cutkey), :has(> .dots):has(.saw)) + .drawtools > .pile {
-  position: static;
-  flex: 1 0 100%;
-  margin-top: 8px;
-}
-#phone #pile {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: auto;
-  min-height: 52px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 15px;
-  background: var(--fill);
-  box-shadow: none;
-  font-size: 17px;
-  font-weight: 500;
-}
-#pile .dots {
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-}
-#pile .ic {
-  width: 22px;
-  height: 22px;
-}
 .saw.unseen {
   visibility: hidden; /* so nothing moves from one board of a pile to the next */
 }
-/* their labels on the card do the same */
-#phone #labels {
+/* On the card of several alike: which one is on top of the pile, and a tap for the next */
+#phone #pile,
+#fullpile {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   width: calc(100% + var(--inset) - 4px);
-  min-height: 48px;
-  margin: 2px 0 -6px calc(8px - var(--inset));
+  min-height: 52px;
+  margin: 6px 0 -4px calc(8px - var(--inset));
   padding: 4px 12px;
   border: 0;
   border-radius: 12px;
   background: var(--fill);
   box-shadow: none;
-  font: inherit;
-  text-align: left;
+  font-size: 17px;
+  font-weight: 500;
 }
-#labels .ic {
+.nextboard .dots,
+#full .nextboard .dots {
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+.nextboard .ic {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+}
+#fullpile {
+  flex: none;
+  width: auto;
+  min-height: 56px;
+  margin: 8px var(--side) 0;
+  padding: 4px 20px;
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+#full .nextboard .dots i {
+  background: var(--line);
 }
 /* beside a heading */
 .headswitch {
@@ -5334,6 +5312,14 @@ button small > .ral {
 .landing > .summary {
   position: relative;
   z-index: 3;
+}
+/* and what lies above the drawing on its page does so all the way: the small buttons in its corner, dots, photos and what follows */
+.landing > .summary ~ :not(.flight) {
+  position: relative;
+  z-index: 2;
+}
+.landing:has(> .summary) > .flight {
+  z-index: 1;
 }
 .flying > :not(.flight),
 #bar.flying > * {

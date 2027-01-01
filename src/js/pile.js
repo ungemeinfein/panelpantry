@@ -1,5 +1,5 @@
 // Several alike on the page of their piece: a tap brings the next board to the top of the pile, with what is reserved on it in the 3D view
-// and on the cutting plan. The number on the wood says which one it is, the dots below where it is in the row.
+// and on the cutting plan. The number on the wood says which one it is, the dots in the card at the top where it is in the row.
 //
 // The row never changes while he goes through it: first what the cuts of a search go on, then the boards with reserved cuts, then the
 // free ones, and last those that are reserved as a whole. After the last one comes the first again.
@@ -30,14 +30,15 @@ const pileOf = (p, n, count) => {
   };
 };
 const pileOnPage = () => pileOf(pieceById(state.id), state.cut ? neededSize() : 0, state.cut);
-const pileHtml = (p, pile) => {
+// action = pile, or fullpile in full screen
+const pileHtml = (p, pile, action = 'pile') => {
   const { row, at, e } = pile,
     label = endLabel(p, e);
-  return `<div class="pile"><button id="pile" data-a="pile" aria-label="${tr`${label} is on top, ${at + 1} of ${row.length}. Show the next one`}"><span class="plate">${label}</span>${
+  return `<button id="${action}" class="nextboard" data-a="${action}" aria-label="${tr`${label} is on top, ${at + 1} of ${row.length}. Show the next one`}"><span class="plate">${label}</span>${
     row.length > PILE_DOTS
       ? `<span>${tr`${at + 1} of ${row.length}`}</span>`
       : `<span class="dots">${row.map((_, i) => `<i class="${i === at ? 'on' : 'off'}"></i>`).join('')}</span>`
-  }${icon('shuffle')}</button></div>`;
+  }${icon('nextboard')}</button>`;
 };
 
 const SHUFFLE = 680; // ms
@@ -66,8 +67,7 @@ function shuffleStep({ t }, { L, W, drop, sheets, cy, sy }) {
   };
 }
 const marksOn = (cv) => ({ ...markedOn(cv, pieceById(+cv.dataset.p)), no: cv.dataset.no });
-function shufflePile(old) {
-  const cv = document.querySelector('#view canvas.box[data-big]');
+function shufflePile(cv, old) {
   if (!cv || reducedMotion()) return;
   if (cv.dataset.plan === 'flat') {
     cv.animate([{ opacity: 0, translate: '40px 0' }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'ease-out' }); // prettier-ignore
@@ -91,15 +91,38 @@ function shufflePile(old) {
   paintBox(cv);
   requestAnimationFrame(step);
 }
+// the big drawing of the page, with the board on top: the cuts of a search are on one board only, the others show what is on them
+const drawnOnPage = (pile) => (state.cut && (!pile || pile.searched) ? [neededSize(), state.cut] : [0, 0]);
+const goToNext = () => {
+  const { row, at } = pileOnPage();
+  onTop = { id: state.id, e: row[(at + 1) % row.length].e };
+};
 Object.assign(actions, {
   pile() {
-    const p = pieceById(state.id),
-      pile = p && pileOnPage(),
-      cv = document.querySelector('#view canvas.box[data-big]');
-    if (!pile || !cv) return;
+    const cv = document.querySelector('#view canvas.box[data-big]');
+    if (!cv || !pileOnPage()) return;
     const old = marksOn(cv);
-    onTop = { id: p.id, e: pile.row[(pile.at + 1) % pile.row.length].e };
+    goToNext();
     render();
-    shufflePile(old);
+    shufflePile(document.querySelector('#view canvas.box[data-big]'), old);
+  },
+  // the same in full screen; the page behind it follows once that is closed
+  fullpile() {
+    const cv = document.querySelector('#full canvas.box');
+    if (!cv || !pileOnPage()) return;
+    const old = marksOn(cv),
+      p = pieceById(state.id),
+      box = document.createElement('div');
+    goToNext();
+    const pile = pileOnPage();
+    box.innerHTML = drawingHtml(p, ...drawnOnPage(pile), 1, pile);
+    const next = box.firstElementChild;
+    cv.replaceWith(next);
+    document.querySelector('#full > .saw')?.classList.toggle('unseen', !next.dataset.sawn);
+    $('fullpile').outerHTML = pileHtml(p, pile, 'fullpile');
+    $('fullpile').focus();
+    changedInFull = true;
+    paintBox(next);
+    shufflePile(next, old);
   },
 });

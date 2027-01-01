@@ -181,7 +181,7 @@ const summaryCard = (first, cells, more = '', look = '') => {
   return `<section class="summary ${look}"><div class="first">${first}</div><dl>${cells.map(cell).join('')}</dl>${more}</section>`;
 };
 const NOTHING = `<dd class="none"><span class="vh">${tr('Nothing entered')}</span><span aria-hidden="true">–</span></dd>`;
-// pile = the boards can be gone through, so their labels are a button for the next one, see pile.js
+// pile = the boards can be gone through, so below their labels is a button for the next one, see pile.js
 const summaryHtml = (p, planned, used, pile) =>
   summaryCard(
     `${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}`,
@@ -192,13 +192,9 @@ const summaryHtml = (p, planned, used, pile) =>
       [tr('Quantity'), used ? tr`${p.q - used} left` : p.q],
       ...(hasEnds(p) && endsOf(p).length > 1
         ? [
-            [
-              used ? tr('Used') : tr('Labels'),
-              pile
-                ? `<button id="labels" data-a="pile"><span>${endsText(p)}</span>${icon('shuffle')}<span class="vh">${tr('Show the next one')}</span></button>`
-                : endsText(p),
-              1,
-            ],
+            pile
+              ? [tr('Sheets in this stack'), pileHtml(p, pile), 1]
+              : [used ? tr('Used') : tr('Sheets in this stack'), endsText(p), 1],
           ]
         : []),
     ],

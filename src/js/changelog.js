@@ -5,6 +5,17 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.103.1',
+    '1 Jan 2027, 14:06',
+    [
+      'Several identical pieces, on their page: there is one button to go through the pile, in the card at the top. It says which board is on top and has the dots. The one below the drawing is gone.',
+      'That line is called “Sheets in this stack” instead of “Labels”.',
+      'Full screen has the same button above “Close”, for the 3D view and the cutting plan. Closing it, the page shows the board seen last.',
+      'Its icon is a small stack with an arrow from the top to the bottom.',
+      'Opening a piece from the stack: the sheet stays behind the card, the buttons and the text all the way, instead of lying on top of them and then suddenly below.',
+    ],
+  ],
+  [
     '0.103',
     '1 Jan 2027, 14:03',
     [

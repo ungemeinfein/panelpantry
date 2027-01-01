@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9VfBtPxfa20/w0b2RGemUQE1NYYkmjv8mIiwZ0hxgp4=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+E+FIMoIrv8hHK2o24Jnhm6pLtODRalHAjfN+h8hhZM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1928,71 +1928,49 @@ canvas.flat {
 :has(> .dots):has(+ .drawtools) .stage > :is(.saw, .cutkey) {
   padding-left: var(--side);
 }
-/* Several alike: which one is on top, and the way to the next. It lies close below the pile, where there is only its shadow, so both are
-   in view. Where that place is taken, by the cutting plan or by words, it gets a line of its own further down */
-.drawtools > .pile {
-  position: absolute;
-  inset: auto 0 calc(100% + 10px);
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-:is(:has(canvas.flat), :has(.cutkey), :has(> .dots):has(.saw)) + .drawtools:has(.pile) {
-  flex-wrap: wrap;
-}
-:is(:has(canvas.flat), :has(.cutkey), :has(> .dots):has(.saw)) + .drawtools > .pile {
-  position: static;
-  flex: 1 0 100%;
-  margin-top: 8px;
-}
-#phone #pile {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: auto;
-  min-height: 52px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 15px;
-  background: var(--fill);
-  box-shadow: none;
-  font-size: 17px;
-  font-weight: 500;
-}
-#pile .dots {
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-}
-#pile .ic {
-  width: 22px;
-  height: 22px;
-}
 .saw.unseen {
   visibility: hidden; /* so nothing moves from one board of a pile to the next */
 }
-/* their labels on the card do the same */
-#phone #labels {
+/* On the card of several alike: which one is on top of the pile, and a tap for the next */
+#phone #pile,
+#fullpile {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   width: calc(100% + var(--inset) - 4px);
-  min-height: 48px;
-  margin: 2px 0 -6px calc(8px - var(--inset));
+  min-height: 52px;
+  margin: 6px 0 -4px calc(8px - var(--inset));
   padding: 4px 12px;
   border: 0;
   border-radius: 12px;
   background: var(--fill);
   box-shadow: none;
-  font: inherit;
-  text-align: left;
+  font-size: 17px;
+  font-weight: 500;
 }
-#labels .ic {
+.nextboard .dots,
+#full .nextboard .dots {
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+.nextboard .ic {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+}
+#fullpile {
+  flex: none;
+  width: auto;
+  min-height: 56px;
+  margin: 8px var(--side) 0;
+  padding: 4px 20px;
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+#full .nextboard .dots i {
+  background: var(--line);
 }
 /* beside a heading */
 .headswitch {
@@ -5352,6 +5330,14 @@ button small > .ral {
   position: relative;
   z-index: 3;
 }
+/* and what lies above the drawing on its page does so all the way: the small buttons in its corner, dots, photos and what follows */
+.landing > .summary ~ :not(.flight) {
+  position: relative;
+  z-index: 2;
+}
+.landing:has(> .summary) > .flight {
+  z-index: 1;
+}
 .flying > :not(.flight),
 #bar.flying > * {
   animation: appear 0.34s 0.08s ease-out backwards;
@@ -6266,11 +6252,10 @@ const DE = {
   'Possling product number': 'Possling-Artikelnummer',
   'Cut to size': 'Zuschnitt nach Maß',
   'Remove this thickness': 'Diese Dicke entfernen',
-  Labels: 'Nummern',
+  'Sheets in this stack': 'Platten in diesem Stapel',
   '{0} to {1}': '{0} bis {1}',
   'Which ones': 'Welche',
   '{0} is on top, {1} of {2}. Show the next one': '{0} liegt oben, {1} von {2}. Das nächste zeigen',
-  'Show the next one': 'Das nächste zeigen',
   'New: {0}.': 'Neu: {0}.',
   'The one you had is {0} now.': 'Das vorhandene ist jetzt {0}.',
   'Write this on the new one': 'Schreib das auf das neue',
@@ -10838,8 +10823,9 @@ const ICONS = {
       'M19 13H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-4c0-1.1-.9-2-2-2zm0 6H5v-4h14v4zm0-16H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 6H5V5h14v4z', // view_agenda
     plan: 'M3 5h18v14H3V5zm2 2v10h8V7H5zm10 0v4h4V7h-4zm0 6v4h4v-4h-4z', // a sheet with its cuts
     cube: 'M12 2l9 5v10l-9 5-9-5V7l9-5zm0 2.3L6.1 7.6 12 10.9l5.9-3.3L12 4.3zM5 9.3v6.5l6 3.4v-6.5L5 9.3zm14 0l-6 3.4v6.5l6-3.4V9.3z',
-    shuffle:
-      'M7 2h13a2 2 0 0 1 2 2v9h-2V4H7V2zM4 7h11a2 2 0 0 1 2 2v2.2h-2V9H4v9h6v2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm13 6.5 4 4-4 4v-3h-4v-2h4v-3z', // the next one of a pile
+    // the next one of a pile: its layers, and an arrow from the top to the bottom
+    nextboard:
+      'M8.5 3.5 1.5 8l7 4.5 7-4.5zm0 2.2L12 8l-3.5 2.3L5 8zM3.3 10.9 1.5 12l7 4.5 7-4.5-1.8-1.1-5.2 3.3zM14.5 2.5v1.8a7.3 7.3 0 0 1 0 14.6v-2.7l-4.2 3.6 4.2 3.6v-2.7a9.1 9.1 0 0 0 0-18.2z',
     up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
     down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
     home: 'M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z',
@@ -12663,6 +12649,17 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.103.1',
+    '1 Jan 2027, 14:06',
+    [
+      'Several identical pieces, on their page: there is one button to go through the pile, in the card at the top. It says which board is on top and has the dots. The one below the drawing is gone.',
+      'That line is called “Sheets in this stack” instead of “Labels”.',
+      'Full screen has the same button above “Close”, for the 3D view and the cutting plan. Closing it, the page shows the board seen last.',
+      'Its icon is a small stack with an arrow from the top to the bottom.',
+      'Opening a piece from the stack: the sheet stays behind the card, the buttons and the text all the way, instead of lying on top of them and then suddenly below.',
+    ],
+  ],
+  [
     '0.103',
     '1 Jan 2027, 14:03',
     [
@@ -14415,7 +14412,7 @@ const summaryCard = (first, cells, more = '', look = '') => {
   return `<section class="summary ${look}"><div class="first">${first}</div><dl>${cells.map(cell).join('')}</dl>${more}</section>`;
 };
 const NOTHING = `<dd class="none"><span class="vh">${tr('Nothing entered')}</span><span aria-hidden="true">–</span></dd>`;
-// pile = the boards can be gone through, so their labels are a button for the next one, see pile.js
+// pile = the boards can be gone through, so below their labels is a button for the next one, see pile.js
 const summaryHtml = (p, planned, used, pile) =>
   summaryCard(
     `${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}`,
@@ -14426,13 +14423,9 @@ const summaryHtml = (p, planned, used, pile) =>
       [tr('Quantity'), used ? tr`${p.q - used} left` : p.q],
       ...(hasEnds(p) && endsOf(p).length > 1
         ? [
-            [
-              used ? tr('Used') : tr('Labels'),
-              pile
-                ? `<button id="labels" data-a="pile"><span>${endsText(p)}</span>${icon('shuffle')}<span class="vh">${tr('Show the next one')}</span></button>`
-                : endsText(p),
-              1,
-            ],
+            pile
+              ? [tr('Sheets in this stack'), pileHtml(p, pile), 1]
+              : [used ? tr('Used') : tr('Sheets in this stack'), endsText(p), 1],
           ]
         : []),
     ],
@@ -15517,13 +15510,12 @@ const screens = {
       end = searchEnd(),
       cut = c && n[1], // from Find with a size: reserving that cut is what he came for, so there it is a bright button
       pile = pileOnPage(),
-      // the cuts of the search are on one board only, and the others show what is on them
-      [size, count] = c && (!pile || pile.searched) ? [n, c] : [0, 0],
+      [size, count] = drawnOnPage(pile),
       drawing = drawingHtml(p, size, count, 1, pile),
       saw = sawNote(p, size, count, pile?.sheet);
     return {
       h: `${summaryHtml(p, cut, 0, pile)}
-${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">${tr`Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm`}</p>` : '') + (saw || (pile?.marked || state.flat ? `<span class="saw unseen">${sawText()}</span>` : '')))}${drawingTools(drawing, pile ? pileHtml(p, pile) : '')}
+${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">${tr`Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm`}</p>` : '') + (saw || (pile?.marked || state.flat ? `<span class="saw unseen">${sawText()}</span>` : '')))}${drawingTools(drawing)}
 ${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${similarHtml(p)}`,
       b: isGuest()
         ? actionButton('askfor', '', icon('share') + `<span>${tr('Ask for this piece')}</span>`, 'main withicon')
@@ -23505,15 +23497,19 @@ document.addEventListener(
 );
 // The drawing in full screen, taken from the page behind it with everything marked on it. The switch comes along, and the flat
 // drawing can also be swiped away to the right. In 3D a finger turns the piece, so there it is the switch that takes the swipe.
-let switchedInFull = false; // the page behind is only drawn anew once full screen is closed
+let changedInFull = false; // the page behind is only drawn anew once full screen is closed
+// The saw blade counts where there are cuts. Going through a pile the line keeps its place, so that nothing moves
+const sawInFull = (c, pile) =>
+  c.dataset.sawn || pile?.marked ? `<p class="saw${c.dataset.sawn ? '' : ' unseen'}">${sawText()}</p>` : '';
 const showDrawing = (from) => {
   const f = $('full'),
-    c = from.cloneNode();
+    c = from.cloneNode(),
+    pile = state.v === 'piece' && from.dataset.big ? pileOnPage() : null;
   c.classList.add('big');
   c.dataset.big = 1;
   f.className = 'draw';
   f.setAttribute('aria-label', tr('Drawing'));
-  f.innerHTML = `${c.dataset.sawn ? `<p class="saw">${sawText()}</p>` : ''}<div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button>${c.dataset.plan ? planSwitch('fullflat') : ''}</div>`;
+  f.innerHTML = `${sawInFull(c, pile)}${pile ? pileHtml(pieceById(state.id), pile, 'fullpile') : ''}<div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button>${c.dataset.plan ? planSwitch('fullflat') : ''}</div>`;
   f.prepend(c);
   f.showModal();
   $('shut').focus();
@@ -23527,7 +23523,7 @@ const switchInFull = (flat) => {
   if (!c || flat === +!!state.flat) return;
   state.flat = flat;
   save();
-  switchedInFull = true;
+  changedInFull = true;
   c.dataset.plan = flat ? 'flat' : '3d';
   c.classList.toggle('flat', !!flat);
   c.areas = [];
@@ -23576,8 +23572,8 @@ Object.assign(actions, {
 $('full').addEventListener('close', () => {
   $('full').innerHTML = '';
   historyAfterOverlay();
-  if (switchedInFull) {
-    switchedInFull = false;
+  if (changedInFull) {
+    changedInFull = false;
     render();
   }
   const b = document.querySelector('#view canvas.box[data-big]');
@@ -25636,9 +25632,8 @@ const withPlanSwitch = (heading, html) => {
 };
 // in the lower corner of the drawing on the page of a piece: the switch, and always a button for full screen, as a tap on a grey area does
 // something else
-// pile = the way to the next one of several alike, see pile.js
-const drawingTools = (html, pile = '') =>
-  `<div class="drawtools">${planSwitchFor(html)}<button id="enlarge" class="viewswitch" data-a="look" data-v="-1" aria-label="${tr('Full screen')}">${icon('enlarge')}</button>${pile}</div>`;
+const drawingTools = (html) =>
+  `<div class="drawtools">${planSwitchFor(html)}<button id="enlarge" class="viewswitch" data-a="look" data-v="-1" aria-label="${tr('Full screen')}">${icon('enlarge')}</button></div>`;
 
 function paintPlan(cv, p) {
   const full = cv.closest('#full'),
@@ -25861,7 +25856,7 @@ Object.assign(actions, {
 
 /* ==== pile.js ==== */
 // Several alike on the page of their piece: a tap brings the next board to the top of the pile, with what is reserved on it in the 3D view
-// and on the cutting plan. The number on the wood says which one it is, the dots below where it is in the row.
+// and on the cutting plan. The number on the wood says which one it is, the dots in the card at the top where it is in the row.
 //
 // The row never changes while he goes through it: first what the cuts of a search go on, then the boards with reserved cuts, then the
 // free ones, and last those that are reserved as a whole. After the last one comes the first again.
@@ -25892,14 +25887,15 @@ const pileOf = (p, n, count) => {
   };
 };
 const pileOnPage = () => pileOf(pieceById(state.id), state.cut ? neededSize() : 0, state.cut);
-const pileHtml = (p, pile) => {
+// action = pile, or fullpile in full screen
+const pileHtml = (p, pile, action = 'pile') => {
   const { row, at, e } = pile,
     label = endLabel(p, e);
-  return `<div class="pile"><button id="pile" data-a="pile" aria-label="${tr`${label} is on top, ${at + 1} of ${row.length}. Show the next one`}"><span class="plate">${label}</span>${
+  return `<button id="${action}" class="nextboard" data-a="${action}" aria-label="${tr`${label} is on top, ${at + 1} of ${row.length}. Show the next one`}"><span class="plate">${label}</span>${
     row.length > PILE_DOTS
       ? `<span>${tr`${at + 1} of ${row.length}`}</span>`
       : `<span class="dots">${row.map((_, i) => `<i class="${i === at ? 'on' : 'off'}"></i>`).join('')}</span>`
-  }${icon('shuffle')}</button></div>`;
+  }${icon('nextboard')}</button>`;
 };
 
 const SHUFFLE = 680; // ms
@@ -25928,8 +25924,7 @@ function shuffleStep({ t }, { L, W, drop, sheets, cy, sy }) {
   };
 }
 const marksOn = (cv) => ({ ...markedOn(cv, pieceById(+cv.dataset.p)), no: cv.dataset.no });
-function shufflePile(old) {
-  const cv = document.querySelector('#view canvas.box[data-big]');
+function shufflePile(cv, old) {
   if (!cv || reducedMotion()) return;
   if (cv.dataset.plan === 'flat') {
     cv.animate([{ opacity: 0, translate: '40px 0' }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'ease-out' }); // prettier-ignore
@@ -25953,16 +25948,39 @@ function shufflePile(old) {
   paintBox(cv);
   requestAnimationFrame(step);
 }
+// the big drawing of the page, with the board on top: the cuts of a search are on one board only, the others show what is on them
+const drawnOnPage = (pile) => (state.cut && (!pile || pile.searched) ? [neededSize(), state.cut] : [0, 0]);
+const goToNext = () => {
+  const { row, at } = pileOnPage();
+  onTop = { id: state.id, e: row[(at + 1) % row.length].e };
+};
 Object.assign(actions, {
   pile() {
-    const p = pieceById(state.id),
-      pile = p && pileOnPage(),
-      cv = document.querySelector('#view canvas.box[data-big]');
-    if (!pile || !cv) return;
+    const cv = document.querySelector('#view canvas.box[data-big]');
+    if (!cv || !pileOnPage()) return;
     const old = marksOn(cv);
-    onTop = { id: p.id, e: pile.row[(pile.at + 1) % pile.row.length].e };
+    goToNext();
     render();
-    shufflePile(old);
+    shufflePile(document.querySelector('#view canvas.box[data-big]'), old);
+  },
+  // the same in full screen; the page behind it follows once that is closed
+  fullpile() {
+    const cv = document.querySelector('#full canvas.box');
+    if (!cv || !pileOnPage()) return;
+    const old = marksOn(cv),
+      p = pieceById(state.id),
+      box = document.createElement('div');
+    goToNext();
+    const pile = pileOnPage();
+    box.innerHTML = drawingHtml(p, ...drawnOnPage(pile), 1, pile);
+    const next = box.firstElementChild;
+    cv.replaceWith(next);
+    document.querySelector('#full > .saw')?.classList.toggle('unseen', !next.dataset.sawn);
+    $('fullpile').outerHTML = pileHtml(p, pile, 'fullpile');
+    $('fullpile').focus();
+    changedInFull = true;
+    paintBox(next);
+    shufflePile(next, old);
   },
 });
 
@@ -29599,7 +29617,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-8abb99c1') {
+    if (all.length && all.at(-1) !== 'sheet-stock-be7b16e2') {
       due = true;
       swap();
     }

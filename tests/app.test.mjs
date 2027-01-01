@@ -376,6 +376,15 @@ test('a sheet turns from the stack into its place on the page and back, and noth
     await page.tap('#b-start-stock');
     await page.tap('#deckswitch');
     assert.equal(await open(), true);
+    const order = await page.evaluate(() =>
+      ['.flight', '.drawtools', '.summary'].map(
+        (q) => +getComputedStyle(document.querySelector(`#view > ${q}`)).zIndex,
+      ),
+    );
+    assert.ok(
+      order[0] < order[1] && order[1] < order[2],
+      'it passes behind what lies above the drawing, as it does once it is there',
+    );
     assert.equal(await landed(), '1', 'the drawing is there');
     assert.equal(await back(), true);
     assert.equal(await landed(), '', 'the picture is back in the stack');
@@ -5311,7 +5320,7 @@ test('several alike: a tap brings the next board to the top, with its own cuts, 
       await page.tap('#b-start-stock');
       await page.tap('#p-501');
       assert.deepEqual(await top(), ['P33-2', 'P33-2', [500], 0], 'the ones with cuts come first');
-      await page.tap('#labels');
+      await page.tap('#pile');
       assert.equal(await page.locator('canvas.shuffling').count(), 1, 'it goes around the pile');
       assert.deepEqual(await top(), ['P33-4', 'P33-4', [600], 1]);
       await still();
@@ -5337,6 +5346,22 @@ test('several alike: a tap brings the next board to the top, with its own cuts, 
       assert.deepEqual(await top(), ['P33-2', 'P33-2', [500], 0], 'and around again');
       assert.equal(await box.getAttribute('data-plan'), 'flat');
       await page.tap('.planswitch');
+      // in full screen as well, and the page follows
+      await page.tap('#enlarge');
+      const full = page.locator('#full canvas.box');
+      await page.tap('#fullpile');
+      assert.equal(await full.getAttribute('data-no'), 'P33-4');
+      assert.match(await full.getAttribute('data-held'), /600,400/);
+      const saw = page.locator('#full .saw');
+      assert.equal(await saw.isVisible(), true);
+      await page.tap('#fullflat');
+      await page.tap('#fullpile');
+      assert.equal(await saw.isVisible(), false, 'nothing is cut from this one');
+      assert.deepEqual([await full.getAttribute('data-no'), await full.getAttribute('data-plan')], ['P33-1', 'flat']);
+      await page.tap('#fullflat');
+      await page.tap('#shut');
+      await page.waitForSelector('#view canvas.box[data-no="P33-1"]');
+      assert.deepEqual(await top(), ['P33-1', 'P33-1', [], 2]);
       // somewhere else and back: the first is on top again, also as a stack
       await page.tap('#pile');
       await page.tap('#back');
@@ -5346,7 +5371,7 @@ test('several alike: a tap brings the next board to the top, with its own cuts, 
       assert.equal((await top())[0], 'P33-2');
       await page.tap('#back');
       await page.tap('#p-502');
-      assert.equal(await page.locator('#pile, #labels').count(), 0, 'a single one has nothing to go through');
+      assert.equal(await page.locator('#pile').count(), 0, 'a single one has nothing to go through');
       await page.tap('#back');
       await page.tap('#p-503');
       await page.tap('#pile');
@@ -5382,7 +5407,7 @@ test('several alike: each has a label of its own, and he says which one is used 
       await page.tap('#b-start-stock');
       assert.match(await page.locator('#p-501 .plate').innerText(), /M33$/, 'in the list they stay one entry');
       await page.tap('#p-501');
-      assert.match(await page.locator('.summary').innerText(), /M33-1 to M33-5/);
+      assert.match(await page.locator('.summary').innerText(), /Sheets in this stack\s+M33-1/);
       await shot('1-page');
       // one is reserved: the third
       await page.tap('#reserve');
@@ -5423,7 +5448,11 @@ test('several alike: each has a label of its own, and he says which one is used 
       await setState(page, (s) => (s.form.q = 4));
       await page.tap('#next');
       assert.match(await page.locator('#undo').innerText(), /New: M33-6/);
-      assert.match(await page.locator('.summary').innerText(), /M33-2 to M33-4, M33-6/);
+      assert.match(await page.locator('.summary').innerText(), /M33-2/);
+      for (const e of [4, 6, 3]) {
+        await page.tap('#pile');
+        assert.match(await page.locator('#pile').innerText(), new RegExp(`M33-${e}$`), 'the reserved one comes last');
+      }
       assert.equal((await stored(page)).projects[0].plan[0].e, 3);
     },
     { has: 'all' },
