@@ -725,7 +725,7 @@ const guestShelf = {
   pics: { p1: 'data:image/png;base64,iVBORw0KGgo=' },
   picNo: 1,
   lastNo: 2,
-  supplies: [jar],
+  supplies: [{ ...jar, note: 'for Ms Private' }],
   projects: [project(1, 'Secret bed', { parts: [part()], plan: [{ p: 1, whole: 1, cuts: [[0, 0, 400, 300, 1]] }] })],
 };
 // the owner invites somebody; the link is what would be sent

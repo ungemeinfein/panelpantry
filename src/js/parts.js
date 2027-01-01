@@ -17,6 +17,7 @@ const minSizeText = (l, w) =>
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
 const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
 const reclaimedHtml = (p) => (p.re ? factHtml('reclaimed', tr('Reclaimed')) : '');
+// the note of anything that has one: a piece, hardware, paint or a project
 const remarkHtml = (p) =>
   p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
 const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> mm</span>`;

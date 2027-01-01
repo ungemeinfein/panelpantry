@@ -26,6 +26,7 @@ const supplyTyped = (x) => {
     ...(paint && ral && { ral }),
     loc: x.loc,
     no: x.no.trim(),
+    ...(x.note?.trim() && { note: x.note.trim() }),
     pics: x.pics,
     ...(x.eans?.length && { eans: readEans(x.eans) }),
   };
@@ -46,7 +47,7 @@ function askTwin(saving) {
   go('u_twin');
   return true;
 }
-// Counts it to the one that is there. That one keeps what it says, and only gets what it lacked.
+// Counts it to the one that is there. That one keeps what it says, and only gets what it lacked. Of two notes none is lost.
 function addToSupply(s, x, id) {
   const before = supplyTotal(s),
     old = supplyById(id),
@@ -55,6 +56,7 @@ function addToSupply(s, x, id) {
   s.q = Math.min(MOST_SUPPLY, s.q + x.q);
   s.o = Math.min(MOST_SUPPLY, s.o + x.o);
   for (const f of ['base', 'ral', 'loc', 'no', 'len', 'd']) if (!s[f] && x[f]) s[f] = x[f];
+  if (x.note) s.note = unique([s.note, x.note].filter(Boolean)).join(', ').slice(0, 300);
   s.pics = [...new Set([...s.pics, ...x.pics])].slice(0, MAXPICS);
   if (x.eans) s.eans = readEans([...(s.eans || []), ...x.eans]);
   if (s.loc && !state.locs.includes(s.loc)) state.locs.push(s.loc);

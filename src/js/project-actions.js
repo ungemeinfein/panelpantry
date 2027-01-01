@@ -101,13 +101,13 @@ Object.assign(actions, {
   // d.v = keep: a part from Find or a piece is waiting for its project
   newproject(d) {
     if (!d.v) state.part = state.take = null;
-    state.np = { id: 0, name: '', client: '', date: dayOf(), due: '', pic: '' };
+    state.np = { id: 0, name: '', client: '', date: dayOf(), due: '', pic: '', note: '' };
     go('p_name');
     $('n-np.name').focus();
   },
   editproject() {
-    const { id, name, client, date, due, pic, let: letters } = currentProject();
-    state.np = { id, name, client, date, due, pic, let: letters || '' };
+    const { id, name, client, date, due, pic, note = '', let: letters } = currentProject();
+    state.np = { id, name, client, date, due, pic, note, let: letters || '' };
     go('p_name');
   },
   nextdetail() {
@@ -127,7 +127,7 @@ Object.assign(actions, {
   },
   saveproject() {
     const np = state.np,
-      details = { name: np.name.trim(), client: np.client.trim(), due: isDay(np.due) ? np.due : '', pic: np.pic };
+      details = { name: np.name.trim(), client: np.client.trim(), due: isDay(np.due) ? np.due : '', pic: np.pic, note: (np.note || '').trim() }; // prettier-ignore
     if (!details.name) return $('n-np.name').focus();
     const letters = readLetters(np.let),
       other = letters && state.projects.find((pr) => pr.id !== np.id && !pr.done && pr.let === letters);

@@ -4452,6 +4452,76 @@ test('holding −1 on the last ones stops at none and asks what to do with it, o
     assert.equal((await supply(page, 'Hinge')).q, 0);
   }));
 
+test('hardware, paint and projects have a note: written, shown as text, found, kept when two become one, and removed', () =>
+  phone(
+    async (page) => {
+      const edit = async (list, n, text) => {
+          await page.locator(await nth(page, `#supply-${n}`)).tap();
+          await page.tap('#pieceopts');
+          await page.tap('#sheet [data-a=editsupply]');
+          await page.fill('[id="n-sup.note"]', text);
+          await page.locator('[id="n-sup.note"]').blur();
+          await page.waitForSelector('#phone:not(.typing)');
+          await page.tap('#next');
+        },
+        { supplies } = await stored(page);
+      for (const [tab, fits] of [['hardware', (s) => s.k === 'box'], ['paint', (s) => s.k === 'bucket']]) { // prettier-ignore
+        const at = supplies.findIndex(fits);
+        await lookAt(page, tab);
+        await page.tap('#b-start-supplies');
+        await edit(tab, at + 1, ' Kitchen <i>wall ');
+        assert.equal((await stored(page)).supplies[at].note, 'Kitchen <i>wall');
+        assert.match(await page.locator('.summary').innerText(), /Note\s+Kitchen <i>wall/);
+        await page.tap('#back');
+        assert.match(await page.locator(await nth(page, `#supply-${at + 1} .note`)).innerText(), /Kitchen <i>wall/);
+        await page.tap('#search');
+        await page.fill('#n-search', 'kitchen');
+        assert.equal(await page.locator('#hits .piece').count(), 1);
+        await page.tap('#endsearch');
+        await edit(tab, at + 1, '');
+        assert.equal('note' in (await stored(page)).supplies[at], false);
+        await page.tap('#back');
+        await page.tap('#back');
+      }
+      // two that turn out to be the same become one with both notes
+      const type = async (k, text) => {
+        await page.fill(`[id="n-sup.${k}"]`, text);
+        await page.locator(`[id="n-sup.${k}"]`).blur();
+        await page.waitForSelector('#phone:not(.typing)');
+      };
+      await page.tap('#b-start-supplies');
+      for (const [size, note] of [['7', 'Kitchen'], ['6', 'Hall']]) {
+        await newSupply(page, { name: 'Zebra grey', size });
+        await type('note', note);
+        await page.tap('#next');
+      }
+      await page.locator(`#supply-${(await stored(page)).supplies.at(-1).id}`).tap();
+      await page.tap('#pieceopts');
+      await page.tap('#sheet [data-a=editsupply]');
+      await page.tap('#r-u_size');
+      await type('amt', '7');
+      await page.tap('#next');
+      await page.tap('#next');
+      await page.tap('#next');
+      const zebra = (await stored(page)).supplies.filter((s) => s.name === 'Zebra grey');
+      assert.deepEqual(zebra.map((s) => [s.ml, s.q, s.note]), [[7000, 2, 'Kitchen, Hall']]); // prettier-ignore
+      await page.tap('#back');
+      await openProjects(page);
+      await page.tap(await nth(page, '#project-1'));
+      assert.match(await page.locator('.summary').innerText(), /Note\s+Nothing entered/);
+      await page.tap('#b-editproject-');
+      await page.fill('[id="n-np.note"]', 'Ring <b>first');
+      await page.locator('[id="n-np.note"]').blur();
+      await page.waitForSelector('#phone:not(.typing)');
+      await page.tap('#next');
+      assert.equal((await stored(page)).projects[0].note, 'Ring <b>first');
+      assert.match(await page.locator('.summary').innerText(), /Note\s+Ring <b>first/);
+      await page.tap('#back');
+      assert.match(await page.locator(await nth(page, '#project-1 .note')).innerText(), /Ring <b>first/);
+    },
+    { has: 'all' },
+  ));
+
 test('supplies come back from a backup, nothing malformed gets through', () =>
   phone(
     async (page) => {
@@ -4465,6 +4535,7 @@ test('supplies come back from a backup, nothing malformed gets through', () =>
         loc: 'Workshop',
         low: 1,
         ral: '<b>',
+        note: 'n'.repeat(400),
       };
       await give(page, backup({ supplies: [good, null, { k: 'x', name: 'a' }, { k: 'bucket', name: 'no size', q: 1 }, { k: 'can', name: 'Can', ml: 400, q: 1, o: 1, ral: '9005' }, { k: 'can', name: 'no size', q: 1 }, { k: 'box', name: 'Screws', q: 1e9, o: 'x', loc: 'nowhere', pic: 'p9', pics: ['p8', 3], len: 'x', d: 1e9, low: 7 }] })); // prettier-ignore
       await page.waitForSelector('#b-doload-');
@@ -4474,6 +4545,7 @@ test('supplies come back from a backup, nothing malformed gets through', () =>
       const [a, can, b] = (await stored(page)).supplies;
       assert.deepEqual([a.q, a.o, a.ml, a.loc, a.low], [2, 1, 750, 'Workshop', 1]);
       assert.equal('ral' in a, false);
+      assert.equal(a.note, 'n'.repeat(300));
       assert.deepEqual([can.k, can.ml, can.q, can.o, can.ral], ['can', 400, 1, 1, '9005']);
       assert.deepEqual([b.q, b.o, b.loc, b.pics, b.len, b.d, b.low], [999, 0, '', [], 0, 30, 0]);
       await lookAt(page, 'paint');

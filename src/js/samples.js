@@ -34,7 +34,7 @@ const lookOf = (x) => {
 // Renaming a location changed how they look, too, and then the name of the picture was that on another device. Only editing or
 // counting one leaves the time of it in ed. With a barcode it stands for something real
 const isSampleSupply = (s) => {
-  if (!s.s || s.eans?.length) return false;
+  if (!s.s || s.eans?.length || s.note) return false;
   if (s.s === supplyLook(s)) return true;
   const rough = (look) => JSON.stringify(look.map((x, i) => (i === 3 ? '' : i === 5 ? !!x : x)));
   return !s.ed && rough(lookOf(s)) === rough(JSON.parse(supplyLook(s)));
@@ -46,7 +46,7 @@ const projectLook = (pr) =>
 const looksLikeSample = (pr) => {
   const rough = ([name, client, due, pic, parts = []]) =>
     JSON.stringify([name, client, due, pic, parts.map(([part, , ...sizes]) => [part, ...sizes])]);
-  return !!pr.s && rough(lookOf(pr)) === rough(JSON.parse(projectLook(pr)));
+  return !!pr.s && !pr.note && rough(lookOf(pr)) === rough(JSON.parse(projectLook(pr)));
 };
 // own wood that is reserved for it or was used for it makes a project his own; what was used of samples is not in state.uses
 const isSampleProject = (pr) =>

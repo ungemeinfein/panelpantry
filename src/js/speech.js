@@ -2,6 +2,8 @@
 // a note that is there reads as plain text; the field only shows while it is being written
 const HINTS = {
   'form.note': tr('e.g. one edge chipped'),
+  'sup.note': tr('e.g. used in the kitchen'),
+  'np.note': tr('e.g. ring before delivery'),
   'extra.text': tr('Add an item'),
   'task.text': tr('Add an item'),
   'find.say': tr('e.g. 12 mil ply, 1200 by 600'),

@@ -259,7 +259,7 @@ ${countSupply(s)}
         pics.length < MAXPICS
           ? `<div class="col2"><label class="pick">${icon('camera')}${tr('Photo')}<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">${tr('Gallery')}<input type="file" accept="image/*" multiple id="gallery"></label></div>` // prettier-ignore
           : ''
-      }</section><div class="partin details">${supplyField('no', tr('Item number (optional)'), s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, tr('Delete'), 'link')}</div>` : ''}`,
+      }</section>${noteField('sup.note', s.note, tr('Note'))}<div class="partin details">${supplyField('no', tr('Item number (optional)'), s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, tr('Delete'), 'link')}</div>` : ''}`,
       b: `<button class="main" id="next" data-a="savesupply">${tr('Save')}</button>`,
     };
   },
@@ -285,16 +285,16 @@ Object.assign(actions, {
   newsupply(d) {
     state.scan = null;
     const paint = state.tab === 'paint';
-    state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', pics: [], eans: [] }; // prettier-ignore
+    state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', note: '', pics: [], eans: [] }; // prettier-ignore
     if (d === 1) return; // from a barcode, which says where to go on
     toStep(paint ? 'u_name' : 'u_kind');
   },
   editsupply(d) {
     leaveOverlays();
     const s = supplyById(+d.v),
-      { id, k, name, q, o, ml, len, d: thick, base = '', ral = '', loc, no, pics, eans = [] } = s,
+      { id, k, name, q, o, ml, len, d: thick, base = '', ral = '', loc, no, note = '', pics, eans = [] } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, loc, no, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
@@ -406,6 +406,7 @@ Object.assign(actions, {
       delete s.base;
       delete s.ral;
       delete s.eans;
+      delete s.note;
       Object.assign(s, kept);
     } else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
     supplyChanged(s, before);

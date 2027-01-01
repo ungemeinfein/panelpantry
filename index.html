@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qhJ4nLRI/lkKfaKZBTWXkVBh9QFT2zZV9HF3qab7q1M=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gyptaH/zvWtcDIbZKJAqJRzMsBtxLveIYubtIIunrOs=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -6329,7 +6329,7 @@ const DE = {
   'Step {0} of {1}': 'Schritt {0} von {1}',
   // search.js
   Offcut: 'Reststück',
-  'Name, size or item number': 'Name, Größe oder Artikelnummer',
+  'Name, number or note': 'Name, Nr. oder Notiz',
   'Number, material or note': 'Nummer, Material oder Notiz',
   'Search: {0}': 'Suche: {0}',
   'Close the search': 'Suche schließen',
@@ -6411,6 +6411,8 @@ const DE = {
   'Off the shopping list.': 'Von der Einkaufsliste genommen.',
   'The shopping list is empty.': 'Die Einkaufsliste ist leer.',
   // speech.js
+  'e.g. used in the kitchen': 'z. B. für die Küche benutzt',
+  'e.g. ring before delivery': 'z. B. vor der Lieferung anrufen',
   'e.g. one edge chipped': 'z. B. eine Kante ausgebrochen',
   'e.g. 12 mil ply, 1200 by 600': 'z. B. 12er Birke, 1200 mal 600',
   'Start speaking when the waves move.': 'Sprich los, wenn sich die Wellen bewegen.',
@@ -7854,7 +7856,7 @@ const usedHtml = (list) =>
 // Projects: the parts one build needs, which sheets they are cut from, and what has to be bought.
 //
 //   state.projects  id, name, client, date as 2026-12-31 (the day it was created, until someone changes it), pic = key of its picture in
-//                   state.pics, due = promised delivery, a day or empty, on 1 = in progress, 0 = planning, done 1 = done and in the archive,
+//                   state.pics, due = promised delivery, a day or empty, note = missing or empty for none, on 1 = in progress, 0 = planning, done 1 = done and in the archive,
 //                   parts, plan,
 //                   used = what was taken from the stock for it, skip = ids of pieces he doesn't want to use for it
 //                   let = the letters its cuts are labelled with, see "Labels" below
@@ -8689,6 +8691,7 @@ function readProjects(list, ids, pics, own = []) {
       id: own[i]?.[1] || newId(),
       name: text(pr.name) || tr('Project'),
       client: text(pr.client),
+      ...(pr.note && { note: String(pr.note).slice(0, 300) }),
       date: isDay(pr.date) ? pr.date : dayOf(),
       pic: typeof pr.pic === 'string' && Object.hasOwn(pics, pr.pic) ? pr.pic : '',
       on: pr.on ? 1 : 0,
@@ -8754,7 +8757,7 @@ const lookOf = (x) => {
 // Renaming a location changed how they look, too, and then the name of the picture was that on another device. Only editing or
 // counting one leaves the time of it in ed. With a barcode it stands for something real
 const isSampleSupply = (s) => {
-  if (!s.s || s.eans?.length) return false;
+  if (!s.s || s.eans?.length || s.note) return false;
   if (s.s === supplyLook(s)) return true;
   const rough = (look) => JSON.stringify(look.map((x, i) => (i === 3 ? '' : i === 5 ? !!x : x)));
   return !s.ed && rough(lookOf(s)) === rough(JSON.parse(supplyLook(s)));
@@ -8766,7 +8769,7 @@ const projectLook = (pr) =>
 const looksLikeSample = (pr) => {
   const rough = ([name, client, due, pic, parts = []]) =>
     JSON.stringify([name, client, due, pic, parts.map(([part, , ...sizes]) => [part, ...sizes])]);
-  return !!pr.s && rough(lookOf(pr)) === rough(JSON.parse(projectLook(pr)));
+  return !!pr.s && !pr.note && rough(lookOf(pr)) === rough(JSON.parse(projectLook(pr)));
 };
 // own wood that is reserved for it or was used for it makes a project his own; what was used of samples is not in state.uses
 const isSampleProject = (pr) =>
@@ -12683,6 +12686,16 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.106',
+    '1 Jan 2027, 14:36',
+    [
+      'Hardware, paint and projects can have a note now, typed or spoken, as sheets already could. It is at the end of “Check and save” or “Edit”, and of the details of a project.',
+      'The note stands on the card in the list and on the page. Guests don’t see it, and a shared picture leaves it out.',
+      'The search in My hardware and My paint finds words in notes too.',
+      'When a paint or a box of screws is added to one you already have, both notes are kept.',
+    ],
+  ],
+  [
     '0.105.1',
     '1 Jan 2027, 14:32',
     [
@@ -14309,6 +14322,7 @@ const minSizeText = (l, w) =>
 // one fact per icon: size as the title, then material, place and how many (only when there is more than one)
 const factHtml = (k, t) => `<span class="fact">${icon(k)}<span>${t}</span></span>`;
 const reclaimedHtml = (p) => (p.re ? factHtml('reclaimed', tr('Reclaimed')) : '');
+// the note of anything that has one: a piece, hardware, paint or a project
 const remarkHtml = (p) =>
   p.note ? `<span class="facts note"><span class="fact">${icon('note')}<span>${esc(p.note)}</span></span></span>` : '';
 const bigSizeHtml = (p) => `${p.l} × ${p.w}<span class="unit"> mm</span>`;
@@ -14942,6 +14956,8 @@ document.addEventListener('touchstart', () => {}, { passive: true }); // without
 // a note that is there reads as plain text; the field only shows while it is being written
 const HINTS = {
   'form.note': tr('e.g. one edge chipped'),
+  'sup.note': tr('e.g. used in the kitchen'),
+  'np.note': tr('e.g. ring before delivery'),
   'extra.text': tr('Add an item'),
   'task.text': tr('Add an item'),
   'find.say': tr('e.g. 12 mil ply, 1200 by 600'),
@@ -16316,6 +16332,7 @@ const projectCard = (pr, s) =>
       [tr('Delivery'), pr.due && dayTextShort(pr.due)],
       [tr('Reserved'), pr.plan.length],
       [tr('Created'), dayTextShort(pr.date)],
+      [tr('Note'), esc(pr.note || ''), 1],
     ],
     '',
     'even',
@@ -16330,7 +16347,7 @@ const projectRow = (pr) => {
     name: 1,
     title: projectHtml(pr),
     facts: [sideBySide(esc(pr.client), dayText(pr.date), dueText(pr)), s.q && partsText(s.q), reservedText(pr)],
-    extra: pr.done ? '' : statusTags(s, s.q),
+    extra: remarkHtml(pr) + (pr.done ? '' : statusTags(s, s.q)),
     pic: pic && `<img src="${esc(pic)}" alt="">`,
     dots: dotsButton('projectmenu', pr.id, esc(pr.name), { id: `more-project-${pr.id}` }),
   });
@@ -16420,7 +16437,8 @@ ${
   pic
     ? `<div class="pics"><div><img src="${esc(pic)}" alt="${tr('Picture of the project')}"><button data-a="nopicture">${tr('Remove picture')}</button></div></div>`
     : ''
-}<label class="pick">${icon('camera')}${pic ? tr('Choose another picture') : tr('Add a picture')}<input type="file" accept="image/*" id="picture"></label>`,
+}<label class="pick">${icon('camera')}${pic ? tr('Choose another picture') : tr('Add a picture')}<input type="file" accept="image/*" id="picture"></label>
+${noteField('np.note', np.note, tr('Note'))}`,
       b: `<button class="main" id="next" data-a="saveproject">${np.id ? tr('Save') : tr('Next')}</button>`,
     };
   },
@@ -18263,13 +18281,13 @@ Object.assign(actions, {
   // d.v = keep: a part from Find or a piece is waiting for its project
   newproject(d) {
     if (!d.v) state.part = state.take = null;
-    state.np = { id: 0, name: '', client: '', date: dayOf(), due: '', pic: '' };
+    state.np = { id: 0, name: '', client: '', date: dayOf(), due: '', pic: '', note: '' };
     go('p_name');
     $('n-np.name').focus();
   },
   editproject() {
-    const { id, name, client, date, due, pic, let: letters } = currentProject();
-    state.np = { id, name, client, date, due, pic, let: letters || '' };
+    const { id, name, client, date, due, pic, note = '', let: letters } = currentProject();
+    state.np = { id, name, client, date, due, pic, note, let: letters || '' };
     go('p_name');
   },
   nextdetail() {
@@ -18289,7 +18307,7 @@ Object.assign(actions, {
   },
   saveproject() {
     const np = state.np,
-      details = { name: np.name.trim(), client: np.client.trim(), due: isDay(np.due) ? np.due : '', pic: np.pic };
+      details = { name: np.name.trim(), client: np.client.trim(), due: isDay(np.due) ? np.due : '', pic: np.pic, note: (np.note || '').trim() }; // prettier-ignore
     if (!details.name) return $('n-np.name').focus();
     const letters = readLetters(np.let),
       other = letters && state.projects.find((pr) => pr.id !== np.id && !pr.done && pr.let === letters);
@@ -19016,6 +19034,7 @@ Object.assign(actions, {
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
 //                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces
+//                   note = anything else worth knowing, missing = none
 //                   eans = the barcodes on its packaging, missing = none, see scan.js
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
 //   state.sid       the one whose page is open
@@ -19160,6 +19179,7 @@ function readSupplies(list, photos, locs) {
       ...(toNumber(s?.on) > 0 && { on: toNumber(s.on) }),
       ...(toNumber(s?.ed) > 0 && { ed: toNumber(s.ed) }),
       ...(toNumber(s?.at) > 0 && { at: toNumber(s.at), n: count(s.n) }),
+      ...(s?.note && { note: String(s.note).slice(0, 300) }),
       ...(readEans(s?.eans).length && { eans: readEans(s.eans) }),
       ...(typeof s?.s === 'string' && { s: s.s.slice(0, 1000) }),
     }))
@@ -19197,7 +19217,7 @@ const supplyItem = (s, { place = true } = {}) => ({
     esc(ralText(s.ral)),
     sideBySide(place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
   ],
-  extra: s.low ? tagsHtml([wanted(s) ? tr`${wanted(s)} to buy` : tr('To buy')], 'tobuy') : '',
+  extra: remarkHtml(s) + (s.low ? tagsHtml([wanted(s) ? tr`${wanted(s)} to buy` : tr('To buy')], 'tobuy') : ''),
   pic: supplyPicture(s),
 });
 const supplyRow = (s, more) =>
@@ -19276,6 +19296,7 @@ Object.assign(screens, {
                 [tr('Item no.'), esc(s.no)],
                 [tr('Added'), added + (edited ? `<small>${tr`Edited ${timeAgo(s.ed)}`}</small>` : '')],
               ]),
+          ...(isGuest() ? [] : [[tr('Note'), esc(s.note || ''), 1]]),
           ...(s.eans?.length ? [[tr('Barcode'), s.eans.join('<br>'), 1]] : []),
         ],
         isGuest()
@@ -19629,7 +19650,7 @@ ${countSupply(s)}
         pics.length < MAXPICS
           ? `<div class="col2"><label class="pick">${icon('camera')}${tr('Photo')}<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">${tr('Gallery')}<input type="file" accept="image/*" multiple id="gallery"></label></div>` // prettier-ignore
           : ''
-      }</section><div class="partin details">${supplyField('no', tr('Item number (optional)'), s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, tr('Delete'), 'link')}</div>` : ''}`,
+      }</section>${noteField('sup.note', s.note, tr('Note'))}<div class="partin details">${supplyField('no', tr('Item number (optional)'), s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, tr('Delete'), 'link')}</div>` : ''}`,
       b: `<button class="main" id="next" data-a="savesupply">${tr('Save')}</button>`,
     };
   },
@@ -19655,16 +19676,16 @@ Object.assign(actions, {
   newsupply(d) {
     state.scan = null;
     const paint = state.tab === 'paint';
-    state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', pics: [], eans: [] }; // prettier-ignore
+    state.sup = { id: 0, k: paint ? 'bucket' : 'piece', name: '', q: 1, o: 0, amt: '', unit: 'l', len: '', d: '', loc: '', no: '', note: '', pics: [], eans: [] }; // prettier-ignore
     if (d === 1) return; // from a barcode, which says where to go on
     toStep(paint ? 'u_name' : 'u_kind');
   },
   editsupply(d) {
     leaveOverlays();
     const s = supplyById(+d.v),
-      { id, k, name, q, o, ml, len, d: thick, base = '', ral = '', loc, no, pics, eans = [] } = s,
+      { id, k, name, q, o, ml, len, d: thick, base = '', ral = '', loc, no, note = '', pics, eans = [] } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, loc, no, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, ral, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
@@ -19776,6 +19797,7 @@ Object.assign(actions, {
       delete s.base;
       delete s.ral;
       delete s.eans;
+      delete s.note;
       Object.assign(s, kept);
     } else state.supplies.push((s = { id: newId(), ...kept, low: 0, on: Date.now() }));
     supplyChanged(s, before);
@@ -19815,6 +19837,7 @@ const supplyTyped = (x) => {
     ...(paint && ral && { ral }),
     loc: x.loc,
     no: x.no.trim(),
+    ...(x.note?.trim() && { note: x.note.trim() }),
     pics: x.pics,
     ...(x.eans?.length && { eans: readEans(x.eans) }),
   };
@@ -19835,7 +19858,7 @@ function askTwin(saving) {
   go('u_twin');
   return true;
 }
-// Counts it to the one that is there. That one keeps what it says, and only gets what it lacked.
+// Counts it to the one that is there. That one keeps what it says, and only gets what it lacked. Of two notes none is lost.
 function addToSupply(s, x, id) {
   const before = supplyTotal(s),
     old = supplyById(id),
@@ -19844,6 +19867,7 @@ function addToSupply(s, x, id) {
   s.q = Math.min(MOST_SUPPLY, s.q + x.q);
   s.o = Math.min(MOST_SUPPLY, s.o + x.o);
   for (const f of ['base', 'ral', 'loc', 'no', 'len', 'd']) if (!s[f] && x[f]) s[f] = x[f];
+  if (x.note) s.note = unique([s.note, x.note].filter(Boolean)).join(', ').slice(0, 300);
   s.pics = [...new Set([...s.pics, ...x.pics])].slice(0, MAXPICS);
   if (x.eans) s.eans = readEans([...(s.eans || []), ...x.eans]);
   if (s.loc && !state.locs.includes(s.loc)) state.locs.push(s.loc);
@@ -20543,6 +20567,7 @@ const supplyWords = (s) =>
     KINDS[s.k] || CONTAINERS[s.k],
     s.loc,
     s.no,
+    s.note,
     ...(s.eans || []),
   ]
     .filter(Boolean)
@@ -20550,7 +20575,7 @@ const supplyWords = (s) =>
 
 const searchHtml = () => {
   const { txt } = searchAt(),
-    hint = state.v === 'supplies' ? tr('Name, size or item number') : tr('Number, material or note');
+    hint = state.v === 'supplies' ? tr('Name, number or note') : tr('Number, material or note');
   return typeof txt === 'string'
     ? `<div class="search"><input type="text" id="n-search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="60" value="${esc(txt)}" placeholder="${hint}" aria-label="${tr`Search: ${hint}`}"><button id="endsearch" data-a="endsearch" aria-label="${tr('Close the search')}">${icon('clear')}</button></div>`
     : '';
@@ -29822,7 +29847,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-a485cf6a') {
+    if (all.length && all.at(-1) !== 'sheet-stock-67eb4a10') {
       due = true;
       swap();
     }

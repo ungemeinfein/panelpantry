@@ -8,6 +8,7 @@
 //                   base = water or solvent for paint, missing = not said, ral = its RAL code or clear, missing = not said, see ral.js
 //                   loc = place or empty, no = the supplier's product number, pics = keys of its pictures in state.pics, low 1 = on the shopping list, only ever by his own hand; 2 = until 0.62 it
 //                   went there by itself when none was left, and leaves when there is some again, on and ed as for pieces
+//                   note = anything else worth knowing, missing = none
 //                   eans = the barcodes on its packaging, missing = none, see scan.js
 //   state.tab       which stock the home screen is about: wood, hardware or paint. It starts on wood whenever the app is opened
 //   state.sid       the one whose page is open
@@ -152,6 +153,7 @@ function readSupplies(list, photos, locs) {
       ...(toNumber(s?.on) > 0 && { on: toNumber(s.on) }),
       ...(toNumber(s?.ed) > 0 && { ed: toNumber(s.ed) }),
       ...(toNumber(s?.at) > 0 && { at: toNumber(s.at), n: count(s.n) }),
+      ...(s?.note && { note: String(s.note).slice(0, 300) }),
       ...(readEans(s?.eans).length && { eans: readEans(s.eans) }),
       ...(typeof s?.s === 'string' && { s: s.s.slice(0, 1000) }),
     }))
@@ -189,7 +191,7 @@ const supplyItem = (s, { place = true } = {}) => ({
     esc(ralText(s.ral)),
     sideBySide(place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
   ],
-  extra: s.low ? tagsHtml([wanted(s) ? tr`${wanted(s)} to buy` : tr('To buy')], 'tobuy') : '',
+  extra: remarkHtml(s) + (s.low ? tagsHtml([wanted(s) ? tr`${wanted(s)} to buy` : tr('To buy')], 'tobuy') : ''),
   pic: supplyPicture(s),
 });
 const supplyRow = (s, more) =>
@@ -268,6 +270,7 @@ Object.assign(screens, {
                 [tr('Item no.'), esc(s.no)],
                 [tr('Added'), added + (edited ? `<small>${tr`Edited ${timeAgo(s.ed)}`}</small>` : '')],
               ]),
+          ...(isGuest() ? [] : [[tr('Note'), esc(s.note || ''), 1]]),
           ...(s.eans?.length ? [[tr('Barcode'), s.eans.join('<br>'), 1]] : []),
         ],
         isGuest()

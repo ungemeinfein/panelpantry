@@ -1,7 +1,7 @@
 // Projects: the parts one build needs, which sheets they are cut from, and what has to be bought.
 //
 //   state.projects  id, name, client, date as 2026-12-31 (the day it was created, until someone changes it), pic = key of its picture in
-//                   state.pics, due = promised delivery, a day or empty, on 1 = in progress, 0 = planning, done 1 = done and in the archive,
+//                   state.pics, due = promised delivery, a day or empty, note = missing or empty for none, on 1 = in progress, 0 = planning, done 1 = done and in the archive,
 //                   parts, plan,
 //                   used = what was taken from the stock for it, skip = ids of pieces he doesn't want to use for it
 //                   let = the letters its cuts are labelled with, see "Labels" below
@@ -836,6 +836,7 @@ function readProjects(list, ids, pics, own = []) {
       id: own[i]?.[1] || newId(),
       name: text(pr.name) || tr('Project'),
       client: text(pr.client),
+      ...(pr.note && { note: String(pr.note).slice(0, 300) }),
       date: isDay(pr.date) ? pr.date : dayOf(),
       pic: typeof pr.pic === 'string' && Object.hasOwn(pics, pr.pic) ? pr.pic : '',
       on: pr.on ? 1 : 0,

@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.106',
+    '1 Jan 2027, 14:36',
+    [
+      'Hardware, paint and projects can have a note now, typed or spoken, as sheets already could. It is at the end of “Check and save” or “Edit”, and of the details of a project.',
+      'The note stands on the card in the list and on the page. Guests don’t see it, and a shared picture leaves it out.',
+      'The search in My hardware and My paint finds words in notes too.',
+      'When a paint or a box of screws is added to one you already have, both notes are kept.',
+    ],
+  ],
+  [
     '0.105.1',
     '1 Jan 2027, 14:32',
     [

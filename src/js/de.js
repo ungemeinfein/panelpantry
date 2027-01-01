@@ -856,7 +856,7 @@ const DE = {
   'Step {0} of {1}': 'Schritt {0} von {1}',
   // search.js
   Offcut: 'Reststück',
-  'Name, size or item number': 'Name, Größe oder Artikelnummer',
+  'Name, number or note': 'Name, Nr. oder Notiz',
   'Number, material or note': 'Nummer, Material oder Notiz',
   'Search: {0}': 'Suche: {0}',
   'Close the search': 'Suche schließen',
@@ -938,6 +938,8 @@ const DE = {
   'Off the shopping list.': 'Von der Einkaufsliste genommen.',
   'The shopping list is empty.': 'Die Einkaufsliste ist leer.',
   // speech.js
+  'e.g. used in the kitchen': 'z. B. für die Küche benutzt',
+  'e.g. ring before delivery': 'z. B. vor der Lieferung anrufen',
   'e.g. one edge chipped': 'z. B. eine Kante ausgebrochen',
   'e.g. 12 mil ply, 1200 by 600': 'z. B. 12er Birke, 1200 mal 600',
   'Start speaking when the waves move.': 'Sprich los, wenn sich die Wellen bewegen.',

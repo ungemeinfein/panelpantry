@@ -46,6 +46,7 @@ A new list starts with `listItem()`. If something doesn't fit, extend the compon
 - **Used pieces** are only there to read: no drawing, no dots, softer colours. They have their own part below the stock, and only when the filter "Status" asks for them.
 - **Everything reserved** is a screen of its own behind the filter "Status" > Reserved, as its items are cuts and not pieces of the stock.
 - **Receipts** are tiles: he recognises them by the picture.
+- **The note** is the same everywhere: pieces, hardware, paint and projects have one (`noteField()`, `remarkHtml()`), a strip on the card and a line on the page, never shown to guests. Receipts have none, as they are never changed once they are saved (`firestore.rules`). Parts, typed items of the shopping list and tasks are a line of his own words already.
 
 ## Deleting
 

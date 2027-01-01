@@ -157,6 +157,7 @@ const projectCard = (pr, s) =>
       [tr('Delivery'), pr.due && dayTextShort(pr.due)],
       [tr('Reserved'), pr.plan.length],
       [tr('Created'), dayTextShort(pr.date)],
+      [tr('Note'), esc(pr.note || ''), 1],
     ],
     '',
     'even',
@@ -171,7 +172,7 @@ const projectRow = (pr) => {
     name: 1,
     title: projectHtml(pr),
     facts: [sideBySide(esc(pr.client), dayText(pr.date), dueText(pr)), s.q && partsText(s.q), reservedText(pr)],
-    extra: pr.done ? '' : statusTags(s, s.q),
+    extra: remarkHtml(pr) + (pr.done ? '' : statusTags(s, s.q)),
     pic: pic && `<img src="${esc(pic)}" alt="">`,
     dots: dotsButton('projectmenu', pr.id, esc(pr.name), { id: `more-project-${pr.id}` }),
   });
@@ -261,7 +262,8 @@ ${
   pic
     ? `<div class="pics"><div><img src="${esc(pic)}" alt="${tr('Picture of the project')}"><button data-a="nopicture">${tr('Remove picture')}</button></div></div>`
     : ''
-}<label class="pick">${icon('camera')}${pic ? tr('Choose another picture') : tr('Add a picture')}<input type="file" accept="image/*" id="picture"></label>`,
+}<label class="pick">${icon('camera')}${pic ? tr('Choose another picture') : tr('Add a picture')}<input type="file" accept="image/*" id="picture"></label>
+${noteField('np.note', np.note, tr('Note'))}`,
       b: `<button class="main" id="next" data-a="saveproject">${np.id ? tr('Save') : tr('Next')}</button>`,
     };
   },

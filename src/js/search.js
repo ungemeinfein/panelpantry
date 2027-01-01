@@ -68,6 +68,7 @@ const supplyWords = (s) =>
     KINDS[s.k] || CONTAINERS[s.k],
     s.loc,
     s.no,
+    s.note,
     ...(s.eans || []),
   ]
     .filter(Boolean)
@@ -75,7 +76,7 @@ const supplyWords = (s) =>
 
 const searchHtml = () => {
   const { txt } = searchAt(),
-    hint = state.v === 'supplies' ? tr('Name, size or item number') : tr('Number, material or note');
+    hint = state.v === 'supplies' ? tr('Name, number or note') : tr('Number, material or note');
   return typeof txt === 'string'
     ? `<div class="search"><input type="text" id="n-search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="60" value="${esc(txt)}" placeholder="${hint}" aria-label="${tr`Search: ${hint}`}"><button id="endsearch" data-a="endsearch" aria-label="${tr('Close the search')}">${icon('clear')}</button></div>`
     : '';
