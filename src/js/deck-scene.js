@@ -1,0 +1,340 @@
+// The room the sheets of the stack stand in (deck.js): one real 3D scene with one camera, one lamp and a floor, drawn by the phone's
+// graphics chip (WebGL 2). Everything casts its shadow on whatever is behind it: first the lamp looks at the scene and keeps how far
+// it can see, then the camera draws it, and a spot the lamp couldn't see lies in the shade. The farther away what casts it, the softer.
+//
+// Lengths are px, as large as they appear at the front of the rack. x runs to the right, y up from the floor, z towards the viewer.
+// A sheet stands on its near right corner (x, z) and is turned by angle a, so that its left side lies farther back.
+// Nothing here knows about pieces; what is written and marked on a sheet comes as a picture.
+
+const SCENE_TILT = (15 * Math.PI) / 180, // how far the camera looks down
+  SCENE_LAMP = [-0.36, 0.74, 0.57], // where the light comes from: above, in front, a little from the left
+  SCENE_MOST = 20; // sheets in view
+let scene; // undefined = not tried yet, 0 = this browser can't
+
+const SCENE_BOX = `
+uniform vec4 at;   // x, z, cos a, sin a
+uniform vec4 size; // width, height, thickness, how far behind the first of several alike
+vec3 normalOf(vec3 n){ return n.x*vec3(at.z,0,at.w) + vec3(0,n.y,0) + n.z*vec3(-at.w,0,at.z); }
+vec3 placeOf(vec3 q){ return vec3(at.x,0,at.y) + (q.x-1.)*size.x*vec3(at.z,0,at.w) + vec3(0,q.y*size.y,0) - (q.z*size.z+size.w)*vec3(-at.w,0,at.z); }`;
+const SCENE_LIGHT = `
+precision highp float; precision highp sampler2DShadow;
+uniform mat4 lamp; uniform vec3 toLamp; uniform vec3 lampSize; // what the lamp sees: width, height, depth in px
+uniform sampler2DShadow dark; uniform sampler2D depths;
+const float TURN = 2.39996323;
+// 1 = the lamp shines here, 0 = something stands in between
+float lit(vec3 p, vec3 n){
+  vec3 q = (lamp*vec4(p + n*1.3, 1)).xyz*.5+.5;
+  float spin = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))))*6.2831853, sum = 0., found = 0.;
+  for(int i=0;i<10;i++){
+    float r = sqrt((float(i)+.5)/10.)*15., a = float(i)*TURN+spin, d = textureLod(depths, q.xy + r*vec2(cos(a),sin(a))/lampSize.xy, 0.).r;
+    if(d < q.z-.0008){ sum += d; found++; }
+  }
+  if(found < .5) return 1.;
+  float wide = clamp((q.z-sum/found)*lampSize.z*.085, .7, 13.), light = 0.;
+  for(int i=0;i<18;i++){
+    float r = sqrt((float(i)+.5)/18.)*wide, a = float(i)*TURN+spin;
+    light += textureLod(dark, vec3(q.xy + r*vec2(cos(a),sin(a))/lampSize.xy, q.z-.0006-r*.00002), 0.);
+  }
+  return light/18.;
+}`;
+const SCENE_PROGRAMS = {
+  // how far the lamp can see
+  depth: [
+    `#version 300 es
+in vec3 q; uniform mat4 lamp;${SCENE_BOX}
+void main(){ gl_Position = lamp*vec4(placeOf(q),1); }`,
+    `#version 300 es
+precision mediump float; void main(){}`,
+  ],
+  board: [
+    `#version 300 es
+in vec3 q; in vec3 n; uniform mat4 eye;${SCENE_BOX}
+out vec3 p; out vec3 nn; out vec3 b;
+void main(){ b = q; p = placeOf(q); nn = normalOf(n); gl_Position = eye*vec4(p,1); }`,
+    `#version 300 es
+${SCENE_LIGHT}
+in vec3 p; in vec3 nn; in vec3 b; out vec4 o;
+uniform sampler2D wood; uniform vec4 size; uniform vec4 at; uniform int side; // 0 face, 1 right, 2 top
+uniform vec4 cut; // which share of the picture, and whether it is turned
+uniform vec4 before; // the sheet in front of it: how far away, how far its edge lies back from this one's, its height, how parallel
+void main(){
+  vec2 s = side==0 ? vec2(b.x,1.-b.y) : side==1 ? vec2(1.-b.y,b.z) : vec2(b.x,b.z);
+  if(cut.z>.5) s = vec2(s.y,1.-s.x);
+  vec3 c = pow(texture(wood, s*cut.xy).rgb, vec3(2.2)), n = normalize(nn);
+  // little light gets in between two sheets, and down to the floor
+  float open = 1.-.45*exp(-p.y/16.);
+  if(side==0 && before.w>0.){
+    float u = ((1.-b.x)*size.x-before.y)/before.x, v = (before.z-p.y)/before.x;
+    open *= 1.-before.w*.8*(.5+.5*u/sqrt(1.+u*u))*(.5+.5*v/sqrt(1.+v*v));
+  }
+  if(size.w>0. && side==0) open *= .25;
+  float sun = max(dot(n,toLamp),0.);
+  vec3 light = vec3(.40,.37,.36)*open*(.8+.2*n.y) + vec3(1.14,1.08,.99)*(sun>0. ? sun*lit(p,n)*(.88+.2*smoothstep(0.,420.,p.y)) : 0.);
+  c *= light;
+  // the corners are a little rounded and catch the light
+  vec2 px = side==0 ? vec2((1.-b.x)*size.x,(1.-b.y)*size.y) : side==1 ? vec2(b.z*size.z,(1.-b.y)*size.y) : vec2(b.z*size.z);
+  float rim = 1.-smoothstep(0.,1.1,min(px.x,px.y));
+  c += rim*.16*light*vec3(1,.95,.86);
+  o = vec4(pow(c, vec3(1./2.2)),1);
+}`,
+  ],
+  floor: [
+    `#version 300 es
+in vec3 q; uniform mat4 eye; uniform vec2 room; out vec3 p;
+void main(){ p = vec3((q.x*2.-1.)*room.x, 0, mix(-room.y, 260., q.z)); gl_Position = eye*vec4(p,1); }`,
+    `#version 300 es
+${SCENE_LIGHT}
+in vec3 p; out vec4 o; uniform vec2 room; uniform int many; uniform vec4 feet[${SCENE_MOST}]; uniform vec3 feetSize[${SCENE_MOST}];
+void main(){
+  float open = 1.;
+  for(int i=0;i<many;i++){
+    vec2 d = p.xz-feet[i].xy, u = feet[i].zw, m = .5*feetSize[i].xy;
+    vec2 e = abs(vec2(dot(d,u)+m.x, dot(d,vec2(u.y,-u.x))-m.y))-m;
+    float far = length(max(e,0.)), high = feetSize[i].z;
+    open *= 1.-.5*exp(-far/(3.+min(high,150.)*.07));
+  }
+  float sun = lit(p, vec3(0,1,0)), light = .36*open+.64*sun;
+  vec2 g = vec2(p.x/(room.x*.95), (p.z-20.)/(p.z>20. ? 190. : 330.));
+  float pool = exp(-2.6*dot(g,g))*smoothstep(1.,.75,abs(p.x)/room.x)*smoothstep(185.,60.,p.z);
+  float glow = .36*pool*light, shade = (1.-light)*.62*min(1.,pool*2.2);
+  o = vec4(vec3(1.,.886,.839)*glow, 1.-(1.-glow)*(1.-shade));
+}`,
+  ],
+};
+
+function getScene() {
+  if (scene === 0 || (scene && !scene.gl.isContextLost())) return scene;
+  const cv = document.createElement('canvas'),
+    gl = cv.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'low-power' });
+  if (!gl) return (scene = 0);
+  const programs = {};
+  for (const [name, sources] of Object.entries(SCENE_PROGRAMS)) {
+    const pr = gl.createProgram();
+    sources.forEach((source, i) => {
+      const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+      gl.shaderSource(s, source);
+      gl.compileShader(s);
+      gl.attachShader(pr, s);
+    });
+    gl.bindAttribLocation(pr, 0, 'q');
+    gl.bindAttribLocation(pr, 1, 'n');
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return (scene = 0);
+    const at = {};
+    for (let i = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
+      const u = gl.getActiveUniform(pr, i).name;
+      at[u.replace('[0]', '')] = gl.getUniformLocation(pr, u);
+    }
+    programs[name] = { pr, at };
+  }
+  // a box from 0 to 1, six corners to a side: first the three that are seen, face, right, top, then the others, and the floor
+  const corners = [],
+    wall = (n, a, b, c, d) => [a, b, c, a, c, d].forEach((q) => corners.push(...q, ...n));
+  wall([0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]);
+  wall([1, 0, 0], [1, 0, 0], [1, 0, 1], [1, 1, 1], [1, 1, 0]);
+  wall([0, 1, 0], [0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]);
+  wall([0, 0, -1], [1, 0, 1], [0, 0, 1], [0, 1, 1], [1, 1, 1]);
+  wall([-1, 0, 0], [0, 0, 1], [0, 0, 0], [0, 1, 0], [0, 1, 1]);
+  wall([0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 0, 0], [0, 0, 0]);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW);
+  for (const i of [0, 1]) {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12);
+  }
+  // what the lamp sees, read in two ways: as a distance, and as "nearer than this?" with soft steps
+  const map = { w: 2048, h: 1024, texture: gl.createTexture(), frame: gl.createFramebuffer() };
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, map.texture);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, map.w, map.h);
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, map.texture);
+  for (const [unit, filter, compare] of [
+    [1, gl.LINEAR, gl.COMPARE_REF_TO_TEXTURE],
+    [2, gl.NEAREST, gl.NONE],
+  ]) {
+    const s = gl.createSampler();
+    gl.samplerParameteri(s, gl.TEXTURE_MIN_FILTER, filter);
+    gl.samplerParameteri(s, gl.TEXTURE_MAG_FILTER, filter);
+    gl.samplerParameteri(s, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.samplerParameteri(s, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.samplerParameteri(s, gl.TEXTURE_COMPARE_MODE, compare);
+    gl.samplerParameteri(s, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    gl.bindSampler(unit, s);
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, map.frame);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, map.texture, 0);
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return (scene = 0);
+  cv.setAttribute('aria-hidden', 'true'); // everything it shows is also said, see deck.js
+  cv.addEventListener('webglcontextlost', (e) => e.preventDefault()); // the phone needed the memory
+  cv.addEventListener('webglcontextrestored', () => $('deck') && placeDeck());
+  return (scene = {
+    cv,
+    gl,
+    programs,
+    map,
+    pictures: new Map(),
+    finer: gl.getExtension('EXT_texture_filter_anisotropic'),
+  });
+}
+// A canvas as a texture, kept until dropPicture() or until nobody has asked for it for a while
+function scenePicture(canvas) {
+  const { gl, pictures, finer } = scene;
+  let t = pictures.get(canvas);
+  if (!t) {
+    t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (finer) gl.texParameterf(gl.TEXTURE_2D, finer.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  }
+  pictures.delete(canvas); // the one used last stands last
+  pictures.set(canvas, t);
+  return t;
+}
+function dropPicture(canvas) {
+  const t = scene && scene.pictures.get(canvas);
+  if (!t) return;
+  scene.gl.deleteTexture(t);
+  scene.pictures.delete(canvas);
+}
+const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d],
+  dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  unit = (a) => a.map((v) => v / Math.hypot(...a));
+// Where the camera stands. width, height: of the picture; floor: px from its lower edge to the front of the rack
+const sceneCamera = (width, height, floor) => ({ width, height, floor, far: Math.max(1250, height * 3.6) });
+// where a point of the room lands in the picture, in px from its upper left corner
+const sceneSpot = ({ width, height, floor, far }, [x, y, z]) => {
+  const c = Math.cos(SCENE_TILT),
+    s = Math.sin(SCENE_TILT),
+    k = far / (far - y * s - z * c);
+  return [width / 2 + x * k, height - floor - (y * c - z * s) * k];
+};
+// The sheets: { x, z, a, wide, high, deep, slabs: [how far back each of several alike stands], face, top, side }, each picture as
+// [canvas, share in x, share in y, turned], from the left to the right
+function drawScene(camera, sheets, sharp) {
+  const { cv, gl, programs, map } = scene,
+    { width, height, floor, far } = camera,
+    c = Math.cos(SCENE_TILT),
+    s = Math.sin(SCENE_TILT),
+    pw = Math.round(width * sharp),
+    ph = Math.round(height * sharp);
+  if (cv.width !== pw) cv.width = pw;
+  if (cv.height !== ph) cv.height = ph;
+  // the camera; the floor stays where it is in the picture, so it is shifted instead of turned further
+  const near = far * 0.5,
+    back = far * 2.5,
+    up = (2 * floor) / height - 1,
+    A = (back + near) / (back - near),
+    B = (-2 * back * near) / (back - near),
+    line = (x, y, z, one) => [x, y, z, one],
+    rows = [
+      line((2 * far) / width, 0, 0, 0),
+      line(0, (2 * far * c) / height - up * s, (-2 * far * s) / height - up * c, up * far),
+      line(0, -A * s, -A * c, A * far + B),
+      line(0, -s, -c, far),
+    ],
+    matrix = (r) => new Float32Array([0, 1, 2, 3].flatMap((i) => r.map((row) => row[i]))),
+    eye = matrix(rows);
+  // the lamp, with just what can be seen in its view
+  const L = unit(SCENE_LAMP),
+    R = unit(cross([0, 1, 0], L)),
+    U = cross(L, R),
+    room = [width / 2 + 60, 620],
+    tall = Math.max(40, ...sheets.map((e) => e.high)) + 4,
+    span = [R, U, L].map((v) => {
+      const d = [];
+      for (const x of [-room[0] - 130, room[0] + 130]) for (const y of [0, tall]) for (const z of [-330, 170]) d.push(dot(v, [x, y, z])); // prettier-ignore
+      return [Math.min(...d), Math.max(...d)];
+    }),
+    lamp = matrix([
+      ...[R, U, L].map((v, i) => {
+        const [lo, hi] = span[i],
+          k = (i === 2 ? -2 : 2) / (hi - lo);
+        return [...v.map((x) => x * k), (i === 2 ? 1 : -1) * ((hi + lo) / (hi - lo))];
+      }),
+      [0, 0, 0, 1],
+    ]),
+    lampSize = span.map(([lo, hi]) => hi - lo);
+  const use = (name) => {
+    const { pr, at } = programs[name];
+    gl.useProgram(pr);
+    if (at.lamp) gl.uniformMatrix4fv(at.lamp, false, lamp);
+    if (at.eye) gl.uniformMatrix4fv(at.eye, false, eye);
+    if (at.dark) gl.uniform1i(at.dark, 1);
+    if (at.depths) gl.uniform1i(at.depths, 2);
+    if (at.toLamp) gl.uniform3fv(at.toLamp, L);
+    if (at.lampSize) gl.uniform3fv(at.lampSize, lampSize);
+    if (at.room) gl.uniform2fv(at.room, room);
+    return at;
+  };
+  const stand = (at, e, slab) => {
+    gl.uniform4f(at.at, e.x, e.z, Math.cos(e.a), Math.sin(e.a));
+    gl.uniform4f(at.size, e.wide, e.high, e.deep, slab);
+  };
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.disable(gl.BLEND);
+  // what the lamp sees. Its own picture must not be held as a texture meanwhile
+  for (const u of [1, 2]) {
+    gl.activeTexture(gl.TEXTURE0 + u);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, map.frame);
+  gl.viewport(0, 0, map.w, map.h);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  let at = use('depth');
+  for (const e of sheets)
+    for (const slab of e.slabs) {
+      stand(at, e, slab);
+      gl.drawArrays(gl.TRIANGLES, 0, 36);
+    }
+  // what the viewer sees
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  for (const u of [1, 2]) {
+    gl.activeTexture(gl.TEXTURE0 + u);
+    gl.bindTexture(gl.TEXTURE_2D, map.texture);
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.viewport(0, 0, pw, ph);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  at = use('board');
+  gl.uniform1i(at.wood, 0);
+  sheets.forEach((e, i) => {
+    const b = sheets[i - 1],
+      dx = b ? e.x - b.x : 0,
+      dz = b ? e.z - b.z : 0,
+      sin = Math.sin(e.a),
+      cos = Math.cos(e.a);
+    gl.uniform4f(at.before, b ? Math.max(4, dx * sin - dz * cos - b.slabs.at(-1) - b.deep) : 1, dx * cos + dz * sin, b ? b.high : 0, b ? Math.max(0, 1 - Math.abs(e.a - b.a) * 2.2) : 0); // prettier-ignore
+    for (const slab of e.slabs) {
+      stand(at, e, slab);
+      [slab ? e.plain : e.face, e.side, e.top].forEach(([canvas, sx, sy, turned], n) => {
+        gl.bindTexture(gl.TEXTURE_2D, scenePicture(canvas));
+        gl.uniform4f(at.cut, sx, sy, turned ? 1 : 0, 0);
+        gl.uniform1i(at.side, n);
+        gl.drawArrays(gl.TRIANGLES, n * 6, 6);
+      });
+    }
+  });
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  at = use('floor');
+  const feet = sheets.slice(0, SCENE_MOST);
+  gl.uniform1i(at.many, feet.length);
+  if (feet.length) {
+    gl.uniform4fv(at.feet, feet.flatMap((e) => [e.x, e.z, Math.cos(e.a), Math.sin(e.a)])); // prettier-ignore
+    gl.uniform3fv(at.feetSize, feet.flatMap((e) => [e.wide, e.slabs.at(-1) + e.deep, e.high])); // prettier-ignore
+  }
+  gl.drawArrays(gl.TRIANGLES, 30, 6);
+  // pictures nobody needs any more
+  for (const canvas of [...scene.pictures.keys()].slice(0, Math.max(0, scene.pictures.size - 90))) dropPicture(canvas);
+}

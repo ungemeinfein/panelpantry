@@ -10,29 +10,39 @@
 // corner, where the number is written. The one in front is pulled out of the row and turned towards the viewer, and goes back in on the
 // other side without ever changing corners.
 //
-// Only CSS turns the sheets; the wood on them comes from textures.js. However many pieces there are, only those near the front are
-// painted and placed.
+// It is a picture of a real room, see deck-scene.js. A picture says nothing to a screen reader and can't be reached with the keyboard, so
+// all it offers is there a second time: the slider below names each piece and moves the row, the text under the picture is a
+// button that opens the piece, and the dots beside it lead to the menu that holding a sheet opens.
+// A browser without WebGL 2 has no stack and no button for it.
 
-const DECK_TURN = 56, // degrees, how far those in the rack are turned away
-  DECK_REST = 17, // and the one in front, so that it still shows its edge
-  DECK_TIP = 11, // seen a little from above, for the edge on top and the floor
-  DECK_STRIP = 22, // px that each one in the rack shows of its face at least, more where the number needs it
-  DECK_APART = 14, // more where another material (or location, or thickness) begins
-  DECK_GAP = 12, // beside the one in front
-  DECK_NEAR = 8, // how many at each side are placed
-  SLAB_GAP = 3, // px between several alike
+const DECK_TURN = (56 * Math.PI) / 180, // how far those in the rack are turned away
+  DECK_REST = (17 * Math.PI) / 180, // and the one in front, so that it still shows its edge
+  DECK_STRIP = 24, // px that each one in the rack shows of its face at least, more where the number needs it
+  DECK_APART = 16, // more where another material (or location, or thickness) begins
+  DECK_GAP = 16, // beside the one in front
+  DECK_FLOOR = 54, // px from the lower edge of the picture to the front of the rack
+  DECK_NEAR = 8, // how many at each side are in view
+  DECK_HOLD = 500, // ms until a press is a hold
+  SLAB_GAP = 2.5, // px between several alike
   BAR_GAP = 4; // px between two groups in the bar below
-let deckAt = 0, // what is in front; between two whole numbers while it moves
+let deckRow = [], // the sheets, from left to right
+  deckAt = 0, // what is in front; between two whole numbers while it moves
   deckId = 0, // the piece that is or will be in front, which finds it again after the list has changed
   deckOrder = '', // what it was sorted by
-  deckSpread = 1, // 0 = all in one pile, while it opens
+  deckSpread = 1, // 0 = farther apart, while it opens
   deckFrame = 0,
   deckFront = -1, // the one the text below is about
   deckDrag = null,
-  deckLetGo = 0;
+  deckLetGo = 0,
+  deckHold = 0, // the timer
+  deckHeld = false, // the press that is going on has opened the menu, so letting go is no tap
+  deckTap = null, // where the last click was
+  deckCamera = null,
+  deckSharp = 3; // at most so many dots for a px while it moves, fewer on a phone that can't keep up
 
+const deckCan = () => scene !== 0 && !!window.WebGL2RenderingContext;
 const deckKey = () => (state.v === 'results' ? 'deckFind' : 'deck');
-const deckOn = () => !!state[deckKey()];
+const deckOn = () => !!state[deckKey()] && deckCan();
 // what decides where the row begins: another order, or another search, starts at the beginning
 const deckOrderNow = () => {
   const { by, dir } = sorting(),
@@ -50,43 +60,25 @@ const deckGroups = (found, inOrder) => {
     .sort(cmp)
     .map((x) => found.filter((p) => key(p) === x).sort((a, b) => area(b) - area(a) || a.t - b.t));
 };
-// one board without its face, which only the first of several alike needs
-const slab = '<div class="slab"><i></i><canvas class="upper"></canvas><canvas class="side"></canvas></div>';
 // hit(p) = what Find says about a piece: how many cuts to show on it, a warning, and a remark
-const deckHtml = (groups, hit = () => ({})) =>
-  `<div id="deck">${groups
-    .flatMap((list, n) =>
-      list.map((p) => {
-        const { count = 0, tag, extra } = hit(p);
-        return `<div class="sheet" data-a="decktap" data-v="${p.id}" data-n="${count}" data-tag="${esc(tag || '')}" data-extra="${esc(extra || '')}" data-group="${n}" aria-hidden="true"><div class="ground"></div>${slab.repeat(Math.min(3, p.q))}<div class="face"><canvas></canvas><canvas class="shade"></canvas></div></div>`;
-      }),
-    )
-    .join('')}</div>
-<button id="deckcard" data-a="open"></button>
-<div id="deckbar" role="slider" tabindex="0" aria-label="${tr('Piece in front')}" aria-valuemin="1"${groups.flat().length < 2 ? ' hidden' : ''}>${groups.map((list) => `<i style="flex:${list.length}"></i>`).join('')}<b></b></div>`;
+const deckHtml = (groups, hit = () => ({})) => {
+  const row = groups.flatMap((list, n) =>
+    list.map((p) => {
+      const { count = 0, tag, extra } = hit(p);
+      return [p.id, n, count, tag || '', extra || ''];
+    }),
+  );
+  return `<div id="deck" data-a="decktap" data-row="${esc(JSON.stringify(row))}"></div>
+<div id="deckbelow"><button id="deckcard" data-a="open"></button><div id="deckdots"></div></div>
+<div id="deckbar"${row.length < 2 ? ' hidden' : ''}><input type="range" id="deckslide" min="1" max="${row.length}" step="1" aria-label="${tr('Piece in front')}">${groups.map((list) => `<i style="flex:${list.length}"></i>`).join('')}<b></b></div>
+<p id="decksaid" class="vh" aria-live="polite"></p>`;
+};
 // beside the sorting: small, as it is not what the screen is about, and it shows where it leads
 const deckSwitch = () =>
-  `<button id="deckswitch" data-a="deck" aria-label="${deckOn() ? tr('Show as cards') : tr('Show as a stack')}">${icon(deckOn() ? 'cards' : 'deck')}</button>`;
+  deckCan()
+    ? `<button id="deckswitch" data-a="deck" aria-label="${deckOn() ? tr('Show as cards') : tr('Show as a stack')}">${icon(deckOn() ? 'cards' : 'deck')}</button>`
+    : '';
 
-const deckSheets = () => [...($('deck')?.children || [])];
-// The sheet to its left stands in front of it and takes the light away, as high as it reaches. A small soft picture, stretched over the
-// face; how much of it shows depends on how far the sheet is turned
-function paintShade(e) {
-  const cv = e.querySelector('.shade'),
-    w = (cv.width = 24),
-    h = (cv.height = 48),
-    g = cv.getContext('2d'),
-    reach = e.before / e.high, // 1 = as high as this one
-    data = g.createImageData(w, h);
-  for (let y = 0, i = 3; y < h; y++)
-    for (let x = 0; x < w; x++, i += 4) {
-      const u = (x + 0.5) / w,
-        up = 1 - (y + 0.5) / h + u * 0.1, // from the floor; the shadow falls off towards the right
-        high = Math.max(0, Math.min(1, (reach * 1.05 - up) / Math.max(0.12, reach * 0.45)));
-      data.data[i] = 255 * (0.08 + 0.62 * (1 - u) ** 1.1) * (high * high * (3 - 2 * high));
-    }
-  g.putImageData(data, 0, 0);
-}
 // The number on a sheet: how high, how wide, and how far from the corner; 0 = can't be read
 const ruled = document.createElement('canvas').getContext('2d');
 const deckNumber = (e, no) => {
@@ -95,221 +87,246 @@ const deckNumber = (e, no) => {
     high = Math.min(23, (e.wide * 0.6) / (wide || 1), e.high * 0.16);
   return no && high >= 9 ? { high, room: wide * high, m: Math.min(high * 0.5, e.wide * 0.12) } : { high: 0, room: 0, m: 0 }; // prettier-ignore
 };
-// how big each sheet is on the screen; all by the same measure
+// what is in the row, and how big each sheet is on the screen; all by the same measure
 function measureDeck() {
   const box = $('deck'),
-    all = deckSheets().map((e) => [e, pieceById(+e.dataset.v)]),
-    k = Math.min(
-      (box.clientHeight - 84) / Math.max(...all.map(([, p]) => longSide(p))),
-      (box.clientWidth * 0.6) / Math.max(...all.map(([, p]) => shortSide(p))),
-    );
-  all.forEach(([e, p], i) => {
-    e.wide = Math.max(3, shortSide(p) * k);
-    e.high = Math.max(3, longSide(p) * k);
-    // thicker than it is, by the same rule for all, unless App settings say "Realistic"
-    e.deep = state.real ? Math.max(FINE_LINE, p.t * k) : 3 + p.t * 0.7;
-    const slabs = [...e.querySelectorAll('.slab')];
-    e.depth = slabs.length * (e.deep + SLAB_GAP) - SLAB_GAP;
-    e.number = deckNumber(e, drawnAreas(p, neededSize(), +e.dataset.n).no);
-    e.strip = Math.max(DECK_STRIP, (e.number.room + e.number.m + 7) * Math.cos((DECK_TURN * Math.PI) / 180));
-    e.painted = 0;
-    e.style.width = `${e.wide}px`;
-    e.style.height = `${e.high}px`;
-    slabs.forEach((x, n) => (x.style.transform = `translateZ(${-n * (e.deep + SLAB_GAP)}px)`));
-    e.before = all[i - 1]?.[0].high || 0;
-    e.style.setProperty('--ground', `${Math.round(e.depth + Math.min(70, e.high * 0.35))}px`);
+    W = box.clientWidth,
+    H = box.clientHeight;
+  for (const e of deckRow) forgetSheet(e);
+  deckRow = JSON.parse(box.dataset.row).map(([id, group, count, tag, extra]) => {
+    return { id, group, count, tag, extra, p: pieceById(id) };
   });
+  deckCamera = sceneCamera(W, H, DECK_FLOOR);
+  const k = Math.min(
+    (H - DECK_FLOOR - 44) / Math.max(...deckRow.map(({ p }) => longSide(p))),
+    (W * 0.58) / Math.max(...deckRow.map(({ p }) => shortSide(p))),
+  );
+  for (const e of deckRow) {
+    const { p } = e;
+    e.wide = Math.max(4, shortSide(p) * k);
+    e.high = Math.max(4, longSide(p) * k);
+    // thicker than it is, by the same rule for all, unless App settings say "Realistic"
+    e.deep = state.real ? Math.max(FINE_LINE, p.t * k) : 3 + p.t * 0.6;
+    e.slabs = Array.from({ length: Math.min(3, p.q) }, (_, i) => i * (e.deep + SLAB_GAP));
+    e.depth = e.slabs.at(-1) + e.deep;
+    e.areas = drawnAreas(p, neededSize(), e.count);
+    e.number = deckNumber(e, e.areas.no);
+    e.strip = Math.max(DECK_STRIP, (e.number.room + e.number.m + 7) * Math.cos(DECK_TURN));
+    // the wood of its edges and of those behind it, shared by all of the same kind: [picture, share of it, turned]
+    const across = showsGrain(p.m) && !!p.g,
+      edge = (along, long) => {
+        const { c, w } = paintTexture(p.m, p.t, along ? 'long' : 'end', 100, (100 * e.deep) / long);
+        return [c, 100 / w, 1, 0];
+      },
+      top = paintTexture(p.m, p.t, 'top', 100, 100).c,
+      share = shortSide(p) / longSide(p);
+    e.side = edge(!across, e.high);
+    e.top = edge(across, e.wide);
+    e.plain = e.face = across ? [top, share, 1, 0] : [top, 1, share, 1];
+  }
 }
+// The face with all that is on it: wood, reserved areas, cuts and the number. Until then it is plain wood
 function paintSheet(e) {
-  if (e.painted) return;
-  e.painted = 1;
-  paintShade(e);
-  const p = pieceById(+e.dataset.v),
+  if (e.face !== e.plain) return;
+  const { p, areas } = e,
     d = Math.min(devicePixelRatio || 1, 2),
-    face = e.querySelector('.face canvas'),
-    across = showsGrain(p.m) && !!p.g,
-    L = longSide(p),
-    W = shortSide(p);
+    face = document.createElement('canvas'),
+    g = face.getContext('2d'),
+    [wood, sx, sy, turned] = e.plain;
+  face.width = Math.max(1, Math.round(e.wide * d));
+  face.height = Math.max(1, Math.round(e.high * d));
   // upright: the pictures have the grain from left to right
-  const put = (cv, w, h, c, turned, sw, sh) => {
-    cv.width = Math.max(1, Math.round(w * d));
-    cv.height = Math.max(1, Math.round(h * d));
-    const g = cv.getContext('2d');
-    g.save();
-    if (turned) {
-      g.translate(cv.width, 0);
-      g.rotate(Math.PI / 2);
-      g.drawImage(c, 0, 0, c.width * sw, c.height * sh, 0, 0, cv.height, cv.width);
-    } else g.drawImage(c, 0, 0, c.width * sw, c.height * sh, 0, 0, cv.width, cv.height);
-    g.restore();
-    return g;
-  };
-  // light or shadow over a whole picture, from one side to the other
-  const wash = (g, [x, y], ...stops) => {
-    const { width, height } = g.canvas,
-      fade = g.createLinearGradient(0, 0, x * width, y * height);
-    stops.forEach((c, i) => fade.addColorStop(i / (stops.length - 1), c));
-    g.fillStyle = fade;
-    g.fillRect(0, 0, width, height);
-  };
-  const top = paintTexture(p.m, p.t, 'top', 100, 100).c,
-    edge = (along, long) => paintTexture(p.m, p.t, along ? 'long' : 'end', 100, (100 * e.deep) / long).c,
-    g = across ? put(face, e.wide, e.high, top, 0, W / L, 1) : put(face, e.wide, e.high, top, 1, 1, W / L);
-  // the light comes from above, a little from the left: the upper edge is the brightest, the one at the right lies in the shade
-  for (const cv of e.querySelectorAll('.side')) {
-    const s = put(cv, e.deep, e.high, edge(!across, e.high), 1, 1, 1);
-    wash(s, [0, 1], 'rgba(20,8,6,.2)', 'rgba(20,8,6,.48)');
-    s.fillStyle = 'rgba(255,246,230,.35)'; // the corner catches the light
-    s.fillRect(0, 0, d, cv.height);
-    cv.style.width = `${e.deep}px`;
+  g.save();
+  if (turned) {
+    g.translate(face.width, 0);
+    g.rotate(Math.PI / 2);
   }
-  for (const cv of e.querySelectorAll('.upper')) {
-    const u = put(cv, e.wide, e.deep, edge(across, e.wide), 0, 1, 1);
-    wash(u, [0, 1], 'rgba(255,250,240,.34)', 'rgba(255,250,240,.16)');
-    cv.style.height = `${e.deep}px`;
-  }
-  // what is reserved, grey as on every other drawing
-  const k = face.height / L,
+  g.drawImage(wood, 0, 0, wood.width * sx, wood.height * sy, 0, 0, ...(turned ? [face.height, face.width] : [face.width, face.height])); // prettier-ignore
+  g.restore();
+  const k = face.height / longSide(p),
     n = neededSize(),
-    count = +e.dataset.n,
-    { held, at, no } = drawnAreas(p, n, count);
-  for (const [x, y, l, b] of held) {
-    g.fillStyle = 'rgba(39,20,19,.55)';
-    g.fillRect(y * k, x * k, b * k, l * k);
-    g.strokeStyle = 'rgba(224,237,228,.9)';
-    g.lineWidth = d;
-    g.setLineDash([5 * d, 3 * d]);
-    g.strokeRect(y * k + d, x * k + d, b * k - 2 * d, l * k - 2 * d);
+    area = ([x, y, l, b]) => [y * k, x * k, b * k, l * k],
+    outline = ([x, y, w, h]) => g.strokeRect(x + d, y + d, w - 2 * d, h - 2 * d);
+  // what is reserved, grey and hatched as on every other drawing
+  for (const held of areas.held) {
+    const [x, y, w, h] = area(held);
+    g.save();
+    g.beginPath();
+    g.rect(x, y, w, h);
+    g.clip();
+    g.fillStyle = 'rgba(66,62,62,.66)';
+    g.fillRect(x, y, w, h);
+    g.strokeStyle = 'rgba(255,255,255,.3)';
+    g.lineWidth = 1.2 * d;
+    g.beginPath();
+    for (let i = 0; i < w + h; i += 11 * d) {
+      g.moveTo(x + i, y);
+      g.lineTo(x + i - h, y + h);
+    }
+    g.stroke();
+    g.restore();
+    g.strokeStyle = '#fff';
+    g.lineWidth = 1.5 * d;
+    g.setLineDash([6 * d, 4 * d]);
+    outline([x, y, w, h]);
+    g.setLineDash([]);
   }
   // what Find would cut from it, red as everywhere
-  const red = getComputedStyle(e).getPropertyValue('--cut');
-  for (const [x, y, l, b] of count ? at || cutPlaces(cutLayout(p, n), count) : []) {
+  const red = getComputedStyle($('deck')).getPropertyValue('--cut');
+  for (const cut of e.count ? areas.at || cutPlaces(cutLayout(p, n), e.count) : []) {
     g.globalAlpha = 0.24;
     g.fillStyle = red;
-    g.fillRect(y * k, x * k, b * k, l * k);
+    g.fillRect(...area(cut));
     g.globalAlpha = 1;
     g.strokeStyle = red;
-    g.setLineDash([]);
     g.lineWidth = 2 * d;
-    g.strokeRect(y * k + d, x * k + d, b * k - 2 * d, l * k - 2 * d);
+    outline(area(cut));
   }
-  wash(g, [0.35, 1], 'rgba(255,250,240,.1)', 'rgba(255,250,240,0)', 'rgba(20,8,6,.22)');
-  g.fillStyle = 'rgba(255,250,240,.3)';
-  g.fillRect(0, 0, face.width, d / 2);
   // the number, written on the wood in the top right corner as on every other drawing, and left out where it can't be read
-  if (!no) return;
   const { high, room, m } = e.number;
-  if (high)
-    writeLetters(g, no, (u, v) => [(e.wide - m - room / 2 + (u * high) / 100) * d, (m + high * 0.4 - (v * high) / 100) * d], penFor(p)); // prettier-ignore
+  if (areas.no && high)
+    writeLetters(g, areas.no, (u, v) => [(e.wide - m - room / 2 + (u * high) / 100) * d, (m + high * 0.4 - (v * high) / 100) * d], penFor(p)); // prettier-ignore
+  e.face = [face, 1, 1, 0];
 }
-const forgetSheet = (e) => {
-  if (!e.painted) return;
-  e.painted = 0;
-  for (const cv of e.querySelectorAll('canvas')) cv.width = cv.height = 0;
-};
-// What a sheet covers on the screen when it is turned that far: half its face, and its edge at the right
-const deckWidth = (e, degrees) => {
-  const a = (degrees * Math.PI) / 180;
-  return [(e.wide * Math.cos(a)) / 2, e.depth * Math.sin(a)];
-};
-// Where everything stands with sheet c in front: [the middle of its face in px, by number]. In the rack each one shows its edge and an
-// equally wide strip of its face beside it, whatever its size
+function forgetSheet(e) {
+  if (e.face === e.plain) return;
+  dropPicture(e.face[0]);
+  e.face = e.plain;
+}
+// Where everything stands with sheet c in front, by number: its near right corner [x, z] and its angle
 function deckPlaces(all, c) {
-  const out = new Map([[c, 0]]),
-    other = (i) => (all[i].dataset.group !== all[i - 1].dataset.group ? DECK_APART : 0),
-    [half, edge] = deckWidth(all[c], DECK_REST);
-  // to the right, each behind the one before it
-  let right = 0;
-  for (let i = c + 1; all[i] && i <= c + DECK_NEAR + 1; i++) {
-    const [h, e] = deckWidth(all[i], DECK_TURN);
-    right = i === c + 1 ? half + edge + DECK_GAP + other(i) + 2 * h + e : right + all[i].strip + e + other(i);
-    out.set(i, right - e - h);
+  const out = new Map(),
+    front = all[c],
+    sin = Math.sin(DECK_TURN),
+    cos = Math.cos(DECK_TURN),
+    half = (front.wide * Math.cos(DECK_REST)) / 2,
+    edge = front.depth * Math.sin(DECK_REST),
+    // from the corner of sheet i - 1 to that of sheet i: past the edge of the one, and so much that the number of the other can be read.
+    // The camera stands in the middle, so those at the left show less of their faces
+    step = (i, x) => {
+      const seen = Math.max(0.6, 1 + (x / deckCamera.far) * (sin / cos)),
+        apart = all[i].group !== all[i - 1].group ? DECK_APART : 0;
+      return all[i - 1].depth * sin + Math.max(all[i].strip / seen, all[i - 1].depth * 0.45 + 8) + apart;
+    };
+  // pulled out far enough to stand in front of all the others
+  out.set(c, [half - edge / 2, front.wide * Math.sin(DECK_REST) + front.depth * Math.cos(DECK_REST) + 14, DECK_REST]);
+  for (let i = c + 1, x = half + edge / 2 + DECK_GAP; all[i] && i <= c + DECK_NEAR + 1; i++) {
+    x += i === c + 1 ? all[i].wide * cos * 1.06 + (all[i].group !== front.group ? DECK_APART : 0) : step(i, x);
+    out.set(i, [x, 0, DECK_TURN]);
   }
-  // to the left, each in front of the one after it
-  let left = -half - DECK_GAP;
-  for (let i = c - 1; i >= 0 && i >= c - DECK_NEAR - 1; i--) {
-    const [h, e] = deckWidth(all[i], DECK_TURN);
-    if (i === c - 1) left -= other(c);
-    out.set(i, left - e - h);
-    left -= all[i].strip + e + (i ? other(i) : 0);
+  for (let i = c - 1, x = -half - edge / 2 - DECK_GAP; i >= 0 && i >= c - DECK_NEAR - 1; i--) {
+    x -= i === c - 1 ? all[i].depth * sin + (all[i].group !== front.group ? DECK_APART : 0) : step(i + 1, x);
+    out.set(i, [x, 0, DECK_TURN]);
   }
   return out;
 }
 function paintDeck() {
   const box = $('deck'),
-    all = deckSheets();
-  if (!all.length) return;
+    all = deckRow;
+  if (!box || !all.length || !getScene()) return;
   const last = all.length - 1,
-    low = Math.max(0, Math.min(last, Math.floor(deckAt))),
-    high = Math.min(last, low + 1),
+    at = Math.max(0, Math.min(last, deckAt)), // beyond it only where it is pulled past an end
+    low = Math.floor(at),
     from = deckPlaces(all, low),
-    to = deckPlaces(all, high),
-    part = deckAt - low, // below 0 or above 1 only where it is pulled past an end
-    share = Math.max(0, Math.min(1, part)),
-    pulled = (deckAt - Math.max(0, Math.min(last, deckAt))) * -90;
-  const fresh = [];
+    to = low < last ? deckPlaces(all, low + 1) : from,
+    share = at - low,
+    shift = (at - deckAt) * 90,
+    seen = [],
+    fresh = [];
   all.forEach((e, i) => {
-    const away = i - Math.max(0, Math.min(last, deckAt)),
-      shown = Math.abs(away) <= DECK_NEAR;
-    e.style.display = shown ? '' : 'none';
-    if (!shown) return Math.abs(away) > DECK_NEAR + 4 && forgetSheet(e);
-    if (!e.painted) fresh.push(e);
-    const a = from.get(i) ?? to.get(i),
-      b = to.get(i) ?? a,
-      x = (a + (b - a) * share) * deckSpread + pulled,
-      side = Math.min(1, Math.abs(away));
-    e.style.transform = `translateX(calc(-50% + ${x.toFixed(2)}px)) perspective(1100px) rotateX(${-DECK_TIP}deg) translateZ(${(-50 * side).toFixed(1)}px) rotateY(${-(DECK_REST + (DECK_TURN - DECK_REST) * side * deckSpread).toFixed(2)}deg)`;
-    e.style.zIndex = 1000 - i;
-    e.style.setProperty('--side', side.toFixed(3));
+    const away = Math.abs(i - at);
+    e.spot = null;
+    if (away > DECK_NEAR) return away > DECK_NEAR + 4 && forgetSheet(e);
+    const a = from.get(i) || to.get(i),
+      b = to.get(i) || a;
+    [e.x, e.z, e.a] = a.map((v, n) => v + (b[n] - v) * share);
+    e.x += shift + (1 - deckSpread) * (i - at) * 34;
+    e.spot = [e.x, e.z];
+    if (e.face === e.plain) fresh.push([away, e]);
+    seen.push(e);
   });
-  // racing through a long row, only a few are painted at a time, and the others have the plain colour of their wood until then
-  fresh.sort((a, b) => Math.abs(all.indexOf(a) - deckAt) - Math.abs(all.indexOf(b) - deckAt));
-  fresh.forEach((e, i) => {
-    if (i < 2 || !deckFrame) return paintSheet(e);
-    const p = pieceById(+e.dataset.v);
-    e.querySelector('.face').style.background = paintTexture(p.m, p.t, 'top', 100, 100).avg;
-  });
-  const front = Math.max(0, Math.min(last, Math.round(deckAt)));
+  // racing through a long row, only a few are painted at a time, and the others are plain wood until then
+  fresh.sort(([a], [b]) => a - b).forEach(([, e], i) => (i < 2 || !deckFrame) && paintSheet(e));
+  const moving = !!deckFrame || !!deckDrag?.going;
+  drawScene(deckCamera, seen, Math.min(devicePixelRatio || 1, moving ? deckSharp : 3)); // at rest always as sharp as it gets
+  const front = Math.round(at);
   if (front !== deckFront) {
     deckFront = front;
     describeDeck(all[front], front, all.length);
   }
   const bar = $('deckbar'),
-    groups = bar.children.length - 1,
+    groups = bar.querySelectorAll('i').length,
     one = (bar.clientWidth - 32 - BAR_GAP * (groups - 1)) / all.length, // 16 px of room at each side
-    dot = bar.lastElementChild,
+    mark = bar.lastElementChild,
     wide = Math.max(one, 18);
-  dot.style.width = `${wide}px`;
-  dot.style.transform = `translateX(${16 + (Math.max(0, Math.min(last, deckAt)) + 0.5) * one + BAR_GAP * +all[front].dataset.group - wide / 2}px)`;
-  box.classList.toggle('moving', !!deckFrame || !!deckDrag?.going);
+  mark.style.width = `${wide}px`;
+  mark.style.transform = `translateX(${16 + (at + 0.5) * one + BAR_GAP * all[front].group - wide / 2}px)`;
+  box.classList.toggle('moving', moving);
+}
+// Which sheet is at that spot of the screen: the one in front first, then from the left, as each stands in front of the next.
+// A small offcut is a small target, so the nearest within a finger's width counts too
+function deckHit(x, y) {
+  const r = $('deck').getBoundingClientRect(),
+    front = Math.round(Math.max(0, Math.min(deckRow.length - 1, deckAt))),
+    order = [front, ...deckRow.keys()].filter((i) => deckRow[i].spot);
+  let near = -1,
+    best = 26;
+  for (const i of order) {
+    const e = deckRow[i],
+      u = [Math.cos(e.a), Math.sin(e.a)],
+      left = [e.x - e.wide * u[0], e.z - e.wide * u[1]],
+      back = [e.x + e.depth * u[1], e.z - e.depth * u[0]],
+      spot = ([px, pz], py) => sceneSpot(deckCamera, [px, py, pz]),
+      outline = [spot(left, 0), spot([e.x, e.z], 0), spot(back, 0), spot(back, e.high), spot(left, e.high)];
+    if (inPolygon(outline, x - r.left, y - r.top)) return i;
+    const xs = outline.map((q) => q[0]),
+      ys = outline.map((q) => q[1]),
+      off = (v, all) => Math.max(0, Math.min(...all) - v, v - Math.max(...all)),
+      far = Math.hypot(off(x - r.left, xs), off(y - r.top, ys));
+    if (far < best) [best, near] = [far, i];
+  }
+  return near;
 }
 function describeDeck(e, i, of) {
-  const p = pieceById(+e.dataset.v),
+  const { p, tag, extra } = e,
     card = $('deckcard'),
-    bar = $('deckbar'),
-    { tag, extra } = e.dataset;
+    slide = $('deckslide');
   card.dataset.v = p.id;
-  card.dataset.n = e.dataset.n;
+  card.dataset.n = e.count;
   card.innerHTML = `<b>${plateHtml(p)}${bigSizeHtml(p)}${icon('more')}</b><span>${esc(pieceName(p))}</span><span class="facts">${[tag && `<span class="fact tag">${esc(tag)}</span>`, extra && `<span class="fact">${esc(extra)}</span>`, p.q > 1 && `<span class="fact">${piecesText(p.q)}</span>`, p.loc && factHtml('place', esc(nameShown(p.loc))), plannedFor(p.id).length && plannedHtml(p, 1)].filter(Boolean).join('')}</span>`;
-  bar.setAttribute('aria-valuemax', of);
-  bar.setAttribute('aria-valuenow', i + 1);
-  bar.setAttribute('aria-valuetext', [shortLabel(p), pieceName(p), sizeText(p)].filter(Boolean).join(', '));
+  $('deckdots').innerHTML = dotsButton('cardmenu', p.id, `${esc(pieceName(p))}, ${sizeText(p)}`, { n: e.count, id: 'deckmenu' }); // prettier-ignore
+  slide.value = i + 1;
+  slide.setAttribute('aria-valuetext', `${deckWords(e)}. ${tr`${i + 1} of ${of}`}`);
+}
+const deckWords = ({ p, tag }) => [shortLabel(p), pieceName(p), sizeText(p), tag].filter(Boolean).join(', ');
+// for a screen reader, once the row has come to rest; the slider says it by itself
+function sayDeck() {
+  const e = deckRow[deckFront],
+    said = $('decksaid');
+  if (e && said) said.textContent = document.activeElement === $('deckslide') ? '' : `${deckWords(e)}. ${tr`${deckFront + 1} of ${deckRow.length}`}`; // prettier-ignore
 }
 // after every change of the screen; was = the screen before
 function placeDeck(was = state.v) {
   cancelAnimationFrame(deckFrame);
+  clearTimeout(deckHold);
   deckFrame = 0;
   deckSpread = 1;
   deckFront = -1;
-  const all = deckSheets();
-  if (!all.length) return;
+  const box = $('deck');
+  if (!box) {
+    for (const e of deckRow) forgetSheet(e);
+    deckRow = [];
+    return;
+  }
+  if (!getScene()) return render(); // as cards then, see deckOn()
+  if (scene.cv.parentNode !== box) box.append(scene.cv);
+  measureDeck();
   const order = deckOrderNow();
   if (order !== deckOrder || was === 'home') deckId = deckAt = 0; // another order begins at its beginning, as the list does
   deckOrder = order;
-  const i = all.findIndex((e) => +e.dataset.v === deckId);
-  deckAt = i >= 0 ? i : Math.max(0, Math.min(all.length - 1, Math.round(deckAt))); // gone: its neighbour
-  deckId = +all[deckAt].dataset.v;
-  measureDeck();
+  const i = deckRow.findIndex((e) => e.id === deckId);
+  deckAt = i >= 0 ? i : Math.max(0, Math.min(deckRow.length - 1, Math.round(deckAt))); // gone: its neighbour
+  deckId = deckRow[deckAt].id;
   paintDeck();
 }
 const showInDeck = (id) => {
@@ -318,13 +335,13 @@ const showInDeck = (id) => {
   placeDeck();
 };
 function turnDeck(to, ms) {
-  const all = deckSheets(),
+  const all = deckRow,
     goal = Math.max(0, Math.min(all.length - 1, to)),
     from = deckAt,
     began = performance.now();
   if (!all.length) return;
   cancelAnimationFrame(deckFrame);
-  deckId = +all[goal].dataset.v;
+  deckId = all[goal].id;
   ms ??= Math.min(1100, 320 + 70 * Math.abs(goal - from));
   const move = (now) => {
     const t = reducedMotion() ? 1 : Math.max(0, Math.min(1, (now - began) / ms)),
@@ -333,7 +350,16 @@ function turnDeck(to, ms) {
     deckFrame = t < 1 ? requestAnimationFrame(move) : 0;
     paintDeck();
     if (before !== deckFront) vibrate(8);
+    if (!deckFrame) return sayDeck();
+    // a phone that can't keep up gets a slightly coarser picture instead of a jerky one
+    if (last && now - last > 30 && ++slow > 8 && deckSharp > 1.25) {
+      deckSharp = Math.max(1.25, Math.min(devicePixelRatio || 1, deckSharp) * 0.75);
+      slow = 0;
+    }
+    last = now;
   };
+  let last = 0,
+    slow = 0;
   deckFrame = requestAnimationFrame(move);
 }
 const openDeck = () => {
@@ -355,27 +381,54 @@ const openDeck = () => {
 const deckStride = () => Math.max(84, $('deck').clientWidth * 0.34); // px of a swipe for one sheet
 const deckFromBar = (x) => {
   const r = $('deckbar').getBoundingClientRect();
-  return Math.round(((x - r.left - 16) / (r.width - 32)) * deckSheets().length - 0.5);
+  return Math.round(((x - r.left - 16) / (r.width - 32)) * deckRow.length - 0.5);
 };
+// Holding a sheet, or the text about it, opens its menu, as the dots do; so does a right click
+function holdDeck(target, x, y, byHand) {
+  const i = target.closest('#deckcard') ? deckFront : deckHit(x, y),
+    e = deckRow[i],
+    d = e && { a: 'cardmenu', v: String(e.id), n: String(e.count) };
+  if (!d || document.querySelector('dialog[open]') || (isGuest() && !guestMay(d))) return;
+  deckDrag = null;
+  deckHeld = true;
+  vibrate(15);
+  $('deckmenu')?.focus({ preventScroll: true }); // where it goes back to when the menu closes
+  actions.cardmenu(d);
+  // the menu as a whole, or its first line would look chosen, which is only meant for the keyboard
+  if (byHand) {
+    sheet.tabIndex = -1;
+    sheet.focus();
+  }
+}
 document.addEventListener('pointerdown', (e) => {
   deckDrag = null;
+  deckHeld = false;
+  clearTimeout(deckHold);
   if (e.button || !e.isPrimary || !$('deck')) return;
   const bar = !!e.target.closest?.('#deckbar');
   if (!bar && !e.target.closest?.('#deck, #deckcard')) return;
   if (!bar && e.clientX - $('phone').getBoundingClientRect().left < 24) return; // from the edge it is the phone's way back
   deckDrag = { bar, from: deckAt, x: e.clientX, y: e.clientY, going: bar, last: e.clientX, at: e.timeStamp, speed: 0 };
-  if (bar) turnDeck(deckFromBar(e.clientX));
+  if (bar) return turnDeck(deckFromBar(e.clientX));
+  const { target, clientX, clientY } = e;
+  deckHold = setTimeout(() => $('deck') && holdDeck(target, clientX, clientY, true), DECK_HOLD);
+});
+document.addEventListener('contextmenu', (e) => {
+  if (!e.target.closest?.('#deck, #deckcard')) return;
+  e.preventDefault();
+  if (!deckHeld) holdDeck(e.target, e.clientX, e.clientY, !!e.pointerType);
 });
 document.addEventListener('pointermove', (e) => {
   const d = deckDrag;
   if (!d || !e.isPrimary || !$('deck')) return;
   if (d.bar) {
-    const to = Math.max(0, Math.min(deckSheets().length - 1, deckFromBar(e.clientX)));
-    if (+deckSheets()[to].dataset.v !== deckId) turnDeck(to, 220);
+    const to = Math.max(0, Math.min(deckRow.length - 1, deckFromBar(e.clientX)));
+    if (deckRow[to].id !== deckId) turnDeck(to, 220);
     return;
   }
   if (!d.going) {
     const across = Math.abs(e.clientX - d.x);
+    if (Math.hypot(across, e.clientY - d.y) > 8) clearTimeout(deckHold);
     if (across < 8 || across < Math.abs(e.clientY - d.y)) return;
     d.going = true;
     cancelAnimationFrame(deckFrame); // caught while it was still moving
@@ -388,7 +441,7 @@ document.addEventListener('pointermove', (e) => {
   if (ms > 0) d.speed = d.speed * 0.4 + ((e.clientX - d.last) / ms) * 0.6;
   d.last = e.clientX;
   d.at = e.timeStamp;
-  const last = deckSheets().length - 1,
+  const last = deckRow.length - 1,
     to = d.from - (e.clientX - d.x) / deckStride(),
     over = to < 0 ? to : to > last ? to - last : 0, // past an end it gives way a little and comes back
     before = deckFront;
@@ -401,6 +454,8 @@ document.addEventListener('touchmove', (e) => deckDrag?.going && e.cancelable &&
 });
 for (const end of ['pointerup', 'pointercancel'])
   document.addEventListener(end, (e) => {
+    clearTimeout(deckHold);
+    if (deckHeld) deckLetGo = Date.now();
     const d = deckDrag;
     if (!d || !e.isPrimary) return;
     deckDrag = null;
@@ -417,17 +472,21 @@ for (const end of ['pointerup', 'pointercancel'])
 document.addEventListener(
   'click',
   (e) => {
-    if (Date.now() - deckLetGo < 400 && e.target.closest('#deck, #deckcard')) {
+    if (!$('deck')) return;
+    deckTap = [e.clientX, e.clientY];
+    if (e.detail && Date.now() - deckLetGo < 400 && (deckHeld || e.target.closest('#deck, #deckcard'))) {
       e.stopPropagation();
       e.preventDefault();
     }
   },
   true,
 );
+// a screen reader moves the slider itself
+document.addEventListener('input', (e) => e.target.id === 'deckslide' && turnDeck(e.target.value - 1));
 // on a computer: arrow keys, and two fingers sideways on a touchpad
 document.addEventListener('keydown', (e) => {
   if (!$('deck') || e.target.matches(TEXT_FIELDS) || document.querySelector('dialog[open]')) return;
-  const now = deckSheets().findIndex((x) => +x.dataset.v === deckId),
+  const now = deckRow.findIndex((x) => x.id === deckId),
     to = { ArrowRight: now + 1, ArrowLeft: now - 1, Home: 0, End: 1e9 }[e.key];
   if (to === undefined) return;
   e.preventDefault();
@@ -441,7 +500,7 @@ document.addEventListener(
     e.preventDefault();
     deckWheel += e.deltaX;
     if (Math.abs(deckWheel) < 50) return;
-    turnDeck(deckSheets().findIndex((x) => +x.dataset.v === deckId) + Math.sign(deckWheel));
+    turnDeck(deckRow.findIndex((x) => x.id === deckId) + Math.sign(deckWheel));
     deckWheel = 0;
   },
   { passive: false },
@@ -449,11 +508,15 @@ document.addEventListener(
 addEventListener('resize', () => $('deck') && placeDeck());
 
 Object.assign(actions, {
-  // the one in front opens, one at the side comes to the front
-  decktap(d) {
-    const i = deckSheets().findIndex((e) => e.dataset.v === d.v);
-    if (i === Math.round(deckAt)) actions.open(d);
-    else turnDeck(i);
+  // the one in front opens, one at the side comes to the front, and beside them it goes on by one
+  decktap() {
+    const hit = deckHit(...deckTap),
+      front = Math.round(deckAt),
+      r = $('deck').getBoundingClientRect(),
+      side = (deckTap[0] - r.left) / r.width - 0.5;
+    if (hit === front) actions.open({ v: deckRow[front].id, n: deckRow[front].count });
+    else if (hit >= 0) turnDeck(hit);
+    else if (Math.abs(side) > 0.15) turnDeck(front + Math.sign(side));
   },
   deck() {
     const v = $('view'),
@@ -462,7 +525,7 @@ Object.assign(actions, {
       first = v.scrollTop > 40 && [...document.querySelectorAll('#view [id^=p-]')].find((e) => e.getBoundingClientRect().top >= top); // prettier-ignore
     if (!deckOn()) deckId = first ? +first.dataset.v : 0;
     const id = deckOn() && deckAt ? deckId : 0;
-    state[deckKey()] = deckOn() ? 0 : 1;
+    state[deckKey()] = deckOn() || !getScene() ? 0 : 1;
     sortMenuOpen = 0;
     if (deckOn()) {
       deckOrder = deckOrderNow();

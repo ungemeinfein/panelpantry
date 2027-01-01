@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.95',
+    '1 Jan 2027, 10:30',
+    [
+      'The stack is now a real 3D scene with one lamp, in My stock and in Find: the sheets cast their shadows on each other and on the floor, and slanted edges are smooth.',
+      'Hold a sheet in the stack, or the text below it, and its options open. The three dots beside the text do the same.',
+      'The stack can be used with the keyboard and a screen reader: the bar at the bottom names each piece and moves the row.',
+      'A tap beside the sheets goes on by one.',
+    ],
+  ],
+  [
     '0.94',
     '1 Jan 2027, 10:07',
     [

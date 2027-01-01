@@ -269,7 +269,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
       cuts = f.st.includes('reserved') ? reservedLines().length : 0,
       size = minSizeText(f.l, f.w),
       any = f.m.length || f.t.length || size || f.st.length || !!f.txt?.trim(),
-      deck = state.deck && state.stock.length > 1 && found.length;
+      deck = deckOn() && state.stock.length > 1 && found.length;
     if (!state.stock.length && !state.uses.length)
       return {
         h: `<h1 class="vh">${tr('My stock')}</h1><h2>${tr('No stock yet.')}</h2>`,

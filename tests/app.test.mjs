@@ -258,8 +258,8 @@ test('of several alike it asks how many were used, and never takes more than the
 test('My stock as a stack: the switch, pushing through it, opening, and back to the cards at the same piece', () =>
   phone(async (page) => {
     const front = () => page.locator('#deckcard').getAttribute('data-v'),
-      place = async () => +(await page.locator('#deckbar').getAttribute('aria-valuenow')),
-      at = (n) => page.waitForFunction((n) => !document.querySelector('#deck.moving') && document.querySelector('#deckbar').ariaValueNow === String(n), n), // prettier-ignore
+      place = async () => +(await page.locator('#deckslide').inputValue()),
+      at = (n) => page.waitForFunction((n) => !document.querySelector('#deck.moving') && document.querySelector('#deckslide').value === String(n), n), // prettier-ignore
       swipe = (far) =>
         page.evaluate(async (far) => {
           const deck = document.querySelector('#deck'),
@@ -277,21 +277,8 @@ test('My stock as a stack: the switch, pushing through it, opening, and back to 
     assert.equal(await page.locator('#deck').count(), 0, 'the cards are the usual way');
     await page.tap('#deckswitch');
     const { stock } = await stored(page);
-    assert.equal(await page.locator('.sheet').count(), stock.length);
+    assert.equal(JSON.parse(await page.locator('#deck').getAttribute('data-row')).length, stock.length);
     await at(1);
-    // in the rack every sheet stands in front of the one to its right, so the corner with the number is never covered
-    const rack = await page
-      .locator('.sheet')
-      .evaluateAll((all) => all.filter((e) => e.style.display !== 'none').map((e) => +e.style.zIndex));
-    assert.deepEqual(
-      rack,
-      [...rack].sort((a, b) => b - a),
-    );
-    // of several alike up to three are drawn
-    const slabs = await page
-      .locator('.sheet')
-      .evaluateAll((all) => all.map((e) => [e.dataset.v, e.querySelectorAll('.slab').length]));
-    for (const [id, n] of slabs) assert.equal(n, Math.min(3, stock.find((p) => p.id === +id).q));
     await swipe(150);
     await at(1); // it has a beginning
     await swipe(-100);
@@ -299,11 +286,38 @@ test('My stock as a stack: the switch, pushing through it, opening, and back to 
     const second = await front();
     await page.waitForTimeout(450); // that long a tap after a swipe is ignored
     // one at the side comes to the front, the one in front opens
-    await page.evaluate(() => document.querySelectorAll('.sheet')[2].click());
-    await at(3);
+    const box = await page.locator('#deck').boundingBox(),
+      spot = (x) => [box.x + box.width * x, box.y + box.height - 62], // just above the floor
+      gone = (v) => page.waitForFunction((v) => !document.querySelector('#deck.moving') && document.querySelector('#deckcard').dataset.v !== v, v); // prettier-ignore
+    await page.touchscreen.tap(...spot(0.8));
+    await gone(second);
     const third = await front();
     assert.notEqual(third, second);
-    await page.evaluate(() => document.querySelectorAll('.sheet')[2].click());
+    // holding it opens its menu and nothing else, the dots do the same
+    for (const press of ['hold', 'dots']) {
+      if (press === 'dots') await page.tap('#deckmenu');
+      else {
+        await page.mouse.move(...spot(0.5));
+        await page.mouse.down();
+        await page.waitForSelector('#c-quickedit');
+        await page.mouse.up();
+      }
+      assert.equal(await page.locator('#c-quickedit').getAttribute('data-v'), third);
+      await page.goBack();
+      await page.waitForSelector('dialog[open]', { state: 'detached' });
+    }
+    // for a screen reader: a slider that names the piece and moves the row
+    const slide = page.locator('#deckslide'),
+      name = await slide.getAttribute('aria-valuetext');
+    const was = await place(),
+      set = (n) => slide.evaluate((e, n) => ((e.value = n), e.dispatchEvent(new Event('input', { bubbles: true }))), n);
+    await set(1);
+    await gone(third);
+    assert.notEqual(await slide.getAttribute('aria-valuetext'), name);
+    assert.match(await slide.getAttribute('aria-valuetext'), /mm\. 1 of \d+$/);
+    await set(was);
+    await page.waitForFunction((v) => !document.querySelector('#deck.moving') && document.querySelector('#deckcard').dataset.v === v, third); // prettier-ignore
+    await page.touchscreen.tap(...spot(0.5));
     await page.waitForSelector('#use');
     assert.equal((await stored(page)).id, +third);
     await page.tap('#back');
@@ -349,13 +363,17 @@ test('what Find has found as a stack: remembered by itself, in the order of the 
       fit = (await ids('#hits [id^=p-]')).length;
     assert.ok(fit > 1 && cards.length > fit);
     await page.tap('#deckswitch');
-    assert.deepEqual(await ids('.sheet'), cards, 'the same pieces in the same order');
+    assert.deepEqual(
+      JSON.parse(await page.locator('#deck').getAttribute('data-row')).map(([id]) => String(id)),
+      cards,
+      'the same pieces in the same order',
+    );
     assert.equal(await page.locator('#deckcard').getAttribute('data-n'), '1');
     await page.keyboard.press('End');
-    await page.waitForFunction((n) => !document.querySelector('#deck.moving') && document.querySelector('#deckbar').ariaValueNow === String(n), cards.length); // prettier-ignore
+    await page.waitForFunction((n) => !document.querySelector('#deck.moving') && document.querySelector('#deckslide').value === String(n), cards.length); // prettier-ignore
     assert.match(await page.locator('#deckcard').innerText(), /measure first/);
     await page.keyboard.press('Home');
-    await page.waitForFunction(() => !document.querySelector('#deck.moving') && document.querySelector('#deckbar').ariaValueNow === '1'); // prettier-ignore
+    await page.waitForFunction(() => !document.querySelector('#deck.moving') && document.querySelector('#deckslide').value === '1'); // prettier-ignore
     // it opens with the cut, as a card does
     await page.tap('#deckcard');
     await page.waitForSelector('#use');
@@ -363,11 +381,11 @@ test('what Find has found as a stack: remembered by itself, in the order of the 
     assert.deepEqual([String(id), cut], [cards[0], 1]);
     await page.tap('#back');
     await page.keyboard.press('ArrowRight');
-    await page.waitForFunction(() => document.querySelector('#deckbar').ariaValueNow === '2');
+    await page.waitForFunction(() => document.querySelector('#deckslide').value === '2');
     // remembered, and the next search starts at its beginning
     await page.tap('#home');
     await find('600', '400', '1');
-    assert.equal(await page.locator('#deckbar').getAttribute('aria-valuenow'), '1');
+    assert.equal(await page.locator('#deckslide').inputValue(), '1');
     await page.tap('#deckswitch');
     await page.tap('#home');
     await page.tap('#b-start-stock');
