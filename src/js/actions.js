@@ -228,6 +228,7 @@ const actions = {
       state.hist.push('piece');
       shownScreen = 'next';
     } else {
+      if (deckOn()) state.flat = 0; // the sheet of the stack turns into the drawing, which it couldn't into a cutting plan
       state.trail = [];
       openedFrom = { v: state.v, top: $('view').scrollTop };
     }

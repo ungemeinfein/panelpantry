@@ -433,6 +433,7 @@ test('what Find has found as a stack: remembered by itself, in the order of the 
     const cards = await ids('#view [id^=p-]'),
       fit = (await ids('#hits [id^=p-]')).length;
     assert.ok(fit > 1 && cards.length > fit);
+    await page.tap('#flat'); // the cards as cutting plans
     const bars = await barsAt(page);
     await page.tap('#deckswitch');
     assert.deepEqual(await barsAt(page), bars, 'nothing above the list moves');
@@ -450,6 +451,7 @@ test('what Find has found as a stack: remembered by itself, in the order of the 
     // it opens with the cut, as a card does
     await page.tap('#deckcard');
     await page.waitForSelector('#use');
+    assert.equal(await page.locator('#view canvas[data-big]').getAttribute('data-plan'), '3d', 'never as a plan: it turns from the stack into the drawing'); // prettier-ignore
     const { id, cut } = await stored(page);
     assert.deepEqual([String(id), cut], [cards[0], 1]);
     await page.tap('#back');

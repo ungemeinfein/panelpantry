@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.100.3',
+    '1 Jan 2027, 13:35',
+    [
+      'A piece opened from the stack always shows its 3D view first, also when the cutting plan was the last thing looked at. From the cards it stays as it was.',
+    ],
+  ],
+  [
     '0.100.2',
     '1 Jan 2027, 13:31',
     [

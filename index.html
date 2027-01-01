@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YeZutCBGaThOW2vH7SfgtPuCsDd7BdpNUNQJfHpRhfM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Tzeen71WBFUoo67gwThCdNIe7HYy8fbHTnxnvl9RffU=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -12486,6 +12486,13 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.100.3',
+    '1 Jan 2027, 13:35',
+    [
+      'A piece opened from the stack always shows its 3D view first, also when the cutting plan was the last thing looked at. From the cards it stays as it was.',
+    ],
+  ],
+  [
     '0.100.2',
     '1 Jan 2027, 13:31',
     [
@@ -16982,6 +16989,7 @@ const actions = {
       state.hist.push('piece');
       shownScreen = 'next';
     } else {
+      if (deckOn()) state.flat = 0; // the sheet of the stack turns into the drawing, which it couldn't into a cutting plan
       state.trail = [];
       openedFrom = { v: state.v, top: $('view').scrollTop };
     }
@@ -28934,7 +28942,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-694eacb4') {
+    if (all.length && all.at(-1) !== 'sheet-stock-15ca46d5') {
       due = true;
       swap();
     }
