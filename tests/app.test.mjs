@@ -255,6 +255,13 @@ test('of several alike it asks how many were used, and never takes more than the
     assert.equal((await stored(page)).v, 'stock', 'it has no page any more');
   }));
 
+const barsAt = (page) =>
+  page.locator('.filters, .pills, .links.sort, #sort, #flip, #deckswitch').evaluateAll((all) =>
+    all.map((e) => {
+      const { x, y, width, height } = e.getBoundingClientRect();
+      return [e.id || e.className, x, y, width, height];
+    }),
+  );
 test('My stock as a stack: the switch, pushing through it, opening, and back to the cards at the same piece', () =>
   phone(async (page) => {
     const front = () => page.locator('#deckcard').getAttribute('data-v'),
@@ -275,7 +282,9 @@ test('My stock as a stack: the switch, pushing through it, opening, and back to 
         }, far);
     await page.tap('#b-start-stock');
     assert.equal(await page.locator('#deck').count(), 0, 'the cards are the usual way');
+    const bars = await barsAt(page);
     await page.tap('#deckswitch');
+    assert.deepEqual(await barsAt(page), bars, 'nothing above the list moves');
     const { stock } = await stored(page);
     assert.equal(JSON.parse(await page.locator('#deck').getAttribute('data-row')).length, stock.length);
     await at(1);
@@ -362,7 +371,9 @@ test('what Find has found as a stack: remembered by itself, in the order of the 
     const cards = await ids('#view [id^=p-]'),
       fit = (await ids('#hits [id^=p-]')).length;
     assert.ok(fit > 1 && cards.length > fit);
+    const bars = await barsAt(page);
     await page.tap('#deckswitch');
+    assert.deepEqual(await barsAt(page), bars, 'nothing above the list moves');
     assert.deepEqual(
       JSON.parse(await page.locator('#deck').getAttribute('data-row')).map(([id]) => String(id)),
       cards,

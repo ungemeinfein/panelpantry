@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Bb8VkrOstB/sQe/JNeQytXPJhpMTr8QZVZb5qR9jS8Y='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-87Kum6LyB0p2NUUPls4JTEx5dYKyxqGjBHVyGwn0iWg='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -1129,6 +1129,23 @@ function writeLetters(g, s, spot, colour, outline) {
   each((...a) => g.fillText(...a));
   g.restore();
 }
+// The number in the top right corner of a piece that stands upright: how high the letters are, how far from the edges, and what it covers,
+// as x and y from, x and y to, along and across from there. The same for every drawing, whatever the unit of W and L, one of which is 1 / k px.
+// Left out (0) where it can't be read, or where a cut would run through it
+const NUMBER_SIZE = 20, // px, in lists and in the stack
+  NUMBER_SIZE_BIG = 26; // on the page of a piece
+const ruled = document.createElement('canvas').getContext('2d');
+function numberOnWood(no, W, L, k, most) {
+  ruled.font = LETTERING;
+  const wide = ruled.measureText(no).width / 100,
+    high = Math.min(most / k, (W * 0.55) / wide, L * 0.16),
+    m = Math.min(high * 0.55, W * 0.12),
+    box = [L - m - high * 0.75, m, L - m, m + wide * high];
+  return no && high * k >= 10 ? { high, m, box, middle: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] } : 0;
+}
+const onNumber = ({ box, m }, [x1, y1, x2, y2]) =>
+  x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2;
+const aroundNumber = ({ box }, [x, y, l, b]) => x <= box[0] && y <= box[1] && x + l >= box[2] && y + b >= box[3];
 // a dark pen, or chalk where the wood itself is dark
 const penFor = (p) => {
   const [r, g, b] = paintTexture(p.m, p.t, 'top', 100, 100)
@@ -1589,21 +1606,14 @@ function paintBox(cv) {
   // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
   const no = (!mini && cv.dataset.no) || (p.no ? shortLabel(p) : ''); // in a list, several alike show what they share
   if (!live && no) {
-    g.font = font(100, 650);
-    const wide = g.measureText(no).width / 100,
-      high = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),
-      m = Math.min(high * 0.55, W * 0.12),
-      box = [L - m - high * 0.75, m, L - m, m + wide * high], // x and y from, x and y to
-      hits = ([x1, y1, x2, y2]) =>
-        x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2,
+    const spot = numberOnWood(no, W, L, k, big ? NUMBER_SIZE_BIG : NUMBER_SIZE),
+      hits = (area) => onNumber(spot, area),
       crossed = P.some(([x, y, l, b]) => {
-        const whole = x <= box[0] && y <= box[1] && x + l >= box[2] && y + b >= box[3];
-        if (!whole || mixed) return hits([x, y, x + l, y + b]);
+        if (!spot || !aroundNumber(spot, [x, y, l, b]) || mixed) return spot && hits([x, y, x + l, y + b]);
         const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
         return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
       });
-    if (high * k >= 10 && !crossed)
-      writeOnTop(no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], high, penFor(p));
+    if (spot && !crossed) writeOnTop(no, spot.middle, [0, -1], spot.high, penFor(p));
   }
   // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
   const tags = [];

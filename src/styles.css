@@ -4818,7 +4818,6 @@ button small > .ral {
 #view:has(#deck) {
   display: flex;
   flex-direction: column;
-  gap: 14px;
   padding-bottom: max(10px, env(safe-area-inset-bottom));
 }
 #view:has(#deck) > * {
@@ -4836,7 +4835,7 @@ button small > .ral {
 #hits > #deck {
   position: relative;
   isolation: isolate; /* the sheets lie in front of each other, never in front of the sort menu */
-  flex: 1 0 clamp(180px, 29vh, 300px);
+  flex: 1 0 clamp(170px, 27vh, 300px);
   max-height: 560px;
   margin-inline: calc(var(--side) * -1);
   overflow: hidden;
@@ -4991,9 +4990,6 @@ button small > .ral {
 }
 .links.sort:has(#deckswitch) h1 {
   margin-right: auto;
-}
-#view:has(#deck) > .links.sort:has(h1) {
-  margin-top: 6px;
 }
 /* in German the line in Find is too long for a phone, so what fits stands above it */
 @media (max-width: 439px) {

@@ -79,14 +79,6 @@ const deckSwitch = () =>
     ? `<button id="deckswitch" data-a="deck" aria-label="${deckOn() ? tr('Show as cards') : tr('Show as a stack')}">${icon(deckOn() ? 'cards' : 'deck')}</button>`
     : '';
 
-// The number on a sheet: how high, how wide, and how far from the corner; 0 = can't be read
-const ruled = document.createElement('canvas').getContext('2d');
-const deckNumber = (e, no) => {
-  ruled.font = LETTERING;
-  const wide = ruled.measureText(no || '').width / 100,
-    high = Math.min(23, (e.wide * 0.6) / (wide || 1), e.high * 0.16);
-  return no && high >= 9 ? { high, room: wide * high, m: Math.min(high * 0.5, e.wide * 0.12) } : { high: 0, room: 0, m: 0 }; // prettier-ignore
-};
 // what is in the row, and how big each sheet is on the screen; all by the same measure
 function measureDeck() {
   const box = $('deck'),
@@ -110,8 +102,14 @@ function measureDeck() {
     e.slabs = Array.from({ length: Math.min(3, p.q) }, (_, i) => i * (e.deep + SLAB_GAP));
     e.depth = e.slabs.at(-1) + e.deep;
     e.areas = drawnAreas(p, neededSize(), e.count);
-    e.number = deckNumber(e, e.areas.no);
-    e.strip = Math.max(DECK_STRIP, (e.number.room + e.number.m + 7) * Math.cos(DECK_TURN));
+    const [[, upper], [, lower]] = [0, 10].map((y) => sceneSpot(deckCamera, [0, e.high - y, deckFrontZ(e)])),
+      near = (lower - upper) / 10 / Math.cos(SCENE_TILT);
+    e.cuts = e.count ? e.areas.at || cutPlaces(cutLayout(p, neededSize()), e.count) : [];
+    // the number has the size it has on the cards once the sheet is in front, where it is nearer and so looks bigger than it is. It is
+    // left out where it is there
+    e.number = numberOnWood(e.areas.no || '', e.wide, e.high, 1, NUMBER_SIZE / near);
+    if (e.number && e.cuts.map((c) => c.map((v) => v * k)).some((c) => !aroundNumber(e.number, c) && onNumber(e.number, [c[0], c[1], c[0] + c[2], c[1] + c[3]]))) e.number = 0; // prettier-ignore
+    e.strip = Math.max(DECK_STRIP, e.number && (e.number.box[3] + 7) * Math.cos(DECK_TURN));
     // the wood of its edges and of those behind it, shared by all of the same kind: [picture, share of it, turned]
     const across = showsGrain(p.m) && !!p.g,
       edge = (along, long) => {
@@ -144,8 +142,8 @@ function paintSheet(e) {
   g.drawImage(wood, 0, 0, wood.width * sx, wood.height * sy, 0, 0, ...(turned ? [face.height, face.width] : [face.width, face.height])); // prettier-ignore
   g.restore();
   const k = face.height / longSide(p),
-    n = neededSize(),
-    area = ([x, y, l, b]) => [y * k, x * k, b * k, l * k],
+    // measured from the lower right corner, so they lie to the number as on the other drawings
+    area = ([x, y, l, b]) => [face.width - (y + b) * k, face.height - (x + l) * k, b * k, l * k],
     outline = ([x, y, w, h]) => g.strokeRect(x + d, y + d, w - 2 * d, h - 2 * d);
   // what is reserved, grey and hatched as on every other drawing
   for (const held of areas.held) {
@@ -173,7 +171,7 @@ function paintSheet(e) {
   }
   // what Find would cut from it, red as everywhere
   const red = getComputedStyle($('deck')).getPropertyValue('--cut');
-  for (const cut of e.count ? areas.at || cutPlaces(cutLayout(p, n), e.count) : []) {
+  for (const cut of e.cuts) {
     g.globalAlpha = 0.24;
     g.fillStyle = red;
     g.fillRect(...area(cut));
@@ -183,9 +181,10 @@ function paintSheet(e) {
     outline(area(cut));
   }
   // the number, written on the wood in the top right corner as on every other drawing, and left out where it can't be read
-  const { high, room, m } = e.number;
-  if (areas.no && high)
-    writeLetters(g, areas.no, (u, v) => [(e.wide - m - room / 2 + (u * high) / 100) * d, (m + high * 0.4 - (v * high) / 100) * d], penFor(p)); // prettier-ignore
+  if (e.number) {
+    const { high, middle } = e.number;
+    writeLetters(g, areas.no, (u, v) => [(e.wide - middle[1] + (u * high) / 100) * d, (e.high - middle[0] - (v * high) / 100) * d], penFor(p)); // prettier-ignore
+  }
   e.face = [face, 1, 1, 0];
 }
 function forgetSheet(e) {
@@ -193,6 +192,7 @@ function forgetSheet(e) {
   dropPicture(e.face[0]);
   e.face = e.plain;
 }
+const deckFrontZ = (e) => e.wide * Math.sin(DECK_REST) + e.depth * Math.cos(DECK_REST) + 14;
 // Where everything stands with sheet c in front, by number: its near right corner [x, z] and its angle
 function deckPlaces(all, c) {
   const out = new Map(),
@@ -209,7 +209,7 @@ function deckPlaces(all, c) {
       return all[i - 1].depth * sin + Math.max(all[i].strip / seen, all[i - 1].depth * 0.45 + 8) + apart;
     };
   // pulled out far enough to stand in front of all the others
-  out.set(c, [half - edge / 2, front.wide * Math.sin(DECK_REST) + front.depth * Math.cos(DECK_REST) + 14, DECK_REST]);
+  out.set(c, [half - edge / 2, deckFrontZ(front), DECK_REST]);
   for (let i = c + 1, x = half + edge / 2 + DECK_GAP; all[i] && i <= c + DECK_NEAR + 1; i++) {
     x += i === c + 1 ? all[i].wide * cos * 1.06 + (all[i].group !== front.group ? DECK_APART : 0) : step(i, x);
     out.set(i, [x, 0, DECK_TURN]);

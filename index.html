@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VkpTAduRHN/IqQHPUAGoXwA+ytxFJrc/lZvL2tJDvLM=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Fz53cvzTPpYbgt/JsRpopFwOt7pzfJ+jKHSUQEQBh9Y=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4835,7 +4835,6 @@ button small > .ral {
 #view:has(#deck) {
   display: flex;
   flex-direction: column;
-  gap: 14px;
   padding-bottom: max(10px, env(safe-area-inset-bottom));
 }
 #view:has(#deck) > * {
@@ -4853,7 +4852,7 @@ button small > .ral {
 #hits > #deck {
   position: relative;
   isolation: isolate; /* the sheets lie in front of each other, never in front of the sort menu */
-  flex: 1 0 clamp(180px, 29vh, 300px);
+  flex: 1 0 clamp(170px, 27vh, 300px);
   max-height: 560px;
   margin-inline: calc(var(--side) * -1);
   overflow: hidden;
@@ -5008,9 +5007,6 @@ button small > .ral {
 }
 .links.sort:has(#deckswitch) h1 {
   margin-right: auto;
-}
-#view:has(#deck) > .links.sort:has(h1) {
-  margin-top: 6px;
 }
 /* in German the line in Find is too long for a phone, so what fits stands above it */
 @media (max-width: 439px) {
@@ -11363,6 +11359,23 @@ function writeLetters(g, s, spot, colour, outline) {
   each((...a) => g.fillText(...a));
   g.restore();
 }
+// The number in the top right corner of a piece that stands upright: how high the letters are, how far from the edges, and what it covers,
+// as x and y from, x and y to, along and across from there. The same for every drawing, whatever the unit of W and L, one of which is 1 / k px.
+// Left out (0) where it can't be read, or where a cut would run through it
+const NUMBER_SIZE = 20, // px, in lists and in the stack
+  NUMBER_SIZE_BIG = 26; // on the page of a piece
+const ruled = document.createElement('canvas').getContext('2d');
+function numberOnWood(no, W, L, k, most) {
+  ruled.font = LETTERING;
+  const wide = ruled.measureText(no).width / 100,
+    high = Math.min(most / k, (W * 0.55) / wide, L * 0.16),
+    m = Math.min(high * 0.55, W * 0.12),
+    box = [L - m - high * 0.75, m, L - m, m + wide * high];
+  return no && high * k >= 10 ? { high, m, box, middle: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] } : 0;
+}
+const onNumber = ({ box, m }, [x1, y1, x2, y2]) =>
+  x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2;
+const aroundNumber = ({ box }, [x, y, l, b]) => x <= box[0] && y <= box[1] && x + l >= box[2] && y + b >= box[3];
 // a dark pen, or chalk where the wood itself is dark
 const penFor = (p) => {
   const [r, g, b] = paintTexture(p.m, p.t, 'top', 100, 100)
@@ -11823,21 +11836,14 @@ function paintBox(cv) {
   // handwriting it stays there and turns with the wood. Left out where it can't be read or a cut would run through it.
   const no = (!mini && cv.dataset.no) || (p.no ? shortLabel(p) : ''); // in a list, several alike show what they share
   if (!live && no) {
-    g.font = font(100, 650);
-    const wide = g.measureText(no).width / 100,
-      high = Math.min((big ? 26 : 20) / k, (W * 0.55) / wide, L * 0.16),
-      m = Math.min(high * 0.55, W * 0.12),
-      box = [L - m - high * 0.75, m, L - m, m + wide * high], // x and y from, x and y to
-      hits = ([x1, y1, x2, y2]) =>
-        x1 < box[2] + m / 2 && x2 > box[0] - m / 2 && y1 < box[3] + m / 2 && y2 > box[1] - m / 2,
+    const spot = numberOnWood(no, W, L, k, big ? NUMBER_SIZE_BIG : NUMBER_SIZE),
+      hits = (area) => onNumber(spot, area),
       crossed = P.some(([x, y, l, b]) => {
-        const whole = x <= box[0] && y <= box[1] && x + l >= box[2] && y + b >= box[3];
-        if (!whole || mixed) return hits([x, y, x + l, y + b]);
+        if (!spot || !aroundNumber(spot, [x, y, l, b]) || mixed) return spot && hits([x, y, x + l, y + b]);
         const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
         return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
       });
-    if (high * k >= 10 && !crossed)
-      writeOnTop(no, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], [0, -1], high, penFor(p));
+    if (spot && !crossed) writeOnTop(no, spot.middle, [0, -1], spot.high, penFor(p));
   }
   // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
   const tags = [];
@@ -12127,6 +12133,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.95.1',
+    '1 Jan 2027, 10:53',
+    [
+      'Changing between cards and stack no longer moves the filters and the sorting, in My stock and in Find. For that, the switch “3D view / Cutting plan” in Find now stands below the line with the sorting.',
+      'The number in the top right corner of a sheet in the stack has the same size as on the cards.',
+      'Cuts and reserved areas lie in the same corner of a sheet in the stack as on all other drawings.',
+    ],
+  ],
   [
     '0.95',
     '1 Jan 2027, 10:30',
@@ -14550,7 +14565,8 @@ const allFrom = (n, more, sheets) =>
     : more
       ? tr`The other ${n} from ${sheets} sheets`
       : tr`All ${n} from ${sheets} sheets`;
-// What fits: whole pieces, several cuts from as few sheets as possible, and near misses.
+// What fits: whole pieces, several cuts from as few sheets as possible, and near misses. As [heading, what is below it]: the switch for
+// the drawings goes in between, so the heading and the sorting stay where they are when the stack, which has no such switch, takes over
 function resultsHtml() {
   // when any material will do, solid wood goes last, so a quick jig doesn't eat the oak
   const f = state.find,
@@ -14591,7 +14607,7 @@ function resultsHtml() {
       (b.missing
         ? `<div class="short">${icon('warn')}<div><h1>${have ? tr`${have} of ${want} fit` : tr('Nothing more in stock')}</h1><p>${tr`${b.missing} still missing`}</p></div></div>`
         : `<h1>${allFrom(want, f.got, b.sheets)}</h1>`);
-    h += ul(
+    let below = ul(
       b.cuts.map((c) =>
         resultCard(
           c.p,
@@ -14604,34 +14620,40 @@ function resultsHtml() {
       ),
     );
     if (b.missing && ok.some((p) => cutLayout(p, n, 0).cap > cutLayout(p, n).cap))
-      h += `<p>${tr('With no room to spare you might get more. Measure first.')}</p>`;
-    if (b.missing && tight.length) h += `<h2>${tr('Might just work')}</h2>` + close();
-    return h;
+      below += `<p>${tr('With no room to spare you might get more. Measure first.')}</p>`;
+    if (b.missing && tight.length) below += `<h2>${tr('Might just work')}</h2>` + close();
+    return [h, below];
   }
-  let h = '';
+  let h = '',
+    below = '';
   const more = (p) => {
       const [room] = n[1] ? roomsOf(p, n) : [],
         c = room && room.tier < 3 ? room.cap : 0;
       return c > 1 ? tr`Room for ${c}` : '';
     },
     one = (p) => resultCard(p, n, n[1] ? 1 : 0, more(p));
-  if (ok.length === 1) h = `<h1>${tr('This one fits')}</h1>` + ul(ok.map(one));
+  if (ok.length === 1) [h, below] = [`<h1>${tr('This one fits')}</h1>`, ul(ok.map(one))];
   if (ok.length > 1) {
     const { by, compare } = sorting();
     ok.sort((a, b) => (by === 'waste' && first(a, b)) || compare(a, b) || asc(a, b));
     h = `<div class="links sort"><h1>${tr`${ok.length} fit`}</h1>${sortButtons(language === 'de')}${deckSwitch()}</div>`;
     // as a stack, what might just work stands at the end of the row, with the same words below it
     if (deckOn())
-      return `${h}<div id="hits">${deckHtml([...deckGroups(ok, 1), ...(tight.length ? [tight] : [])], (p) =>
-        tight.includes(p)
-          ? { tag: tightText(slack(p, n)) }
-          : { count: n[1] ? 1 : 0, tag: n[1] && tightFit(p, n, 1), extra: more(p) },
-      )}</div>`;
-    h += `<div id="hits">${ul(ok.map(one))}</div>`;
+      return [
+        h,
+        `<div id="hits">${deckHtml([...deckGroups(ok, 1), ...(tight.length ? [tight] : [])], (p) =>
+          tight.includes(p)
+            ? { tag: tightText(slack(p, n)) }
+            : { count: n[1] ? 1 : 0, tag: n[1] && tightFit(p, n, 1), extra: more(p) },
+        )}</div>`,
+      ];
+    below = `<div id="hits">${ul(ok.map(one))}</div>`;
   }
   // an exact fit may still do; anything smaller is a miss and has to look like one
-  if (tight.length && (ok.length || tight.some((p) => slack(p, n) >= 0)))
-    h += (ok.length ? `<h2>${tr('Might just work')}</h2>` : `<h1>${tr('Might just fit')}</h1>`) + close();
+  if (tight.length && (ok.length || tight.some((p) => slack(p, n) >= 0))) {
+    if (ok.length) below += `<h2>${tr('Might just work')}</h2>${close()}`;
+    else [h, below] = [`<h1>${tr('Might just fit')}</h1>`, close()];
+  }
   if (!h) {
     const off = (p) => Math.min(...f.t.map((t) => Math.abs(p.t - t))),
       off1 = (p) => {
@@ -14666,7 +14688,7 @@ function resultsHtml() {
     if (small.length || other.length)
       h += `<section class="misses"><h2>${tr('Close, but not a match')}</h2>${listHtml([...small.map((p) => miss(p, says(p), 0)), ...other.map((p) => miss(p, [off1(p)], n[1] ? 1 : 0))])}</section>`;
   }
-  return h;
+  return [h, below];
 }
 
 /* ==== screens.js ==== */
@@ -14729,12 +14751,13 @@ const screens = {
   },
   results() {
     const f = state.find,
-      found = resultsHtml();
+      [top, found] = resultsHtml();
     return {
       h:
         (f.heard && !f.got ? `<p class="heard">“${esc(f.say.trim())}”</p>` : '') +
         searchPills(4) +
         (f.heard && !f.got ? f.open.map((x) => `<p class="hint">${esc(x)}.</p>`).join('') : '') +
+        top +
         planSwitchFor(found) +
         found,
       b:
@@ -20361,14 +20384,6 @@ const deckSwitch = () =>
     ? `<button id="deckswitch" data-a="deck" aria-label="${deckOn() ? tr('Show as cards') : tr('Show as a stack')}">${icon(deckOn() ? 'cards' : 'deck')}</button>`
     : '';
 
-// The number on a sheet: how high, how wide, and how far from the corner; 0 = can't be read
-const ruled = document.createElement('canvas').getContext('2d');
-const deckNumber = (e, no) => {
-  ruled.font = LETTERING;
-  const wide = ruled.measureText(no || '').width / 100,
-    high = Math.min(23, (e.wide * 0.6) / (wide || 1), e.high * 0.16);
-  return no && high >= 9 ? { high, room: wide * high, m: Math.min(high * 0.5, e.wide * 0.12) } : { high: 0, room: 0, m: 0 }; // prettier-ignore
-};
 // what is in the row, and how big each sheet is on the screen; all by the same measure
 function measureDeck() {
   const box = $('deck'),
@@ -20392,8 +20407,14 @@ function measureDeck() {
     e.slabs = Array.from({ length: Math.min(3, p.q) }, (_, i) => i * (e.deep + SLAB_GAP));
     e.depth = e.slabs.at(-1) + e.deep;
     e.areas = drawnAreas(p, neededSize(), e.count);
-    e.number = deckNumber(e, e.areas.no);
-    e.strip = Math.max(DECK_STRIP, (e.number.room + e.number.m + 7) * Math.cos(DECK_TURN));
+    const [[, upper], [, lower]] = [0, 10].map((y) => sceneSpot(deckCamera, [0, e.high - y, deckFrontZ(e)])),
+      near = (lower - upper) / 10 / Math.cos(SCENE_TILT);
+    e.cuts = e.count ? e.areas.at || cutPlaces(cutLayout(p, neededSize()), e.count) : [];
+    // the number has the size it has on the cards once the sheet is in front, where it is nearer and so looks bigger than it is. It is
+    // left out where it is there
+    e.number = numberOnWood(e.areas.no || '', e.wide, e.high, 1, NUMBER_SIZE / near);
+    if (e.number && e.cuts.map((c) => c.map((v) => v * k)).some((c) => !aroundNumber(e.number, c) && onNumber(e.number, [c[0], c[1], c[0] + c[2], c[1] + c[3]]))) e.number = 0; // prettier-ignore
+    e.strip = Math.max(DECK_STRIP, e.number && (e.number.box[3] + 7) * Math.cos(DECK_TURN));
     // the wood of its edges and of those behind it, shared by all of the same kind: [picture, share of it, turned]
     const across = showsGrain(p.m) && !!p.g,
       edge = (along, long) => {
@@ -20426,8 +20447,8 @@ function paintSheet(e) {
   g.drawImage(wood, 0, 0, wood.width * sx, wood.height * sy, 0, 0, ...(turned ? [face.height, face.width] : [face.width, face.height])); // prettier-ignore
   g.restore();
   const k = face.height / longSide(p),
-    n = neededSize(),
-    area = ([x, y, l, b]) => [y * k, x * k, b * k, l * k],
+    // measured from the lower right corner, so they lie to the number as on the other drawings
+    area = ([x, y, l, b]) => [face.width - (y + b) * k, face.height - (x + l) * k, b * k, l * k],
     outline = ([x, y, w, h]) => g.strokeRect(x + d, y + d, w - 2 * d, h - 2 * d);
   // what is reserved, grey and hatched as on every other drawing
   for (const held of areas.held) {
@@ -20455,7 +20476,7 @@ function paintSheet(e) {
   }
   // what Find would cut from it, red as everywhere
   const red = getComputedStyle($('deck')).getPropertyValue('--cut');
-  for (const cut of e.count ? areas.at || cutPlaces(cutLayout(p, n), e.count) : []) {
+  for (const cut of e.cuts) {
     g.globalAlpha = 0.24;
     g.fillStyle = red;
     g.fillRect(...area(cut));
@@ -20465,9 +20486,10 @@ function paintSheet(e) {
     outline(area(cut));
   }
   // the number, written on the wood in the top right corner as on every other drawing, and left out where it can't be read
-  const { high, room, m } = e.number;
-  if (areas.no && high)
-    writeLetters(g, areas.no, (u, v) => [(e.wide - m - room / 2 + (u * high) / 100) * d, (m + high * 0.4 - (v * high) / 100) * d], penFor(p)); // prettier-ignore
+  if (e.number) {
+    const { high, middle } = e.number;
+    writeLetters(g, areas.no, (u, v) => [(e.wide - middle[1] + (u * high) / 100) * d, (e.high - middle[0] - (v * high) / 100) * d], penFor(p)); // prettier-ignore
+  }
   e.face = [face, 1, 1, 0];
 }
 function forgetSheet(e) {
@@ -20475,6 +20497,7 @@ function forgetSheet(e) {
   dropPicture(e.face[0]);
   e.face = e.plain;
 }
+const deckFrontZ = (e) => e.wide * Math.sin(DECK_REST) + e.depth * Math.cos(DECK_REST) + 14;
 // Where everything stands with sheet c in front, by number: its near right corner [x, z] and its angle
 function deckPlaces(all, c) {
   const out = new Map(),
@@ -20491,7 +20514,7 @@ function deckPlaces(all, c) {
       return all[i - 1].depth * sin + Math.max(all[i].strip / seen, all[i - 1].depth * 0.45 + 8) + apart;
     };
   // pulled out far enough to stand in front of all the others
-  out.set(c, [half - edge / 2, front.wide * Math.sin(DECK_REST) + front.depth * Math.cos(DECK_REST) + 14, DECK_REST]);
+  out.set(c, [half - edge / 2, deckFrontZ(front), DECK_REST]);
   for (let i = c + 1, x = half + edge / 2 + DECK_GAP; all[i] && i <= c + DECK_NEAR + 1; i++) {
     x += i === c + 1 ? all[i].wide * cos * 1.06 + (all[i].group !== front.group ? DECK_APART : 0) : step(i, x);
     out.set(i, [x, 0, DECK_TURN]);
@@ -27155,7 +27178,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-cf782975') {
+    if (all.length && all.at(-1) !== 'sheet-stock-7a5c7502') {
       due = true;
       swap();
     }

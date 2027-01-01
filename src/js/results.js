@@ -15,7 +15,8 @@ const allFrom = (n, more, sheets) =>
     : more
       ? tr`The other ${n} from ${sheets} sheets`
       : tr`All ${n} from ${sheets} sheets`;
-// What fits: whole pieces, several cuts from as few sheets as possible, and near misses.
+// What fits: whole pieces, several cuts from as few sheets as possible, and near misses. As [heading, what is below it]: the switch for
+// the drawings goes in between, so the heading and the sorting stay where they are when the stack, which has no such switch, takes over
 function resultsHtml() {
   // when any material will do, solid wood goes last, so a quick jig doesn't eat the oak
   const f = state.find,
@@ -56,7 +57,7 @@ function resultsHtml() {
       (b.missing
         ? `<div class="short">${icon('warn')}<div><h1>${have ? tr`${have} of ${want} fit` : tr('Nothing more in stock')}</h1><p>${tr`${b.missing} still missing`}</p></div></div>`
         : `<h1>${allFrom(want, f.got, b.sheets)}</h1>`);
-    h += ul(
+    let below = ul(
       b.cuts.map((c) =>
         resultCard(
           c.p,
@@ -69,34 +70,40 @@ function resultsHtml() {
       ),
     );
     if (b.missing && ok.some((p) => cutLayout(p, n, 0).cap > cutLayout(p, n).cap))
-      h += `<p>${tr('With no room to spare you might get more. Measure first.')}</p>`;
-    if (b.missing && tight.length) h += `<h2>${tr('Might just work')}</h2>` + close();
-    return h;
+      below += `<p>${tr('With no room to spare you might get more. Measure first.')}</p>`;
+    if (b.missing && tight.length) below += `<h2>${tr('Might just work')}</h2>` + close();
+    return [h, below];
   }
-  let h = '';
+  let h = '',
+    below = '';
   const more = (p) => {
       const [room] = n[1] ? roomsOf(p, n) : [],
         c = room && room.tier < 3 ? room.cap : 0;
       return c > 1 ? tr`Room for ${c}` : '';
     },
     one = (p) => resultCard(p, n, n[1] ? 1 : 0, more(p));
-  if (ok.length === 1) h = `<h1>${tr('This one fits')}</h1>` + ul(ok.map(one));
+  if (ok.length === 1) [h, below] = [`<h1>${tr('This one fits')}</h1>`, ul(ok.map(one))];
   if (ok.length > 1) {
     const { by, compare } = sorting();
     ok.sort((a, b) => (by === 'waste' && first(a, b)) || compare(a, b) || asc(a, b));
     h = `<div class="links sort"><h1>${tr`${ok.length} fit`}</h1>${sortButtons(language === 'de')}${deckSwitch()}</div>`;
     // as a stack, what might just work stands at the end of the row, with the same words below it
     if (deckOn())
-      return `${h}<div id="hits">${deckHtml([...deckGroups(ok, 1), ...(tight.length ? [tight] : [])], (p) =>
-        tight.includes(p)
-          ? { tag: tightText(slack(p, n)) }
-          : { count: n[1] ? 1 : 0, tag: n[1] && tightFit(p, n, 1), extra: more(p) },
-      )}</div>`;
-    h += `<div id="hits">${ul(ok.map(one))}</div>`;
+      return [
+        h,
+        `<div id="hits">${deckHtml([...deckGroups(ok, 1), ...(tight.length ? [tight] : [])], (p) =>
+          tight.includes(p)
+            ? { tag: tightText(slack(p, n)) }
+            : { count: n[1] ? 1 : 0, tag: n[1] && tightFit(p, n, 1), extra: more(p) },
+        )}</div>`,
+      ];
+    below = `<div id="hits">${ul(ok.map(one))}</div>`;
   }
   // an exact fit may still do; anything smaller is a miss and has to look like one
-  if (tight.length && (ok.length || tight.some((p) => slack(p, n) >= 0)))
-    h += (ok.length ? `<h2>${tr('Might just work')}</h2>` : `<h1>${tr('Might just fit')}</h1>`) + close();
+  if (tight.length && (ok.length || tight.some((p) => slack(p, n) >= 0))) {
+    if (ok.length) below += `<h2>${tr('Might just work')}</h2>${close()}`;
+    else [h, below] = [`<h1>${tr('Might just fit')}</h1>`, close()];
+  }
   if (!h) {
     const off = (p) => Math.min(...f.t.map((t) => Math.abs(p.t - t))),
       off1 = (p) => {
@@ -131,5 +138,5 @@ function resultsHtml() {
     if (small.length || other.length)
       h += `<section class="misses"><h2>${tr('Close, but not a match')}</h2>${listHtml([...small.map((p) => miss(p, says(p), 0)), ...other.map((p) => miss(p, [off1(p)], n[1] ? 1 : 0))])}</section>`;
   }
-  return h;
+  return [h, below];
 }

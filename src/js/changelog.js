@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.95.1',
+    '1 Jan 2027, 10:53',
+    [
+      'Changing between cards and stack no longer moves the filters and the sorting, in My stock and in Find. For that, the switch “3D view / Cutting plan” in Find now stands below the line with the sorting.',
+      'The number in the top right corner of a sheet in the stack has the same size as on the cards.',
+      'Cuts and reserved areas lie in the same corner of a sheet in the stack as on all other drawings.',
+    ],
+  ],
+  [
     '0.95',
     '1 Jan 2027, 10:30',
     [
