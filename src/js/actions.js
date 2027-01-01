@@ -126,8 +126,8 @@ const actions = {
     go(list ? (list.top === undefined ? 'stock' : 'results') : 'home', 1);
   },
   back() {
-    if (sortMenuOpen) {
-      sortMenuOpen = 0;
+    if (listMenu) {
+      listMenu = '';
       return render();
     }
     if (state.v === 'label') return actions.written();
@@ -293,8 +293,8 @@ const actions = {
     }
   },
   opts() {
-    if (sortMenuOpen) {
-      sortMenuOpen = 0;
+    if (listMenu) {
+      listMenu = '';
       render();
     }
     openSheet(tr('Menu'), menuHtml(), 'panel');
@@ -314,11 +314,15 @@ const actions = {
     if (d.v === 'sync' && state.sync && !isGuest()) refreshPlaces();
   },
   menu() {
-    sortMenuOpen = !sortMenuOpen;
+    listMenu = listMenu === 'sort' ? '' : 'sort';
+    render();
+  },
+  countinfo() {
+    listMenu = listMenu === 'count' ? '' : 'count';
     render();
   },
   by(d) {
-    sortMenuOpen = 0;
+    listMenu = '';
     const { at, by } = sorting();
     if (by !== d.v) at.rev = false;
     at.by = d.v;
@@ -326,7 +330,7 @@ const actions = {
     $('sort')?.focus({ preventScroll: true });
   },
   flip() {
-    sortMenuOpen = 0;
+    listMenu = '';
     const { at } = sorting();
     at.rev = !at.rev;
     render();

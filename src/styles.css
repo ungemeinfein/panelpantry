@@ -1184,6 +1184,38 @@ canvas.box[data-corner] {
   color: var(--soft);
   font-size: 17px;
 }
+/* the number of results, where a tap says how many pieces that are */
+#phone #howmany {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+h1 > #howmany {
+  margin-block: -9px;
+}
+#howmany .ic {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--soft);
+}
+#phone #countinfo {
+  right: auto;
+  left: 0;
+  width: min(330px, 100%);
+  padding: 14px 18px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 400;
+  white-space: normal;
+}
+#countinfo p + p {
+  margin-top: 6px;
+}
 /* what it is sorted by and which way round belong together, so they share one filled shape, 42 px high with a tap area of 52. Cards or
    stack (My stock and Find) is something else and has a shape of its own beside it */
 .sortby {
@@ -5068,6 +5100,23 @@ button small > .ral {
     display: inline;
   }
   .links.sort:has(#deckswitch) .roomy {
+    display: none;
+  }
+}
+/* the sorting needs its short words first, then “Show all” */
+@media (max-width: 439px) {
+  .links.sort:has(#deckswitch) #sort .narrow {
+    display: inline;
+  }
+  .links.sort:has(#deckswitch) #sort .roomy {
+    display: none;
+  }
+}
+@media (max-width: 399px) {
+  .links.sort:has(#deckswitch) #b-sall- .narrow {
+    display: inline;
+  }
+  .links.sort:has(#deckswitch) #b-sall- .roomy {
     display: none;
   }
 }

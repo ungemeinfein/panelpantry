@@ -29,7 +29,8 @@ const SORTS = {
   id: [tr('Recently added'), -1, tr('Newest first'), tr('Oldest first'), (p) => p.id],
   waste: [tr('Least waste'), 1, tr('Least waste first'), tr('Most waste first'), (p) => area(p)], // only in Find, and only for a size
 };
-let sortMenuOpen = 0;
+// what is open above a list: 'sort' = what to sort by, 'count' = what the number of results means
+let listMenu = '';
 // What stands on top of every list of what is there, wood, hardware and paint: a chip per filter, [action, value, its name, what is picked],
 // then how many there are, the way back to all of them, and the sorting. The filters stay in one row, which is pushed sideways where
 // they don't fit, as they get longer with every answer; it fades out at the side where there is more
@@ -65,9 +66,20 @@ function placeFilters() {
 }
 // two ways to say the same, the second one for narrow phones
 const orShorter = (text, short) => `<span class="roomy">${text}</span><span class="narrow">${short}</span>`;
-// view = the button for another way to look at the list, see deckSwitch()
-const listTools = (count, any, sort, view = '') =>
-  `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', tr('Show all'), 'link') : ''}${sort ? sortButtons(any || (view && language === 'de')) : ''}${view}</div>`;
+// How many are in the list: as many as there are to see, so identical pieces count once. Where that isn't the number of pieces, a tap on
+// it says so, as both don't fit beside the sorting
+const resultsText = (results, pieces) =>
+  results === pieces ? piecesText(pieces) : `${trN(results, '1 result', '{0} results')}, ${piecesText(pieces)}`;
+const countButton = (text) =>
+  `<button class="link" id="howmany" data-a="countinfo" aria-expanded="${listMenu === 'count'}">${text}${icon('info')}<span class="vh">${tr('What is counted here')}</span></button>`;
+// what that tap opens, for the end of the line. all = the same two numbers without any filter
+const countNote = (results, pieces, all) =>
+  results !== pieces && listMenu === 'count'
+    ? `<div class="menu" id="countinfo" role="status"><p><b>${resultsText(results, pieces)}</b></p><p>${tr('Identical pieces count as one result.')}</p>${all ? `<p>${tr`Without the filters: ${resultsText(...all)}.`}</p>` : ''}</div>`
+    : '';
+// view = the button for another way to look at the list, see deckSwitch(). note = what the number means, see countNote()
+const listTools = (count, any, sort, view = '', note = '') =>
+  `<div class="links sort">${count ? `<p id="count">${count}</p>` : ''}${any ? actionButton('sall', '', orShorter(tr('Show all'), `<span aria-hidden="true">${tr('All|pieces')}</span><span class="vh">${tr('Show all')}</span>`), 'link') : ''}${sort ? sortButtons(any || (view && language === 'de')) : ''}${view}${note}</div>`;
 // My stock remembers its sorting in state, hardware and paint beside their filters, and Find in the search itself, so each new search
 // starts with the least waste
 const sorting = () => {
@@ -91,8 +103,8 @@ const sortButtons = (short) => {
       (k) =>
         `<button id="by-${k}" data-a="by" data-v="${k}" class="${k === by ? 'on' : ''}" aria-pressed="${k === by}">${sorts[k][0]}</button>`,
     );
-  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${!!sortMenuOpen}">${short ? tr`By ${midSentence(name)}` : orShorter(tr`Sort by: ${name}`, tr`By ${midSentence(name)}`)}</button><button id="flip" data-a="flip" aria-label="${tr`${sorts[by][at.rev ? 3 : 2]}, tap to turn around`}">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
-    sortMenuOpen ? `<div class="menu" role="group" aria-label="${tr('Sort by')}">${menu.join('')}</div>` : ''
+  return `<div class="sortby"><button class="link" id="sort" data-a="menu" aria-expanded="${listMenu === 'sort'}">${short ? orShorter(tr`By ${midSentence(name)}`, name) : orShorter(tr`Sort by: ${name}`, tr`By ${midSentence(name)}`)}</button><button id="flip" data-a="flip" aria-label="${tr`${sorts[by][at.rev ? 3 : 2]}, tap to turn around`}">${icon(dir > 0 ? 'up' : 'down')}</button></div>${
+    listMenu === 'sort' ? `<div class="menu" role="group" aria-label="${tr('Sort by')}">${menu.join('')}</div>` : ''
   }`;
 };
 // The text of a piece, wherever it is in a list: its number and size, then what it is, where, for whom it is reserved, and its note

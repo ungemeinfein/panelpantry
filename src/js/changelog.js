@@ -5,6 +5,16 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.99.2',
+    '1 Jan 2027, 13:06',
+    [
+      'My stock and Find: the number above the list is now how many there are to see. Identical pieces share one card and count once. A tap on the number with the small i says how many pieces that are, and with a filter on, how many there are without it. Without any identical pieces in the list it is one plain number, as before.',
+      'My stock > Status: the same two numbers under each choice.',
+      'On narrow phones the line above the list has shorter words: “Thickness” instead of “By thickness” and “All” instead of “Show all” with a filter on. Nothing overlaps there any more with three-digit numbers.',
+      'In German, hardware and paint are counted as “3 Artikel” instead of “3 Stück”, as one of them can be several buckets.',
+    ],
+  ],
+  [
     '0.99.1',
     '1 Jan 2027, 12:59',
     [

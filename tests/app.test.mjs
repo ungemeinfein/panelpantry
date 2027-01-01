@@ -859,7 +859,7 @@ test('my stock filters by size: length, width or both', () =>
     const chip = page.locator('#b-ssize-'),
       count = async () => parseInt(await page.locator('#count').innerText()),
       { stock } = await stored(page),
-      fitting = (l, w) => stock.filter((p) => p.l >= l && p.w >= w).reduce((n, p) => n + p.q, 0);
+      fitting = (l, w) => stock.filter((p) => p.l >= l && p.w >= w).length;
     const set = async (number) => {
       if (number) {
         await page.fill('.num input', number);
@@ -3294,14 +3294,22 @@ test('My stock is one list, and Status picks what is free, reserved or used', ()
     await onlyStatus(page, 'free');
     assert.equal(await page.locator(`#p-${single.id}`).count(), 0);
     assert.equal(await page.locator(`#p-${many.id}`).count(), 1);
-    // the short way to say it on a phone this narrow
-    assert.equal(await page.locator('#count').innerText(), `${all - 2}/${all}`);
+    // the number is what there is to see, and a tap says how many pieces that are
+    const shown = await page.locator('.rows li').count();
+    assert.equal(parseInt(await page.locator('#count').innerText()), shown);
+    await page.tap('#howmany');
+    assert.match(
+      await page.locator('#countinfo').innerText(),
+      new RegExp(`^${shown} results, ${all - 2} pieces\\s[^]*: ${stock.length} results, ${all} pieces\\.$`),
+    );
+    await page.tap('#howmany');
+    assert.equal(await page.locator('#countinfo').count(), 0);
     await page.tap('#b-sall-');
     assert.equal(await page.locator(`#p-${single.id}`).count(), 1);
     // reserved only, with the way to the list where cuts are ticked off, and back
     await onlyStatus(page, 'reserved');
     assert.equal(await page.locator('.rows li').count(), 2);
-    assert.equal(await page.locator('#count').innerText(), `2/${all}`);
+    assert.equal(await page.locator('#count').innerText(), '2 pieces', 'one of each, so there is nothing to explain');
     await page.tap('#tickoff');
     assert.equal(await page.locator('.tick').count(), 2);
     await page.tap('#back');

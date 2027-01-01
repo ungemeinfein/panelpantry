@@ -15,6 +15,8 @@ A button with only an icon is filled too. Two that belong together share one fil
 
 Another way to look at the same thing is always one such button with only an icon (`.viewswitch`), never a switch with words: cards or stack, 3D or cutting plan, full screen. The icon shows where it leads, and its name says so (“Show as cutting plan”). It lies in the line above a list, in the lower corner of a drawing, or beside “Close” in full screen. The bright switch with words is for what changes something, like free, reserved and used.
 
+A number with a small i beside it is no action: a tap only explains it, so it has no filled shape.
+
 Never put an action into a row of a card that looks like the facts beside it. The two exceptions are screens that consist of nothing but choices: the answers to a question, and "Check and save", where every line leads to its question.
 
 ## What stays at the bottom

@@ -7,6 +7,11 @@ const galleryHtml = (a, draw) => {
 };
 // planned for version 2, like the stocktake in the menu
 const soonShape = `<button class="soonshape" disabled>${icon('lshape')}<span>${tr('Irregular shape')}</span>${SOON}</button>`;
+// the number above My stock: what is found. With a filter on, the way back to all of them needs the room of the word
+const stockCount = (results, pieces, any) =>
+  results === pieces
+    ? piecesText(pieces)
+    : countButton(any ? results : orShorter(trN(results, '1 result', '{0} results'), results));
 // One function per screen. h = content, b = button in the bottom bar, nobar = no way back.
 const screens = {
   home() {
@@ -280,6 +285,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
         .filter(atLeast(toNumber(f.l), toNumber(f.w)))
         .filter(suitsStatus(f.st)),
       found = searchIn(all, stockWords, f.txt),
+      pieces = sum(found, statusCount(f.st)),
       there = !f.st.length || f.st.some((x) => x !== 'used'),
       gone = searchIn(
         state.uses.filter(suitsFilter(f)).filter(atLeast(toNumber(f.l), toNumber(f.w))),
@@ -309,7 +315,7 @@ ${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" cla
         ['ssize', '', tr('Size'), size],
         ...(state.stock.length || state.uses.length ? [['spick', 'st', tr('Status'), orList(Object.keys(STATES).filter((x) => f.st.includes(x)).map((x) => STATES[x]))]] : []), // prettier-ignore
       ])}
-${listTools(!state.stock.length || !there ? '' : any ? orShorter(tr`${sum(found, statusCount(f.st))} of ${countPieces(state.stock)}`, `${sum(found, statusCount(f.st))}/${countPieces(state.stock)}`) : piecesText(countPieces(state.stock)), any, state.stock.length > 1, there && state.stock.length > 1 ? deckSwitch() : '')}${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${trN(cuts, '1 reservation', '{0} reservations')}</small><span>${tr('Tick off what was cut')}</span>${icon('more')}</button></div>` : ''}
+${listTools(!state.stock.length || !there ? '' : stockCount(found.length, pieces, any), any, state.stock.length > 1, there && state.stock.length > 1 ? deckSwitch() : '', there ? countNote(found.length, pieces, any && [state.stock.length, countPieces(state.stock)]) : '')}${cuts ? `<div class="check"><button id="tickoff" data-a="reservedof" data-v="0"><small>${trN(cuts, '1 reservation', '{0} reservations')}</small><span>${tr('Tick off what was cut')}</span>${icon('more')}</button></div>` : ''}
 <div id="hits">${
         !there
           ? ''
@@ -346,13 +352,14 @@ ${listTools(!state.stock.length || !there ? '' : any ? orShorter(tr`${sum(found,
   },
   s_state() {
     const f = state.sf,
-      n = { free: sum(state.stock, statusCount(['free'])), reserved: sum(state.stock, statusCount(['reserved'])), used: sum(state.uses, (u) => u.q) }; // prettier-ignore
+      count = (st) => [state.stock.filter(suitsStatus([st])).length, sum(state.stock, statusCount([st]))],
+      n = { free: count('free'), reserved: count('reserved'), used: [state.uses.length, sum(state.uses, (u) => u.q)] };
     return {
       h: `<h1>${tr('Filter by status')}</h1>${tickButtons(
         'sf.pick',
         Object.keys(STATES).filter((x) => x !== 'used' || !isGuest()),
         f.pick,
-        (x) => `<span>${STATES[x]}<small>${piecesText(n[x])}</small></span>`,
+        (x) => `<span>${STATES[x]}<small>${resultsText(...n[x])}</small></span>`,
       )}<p class="soft">${tr('Without a pick you see all that is there, free and reserved.')}</p>`,
       b: nextButton(f.pick.length ? tr('Show pieces') : tr('All pieces')),
     };

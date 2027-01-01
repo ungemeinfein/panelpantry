@@ -580,7 +580,7 @@ Object.assign(actions, {
     if (!deckOn()) deckId = first ? +first.dataset.v : 0;
     const id = deckOn() && deckAt ? deckId : 0;
     state[deckKey()] = deckOn() || !getScene() ? 0 : 1;
-    sortMenuOpen = 0;
+    listMenu = '';
     if (deckOn()) {
       deckOrder = deckOrderNow();
       deckAt = 0;

@@ -60,6 +60,7 @@ My stock, My hardware and My paint share it: `filterChips()`, `listTools()` and 
 | My paint    | Colour, Type, Container, Status   | Name, Amount left, Size, Location, Recent     |
 | Find        | asked before the list             | Least waste, then as My stock                 |
 
+- **The number above the list** is how many there are to see, so identical pieces count once, in My stock and Find, as cards or as a stack. Where that differs from the number of pieces, a small i stands beside it, and a tap opens both numbers (`countButton()`, `countNote()`): there is no room for them beside the sorting. Hardware and paint already count what is listed (“2 of 3”) and have no second number, as boxes, buckets and single hinges don't add up to anything; each card says how many it is. The home screen counts pieces, as that is what he owns.
 - **Search** is an icon in the bar at the top of the three lists, see `src/js/search.js`. It is for when browsing and filtering don't lead there, such as a number read off the wood, so it takes no room until it is tapped. It works within the filters that are on. Find has none: there he says what he needs.
 - **Status** means something else per list, as other things can happen: wood is free, reserved or used, a bucket is unopened, open or to buy.
 - **Colour** is only there for paint, and offers only the groups he has, as there are thirteen. A colour in between is in several groups, so “Red” reaches from pink to purple. Varnish, wax and oil are “Transparent”.

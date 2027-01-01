@@ -33,7 +33,7 @@ function keepInView(room) {
 }
 function render() {
   if (shownScreen !== state.v) {
-    sortMenuOpen = 0;
+    listMenu = '';
     stopListening();
     micMessage = '';
     searchByKeyboard = 0;

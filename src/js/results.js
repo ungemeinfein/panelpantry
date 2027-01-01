@@ -86,7 +86,9 @@ function resultsHtml() {
   if (ok.length > 1) {
     const { by, compare } = sorting();
     ok.sort((a, b) => (by === 'waste' && first(a, b)) || compare(a, b) || asc(a, b));
-    h = `<div class="links sort"><h1>${tr`${ok.length} fit`}</h1>${sortButtons(1)}${deckSwitch()}</div>`;
+    const k = countPieces(ok),
+      text = tr`${ok.length} fit`;
+    h = `<div class="links sort"><h1>${k === ok.length ? text : countButton(text)}</h1>${sortButtons(1)}${deckSwitch()}${countNote(ok.length, k)}</div>`;
     // as a stack, what might just work stands at the end of the row, with the same words below it
     if (deckOn())
       return [

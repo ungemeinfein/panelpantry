@@ -2,10 +2,10 @@
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]');
-  if (sortMenuOpen && !e.target.closest('.menu,#sort,#flip,#head')) {
-    sortMenuOpen = 0;
+  if (listMenu && !e.target.closest('.menu,#sort,#flip,#howmany,#head')) {
+    listMenu = '';
     return render();
-  } // a tap anywhere else only closes the sort menu
+  } // a tap anywhere else only closes what is open
   if (!b || (isGuest() && !guestMay(b.dataset))) return;
   // a tap on a photo that only peeks in brings it into view instead of opening the piece
   const w = e.target.closest('.swipe'),

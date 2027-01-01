@@ -38,7 +38,7 @@ const GUEST_ACTIONS = new Set([
     'nextpic',
     'changes',
   ],
-  ...['tick', 'unpick', 'skip', 'spick', 'ssize', 'sany', 'filterSize', 'sall', 'menu', 'by', 'flip', 'search'],
+  ...['tick', 'unpick', 'skip', 'spick', 'ssize', 'sany', 'filterSize', 'sall', 'menu', 'countinfo', 'by', 'flip', 'search'],
   ...[
     'endsearch',
     'bump',
