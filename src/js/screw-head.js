@@ -66,8 +66,8 @@ float screw(vec3 p){
   float r = length(p.xz), down = -p.y, neck = outline[many-1].y+.45;
   float d = side(vec2(r,down))-.025;
   if(hex) d = min(d, max(six(p.xz,.84), max(-down, down-.78))-.02), d = max(d, dot(vec2(r,-down),vec2(.5,.866))-.475);
-  // the thread winds round it and begins below the neck
-  float f = fract(down/.62+atan(p.z,p.x)/6.28318)-.5;
+  // the thread winds round it and begins below the neck. Upright it rises to the right at the front, or it would be a left-handed screw
+  float f = fract(down/.62-atan(p.z,p.x)/6.28318)-.5;
   d = min(d, max(r-.34-.19*max(0.,1.-abs(f)*4.5), neck-down)*.62);
   return drive>0 ? max(d, -hollow(p)) : d;
 }

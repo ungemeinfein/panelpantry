@@ -152,8 +152,8 @@ function drawFastener(g, x, y, a, len, d, shape, metal, light = 1) {
       ]) {
         g.strokeStyle = tone(v);
         g.beginPath();
-        g.moveTo(p + off - d * 0.1, r);
-        g.lineTo(p + off + d * 0.1, -r);
+        g.moveTo(p + off - d * 0.1, -r); // right-handed, as in the close-up
+        g.lineTo(p + off + d * 0.1, r);
         g.stroke();
       }
     }

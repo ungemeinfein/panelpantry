@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8gMWLeb3EYMzkEkRipkGbz7h60FRfCI4m2ol8kyFe0c=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sWLMU5mTXJ6jJlIaljV7X2rNa8akfAJkJmObmaWSVwo=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -13922,6 +13922,13 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.123.1',
+    '1 Jan 2027, 17:35',
+    [
+      'The thread of the screws winds the right way round now, in the close-up, in real size and on the box. Before, they were all left-handed.',
+    ],
+  ],
+  [
     '0.123',
     '1 Jan 2027, 17:29',
     [
@@ -25595,8 +25602,8 @@ function drawFastener(g, x, y, a, len, d, shape, metal, light = 1) {
       ]) {
         g.strokeStyle = tone(v);
         g.beginPath();
-        g.moveTo(p + off - d * 0.1, r);
-        g.lineTo(p + off + d * 0.1, -r);
+        g.moveTo(p + off - d * 0.1, -r); // right-handed, as in the close-up
+        g.lineTo(p + off + d * 0.1, r);
         g.stroke();
       }
     }
@@ -25779,8 +25786,8 @@ float screw(vec3 p){
   float r = length(p.xz), down = -p.y, neck = outline[many-1].y+.45;
   float d = side(vec2(r,down))-.025;
   if(hex) d = min(d, max(six(p.xz,.84), max(-down, down-.78))-.02), d = max(d, dot(vec2(r,-down),vec2(.5,.866))-.475);
-  // the thread winds round it and begins below the neck
-  float f = fract(down/.62+atan(p.z,p.x)/6.28318)-.5;
+  // the thread winds round it and begins below the neck. Upright it rises to the right at the front, or it would be a left-handed screw
+  float f = fract(down/.62-atan(p.z,p.x)/6.28318)-.5;
   d = min(d, max(r-.34-.19*max(0.,1.-abs(f)*4.5), neck-down)*.62);
   return drive>0 ? max(d, -hollow(p)) : d;
 }
@@ -33003,7 +33010,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-37fd8d1d') {
+    if (all.length && all.at(-1) !== 'sheet-stock-69c185f4') {
       due = true;
       swap();
     }

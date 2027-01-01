@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.123.1',
+    '1 Jan 2027, 17:35',
+    [
+      'The thread of the screws winds the right way round now, in the close-up, in real size and on the box. Before, they were all left-handed.',
+    ],
+  ],
+  [
     '0.123',
     '1 Jan 2027, 17:29',
     [
