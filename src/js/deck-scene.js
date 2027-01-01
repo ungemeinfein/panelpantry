@@ -20,8 +20,9 @@ let scene; // undefined = not tried yet, 0 = this browser can't
 const SCENE_BOX = `
 uniform vec4 at;   // x, z, cos a, sin a
 uniform vec4 size; // width, height, thickness, how far behind the first of several alike
+uniform float lift; // px above the floor
 vec3 normalOf(vec3 n){ return n.x*vec3(at.z,0,at.w) + vec3(0,n.y,0) + n.z*vec3(-at.w,0,at.z); }
-vec3 placeOf(vec3 q){ return vec3(at.x,0,at.y) + (q.x-1.)*size.x*vec3(at.z,0,at.w) + vec3(0,q.y*size.y,0) - (q.z*size.z+size.w)*vec3(-at.w,0,at.z); }`;
+vec3 placeOf(vec3 q){ return vec3(at.x,lift,at.y) + (q.x-1.)*size.x*vec3(at.z,0,at.w) + vec3(0,q.y*size.y,0) - (q.z*size.z+size.w)*vec3(-at.w,0,at.z); }`;
 const SCENE_LIGHT = `
 precision highp float; precision highp sampler2DShadow;
 uniform mat4 lamp; uniform vec3 toLamp; uniform vec3 lampSize; // what the lamp sees: width, height, depth in px
@@ -289,7 +290,7 @@ function sceneView({ width, height, floor, far, wall = [-320, width * 1.15] }, t
         U = cross(L, R),
         span = [R, U, L].map((v) => {
           const d = [];
-          for (const x of [-room[0] - 130, room[0] + 130]) for (const y of [0, tall]) for (const z of [-behind, 170]) d.push(dot(v, [x, y, z])); // prettier-ignore
+          for (const x of [-room[0] - 130, room[0] + 130]) for (const y of [0, tall]) for (const z of [-behind, 240]) d.push(dot(v, [x, y, z])); // prettier-ignore
           return [Math.min(...d), Math.max(...d)];
         });
       return {
@@ -383,10 +384,11 @@ function drawScene(camera, sheets, sharp, absent) {
     ph = Math.round(height * sharp);
   if (cv.width !== pw) cv.width = pw;
   if (cv.height !== ph) cv.height = ph;
-  const use = sceneView(camera, Math.max(40, ...sheets.map((e) => e.high)) + 4, 330);
+  const use = sceneView(camera, Math.max(40, ...sheets.map((e) => e.high + (e.lift || 0))) + 4, 330);
   const stand = (at, e, slab) => {
     gl.uniform4f(at.at, e.x, e.z, Math.cos(e.a), Math.sin(e.a));
     gl.uniform4f(at.size, e.wide, e.high, e.deep, slab);
+    gl.uniform1f(at.lift, e.lift || 0);
   };
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
@@ -419,7 +421,7 @@ function drawScene(camera, sheets, sharp, absent) {
       });
     }
   });
-  drawStage(camera, use, sheets.map((e) => [[e.x, e.z, Math.cos(e.a), Math.sin(e.a)], [e.wide, e.slabs.at(-1) + e.deep, e.high]])); // prettier-ignore
+  drawStage(camera, use, sheets.filter((e) => !e.lift).map((e) => [[e.x, e.z, Math.cos(e.a), Math.sin(e.a)], [e.wide, e.slabs.at(-1) + e.deep, e.high]])); // prettier-ignore
   // pictures nobody needs any more
   for (const canvas of [...scene.pictures.keys()].slice(0, Math.max(0, scene.pictures.size - 90))) dropPicture(canvas);
 }
@@ -445,7 +447,13 @@ function drawLoose(width, height, sharp, e, pose) {
       return along(i).map((v, n) => (2 * v) / size + c * w[n] + (n === 3 ? move : 0));
     },
     eye = [row(0, width, 1), row(1, height, -1), w.map((v, i) => A * v + (i === 3 ? B : 0)), w],
-    lamp = unit(SCENE_LAMP),
+    // the lamp as the viewer of the stack sees it, who looks down a little
+    [lx, ly, lz] = unit(SCENE_LAMP),
+    lamp = [
+      lx,
+      ly * Math.cos(SCENE_TILT) - lz * Math.sin(SCENE_TILT),
+      ly * Math.sin(SCENE_TILT) + lz * Math.cos(SCENE_TILT),
+    ],
     at = programs.board.at;
   for (const r of eye) r[3] -= (r[1] * e.high) / 2; // it stands on the floor of that room
   // nothing stands between it and the lamp

@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.100.1',
+    '1 Jan 2027, 13:22',
+    [
+      'From the stack to the page of a piece and back: the shadow goes with the piece. It comes off the floor and fades as the piece is lifted out, and is only back once the piece is.',
+      'On the same way, the piece keeps the brightness it has in the stack, and the height lines are no longer seen twice for a moment.',
+    ],
+  ],
+  [
     '0.100',
     '1 Jan 2027, 13:30',
     [

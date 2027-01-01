@@ -5206,6 +5206,10 @@ button small > .ral {
   left: 0;
   top: 0;
 }
+/* the lines on the wall are in the picture of the others, which doesn't slide in */
+.returning .wall {
+  visibility: hidden;
+}
 .landing > .summary {
   position: relative;
   z-index: 3;

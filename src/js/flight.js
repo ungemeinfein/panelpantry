@@ -15,6 +15,7 @@
 const FLIGHT = 560, // ms
   FLIGHT_BACK = 460,
   FLIGHT_FADE = 200, // for the sizes around it
+  FLIGHT_SHADOW = [0, 0.25, 0.6], // on this part of the way its shadow lies in the rack, has come off the floor, is gone
   FLIGHT_DRAWN = 0.75; // on this part of the way it turns into the drawing
 let flying = null; // the one that is going on: a function that ends it at once
 
@@ -81,15 +82,35 @@ function mixPoses(a, b, t) {
   };
 }
 
-// the rack as it stands, without one of them but still with its shadow
+// The rack as it stands, without one of them. Its shadow goes with it: it lies there as long as the sheet does, comes off the floor and
+// gets fainter as that is lifted out, and then there is none. Painted once for each of the three, and mixed on the way.
+// shade(near): 0 = the sheet is in the rack, 1 = on the page
 function rackWithout(e) {
-  const c = document.createElement('canvas');
-  drawScene(deckCamera, deckRow.filter((x) => x.spot), Math.min(devicePixelRatio || 1, 2), e); // prettier-ignore
-  c.width = scene.cv.width;
-  c.height = scene.cv.height;
-  for (const from of [document.querySelector('#deck .wall'), scene.cv])
-    c.getContext('2d').drawImage(from, 0, 0, c.width, c.height);
-  return c;
+  const seen = deckRow.filter((x) => x.spot),
+    lifted = { ...e, lift: e.high * 0.18, z: e.z + 60 },
+    sharp = Math.min(devicePixelRatio || 1, 2),
+    wall = document.querySelector('#deck .wall'),
+    picture = () => Object.assign(document.createElement('canvas'), { width: scene.cv.width, height: scene.cv.height }),
+    pictures = [e, lifted, null].map((shadow) => {
+      drawScene(deckCamera, seen.flatMap((x) => (x === e ? shadow || [] : x)), sharp, shadow); // prettier-ignore
+      const c = picture();
+      for (const from of [wall, scene.cv]) c.getContext('2d').drawImage(from, 0, 0, c.width, c.height);
+      return c;
+    }),
+    canvas = picture(),
+    g = canvas.getContext('2d');
+  const shade = (near) => {
+    const [lies, off, gone] = FLIGHT_SHADOW,
+      a = Math.min(1, Math.max(0, (near - lies) / (off - lies))),
+      b = Math.min(1, Math.max(0, (near - off) / (gone - off)));
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.globalCompositeOperation = 'lighter'; // the shares add up to one whole picture
+    [1 - a, a - b, b].forEach((share, i) => {
+      g.globalAlpha = share;
+      if (share) g.drawImage(pictures[i], 0, 0);
+    });
+  };
+  return { canvas, shade };
 }
 // where a point of the sheets is in such a pose: x along, y across (0 to 1, as on the cutting plan), and how far down from the top of the
 // first one, in thicknesses, as is step, from one to the next
@@ -127,7 +148,7 @@ function takeOff(start) {
     room = there ? drawing.getBoundingClientRect() : start.room,
     page = poseOnPage({ view: drawing.view, room }, size),
     rack = poseInRack(e, there ? start.room : deck.getBoundingClientRect()),
-    others = there ? start.others : rackWithout(e),
+    { canvas: others, shade } = there ? start.others : rackWithout(e),
     layer = document.createElement('div'),
     [drawn, sizes] = [0, 1].map(() => document.createElement('canvas')),
     { cv } = scene;
@@ -204,6 +225,7 @@ function takeOff(start) {
     const near = there ? far : 1 - far, // 0 in the stack, 1 on the page
       come = Math.min(1, near / FLIGHT_DRAWN),
       number = numberAt(near);
+    shade(near);
     cv.style.visibility = come < 1 ? '' : 'hidden';
     if (come < 1) {
       if (number) {

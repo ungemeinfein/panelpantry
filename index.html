@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KDoThVPCezahkDFtj+mMjhnKOH4+7GJ+SQ1A/mAZeD8=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RYF/GogjkzyNfhSp9bRidvRqPXg4lrKb3QddLKGPQuA=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -5222,6 +5222,10 @@ button small > .ral {
   position: absolute;
   left: 0;
   top: 0;
+}
+/* the lines on the wall are in the picture of the others, which doesn't slide in */
+.returning .wall {
+  visibility: hidden;
 }
 .landing > .summary {
   position: relative;
@@ -12477,6 +12481,14 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.100.1',
+    '1 Jan 2027, 13:22',
+    [
+      'From the stack to the page of a piece and back: the shadow goes with the piece. It comes off the floor and fades as the piece is lifted out, and is only back once the piece is.',
+      'On the same way, the piece keeps the brightness it has in the stack, and the height lines are no longer seen twice for a moment.',
+    ],
+  ],
   [
     '0.100',
     '1 Jan 2027, 13:30',
@@ -20601,8 +20613,9 @@ let scene; // undefined = not tried yet, 0 = this browser can't
 const SCENE_BOX = `
 uniform vec4 at;   // x, z, cos a, sin a
 uniform vec4 size; // width, height, thickness, how far behind the first of several alike
+uniform float lift; // px above the floor
 vec3 normalOf(vec3 n){ return n.x*vec3(at.z,0,at.w) + vec3(0,n.y,0) + n.z*vec3(-at.w,0,at.z); }
-vec3 placeOf(vec3 q){ return vec3(at.x,0,at.y) + (q.x-1.)*size.x*vec3(at.z,0,at.w) + vec3(0,q.y*size.y,0) - (q.z*size.z+size.w)*vec3(-at.w,0,at.z); }`;
+vec3 placeOf(vec3 q){ return vec3(at.x,lift,at.y) + (q.x-1.)*size.x*vec3(at.z,0,at.w) + vec3(0,q.y*size.y,0) - (q.z*size.z+size.w)*vec3(-at.w,0,at.z); }`;
 const SCENE_LIGHT = `
 precision highp float; precision highp sampler2DShadow;
 uniform mat4 lamp; uniform vec3 toLamp; uniform vec3 lampSize; // what the lamp sees: width, height, depth in px
@@ -20870,7 +20883,7 @@ function sceneView({ width, height, floor, far, wall = [-320, width * 1.15] }, t
         U = cross(L, R),
         span = [R, U, L].map((v) => {
           const d = [];
-          for (const x of [-room[0] - 130, room[0] + 130]) for (const y of [0, tall]) for (const z of [-behind, 170]) d.push(dot(v, [x, y, z])); // prettier-ignore
+          for (const x of [-room[0] - 130, room[0] + 130]) for (const y of [0, tall]) for (const z of [-behind, 240]) d.push(dot(v, [x, y, z])); // prettier-ignore
           return [Math.min(...d), Math.max(...d)];
         });
       return {
@@ -20964,10 +20977,11 @@ function drawScene(camera, sheets, sharp, absent) {
     ph = Math.round(height * sharp);
   if (cv.width !== pw) cv.width = pw;
   if (cv.height !== ph) cv.height = ph;
-  const use = sceneView(camera, Math.max(40, ...sheets.map((e) => e.high)) + 4, 330);
+  const use = sceneView(camera, Math.max(40, ...sheets.map((e) => e.high + (e.lift || 0))) + 4, 330);
   const stand = (at, e, slab) => {
     gl.uniform4f(at.at, e.x, e.z, Math.cos(e.a), Math.sin(e.a));
     gl.uniform4f(at.size, e.wide, e.high, e.deep, slab);
+    gl.uniform1f(at.lift, e.lift || 0);
   };
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
@@ -21000,7 +21014,7 @@ function drawScene(camera, sheets, sharp, absent) {
       });
     }
   });
-  drawStage(camera, use, sheets.map((e) => [[e.x, e.z, Math.cos(e.a), Math.sin(e.a)], [e.wide, e.slabs.at(-1) + e.deep, e.high]])); // prettier-ignore
+  drawStage(camera, use, sheets.filter((e) => !e.lift).map((e) => [[e.x, e.z, Math.cos(e.a), Math.sin(e.a)], [e.wide, e.slabs.at(-1) + e.deep, e.high]])); // prettier-ignore
   // pictures nobody needs any more
   for (const canvas of [...scene.pictures.keys()].slice(0, Math.max(0, scene.pictures.size - 90))) dropPicture(canvas);
 }
@@ -21026,7 +21040,13 @@ function drawLoose(width, height, sharp, e, pose) {
       return along(i).map((v, n) => (2 * v) / size + c * w[n] + (n === 3 ? move : 0));
     },
     eye = [row(0, width, 1), row(1, height, -1), w.map((v, i) => A * v + (i === 3 ? B : 0)), w],
-    lamp = unit(SCENE_LAMP),
+    // the lamp as the viewer of the stack sees it, who looks down a little
+    [lx, ly, lz] = unit(SCENE_LAMP),
+    lamp = [
+      lx,
+      ly * Math.cos(SCENE_TILT) - lz * Math.sin(SCENE_TILT),
+      ly * Math.sin(SCENE_TILT) + lz * Math.cos(SCENE_TILT),
+    ],
     at = programs.board.at;
   for (const r of eye) r[3] -= (r[1] * e.high) / 2; // it stands on the floor of that room
   // nothing stands between it and the lamp
@@ -21720,6 +21740,7 @@ Object.assign(actions, {
 const FLIGHT = 560, // ms
   FLIGHT_BACK = 460,
   FLIGHT_FADE = 200, // for the sizes around it
+  FLIGHT_SHADOW = [0, 0.25, 0.6], // on this part of the way its shadow lies in the rack, has come off the floor, is gone
   FLIGHT_DRAWN = 0.75; // on this part of the way it turns into the drawing
 let flying = null; // the one that is going on: a function that ends it at once
 
@@ -21786,15 +21807,35 @@ function mixPoses(a, b, t) {
   };
 }
 
-// the rack as it stands, without one of them but still with its shadow
+// The rack as it stands, without one of them. Its shadow goes with it: it lies there as long as the sheet does, comes off the floor and
+// gets fainter as that is lifted out, and then there is none. Painted once for each of the three, and mixed on the way.
+// shade(near): 0 = the sheet is in the rack, 1 = on the page
 function rackWithout(e) {
-  const c = document.createElement('canvas');
-  drawScene(deckCamera, deckRow.filter((x) => x.spot), Math.min(devicePixelRatio || 1, 2), e); // prettier-ignore
-  c.width = scene.cv.width;
-  c.height = scene.cv.height;
-  for (const from of [document.querySelector('#deck .wall'), scene.cv])
-    c.getContext('2d').drawImage(from, 0, 0, c.width, c.height);
-  return c;
+  const seen = deckRow.filter((x) => x.spot),
+    lifted = { ...e, lift: e.high * 0.18, z: e.z + 60 },
+    sharp = Math.min(devicePixelRatio || 1, 2),
+    wall = document.querySelector('#deck .wall'),
+    picture = () => Object.assign(document.createElement('canvas'), { width: scene.cv.width, height: scene.cv.height }),
+    pictures = [e, lifted, null].map((shadow) => {
+      drawScene(deckCamera, seen.flatMap((x) => (x === e ? shadow || [] : x)), sharp, shadow); // prettier-ignore
+      const c = picture();
+      for (const from of [wall, scene.cv]) c.getContext('2d').drawImage(from, 0, 0, c.width, c.height);
+      return c;
+    }),
+    canvas = picture(),
+    g = canvas.getContext('2d');
+  const shade = (near) => {
+    const [lies, off, gone] = FLIGHT_SHADOW,
+      a = Math.min(1, Math.max(0, (near - lies) / (off - lies))),
+      b = Math.min(1, Math.max(0, (near - off) / (gone - off)));
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.globalCompositeOperation = 'lighter'; // the shares add up to one whole picture
+    [1 - a, a - b, b].forEach((share, i) => {
+      g.globalAlpha = share;
+      if (share) g.drawImage(pictures[i], 0, 0);
+    });
+  };
+  return { canvas, shade };
 }
 // where a point of the sheets is in such a pose: x along, y across (0 to 1, as on the cutting plan), and how far down from the top of the
 // first one, in thicknesses, as is step, from one to the next
@@ -21832,7 +21873,7 @@ function takeOff(start) {
     room = there ? drawing.getBoundingClientRect() : start.room,
     page = poseOnPage({ view: drawing.view, room }, size),
     rack = poseInRack(e, there ? start.room : deck.getBoundingClientRect()),
-    others = there ? start.others : rackWithout(e),
+    { canvas: others, shade } = there ? start.others : rackWithout(e),
     layer = document.createElement('div'),
     [drawn, sizes] = [0, 1].map(() => document.createElement('canvas')),
     { cv } = scene;
@@ -21909,6 +21950,7 @@ function takeOff(start) {
     const near = there ? far : 1 - far, // 0 in the stack, 1 on the page
       come = Math.min(1, near / FLIGHT_DRAWN),
       number = numberAt(near);
+    shade(near);
     cv.style.visibility = come < 1 ? '' : 'hidden';
     if (come < 1) {
       if (number) {
@@ -28880,7 +28922,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-d1822172') {
+    if (all.length && all.at(-1) !== 'sheet-stock-9cf09d7a') {
       due = true;
       swap();
     }
