@@ -6090,3 +6090,102 @@ test('what it is comes first: a stain has wood tones and no sheen, a clear lacqu
     const now = await supply(page, 'Clear lacquer');
     assert.deepEqual([now.type, now.col, 'ral' in now], ['glaze', 'Osmo 3164 Eiche', false]);
   }));
+
+// Each cell of a card draws its own thin line, so the lines are whole as long as the cells leave no hole. Says where there is one
+const holesIn = (page) =>
+  page.locator('.summary dl, .apart .cells, #deckcard, .card > dl').evaluateAll((grids) =>
+    grids.flatMap((grid) => {
+      const all = grid.getBoundingClientRect(),
+        cells = [...grid.children].map((x) => x.getBoundingClientRect()),
+        // from cell to cell down the card, and in each height whether they reach from one side to the other
+        edges = [...new Set(cells.flatMap((c) => [c.top, c.bottom]))].sort((a, b) => a - b),
+        rows = edges.slice(1).flatMap((y, i) => (y - edges[i] > 3 ? [(y + edges[i]) / 2] : []));
+      return rows.flatMap((y) => {
+        let x = all.left;
+        for (const c of cells.filter((c) => c.top < y && c.bottom > y).sort((a, b) => a.left - b.left))
+          if (c.left <= x + 2) x = Math.max(x, c.right);
+        return x < all.right - 2 ? [`${grid.innerText.replace(/\s+/g, ' ')}: ends at ${x - all.left} of ${all.width}`] : [];
+      });
+    }),
+  );
+test('the thin lines on cards never break, whatever a card has to say', async () => {
+  // one paint for every mix of what can be known about it
+  const everyMix = (now) => {
+    const paint = now.supplies.find((s) => s.ml),
+      hinge = now.supplies.find((s) => s.k === 'piece'),
+      more = [];
+    for (const type of ['', 'wall', 'stain'])
+      for (const ral of ['', '3001'])
+        for (const loc of ['', 'Workshop'])
+          more.push({ ...paint, type, ral, loc, col: '', base: type && 'water', q: 2, eans: ral ? [SEEN] : [] });
+    more.push({ ...hinge, loc: '', eans: [SEEN] });
+    const plain = now.stock.find((p) => p.no); // several alike have a row for their numbers
+    return {
+      supplies: [...now.supplies, ...more.map((s, i) => ({ ...s, pics: s.pics || [], name: `Mix ${i}`, id: 9e9 + i }))],
+      stock: [...now.stock, { ...plain, id: 9e9 + 99, no: 99, q: 3 }],
+    };
+  };
+  const look = async (page, guest) => {
+    const whole = async (what) => {
+      assert.ok(await page.locator('.summary dl > div, .apart .cells > span, #deckcard > span').count(), what);
+      for (const width of [320, 360, 412]) {
+        await page.setViewportSize({ width, height: 740 });
+        assert.deepEqual(await holesIn(page), [], `${what}, ${width} wide${guest ? ', as a guest' : ''}`);
+      }
+    };
+    const show = async (more) => {
+      await page.evaluate(
+        ([more, slot]) => {
+          const s = { ...JSON.parse(localStorage.getItem(slot)), hist: ['home'], ...more };
+          addEventListener('pagehide', () => localStorage.setItem(slot, JSON.stringify(s)));
+        },
+        [more, guest ? 'sheet-stock-guest-x' : 'sheet-stock'],
+      );
+      await page.reload();
+      await page.waitForSelector('.summary, .apart, #deckcard b');
+    };
+    const { supplies, stock, projects } = await stored(page);
+    for (const s of supplies.filter((s) => !guest || s.id >= 9e9 - 1))
+      if (/^Mix/.test(s.name) || !s.ml) {
+        await show({ v: 'supply', sid: s.id, tab: s.ml ? 'paint' : 'hardware' });
+        await whole(`the page of ${s.name} ${JSON.stringify(s)}`);
+      }
+    for (const p of [stock[0], stock.at(-1)]) {
+      await show({ v: 'piece', id: p.id, tab: 'wood' });
+      await whole(`the page of a piece, ${p.q} of it`);
+    }
+    if (!guest) {
+      await show({ v: 'project', pr: projects[0].id, tab: 'wood' });
+      await whole('the page of a project');
+      await show({ v: 'projects', tab: 'wood' });
+      await whole('My projects');
+    }
+    for (const deck of [0, 1]) {
+      await show({ v: 'stock', tab: 'wood', deck });
+      await whole(`My stock, ${deck ? 'stack' : 'cards'}`);
+      await show({ v: 'supplies', tab: 'paint', deckPaint: deck });
+      await whole(`My paint, ${deck ? 'row' : 'cards'}`);
+    }
+    await show({ v: 'supplies', tab: 'hardware' });
+    await whole('My hardware');
+    for (const q of [1, 4]) {
+      await show({ v: 'results', tab: 'wood', find: { m: [], t: [], l: '500', w: '300', q, got: 0 } });
+      await whole(`Find, ${q} of a size`);
+    }
+  };
+  await phone(
+    async (page, context) => {
+      await setState(page, `(s) => Object.assign(s, ${JSON.stringify(everyMix(await stored(page)))})`);
+      await look(page);
+      // somebody who may only look sees fewer facts, so other cells end up alone. The server never answers here
+      await context.route(/googleapis/, () => {});
+      await page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem('sheet-stock'));
+        localStorage.setItem('sheet-stock-guest-x', JSON.stringify({ ...s, sync: { guest: 1, ws: 'x', name: 'Workshop', uid: 'u', email: 'a@b.c', refresh: 'r', base: {} } })); // prettier-ignore
+        localStorage.setItem('sheet-stock-looking', 'x');
+      });
+      await look(page, 1);
+    },
+    { has: 'all' },
+  );
+});

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zJ4ZbWlG3nubVDSVSFaUEFvmXxJEVxITipBH0vuqV9A='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jp4BX8gTy1nt8VWa3a/WfhnfJpoP5CkE51vMZca4MFs='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -1840,7 +1840,7 @@ document.addEventListener('pointerdown', (e) => {
   addEventListener('pointerup', up);
   addEventListener('pointercancel', up);
 });
-addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
+addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach((cv) => paintBox(cv)));
 // What to grey out, and where the cuts go beside it. Of several alike it is the sheet that the cuts would come from,
 // or else the first that is reserved in part; a whole one only when nothing else is left.
 // no = what is written on that one

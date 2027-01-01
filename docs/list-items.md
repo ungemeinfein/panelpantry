@@ -4,6 +4,8 @@ Every list in the app uses one component, `listItem()` in `src/js/list-item.js`.
 
 A new list starts with `listItem()`. If something doesn't fit, extend the component or add a line with a reason below; don't write a row by hand.
 
+Every cell of a card draws its own thin line, so an empty place in a row would leave the line broken. `inPairs()` in the same file decides which cells stand side by side and which take the whole row, for the cards in lists (`cardText`) and for those on top of a page (`summaryCard`). Facts can come and go; a card with cells of its own should ask it too. A test measures every kind of card for holes.
+
 | List                                                                                 | Built by          | In front  | A tap                          | Right                               | Dots |
 | ------------------------------------------------------------------------------------ | ----------------- | --------- | ------------------------------ | ----------------------------------- | ---- |
 | My stock, similar pieces, "Close, but not a match"                                   | `stockRow`        | number    | opens the piece                | drawing                             | yes  |

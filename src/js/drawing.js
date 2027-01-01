@@ -880,7 +880,7 @@ document.addEventListener('pointerdown', (e) => {
   addEventListener('pointerup', up);
   addEventListener('pointercancel', up);
 });
-addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach(paintBox));
+addEventListener('resize', () => document.querySelectorAll('canvas.box').forEach((cv) => paintBox(cv)));
 // What to grey out, and where the cuts go beside it. Of several alike it is the sheet that the cuts would come from,
 // or else the first that is reserved in part; a whole one only when nothing else is left.
 // no = what is written on that one

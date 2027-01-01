@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.116.1',
+    '1 Jan 2027, 16:15',
+    [
+      'The thin lines on cards no longer stop halfway. A fact with nothing beside it, such as the quantity of a stain, now takes the whole row, on every card: wood, hardware, paint and projects, also for guests and on narrow phones.',
+      'Turning the phone draws all small drawings in a list again. Until now only the first one was, and the others could look stretched.',
+    ],
+  ],
+  [
     '0.116',
     '1 Jan 2027, 16:05',
     [

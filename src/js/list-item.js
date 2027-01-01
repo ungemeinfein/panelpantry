@@ -39,13 +39,28 @@ const itemText = ({ labels = '', title, name, what = '', facts = [], extra = '' 
     rest = `${what ? `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>` : ''}${lines.length ? `<span class="facts">${lines.map((x) => `<span>${x}</span>`).join('')}</span>` : ''}${extra}`;
   return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${rest ? `<span class="text">${rest}</span>` : ''}`;
 };
+// Where each cell of a card stands: two to a row, and what has nobody beside it takes the whole row. Each cell draws its own line, so an
+// empty place would break it. whole = for each cell, whether it always takes a whole row. Every card with thin lines asks here
+const inPairs = (whole) => {
+  let open = false; // the place at the right is waiting for the next one
+  return whole.map((w, i) => {
+    if (open) {
+      open = false;
+      return 'right';
+    }
+    open = !w && i + 1 < whole.length && !whole[i + 1];
+    return open ? 'left' : 'wide';
+  });
+};
 // the same on a card of its own; big = above a big drawing, where all of it can stand in pairs
 const cardText = ({ labels = '', title, name, what = '', facts = [], extra = '', amount }, { pic, big } = {}) => {
   const first = what && `<span class="what">${what.replace(/ mm(?=<|$)/, '\u00a0mm')}</span>`,
     alike = amount > 1 && `<span>${piecesText(amount)}</span>`,
     rest = facts.filter(Boolean).map((x) => `<span>${x}</span>`),
-    // two to a row, one alone takes the whole row
-    pairs = (a) => a.map((x, i) => (i % 2 || i < a.length - 1 ? x : x.replace('<span', '<span data-wide'))).join(''),
+    pairs = (a) => {
+      const places = inPairs(a.map(() => false));
+      return a.map((x, i) => (places[i] === 'wide' ? x.replace('<span', '<span data-wide') : x)).join('');
+    },
     top = [first, alike].filter(Boolean),
     cells = big ? pairs([...top, ...rest]) : pairs(top) + (pic ? rest.map((x) => pairs([x])).join('') : pairs(rest));
   return `<span class="head">${labels}<b${name ? ' class="name"' : ''}>${title}</b></span>${cells || pic ? `<span class="body"><span class="cells">${cells}</span>${pic ? `<span class="pic">${pic}</span>` : ''}</span>` : ''}${extra ? `<span class="foot">${extra}</span>` : ''}`;

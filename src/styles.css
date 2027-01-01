@@ -5344,7 +5344,7 @@ button small > .ral {
   #deckcard > span:is(:nth-child(3), :nth-child(4)) {
     padding: 0 4px 0 10px;
   }
-  #deckcard > span:nth-child(5) {
+  #deckcard > span:nth-child(5):not(:last-child) {
     grid-column-end: 6;
   }
   #deckcard > span:nth-child(6) {
