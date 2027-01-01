@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.99',
+    '1 Jan 2027, 12:55',
+    [
+      'The stack: what is in front stands on a card like the one at the top of its page, with material, thickness, quantity, location and status.',
+      'Changing the view is one small button with an icon everywhere. On the page of a piece, 3D view or cutting plan and full screen lie in the lower corner of the drawing, in Find beside the sorting, in a project beside the heading, in full screen beside “Close”. The icon shows where it leads.',
+      'The height lines behind the stack are fainter, and what is written beside them is smaller.',
+    ],
+  ],
+  [
     '0.98',
     '1 Jan 2027, 12:35',
     [

@@ -14,18 +14,26 @@ const planShape = (p) => {
     sheet = ((wide - PLAN_ROOM.left - PLAN_ROOM.right) * shortSide(p)) / longSide(p);
   return `--shape:${wide}/${Math.round(Math.max(sheet, 44) + PLAN_ROOM.top + PLAN_ROOM.bottom)}`;
 };
+// One small button that shows where it leads, as the one between cards and stack does, see deckSwitch()
+const planWords = (flat) => (flat ? tr('Show as 3D view') : tr('Show as cutting plan'));
 const planSwitch = (action = 'flat') =>
-  `<div class="planswitch">${settingSwitch(action, tr('Drawing'), state.flat, [
-    [0, '3D view'],
-    [1, tr('Cutting plan')],
-  ])}</div>`;
+  `<button id="${action}" class="viewswitch planswitch" data-a="${action}" data-v="${state.flat ? 0 : 1}" aria-label="${planWords(state.flat)}">${icon(state.flat ? 'cube' : 'plan')}</button>`;
 // the switch, if there is a plan among these drawings
 const planSwitchFor = (html) => (html.includes(' data-plan=') ? planSwitch() : '');
-// below the drawing on the page of a piece: the switch, and always a button for full screen, as a tap on a grey area does something else
-const drawingTools = (html) => {
+// Beside the heading of what it changes. Where the list can be sorted it stands in front of that, so nothing moves when it is gone,
+// as in the stack
+const withPlanSwitch = (heading, html) => {
   const choice = planSwitchFor(html);
-  return `<div class="drawtools${choice ? '' : ' alone'}">${choice}<button id="enlarge" data-a="look" data-v="-1" class="quiet withicon"${choice ? ` aria-label="${tr('Full screen')}"` : ''}>${icon('enlarge')}${choice ? '' : tr('Full screen')}</button></div>`;
+  return !choice
+    ? heading
+    : heading.includes('<div class="sortby">')
+      ? heading.replace('<div class="sortby">', choice + '$&')
+      : `<div class="headswitch"><div>${heading}</div>${choice}</div>`;
 };
+// in the lower corner of the drawing on the page of a piece: the switch, and always a button for full screen, as a tap on a grey area does
+// something else
+const drawingTools = (html) =>
+  `<div class="drawtools">${planSwitchFor(html)}<button id="enlarge" class="viewswitch" data-a="look" data-v="-1" aria-label="${tr('Full screen')}">${icon('enlarge')}</button></div>`;
 
 function paintPlan(cv, p) {
   const full = cv.closest('#full'),

@@ -1191,7 +1191,7 @@ canvas.box[data-corner] {
   align-items: stretch;
   margin-left: auto;
 }
-#phone :is(#sort, #flip, #deckswitch) {
+#phone :is(#sort, #flip, .viewswitch) {
   flex: none;
   min-height: 52px;
   border: 5px solid transparent;
@@ -1210,7 +1210,7 @@ canvas.box[data-corner] {
   text-decoration: none;
   white-space: nowrap;
 }
-#phone :is(#flip, #deckswitch) {
+#phone :is(#flip, .viewswitch) {
   display: grid;
   place-items: center;
   width: 52px;
@@ -1235,7 +1235,7 @@ canvas.box[data-corner] {
 #phone #deckswitch {
   margin-left: -5px;
 }
-:is(#flip, #deckswitch) .ic {
+:is(#flip, .viewswitch) .ic {
   width: 22px;
   height: 22px;
 }
@@ -1844,34 +1844,74 @@ canvas.flat {
   touch-action: auto;
   cursor: pointer;
 }
-.planswitch .seg button {
-  min-height: 52px;
-  font-size: 17px;
-}
-/* below the drawing of a piece: the switch and full screen, or only the latter */
+/* Another way to look at the same thing is always one small button (.viewswitch): cards or stack, 3D or cutting plan, full screen.
+   On the page of a piece they lie in the lower corner of the drawing, beside the line about the saw blade */
 .drawtools {
-  display: grid;
-  grid-template-columns: 1fr 60px;
-  gap: var(--gap);
-}
-.drawtools.alone {
   display: flex;
-  justify-content: center;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
 }
-#phone .drawtools > button {
-  min-height: 60px;
+.drawtools > * {
+  pointer-events: auto;
 }
-#phone .drawtools.alone > button {
-  padding-inline: var(--inset);
+#view .drawtools {
+  margin-top: -71px;
+}
+.stage:has(+ .drawtools) > .saw,
+.stage:has(+ .drawtools) > .cutkey,
+:has(+ .drawtools) .stage > :is(.saw, .cutkey) {
+  padding-right: calc(var(--side) + 108px);
+  text-align: left;
+}
+/* with photos: on the line with the dots, below the photo that peeks in */
+#view :has(> .dots) + .drawtools {
+  margin-top: -46px;
+}
+:has(> .dots):has(+ .drawtools) .stage > :is(.saw, .cutkey) {
+  padding-left: var(--side);
+}
+/* beside a heading */
+.headswitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.headswitch > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.links.sort .planswitch {
+  margin-left: auto;
+}
+#phone .links.sort .planswitch {
+  margin-right: -5px;
+}
+.links.sort .planswitch + .sortby {
+  margin-left: 0;
 }
 #full > .saw {
   flex: none;
   margin: 6px var(--side) 0;
 }
-#full .planswitch {
+#full .foot {
   flex: none;
-  margin: 8px var(--side) 0;
-  touch-action: none; /* it can be swiped, see gallery.js */
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px var(--side) max(16px, env(safe-area-inset-bottom));
+}
+#full .foot #shut {
+  flex: 1;
+  margin: 0;
+}
+#full .foot .viewswitch {
+  width: 64px;
+  min-height: 64px;
+  border: 0;
+  border-radius: var(--radius);
 }
 canvas.live {
   height: clamp(112px, 20vh, 180px);
@@ -4884,63 +4924,98 @@ button small > .ral {
 #deckbelow {
   position: relative;
 }
-/* the dots in the corner at the right, as on a card */
 #phone #deckdots .more {
   top: 0;
-  right: -10px;
+  right: 0;
+  height: 56px;
 }
+/* the card at the top of its page, a little lower, and always as high as it is, or the stack would jump */
 #phone #deckcard {
   display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 3px;
-  height: 128px; /* always the same, or the stack would jump */
-  min-height: 0;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: 56px 58px 58px;
   width: 100%;
-  padding: 8px 34px 0;
-  border: 0;
-  background: none;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
   box-shadow: none;
-  color: var(--soft);
-  font-size: 17px;
-  font-weight: 400;
-  text-align: center;
+  text-align: left;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   touch-action: pan-y;
 }
 #deckcard b {
+  grid-column: 1 / -1;
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  align-content: center;
+  flex-wrap: wrap;
+  padding-left: var(--inset);
   color: var(--ink);
-  font-size: 24px;
+  font-size: min(26px, 6.8vw);
   font-weight: 650;
   white-space: pre;
 }
+#deckcard > span {
+  grid-column: span 3;
+  display: grid;
+  align-content: center;
+  padding: 0 6px 0 14px;
+  border-top: 1px solid var(--hair);
+  border-left: 1px solid var(--hair);
+}
+#deckcard > span:is(:nth-child(2), :nth-child(5)) {
+  grid-column: 1 / span 6;
+  padding-left: var(--inset);
+  border-left: 0;
+}
+#deckcard > span:last-child {
+  grid-column-end: -1;
+}
+#deckcard > span:nth-child(6) {
+  grid-column-start: 7;
+}
 #deckcard .plate {
-  margin-right: 10px;
+  align-self: center;
+  margin-right: 12px;
 }
-#deckcard b .ic {
-  width: 22px;
-  height: 22px;
+#deckcard small {
   color: var(--soft);
+  font-size: 14px;
+  font-weight: 400;
 }
-#deckcard .facts {
-  justify-content: center;
-  min-height: 24px;
-  margin-top: 2px;
+#deckcard em {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 17px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-#deckcard .facts > span {
-  flex: none;
-  max-width: 100%;
+/* what has to be measured first is a sentence, and needs both lines */
+#deckcard .long small {
+  display: none;
 }
-#deckcard .reserved {
-  margin: 0;
+#deckcard .long em {
+  font-size: 16px;
+  white-space: normal;
 }
-#deckcard .reserved .tag {
-  padding: 0;
-  box-shadow: none;
+@media (max-width: 379px) {
+  #deckcard > span:is(:nth-child(3), :nth-child(4)) {
+    padding: 0 4px 0 10px;
+  }
+  #deckcard > span:nth-child(5) {
+    grid-column-end: 6;
+  }
+  #deckcard > span:nth-child(6) {
+    grid-column-start: 6;
+  }
 }
 /* where in the row he is: a piece of line for each group */
 #deckbar {
@@ -5004,7 +5079,7 @@ button small > .ral {
 .links.sort:has(#deckswitch) h1 {
   margin-right: auto;
 }
-/* in German the line in Find is too long for a phone, so what fits stands above it */
+/* in Find the line is too long for a narrow phone, in German for any, so what fits stands above it */
 @media (max-width: 439px) {
   .links.sort:lang(de):has(h1):has(#deckswitch) {
     flex-wrap: wrap;
@@ -5015,6 +5090,15 @@ button small > .ral {
   }
   .links.sort:lang(de):has(h1) #deckswitch {
     margin-left: auto;
+  }
+}
+@media (max-width: 379px) {
+  .links.sort:has(h1):has(#deckswitch) {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .links.sort:has(#deckswitch) h1 {
+    flex: 0 0 100%;
   }
 }
 /* the sheet on its way between the stack and its page, see flight.js. It passes behind the card at the top, as the drawing does */

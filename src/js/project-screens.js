@@ -17,22 +17,25 @@ const projectsText = (n) => trN(n, '1 project', '{0} projects');
 const partsText = (n) => trN(n, '1 part', '{0} parts');
 // the mark of a reserved piece, and for whom; on a project's own pages only what others have reserved
 // short: without the names, where the page says more further down
+// how much of a piece is reserved, in words
+const plannedText = (p) => {
+  const except = PROJECT_SCREENS.includes(state.v) ? state.pr : 0;
+  if (!plannedFor(p.id, except).length) return '';
+  const { full, partly } = reservedCount(p, except);
+  return full === p.q
+    ? tr('Reserved')
+    : p.q === 1
+      ? tr('Partly reserved')
+      : full && partly
+        ? tr`${full} reserved, ${partly} partly`
+        : full
+          ? tr`${full} of ${p.q} reserved`
+          : tr`${partly} of ${p.q} partly reserved`;
+};
 const plannedHtml = (p, short) => {
-  const except = PROJECT_SCREENS.includes(state.v) ? state.pr : 0,
-    by = plannedFor(p.id, except);
+  const by = plannedFor(p.id, PROJECT_SCREENS.includes(state.v) ? state.pr : 0);
   if (!by.length) return '';
-  const { full, partly } = reservedCount(p, except),
-    text =
-      full === p.q
-        ? tr('Reserved')
-        : p.q === 1
-          ? tr('Partly reserved')
-          : full && partly
-            ? tr`${full} reserved, ${partly} partly`
-            : full
-              ? tr`${full} of ${p.q} reserved`
-              : tr`${partly} of ${p.q} partly reserved`;
-  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span>${short || isGuest() ? '' : `<span>${by.map(({ pr }) => `<span class="who">${projectHtml(pr)}</span>`).join('')}</span>`}</span>`;
+  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${plannedText(p)}</span></span>${short || isGuest() ? '' : `<span>${by.map(({ pr }) => `<span class="who">${projectHtml(pr)}</span>`).join('')}</span>`}</span>`;
 };
 // what has become of parts, one label each; nothing for what is still open
 const statusTags = (s, q) => {
@@ -280,7 +283,7 @@ ${
     return {
       h: `${projectCard(pr, s)}${pic ? `<button class="projectpic still" data-a="look" data-v="0" aria-label="${tr('Show the picture full screen')}"><img src="${esc(pic)}" alt="${tr('Picture of the project')}"></button>` : ''}<div class="links still">${editLink('editproject', '')}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
-          ? `<section class="field"><h2>${tr('Reserved cuts')}</h2>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>${tr('Mark several as cut')}</span>`, 'withicon entry') : ''}${planSwitch()}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? tr('I cut one of these') : x.cuts.length > 1 ? tr`I cut these ${x.cuts.length}` : tr('I cut this'), 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, tr('Only some of them'), 'link') : '') + release(x))).join('')}</ul></section>`
+          ? `<section class="field"><div class="headswitch"><h2>${tr('Reserved cuts')}</h2>${planSwitch()}</div>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>${tr('Mark several as cut')}</span>`, 'withicon entry') : ''}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? tr('I cut one of these') : x.cuts.length > 1 ? tr`I cut these ${x.cuts.length}` : tr('I cut this'), 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, tr('Only some of them'), 'link') : '') + release(x))).join('')}</ul></section>`
           : ''
       }${
         held.length
@@ -360,19 +363,19 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       have = sum(sheets, (s) => s.cuts.length),
       all = buy + have;
     return {
-      h: `${
+      h: `<div class="headswitch">${
         !have
           ? `<h1>${tr('None of it is in stock')}</h1>`
           : buy
             ? `<div class="short">${icon('warn')}<div><h1>${tr`${have} of ${all} from stock`}</h1><p>${tr`${buy} to buy`}</p></div></div>`
             : `<h1>${trN(all, 'It is in stock', 'All {0} are in stock')}</h1>`
-      }${elsewhere ? `<p class="soft">${tr`${piecesText(elsewhere)} left out, reserved for another project`}</p>` : ''}${
+      }${have ? planSwitch() : ''}</div>${elsewhere ? `<p class="soft">${tr`${piecesText(elsewhere)} left out, reserved for another project`}</p>` : ''}${
         pr.skip.length
           ? `<div class="links"><p class="soft">${tr`${piecesText(pr.skip.length)} left out by you`}</p>${actionButton('unskip', '', tr('Use again'), 'link')}</div>`
           : ''
       }${
         have
-          ? `${planSwitch()}<ul class="list">${groupSheets(sheets)
+          ? `<ul class="list">${groupSheets(sheets)
               .map((s) => sheetCard(pr, s, actionButton('skippiece', s.p.id, tr('Leave this one out'), 'link')))
               .join('')}</ul>`
           : ''

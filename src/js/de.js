@@ -361,7 +361,6 @@ const DE = {
   'That photo could not be read.': 'Dieses Foto konnte nicht gelesen werden.',
   '{0} is the limit.': 'Mehr als {0} geht nicht.',
   // plan.js
-  'Cutting plan': 'Schnittplan',
   'Full screen': 'Vollbild',
   '{0} mm thick': '{0} mm dick',
   // presets.js
@@ -1450,6 +1449,8 @@ const DE = {
   'As of {0}': 'Stand {0}',
   // deck.js
   'Piece in front': 'Stück vorn',
+  'Show as 3D view': 'Als 3D-Ansicht zeigen',
+  'Show as cutting plan': 'Als Schnittplan zeigen',
   'Show as cards': 'Als Karten zeigen',
   'Show as a stack': 'Als Stapel zeigen',
 };

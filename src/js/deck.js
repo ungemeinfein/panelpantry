@@ -76,7 +76,7 @@ const deckHtml = (groups, hit = () => ({})) => {
 // beside the sorting: small, as it is not what the screen is about, and it shows where it leads
 const deckSwitch = () =>
   deckCan()
-    ? `<button id="deckswitch" data-a="deck" aria-label="${deckOn() ? tr('Show as cards') : tr('Show as a stack')}">${icon(deckOn() ? 'cards' : 'deck')}</button>`
+    ? `<button id="deckswitch" class="viewswitch" data-a="deck" aria-label="${deckOn() ? tr('Show as cards') : tr('Show as a stack')}">${icon(deckOn() ? 'cards' : 'deck')}</button>`
     : '';
 
 // what is in the row, and how big each sheet is on the screen; all by the same measure
@@ -155,9 +155,9 @@ function paintWall(g, sharp, k) {
   g.scale(sharp, sharp);
   g.strokeStyle = color;
   g.lineWidth = 1;
-  g.font = `500 12px ${getComputedStyle($('deck')).fontFamily}`;
+  g.font = `400 10px ${getComputedStyle($('deck')).fontFamily}`;
   const labels = [];
-  g.globalAlpha = 0.2;
+  g.globalAlpha = 0.13;
   for (const high of heights) {
     const spot = (x) => sceneSpot(deckCamera, [x, high * k, wall + round - Math.sqrt(round * round - x * x)]),
       shift = sceneSpot(deckCamera, [0, high * k, front])[1] - spot(0)[1],
@@ -168,7 +168,7 @@ function paintWall(g, sharp, k) {
       g.lineTo(u, v + shift);
     }
     g.stroke();
-    labels.push([high < 1000 ? `${high} mm` : `${high / 1000} m`, left - 6]);
+    labels.push([high < 1000 ? `${high} mm` : `${high / 1000} m`, left - 5]);
   }
   // the lines fade out to both sides, what is written beside them doesn't
   const fade = g.createLinearGradient(0, 0, width, 0);
@@ -178,7 +178,7 @@ function paintWall(g, sharp, k) {
   g.fillStyle = fade;
   g.fillRect(0, 0, width, height);
   g.globalCompositeOperation = 'source-over';
-  g.globalAlpha = 0.4;
+  g.globalAlpha = 0.3;
   g.fillStyle = color;
   for (const [text, y] of labels) g.fillText(text, 16, y);
   g.restore();
@@ -326,13 +326,24 @@ function deckHit(x, y) {
   }
   return near;
 }
+// What is in front, on the card that stands at the top of its page, in spans as all of it is one button. Knows nothing about wood.
+// facts: [name, text, is a sentence and needs two lines], three in the first line and up to two in the second
+const frontCard = (title, facts) =>
+  `<b>${title}</b>${facts.map(([name, text, long]) => `<span${long ? ' class="long"' : ''}><small>${name}</small><em>${text}</em></span>`).join('')}`;
 function describeDeck(e, i, of) {
   const { p, tag, extra } = e,
     card = $('deckcard'),
-    slide = $('deckslide');
+    slide = $('deckslide'),
+    planned = plannedText(p);
   card.dataset.v = p.id;
   card.dataset.n = e.count;
-  card.innerHTML = `<b>${plateHtml(p)}${bigSizeHtml(p)}${icon('more')}</b><span>${esc(pieceName(p))}</span><span class="facts">${[tag && `<span class="fact tag">${esc(tag)}</span>`, extra && `<span class="fact">${esc(extra)}</span>`, p.q > 1 && `<span class="fact">${piecesText(p.q)}</span>`, p.loc && factHtml('place', esc(nameShown(p.loc))), plannedFor(p.id).length && plannedHtml(p, 1)].filter(Boolean).join('')}</span>`;
+  card.innerHTML = frontCard(plateHtml(p) + bigSizeHtml(p), [
+    [tr('Material'), esc(nameShown(p.m))],
+    [tr('Thickness'), mmText(p.t)],
+    [tr('Quantity'), p.q],
+    ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(p.loc))]]),
+    [tr('Status'), [tag && esc(tag), extra && esc(extra), (!tag || planned) && (planned || tr('Free'))].filter(Boolean).join(', '), tag || (extra && planned)], // prettier-ignore
+  ]);
   $('deckdots').innerHTML = dotsButton('cardmenu', p.id, `${esc(pieceName(p))}, ${sizeText(p)}`, { n: e.count, id: 'deckmenu' }); // prettier-ignore
   slide.value = i + 1;
   slide.setAttribute('aria-valuetext', `${deckWords(e)}. ${tr`${i + 1} of ${of}`}`);

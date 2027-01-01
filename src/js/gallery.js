@@ -28,7 +28,7 @@ const showDrawing = (from) => {
   c.dataset.big = 1;
   f.className = 'draw';
   f.setAttribute('aria-label', tr('Drawing'));
-  f.innerHTML = `${c.dataset.plan ? `<p class="saw">${sawText()}</p>${planSwitch('fullflat')}` : ''}<button id="shut" data-a="shut">${tr('Close')}</button>`;
+  f.innerHTML = `${c.dataset.plan ? `<p class="saw">${sawText()}</p>` : ''}<div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button>${c.dataset.plan ? planSwitch('fullflat') : ''}</div>`;
   f.prepend(c);
   f.showModal();
   $('shut').focus();
@@ -46,11 +46,7 @@ const switchInFull = (flat) => {
   c.dataset.plan = flat ? 'flat' : '3d';
   c.classList.toggle('flat', !!flat);
   c.areas = [];
-  for (const b of document.querySelectorAll('#full .seg button')) {
-    const on = +b.dataset.v === flat;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', on);
-  }
+  $('fullflat').outerHTML = planSwitch('fullflat');
   paintBox(c);
   if (!reducedMotion())
     c.animate(
@@ -66,7 +62,7 @@ const switchInFull = (flat) => {
 };
 $('full').addEventListener('pointerdown', (e) => {
   const c = document.querySelector('#full canvas[data-plan]');
-  if (!c || !e.target.closest('canvas.flat, .planswitch')) return;
+  if (!c || !e.target.closest('canvas.flat')) return;
   const up = (m) => {
     if (m.pointerId !== e.pointerId) return;
     removeEventListener('pointerup', up);

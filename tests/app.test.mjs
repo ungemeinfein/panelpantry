@@ -67,7 +67,7 @@ async function phone(run, { has = 'wood', ...options } = {}) {
   const page = await context.newPage(),
     errors = [];
   page.setDefaultTimeout(5000);
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(e.stack || e.message)); // with the place, as some show only now and then
   // the public list of products answers 404 for what it doesn't know, which the browser reports
   const unknownProduct = (m) => /^https:\/\/world\.open\w+facts\.org\//.test(m.location().url);
   page.on('console', (m) => m.type() === 'error' && !unknownProduct(m) && errors.push(m.text()));
@@ -480,7 +480,7 @@ test('the cutting plan: one switch for every drawing with cuts, remembered, and 
     await answer(page, ['600', '400', '1']);
     const cards = await solid.count();
     assert.ok(cards > 1);
-    await page.tap('#flat-1');
+    await page.tap('#flat');
     assert.deepEqual([await flat.count(), await solid.count()], [cards, 0]);
     await page.locator('#view [data-a=open]').first().tap();
     assert.equal(await flat.count(), 1);
@@ -502,15 +502,17 @@ test('the cutting plan: one switch for every drawing with cuts, remembered, and 
     assert.equal(await mode(), 'flat');
     assert.equal(await swipe('#full canvas', 120), '3d');
     assert.equal(await swipe('#full canvas', -120), '3d', 'a finger turns the piece');
-    assert.equal(await swipe('#full .planswitch', -120), 'flat');
-    assert.equal(await swipe('#full canvas', 0, 120), '3d', 'the phone on its side');
-    await page.tap('#fullflat-1');
+    await page.tap('#fullflat');
     assert.equal(await mode(), 'flat');
-    await page.tap('#fullflat-0');
+    assert.equal(await swipe('#full canvas', 0, 120), '3d', 'the phone on its side');
+    await page.tap('#fullflat');
+    assert.equal(await mode(), 'flat');
+    await page.tap('#fullflat');
+    assert.equal(await page.locator('#fullflat').getAttribute('aria-label'), 'Show as cutting plan');
     await page.tap('#shut');
     await page.waitForSelector('#view canvas[data-plan="3d"]'); // the page behind follows
     assert.equal(await flat.count(), 0);
-    await page.tap('#flat-1');
+    await page.tap('#flat');
     // reserved: a tap on the lower left corner of the sheet, where the area lies
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('sheet-stock')),
@@ -527,7 +529,7 @@ test('the cutting plan: one switch for every drawing with cuts, remembered, and 
     assert.match(await page.locator('#sheet').innerText(), /800 × 600/);
     await page.keyboard.press('Escape');
     await page.waitForSelector('#sheet:not([open])', { state: 'attached' });
-    await page.tap('#flat-0');
+    await page.tap('#flat');
     assert.deepEqual([await flat.count(), await solid.count()], [0, 1]);
     // the saw blade
     const note = page.locator('#view .stage .saw');

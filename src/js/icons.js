@@ -15,6 +15,8 @@ const ICONS = {
     deck: 'M2 7h3v10H2V7zm5 12h10V5H7v14zM9 7h6v10H9V7zm10 0h3v10h-3V7z', // view_carousel, outlined like the next, with narrower sides for more air
     cards:
       'M19 13H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-4c0-1.1-.9-2-2-2zm0 6H5v-4h14v4zm0-16H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 6H5V5h14v4z', // view_agenda
+    plan: 'M3 5h18v14H3V5zm2 2v10h8V7H5zm10 0v4h4V7h-4zm0 6v4h4v-4h-4z', // a sheet with its cuts
+    cube: 'M12 2l9 5v10l-9 5-9-5V7l9-5zm0 2.3L6.1 7.6 12 10.9l5.9-3.3L12 4.3zM5 9.3v6.5l6 3.4v-6.5L5 9.3zm14 0l-6 3.4v6.5l6-3.4V9.3z',
     up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
     down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
     home: 'M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z',

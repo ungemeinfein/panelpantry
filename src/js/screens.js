@@ -71,8 +71,7 @@ const screens = {
         (f.heard && !f.got ? `<p class="heard">“${esc(f.say.trim())}”</p>` : '') +
         searchPills(4) +
         (f.heard && !f.got ? f.open.map((x) => `<p class="hint">${esc(x)}.</p>`).join('') : '') +
-        top +
-        planSwitchFor(found) +
+        withPlanSwitch(top, found) +
         found,
       nobar: over,
       b: over

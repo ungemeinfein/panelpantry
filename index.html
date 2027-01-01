@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-b5LJxK2/c5aGF/gCxNGO3Gn7JTF8GFooPqNrL5YeZgc=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ypARDhcVtCmH4t0ndlUDIGBUie3H816Jezd6WUOVKMg=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -1208,7 +1208,7 @@ canvas.box[data-corner] {
   align-items: stretch;
   margin-left: auto;
 }
-#phone :is(#sort, #flip, #deckswitch) {
+#phone :is(#sort, #flip, .viewswitch) {
   flex: none;
   min-height: 52px;
   border: 5px solid transparent;
@@ -1227,7 +1227,7 @@ canvas.box[data-corner] {
   text-decoration: none;
   white-space: nowrap;
 }
-#phone :is(#flip, #deckswitch) {
+#phone :is(#flip, .viewswitch) {
   display: grid;
   place-items: center;
   width: 52px;
@@ -1252,7 +1252,7 @@ canvas.box[data-corner] {
 #phone #deckswitch {
   margin-left: -5px;
 }
-:is(#flip, #deckswitch) .ic {
+:is(#flip, .viewswitch) .ic {
   width: 22px;
   height: 22px;
 }
@@ -1861,34 +1861,74 @@ canvas.flat {
   touch-action: auto;
   cursor: pointer;
 }
-.planswitch .seg button {
-  min-height: 52px;
-  font-size: 17px;
-}
-/* below the drawing of a piece: the switch and full screen, or only the latter */
+/* Another way to look at the same thing is always one small button (.viewswitch): cards or stack, 3D or cutting plan, full screen.
+   On the page of a piece they lie in the lower corner of the drawing, beside the line about the saw blade */
 .drawtools {
-  display: grid;
-  grid-template-columns: 1fr 60px;
-  gap: var(--gap);
-}
-.drawtools.alone {
   display: flex;
-  justify-content: center;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
 }
-#phone .drawtools > button {
-  min-height: 60px;
+.drawtools > * {
+  pointer-events: auto;
 }
-#phone .drawtools.alone > button {
-  padding-inline: var(--inset);
+#view .drawtools {
+  margin-top: -71px;
+}
+.stage:has(+ .drawtools) > .saw,
+.stage:has(+ .drawtools) > .cutkey,
+:has(+ .drawtools) .stage > :is(.saw, .cutkey) {
+  padding-right: calc(var(--side) + 108px);
+  text-align: left;
+}
+/* with photos: on the line with the dots, below the photo that peeks in */
+#view :has(> .dots) + .drawtools {
+  margin-top: -46px;
+}
+:has(> .dots):has(+ .drawtools) .stage > :is(.saw, .cutkey) {
+  padding-left: var(--side);
+}
+/* beside a heading */
+.headswitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.headswitch > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.links.sort .planswitch {
+  margin-left: auto;
+}
+#phone .links.sort .planswitch {
+  margin-right: -5px;
+}
+.links.sort .planswitch + .sortby {
+  margin-left: 0;
 }
 #full > .saw {
   flex: none;
   margin: 6px var(--side) 0;
 }
-#full .planswitch {
+#full .foot {
   flex: none;
-  margin: 8px var(--side) 0;
-  touch-action: none; /* it can be swiped, see gallery.js */
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px var(--side) max(16px, env(safe-area-inset-bottom));
+}
+#full .foot #shut {
+  flex: 1;
+  margin: 0;
+}
+#full .foot .viewswitch {
+  width: 64px;
+  min-height: 64px;
+  border: 0;
+  border-radius: var(--radius);
 }
 canvas.live {
   height: clamp(112px, 20vh, 180px);
@@ -4901,63 +4941,98 @@ button small > .ral {
 #deckbelow {
   position: relative;
 }
-/* the dots in the corner at the right, as on a card */
 #phone #deckdots .more {
   top: 0;
-  right: -10px;
+  right: 0;
+  height: 56px;
 }
+/* the card at the top of its page, a little lower, and always as high as it is, or the stack would jump */
 #phone #deckcard {
   display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 3px;
-  height: 128px; /* always the same, or the stack would jump */
-  min-height: 0;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: 56px 58px 58px;
   width: 100%;
-  padding: 8px 34px 0;
-  border: 0;
-  background: none;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
   box-shadow: none;
-  color: var(--soft);
-  font-size: 17px;
-  font-weight: 400;
-  text-align: center;
+  text-align: left;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   touch-action: pan-y;
 }
 #deckcard b {
+  grid-column: 1 / -1;
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  align-content: center;
+  flex-wrap: wrap;
+  padding-left: var(--inset);
   color: var(--ink);
-  font-size: 24px;
+  font-size: min(26px, 6.8vw);
   font-weight: 650;
   white-space: pre;
 }
+#deckcard > span {
+  grid-column: span 3;
+  display: grid;
+  align-content: center;
+  padding: 0 6px 0 14px;
+  border-top: 1px solid var(--hair);
+  border-left: 1px solid var(--hair);
+}
+#deckcard > span:is(:nth-child(2), :nth-child(5)) {
+  grid-column: 1 / span 6;
+  padding-left: var(--inset);
+  border-left: 0;
+}
+#deckcard > span:last-child {
+  grid-column-end: -1;
+}
+#deckcard > span:nth-child(6) {
+  grid-column-start: 7;
+}
 #deckcard .plate {
-  margin-right: 10px;
+  align-self: center;
+  margin-right: 12px;
 }
-#deckcard b .ic {
-  width: 22px;
-  height: 22px;
+#deckcard small {
   color: var(--soft);
+  font-size: 14px;
+  font-weight: 400;
 }
-#deckcard .facts {
-  justify-content: center;
-  min-height: 24px;
-  margin-top: 2px;
+#deckcard em {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 17px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-#deckcard .facts > span {
-  flex: none;
-  max-width: 100%;
+/* what has to be measured first is a sentence, and needs both lines */
+#deckcard .long small {
+  display: none;
 }
-#deckcard .reserved {
-  margin: 0;
+#deckcard .long em {
+  font-size: 16px;
+  white-space: normal;
 }
-#deckcard .reserved .tag {
-  padding: 0;
-  box-shadow: none;
+@media (max-width: 379px) {
+  #deckcard > span:is(:nth-child(3), :nth-child(4)) {
+    padding: 0 4px 0 10px;
+  }
+  #deckcard > span:nth-child(5) {
+    grid-column-end: 6;
+  }
+  #deckcard > span:nth-child(6) {
+    grid-column-start: 6;
+  }
 }
 /* where in the row he is: a piece of line for each group */
 #deckbar {
@@ -5021,7 +5096,7 @@ button small > .ral {
 .links.sort:has(#deckswitch) h1 {
   margin-right: auto;
 }
-/* in German the line in Find is too long for a phone, so what fits stands above it */
+/* in Find the line is too long for a narrow phone, in German for any, so what fits stands above it */
 @media (max-width: 439px) {
   .links.sort:lang(de):has(h1):has(#deckswitch) {
     flex-wrap: wrap;
@@ -5032,6 +5107,15 @@ button small > .ral {
   }
   .links.sort:lang(de):has(h1) #deckswitch {
     margin-left: auto;
+  }
+}
+@media (max-width: 379px) {
+  .links.sort:has(h1):has(#deckswitch) {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .links.sort:has(#deckswitch) h1 {
+    flex: 0 0 100%;
   }
 }
 /* the sheet on its way between the stack and its page, see flight.js. It passes behind the card at the top, as the drawing does */
@@ -5516,7 +5600,6 @@ const DE = {
   'That photo could not be read.': 'Dieses Foto konnte nicht gelesen werden.',
   '{0} is the limit.': 'Mehr als {0} geht nicht.',
   // plan.js
-  'Cutting plan': 'Schnittplan',
   'Full screen': 'Vollbild',
   '{0} mm thick': '{0} mm dick',
   // presets.js
@@ -6605,6 +6688,8 @@ const DE = {
   'As of {0}': 'Stand {0}',
   // deck.js
   'Piece in front': 'Stück vorn',
+  'Show as 3D view': 'Als 3D-Ansicht zeigen',
+  'Show as cutting plan': 'Als Schnittplan zeigen',
   'Show as cards': 'Als Karten zeigen',
   'Show as a stack': 'Als Stapel zeigen',
 };
@@ -10502,6 +10587,8 @@ const ICONS = {
     deck: 'M2 7h3v10H2V7zm5 12h10V5H7v14zM9 7h6v10H9V7zm10 0h3v10h-3V7z', // view_carousel, outlined like the next, with narrower sides for more air
     cards:
       'M19 13H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-4c0-1.1-.9-2-2-2zm0 6H5v-4h14v4zm0-16H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 6H5V5h14v4z', // view_agenda
+    plan: 'M3 5h18v14H3V5zm2 2v10h8V7H5zm10 0v4h4V7h-4zm0 6v4h4v-4h-4z', // a sheet with its cuts
+    cube: 'M12 2l9 5v10l-9 5-9-5V7l9-5zm0 2.3L6.1 7.6 12 10.9l5.9-3.3L12 4.3zM5 9.3v6.5l6 3.4v-6.5L5 9.3zm14 0l-6 3.4v6.5l6-3.4V9.3z',
     up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
     down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
     home: 'M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z',
@@ -12268,6 +12355,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.99',
+    '1 Jan 2027, 12:55',
+    [
+      'The stack: what is in front stands on a card like the one at the top of its page, with material, thickness, quantity, location and status.',
+      'Changing the view is one small button with an icon everywhere. On the page of a piece, 3D view or cutting plan and full screen lie in the lower corner of the drawing, in Find beside the sorting, in a project beside the heading, in full screen beside “Close”. The icon shows where it leads.',
+      'The height lines behind the stack are fainter, and what is written beside them is smaller.',
+    ],
+  ],
   [
     '0.98',
     '1 Jan 2027, 12:35',
@@ -14835,7 +14931,7 @@ function resultsHtml() {
   if (ok.length > 1) {
     const { by, compare } = sorting();
     ok.sort((a, b) => (by === 'waste' && first(a, b)) || compare(a, b) || asc(a, b));
-    h = `<div class="links sort"><h1>${tr`${ok.length} fit`}</h1>${sortButtons(language === 'de')}${deckSwitch()}</div>`;
+    h = `<div class="links sort"><h1>${tr`${ok.length} fit`}</h1>${sortButtons(1)}${deckSwitch()}</div>`;
     // as a stack, what might just work stands at the end of the row, with the same words below it
     if (deckOn())
       return [
@@ -14964,8 +15060,7 @@ const screens = {
         (f.heard && !f.got ? `<p class="heard">“${esc(f.say.trim())}”</p>` : '') +
         searchPills(4) +
         (f.heard && !f.got ? f.open.map((x) => `<p class="hint">${esc(x)}.</p>`).join('') : '') +
-        top +
-        planSwitchFor(found) +
+        withPlanSwitch(top, found) +
         found,
       nobar: over,
       b: over
@@ -15582,22 +15677,25 @@ const projectsText = (n) => trN(n, '1 project', '{0} projects');
 const partsText = (n) => trN(n, '1 part', '{0} parts');
 // the mark of a reserved piece, and for whom; on a project's own pages only what others have reserved
 // short: without the names, where the page says more further down
+// how much of a piece is reserved, in words
+const plannedText = (p) => {
+  const except = PROJECT_SCREENS.includes(state.v) ? state.pr : 0;
+  if (!plannedFor(p.id, except).length) return '';
+  const { full, partly } = reservedCount(p, except);
+  return full === p.q
+    ? tr('Reserved')
+    : p.q === 1
+      ? tr('Partly reserved')
+      : full && partly
+        ? tr`${full} reserved, ${partly} partly`
+        : full
+          ? tr`${full} of ${p.q} reserved`
+          : tr`${partly} of ${p.q} partly reserved`;
+};
 const plannedHtml = (p, short) => {
-  const except = PROJECT_SCREENS.includes(state.v) ? state.pr : 0,
-    by = plannedFor(p.id, except);
+  const by = plannedFor(p.id, PROJECT_SCREENS.includes(state.v) ? state.pr : 0);
   if (!by.length) return '';
-  const { full, partly } = reservedCount(p, except),
-    text =
-      full === p.q
-        ? tr('Reserved')
-        : p.q === 1
-          ? tr('Partly reserved')
-          : full && partly
-            ? tr`${full} reserved, ${partly} partly`
-            : full
-              ? tr`${full} of ${p.q} reserved`
-              : tr`${partly} of ${p.q} partly reserved`;
-  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${text}</span></span>${short || isGuest() ? '' : `<span>${by.map(({ pr }) => `<span class="who">${projectHtml(pr)}</span>`).join('')}</span>`}</span>`;
+  return `<span class="reserved"><span class="tag">${icon('mark')}<span>${plannedText(p)}</span></span>${short || isGuest() ? '' : `<span>${by.map(({ pr }) => `<span class="who">${projectHtml(pr)}</span>`).join('')}</span>`}</span>`;
 };
 // what has become of parts, one label each; nothing for what is still open
 const statusTags = (s, q) => {
@@ -15845,7 +15943,7 @@ ${
     return {
       h: `${projectCard(pr, s)}${pic ? `<button class="projectpic still" data-a="look" data-v="0" aria-label="${tr('Show the picture full screen')}"><img src="${esc(pic)}" alt="${tr('Picture of the project')}"></button>` : ''}<div class="links still">${editLink('editproject', '')}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
-          ? `<section class="field"><h2>${tr('Reserved cuts')}</h2>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>${tr('Mark several as cut')}</span>`, 'withicon entry') : ''}${planSwitch()}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? tr('I cut one of these') : x.cuts.length > 1 ? tr`I cut these ${x.cuts.length}` : tr('I cut this'), 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, tr('Only some of them'), 'link') : '') + release(x))).join('')}</ul></section>`
+          ? `<section class="field"><div class="headswitch"><h2>${tr('Reserved cuts')}</h2>${planSwitch()}</div>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>${tr('Mark several as cut')}</span>`, 'withicon entry') : ''}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? tr('I cut one of these') : x.cuts.length > 1 ? tr`I cut these ${x.cuts.length}` : tr('I cut this'), 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, tr('Only some of them'), 'link') : '') + release(x))).join('')}</ul></section>`
           : ''
       }${
         held.length
@@ -15925,19 +16023,19 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
       have = sum(sheets, (s) => s.cuts.length),
       all = buy + have;
     return {
-      h: `${
+      h: `<div class="headswitch">${
         !have
           ? `<h1>${tr('None of it is in stock')}</h1>`
           : buy
             ? `<div class="short">${icon('warn')}<div><h1>${tr`${have} of ${all} from stock`}</h1><p>${tr`${buy} to buy`}</p></div></div>`
             : `<h1>${trN(all, 'It is in stock', 'All {0} are in stock')}</h1>`
-      }${elsewhere ? `<p class="soft">${tr`${piecesText(elsewhere)} left out, reserved for another project`}</p>` : ''}${
+      }${have ? planSwitch() : ''}</div>${elsewhere ? `<p class="soft">${tr`${piecesText(elsewhere)} left out, reserved for another project`}</p>` : ''}${
         pr.skip.length
           ? `<div class="links"><p class="soft">${tr`${piecesText(pr.skip.length)} left out by you`}</p>${actionButton('unskip', '', tr('Use again'), 'link')}</div>`
           : ''
       }${
         have
-          ? `${planSwitch()}<ul class="list">${groupSheets(sheets)
+          ? `<ul class="list">${groupSheets(sheets)
               .map((s) => sheetCard(pr, s, actionButton('skippiece', s.p.id, tr('Leave this one out'), 'link')))
               .join('')}</ul>`
           : ''
@@ -20763,7 +20861,7 @@ const deckHtml = (groups, hit = () => ({})) => {
 // beside the sorting: small, as it is not what the screen is about, and it shows where it leads
 const deckSwitch = () =>
   deckCan()
-    ? `<button id="deckswitch" data-a="deck" aria-label="${deckOn() ? tr('Show as cards') : tr('Show as a stack')}">${icon(deckOn() ? 'cards' : 'deck')}</button>`
+    ? `<button id="deckswitch" class="viewswitch" data-a="deck" aria-label="${deckOn() ? tr('Show as cards') : tr('Show as a stack')}">${icon(deckOn() ? 'cards' : 'deck')}</button>`
     : '';
 
 // what is in the row, and how big each sheet is on the screen; all by the same measure
@@ -20842,9 +20940,9 @@ function paintWall(g, sharp, k) {
   g.scale(sharp, sharp);
   g.strokeStyle = color;
   g.lineWidth = 1;
-  g.font = `500 12px ${getComputedStyle($('deck')).fontFamily}`;
+  g.font = `400 10px ${getComputedStyle($('deck')).fontFamily}`;
   const labels = [];
-  g.globalAlpha = 0.2;
+  g.globalAlpha = 0.13;
   for (const high of heights) {
     const spot = (x) => sceneSpot(deckCamera, [x, high * k, wall + round - Math.sqrt(round * round - x * x)]),
       shift = sceneSpot(deckCamera, [0, high * k, front])[1] - spot(0)[1],
@@ -20855,7 +20953,7 @@ function paintWall(g, sharp, k) {
       g.lineTo(u, v + shift);
     }
     g.stroke();
-    labels.push([high < 1000 ? `${high} mm` : `${high / 1000} m`, left - 6]);
+    labels.push([high < 1000 ? `${high} mm` : `${high / 1000} m`, left - 5]);
   }
   // the lines fade out to both sides, what is written beside them doesn't
   const fade = g.createLinearGradient(0, 0, width, 0);
@@ -20865,7 +20963,7 @@ function paintWall(g, sharp, k) {
   g.fillStyle = fade;
   g.fillRect(0, 0, width, height);
   g.globalCompositeOperation = 'source-over';
-  g.globalAlpha = 0.4;
+  g.globalAlpha = 0.3;
   g.fillStyle = color;
   for (const [text, y] of labels) g.fillText(text, 16, y);
   g.restore();
@@ -21013,13 +21111,24 @@ function deckHit(x, y) {
   }
   return near;
 }
+// What is in front, on the card that stands at the top of its page, in spans as all of it is one button. Knows nothing about wood.
+// facts: [name, text, is a sentence and needs two lines], three in the first line and up to two in the second
+const frontCard = (title, facts) =>
+  `<b>${title}</b>${facts.map(([name, text, long]) => `<span${long ? ' class="long"' : ''}><small>${name}</small><em>${text}</em></span>`).join('')}`;
 function describeDeck(e, i, of) {
   const { p, tag, extra } = e,
     card = $('deckcard'),
-    slide = $('deckslide');
+    slide = $('deckslide'),
+    planned = plannedText(p);
   card.dataset.v = p.id;
   card.dataset.n = e.count;
-  card.innerHTML = `<b>${plateHtml(p)}${bigSizeHtml(p)}${icon('more')}</b><span>${esc(pieceName(p))}</span><span class="facts">${[tag && `<span class="fact tag">${esc(tag)}</span>`, extra && `<span class="fact">${esc(extra)}</span>`, p.q > 1 && `<span class="fact">${piecesText(p.q)}</span>`, p.loc && factHtml('place', esc(nameShown(p.loc))), plannedFor(p.id).length && plannedHtml(p, 1)].filter(Boolean).join('')}</span>`;
+  card.innerHTML = frontCard(plateHtml(p) + bigSizeHtml(p), [
+    [tr('Material'), esc(nameShown(p.m))],
+    [tr('Thickness'), mmText(p.t)],
+    [tr('Quantity'), p.q],
+    ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(p.loc))]]),
+    [tr('Status'), [tag && esc(tag), extra && esc(extra), (!tag || planned) && (planned || tr('Free'))].filter(Boolean).join(', '), tag || (extra && planned)], // prettier-ignore
+  ]);
   $('deckdots').innerHTML = dotsButton('cardmenu', p.id, `${esc(pieceName(p))}, ${sizeText(p)}`, { n: e.count, id: 'deckmenu' }); // prettier-ignore
   slide.value = i + 1;
   slide.setAttribute('aria-valuetext', `${deckWords(e)}. ${tr`${i + 1} of ${of}`}`);
@@ -21878,7 +21987,7 @@ const showDrawing = (from) => {
   c.dataset.big = 1;
   f.className = 'draw';
   f.setAttribute('aria-label', tr('Drawing'));
-  f.innerHTML = `${c.dataset.plan ? `<p class="saw">${sawText()}</p>${planSwitch('fullflat')}` : ''}<button id="shut" data-a="shut">${tr('Close')}</button>`;
+  f.innerHTML = `${c.dataset.plan ? `<p class="saw">${sawText()}</p>` : ''}<div class="foot"><button id="shut" data-a="shut">${tr('Close')}</button>${c.dataset.plan ? planSwitch('fullflat') : ''}</div>`;
   f.prepend(c);
   f.showModal();
   $('shut').focus();
@@ -21896,11 +22005,7 @@ const switchInFull = (flat) => {
   c.dataset.plan = flat ? 'flat' : '3d';
   c.classList.toggle('flat', !!flat);
   c.areas = [];
-  for (const b of document.querySelectorAll('#full .seg button')) {
-    const on = +b.dataset.v === flat;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', on);
-  }
+  $('fullflat').outerHTML = planSwitch('fullflat');
   paintBox(c);
   if (!reducedMotion())
     c.animate(
@@ -21916,7 +22021,7 @@ const switchInFull = (flat) => {
 };
 $('full').addEventListener('pointerdown', (e) => {
   const c = document.querySelector('#full canvas[data-plan]');
-  if (!c || !e.target.closest('canvas.flat, .planswitch')) return;
+  if (!c || !e.target.closest('canvas.flat')) return;
   const up = (m) => {
     if (m.pointerId !== e.pointerId) return;
     removeEventListener('pointerup', up);
@@ -23984,18 +24089,26 @@ const planShape = (p) => {
     sheet = ((wide - PLAN_ROOM.left - PLAN_ROOM.right) * shortSide(p)) / longSide(p);
   return `--shape:${wide}/${Math.round(Math.max(sheet, 44) + PLAN_ROOM.top + PLAN_ROOM.bottom)}`;
 };
+// One small button that shows where it leads, as the one between cards and stack does, see deckSwitch()
+const planWords = (flat) => (flat ? tr('Show as 3D view') : tr('Show as cutting plan'));
 const planSwitch = (action = 'flat') =>
-  `<div class="planswitch">${settingSwitch(action, tr('Drawing'), state.flat, [
-    [0, '3D view'],
-    [1, tr('Cutting plan')],
-  ])}</div>`;
+  `<button id="${action}" class="viewswitch planswitch" data-a="${action}" data-v="${state.flat ? 0 : 1}" aria-label="${planWords(state.flat)}">${icon(state.flat ? 'cube' : 'plan')}</button>`;
 // the switch, if there is a plan among these drawings
 const planSwitchFor = (html) => (html.includes(' data-plan=') ? planSwitch() : '');
-// below the drawing on the page of a piece: the switch, and always a button for full screen, as a tap on a grey area does something else
-const drawingTools = (html) => {
+// Beside the heading of what it changes. Where the list can be sorted it stands in front of that, so nothing moves when it is gone,
+// as in the stack
+const withPlanSwitch = (heading, html) => {
   const choice = planSwitchFor(html);
-  return `<div class="drawtools${choice ? '' : ' alone'}">${choice}<button id="enlarge" data-a="look" data-v="-1" class="quiet withicon"${choice ? ` aria-label="${tr('Full screen')}"` : ''}>${icon('enlarge')}${choice ? '' : tr('Full screen')}</button></div>`;
+  return !choice
+    ? heading
+    : heading.includes('<div class="sortby">')
+      ? heading.replace('<div class="sortby">', choice + '$&')
+      : `<div class="headswitch"><div>${heading}</div>${choice}</div>`;
 };
+// in the lower corner of the drawing on the page of a piece: the switch, and always a button for full screen, as a tap on a grey area does
+// something else
+const drawingTools = (html) =>
+  `<div class="drawtools">${planSwitchFor(html)}<button id="enlarge" class="viewswitch" data-a="look" data-v="-1" aria-label="${tr('Full screen')}">${icon('enlarge')}</button></div>`;
 
 function paintPlan(cv, p) {
   const full = cv.closest('#full'),
@@ -27848,7 +27961,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-478ebbe6') {
+    if (all.length && all.at(-1) !== 'sheet-stock-ddb05bfb') {
       due = true;
       swap();
     }
