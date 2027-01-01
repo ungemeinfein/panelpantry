@@ -475,7 +475,7 @@ function paintBox(cv, way) {
     g.save();
     path([at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)]);
     g.clip();
-    pencilArea(g, [x, y, l, b], (u, v) => at(u, T, v), { size: Math.max(L, W), small: !big, dark: isDarkWood(p) });
+    pencilArea(g, [x, y, l, b], held, [L, W], (u, v) => at(u, T, v), { small: !big, dark: isDarkWood(p) });
     g.restore();
   }
   for (const [x, y, l, b] of way?.sizes ? [] : P)

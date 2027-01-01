@@ -147,7 +147,7 @@ function paintSheet(e, number = e.number, fine = 1) {
     outline = ([x, y, w, h]) => g.strokeRect(x + d, y + d, w - 2 * d, h - 2 * d);
   // what is reserved, in pencil as on every other drawing
   for (const held of areas.held)
-    pencilArea(g, held, (u, v) => [face.width - v * k, face.height - u * k], { size: longSide(p), dark: isDarkWood(p), d: d / fine }); // prettier-ignore
+    pencilArea(g, held, areas.held, [longSide(p), shortSide(p)], (u, v) => [face.width - v * k, face.height - u * k], { dark: isDarkWood(p), d: d / fine }); // prettier-ignore
   // what Find would cut from it, red as everywhere
   const red = getComputedStyle($('phone')).getPropertyValue('--cut');
   for (const cut of e.cuts) {

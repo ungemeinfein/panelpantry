@@ -5,6 +5,13 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.97.1',
+    '1 Jan 2027, 12:28',
+    [
+      'Reserved areas in the 3D view: the pencil only draws the sides that have to be cut, not along the edges of the sheet, and one line instead of two between areas side by side. A sheet reserved as a whole has only the diagonal lines.',
+    ],
+  ],
+  [
     '0.97',
     '1 Jan 2027, 12:19',
     [

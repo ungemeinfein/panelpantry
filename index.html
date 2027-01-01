@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HZUIjAQiOUjjL0YFzvrnZdB9Dhj6ZktG+F4KH36irSs=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-J72sEu6rLeKcrAR60tlFxxLm8RgsDqhLybK/nXWV5ls=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -2084,7 +2084,8 @@ button.stage,
   width: 18px;
   height: 13px;
   margin-right: 8px;
-  border: 1.5px solid #3a3436;
+  border: solid #3a3436;
+  border-width: 1.5px 1.5px 0 0;
   background: repeating-linear-gradient(-45deg, #665a50 0 1px, #d9c29b 1px 4px); /* pencil on wood, see pencil.js */
   vertical-align: -1px;
 }
@@ -11227,14 +11228,15 @@ function paintReference(g, { x, y, askew, long, parts }, put, wood) {
 /* ==== pencil.js ==== */
 // What is reserved is marked the way it would be in a workshop: an outline drawn by hand and loose diagonal lines, in pencil on light wood
 // and in chalk on dark. It is only an example of where, so nothing about it has to look exact.
-// area = [x, y, along, across] on the sheet; spot(x, y): where a point of the sheet is in the picture; size: of the longer side of the sheet;
+// Only where it has to be cut: nobody draws along the edge of the sheet, or a second time beside the line of the area next to it.
+// area = [x, y, along, across] on the sheet [length, width]; all: every area on it; spot(x, y): where a point of the sheet is in the picture;
 // small: on a list's little drawing, with fewer and thinner lines. The same area always gets the same lines, so they stay on the wood
 // while it turns, and are the same on every drawing. d = pixels of the picture for one on the screen
 const PENCIL = '58,52,54',
   CHALK = '246,240,232';
-function pencilArea(g, area, spot, { size, small, dark, d = 1 }) {
+function pencilArea(g, area, all, [length, width], spot, { small, dark, d = 1 }) {
   const [x, y, l, b] = area,
-    step = size / (small ? 12 : 27),
+    step = Math.max(length, width) / (small ? 12 : 27),
     colour = dark ? CHALK : PENCIL;
   let seed = Math.round(x * 7 + y * 13 + l * 3 + b * 5) | 1;
   const hand = (by = 1) => {
@@ -11276,34 +11278,22 @@ function pencilArea(g, area, spot, { size, small, dark, d = 1 }) {
   }
   const inset = step * 0.1,
     [x1, y1, x2, y2] = [x + inset, y + inset, x + l - inset, y + b - inset],
-    past = () => step * (0.14 + hand(0.14)); // lines cross at the corners
+    past = () => step * (0.24 + hand(0.1)), // lines cross at the corners
+    near = (gap) => gap > -1 && gap < 12, // no more than a saw blade between them
+    sides = [
+      y > 1 && !all.some((o) => near(y - o[1] - o[3]) && o[0] <= x + 1 && o[0] + o[2] >= x + l - 1) && [x1, y1, x2, y1],
+      x + l < length - 1 && [x2, y1, x2, y2],
+      y + b < width - 1 && [x2, y2, x1, y2],
+      x > 1 && !all.some((o) => near(x - o[0] - o[2]) && o[1] <= y + 1 && o[1] + o[3] >= y + b - 1) && [x1, y2, x1, y1],
+    ].filter(Boolean);
   for (const pass of small ? [0] : [0, 1])
-    for (const [a, e, [u, v]] of [
-      [
-        [x1, y1],
-        [x2, y1],
-        [1, 0],
-      ],
-      [
-        [x2, y1],
-        [x2, y2],
-        [0, 1],
-      ],
-      [
-        [x2, y2],
-        [x1, y2],
-        [-1, 0],
-      ],
-      [
-        [x1, y2],
-        [x1, y1],
-        [0, -1],
-      ],
-    ]) {
-      const [p, q, off] = [past(), past(), pass * hand(step * 0.09)];
+    for (const [ax, ay, ex, ey] of sides) {
+      const long = Math.hypot(ex - ax, ey - ay),
+        [u, v] = [(ex - ax) / long, (ey - ay) / long],
+        [p, q, off] = [past(), past(), pass * hand(step * 0.09)];
       stroke(
-        [a[0] - u * p + v * off, a[1] - v * p + u * off],
-        [e[0] + u * q + v * off, e[1] + v * q - u * off],
+        [ax - u * p + v * off, ay - v * p + u * off],
+        [ex + u * q + v * off, ey + v * q - u * off],
         pass ? 0.45 : 0.85,
         small ? 1 : 1.5 - pass * 0.4,
       );
@@ -11789,7 +11779,7 @@ function paintBox(cv, way) {
     g.save();
     path([at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)]);
     g.clip();
-    pencilArea(g, [x, y, l, b], (u, v) => at(u, T, v), { size: Math.max(L, W), small: !big, dark: isDarkWood(p) });
+    pencilArea(g, [x, y, l, b], held, [L, W], (u, v) => at(u, T, v), { small: !big, dark: isDarkWood(p) });
     g.restore();
   }
   for (const [x, y, l, b] of way?.sizes ? [] : P)
@@ -12278,6 +12268,13 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.97.1',
+    '1 Jan 2027, 12:28',
+    [
+      'Reserved areas in the 3D view: the pencil only draws the sides that have to be cut, not along the edges of the sheet, and one line instead of two between areas side by side. A sheet reserved as a whole has only the diagonal lines.',
+    ],
+  ],
   [
     '0.97',
     '1 Jan 2027, 12:19',
@@ -20830,7 +20827,7 @@ function paintSheet(e, number = e.number, fine = 1) {
     outline = ([x, y, w, h]) => g.strokeRect(x + d, y + d, w - 2 * d, h - 2 * d);
   // what is reserved, in pencil as on every other drawing
   for (const held of areas.held)
-    pencilArea(g, held, (u, v) => [face.width - v * k, face.height - u * k], { size: longSide(p), dark: isDarkWood(p), d: d / fine }); // prettier-ignore
+    pencilArea(g, held, areas.held, [longSide(p), shortSide(p)], (u, v) => [face.width - v * k, face.height - u * k], { dark: isDarkWood(p), d: d / fine }); // prettier-ignore
   // what Find would cut from it, red as everywhere
   const red = getComputedStyle($('phone')).getPropertyValue('--cut');
   for (const cut of e.cuts) {
@@ -27783,7 +27780,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-aa257ecf') {
+    if (all.length && all.at(-1) !== 'sheet-stock-da59544d') {
       due = true;
       swap();
     }

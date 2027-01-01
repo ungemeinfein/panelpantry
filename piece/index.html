@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Pr4+vHuQrSMxhloeVw/aM6H1NnZhXaeVcm8GAuPO8MA='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8e4QUM1tcf5Hxpg83IYsw+5aeCQ1hKv/QFvup3hKG2c='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -1429,7 +1429,7 @@ function paintBox(cv, way) {
     g.save();
     path([at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)]);
     g.clip();
-    pencilArea(g, [x, y, l, b], (u, v) => at(u, T, v), { size: Math.max(L, W), small: !big, dark: isDarkWood(p) });
+    pencilArea(g, [x, y, l, b], held, [L, W], (u, v) => at(u, T, v), { small: !big, dark: isDarkWood(p) });
     g.restore();
   }
   for (const [x, y, l, b] of way?.sizes ? [] : P)
