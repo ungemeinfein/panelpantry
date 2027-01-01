@@ -6470,6 +6470,7 @@ test('hardware has a kind, screws have a head and a drive, and nails have neithe
     await page.tap('#back');
     await page.tap('.supply:has-text("Screws")');
     await page.waitForSelector('#paintbox canvas');
+    assert.equal(await page.locator('#paintbox[data-close]').count(), 1, 'with a close-up of its head');
     assert.match(await page.locator('.summary').innerText(), /In one box\s+250 pieces/);
     assert.match(await page.locator('.summary').innerText(), /Head\s+Counter\u00adsunk\s+Drive\s+Torx TX/);
     await onPage(page, '#u-editsupply');

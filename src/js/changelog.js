@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.122',
+    '1 Jan 2027, 17:13',
+    [
+      'Beside the box of screws there is a close-up of one screw in a circle, with the shape of its head and its drive. A thick screw is a little larger in it than a thin one, and a finger turns it together with the box. It is there as soon as the head or the drive is entered: with the drive alone you look at it from above.',
+      'The same close-up is on the small picture in My hardware.',
+    ],
+  ],
+  [
     '0.121',
     '1 Jan 2027, 17:10',
     [

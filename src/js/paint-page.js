@@ -20,7 +20,12 @@ function paintPage(yaw) {
   if (!box || !pageThing || flying) return;
   if (scene.cv.parentNode !== box) box.append(scene.cv);
   pageThing.a = pageThing.yaw = yaw;
-  drawContainers(pageCamera(), [pageThing], pageSharp());
+  const camera = pageCamera();
+  drawContainers(camera, [pageThing], pageSharp());
+  box.toggleAttribute(
+    'data-close',
+    !!pageThing.close && drawCloseUp(pageThing.p, pageThing.close, camera, pageSharp(), yaw),
+  );
 }
 // After every change of the screen. turnsIn: it comes from somewhere else than the row, so it turns into place, as a sheet does
 function placePaintPage(turnsIn) {
@@ -34,7 +39,18 @@ function placePaintPage(turnsIn) {
   const p = supplyById(state.sid);
   pageThing = { p, x: 0, z: 0, a: 0, yaw: !turnsIn && was?.p.id === p.id ? was.yaw : 0 };
   const size = pageThing.p.k === 'box' ? containerSize('box', boxSize(pageThing.p)).w / containerSize('box', 3).w : 1; // a small box looks small
-  pileUp([pageThing], box.clientWidth * 0.62 * size, box.clientHeight - PAGE_FLOOR - 14);
+  const { clientWidth: W, clientHeight: H } = box,
+    room = Math.min(W, 460); // on a wide screen the two stay together
+  if (hasCloseUp(p) && p.k === 'box') {
+    const radius = Math.min(room * 0.165, H * 0.3);
+    pageThing.close = [W / 2 + room / 2 - radius - 14, H * 0.5, radius];
+    pageThing.x = -room * 0.155;
+  }
+  pileUp(
+    [pageThing],
+    (pageThing.close ? room * (supplyTotal(p) > 2 ? 0.42 : 0.48) : box.clientWidth * 0.62) * size,
+    box.clientHeight - PAGE_FLOOR - 14,
+  );
   paintCard(pageThing);
   if (!turnsIn || reducedMotion()) return paintPage(pageThing.yaw);
   let began;

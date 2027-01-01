@@ -16,14 +16,18 @@ function drawThumb(key) {
     p = k === 'box' ? JSON.parse(ml) : { k, ml: +ml, ral },
     thing = { p: { ...p, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
     [W, H] = THUMB;
+  const close = k === 'box' && hasCloseUp(p);
   pileUp([thing], W - 8, H - 16);
   if (k === 'box') paintCard(thing);
   drawContainers(
-    Object.assign(sceneCamera(W, H, 9 + (H - 16 - thing.high) * 0.4), { wall: [-300, W * 4] }),
+    Object.assign(sceneCamera(W, H, close ? H - thing.high - 15 : 9 + (H - 16 - thing.high) * 0.4), {
+      wall: [-300, W * 4],
+    }),
     [thing],
     3,
     true,
   );
+  if (close) drawCloseUp(p, [W - 24, H - 25, 22], { width: W, height: H }, 3, 0);
   dropCard(thing);
   return scene.cv.toDataURL();
 }
