@@ -51,7 +51,7 @@ function nameParts({ name, k }) {
     .replace(/([aou])e/g, '$1') // ue and ü are the same
     .replace(/\bral\s*\d{4}\b/g, ' ');
   if (inPaint({ k })) t = t.replace(/\d+(?:[.,]\d+)?\s*(?:ml|ltr|l|lit(?:er|re)s?)\b/g, ' ');
-  if (k === 'box') t = t.replace(/\d+(?:[.,]\d+)?\s*[x×*]\s*\d+/g, ' ');
+  if (k === 'box') t = t.replace(/(?:\bm)?\d+(?:[.,]\d+)?\s*[x×*]\s*\d+/g, ' ');
   return {
     words: (t.match(/\p{L}+/gu) || []).filter((w) => !NO_MATTER.includes(w)),
     numbers: (t.match(/\d+(?:[.,]\d+)?/g) || []).map((n) => n.replace(',', '.')),
@@ -88,7 +88,9 @@ function similarSupplies(x, list) {
         countedAs(s) === countedAs(x) &&
         (!inPaint(x) || s.ml === x.ml) &&
         sameKind(s) &&
-        !['len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'head', 'drive', 'no'].some((f) => differ(s, f)) &&
+        !['len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'head', 'drive', 'pitch', 'no'].some((f) =>
+          differ(s, f),
+        ) &&
         !((s.ral && x.tone) || (s.tone && x.ral)) &&
         !(s.col && x.col && plainWords(s.col).join() !== plainWords(x.col).join()),
     )

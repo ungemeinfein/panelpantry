@@ -1305,6 +1305,11 @@ test('hardware: only screws have a head and a drive, and a kind is never guessed
   assert.equal(app.kindBeside({ k: 'piece', kind: 'hinges', name: 'Blum 71B3550' }), 'Hinges');
   assert.deepEqual(app.hardwareInName('Spax Linsensenkkopf TX 20'), { head: 'raised', drive: 'torx' });
   assert.deepEqual(app.hardwareInName('Nägel verzinkt'), { kind: 'nails' });
+  assert.deepEqual(app.readHardware({ k: 'box', ...all, kind: 'bolts', pitch: '1,25' }), { kind: 'bolts', head: 'sunk', drive: 'torx', pitch: 1.25 }); // prettier-ignore
+  assert.deepEqual(app.readHardware({ k: 'box', kind: 'screws', pitch: 1 }), {});
+  assert.deepEqual(app.hardwareInName('Zylinderschraube M6 x 30'), { kind: 'bolts' });
+  assert.deepEqual(app.hardwareInName('Spax 6 x 30 Senkkopf'), { head: 'sunk' });
+  assert.equal(app.metalOf({ k: 'box', kind: 'bolts', name: 'Bolts' }), 'zinc');
   const box = (more) => ({ k: 'box', name: 'Spax', ml: 0, len: 50, d: 4, no: '', ...more }),
     alike = (a, b) => app.similarSupplies(box(a), [box(b)]).length;
   assert.equal(alike({ head: 'sunk' }, {}), 1);

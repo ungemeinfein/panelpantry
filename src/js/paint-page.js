@@ -9,7 +9,7 @@ let pageThing = null, // what is on show: an item like those in deckRow, with ya
   pageTurn = 0; // the frame it moves in by itself
 
 const paintPageHtml = (s) =>
-  `<div id="paintbox" role="img" aria-label="${tr`Drawing of ${nameHtml(s)}, can be turned`}"></div>`;
+  `<div id="paintbox"${hasRealSize(s) ? ` data-a="realsize" data-v="${s.id}"` : ''} role="img" aria-label="${tr`Drawing of ${nameHtml(s)}, can be turned`}"></div>`;
 const pageSharp = () => Math.min(devicePixelRatio || 1, 3);
 function pageCamera() {
   const { clientWidth: W, clientHeight: H } = $('paintbox');
@@ -67,17 +67,23 @@ addEventListener('resize', () => $('paintbox') && placePaintPage());
 
 // ---- the finger
 
+// A tap on a box of screws shows one in its real size, as the button below it does. Turning it is no tap
+let paintDragged = 0; // px
+document.addEventListener('click', (e) => e.detail && paintDragged > 6 && e.target.closest?.('#paintbox') && e.stopPropagation(), true); // prettier-ignore
+
 document.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary || e.button || !e.target.closest?.('#paintbox') || !pageThing) return;
   cancelAnimationFrame(pageTurn);
   let x = e.clientX,
     at = e.timeStamp,
     speed = 0;
+  paintDragged = 0;
   const thing = pageThing,
     move = (m) => {
       if (m.pointerId !== e.pointerId || pageThing !== thing) return;
       const far = (m.clientX - x) * PAGE_TURN;
       speed = speed * 0.6 + (far / Math.max(1, m.timeStamp - at)) * 0.4;
+      paintDragged += Math.abs(m.clientX - x);
       x = m.clientX;
       at = m.timeStamp;
       paintPage(thing.yaw + far);

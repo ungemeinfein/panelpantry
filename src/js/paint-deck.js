@@ -14,15 +14,13 @@ const inPaintView = (x, wide, W) => Math.abs(x) < W / 2 + wide / 2 + 60;
 // three are drawn, but only two big buckets, or all the others would have to be tiny. It is the same number on the page of each
 function pileUp(items, wide, high) {
   const sizeIn = (p) => (p.k === 'box' ? boxSize(p) : p.ml),
-    flap = (p, d) => (p.k === 'box' && p.o ? d * 0.95 : 0), // the lid of an open box stands up
+    // an open box stands on end, and its hatch is up
+    highest = (p, h) => (p.k === 'box' && p.o ? boxOnEnd(boxSize(p)).h + hatchHigh(boxSize(p)) : h),
     piles = items.map(({ p }) => containerPile(p.k, sizeIn(p), Math.max(1, Math.min(p.k === 'bucket' ? 2 : 3, supplyTotal(p))), p.id)), // prettier-ignore
     scale = Math.min(
       ...piles.map(({ h, span, each }, i) => {
         const { p } = items[i];
-        return Math.min(
-          (each.length > 1 ? wide * 1.3 : wide) / span,
-          high / (h + flap(p, containerSize(p.k, sizeIn(p)).d)),
-        );
+        return Math.min((each.length > 1 ? wide * 1.3 : wide) / span, high / highest(p, h));
       }),
     );
   items.forEach((e, i) => {
@@ -39,7 +37,7 @@ function pileUp(items, wide, high) {
       each: each.map((spot, n) => [...spot, n < open]),
       wide: span * scale,
       deep: d * scale,
-      high: (h + flap(e.p, containerSize(k, ml).d)) * scale,
+      high: highest(e.p, h) * scale,
     });
     e.foot = { w: w * scale, d: d * scale, ears: ears * scale };
   });
@@ -61,13 +59,13 @@ function measureContainers(W, H) {
 }
 function paintCard(e) {
   if (e.card) return;
-  const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
   if (e.k === 'box') {
     const font = getComputedStyle($('phone')).fontFamily;
     e.card = boxFront(e.p, font);
     e.note = e.each.some((one) => one[3]) ? boxFront(e.p, font, 1) : null;
     return;
   }
+  const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
   e.card = containerCard(e.p, part.place, getComputedStyle($('phone')).fontFamily);
   e.note = e.each.some((one) => one[3]) ? openCard(e.card) : null;
 }

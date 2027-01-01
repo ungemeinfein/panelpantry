@@ -26,8 +26,7 @@ function paintReal() {
     W = cv.parentNode.clientWidth,
     len = toNumber(s.len),
     d = toNumber(s.d),
-    nail = hardwareKind(s) === 'nails',
-    shape = nail ? 'nail' : headName(s) ? s.head : 'sunk',
+    shape = fastenerShape(s),
     above = (ABOVE[shape] || 0) * d,
     top = 24 + above * m,
     H = Math.max(cv.parentNode.clientHeight, top + len * m + 40),
@@ -57,7 +56,7 @@ function paintReal() {
   g.globalAlpha = 0.35;
   for (const y of [top, top + len * m]) g.fillRect(50, y - 0.5, beside - 50, 1);
   g.globalAlpha = 1;
-  drawFastener(g, middle, top - above * m, Math.PI / 2, (len + above) * m, d * m, shape, metalOf(s));
+  drawFastener(g, middle, top - above * m, Math.PI / 2, (len + above) * m, d * m, shape, metalOf(s), 1, boltThread(s));
   // what it is, and its head from above, just as large
   g.fillStyle = ink;
   g.font = `700 30px ${font}`;
@@ -65,7 +64,11 @@ function paintReal() {
   g.fillText(words, beside, top + 14);
   let y = top + 46;
   g.font = `500 17px ${font}`;
-  for (const text of [nail ? kindName(s) : headName(s).replace(/\u00ad/g, ''), driveName(s)].filter(Boolean)) {
+  for (const text of [
+    shape === 'nail' ? kindName(s) : headName(s).replace(/\u00ad/g, ''),
+    driveName(s),
+    pitchText(s),
+  ].filter(Boolean)) {
     g.fillText(text, beside, y, W - beside - 10);
     y += 25;
   }

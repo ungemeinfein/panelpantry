@@ -51,7 +51,7 @@ void main(){ p = placed(); nn = turned(n); t = uv; gl_Position = eye*vec4(p,1); 
     `#version 300 es
 ${SCENE_LIGHT}${PAINT_MIRROR}
 in vec3 p; in vec3 nn; in vec2 t; out vec4 o;
-uniform vec3 colour, cam; uniform float metal, gloss, light0, bend; uniform vec2 coat; // light0 = how much of the light gets to it
+uniform vec3 colour, cam; uniform float metal, gloss, light0, bend, film; uniform vec2 coat; // light0 = how much of the light gets to it
  uniform sampler2D print; uniform vec4 card; // where on the front it sticks
 // the window at the left with its bar, and the strip at the right. bend = how much the front is bent, so that it fits on a wide bucket too
 float window(vec3 r){
@@ -62,6 +62,16 @@ float window(vec3 r){
 void main(){
   vec3 n = normalize(nn), v = normalize(cam-p);
   if(dot(n,v)<0.) n = -n;
+  if(film==1.){
+    // clear film, never quite flat: what it mirrors wanders over it as the box turns
+    vec3 side = normalize(cross(vec3(0,1,0),n));
+    float x = t.x-.5, y = t.y-.5;
+    n = normalize(n + side*(x*.85-y*.42+.03*sin(y*13.+x*6.)+.02*sin(x*27.-y*9.)) + vec3(0,1,0)*(y*.3+.03*sin(x*11.+y*5.)));
+    float a = .035+.52*window(reflect(-v,n))+.5*pow(1.-max(dot(n,v),0.),4.);
+    o = vec4(vec3(1.,.99,.97)*light0,1.)*min(a,.8);
+    return;
+  }
+  if(film==2. && texture(print, vec2((t.x-card.x)/card.z, 1.-(t.y-card.y)/card.w)).a<.5) discard;
   vec3 c = pow(colour, vec3(2.2)); float m = metal, g = gloss, shines = 0.;
   if(card.z>0.){
     vec2 s = (t-card.xy)/card.zw, soft = fwidth(s), edge = smoothstep(vec2(0),soft,s)*smoothstep(vec2(0),soft,1.-s);
@@ -185,8 +195,8 @@ function looseLid(corners, up, bent, far) {
   return made;
 }
 // open = its lid was off before, so some of the paint is on its edge
-function containerParts(k, ml, open) {
-  if (k === 'box') return boxParts(ml, open);
+function containerParts(k, ml, open, p) {
+  if (k === 'box') return boxParts(ml, open, p);
   const { w, d, h } = containerSize(k, ml),
     r = Math.min(w, d) / 2,
     parts = [],
@@ -482,14 +492,15 @@ function keepMesh(corners) {
   const { gl } = scene,
     all = gl.createVertexArray();
   gl.bindVertexArray(all);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW);
   [[3, 0], [3, 12], [2, 24]].forEach(([many, from], i) => {
     gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(i, many, gl.FLOAT, false, 32, from);
   }); // prettier-ignore
   gl.bindVertexArray(null);
-  return { all, many: corners.length / 8 };
+  return { all, buffer, many: corners.length / 8 };
 }
 const shares = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 // the colour of a paint as a thing in this light: deep black would be a hole without any shape, so it is at least a dark grey
@@ -498,12 +509,22 @@ const paintTint = (ral) => {
     more = Math.max(0, 0.17 - Math.max(...c));
   return c.map((v) => v + more);
 };
-const partsKept = (shop, k, ml, open) => {
-  const key = `${k}|${ml}|${open ? 1 : 0}`;
+// p = what is in it, which is seen in a box. Every kind of screw makes a box of its own, so only the last few of those are kept
+const BOXES_KEPT = 4;
+const partsKept = (shop, k, ml, open, p) => {
+  const key = `${k}|${ml}|${open ? 1 : 0}${k === 'box' ? `|${pileLook(p)}` : ''}`;
   if (!shop.parts.has(key)) {
+    const boxes = [...shop.parts.keys()].filter((x) => x.startsWith('box|'));
+    if (k === 'box' && boxes.length >= BOXES_KEPT) {
+      for (const { mesh } of shop.parts.get(boxes[0])) {
+        scene.gl.deleteVertexArray(mesh.all);
+        scene.gl.deleteBuffer(mesh.buffer);
+      }
+      shop.parts.delete(boxes[0]);
+    }
     shop.parts.set(
       key,
-      containerParts(k, ml, open).map((part) => ({
+      containerParts(k, ml, open, p).map((part) => ({
         ...part,
         mesh: keepMesh(part.mesh),
         colour: shares(part.colour),
@@ -528,15 +549,15 @@ function drawContainers(camera, things, sharp, alone) {
   // every one by itself: they mirror each other, and darken the floor
   const all = things.flatMap((e) => {
       const [c, s] = [Math.cos(e.a), Math.sin(e.a)],
-        { w, d } = containerSize(e.k, e.ml);
+        size = containerSize(e.k, e.ml);
       return e.each.map(([x, z, turn, open]) => ({
         e,
         open,
         x: e.x + (x * c + z * s) * e.scale,
         z: e.z + (z * c - x * s) * e.scale,
         a: e.a + turn,
-        w: w * e.scale,
-        d: d * e.scale,
+        w: (open && e.k === 'box' ? size.h : size.w) * e.scale,
+        d: size.d * e.scale,
       }));
     }),
     nearest = (one) =>
@@ -546,12 +567,14 @@ function drawContainers(camera, things, sharp, alone) {
         .slice(0, PAINT_NEAR);
   const use = sceneView(camera, Math.max(40, ...things.map((e) => e.high)) + 4, -camera.wall[0]),
     { depth, thing } = shop.programs,
-    draw = (at, start, look) => {
+    // film = only what is see-through, which comes last
+    draw = (at, start, look, film = 0) => {
       for (const one of all) {
         gl.uniform4f(at.at, one.x, one.z, Math.cos(one.a), Math.sin(one.a));
         gl.uniform1f(at.scale, one.e.scale);
         start?.(one);
-        for (const part of partsKept(shop, one.e.k, one.e.ml, one.open)) {
+        for (const part of partsKept(shop, one.e.k, one.e.ml, one.open, one.e.p)) {
+          if ((part.film === 1) !== !!film) continue;
           look?.(one, part);
           gl.bindVertexArray(part.mesh.all);
           gl.drawArrays(gl.TRIANGLES, 0, part.mesh.many);
@@ -564,27 +587,34 @@ function drawContainers(camera, things, sharp, alone) {
   sceneShadows((n) => draw(use(depth, n)));
   const at = use(thing);
   gl.uniform1i(at.print, 0);
-  draw(
-    at,
-    (one) => {
+  const start = (one) => {
       gl.uniform1f(at.light0, one.e.light ?? 1);
       const { w, d } = containerSize(one.e.k, one.e.ml);
       gl.uniform2fv(at.coat, PAINT_COAT[one.e.p.sheen] || [0, 0]);
-      gl.uniform1f(at.bend, Math.min(1, (LABEL[0] * d) / w ** 2 / 0.58));
+      gl.uniform1f(at.bend, one.e.k === 'box' ? 1 : Math.min(1, (LABEL[0] * d) / w ** 2 / 0.58));
       const beside = ['bucket', 'box'].includes(one.e.k) ? [] : nearest(one); // plastic mirrors nothing worth the work
       gl.uniform1i(at.many, beside.length);
       if (!beside.length) return;
       gl.uniform4fv(at.near, beside.flatMap((o) => [o.x, o.z, (o.w + o.d) / 4, o.e.high])); // prettier-ignore
       gl.uniform1fv(at.nearTone, beside.map((o) => ({ bucket: 1.15, can: 0.5, tin: 0.42 })[o.e.k])); // prettier-ignore
     },
-    ({ e, open }, { colour, metal, gloss, place, tint, paper }) => {
+    look = ({ e, open }, { colour, metal, gloss, place, tint, paper, film }) => {
+      gl.uniform1f(at.film, film || 0);
       gl.uniform3fv(at.colour, paper ? shares(boxPaper(e.p)) : tint && isRal(e.ral) ? paintTint(e.ral) : colour);
       gl.uniform1f(at.metal, metal);
       gl.uniform1f(at.gloss, gloss);
       gl.uniform4fv(at.card, place && e.card ? (open ? place.open : place.at) : [0, 0, 0, 0]);
       if (place && e.card) gl.bindTexture(gl.TEXTURE_2D, scenePicture(open ? e.note : e.card));
-    },
-  );
+    };
+  draw(at, start, look);
+  if (things.some((e) => e.k === 'box')) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    draw(at, start, look, 1);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
   gl.bindVertexArray(null);
   // what touches the floor is a little smaller than the lid
   const feet = all.map((one) => {

@@ -3,7 +3,11 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const escNoBreak = (s) => esc(s).replace(/-/g, '\u2011'); // no line break inside "3-ply"
 const toNumber = (x) => {
-  const n = parseFloat(String(x).replace(',', '.'));
+  const n = parseFloat(
+    String(x)
+      .replace(/^\s*M(?=\d)/i, '')
+      .replace(',', '.'),
+  );
   return n > 0 ? n : 0;
 };
 // A price as typed, with a comma or a point: 42,50 or 1.234,50. NaN for anything unclear, such as 1.234, so no price is ever guessed.
@@ -38,6 +42,7 @@ const MOST_ML = 1e6, // of a bucket
   MOST_CAN = 1000, // of a spray can, bigger ones are not made
   MOST_LEN = 2000, // of a screw, and its thickness
   MOST_D = 30,
+  MOST_PITCH = 6, // from one turn of a thread to the next
   MOST_PER = 9999; // screws in one box
 const oneDecimal = (x) => Math.round(toNumber(x) * 10) / 10;
 const upperFirst = (t) => t[0].toUpperCase() + t.slice(1),

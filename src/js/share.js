@@ -183,6 +183,7 @@ const shareSupply = async (s) => {
         .map((x) => [x]),
       [amountText(s)],
       ...(perBox(s) ? [[tr`${perBox(s)} in one box`]] : []),
+      ...(pitchOf(s) ? [[pitchText(s)]] : []),
       ...(s.no ? [[tr`Item no. ${s.no}`]] : []),
     ],
   });

@@ -27,7 +27,7 @@ const CLOSE_PROGRAM = [
 in vec3 q; void main(){ gl_Position = vec4(gl_VertexID==1 ? 3. : -1., gl_VertexID==2 ? 3. : -1., 0., 1.); }`,
   `#version 300 es
 precision highp float;
-out vec4 o; uniform vec4 spot; uniform vec3 metal; uniform vec2 outline[${HEAD_POINTS}]; uniform int many, drive; uniform bool hex, bare; uniform float wide, turn, rise, lean;
+out vec4 o; uniform vec4 spot; uniform vec3 metal; uniform vec2 outline[${HEAD_POINTS}]; uniform int many, drive; uniform bool hex, bare; uniform float wide, turn, rise, lean; uniform vec4 thread; uniform float smooth1;
 float box(vec2 p, vec2 b){ vec2 d = abs(p)-b; return length(max(d,0.))+min(max(d.x,d.y),0.); }
 float six(vec2 p, float r){ p = abs(p); return max(p.x*.866+p.y*.5, p.y)-r; }
 // the outline as a shape of its own, mirrored at the axis
@@ -67,8 +67,8 @@ float screw(vec3 p){
   float d = side(vec2(r,down))-.025;
   if(hex) d = min(d, max(six(p.xz,.84), max(-down, down-.78))-.02), d = max(d, dot(vec2(r,-down),vec2(.5,.866))-.475);
   // the thread winds round it and begins below the neck. Upright it rises to the right at the front, or it would be a left-handed screw
-  float f = fract(down/.62-atan(p.z,p.x)/6.28318)-.5;
-  d = min(d, max(r-.34-.19*max(0.,1.-abs(f)*4.5), neck-down)*.62);
+  float f = fract(down/thread.w-atan(p.z,p.x)/6.28318)-.5;
+  d = min(d, max(r-thread.x-thread.y*max(0.,1.-abs(f)*thread.z), neck+smooth1-down)*.62);
   return drive>0 ? max(d, -hollow(p)) : d;
 }
 // what the steel mirrors: a dark room with a wide window above and a narrow light at the side
@@ -125,7 +125,7 @@ function drawCloseUp(s, [x, y, radius], camera, sharp, turn, thick) {
   if (!scene.close || !hasCloseUp(s)) return false; // the phone can't, or nothing is known
   const { pr, at } = scene.close,
     head = headName(s) ? s.head : '',
-    [outline, wide] = CLOSE_HEADS[head || 'sunk'],
+    [outline, wide] = CLOSE_HEADS[head || (isBolts(s) ? 'cylinder' : 'sunk')],
     drive = driveName(s) ? CLOSE_DRIVES.indexOf(s.drive) : 0,
     r = radius * sharp,
     [cx, cy] = [x * sharp, cv.height - y * sharp],
@@ -143,6 +143,10 @@ function drawCloseUp(s, [x, y, radius], camera, sharp, turn, thick) {
   gl.uniform1i(at.many, outline.length);
   gl.uniform1i(at.drive, drive);
   gl.uniform1i(at.hex, head === 'hex' ? 1 : 0);
+  // how thick it is without its thread, how far that stands out, how steep it is, and how far apart its turns are
+  gl.uniform4f(at.thread, ...(isBolts(s) ? [0.42, 0.09, 2, boltThread(s)] : [0.34, 0.19, 4.5, 0.62]));
+  const [len, thick0] = [toNumber(s.len) || 30, toNumber(s.d) || 4];
+  gl.uniform1f(at.smooth1, (len / thick0) * smoothPart(len, thick0, isBolts(s)));
   gl.uniform1f(at.wide, wide);
   gl.uniform1f(at.turn, thick ? 0 : turn + 0.3);
   gl.uniform1f(at.rise, !head || thick ? Math.PI / 2 : drive ? 0.8 : 0.3);

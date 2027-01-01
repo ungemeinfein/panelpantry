@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.125',
+    '1 Jan 2027, 17:56',
+    [
+      'Bolts are a type of their own beside screws and nails, written as M6 × 30. They have a flat tip in all drawings, and their thread pitch can be entered.',
+      '“What is it?” has a small drawing for each kind of hardware.',
+      'An open box of screws stands on end with its hatch up, and single screws lie in it. They also lie behind the window, which is clear film now and mirrors the light as the box turns.',
+      'Longer wood screws have a smooth part below the head in all drawings, as most of them do. Short ones and bolts are threaded all the way.',
+      'The small box in the list is turned a little, so its side is seen.',
+      'A tap on the drawing of a box shows a screw in real size too. Dragging still turns it.',
+    ],
+  ],
+  [
     '0.124',
     '1 Jan 2027, 17:40',
     [

@@ -10,7 +10,7 @@ const paintSteps = (s) => (typeOf(s).clear === 2 ? PAINT_STEPS.filter((v) => v !
 const stepsOf = (s) =>
   ({
     piece: ['u_kind', 'u_name', 'u_loc', 'u_form'],
-    box: ['u_kind', 'u_size', ...(isScrews(s) ? ['u_head'] : []), 'u_loc', 'u_name', 'u_form'],
+    box: ['u_kind', 'u_size', ...(hasHead(s) ? ['u_head'] : []), 'u_loc', 'u_name', 'u_form'],
   })[s.k] || paintSteps(s);
 const SUPPLY_STEPS = [
   ...SCAN_SCREENS,
@@ -116,17 +116,18 @@ const sizeError = (s) => {
   if (len > MOST_LEN) return tr('2000 mm is the longest.');
   if (d > MOST_D) return tr('30 mm is the thickest. Are length and thickness mixed up?');
   if (Math.round(toNumber(s.per)) > MOST_PER) return tr('9999 in one box is the most.');
-  return len && d && d >= len ? tr('Are length and thickness mixed up?') : '';
+  if (toNumber(s.pitch) > MOST_PITCH && isBolts(s)) return tr('6 mm is the largest pitch.');
+  return len && d && (isBolts(s) ? d > len : d >= len) ? tr('Are length and thickness mixed up?') : '';
 };
-// boxes are called “Screws” or “Nails” until he says otherwise
+// boxes are called “Screws”, “Bolts” or “Nails” until he says otherwise
 const nameByKind = (s) => {
-  if (['', HARDWARE.screws.name, HARDWARE.nails.name].includes(s.name.trim()))
+  if (['', HARDWARE.screws.name, HARDWARE.bolts.name, HARDWARE.nails.name].includes(s.name.trim()))
     s.name = s.k === 'box' ? kindName(s) : '';
 };
 const typedSize = (s) =>
   inPaint(s)
     ? millilitres(s) && paintSize({ k: s.k, ml: millilitres(s) })
-    : screwText({ len: Math.round(toNumber(s.len)), d: oneDecimal(s.d) });
+    : screwText({ kind: s.kind, len: Math.round(toNumber(s.len)), d: oneDecimal(s.d) });
 // what it could be called where there is nothing more to say
 const nameOnOffer = (s) =>
   readRal(s.ral)
@@ -220,20 +221,21 @@ const countSupply = (x) =>
   `<section class="field"><h2>${tr('Quantity')}</h2>${countInput('sup.q', x.q, 'typed')}</section>${x.k === 'piece' ? '' : `<section class="field"><h2>${tr('How many of them are open?')}</h2>${countInput('sup.o', x.o, 'typed')}</section>`}`;
 
 Object.assign(screens, {
-  // screws and nails are one answer, as they are sold alike; which of the two it is stands above their size
+  // screws, bolts and nails are one answer, as they are sold alike; which of them it is stands above their size
   u_kind() {
     const s = state.sup,
       now = s.k === 'box' ? 'screws' : hardwareKind(s);
     return {
-      h: `<h1>${tr('What is it?')}</h1><div class="col2 kinds">${Object.entries(HARDWARE)
-        .filter(([v]) => v !== 'nails')
+      h: `<h1>${tr('What is it?')}</h1>${hardwareMetals()}<div class="col2 kinds drawn">${Object.entries(HARDWARE)
+        .filter(([v]) => !['nails', 'bolts'].includes(v))
         .map(([v, { name, hint }]) =>
           actionButton(
             'kind',
             v,
-            v === 'screws'
-              ? `<span>${tr('Screws or nails')}<small>${tr('By the box')}</small></span>`
-              : `<span>${name}${hint ? `<small>${hint}</small>` : ''}</span>`,
+            hardwarePicture(v) +
+              (v === 'screws'
+                ? `<span>${tr('Screws, bolts, nails')}<small>${tr('By the box')}</small></span>`
+                : `<span>${name}${hint ? `<small>${hint}</small>` : ''}</span>`),
             now === v && (s.named || s.id) ? 'on' : '',
           ),
         )
@@ -268,7 +270,7 @@ Object.assign(screens, {
       h: `${supplyPills('u_size')}<h1>${tr('Specify size')}</h1><div class="partin details">${
         inPaint(s)
           ? `${waysHtml(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', sizeLabel(s), s.amt, 'next', ' inputmode="decimal"')}${waysHtml(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div><div id="soldin" role="group" aria-label="${tr('Common sizes')}">${soldIn(s)}</div>` // prettier-ignore
-          : `${waysHtml(tr('Kind'), 'nails', hardwareKind(s), ['screws', 'nails'].map((k) => [k, HARDWARE[k].name]))}<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'toperbox', ' inputmode="decimal"')}</div>${supplyField('per', tr('How many in one box (optional)'), s.per, 'next', ' inputmode="numeric"')}` // prettier-ignore
+          : `${waysHtml(tr('Kind'), 'fastener', hardwareKind(s), [['screws', tr('Screws')], ['nails', tr('Nails')], ['bolts', tr('Bolts|button')]])}<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', isBolts(s) ? tr('Thread M') : tr('Thickness in mm'), s.d, 'toperbox', ' inputmode="decimal"')}</div>${supplyField('per', tr('How many in one box (optional)'), s.per, isBolts(s) ? 'topitch' : 'next', ' inputmode="numeric"')}${isBolts(s) ? supplyField('pitch', tr('Thread pitch in mm (optional)'), s.pitch, 'next', ' inputmode="decimal"') : ''}` // prettier-ignore
       }</div>`,
       b: (inPaint(s) ? '' : actionButton('nosize', '', tr("Doesn't matter"), 'link')) + nextButton(),
     };
@@ -407,6 +409,7 @@ Object.assign(actions, {
         head = '',
         drive = '',
         per = '',
+        pitch = '',
         ral = '',
         col = '',
         loc,
@@ -416,7 +419,7 @@ Object.assign(actions, {
         eans = [],
       } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, type, sheen, tone, kind, head, drive, per, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, type, sheen, tone, kind, head, drive, per, pitch, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
@@ -440,12 +443,12 @@ Object.assign(actions, {
     else if (s.k !== 'box') Object.assign(s, { k: 'box', kind: '' });
     s.named = 1; // from now on the choice is marked
     nameByKind(s);
-    // changed afterwards it goes on to the size, where the switch to nails is
+    // changed afterwards it goes on to the size, where the switch to bolts and nails is
     if (box && s.fix) return toStep('u_size');
     supplyAnswered();
   },
-  nails(d) {
-    state.sup.kind = d.v === 'nails' ? 'nails' : '';
+  fastener(d) {
+    state.sup.kind = d.v === 'screws' ? '' : d.v;
     nameByKind(state.sup);
     render();
   },
@@ -462,6 +465,9 @@ Object.assign(actions, {
   },
   toperbox() {
     $('n-sup.per').focus();
+  },
+  topitch() {
+    $('n-sup.pitch').focus();
   },
   putinto(d) {
     putInto(state.sup, d.v);
@@ -480,7 +486,7 @@ Object.assign(actions, {
     render();
   },
   nosize() {
-    state.sup.len = state.sup.d = state.sup.per = '';
+    state.sup.len = state.sup.d = state.sup.per = state.sup.pitch = '';
     supplyAnswered();
   },
   // nothing more to say about it than its colour, or what it is
@@ -589,7 +595,7 @@ Object.assign(actions, {
     let s = supplyById(x.id);
     const before = s ? supplyTotal(s) : 0;
     if (s) {
-      for (const k of ['base', 'type', 'sheen', 'tone', 'kind', 'head', 'drive', 'per']) delete s[k];
+      for (const k of ['base', 'type', 'sheen', 'tone', 'kind', 'head', 'drive', 'per', 'pitch']) delete s[k];
       delete s.ral;
       delete s.col;
       delete s.eans;

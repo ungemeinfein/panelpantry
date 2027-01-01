@@ -51,6 +51,7 @@ function windowItems() {
         'head',
         'drive',
         'per',
+        'pitch',
       ]),
       pics: s.pics,
     });

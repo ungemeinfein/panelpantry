@@ -3,6 +3,7 @@
 // scrolls as before. Without a printed label, which nobody could read there. Without WebGL 2 the sample stands alone.
 
 const THUMB = [84, 92], // px
+  THUMB_TURN = 0.45, // of a box
   thumbs = new Map(); // kind|millilitres|colour → data URL. Only spray cans show their colour
 let thumbsDue = 0;
 
@@ -17,7 +18,10 @@ function drawThumb(key) {
     thing = { p: { ...p, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
     [W, H] = THUMB;
   const close = k === 'box' && hasCloseUp(p);
-  pileUp([thing], W - 8, H - 16);
+  // turned a little, so that its side is seen; then it is wider than its front
+  const size = k === 'box' && containerSize('box', boxSize(p));
+  if (size) thing.a = THUMB_TURN;
+  pileUp([thing], (W - 6) * (size ? size.w / (size.w * Math.cos(THUMB_TURN) + size.d * Math.sin(THUMB_TURN)) : (W - 8) / (W - 6)), H - 16); // prettier-ignore
   if (k === 'box') paintCard(thing);
   drawContainers(
     Object.assign(sceneCamera(W, H, close ? H - thing.high - 15 : 9 + (H - 16 - thing.high) * 0.4), {

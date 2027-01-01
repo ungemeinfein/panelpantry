@@ -24,7 +24,7 @@ function guessFrom(product) {
     all = `${full} ${text(product.quantity)}`,
     [volume, amt, unit] = /(\d+(?:[.,]\d+)?)\s*(ml|l|litres?|liters?)(?![a-zäöü])/i.exec(all) || [],
     [size, d, len] =
-      /(?:Ø\s*)?(\d+(?:[.,]\d+)?)\s*(?:mm)?\s*[x×*]\s*(\d+)(?:\s*mm)?(?![\d.,]*\s*[x×*])/i.exec(all) || [],
+      /(?:Ø\s*|\bM\s?)?(\d+(?:[.,]\d+)?)\s*(?:mm)?\s*[x×*]\s*(\d+)(?:\s*mm)?(?![\d.,]*\s*[x×*])/i.exec(all) || [],
     screws = len && toNumber(d) <= MOST_D && toNumber(len) <= MOST_LEN && toNumber(len) > toNumber(d);
   // sizes have questions of their own, so they don't stay in the name
   const name =

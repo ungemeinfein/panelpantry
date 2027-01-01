@@ -4421,6 +4421,23 @@ dl.details dd {
 .kinds .on small {
   color: inherit;
 }
+/* with a drawing above the words, see hardware-pictures.js */
+#phone .kinds.drawn > button {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 4px;
+  justify-items: center;
+  padding: 8px 6px 10px;
+  text-align: center;
+}
+.sketch {
+  display: block;
+  width: 102px;
+  height: 68px;
+}
+.tones {
+  position: absolute;
+}
 /* head and drive of a screw: what it looks like, and its name below */
 #phone .col3.fasteners {
   grid-template-columns: repeat(3, minmax(0, 1fr));

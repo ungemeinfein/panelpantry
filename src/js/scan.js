@@ -262,7 +262,10 @@ Object.assign(screens, {
     return {
       h: `<h1>${found ? tr('Is this it?') : tr('New barcode')}</h1><div class="found" role="status">${
         found
-          ? `<b>${esc(found.name)}</b>${[found.amt && `${found.amt} ${found.unit}`, found.len && screwText(found)]
+          ? `<b>${esc(found.name)}</b>${[
+              found.amt && `${found.amt} ${found.unit}`,
+              found.len && screwText({ ...found, ...hardwareInName(look.name) }),
+            ]
               .filter(Boolean)
               .map((x) => `<span>${esc(x)}</span>`)
               .join('')}<small>${tr('From Open Food Facts and its sister lists')}</small>`

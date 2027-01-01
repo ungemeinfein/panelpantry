@@ -2,14 +2,16 @@
 // it can be left open. Sizes stay in the name, except for what comes in boxes.
 //
 //   kind    on hardware in state.supplies: a key of HARDWARE. For what is counted by the piece missing = not said (all from before
-//           0.120). A box holds screws unless it says nails
+//           0.120). A box holds screws unless it says nails or bolts. Bolts are those with a metric thread and no point: M6 × 30
 //   per     how many are in one box, missing = not said. Together with their size it says how big the box is, see boxSize()
-//   head    a key of HEADS, drive a key of DRIVES: only on screws, missing = not said
+//   head    a key of HEADS, drive a key of DRIVES: only on screws and bolts, missing = not said
+//   pitch   only on bolts: how many mm from one turn of the thread to the next. Missing = not said, mostly the usual one, see usualPitch()
 
 // eg = what such a name could look like
 const HARDWARE = {
   screws: { name: tr('Screws'), box: 1 },
   nails: { name: tr('Nails'), box: 1 },
+  bolts: { name: tr('Bolts'), box: 1 },
   hinges: { name: tr('Hinges'), hint: tr('For doors and flaps'), eg: tr('Such as Hinge 35 mm') },
   handles: { name: tr('Handles'), hint: tr('Knobs too'), eg: tr('Such as Bar handle 128 mm') },
   runners: { name: tr('Drawer runners'), hint: tr('Sold in pairs'), eg: tr('Such as Runner 450 mm') },
@@ -50,19 +52,37 @@ const DRIVES = {
   square: [tr('Square drive'), `${SCREW_TOP}M7.5 7.5h9v9h-9z`, 'Robertson'],
 };
 const hardwareKind = (s) => {
-  if (s.k === 'box') return s.kind === 'nails' ? 'nails' : 'screws';
+  if (s.k === 'box') return ['nails', 'bolts'].includes(s.kind) ? s.kind : 'screws';
   return s.k === 'piece' && Object.hasOwn(HARDWARE, s.kind ?? '') && !HARDWARE[s.kind].box ? s.kind : '';
 };
 const kindName = (s) => HARDWARE[hardwareKind(s)]?.name || '';
-const isScrews = (s) => hardwareKind(s) === 'screws';
-const headName = (s) => (isScrews(s) && Object.hasOwn(HEADS, s.head ?? '') ? HEADS[s.head][0] : '');
-const driveName = (s) => (isScrews(s) && Object.hasOwn(DRIVES, s.drive ?? '') ? DRIVES[s.drive][0] : '');
+const isBolts = (s) => hardwareKind(s) === 'bolts';
+const hasHead = (s) => ['screws', 'bolts'].includes(hardwareKind(s));
+const pitchOf = (s) => (isBolts(s) ? Math.min(MOST_PITCH, Math.round(toNumber(s.pitch) * 100) / 100) : 0);
+// of a metric thread as it is mostly sold (ISO 261, coarse)
+const usualPitch = (d) =>
+  [[24, 3], [20, 2.5], [14, 2], [12, 1.75], [10, 1.5], [8, 1.25], [6, 1], [5, 0.8], [4, 0.7], [3, 0.5]].find(([m]) => d >= m)?.[1] || 0.4; // prettier-ignore
+// For the drawings: its shape from the side, where a bolt mostly has a hex head and a screw sinks in, and how far apart the turns of the
+// thread of a bolt are, in thicknesses. 0 = the coarse thread of a wood screw
+const fastenerShape = (s) =>
+  hardwareKind(s) === 'nails' ? 'nail' : headName(s) ? s.head : isBolts(s) ? 'hex' : 'sunk';
+const boltThread = (s) => {
+  const d = toNumber(s.d) || 6;
+  return isBolts(s) ? (pitchOf(s) || usualPitch(d)) / d : 0;
+};
+const headName = (s) => (hasHead(s) && Object.hasOwn(HEADS, s.head ?? '') ? HEADS[s.head][0] : '');
+const driveName = (s) => (hasHead(s) && Object.hasOwn(DRIVES, s.drive ?? '') ? DRIVES[s.drive][0] : '');
 // the kind beside a name, unless that says it already: “Hinge 35 mm” needs no “Hinges”. Plurals count as the same word
 const kindBeside = (s) => {
   const words = nameParts(s).words,
     kind = nameParts({ name: kindName(s), k: '' }).words;
   return hardwareKind(s) !== 'other' && !kind.every((w) => words.some((x) => sameWord(x, w))) ? kindName(s) : '';
 };
+// Most longer wood screws have no thread below the head, so that they pull the two pieces together. How much of it that is, as a share of its
+// length. Short ones are threaded all the way, and so are the bolts that DIY shops mostly have (DIN 933). len and d in any one unit
+const SMOOTH = 0.36;
+const smoothPart = (len, d, bolt) => (!bolt && len / d >= 9 ? SMOOTH : 0);
+const pitchText = (s) => (pitchOf(s) ? tr`${decimal(pitchOf(s))} mm pitch` : '');
 const headAndDrive = (s) => [headName(s), driveName(s)].filter(Boolean).join(', ');
 const perBox = (s) => (s.k === 'box' ? Math.min(MOST_PER, Math.round(toNumber(s.per))) : 0);
 // Three sizes of boxes, as by far not every box has its own. Shops fill about the same box with 200 short ones or 50 long ones, so it goes by how
@@ -72,7 +92,7 @@ const boxSize = (s) => {
   return !room ? 2 : room < 90000 ? 1 : room < 300000 ? 2 : 3;
 };
 // What they are made of is not asked, only seen in the drawings where the name says it, as it is printed on many boxes. Most wood screws are
-// yellow zinc-plated, so that is what one without a word is; nails are bare steel. [colour as shares of red, green and blue, how it is called,
+// yellow zinc-plated, so that is what one without a word is; bolts are plain zinc, nails are bare steel. [colour as shares of red, green and blue, how it is called,
 // what is read as it], the first that fits counts: “gelb verzinkt” is yellow
 const METALS = {
   yellow: [[1.2, 0.87, 0.48], 'yellow', /gelb|yellow|\bgold/i],
@@ -85,7 +105,8 @@ const METALS = {
 };
 const metalOf = (s) =>
   Object.keys(METALS).find((k) => METALS[k][2]?.test(s.name || '')) ||
-  (hardwareKind(s) === 'nails' ? 'steel' : 'yellow');
+  { nails: 'steel', bolts: 'zinc' }[hardwareKind(s)] ||
+  'yellow';
 // what is saved of these
 const readHardware = (x) => {
   const kind = hardwareKind(x);
@@ -93,6 +114,7 @@ const readHardware = (x) => {
     ...(kind && kind !== 'screws' && { kind }),
     ...(headName(x) && { head: x.head }),
     ...(driveName(x) && { drive: x.drive }),
+    ...(pitchOf(x) && { pitch: pitchOf(x) }),
     ...(perBox(x) && { per: perBox(x) }),
   };
 };
@@ -116,13 +138,21 @@ const SAID_ON_BOX = {
 };
 const hardwareInName = (name) => {
   if (/\bn[aä]gel|\bnails?\b/i.test(name)) return { kind: 'nails' };
-  const said = (all) => Object.keys(all).find((k) => all[k].test(name));
-  return Object.fromEntries(Object.entries(SAID_ON_BOX).flatMap(([f, all]) => (said(all) ? [[f, said(all)]] : [])));
+  const said = (all) => Object.keys(all).find((k) => all[k].test(name)),
+    bolts = /\bbolts?\b|maschinenschraube|gewindeschraube|schlo(ss|ß)schraube|\bM ?\d+(?:[.,]\d)? ?[x×*]/i.test(name);
+  return Object.fromEntries([
+    ...(bolts ? [['kind', 'bolts']] : []),
+    ...Object.entries(SAID_ON_BOX).flatMap(([f, all]) => (said(all) ? [[f, said(all)]] : [])),
+  ]);
 };
 // Changed to something that has none of it: what goes for good on saving, in words. Until then it stays in state.sup
 const lostWithKind = (s) => {
-  if (inPaint(s) || isScrews(s)) return [];
-  const before = { ...s, k: 'box', kind: '' };
-  return [s.k !== 'box' && typedSize(before), headName(before), driveName(before)].filter(Boolean);
+  if (inPaint(s)) return [];
+  const before = { ...s, k: 'box', kind: 'bolts' };
+  return [
+    s.k !== 'box' && typedSize({ ...before, kind: '' }),
+    ...(hasHead(s) ? [] : [headName(before), driveName(before)]),
+    !isBolts(s) && pitchText(before),
+  ].filter(Boolean);
 };
 const fastenerMark = (path) => `<svg class="fastener" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`; // prettier-ignore

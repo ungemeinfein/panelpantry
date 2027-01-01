@@ -6473,6 +6473,18 @@ test('hardware has a kind, screws have a head and a drive, and nails have neithe
     assert.equal(await page.locator('#paintbox[data-close]').count(), 1, 'with a close-up of its head');
     assert.match(await page.locator('.summary').innerText(), /In one box\s+250 pieces/);
     assert.match(await page.locator('.summary').innerText(), /Head\s+Counter\u00adsunk\s+Drive\s+Torx TX/);
+    // the drawing leads to the real size, as the button does, but turning it doesn't
+    const room = await page.locator('#paintbox').boundingBox(),
+      y = room.y + room.height / 2;
+    await page.mouse.move(100, y);
+    await page.mouse.down();
+    await page.mouse.move(160, y, { steps: 3 });
+    await page.mouse.up();
+    assert.equal(await page.locator('#full[open]').count(), 0);
+    await page.mouse.click(100, y);
+    await page.waitForSelector('#full[open]');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#full[open]', { state: 'detached' });
     await onPage(page, '#u-editsupply');
     await page.tap('#r-u_kind');
     await page.tap('#b-kind-screws');
@@ -6485,6 +6497,42 @@ test('hardware has a kind, screws have a head and a drive, and nails have neithe
     s = await supply(page, 'Nails');
     assert.deepEqual([s.kind, s.head, s.drive, s.len, s.per], ['nails', undefined, undefined, 50, 250]);
   }));
+test('bolts are written as M6 × 30, can have a pitch, and keep their head when a screw becomes one', () =>
+  phone(async (page) => {
+    await lookAt(page, 'hardware');
+    await page.tap('#b-startsupply-');
+    assert.equal(await page.locator('.kinds .sketch').count(), 8, 'a drawing for each kind');
+    await page.tap('#b-kind-screws');
+    await page.tap('#is-bolts');
+    await page.fill('[id="n-sup.len"]', '30');
+    await page.fill('[id="n-sup.d"]', 'M6');
+    await page.fill('[id="n-sup.pitch"]', '0,75');
+    await closeKeyboard(page);
+    await page.tap('#next');
+    await page.tap('#b-head-hex');
+    await page.tap('#next');
+    await page.tap('#b-supplyloc-');
+    await page.tap('#next');
+    await page.tap('#next');
+    let s = await supply(page, 'Bolts');
+    assert.deepEqual([s.k, s.kind, s.head, s.d, s.len, s.pitch], ['box', 'bolts', 'hex', 6, 30, 0.75]);
+    assert.match(await page.locator('.supply').innerText(), /Bolts M6\s×\s30\s/);
+    await page.tap('#b-spick-h');
+    assert.equal(await page.locator('#k-hex').count(), 1, 'bolts have a head to filter by');
+    await page.tap('#back');
+    await page.tap('.supply');
+    assert.match(await page.locator('.summary').innerText(), /Thread pitch\s+0\.75 mm/);
+    await onPage(page, '#u-editsupply');
+    await page.tap('#r-u_size');
+    await page.tap('#is-screws');
+    await closeKeyboard(page);
+    await page.tap('#next');
+    assert.match(await page.locator('.lost').innerText(), /^Removed when you save: 0\.75 mm pitch$/);
+    await page.tap('#next');
+    s = await supply(page, 'Screws');
+    assert.deepEqual([s.kind, s.head, s.pitch], [undefined, 'hex', undefined]);
+  }));
+
 test('a screw in real size: right away on a phone that is known, after a bank card on others, which is asked once', () => {
   const look = async (page) => {
       await lookAt(page, 'hardware');

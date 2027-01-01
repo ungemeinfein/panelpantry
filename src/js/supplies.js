@@ -69,22 +69,30 @@ const paintSize = (s) => (s.k === 'can' ? tr`Spray can ${volumeText(s.ml)}` : vo
 // the same beside amountText(), which says “2 spray cans” already as long as there are any
 const sizeBeside = (s) => (supplyTotal(s) ? volumeText(s.ml) : paintSize(s));
 // as on the box: 4 × 50 mm, the thickness first
+// 4 × 50 mm, and for bolts as everybody writes them: M6 × 30
 const screwText = (s) =>
-  s.len && s.d
-    ? `${decimal(s.d)} × ${s.len} mm`
-    : s.len
-      ? tr`${s.len} mm long`
-      : s.d
-        ? tr`${decimal(s.d)} mm thick`
-        : '';
+  s.d && s.kind === 'bolts'
+    ? `M${decimal(s.d)}${s.len ? ` × ${s.len}` : ''}`
+    : s.len && s.d
+      ? `${decimal(s.d)} × ${s.len} mm`
+      : s.len
+        ? tr`${s.len} mm long`
+        : s.d
+          ? tr`${decimal(s.d)} mm thick`
+          : '';
 const screwName = (s) => [s.name, screwText(s)].filter(Boolean).join(' ');
 const supplyName = (s) =>
   screwName(s) + (inPaint(s) ? `, ${midSentence(paintSize(s))}` : '') + (colourShort(s) ? `, ${colourShort(s)}` : '');
 // a size typed into the name, such as “Screws 4x50”, belongs into the fields for it
 function sizeOutOfName(name) {
-  const [, rest, d, len] = /^(|.*\s)(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)(?:\s*mm)?\s*$/i.exec(name) || [];
+  const [, rest, m, d, len] = /^(|.*\s)(M?)(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)(?:\s*mm)?\s*$/i.exec(name) || [];
   if (!len || toNumber(d) > MOST_D || toNumber(len) > MOST_LEN || toNumber(len) <= toNumber(d)) return null;
-  return { name: rest.trim() || tr('Screws'), d: oneDecimal(d), len: toNumber(len) };
+  return {
+    name: rest.trim() || (m ? tr('Bolts') : tr('Screws')),
+    d: oneDecimal(d),
+    len: toNumber(len),
+    ...(m && { kind: 'bolts' }),
+  };
 }
 // The number between −1 and +1 is all there are, the same as in words. One more is a new one. One fewer is an unopened one as long as there
 // is any, so the open one stays what it is: that it is empty has a button of its own
@@ -218,7 +226,7 @@ const supplyItem = (s, { place = true } = {}) => ({
   facts: [
     sideBySide(typeName(s), sheenName(s)),
     sideBySide(headName(s), driveName(s)),
-    perBox(s) ? tr`${perBox(s)} in one box` : '',
+    sideBySide(perBox(s) ? tr`${perBox(s)} in one box` : '', pitchText(s)),
     sideBySide(inPaint(s) && sizeBeside(s), BASES[s.base]),
     esc(colourSaid(s)),
     sideBySide(kindBeside(s), place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
@@ -292,11 +300,12 @@ Object.assign(screens, {
       h: `${(inPaint(s) || s.k === 'box') && deckCan() ? paintPageHtml(s) : ''}${realButton(s)}${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymenu" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
-          ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : [[tr('Kind'), kindName(s)]]), // prettier-ignore
-          ...(isScrews(s) ? [[tr('Head'), headName(s)], [tr('Drive'), driveName(s)]] : []), // prettier-ignore
+          ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : [[tr('Kind'), isBolts(s) ? tr('Bolts|button') : kindName(s)]]), // prettier-ignore
+          ...(hasHead(s) ? [[tr('Head'), headName(s)], [tr('Drive'), driveName(s)]] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
           ...(s.k === 'box' ? [[tr('In one box'), perBox(s) ? piecesText(perBox(s)) : '']] : []),
+          ...(pitchOf(s) ? [[tr('Thread pitch'), mmText(pitchOf(s))]] : []),
           ...(inPaint(s) && colourSaid(s)
             ? [[tr('Colour'), s.ral ? colourButton(s.ral, sheenLook(s)) : `${colourDot(s)} ${esc(colourText(s))}`, 1]]
             : []),

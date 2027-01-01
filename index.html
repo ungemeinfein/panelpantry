@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q9/3vhJjY9q+2aZD0xslvv5wlAFip3szuoIt2aBRXvY=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cL9QtqTWhYh/fSvzs70ilCuaU36IEAADFKleQ92nHHY=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4438,6 +4438,23 @@ dl.details dd {
 .kinds .on small {
   color: inherit;
 }
+/* with a drawing above the words, see hardware-pictures.js */
+#phone .kinds.drawn > button {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 4px;
+  justify-items: center;
+  padding: 8px 6px 10px;
+  text-align: center;
+}
+.sketch {
+  display: block;
+  width: 102px;
+  height: 68px;
+}
+.tones {
+  position: absolute;
+}
 /* head and drive of a screw: what it looks like, and its name below */
 #phone .col3.fasteners {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -7417,7 +7434,16 @@ const DE = {
   Slotted: 'Schlitz',
   'Square drive': 'Vierkant',
   'What is it?': 'Was ist es?',
-  'Screws or nails': 'Schrauben oder Nägel',
+  'Screws, bolts, nails': 'Schrauben und Nägel',
+  Bolts: 'Maschinenschrauben',
+  'Bolts|button': 'Maschinen\u00adschrauben',
+  'Thread M': 'Gewinde M',
+  'Thread pitch': 'Steigung',
+  'Thread pitch in mm (optional)': 'Steigung in mm (optional)',
+  '{0} mm pitch': '{0} mm Steigung',
+  '6 mm is the largest pitch.': 'Mehr als 6 mm Steigung geht nicht.',
+  'box of bolts': 'Packung Maschinenschrauben',
+  'boxes of bolts': 'Packungen Maschinenschrauben',
   'By the box': 'In Packungen',
   'Specify head and drive': 'Kopf und Antrieb angeben',
   'Head and drive': 'Kopf und Antrieb',
@@ -7781,7 +7807,11 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const escNoBreak = (s) => esc(s).replace(/-/g, '\u2011'); // no line break inside "3-ply"
 const toNumber = (x) => {
-  const n = parseFloat(String(x).replace(',', '.'));
+  const n = parseFloat(
+    String(x)
+      .replace(/^\s*M(?=\d)/i, '')
+      .replace(',', '.'),
+  );
   return n > 0 ? n : 0;
 };
 // A price as typed, with a comma or a point: 42,50 or 1.234,50. NaN for anything unclear, such as 1.234, so no price is ever guessed.
@@ -7816,6 +7846,7 @@ const MOST_ML = 1e6, // of a bucket
   MOST_CAN = 1000, // of a spray can, bigger ones are not made
   MOST_LEN = 2000, // of a screw, and its thickness
   MOST_D = 30,
+  MOST_PITCH = 6, // from one turn of a thread to the next
   MOST_PER = 9999; // screws in one box
 const oneDecimal = (x) => Math.round(toNumber(x) * 10) / 10;
 const upperFirst = (t) => t[0].toUpperCase() + t.slice(1),
@@ -11125,7 +11156,7 @@ function nameParts({ name, k }) {
     .replace(/([aou])e/g, '$1') // ue and ü are the same
     .replace(/\bral\s*\d{4}\b/g, ' ');
   if (inPaint({ k })) t = t.replace(/\d+(?:[.,]\d+)?\s*(?:ml|ltr|l|lit(?:er|re)s?)\b/g, ' ');
-  if (k === 'box') t = t.replace(/\d+(?:[.,]\d+)?\s*[x×*]\s*\d+/g, ' ');
+  if (k === 'box') t = t.replace(/(?:\bm)?\d+(?:[.,]\d+)?\s*[x×*]\s*\d+/g, ' ');
   return {
     words: (t.match(/\p{L}+/gu) || []).filter((w) => !NO_MATTER.includes(w)),
     numbers: (t.match(/\d+(?:[.,]\d+)?/g) || []).map((n) => n.replace(',', '.')),
@@ -11162,7 +11193,9 @@ function similarSupplies(x, list) {
         countedAs(s) === countedAs(x) &&
         (!inPaint(x) || s.ml === x.ml) &&
         sameKind(s) &&
-        !['len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'head', 'drive', 'no'].some((f) => differ(s, f)) &&
+        !['len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'head', 'drive', 'pitch', 'no'].some((f) =>
+          differ(s, f),
+        ) &&
         !((s.ral && x.tone) || (s.tone && x.ral)) &&
         !(s.col && x.col && plainWords(s.col).join() !== plainWords(x.col).join()),
     )
@@ -11780,14 +11813,16 @@ const toneCard = (k, on) =>
 // it can be left open. Sizes stay in the name, except for what comes in boxes.
 //
 //   kind    on hardware in state.supplies: a key of HARDWARE. For what is counted by the piece missing = not said (all from before
-//           0.120). A box holds screws unless it says nails
+//           0.120). A box holds screws unless it says nails or bolts. Bolts are those with a metric thread and no point: M6 × 30
 //   per     how many are in one box, missing = not said. Together with their size it says how big the box is, see boxSize()
-//   head    a key of HEADS, drive a key of DRIVES: only on screws, missing = not said
+//   head    a key of HEADS, drive a key of DRIVES: only on screws and bolts, missing = not said
+//   pitch   only on bolts: how many mm from one turn of the thread to the next. Missing = not said, mostly the usual one, see usualPitch()
 
 // eg = what such a name could look like
 const HARDWARE = {
   screws: { name: tr('Screws'), box: 1 },
   nails: { name: tr('Nails'), box: 1 },
+  bolts: { name: tr('Bolts'), box: 1 },
   hinges: { name: tr('Hinges'), hint: tr('For doors and flaps'), eg: tr('Such as Hinge 35 mm') },
   handles: { name: tr('Handles'), hint: tr('Knobs too'), eg: tr('Such as Bar handle 128 mm') },
   runners: { name: tr('Drawer runners'), hint: tr('Sold in pairs'), eg: tr('Such as Runner 450 mm') },
@@ -11828,19 +11863,37 @@ const DRIVES = {
   square: [tr('Square drive'), `${SCREW_TOP}M7.5 7.5h9v9h-9z`, 'Robertson'],
 };
 const hardwareKind = (s) => {
-  if (s.k === 'box') return s.kind === 'nails' ? 'nails' : 'screws';
+  if (s.k === 'box') return ['nails', 'bolts'].includes(s.kind) ? s.kind : 'screws';
   return s.k === 'piece' && Object.hasOwn(HARDWARE, s.kind ?? '') && !HARDWARE[s.kind].box ? s.kind : '';
 };
 const kindName = (s) => HARDWARE[hardwareKind(s)]?.name || '';
-const isScrews = (s) => hardwareKind(s) === 'screws';
-const headName = (s) => (isScrews(s) && Object.hasOwn(HEADS, s.head ?? '') ? HEADS[s.head][0] : '');
-const driveName = (s) => (isScrews(s) && Object.hasOwn(DRIVES, s.drive ?? '') ? DRIVES[s.drive][0] : '');
+const isBolts = (s) => hardwareKind(s) === 'bolts';
+const hasHead = (s) => ['screws', 'bolts'].includes(hardwareKind(s));
+const pitchOf = (s) => (isBolts(s) ? Math.min(MOST_PITCH, Math.round(toNumber(s.pitch) * 100) / 100) : 0);
+// of a metric thread as it is mostly sold (ISO 261, coarse)
+const usualPitch = (d) =>
+  [[24, 3], [20, 2.5], [14, 2], [12, 1.75], [10, 1.5], [8, 1.25], [6, 1], [5, 0.8], [4, 0.7], [3, 0.5]].find(([m]) => d >= m)?.[1] || 0.4; // prettier-ignore
+// For the drawings: its shape from the side, where a bolt mostly has a hex head and a screw sinks in, and how far apart the turns of the
+// thread of a bolt are, in thicknesses. 0 = the coarse thread of a wood screw
+const fastenerShape = (s) =>
+  hardwareKind(s) === 'nails' ? 'nail' : headName(s) ? s.head : isBolts(s) ? 'hex' : 'sunk';
+const boltThread = (s) => {
+  const d = toNumber(s.d) || 6;
+  return isBolts(s) ? (pitchOf(s) || usualPitch(d)) / d : 0;
+};
+const headName = (s) => (hasHead(s) && Object.hasOwn(HEADS, s.head ?? '') ? HEADS[s.head][0] : '');
+const driveName = (s) => (hasHead(s) && Object.hasOwn(DRIVES, s.drive ?? '') ? DRIVES[s.drive][0] : '');
 // the kind beside a name, unless that says it already: “Hinge 35 mm” needs no “Hinges”. Plurals count as the same word
 const kindBeside = (s) => {
   const words = nameParts(s).words,
     kind = nameParts({ name: kindName(s), k: '' }).words;
   return hardwareKind(s) !== 'other' && !kind.every((w) => words.some((x) => sameWord(x, w))) ? kindName(s) : '';
 };
+// Most longer wood screws have no thread below the head, so that they pull the two pieces together. How much of it that is, as a share of its
+// length. Short ones are threaded all the way, and so are the bolts that DIY shops mostly have (DIN 933). len and d in any one unit
+const SMOOTH = 0.36;
+const smoothPart = (len, d, bolt) => (!bolt && len / d >= 9 ? SMOOTH : 0);
+const pitchText = (s) => (pitchOf(s) ? tr`${decimal(pitchOf(s))} mm pitch` : '');
 const headAndDrive = (s) => [headName(s), driveName(s)].filter(Boolean).join(', ');
 const perBox = (s) => (s.k === 'box' ? Math.min(MOST_PER, Math.round(toNumber(s.per))) : 0);
 // Three sizes of boxes, as by far not every box has its own. Shops fill about the same box with 200 short ones or 50 long ones, so it goes by how
@@ -11850,7 +11903,7 @@ const boxSize = (s) => {
   return !room ? 2 : room < 90000 ? 1 : room < 300000 ? 2 : 3;
 };
 // What they are made of is not asked, only seen in the drawings where the name says it, as it is printed on many boxes. Most wood screws are
-// yellow zinc-plated, so that is what one without a word is; nails are bare steel. [colour as shares of red, green and blue, how it is called,
+// yellow zinc-plated, so that is what one without a word is; bolts are plain zinc, nails are bare steel. [colour as shares of red, green and blue, how it is called,
 // what is read as it], the first that fits counts: “gelb verzinkt” is yellow
 const METALS = {
   yellow: [[1.2, 0.87, 0.48], 'yellow', /gelb|yellow|\bgold/i],
@@ -11863,7 +11916,8 @@ const METALS = {
 };
 const metalOf = (s) =>
   Object.keys(METALS).find((k) => METALS[k][2]?.test(s.name || '')) ||
-  (hardwareKind(s) === 'nails' ? 'steel' : 'yellow');
+  { nails: 'steel', bolts: 'zinc' }[hardwareKind(s)] ||
+  'yellow';
 // what is saved of these
 const readHardware = (x) => {
   const kind = hardwareKind(x);
@@ -11871,6 +11925,7 @@ const readHardware = (x) => {
     ...(kind && kind !== 'screws' && { kind }),
     ...(headName(x) && { head: x.head }),
     ...(driveName(x) && { drive: x.drive }),
+    ...(pitchOf(x) && { pitch: pitchOf(x) }),
     ...(perBox(x) && { per: perBox(x) }),
   };
 };
@@ -11894,14 +11949,22 @@ const SAID_ON_BOX = {
 };
 const hardwareInName = (name) => {
   if (/\bn[aä]gel|\bnails?\b/i.test(name)) return { kind: 'nails' };
-  const said = (all) => Object.keys(all).find((k) => all[k].test(name));
-  return Object.fromEntries(Object.entries(SAID_ON_BOX).flatMap(([f, all]) => (said(all) ? [[f, said(all)]] : [])));
+  const said = (all) => Object.keys(all).find((k) => all[k].test(name)),
+    bolts = /\bbolts?\b|maschinenschraube|gewindeschraube|schlo(ss|ß)schraube|\bM ?\d+(?:[.,]\d)? ?[x×*]/i.test(name);
+  return Object.fromEntries([
+    ...(bolts ? [['kind', 'bolts']] : []),
+    ...Object.entries(SAID_ON_BOX).flatMap(([f, all]) => (said(all) ? [[f, said(all)]] : [])),
+  ]);
 };
 // Changed to something that has none of it: what goes for good on saving, in words. Until then it stays in state.sup
 const lostWithKind = (s) => {
-  if (inPaint(s) || isScrews(s)) return [];
-  const before = { ...s, k: 'box', kind: '' };
-  return [s.k !== 'box' && typedSize(before), headName(before), driveName(before)].filter(Boolean);
+  if (inPaint(s)) return [];
+  const before = { ...s, k: 'box', kind: 'bolts' };
+  return [
+    s.k !== 'box' && typedSize({ ...before, kind: '' }),
+    ...(hasHead(s) ? [] : [headName(before), driveName(before)]),
+    !isBolts(s) && pitchText(before),
+  ].filter(Boolean);
 };
 const fastenerMark = (path) => `<svg class="fastener" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`; // prettier-ignore
 
@@ -11932,7 +11995,7 @@ function guessFrom(product) {
     all = `${full} ${text(product.quantity)}`,
     [volume, amt, unit] = /(\d+(?:[.,]\d+)?)\s*(ml|l|litres?|liters?)(?![a-zäöü])/i.exec(all) || [],
     [size, d, len] =
-      /(?:Ø\s*)?(\d+(?:[.,]\d+)?)\s*(?:mm)?\s*[x×*]\s*(\d+)(?:\s*mm)?(?![\d.,]*\s*[x×*])/i.exec(all) || [],
+      /(?:Ø\s*|\bM\s?)?(\d+(?:[.,]\d+)?)\s*(?:mm)?\s*[x×*]\s*(\d+)(?:\s*mm)?(?![\d.,]*\s*[x×*])/i.exec(all) || [],
     screws = len && toNumber(d) <= MOST_D && toNumber(len) <= MOST_LEN && toNumber(len) > toNumber(d);
   // sizes have questions of their own, so they don't stay in the name
   const name =
@@ -13945,6 +14008,18 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.125',
+    '1 Jan 2027, 17:56',
+    [
+      'Bolts are a type of their own beside screws and nails, written as M6 × 30. They have a flat tip in all drawings, and their thread pitch can be entered.',
+      '“What is it?” has a small drawing for each kind of hardware.',
+      'An open box of screws stands on end with its hatch up, and single screws lie in it. They also lie behind the window, which is clear film now and mirrors the light as the box turns.',
+      'Longer wood screws have a smooth part below the head in all drawings, as most of them do. Short ones and bolts are threaded all the way.',
+      'The small box in the list is turned a little, so its side is seen.',
+      'A tap on the drawing of a box shows a screw in real size too. Dragging still turns it.',
+    ],
+  ],
   [
     '0.124',
     '1 Jan 2027, 17:40',
@@ -20680,22 +20755,30 @@ const paintSize = (s) => (s.k === 'can' ? tr`Spray can ${volumeText(s.ml)}` : vo
 // the same beside amountText(), which says “2 spray cans” already as long as there are any
 const sizeBeside = (s) => (supplyTotal(s) ? volumeText(s.ml) : paintSize(s));
 // as on the box: 4 × 50 mm, the thickness first
+// 4 × 50 mm, and for bolts as everybody writes them: M6 × 30
 const screwText = (s) =>
-  s.len && s.d
-    ? `${decimal(s.d)} × ${s.len} mm`
-    : s.len
-      ? tr`${s.len} mm long`
-      : s.d
-        ? tr`${decimal(s.d)} mm thick`
-        : '';
+  s.d && s.kind === 'bolts'
+    ? `M${decimal(s.d)}${s.len ? ` × ${s.len}` : ''}`
+    : s.len && s.d
+      ? `${decimal(s.d)} × ${s.len} mm`
+      : s.len
+        ? tr`${s.len} mm long`
+        : s.d
+          ? tr`${decimal(s.d)} mm thick`
+          : '';
 const screwName = (s) => [s.name, screwText(s)].filter(Boolean).join(' ');
 const supplyName = (s) =>
   screwName(s) + (inPaint(s) ? `, ${midSentence(paintSize(s))}` : '') + (colourShort(s) ? `, ${colourShort(s)}` : '');
 // a size typed into the name, such as “Screws 4x50”, belongs into the fields for it
 function sizeOutOfName(name) {
-  const [, rest, d, len] = /^(|.*\s)(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)(?:\s*mm)?\s*$/i.exec(name) || [];
+  const [, rest, m, d, len] = /^(|.*\s)(M?)(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)(?:\s*mm)?\s*$/i.exec(name) || [];
   if (!len || toNumber(d) > MOST_D || toNumber(len) > MOST_LEN || toNumber(len) <= toNumber(d)) return null;
-  return { name: rest.trim() || tr('Screws'), d: oneDecimal(d), len: toNumber(len) };
+  return {
+    name: rest.trim() || (m ? tr('Bolts') : tr('Screws')),
+    d: oneDecimal(d),
+    len: toNumber(len),
+    ...(m && { kind: 'bolts' }),
+  };
 }
 // The number between −1 and +1 is all there are, the same as in words. One more is a new one. One fewer is an unopened one as long as there
 // is any, so the open one stays what it is: that it is empty has a button of its own
@@ -20829,7 +20912,7 @@ const supplyItem = (s, { place = true } = {}) => ({
   facts: [
     sideBySide(typeName(s), sheenName(s)),
     sideBySide(headName(s), driveName(s)),
-    perBox(s) ? tr`${perBox(s)} in one box` : '',
+    sideBySide(perBox(s) ? tr`${perBox(s)} in one box` : '', pitchText(s)),
     sideBySide(inPaint(s) && sizeBeside(s), BASES[s.base]),
     esc(colourSaid(s)),
     sideBySide(kindBeside(s), place && s.loc && factHtml('place', esc(nameShown(s.loc)))),
@@ -20903,11 +20986,12 @@ Object.assign(screens, {
       h: `${(inPaint(s) || s.k === 'box') && deckCan() ? paintPageHtml(s) : ''}${realButton(s)}${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymenu" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
-          ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : [[tr('Kind'), kindName(s)]]), // prettier-ignore
-          ...(isScrews(s) ? [[tr('Head'), headName(s)], [tr('Drive'), driveName(s)]] : []), // prettier-ignore
+          ...(inPaint(s) ? [[tr('Type'), typeName(s)], [tr('Size'), sizeBeside(s)], [tr('Base'), BASES[s.base]], ...(hasSheen(s) ? [[tr('Sheen'), sheenName(s)]] : [])] : [[tr('Kind'), isBolts(s) ? tr('Bolts|button') : kindName(s)]]), // prettier-ignore
+          ...(hasHead(s) ? [[tr('Head'), headName(s)], [tr('Drive'), driveName(s)]] : []), // prettier-ignore
           ...(isGuest() ? [] : [[tr('Location'), esc(nameShown(s.loc))]]),
           [tr('Quantity'), amountText(s)],
           ...(s.k === 'box' ? [[tr('In one box'), perBox(s) ? piecesText(perBox(s)) : '']] : []),
+          ...(pitchOf(s) ? [[tr('Thread pitch'), mmText(pitchOf(s))]] : []),
           ...(inPaint(s) && colourSaid(s)
             ? [[tr('Colour'), s.ral ? colourButton(s.ral, sheenLook(s)) : `${colourDot(s)} ${esc(colourText(s))}`, 1]]
             : []),
@@ -21009,6 +21093,163 @@ Object.assign(actions, {
   },
 });
 
+/* ==== hardware-pictures.js ==== */
+// A small drawing for each kind of hardware, on the buttons of “What is it?”: metal and wood with light from the upper left, as on the boxes
+// of screws (screw-box.js), but flat and always the same. They only show what the word means. None of them stands for a thing he has, so they
+// are not on his list.
+
+const PICTURE_TONES = {
+  // from the lit edge to the dark one: [where, colour]
+  steel: [[0, '#f6f5f2'], [0.28, '#d2cfca'], [0.6, '#a19c96'], [1, '#6c6762']],
+  bright: [[0, '#ffffff'], [0.5, '#e3e0db'], [1, '#b3aea7']],
+  shade: [[0, '#8f8a84'], [1, '#55504c']],
+  brass: [[0, '#ffe9ac'], [0.3, '#e9bf68'], [0.65, '#bd8c3c'], [1, '#7c5722']],
+  rubber: [[0, '#6b6462'], [0.4, '#413b39'], [1, '#1d1918']],
+  red: [[0, '#e2715f'], [0.4, '#b9402f'], [1, '#77211a']],
+  felt: [[0, '#b9aea4'], [1, '#85796f']],
+  oak: [[0, '#dcb583'], [1, '#a97d4e']],
+}; // prettier-ignore
+// the colours all of them share, once on the screen. across = the same from left to right, for what stands upright
+const hardwareMetals = () =>
+  `<svg class="tones" width="0" height="0" aria-hidden="true"><defs>${Object.entries(PICTURE_TONES)
+    .flatMap(([name, stops]) =>
+      [
+        ['', 'x2="0" y2="1"'],
+        ['-across', 'x2="1" y2="0"'],
+      ].map(
+        ([more, way]) =>
+          `<linearGradient id="hw-${name}${more}" x1="0" y1="0" ${way}>${stops.map(([at, c]) => `<stop offset="${at}" stop-color="${c}"/>`).join('')}</linearGradient>`,
+      ),
+    )
+    .join(
+      '',
+    )}<radialGradient id="hw-floor"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs></svg>`;
+
+const HARDWARE_PICTURES = (() => {
+  const fill = (tone) => `fill="url(#hw-${tone})"`,
+    shape = (d, tone, more = '') => `<path d="${d}" ${fill(tone)} ${more}/>`,
+    oval = (x, y, rx, ry, tone, more = '') =>
+      `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" ${tone[0] === '#' ? `fill="${tone}"` : fill(tone)} ${more}/>`,
+    bar = (x, y, w, h, r, tone) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" ${fill(tone)}/>`,
+    floor = (x, y, rx, ry = 5) => oval(x, y, rx, ry, 'floor'),
+    // a hole for a screw, with the lit lower edge of its countersink
+    hole = (x, y, rx, ry = rx) => oval(x, y, rx, ry, 'shade') + oval(x, y + ry * 0.12, rx * 0.55, ry * 0.55, '#211614'),
+    lit = (d, w = 1, o = 0.75) =>
+      `<path d="${d}" fill="none" stroke="#fff" stroke-opacity="${o}" stroke-width="${w}" stroke-linecap="round"/>`;
+  return {
+    // two leaves, half open, and the pin with its knuckles between them
+    hinges:
+      floor(60, 70, 48) +
+      shape('M57 14L18 20Q15 20.5 15 23.5V61Q15 64 18 64L57 66z', 'steel-across') +
+      shape('M63 14l39 6q3 .5 3 3.500V61q0 3-3 3l-39 2z', 'shade-across') +
+      shape('M63 14l39 6q3 .5 3 3.500V59.500q0 3-3 3L63 64.500z', 'steel-across') +
+      [
+        [27, 30, 3.6, 4.2],
+        [41, 40, 3.8, 4.4],
+        [27, 53, 3.6, 4.2],
+        [93, 30, 3.6, 4.2],
+        [79, 40, 3.8, 4.4],
+        [93, 53, 3.6, 4.2],
+      ]
+        .map((h) => hole(...h))
+        .join('') + // prettier-ignore
+      [0, 1, 2, 3, 4].map((i) => bar(54, 11.5 + i * 11.4, 12, 10.8, 1.5, 'steel-across')).join('') +
+      oval(60, 11.5, 5, 2, 'bright') +
+      lit('M18.500 20.600L53 15.300'),
+    // a bar on two posts, and a knob
+    handles:
+      floor(52, 50, 44, 4) +
+      floor(97, 72, 17, 4) +
+      shape('M21 30h9l3 17q-7 3-13 0z', 'shade-across') +
+      shape('M71 30h9l3 17q-7 3-13 0z', 'shade-across') +
+      bar(8, 20, 86, 12, 6, 'steel') +
+      oval(90, 26, 4, 5.8, 'bright') +
+      lit('M15 23h68', 1.5) +
+      shape('M92 58h11l3 12q-8 3.500-17 0z', 'brass-across') +
+      oval(97.5, 53, 15, 11, 'brass') +
+      oval(95, 48.8, 8, 4, '#fff', 'opacity=".45"'),
+    // one rail runs out of the other
+    runners:
+      floor(60, 66, 52) +
+      shape('M6 41l70-21 6 3v22L12 66l-6-3z', 'shade') +
+      shape('M12 44l70-21v22L12 66z', 'steel') +
+      shape('M12 50l70-21v10L12 60z', 'shade') +
+      shape('M34 45.500l74-22.200 4 2v11.500L38 59l-4-2z', 'shade') +
+      shape('M38 47.500l74-22.200v11.500L38 59z', 'bright') +
+      [
+        [50, 49.6],
+        [72, 43],
+        [98, 35.2],
+      ]
+        .map(([x, y]) => hole(x, y, 3.4, 2.8))
+        .join('') + // prettier-ignore
+      lit('M12.500 44.300l69-20.700') +
+      lit('M38.500 47.800l73-21.900'),
+    // everybody's picture of one
+    magnets:
+      floor(60, 70, 34) +
+      `<g transform="rotate(-18 60 40)">${shape('M35 66V37a25 25 0 0 1 50 0v29H70V37a10 10 0 0 0-20 0v29z', 'red-across')}${shape('M35 53h15v13H35z', 'bright-across')}${shape('M70 53h15v13H70z', 'steel-across')}${lit('M39 51V37a21 21 0 0 1 14-19.700', 2.5, 0.5)}${lit('M39 55.500v8', 2, 0.9)}</g>`,
+    // a castor: plate, fork, wheel
+    wheels:
+      floor(60, 72, 36) +
+      shape('M34 10l8-5h40l8 5z', 'bright') +
+      bar(34, 10, 56, 6, 1.5, 'steel') +
+      bar(52, 16, 18, 5, 1.5, 'shade') +
+      oval(55, 50, 23, 23, 'rubber') +
+      oval(55, 50, 15.5, 15.5, 'steel') +
+      oval(55, 50, 11.5, 11.5, 'shade') +
+      shape('M48 21h28q1 9-5 17l-10 15a7 7 0 0 1-12-5q2-13-1-27z', 'steel-across') +
+      oval(55, 50, 4.5, 4.5, 'bright') +
+      oval(55, 50, 2, 2, '#4a4541') +
+      lit('M50.500 23q2.500 12 .6 23', 1.2),
+    // an angle, screwed to a wall and a board
+    brackets:
+      floor(66, 69, 44) +
+      shape('M34 8l20-4q2 0 2 2v40l-22 10z', 'steel-across') +
+      shape('M30 9l4-1v48l-4-2z', 'bright-across') +
+      shape('M34 56l22-10 50 8q2 1 0 2.500L85 67z', 'bright') +
+      shape('M30 54l4 2 51 11v4L32 59q-2-1-2-3z', 'shade') +
+      shape('M56 24v22l22 3.500z', 'shade-across') +
+      hole(45, 15, 3.4, 4) +
+      hole(45, 32, 3.4, 4) +
+      hole(70, 57, 4.6, 2.3) +
+      hole(90, 59.5, 4.6, 2.3) +
+      lit('M34.500 8.500v46.500'),
+    // felt pads and a hook
+    other:
+      floor(50, 66, 42) +
+      [
+        [34, 55],
+        [62, 60],
+        [45, 42],
+      ]
+        .map(([x, y]) => oval(x, y + 5, 18, 9, '#5d534b') + oval(x, y, 18, 9, 'felt'))
+        .join('') + // prettier-ignore
+      `<path d="M92 66V41" stroke="#8a6328" stroke-width="5" stroke-linecap="round"/><path d="M92 42V33a11 11 0 1 0-15-10" fill="none" stroke="url(#hw-brass-across)" stroke-width="5.500" stroke-linecap="round"/><path d="M88.800 48l6.500 2M88.800 53l6.500 2M88.800 58l6.500 2" stroke="#ffe2a0" stroke-width="1.600" stroke-linecap="round"/>`,
+  };
+})();
+// a screw, a bolt and a nail, drawn by the same hand as those on the boxes
+let fastenersDrawn = '';
+function drawFasteners() {
+  if (fastenersDrawn) return fastenersDrawn;
+  const c = document.createElement('canvas'),
+    g = c.getContext('2d');
+  c.width = 480;
+  c.height = 320;
+  g.scale(4, 4);
+  g.shadowColor = '#0008';
+  g.shadowBlur = 10;
+  g.shadowOffsetY = 8;
+  drawFastener(g, 30, 9, 0.52, 74, 3.4, 'nail', 'steel');
+  drawFastener(g, 10, 20, 0.52, 82, 9, 'sunk', 'yellow');
+  drawFastener(g, 15, 46, 0.52, 48, 11, 'hex', 'zinc', 1, 0.2);
+  return (fastenersDrawn = c.toDataURL());
+}
+const hardwarePicture = (kind) =>
+  kind === 'screws'
+    ? `<img class="sketch" src="${drawFasteners()}" alt="">`
+    : `<svg class="sketch" viewBox="0 0 120 80" aria-hidden="true">${HARDWARE_PICTURES[kind]}</svg>`;
+
 /* ==== supply-form.js ==== */
 // Adding hardware or paint, one question after the other as for a piece of wood, with "Check and save" at the end. Editing starts there:
 // each line leads to its question and back (state.sup.fix). What is asked depends on what it is, see stepsOf(). The name comes last, below
@@ -21022,7 +21263,7 @@ const paintSteps = (s) => (typeOf(s).clear === 2 ? PAINT_STEPS.filter((v) => v !
 const stepsOf = (s) =>
   ({
     piece: ['u_kind', 'u_name', 'u_loc', 'u_form'],
-    box: ['u_kind', 'u_size', ...(isScrews(s) ? ['u_head'] : []), 'u_loc', 'u_name', 'u_form'],
+    box: ['u_kind', 'u_size', ...(hasHead(s) ? ['u_head'] : []), 'u_loc', 'u_name', 'u_form'],
   })[s.k] || paintSteps(s);
 const SUPPLY_STEPS = [
   ...SCAN_SCREENS,
@@ -21128,17 +21369,18 @@ const sizeError = (s) => {
   if (len > MOST_LEN) return tr('2000 mm is the longest.');
   if (d > MOST_D) return tr('30 mm is the thickest. Are length and thickness mixed up?');
   if (Math.round(toNumber(s.per)) > MOST_PER) return tr('9999 in one box is the most.');
-  return len && d && d >= len ? tr('Are length and thickness mixed up?') : '';
+  if (toNumber(s.pitch) > MOST_PITCH && isBolts(s)) return tr('6 mm is the largest pitch.');
+  return len && d && (isBolts(s) ? d > len : d >= len) ? tr('Are length and thickness mixed up?') : '';
 };
-// boxes are called “Screws” or “Nails” until he says otherwise
+// boxes are called “Screws”, “Bolts” or “Nails” until he says otherwise
 const nameByKind = (s) => {
-  if (['', HARDWARE.screws.name, HARDWARE.nails.name].includes(s.name.trim()))
+  if (['', HARDWARE.screws.name, HARDWARE.bolts.name, HARDWARE.nails.name].includes(s.name.trim()))
     s.name = s.k === 'box' ? kindName(s) : '';
 };
 const typedSize = (s) =>
   inPaint(s)
     ? millilitres(s) && paintSize({ k: s.k, ml: millilitres(s) })
-    : screwText({ len: Math.round(toNumber(s.len)), d: oneDecimal(s.d) });
+    : screwText({ kind: s.kind, len: Math.round(toNumber(s.len)), d: oneDecimal(s.d) });
 // what it could be called where there is nothing more to say
 const nameOnOffer = (s) =>
   readRal(s.ral)
@@ -21232,20 +21474,21 @@ const countSupply = (x) =>
   `<section class="field"><h2>${tr('Quantity')}</h2>${countInput('sup.q', x.q, 'typed')}</section>${x.k === 'piece' ? '' : `<section class="field"><h2>${tr('How many of them are open?')}</h2>${countInput('sup.o', x.o, 'typed')}</section>`}`;
 
 Object.assign(screens, {
-  // screws and nails are one answer, as they are sold alike; which of the two it is stands above their size
+  // screws, bolts and nails are one answer, as they are sold alike; which of them it is stands above their size
   u_kind() {
     const s = state.sup,
       now = s.k === 'box' ? 'screws' : hardwareKind(s);
     return {
-      h: `<h1>${tr('What is it?')}</h1><div class="col2 kinds">${Object.entries(HARDWARE)
-        .filter(([v]) => v !== 'nails')
+      h: `<h1>${tr('What is it?')}</h1>${hardwareMetals()}<div class="col2 kinds drawn">${Object.entries(HARDWARE)
+        .filter(([v]) => !['nails', 'bolts'].includes(v))
         .map(([v, { name, hint }]) =>
           actionButton(
             'kind',
             v,
-            v === 'screws'
-              ? `<span>${tr('Screws or nails')}<small>${tr('By the box')}</small></span>`
-              : `<span>${name}${hint ? `<small>${hint}</small>` : ''}</span>`,
+            hardwarePicture(v) +
+              (v === 'screws'
+                ? `<span>${tr('Screws, bolts, nails')}<small>${tr('By the box')}</small></span>`
+                : `<span>${name}${hint ? `<small>${hint}</small>` : ''}</span>`),
             now === v && (s.named || s.id) ? 'on' : '',
           ),
         )
@@ -21280,7 +21523,7 @@ Object.assign(screens, {
       h: `${supplyPills('u_size')}<h1>${tr('Specify size')}</h1><div class="partin details">${
         inPaint(s)
           ? `${waysHtml(tr('Container'), 'putinto', s.k, Object.entries(CONTAINERS))}<div class="volume">${supplyField('amt', sizeLabel(s), s.amt, 'next', ' inputmode="decimal"')}${waysHtml(tr('Unit'), 'unit', s.unit, [['l', tr('Litres')], ['ml', 'ml']])}</div><div id="soldin" role="group" aria-label="${tr('Common sizes')}">${soldIn(s)}</div>` // prettier-ignore
-          : `${waysHtml(tr('Kind'), 'nails', hardwareKind(s), ['screws', 'nails'].map((k) => [k, HARDWARE[k].name]))}<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', tr('Thickness in mm'), s.d, 'toperbox', ' inputmode="decimal"')}</div>${supplyField('per', tr('How many in one box (optional)'), s.per, 'next', ' inputmode="numeric"')}` // prettier-ignore
+          : `${waysHtml(tr('Kind'), 'fastener', hardwareKind(s), [['screws', tr('Screws')], ['nails', tr('Nails')], ['bolts', tr('Bolts|button')]])}<div class="col2">${supplyField('len', tr('Length in mm'), s.len, 'tothickness', ' inputmode="decimal"')}${supplyField('d', isBolts(s) ? tr('Thread M') : tr('Thickness in mm'), s.d, 'toperbox', ' inputmode="decimal"')}</div>${supplyField('per', tr('How many in one box (optional)'), s.per, isBolts(s) ? 'topitch' : 'next', ' inputmode="numeric"')}${isBolts(s) ? supplyField('pitch', tr('Thread pitch in mm (optional)'), s.pitch, 'next', ' inputmode="decimal"') : ''}` // prettier-ignore
       }</div>`,
       b: (inPaint(s) ? '' : actionButton('nosize', '', tr("Doesn't matter"), 'link')) + nextButton(),
     };
@@ -21419,6 +21662,7 @@ Object.assign(actions, {
         head = '',
         drive = '',
         per = '',
+        pitch = '',
         ral = '',
         col = '',
         loc,
@@ -21428,7 +21672,7 @@ Object.assign(actions, {
         eans = [],
       } = s,
       unit = ml && ml < 1000 ? 'ml' : 'l';
-    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, type, sheen, tone, kind, head, drive, per, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
+    state.sup = { id, k, name, q: q + o, o, amt: ml ? String(unit === 'l' ? ml / 1000 : ml) : '', unit, len: len || '', d: thick || '', base, type, sheen, tone, kind, head, drive, per, pitch, ral, col, loc, no, note, pics: [...pics], eans: [...eans], named: 1 }; // prettier-ignore
     if (k === 'box' && !len && !thick) Object.assign(state.sup, sizeOutOfName(name));
     state.sup.was = JSON.stringify(state.sup); // to tell whether anything was changed
     go('u_form');
@@ -21452,12 +21696,12 @@ Object.assign(actions, {
     else if (s.k !== 'box') Object.assign(s, { k: 'box', kind: '' });
     s.named = 1; // from now on the choice is marked
     nameByKind(s);
-    // changed afterwards it goes on to the size, where the switch to nails is
+    // changed afterwards it goes on to the size, where the switch to bolts and nails is
     if (box && s.fix) return toStep('u_size');
     supplyAnswered();
   },
-  nails(d) {
-    state.sup.kind = d.v === 'nails' ? 'nails' : '';
+  fastener(d) {
+    state.sup.kind = d.v === 'screws' ? '' : d.v;
     nameByKind(state.sup);
     render();
   },
@@ -21474,6 +21718,9 @@ Object.assign(actions, {
   },
   toperbox() {
     $('n-sup.per').focus();
+  },
+  topitch() {
+    $('n-sup.pitch').focus();
   },
   putinto(d) {
     putInto(state.sup, d.v);
@@ -21492,7 +21739,7 @@ Object.assign(actions, {
     render();
   },
   nosize() {
-    state.sup.len = state.sup.d = state.sup.per = '';
+    state.sup.len = state.sup.d = state.sup.per = state.sup.pitch = '';
     supplyAnswered();
   },
   // nothing more to say about it than its colour, or what it is
@@ -21601,7 +21848,7 @@ Object.assign(actions, {
     let s = supplyById(x.id);
     const before = s ? supplyTotal(s) : 0;
     if (s) {
-      for (const k of ['base', 'type', 'sheen', 'tone', 'kind', 'head', 'drive', 'per']) delete s[k];
+      for (const k of ['base', 'type', 'sheen', 'tone', 'kind', 'head', 'drive', 'per', 'pitch']) delete s[k];
       delete s.ral;
       delete s.col;
       delete s.eans;
@@ -21657,9 +21904,24 @@ function askTwin(saving) {
     was = supplyById(x.id);
   if (
     was &&
-    ['k', 'name', 'ml', 'len', 'd', 'type', 'sheen', 'base', 'ral', 'tone', 'col', 'kind', 'head', 'drive', 'no'].every(
-      (f) => (was[f] || '') === (now[f] || ''),
-    )
+    [
+      'k',
+      'name',
+      'ml',
+      'len',
+      'd',
+      'type',
+      'sheen',
+      'base',
+      'ral',
+      'tone',
+      'col',
+      'kind',
+      'head',
+      'drive',
+      'pitch',
+      'no',
+    ].every((f) => (was[f] || '') === (now[f] || ''))
   )
     return false; // only its number, place or pictures were changed
   const found = similarSupplies(
@@ -21679,7 +21941,7 @@ function addToSupply(s, x, id) {
   rememberUndo(old ? tr`${old.name} is now part of ${s.name}.` : tr`Added ${plural(n, s.k)} to ${s.name}.`);
   s.q = Math.min(MOST_SUPPLY, s.q + x.q);
   s.o = Math.min(MOST_SUPPLY, s.o + x.o);
-  for (const f of ['type', 'sheen', 'base', 'ral', 'loc', 'no', 'len', 'd', 'kind', 'head', 'drive', 'per'])
+  for (const f of ['type', 'sheen', 'base', 'ral', 'loc', 'no', 'len', 'd', 'kind', 'head', 'drive', 'per', 'pitch'])
     if (!s[f] && x[f]) s[f] = x[f];
   if (!s.ral && !s.tone && x.tone) s.tone = x.tone;
   if (s.ral) delete s.tone;
@@ -22220,7 +22482,10 @@ Object.assign(screens, {
     return {
       h: `<h1>${found ? tr('Is this it?') : tr('New barcode')}</h1><div class="found" role="status">${
         found
-          ? `<b>${esc(found.name)}</b>${[found.amt && `${found.amt} ${found.unit}`, found.len && screwText(found)]
+          ? `<b>${esc(found.name)}</b>${[
+              found.amt && `${found.amt} ${found.unit}`,
+              found.len && screwText({ ...found, ...hardwareInName(look.name) }),
+            ]
               .filter(Boolean)
               .map((x) => `<span>${esc(x)}</span>`)
               .join('')}<small>${tr('From Open Food Facts and its sister lists')}</small>`
@@ -22401,7 +22666,7 @@ const SUPPLY_FILTERS = {
     title: tr('Filter by head'),
     all: tr('All heads'),
     values: { ...Object.fromEntries(Object.entries(HEADS).map(([k, [name]]) => [k, name])), none: tr('Not entered') },
-    of: (s) => (isScrews(s) ? [headName(s) ? s.head : 'none'] : []),
+    of: (s) => (hasHead(s) ? [headName(s) ? s.head : 'none'] : []),
     mark: (v) => (HEADS[v] ? fastenerMark(HEADS[v][1]) : ''),
     some: 1,
   },
@@ -22410,7 +22675,7 @@ const SUPPLY_FILTERS = {
     title: tr('Filter by drive'),
     all: tr('All drives'),
     values: { ...Object.fromEntries(Object.entries(DRIVES).map(([k, [name]]) => [k, name])), none: tr('Not entered') },
-    of: (s) => (isScrews(s) ? [driveName(s) ? s.drive : 'none'] : []),
+    of: (s) => (hasHead(s) ? [driveName(s) ? s.drive : 'none'] : []),
     mark: (v) => (DRIVES[v] ? fastenerMark(DRIVES[v][1]) : ''),
     some: 1,
   },
@@ -22422,10 +22687,10 @@ const SUPPLY_FILTERS = {
     of: (s) => [s.q && s.k !== 'piece' && 'full', s.o && 'open', s.low && 'low'],
   },
 };
-// Head and drive only count as long as there can be screws on the list: not with “Nails” or “Hinges” picked, and not without any screws
+// Head and drive only count as long as there can be screws or bolts on the list: not with “Nails” or “Hinges” picked, and not without any
 const filtersOf = (tab, f) => {
   if (tab === 'paint') return ['c', 'y', 'g', 'b', 'p', 'st'];
-  const screws = (!f.k.length || f.k.includes('screws')) && state.supplies.some(isScrews);
+  const screws = (!f.k.length || ['screws', 'bolts'].some((k) => f.k.includes(k))) && state.supplies.some(hasHead);
   return screws ? ['k', 'h', 'd', 'st'] : ['k', 'st'];
 };
 const blankSupplyFilter = () => ({ c: [], y: [], g: [], b: [], p: [], k: [], h: [], d: [], st: [], txt: null });
@@ -24945,7 +25210,7 @@ void main(){ p = placed(); nn = turned(n); t = uv; gl_Position = eye*vec4(p,1); 
     `#version 300 es
 ${SCENE_LIGHT}${PAINT_MIRROR}
 in vec3 p; in vec3 nn; in vec2 t; out vec4 o;
-uniform vec3 colour, cam; uniform float metal, gloss, light0, bend; uniform vec2 coat; // light0 = how much of the light gets to it
+uniform vec3 colour, cam; uniform float metal, gloss, light0, bend, film; uniform vec2 coat; // light0 = how much of the light gets to it
  uniform sampler2D print; uniform vec4 card; // where on the front it sticks
 // the window at the left with its bar, and the strip at the right. bend = how much the front is bent, so that it fits on a wide bucket too
 float window(vec3 r){
@@ -24956,6 +25221,16 @@ float window(vec3 r){
 void main(){
   vec3 n = normalize(nn), v = normalize(cam-p);
   if(dot(n,v)<0.) n = -n;
+  if(film==1.){
+    // clear film, never quite flat: what it mirrors wanders over it as the box turns
+    vec3 side = normalize(cross(vec3(0,1,0),n));
+    float x = t.x-.5, y = t.y-.5;
+    n = normalize(n + side*(x*.85-y*.42+.03*sin(y*13.+x*6.)+.02*sin(x*27.-y*9.)) + vec3(0,1,0)*(y*.3+.03*sin(x*11.+y*5.)));
+    float a = .035+.52*window(reflect(-v,n))+.5*pow(1.-max(dot(n,v),0.),4.);
+    o = vec4(vec3(1.,.99,.97)*light0,1.)*min(a,.8);
+    return;
+  }
+  if(film==2. && texture(print, vec2((t.x-card.x)/card.z, 1.-(t.y-card.y)/card.w)).a<.5) discard;
   vec3 c = pow(colour, vec3(2.2)); float m = metal, g = gloss, shines = 0.;
   if(card.z>0.){
     vec2 s = (t-card.xy)/card.zw, soft = fwidth(s), edge = smoothstep(vec2(0),soft,s)*smoothstep(vec2(0),soft,1.-s);
@@ -25079,8 +25354,8 @@ function looseLid(corners, up, bent, far) {
   return made;
 }
 // open = its lid was off before, so some of the paint is on its edge
-function containerParts(k, ml, open) {
-  if (k === 'box') return boxParts(ml, open);
+function containerParts(k, ml, open, p) {
+  if (k === 'box') return boxParts(ml, open, p);
   const { w, d, h } = containerSize(k, ml),
     r = Math.min(w, d) / 2,
     parts = [],
@@ -25376,14 +25651,15 @@ function keepMesh(corners) {
   const { gl } = scene,
     all = gl.createVertexArray();
   gl.bindVertexArray(all);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW);
   [[3, 0], [3, 12], [2, 24]].forEach(([many, from], i) => {
     gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(i, many, gl.FLOAT, false, 32, from);
   }); // prettier-ignore
   gl.bindVertexArray(null);
-  return { all, many: corners.length / 8 };
+  return { all, buffer, many: corners.length / 8 };
 }
 const shares = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 // the colour of a paint as a thing in this light: deep black would be a hole without any shape, so it is at least a dark grey
@@ -25392,12 +25668,22 @@ const paintTint = (ral) => {
     more = Math.max(0, 0.17 - Math.max(...c));
   return c.map((v) => v + more);
 };
-const partsKept = (shop, k, ml, open) => {
-  const key = `${k}|${ml}|${open ? 1 : 0}`;
+// p = what is in it, which is seen in a box. Every kind of screw makes a box of its own, so only the last few of those are kept
+const BOXES_KEPT = 4;
+const partsKept = (shop, k, ml, open, p) => {
+  const key = `${k}|${ml}|${open ? 1 : 0}${k === 'box' ? `|${pileLook(p)}` : ''}`;
   if (!shop.parts.has(key)) {
+    const boxes = [...shop.parts.keys()].filter((x) => x.startsWith('box|'));
+    if (k === 'box' && boxes.length >= BOXES_KEPT) {
+      for (const { mesh } of shop.parts.get(boxes[0])) {
+        scene.gl.deleteVertexArray(mesh.all);
+        scene.gl.deleteBuffer(mesh.buffer);
+      }
+      shop.parts.delete(boxes[0]);
+    }
     shop.parts.set(
       key,
-      containerParts(k, ml, open).map((part) => ({
+      containerParts(k, ml, open, p).map((part) => ({
         ...part,
         mesh: keepMesh(part.mesh),
         colour: shares(part.colour),
@@ -25422,15 +25708,15 @@ function drawContainers(camera, things, sharp, alone) {
   // every one by itself: they mirror each other, and darken the floor
   const all = things.flatMap((e) => {
       const [c, s] = [Math.cos(e.a), Math.sin(e.a)],
-        { w, d } = containerSize(e.k, e.ml);
+        size = containerSize(e.k, e.ml);
       return e.each.map(([x, z, turn, open]) => ({
         e,
         open,
         x: e.x + (x * c + z * s) * e.scale,
         z: e.z + (z * c - x * s) * e.scale,
         a: e.a + turn,
-        w: w * e.scale,
-        d: d * e.scale,
+        w: (open && e.k === 'box' ? size.h : size.w) * e.scale,
+        d: size.d * e.scale,
       }));
     }),
     nearest = (one) =>
@@ -25440,12 +25726,14 @@ function drawContainers(camera, things, sharp, alone) {
         .slice(0, PAINT_NEAR);
   const use = sceneView(camera, Math.max(40, ...things.map((e) => e.high)) + 4, -camera.wall[0]),
     { depth, thing } = shop.programs,
-    draw = (at, start, look) => {
+    // film = only what is see-through, which comes last
+    draw = (at, start, look, film = 0) => {
       for (const one of all) {
         gl.uniform4f(at.at, one.x, one.z, Math.cos(one.a), Math.sin(one.a));
         gl.uniform1f(at.scale, one.e.scale);
         start?.(one);
-        for (const part of partsKept(shop, one.e.k, one.e.ml, one.open)) {
+        for (const part of partsKept(shop, one.e.k, one.e.ml, one.open, one.e.p)) {
+          if ((part.film === 1) !== !!film) continue;
           look?.(one, part);
           gl.bindVertexArray(part.mesh.all);
           gl.drawArrays(gl.TRIANGLES, 0, part.mesh.many);
@@ -25458,27 +25746,34 @@ function drawContainers(camera, things, sharp, alone) {
   sceneShadows((n) => draw(use(depth, n)));
   const at = use(thing);
   gl.uniform1i(at.print, 0);
-  draw(
-    at,
-    (one) => {
+  const start = (one) => {
       gl.uniform1f(at.light0, one.e.light ?? 1);
       const { w, d } = containerSize(one.e.k, one.e.ml);
       gl.uniform2fv(at.coat, PAINT_COAT[one.e.p.sheen] || [0, 0]);
-      gl.uniform1f(at.bend, Math.min(1, (LABEL[0] * d) / w ** 2 / 0.58));
+      gl.uniform1f(at.bend, one.e.k === 'box' ? 1 : Math.min(1, (LABEL[0] * d) / w ** 2 / 0.58));
       const beside = ['bucket', 'box'].includes(one.e.k) ? [] : nearest(one); // plastic mirrors nothing worth the work
       gl.uniform1i(at.many, beside.length);
       if (!beside.length) return;
       gl.uniform4fv(at.near, beside.flatMap((o) => [o.x, o.z, (o.w + o.d) / 4, o.e.high])); // prettier-ignore
       gl.uniform1fv(at.nearTone, beside.map((o) => ({ bucket: 1.15, can: 0.5, tin: 0.42 })[o.e.k])); // prettier-ignore
     },
-    ({ e, open }, { colour, metal, gloss, place, tint, paper }) => {
+    look = ({ e, open }, { colour, metal, gloss, place, tint, paper, film }) => {
+      gl.uniform1f(at.film, film || 0);
       gl.uniform3fv(at.colour, paper ? shares(boxPaper(e.p)) : tint && isRal(e.ral) ? paintTint(e.ral) : colour);
       gl.uniform1f(at.metal, metal);
       gl.uniform1f(at.gloss, gloss);
       gl.uniform4fv(at.card, place && e.card ? (open ? place.open : place.at) : [0, 0, 0, 0]);
       if (place && e.card) gl.bindTexture(gl.TEXTURE_2D, scenePicture(open ? e.note : e.card));
-    },
-  );
+    };
+  draw(at, start, look);
+  if (things.some((e) => e.k === 'box')) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    draw(at, start, look, 1);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
   gl.bindVertexArray(null);
   // what touches the floor is a little smaller than the lid
   const feet = all.map((one) => {
@@ -25493,22 +25788,25 @@ function drawContainers(camera, things, sharp, alone) {
 }
 
 /* ==== screw-box.js ==== */
-// A cardboard box of screws or nails, in the same room as buckets and tins (paint-scene.js): on its page, where a finger turns it, and as
+// A cardboard box of screws, bolts or nails, in the same room as buckets and tins (paint-scene.js): on its page, where a finger turns it, and as
 // a small still picture on its card. Only these have one: a made-up hinge or handle would look different from his.
 //
 // The box is built like those in the DIY shop: a printed front with a white label and a window in which the screws are seen. No maker's name
-// or logo is on it. Spax is green, as everybody knows it from the shelf, all others are plain cardboard. Three sizes, see boxSize().
+// or logo is on it. The window is a hole with clear film on it, and behind that lie real ones, see loosePile(). Spax is green, as everybody knows it from the shelf, all others are plain cardboard. Three sizes, see boxSize().
 
 const BOX_BROWN = '#b3895c',
   BOX_GREEN = '#1c7447',
-  BOX_WINDOW = [0.645, 0.13, 0.95, 0.87]; // left, top, right, bottom as shares of the front
+  // left, top, right, bottom as shares of the front
+  BOX_WINDOW = [0.645, 0.13, 0.95, 0.87],
+  END_WINDOW = [0.1, 0.57, 0.9, 0.95]; // of one that stands on end
 const boxPaper = (s) => (/\bspax\b/i.test(s.name || '') ? BOX_GREEN : BOX_BROWN);
 // all that changes how it looks, for the small pictures
 const boxLook = (s) =>
-  JSON.stringify({ k: 'box', kind: hardwareKind(s), name: `${boxPaper(s) === BOX_GREEN ? 'Spax ' : ''}${METALS[metalOf(s)][1]}`, len: s.len, d: s.d, per: perBox(s), head: s.head, drive: s.drive }); // prettier-ignore
+  JSON.stringify({ k: 'box', kind: hardwareKind(s), name: `${boxPaper(s) === BOX_GREEN ? 'Spax ' : ''}${METALS[metalOf(s)][1]}`, len: s.len, d: s.d, per: perBox(s), head: s.head, drive: s.drive, pitch: s.pitch }); // prettier-ignore
 
-// A box with edges that are a little round, as light catches them. print = where on the front the picture is: 1 = all of it
-function boxMesh(w, h, d, round, print) {
+// A box with edges that are a little round, as light catches them. print = 1: its front carries a
+// picture, hole = the window in it
+function boxMesh(w, h, d, round, print, hole) {
   const half = [w / 2, h / 2, d / 2],
     out = [],
     steps = (i) => {
@@ -25535,15 +25833,20 @@ function boxMesh(w, h, d, round, print) {
           front = print && n === 2 && side > 0;
         return [at[0], at[1] + h / 2, at[2], ...normal, front ? at[0] / w + 0.5 : -1, front ? at[1] / h + 0.5 : 0];
       };
-    const [us, vs] = [steps(u), steps(v)];
-    for (let i = 1; i < 6; i++)
-      for (let j = 1; j < 6; j++) {
+    const cut = hole && n === 2 && side > 0 ? windowIn(w, h, hole) : null,
+      [us, vs] = [u, v].map((axis, i) => [...steps(axis), ...(cut ? [cut[i], cut[i + 2]] : [])].sort((a, b) => a - b)),
+      inside = (i, j) => cut && us[i - 1] >= cut[0] && us[i] <= cut[2] && vs[j - 1] >= cut[1] && vs[j] <= cut[3];
+    for (let i = 1; i < us.length; i++)
+      for (let j = 1; j < vs.length; j++) {
+        if (inside(i, j)) continue;
         const [p, q, r, s] = [corner(us[i - 1], vs[j - 1]), corner(us[i], vs[j - 1]), corner(us[i], vs[j]), corner(us[i - 1], vs[j])]; // prettier-ignore
         out.push(...p, ...q, ...r, ...p, ...r, ...s);
       }
   }
   return out;
 }
+// shares of the front as mm from its middle: [left, lower, right, upper]
+const windowIn = (w, h, [l, t, r, b]) => [(l - 0.5) * w, (0.5 - b) * h, (r - 0.5) * w, (0.5 - t) * h];
 // tipped back around the line at height y and depth z, then moved
 function tipped(corners, turn, [y0, z0], move = [0, 0]) {
   const [c, s] = [Math.cos(turn), Math.sin(turn)],
@@ -25557,38 +25860,210 @@ function tipped(corners, turn, [y0, z0], move = [0, 0]) {
   }
   return made;
 }
-function boxParts(size, open) {
-  const { w, d, h } = containerSize('box', size),
-    body = (mesh, more) => ({ mesh, colour: BOX_BROWN, paper: 1, metal: 0, gloss: 0.18, ...more }),
-    parts = [body(boxMesh(w, h, d, 1.1, 1), { card: [0, h] })];
+// An open one stands on end, as its hatch is at the short side: that way nothing falls out. So it is as wide as the others are high
+const boxOnEnd = (size) => {
+  const { w, d, h } = containerSize('box', size);
+  return { w: h, d, h: w };
+};
+// a piece of cardboard or the like with four corners, as thin as paper
+function sheetMesh(a, b, c, e) {
+  const [u, v] = [b, e].map((p) => p.map((x, i) => x - a[i])),
+    normal = unit(cross(u, v));
+  return [a, b, c, a, c, e].flatMap((p) => [...p, ...normal, -1, 0]);
+}
+const HATCH_LEAN = 0.95; // how far back it is folded, from upright
+// how high the open hatch reaches above its box, in mm
+const hatchHigh = (size) => boxOnEnd(size).d * Math.cos(HATCH_LEAN) + 9;
+// What is seen through the window: some of them close behind it, and the film. y0 = where the floor of the box is from its middle
+function windowParts(s, { w, d, h }, hole) {
+  const [l, low, r, up] = windowIn(w, h, hole),
+    z = d / 2,
+    y = (v) => v + h / 2,
+    // wider than the window, as they lie behind the cardboard too, but never through the walls
+    room = [Math.max(l - 14, 2 - w / 2), Math.max(low - 14, 2 - h / 2), Math.min(r + 14, w / 2 - 2), Math.min(up + 14, h / 2 - 2)], // prettier-ignore
+    [mx, my] = [(room[0] + room[2]) / 2, (room[1] + room[3]) / 2],
+    pile = loosePile(s, room[2] - room[0], room[3] - room[1], 4, 0.12, (a, b, out) => [
+      mx + a,
+      y(my + b),
+      z - 1.6 + out,
+    ]),
+    at = (front) => [[l, low], [r, low], [r, up], [l, up]].map(([a, b]) => [a, y(b), z + front]), // prettier-ignore
+    film = sheetMesh(...at(0.1));
+  // where on the film each corner is, for what it mirrors
+  [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]].forEach((t, n) => film.splice(n * 8 + 6, 2, ...t)); // prettier-ignore
+  return [
+    // dark behind and below them
+    {
+      mesh: [
+        ...sheetMesh(
+          [2 - w / 2, 1.8, z - 30],
+          [w / 2 - 2, 1.8, z - 30],
+          [w / 2 - 2, h - 2 - (hole === END_WINDOW ? 24 : 0), z - 30],
+          [2 - w / 2, h - 2 - (hole === END_WINDOW ? 24 : 0), z - 30],
+        ),
+        ...sheetMesh(
+          [2 - w / 2, 1.8, z - 1.5],
+          [w / 2 - 2, 1.8, z - 1.5],
+          [w / 2 - 2, 1.8, z - 30],
+          [2 - w / 2, 1.8, z - 30],
+        ),
+      ],
+      colour: '#15110f',
+      metal: 0,
+      gloss: 0,
+    },
+    ...pile,
+    { mesh: film, colour: '#ffffff', metal: 0, gloss: 0, film: 1 },
+  ];
+}
+// s = what is in it
+function boxParts(size, open, s) {
+  const body = (mesh, more) => ({ mesh, colour: BOX_BROWN, paper: 1, metal: 0, gloss: 0.18, ...more });
   if (!open) {
     // the lid is one more layer that is tucked in at the front
-    return [...parts, body(boxMesh(w - 1.5, 1.2, d - 1.2, 0.5).map((v, i) => (i % 8 === 1 ? v + h - 0.5 : v)))];
+    const all = containerSize('box', size),
+      { w, d, h } = all;
+    return [
+      body(boxMesh(w, h, d, 1.1, 1, BOX_WINDOW), { card: [0, h] }),
+      body(boxMesh(w - 1.5, 1.2, d - 1.2, 0.5).map((v, i) => (i % 8 === 1 ? v + h - 0.5 : v))),
+      ...windowParts(s, all, BOX_WINDOW),
+    ];
   }
-  // Open: the lid stands up behind, with the flap that is tucked in bent forward, and the screws lie up to the edge. They are the same
-  // ones as in the window
-  const [x0, y0, x1, y1] = BOX_WINDOW,
-    lid = d * 0.94,
-    lean = -Math.PI / 2 - 0.28,
+  const all = boxOnEnd(size),
+    { w, d, h } = all,
+    [x, z] = [w / 2 - 1.4, d / 2 - 1.4],
+    // the four corners of a ring, and the walls from one ring to the next
+    ring = (a, y, b) => [[-a, y, b], [a, y, b], [a, y, -b], [-a, y, -b]], // prettier-ignore
+    walls = (p, q) => p.flatMap((_, i) => sheetMesh(p[i], p[(i + 1) % 4], q[(i + 1) % 4], q[i])),
+    // the hatch is hinged at the back, and bent where it is tucked in; at both sides a small flap
+    lid = d - 1.5,
     edge = -d / 2 + 0.8,
+    lean = -Math.PI / 2 - HATCH_LEAN,
     flat = boxMesh(w - 2, 1.2, lid, 0.5).map((v, i) => (i % 8 === 1 ? v + h : i % 8 === 2 ? v + edge + lid / 2 : v)),
-    flap = tipped(
-      boxMesh(w - 8, 1.2, d * 0.22, 0.5).map((v, i) =>
+    tongue = tipped(
+      boxMesh(w - 9, 1.2, d * 0.22, 0.5).map((v, i) =>
         i % 8 === 1 ? v + h : i % 8 === 2 ? v + edge + lid + d * 0.11 : v,
       ),
       0.9,
       [h, edge + lid],
     ),
-    // three by two pieces of the window below the tape, each the mirror of the one beside it, so that none is stretched and no seam shows
-    lower = 1 - (y0 + (y1 - y0) * 0.38),
-    corner = (i, j) => [(i / 3 - 0.5) * (w - 4.8), h + 0.35, (j / 2 - 0.5) * (d - 4.8), 0, 1, 0, i % 2 ? x1 - 0.01 : x0 + 0.01, j % 2 ? 1 - y1 + 0.01 : lower], // prettier-ignore
-    two = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]], // prettier-ignore
-    top = [0, 1, 2].flatMap((i) => [0, 1].flatMap((j) => two.flatMap(([a, b]) => corner(i + a, j + b))));
+    side = (to) => {
+      const [out, up] = [to * w * 0.34 * Math.sin(1.05), w * 0.34 * Math.cos(1.05)],
+        at = (to * w) / 2;
+      return sheetMesh([at, h, z - 1], [at, h, -z + 1], [at + out, h + up, -z + 7], [at + out, h + up, z - 7]);
+    },
+    // the strip of tape across the window, see boxFront(): it is part of the picture, and where that is see-through there is nothing
+    [l, low, r, up] = windowIn(w, h, END_WINDOW),
+    tape = [[l, low], [r, low], [r, up], [l, up]].map(([a, b]) => [a, b + h / 2, d / 2 + 0.5]), // prettier-ignore
+    strip = sheetMesh(...tape);
+  [0, 1, 2, 0, 2, 3].forEach((c, n) => strip.splice(n * 8 + 6, 2, tape[c][0] / w + 0.5, tape[c][1] / h));
   return [
-    ...parts,
-    body(top, { card: [0, 1] }),
+    // without its top, which is the only side that looks up
+    body(openTop(boxMesh(w, h, d, 1.1, 1, END_WINDOW)), { card: [0, h] }),
+    body([...walls(ring(w / 2 - 0.4, h - 0.2, d / 2 - 0.4), ring(x, h - 0.2, z)), ...walls(ring(x, h, z), ring(x, h * 0.5, z))]), // prettier-ignore
+    { mesh: sheetMesh(...ring(x, h - 24, z)), colour: '#15110f', metal: 0, gloss: 0 },
+    body([...side(1), ...side(-1)]),
     body(tipped(flat, lean, [h, edge])),
-    body(tipped(flap, lean, [h, edge])),
+    body(tipped(tongue, lean, [h, edge])),
+    ...loosePile(s, 2 * x, 2 * z, 4, 0.3, (a, b, out) => [a, h - 1 + out, b]),
+    ...windowParts(s, all, END_WINDOW),
+    body(strip, { card: [0, h], film: 2 }),
+  ];
+}
+// all triangles but those that look straight up
+function openTop(mesh) {
+  const out = [];
+  for (let i = 0; i < mesh.length; i += 24)
+    if (![0, 8, 16].every((n) => mesh[i + n + 4] > 0.99)) for (let n = 0; n < 24; n++) out.push(mesh[i + n]);
+  return out;
+}
+
+// ---- the loose ones
+
+// what makes them look different from each other, for the shapes that are kept
+const pileLook = (s) => [fastenerShape(s), toNumber(s.len), toNumber(s.d), metalOf(s), boltThread(s), s.drive].join();
+// Each is a thing of its own, as they fell: layer on layer, all ways round, and none through the cardboard. wide, deep = the room there is
+// for them, lean = how far they tip out of their layer. place = from [aside, along, out of the pile] to where that is in the box: the same
+// is used for what lies in an open one and for what leans against the window. Returns parts
+function loosePile(s, wide, deep, layers, lean, place) {
+  const shape = fastenerShape(s),
+    nail = shape === 'nail',
+    bolt = boltThread(s),
+    d = Math.max(2, Math.min(9, toNumber(s.d) || 4)),
+    len = Math.max(3 * d, Math.min(Math.max(wide, deep) - 2.5 * d, toNumber(s.len) || 40)),
+    head = headShape(shape).map(([p, r]) => [p * d, r * d]),
+    broad = Math.max(...head.map((x) => x[1])),
+    smooth = nail ? 0 : len * smoothPart(len, d, bolt),
+    neck = Math.max(head.at(-1)[0], smooth),
+    tip = len - d * (nail ? 1.1 : bolt ? 0.12 : 1.7),
+    turns = nail ? 0 : Math.max(1, Math.min(10, Math.round((tip - neck) / (d * 0.5)))),
+    step = (tip - neck) / (turns || 1),
+    // from its top to its point: [how far along, half as wide]
+    line = [
+      [0, 0],
+      ...head,
+      ...(smooth
+        ? [
+            [head.at(-1)[0] + 0.1 * d, 0.37 * d],
+            [neck, 0.37 * d],
+          ]
+        : []),
+      ...Array.from({ length: turns }, (_, i) => [[neck + (i + 0.5) * step, 0.5 * d], [neck + (i + 1) * step, (bolt ? 0.43 : 0.34) * d]]).flat(), // prettier-ignore
+      ...(nail ? [[tip, 0.5 * d]] : []),
+      ...(bolt ? [[len, 0.36 * d]] : []),
+      [len, 0],
+    ],
+    R = chance(11),
+    found = Array.from({ length: layers }, () => []), // the corners of each layer, 0 = the uppermost
+    drives = [],
+    sides = 8,
+    each = Math.max(5, Math.min(14, Math.round(((wide * deep) / (len * d)) * 0.8)));
+  for (let n = 0; n < layers * each; n++) {
+    const tilt = (R(2) - 1) * lean,
+      level = Math.floor(n / each),
+      screws = found[level],
+      reach = (v) => (Math.abs(v) * Math.cos(tilt) * len) / 2 + broad;
+    let a = R(Math.PI * 2);
+    // turned until both ends have room
+    for (let i = 0; i < 40 && (reach(Math.cos(a)) > wide / 2 || reach(Math.sin(a)) > deep / 2); i++) a += 0.16;
+    const along = [Math.cos(a) * Math.cos(tilt), Math.sin(a) * Math.cos(tilt), Math.sin(tilt)],
+      u = unit(cross(along, [0, 0, 1])),
+      v = cross(along, u),
+      free = (room, dir) => (R(2) - 1) * Math.max(0, room / 2 - reach(dir)),
+      deepest = -broad - (Math.abs(along[2]) * len * (lean > 0.2 ? 0.25 : 0.5)) - level * d * 1.15 - R(d * 0.5),
+      from = [free(wide, Math.cos(a)), free(deep, Math.sin(a)), deepest].map((c, i) => c - (along[i] * len) / 2),
+      zero = place(0, 0, 0),
+      way = (x) => place(...x).map((c, i) => c - zero[i]), // a direction
+      ring = (p, r, turn) => from.map((c, i) => c + along[i] * p + r * (u[i] * Math.cos(turn) + v[i] * Math.sin(turn))); // prettier-ignore
+    for (let i = 1; i < line.length; i++) {
+      const [p, q] = [line[i - 1], line[i]],
+        [np, nr] = unit([p[1] - q[1], q[0] - p[0], 0]),
+        corner = (one, k) => {
+          const turn = (k / sides) * Math.PI * 2;
+          return [...place(...ring(...one, turn)), ...way(along.map((x, m) => x * np + nr * (u[m] * Math.cos(turn) + v[m] * Math.sin(turn)))), -1, 0]; // prettier-ignore
+        };
+      for (let k = 0; k < sides; k++) {
+        const [e, f, g, h] = [corner(p, k), corner(p, k + 1), corner(q, k + 1), corner(q, k)];
+        if (p[1]) screws.push(...e, ...f, ...g);
+        if (q[1]) screws.push(...e, ...g, ...h);
+      }
+    }
+    // the drive as a dark spot, more of it nobody sees at this size
+    if (!level && !nail && (driveName(s) || shape !== 'hex') && !(isBolts(s) && !driveName(s)))
+      for (let k = 0; k < 6; k++)
+        for (const [r, n] of [
+          [0, 0],
+          [broad * 0.45, k],
+          [broad * 0.45, k + 1],
+        ])
+          // prettier-ignore
+          drives.push(...place(...ring(-0.08 * d, r, (n / 6) * Math.PI * 2)), ...way(along.map((x) => -x)), -1, 0);
+  }
+  // the farther down, the less light
+  const colour = (light) => `#${METALS[metalOf(s)][0].map((c) => Math.round(Math.min(255, light * c)).toString(16).padStart(2, '0')).join('')}`; // prettier-ignore
+  return [
+    ...found.map((mesh, level) => ({ mesh, colour: colour(158 * 0.74 ** level), metal: 1, gloss: 0.55 })),
+    ...(drives.length ? [{ mesh: drives, colour: '#1d1815', metal: 0, gloss: 0.1 }] : []),
   ];
 }
 
@@ -25601,16 +26076,16 @@ const headShape = (shape) =>
     : shape === 'hex'
       ? [[0, 0.88], [0.06, 0.95], [0.77, 0.95], [0.78, 0.42]]
       : CLOSE_HEADS[shape][0].map(([wide, down]) => [down, wide]); // prettier-ignore
-// one lying from x, y to the right, turned by a. len and d in px
-function drawFastener(g, x, y, a, len, d, shape, metal, light = 1) {
+// one lying from x, y to the right, turned by a. len and d in px, bolt = see boltThread(): it ends flat
+function drawFastener(g, x, y, a, len, d, shape, metal, light = 1, bolt = 0) {
   const head = headShape(shape),
     nail = shape === 'nail',
-    core = nail ? 0.5 : 0.38, // half as thick; what a screw is called by is its thread
+    core = nail ? 0.5 : bolt ? 0.43 : 0.38, // half as thick; what a screw is called by is its thread
     tone = (v) => `rgb(${METALS[metal][0].map((c) => Math.round(Math.min(255, v * c * light))).join()})`,
     shade = g.createLinearGradient(0, -d, 0, d),
     from = head.at(-1)[0] * d,
-    tip = len - d * (nail ? 1.1 : 1.7),
-    at = [...head.map(([p, r]) => [p * d, r * d]), [tip, core * d], [len, 0]];
+    tip = len - d * (nail ? 1.1 : bolt ? 0.12 : 1.7),
+    at = [...head.map(([p, r]) => [p * d, r * d]), [tip, core * d], [len, bolt ? 0.34 * d : 0]];
   for (const [p, v] of [
     [0, 120],
     [0.3, 222],
@@ -25628,6 +26103,17 @@ function drawFastener(g, x, y, a, len, d, shape, metal, light = 1) {
   g.closePath();
   g.fillStyle = shade;
   g.fill();
+  if (shape === 'hex') {
+    // three of its six sides, the one in the middle facing the light
+    for (const [from, to, v] of [
+      [-0.95, -0.475, 150],
+      [-0.475, 0.475, 232],
+      [0.475, 0.95, 104],
+    ]) {
+      g.fillStyle = tone(v);
+      g.fillRect(0.05 * d, from * d, 0.72 * d, (to - from) * d);
+    }
+  }
   // the shank is a round bar of its own, darker towards its edges
   const bar = g.createLinearGradient(0, -core * d, 0, core * d);
   for (const [p, v] of [[0, 96], [0.3, 205], [0.45, 246], [0.7, 150], [1, 70]]) bar.addColorStop(p, tone(v)); // prettier-ignore
@@ -25638,32 +26124,39 @@ function drawFastener(g, x, y, a, len, d, shape, metal, light = 1) {
   g.restore();
   if (!nail) {
     // the thread: it stands out a little at both edges
-    g.lineWidth = Math.max(0.8, d * 0.13);
-    for (let p = from + d * 0.5; p < len - d * 0.4; p += d * 0.5) {
+    const step = d * (bolt || 0.5),
+      wide = bolt ? step * 0.4 : d * 0.13,
+      rise = bolt ? step / 2 : d * 0.1;
+    g.lineWidth = Math.max(bolt ? 0.4 : 0.8, wide);
+    for (
+      let p = Math.max(from + (bolt ? step : d * 0.5), len * smoothPart(len, d, bolt));
+      p < len - (bolt ? step * 0.7 : d * 0.4);
+      p += Math.max(step, 1.2)
+    ) {
       const r = (p < tip ? 0.5 : 0.5 * (1 - (p - tip) / (len - tip))) * d;
       for (const [off, v] of [
         [0, 78],
-        [d * 0.13, 236],
+        [wide, 236],
       ]) {
         g.strokeStyle = tone(v);
         g.beginPath();
-        g.moveTo(p + off - d * 0.1, -r); // right-handed, as in the close-up
-        g.lineTo(p + off + d * 0.1, r);
+        g.moveTo(p + off - rise, -r); // right-handed, as in the close-up
+        g.lineTo(p + off + rise, r);
         g.stroke();
       }
     }
   }
   g.restore();
 }
-// s = the box of screws, open = with the strip of tape that says so. Returns a canvas
+// s = the box of screws, open = standing on end, with the strip of tape that says so. Returns a canvas
 function boxFront(s, font, open) {
-  const { w, h } = containerSize('box', boxSize(s)),
-    W = 1100,
+  const { w, h } = open ? boxOnEnd(boxSize(s)) : containerSize('box', boxSize(s)),
+    W = open ? 700 : 1100,
     H = Math.round((W * h) / w),
     px = W / w,
     c = document.createElement('canvas'),
     g = c.getContext('2d'),
-    shape = hardwareKind(s) === 'nails' ? 'nail' : headName(s) ? s.head : 'sunk',
+    shape = fastenerShape(s),
     [len, d] = [toNumber(s.len) || 40, toNumber(s.d) || 4],
     ink = '#1b1817',
     panel = (x, y, x1, y1, r) => (g.beginPath(), g.roundRect(x, y, x1 - x, y1 - y, r));
@@ -25671,50 +26164,17 @@ function boxFront(s, font, open) {
   c.height = H;
   g.fillStyle = boxPaper(s);
   g.fillRect(0, 0, W, H);
-  // the window, with as many as fit, lying as they fell
-  const [x0, y0, x1, y1] = BOX_WINDOW.map((v, i) => v * (i % 2 ? H : W)),
-    R = chance(7);
-  g.save();
-  panel(x0, y0, x1, y1, 14);
-  g.fillStyle = '#26211e';
-  g.fill();
-  g.clip();
-  const [l, t] = [Math.min(len * px, W * 0.5), Math.max(d * px, W * 0.02)],
-    many = Math.min(260, Math.round((((x1 - x0) * (y1 - y0)) / (l * t)) * 4.5));
-  for (let i = 0; i < many; i++) {
-    const a = (R(2) > 1 ? Math.PI : 0) + (R(2) - 1) * 0.75,
-      [mx, my] = [x0 + R(x1 - x0), y0 + R(y1 - y0)];
-    drawFastener(
-      g,
-      mx - (Math.cos(a) * l) / 2,
-      my - (Math.sin(a) * l) / 2,
-      a,
-      l,
-      t,
-      shape,
-      metalOf(s),
-      0.42 + (0.6 * i) / many,
-    );
-  }
-  // the film over it
-  const film = g.createLinearGradient(x0, y0, x1, y1);
-  for (const [p, v] of [
-    [0, 0.24],
-    [0.36, 0.05],
-    [0.37, 0],
-    [1, 0.05],
-  ])
-    film.addColorStop(p, `rgba(255,255,255,${v})`);
-  g.fillStyle = film;
-  g.fillRect(x0, y0, x1 - x0, y1 - y0);
-  g.restore();
+  // the window is a hole in the cardboard, so nothing of the picture is there
+  const [x0, y0, x1, y1] = (open ? END_WINDOW : BOX_WINDOW).map((v, i) => v * (i % 2 ? H : W));
   g.strokeStyle = '#0005';
-  g.lineWidth = 4;
-  panel(x0, y0, x1, y1, 14);
-  g.stroke();
+  g.lineWidth = 6;
+  g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  g.clearRect(x0, y0, x1 - x0, y1 - y0);
   // the label: one of them from the side, its size, then what it is
-  const [a, top, b, low] = [W * 0.05, H * 0.13, W * 0.605, H * 0.87],
-    m = W * 0.032,
+  const [a, top, b, low] = (open ? [0.06, 0.05, 0.94, 0.53] : [0.05, 0.13, 0.605, 0.87]).map(
+      (v, i) => v * (i % 2 ? H : W),
+    ),
+    m = (b - a) * 0.058,
     inner = b - a - 2 * m,
     high = low - top,
     text = (words, size, weight, y, x = a + m, room = inner) => {
@@ -25728,7 +26188,7 @@ function boxFront(s, font, open) {
   g.fillStyle = '#fbfaf8';
   g.fill();
   const thick = Math.min(high * 0.13, Math.max(high * 0.055, (inner * d) / len));
-  drawFastener(g, a + m, top + high * 0.19, 0, inner, thick, shape, metalOf(s));
+  drawFastener(g, a + m, top + high * 0.19, 0, inner, thick, shape, metalOf(s), 1, boltThread(s));
   g.fillStyle = ink;
   const size = screwText(s).replace(/ mm$/, '');
   text(size || kindName(s), high * 0.34, 700, top + high * 0.63);
@@ -25758,7 +26218,7 @@ function boxFront(s, font, open) {
     a + m,
     inner - (drive ? mark * 1.25 : 0),
   );
-  if (open) tapeOn(g, (x0 + x1) / 2, y0 + (y1 - y0) * 0.2, (x1 - x0) * 0.98); // on the window, where it hides nothing that is written
+  if (open) tapeOn(g, (x0 + x1) / 2, y0 + (y1 - y0) * 0.32, W * 0.52); // on the window, where it hides nothing that is written
   return c;
 }
 
@@ -25792,7 +26252,7 @@ const CLOSE_PROGRAM = [
 in vec3 q; void main(){ gl_Position = vec4(gl_VertexID==1 ? 3. : -1., gl_VertexID==2 ? 3. : -1., 0., 1.); }`,
   `#version 300 es
 precision highp float;
-out vec4 o; uniform vec4 spot; uniform vec3 metal; uniform vec2 outline[${HEAD_POINTS}]; uniform int many, drive; uniform bool hex, bare; uniform float wide, turn, rise, lean;
+out vec4 o; uniform vec4 spot; uniform vec3 metal; uniform vec2 outline[${HEAD_POINTS}]; uniform int many, drive; uniform bool hex, bare; uniform float wide, turn, rise, lean; uniform vec4 thread; uniform float smooth1;
 float box(vec2 p, vec2 b){ vec2 d = abs(p)-b; return length(max(d,0.))+min(max(d.x,d.y),0.); }
 float six(vec2 p, float r){ p = abs(p); return max(p.x*.866+p.y*.5, p.y)-r; }
 // the outline as a shape of its own, mirrored at the axis
@@ -25832,8 +26292,8 @@ float screw(vec3 p){
   float d = side(vec2(r,down))-.025;
   if(hex) d = min(d, max(six(p.xz,.84), max(-down, down-.78))-.02), d = max(d, dot(vec2(r,-down),vec2(.5,.866))-.475);
   // the thread winds round it and begins below the neck. Upright it rises to the right at the front, or it would be a left-handed screw
-  float f = fract(down/.62-atan(p.z,p.x)/6.28318)-.5;
-  d = min(d, max(r-.34-.19*max(0.,1.-abs(f)*4.5), neck-down)*.62);
+  float f = fract(down/thread.w-atan(p.z,p.x)/6.28318)-.5;
+  d = min(d, max(r-thread.x-thread.y*max(0.,1.-abs(f)*thread.z), neck+smooth1-down)*.62);
   return drive>0 ? max(d, -hollow(p)) : d;
 }
 // what the steel mirrors: a dark room with a wide window above and a narrow light at the side
@@ -25890,7 +26350,7 @@ function drawCloseUp(s, [x, y, radius], camera, sharp, turn, thick) {
   if (!scene.close || !hasCloseUp(s)) return false; // the phone can't, or nothing is known
   const { pr, at } = scene.close,
     head = headName(s) ? s.head : '',
-    [outline, wide] = CLOSE_HEADS[head || 'sunk'],
+    [outline, wide] = CLOSE_HEADS[head || (isBolts(s) ? 'cylinder' : 'sunk')],
     drive = driveName(s) ? CLOSE_DRIVES.indexOf(s.drive) : 0,
     r = radius * sharp,
     [cx, cy] = [x * sharp, cv.height - y * sharp],
@@ -25908,6 +26368,10 @@ function drawCloseUp(s, [x, y, radius], camera, sharp, turn, thick) {
   gl.uniform1i(at.many, outline.length);
   gl.uniform1i(at.drive, drive);
   gl.uniform1i(at.hex, head === 'hex' ? 1 : 0);
+  // how thick it is without its thread, how far that stands out, how steep it is, and how far apart its turns are
+  gl.uniform4f(at.thread, ...(isBolts(s) ? [0.42, 0.09, 2, boltThread(s)] : [0.34, 0.19, 4.5, 0.62]));
+  const [len, thick0] = [toNumber(s.len) || 30, toNumber(s.d) || 4];
+  gl.uniform1f(at.smooth1, (len / thick0) * smoothPart(len, thick0, isBolts(s)));
   gl.uniform1f(at.wide, wide);
   gl.uniform1f(at.turn, thick ? 0 : turn + 0.3);
   gl.uniform1f(at.rise, !head || thick ? Math.PI / 2 : drive ? 0.8 : 0.3);
@@ -25954,15 +26418,13 @@ const inPaintView = (x, wide, W) => Math.abs(x) < W / 2 + wide / 2 + 60;
 // three are drawn, but only two big buckets, or all the others would have to be tiny. It is the same number on the page of each
 function pileUp(items, wide, high) {
   const sizeIn = (p) => (p.k === 'box' ? boxSize(p) : p.ml),
-    flap = (p, d) => (p.k === 'box' && p.o ? d * 0.95 : 0), // the lid of an open box stands up
+    // an open box stands on end, and its hatch is up
+    highest = (p, h) => (p.k === 'box' && p.o ? boxOnEnd(boxSize(p)).h + hatchHigh(boxSize(p)) : h),
     piles = items.map(({ p }) => containerPile(p.k, sizeIn(p), Math.max(1, Math.min(p.k === 'bucket' ? 2 : 3, supplyTotal(p))), p.id)), // prettier-ignore
     scale = Math.min(
       ...piles.map(({ h, span, each }, i) => {
         const { p } = items[i];
-        return Math.min(
-          (each.length > 1 ? wide * 1.3 : wide) / span,
-          high / (h + flap(p, containerSize(p.k, sizeIn(p)).d)),
-        );
+        return Math.min((each.length > 1 ? wide * 1.3 : wide) / span, high / highest(p, h));
       }),
     );
   items.forEach((e, i) => {
@@ -25979,7 +26441,7 @@ function pileUp(items, wide, high) {
       each: each.map((spot, n) => [...spot, n < open]),
       wide: span * scale,
       deep: d * scale,
-      high: (h + flap(e.p, containerSize(k, ml).d)) * scale,
+      high: highest(e.p, h) * scale,
     });
     e.foot = { w: w * scale, d: d * scale, ears: ears * scale };
   });
@@ -26001,13 +26463,13 @@ function measureContainers(W, H) {
 }
 function paintCard(e) {
   if (e.card) return;
-  const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
   if (e.k === 'box') {
     const font = getComputedStyle($('phone')).fontFamily;
     e.card = boxFront(e.p, font);
     e.note = e.each.some((one) => one[3]) ? boxFront(e.p, font, 1) : null;
     return;
   }
+  const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
   e.card = containerCard(e.p, part.place, getComputedStyle($('phone')).fontFamily);
   e.note = e.each.some((one) => one[3]) ? openCard(e.card) : null;
 }
@@ -26089,7 +26551,7 @@ let pageThing = null, // what is on show: an item like those in deckRow, with ya
   pageTurn = 0; // the frame it moves in by itself
 
 const paintPageHtml = (s) =>
-  `<div id="paintbox" role="img" aria-label="${tr`Drawing of ${nameHtml(s)}, can be turned`}"></div>`;
+  `<div id="paintbox"${hasRealSize(s) ? ` data-a="realsize" data-v="${s.id}"` : ''} role="img" aria-label="${tr`Drawing of ${nameHtml(s)}, can be turned`}"></div>`;
 const pageSharp = () => Math.min(devicePixelRatio || 1, 3);
 function pageCamera() {
   const { clientWidth: W, clientHeight: H } = $('paintbox');
@@ -26147,17 +26609,23 @@ addEventListener('resize', () => $('paintbox') && placePaintPage());
 
 // ---- the finger
 
+// A tap on a box of screws shows one in its real size, as the button below it does. Turning it is no tap
+let paintDragged = 0; // px
+document.addEventListener('click', (e) => e.detail && paintDragged > 6 && e.target.closest?.('#paintbox') && e.stopPropagation(), true); // prettier-ignore
+
 document.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary || e.button || !e.target.closest?.('#paintbox') || !pageThing) return;
   cancelAnimationFrame(pageTurn);
   let x = e.clientX,
     at = e.timeStamp,
     speed = 0;
+  paintDragged = 0;
   const thing = pageThing,
     move = (m) => {
       if (m.pointerId !== e.pointerId || pageThing !== thing) return;
       const far = (m.clientX - x) * PAGE_TURN;
       speed = speed * 0.6 + (far / Math.max(1, m.timeStamp - at)) * 0.4;
+      paintDragged += Math.abs(m.clientX - x);
       x = m.clientX;
       at = m.timeStamp;
       paintPage(thing.yaw + far);
@@ -26283,6 +26751,7 @@ function paintTakeOff(start) {
 // scrolls as before. Without a printed label, which nobody could read there. Without WebGL 2 the sample stands alone.
 
 const THUMB = [84, 92], // px
+  THUMB_TURN = 0.45, // of a box
   thumbs = new Map(); // kind|millilitres|colour → data URL. Only spray cans show their colour
 let thumbsDue = 0;
 
@@ -26297,7 +26766,10 @@ function drawThumb(key) {
     thing = { p: { ...p, q: 1, o: 0 }, x: 0, z: 0, a: 0 },
     [W, H] = THUMB;
   const close = k === 'box' && hasCloseUp(p);
-  pileUp([thing], W - 8, H - 16);
+  // turned a little, so that its side is seen; then it is wider than its front
+  const size = k === 'box' && containerSize('box', boxSize(p));
+  if (size) thing.a = THUMB_TURN;
+  pileUp([thing], (W - 6) * (size ? size.w / (size.w * Math.cos(THUMB_TURN) + size.d * Math.sin(THUMB_TURN)) : (W - 8) / (W - 6)), H - 16); // prettier-ignore
   if (k === 'box') paintCard(thing);
   drawContainers(
     Object.assign(sceneCamera(W, H, close ? H - thing.high - 15 : 9 + (H - 16 - thing.high) * 0.4), {
@@ -26356,8 +26828,7 @@ function paintReal() {
     W = cv.parentNode.clientWidth,
     len = toNumber(s.len),
     d = toNumber(s.d),
-    nail = hardwareKind(s) === 'nails',
-    shape = nail ? 'nail' : headName(s) ? s.head : 'sunk',
+    shape = fastenerShape(s),
     above = (ABOVE[shape] || 0) * d,
     top = 24 + above * m,
     H = Math.max(cv.parentNode.clientHeight, top + len * m + 40),
@@ -26387,7 +26858,7 @@ function paintReal() {
   g.globalAlpha = 0.35;
   for (const y of [top, top + len * m]) g.fillRect(50, y - 0.5, beside - 50, 1);
   g.globalAlpha = 1;
-  drawFastener(g, middle, top - above * m, Math.PI / 2, (len + above) * m, d * m, shape, metalOf(s));
+  drawFastener(g, middle, top - above * m, Math.PI / 2, (len + above) * m, d * m, shape, metalOf(s), 1, boltThread(s));
   // what it is, and its head from above, just as large
   g.fillStyle = ink;
   g.font = `700 30px ${font}`;
@@ -26395,7 +26866,11 @@ function paintReal() {
   g.fillText(words, beside, top + 14);
   let y = top + 46;
   g.font = `500 17px ${font}`;
-  for (const text of [nail ? kindName(s) : headName(s).replace(/\u00ad/g, ''), driveName(s)].filter(Boolean)) {
+  for (const text of [
+    shape === 'nail' ? kindName(s) : headName(s).replace(/\u00ad/g, ''),
+    driveName(s),
+    pitchText(s),
+  ].filter(Boolean)) {
     g.fillText(text, beside, y, W - beside - 10);
     y += 25;
   }
@@ -28368,6 +28843,7 @@ const shareSupply = async (s) => {
         .map((x) => [x]),
       [amountText(s)],
       ...(perBox(s) ? [[tr`${perBox(s)} in one box`]] : []),
+      ...(pitchOf(s) ? [[pitchText(s)]] : []),
       ...(s.no ? [[tr`Item no. ${s.no}`]] : []),
     ],
   });
@@ -28759,14 +29235,18 @@ Object.assign(screens, {
       today = dayNo(dayOf()),
       hardware = suppliesIn('hardware'),
       paint = suppliesIn('paint'),
-      boxes = sum(hardware.filter(isScrews), supplyTotal),
+      boxes = sum(
+        hardware.filter((s) => hardwareKind(s) === 'screws'),
+        supplyTotal,
+      ),
       nails = sum(hardware.filter((s) => hardwareKind(s) === 'nails'), supplyTotal), // prettier-ignore
+      bolts = sum(hardware.filter(isBolts), supplyTotal),
       single = sum(hardware.filter((s) => s.k === 'piece'), supplyTotal), // prettier-ignore
       tile = (n, t) => `<div><dd>${n}</dd><dt>${t}</dt></div>`,
       pieces = countPieces(state.stock);
     return {
       h: `<h1 class="vh">${tr('Statistics')}</h1>${pageFact ? `<section class="didyou"><h2>${tr('Did you know?')}</h2><p role="status">${esc(pageFact)}</p>${actionButton('otherfact', '', tr('Tell me another'), 'quiet')}</section>` : ''}
-<section class="field"><h2>${tr('In stock')}</h2>${pieces ? woodPie() : ''}<dl class="tiles">${tile(pieces, pieces === 1 ? tr('piece of wood') : tr('pieces of wood'))}${paint.length ? tile(about(litres(liquidMl())), tr('litres of paint, if every container is full')) : ''}${boxes ? tile(boxes, boxes === 1 ? tr('box of screws') : tr('boxes of screws')) : ''}${nails ? tile(nails, nails === 1 ? tr('box of nails') : tr('boxes of nails')) : ''}${single ? tile(single, tr('hinges and other hardware')) : ''}</dl></section>
+<section class="field"><h2>${tr('In stock')}</h2>${pieces ? woodPie() : ''}<dl class="tiles">${tile(pieces, pieces === 1 ? tr('piece of wood') : tr('pieces of wood'))}${paint.length ? tile(about(litres(liquidMl())), tr('litres of paint, if every container is full')) : ''}${boxes ? tile(boxes, boxes === 1 ? tr('box of screws') : tr('boxes of screws')) : ''}${bolts ? tile(bolts, bolts === 1 ? tr('box of bolts') : tr('boxes of bolts')) : ''}${nails ? tile(nails, nails === 1 ? tr('box of nails') : tr('boxes of nails')) : ''}${single ? tile(single, tr('hinges and other hardware')) : ''}</dl></section>
 <section class="field"><h2>${tr('Busy and quiet times')}</h2>${settingSwitch('period', tr('Busy and quiet times'), period, [['days', tr('Days')], ['weeks', tr('Weeks')], ['months', tr('Months')]]).replace('class="seg"', 'class="seg thirds"')}${PERIODS[period](days, today)}</section>
 ${stockChart(days, from, today)}`, // prettier-ignore
     };
@@ -31638,6 +32118,7 @@ function windowItems() {
         'head',
         'drive',
         'per',
+        'pitch',
       ]),
       pics: s.pics,
     });
@@ -33056,7 +33537,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-0c998001') {
+    if (all.length && all.at(-1) !== 'sheet-stock-3782c376') {
       due = true;
       swap();
     }

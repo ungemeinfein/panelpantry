@@ -73,7 +73,7 @@ const SUPPLY_FILTERS = {
     title: tr('Filter by head'),
     all: tr('All heads'),
     values: { ...Object.fromEntries(Object.entries(HEADS).map(([k, [name]]) => [k, name])), none: tr('Not entered') },
-    of: (s) => (isScrews(s) ? [headName(s) ? s.head : 'none'] : []),
+    of: (s) => (hasHead(s) ? [headName(s) ? s.head : 'none'] : []),
     mark: (v) => (HEADS[v] ? fastenerMark(HEADS[v][1]) : ''),
     some: 1,
   },
@@ -82,7 +82,7 @@ const SUPPLY_FILTERS = {
     title: tr('Filter by drive'),
     all: tr('All drives'),
     values: { ...Object.fromEntries(Object.entries(DRIVES).map(([k, [name]]) => [k, name])), none: tr('Not entered') },
-    of: (s) => (isScrews(s) ? [driveName(s) ? s.drive : 'none'] : []),
+    of: (s) => (hasHead(s) ? [driveName(s) ? s.drive : 'none'] : []),
     mark: (v) => (DRIVES[v] ? fastenerMark(DRIVES[v][1]) : ''),
     some: 1,
   },
@@ -94,10 +94,10 @@ const SUPPLY_FILTERS = {
     of: (s) => [s.q && s.k !== 'piece' && 'full', s.o && 'open', s.low && 'low'],
   },
 };
-// Head and drive only count as long as there can be screws on the list: not with “Nails” or “Hinges” picked, and not without any screws
+// Head and drive only count as long as there can be screws or bolts on the list: not with “Nails” or “Hinges” picked, and not without any
 const filtersOf = (tab, f) => {
   if (tab === 'paint') return ['c', 'y', 'g', 'b', 'p', 'st'];
-  const screws = (!f.k.length || f.k.includes('screws')) && state.supplies.some(isScrews);
+  const screws = (!f.k.length || ['screws', 'bolts'].some((k) => f.k.includes(k))) && state.supplies.some(hasHead);
   return screws ? ['k', 'h', 'd', 'st'] : ['k', 'st'];
 };
 const blankSupplyFilter = () => ({ c: [], y: [], g: [], b: [], p: [], k: [], h: [], d: [], st: [], txt: null });
