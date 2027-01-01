@@ -126,6 +126,8 @@ const bigDrawing = () => document.querySelector('#view canvas.box[data-big]:not(
 function beforeFlight() {
   flying?.();
   if (reducedMotion() || state.v === shownScreen) return null;
+  const paint = beforePaintFlight();
+  if (paint) return paint;
   const c = bigDrawing(),
     front = deckRow[deckFront];
   if (state.v === 'piece' && $('deck') && front?.id === state.id && front.spot)
@@ -136,6 +138,7 @@ function beforeFlight() {
 }
 // and once the new one is there
 function takeOff(start) {
+  if (start.paint) return paintTakeOff(start);
   const v = $('view'),
     home = v.getBoundingClientRect(),
     there = start.to === 'page',

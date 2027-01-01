@@ -1465,6 +1465,7 @@ const DE = {
   // deck.js
   'Piece in front': 'Stück vorn',
   'Paint in front': 'Farbe vorn',
+  'Drawing of {0}, can be turned': 'Zeichnung von {0}, lässt sich drehen',
   // paint-scene.js
   'No colour': 'Kein Farbton',
   'Show as 3D view': 'Als 3D-Ansicht zeigen',

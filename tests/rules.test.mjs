@@ -36,7 +36,7 @@ const files = [
   'paint-row',
 ];
 const names =
-  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerRow ovalReach newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
+  'toNumber esc startMaterials freshState allows suitsFilter slack cutLayout cutPlaces planCuts sizeText learnPresets materialByName similarPieces pieceCount readSentence stockCsv notBackedUp backupIsDue woodKind numberStock newNumber twinOf addToTwin KERF MARGIN readPrice priceText priceFrom readBuying toMillimetres fillSheet planParts checkProject tidyProjects projectStatus shoppingList shoppingText fullSheetsFor readProjects reservePiece reserveCuts sheetsOf useSheets sheetsToUse moveWaiting placeWanted freeCount estimate listPrice priceOf setOwnPrice LIST_PRICES estimateAll aboutPrice logUse logOffcut readUses restsOf cutLabel digitsOf mergeItem similarSupplies bucketsToTins containerSize containerPile containerRow ovalReach newId canon timeAgo readRal readColour colourGroups colourValues findRal ralInName ralText ralColour RAL readEan guessFrom setSawWidth readSawWidth crowded noteDay forgetDay mergeDay readDays restoreDays workshopDays forgetPiece forgetSupply endsOf endsText shortLabel withEnds newestEnds takeEnds giveEnds endsToDrop keepEnds endOf';
 const load = (language) =>
   new Function(
     'document',
@@ -965,7 +965,7 @@ test('small buckets from before there were tins become tins, once', () => {
 test('paint in a row: no container ever touches another, and none jumps', () => {
   const all = [['bucket', 10000], ['bucket', 5000], ['tin', 2500], ['tin', 750], ['tin', 375], ['tin', 125], ['can', 400], ['can', 400], ['bucket', 1000000], ['bucket', 2500]], // prettier-ignore
     sizes = all.map(([k, ml]) => {
-      const { w, d, ears } = app.containerSize(k, ml);
+      const { w, d, ears } = app.containerPile(k, ml, 3);
       return { w: w * 0.5, d: d * 0.5, ears: ears * 0.5 };
     }),
     mixed = (n) => sizes.map((e, i) => [Math.sin((i + 1) * n * 7.7), e]).sort(([a], [b]) => a - b).map(([, e]) => e), // prettier-ignore
@@ -995,6 +995,18 @@ test('paint in a row: no container ever touches another, and none jumps', () => 
     }
   }
   assert.deepEqual(app.containerRow(sizes.slice(0, 1), 0).length, 1);
+  // several alike: on top of each other, and spray cans side by side without touching, within what they say they take up
+  assert.ok(app.containerPile('tin', 750, 3).h > 2.9 * app.containerSize('tin', 750).h);
+  for (const many of [2, 3]) {
+    const { each, w, h } = app.containerPile('can', 400, many),
+      one = app.containerSize('can', 400);
+    assert.equal(each.length, many);
+    assert.equal(h, one.h);
+    each.forEach(([x, , z], i) => {
+      assert.ok(Math.hypot(x, z) + one.w / 2 <= w / 2 + 0.1);
+      for (const [X, , Z] of each.slice(i + 1)) assert.ok(Math.hypot(X - x, Z - z) > one.w);
+    });
+  }
 });
 
 test('the record of each day: what was added and used, slips left out, two devices added up', () => {

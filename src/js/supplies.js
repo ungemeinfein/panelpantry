@@ -254,7 +254,8 @@ const refreshSupplyOptions = () => {
 };
 
 Object.assign(screens, {
-  // The page of one: all that is known on one card, as it is short, with the pictures below. What to buy is on the card, what is in
+  // The page of one: all that is known on one card, as it is short, with the pictures below. Above it stands a paint's container, where
+  // the row has it too, and because the card is so long that below it nobody would see it. What to buy is on the card, what is in
   // stock at the bottom, where a piece has its switch: see docs/buttons.md
   supply() {
     const s = supplyById(state.sid),
@@ -265,7 +266,7 @@ Object.assign(screens, {
       toOpen = s.k !== 'piece' && s.q,
       both = toOpen && s.o;
     return {
-      h: `${summaryCard(
+      h: `${inPaint(s) && deckCan() ? paintPageHtml(s) : ''}${summaryCard(
         `<h1 class="dim name">${nameHtml(s)}</h1><button id="pieceopts" data-a="supplymore" data-v="${s.id}"><span class="vh">${tr('Options')}</span>${icon('menu')}</button>`,
         [
           ...(inPaint(s) ? [[tr('Type'), BASES[s.base]], [tr('Size'), sizeBeside(s)]] : []), // prettier-ignore

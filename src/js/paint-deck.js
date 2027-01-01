@@ -3,24 +3,25 @@
 // stands is in paint-row.js, how it looks in paint-scene.js. Hardware has no such view: it has no size or colour to recognise it by.
 //
 // Like in a shelf that runs back at both sides: the one in front is seen in full, each of the others stands behind the one before. All
-// are true to scale with each other. There is no line below to push, unlike for wood, but the slider for the keyboard is there.
+// are true to scale with each other. Several alike are one pile, see containerPile().
 
 const PAINT_FLOOR = 84; // px from the lower edge of the picture to the front of the row
 
 const inPaintView = (x, wide, W) => Math.abs(x) < W / 2 + wide / 2 + 60;
-function measureContainers(W, H) {
-  for (const e of deckRow) {
-    const { k, ml } = e.p,
-      size = containerSize(k, ml);
-    Object.assign(e, { k, ml, ral: e.p.ral, size });
-  }
-  const most = (f) => Math.max(...deckRow.map(({ size }) => size[f])),
-    scale = Math.min((W * 0.62) / most('w'), (H - PAINT_FLOOR - 46) / most('h'));
-  for (const e of deckRow) {
-    const { w, d, h, ears } = e.size;
-    Object.assign(e, { scale, wide: w * scale, deep: d * scale, high: h * scale });
+// What the scene has to know about some items, all in the same scale: what there is room for, wide and high, in px. Of several alike up to
+// three are drawn, but only two big buckets, or all the others would have to be tiny. It is the same number on the page of each
+function pileUp(items, wide, high) {
+  const piles = items.map(({ p }) => containerPile(p.k, p.ml, Math.max(1, Math.min(p.k === 'bucket' ? 2 : 3, supplyTotal(p))))), // prettier-ignore
+    scale = Math.min(...piles.map(({ w, h }) => Math.min(wide / w, high / h)));
+  items.forEach((e, i) => {
+    const { w, d, h, ears, each } = piles[i],
+      { k, ml, ral } = e.p;
+    Object.assign(e, { k, ml, ral, scale, each, wide: w * scale, deep: d * scale, high: h * scale });
     e.foot = { w: e.wide, d: e.deep, ears: ears * scale };
-  }
+  });
+}
+function measureContainers(W, H) {
+  pileUp(deckRow, W * 0.56, H - PAINT_FLOOR - 34);
   // the wall stands still, so it is behind all that will ever be in view
   const round = W * 1.15,
     feet = deckRow.map((e) => e.foot);
@@ -36,7 +37,7 @@ function measureContainers(W, H) {
 function paintCard(e) {
   if (e.card) return;
   const part = partsKept(paintShop(), e.k, e.ml).find((x) => x.place);
-  e.card = containerCard(e, part.place, getComputedStyle($('deck')).fontFamily);
+  e.card = containerCard(e, part.place, getComputedStyle($('phone')).fontFamily);
   e.face = [e.card]; // as for a sheet, so forgetSheet() lets go of it
 }
 function drawContainerRow(at, over, sharp) {

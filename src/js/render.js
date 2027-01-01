@@ -99,6 +99,7 @@ function render() {
   refreshSupplyOptions();
   paintWheel();
   placeDeck(was);
+  placePaintPage(fresh && !flight);
   if (flight) takeOff(flight);
   placeFilters();
   paintReceipts();

@@ -83,7 +83,7 @@ const deckHtml = (groups, hit = () => ({})) => {
   );
   return `<div id="deck" data-a="decktap" data-row="${esc(JSON.stringify(row))}"></div>
 <div id="deckbelow"><button id="deckcard"${state.v === 'supplies' ? ' class="named"' : ''} data-a="${deckKind().tap}"></button><div id="deckdots"></div></div>
-<div id="deckbar"${state.v === 'supplies' ? ' class="vh"' : ''}${row.length < 2 ? ' hidden' : ''}><input type="range" id="deckslide" min="1" max="${row.length}" step="1" aria-label="${deckKind().slide}">${groups.map((list) => `<i style="flex:${list.length}"></i>`).join('')}<b></b></div>
+<div id="deckbar"${row.length < 2 ? ' hidden' : ''}><input type="range" id="deckslide" min="1" max="${row.length}" step="1" aria-label="${deckKind().slide}">${groups.map((list) => `<i style="flex:${list.length}"></i>`).join('')}<b></b></div>
 <p id="decksaid" class="vh" aria-live="polite"></p>`;
 };
 // beside the sorting: small, as it is not what the screen is about, and it shows where it leads

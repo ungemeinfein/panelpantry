@@ -15,17 +15,32 @@ function containerSize(k, volume) {
     return { w: 66 * f, d: 66 * f, h: 190 * f, ears: 0 };
   }
   if (k === 'bucket') {
-    const h = Math.cbrt((ml * 1100) / 0.824);
-    return { w: 1.3 * h, d: 0.95 * h, h, ears: 0.022 * h }; // ears = how far the ends of its handle stick out
+    const h = Math.cbrt(ml * 1148); // as the oval ones for 12.5 litres, which are 343 × 258 mm and 243 mm high
+    return { w: 1.41 * h, d: 1.06 * h, h, ears: 0.022 * h }; // ears = how far the ends of its handle stick out
   }
   const big = ml >= 2000, // these have a handle and are as wide as high
     ratio = big ? 1 : 1.18,
     d = Math.cbrt((ml * 1120 * 4) / Math.PI / ratio);
   return { w: d, d, h: d * ratio, ears: big ? 3.5 : 0 };
 }
+// Several alike: buckets and tins stand on top of each other, spray cans close together, as nobody can stack those. many = how many are
+// drawn. Returns what they take up together, and where each one stands in it: [aside, up, to the front, turned a little], in mm
+function containerPile(k, volume, many) {
+  const size = containerSize(k, volume),
+    { w, h } = size;
+  if (many < 2) return { ...size, each: [[0, 0, 0, 0]] };
+  if (k === 'can') {
+    const r = w / 2 + 1,
+      each = many < 3 ? [[-0.55, 0.835], [0.55, -0.835]] : [[0, 1.155], [-1, -0.577], [1, -0.577]], // prettier-ignore
+      all = 2 * (w / 2 + r * (many < 3 ? 1 : 1.155));
+    return { ...size, w: all, d: all, each: each.map(([x, z]) => [x * r, 0, z * r, 0]) };
+  }
+  const step = h * (k === 'bucket' ? 0.985 : 0.99); // the foot of one stands within the rim of the one below
+  return { ...size, h: h + (many - 1) * step, each: Array.from({ length: many }, (_, i) => [0, i * step, 0, [0, 0.07, -0.05][i]]) }; // prettier-ignore
+}
 
 const ROW_SIDE = 0.56, // how far those at the sides are turned, so that the card looks out of what is seen of them
-  ROW_AIR = 3, // px between two at least
+  ROW_AIR = 9, // px between two at least
   ROW_FRONT = 78, // how far forward the one in front reaches
   ROW_NEAR = 12, // so many at each side are worked out
   ROW_WAYS = Array.from({ length: 45 }, (_, i) => [
@@ -69,12 +84,13 @@ function placeContainers(all, at) {
   if (!last) return [[0, front(all[0]), 0]];
   const low = Math.min(Math.floor(at), last - 1),
     high = low + 1,
-    t = at - low,
+    along = at - low,
+    t = along * along * (3 - 2 * along), // gently out of the row and gently back into it, without a jolt where one takes over from the other
     mix = (a, b) => a + (b - a) * t,
     half = (e) => e.w / 2 + e.ears,
     // beside the one in front, and never past the middle, where those of the other side begin
-    nextToFront = (p, q) => Math.max(p.w / 2 + q.w * 0.3, half(q) + ROW_AIR),
-    inRow = (p, q) => Math.max((p.w + q.w) * 0.3, p.w / 2 + q.w * 0.12),
+    nextToFront = (p, q) => Math.max((p.w + q.w) * 0.47, half(q) + ROW_AIR),
+    inRow = (p, q) => Math.max((p.w + q.w) * 0.42, p.w / 2 + q.w * 0.2),
     out = [],
     // the one that goes back and the one that comes forward
     [p, q] = [all[low], all[high]],

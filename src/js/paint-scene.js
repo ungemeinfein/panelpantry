@@ -5,20 +5,33 @@
 // Lengths of the parts are mm. A part: mesh = corners as [x, y, z, normal, where on the front], colour, metal, gloss, card 1 = the card
 // sticks on it.
 
+const PAINT_NEAR = 4; // so many neighbours are mirrored in each
 const PAINT_MIRROR = `
-// what shiny things mirror: a dark room with a big soft window at the left, a strip at the right and a lamp above
-float mirrored(vec3 r){
-  float e = .17 + .22*smoothstep(-.3,.9,r.y), a = atan(r.x, r.z), b = abs(a+.05);
-  e += 1.25*smoothstep(-1.25,-1.,a)*smoothstep(-.42,-.62,a)*smoothstep(-.35,0.,r.y)*smoothstep(1.,.75,r.y);
-  e += .55*smoothstep(1.15,1.3,a)*smoothstep(1.75,1.55,a)*smoothstep(-.4,0.,r.y);
-  e += 1.5*smoothstep(1.62,1.8,b)*smoothstep(2.3,2.05,b)*smoothstep(-.5,.1,r.y); // the bright lines along a round tin
+uniform int many; uniform vec4 near[${PAINT_NEAR}]; uniform float nearTone[${PAINT_NEAR}]; // x, z, radius, height, and how light it is
+// What metal mirrors: a dark room with a big soft window at the left, a strip at the right and a lamp above, and in front of that the
+// containers beside it. Those are worked out as plain round posts, without drawing anything twice; the farther away, the more blurred,
+// as tin is no mirror. shine: 1 = bare and bright, less = duller
+float mirrored(vec3 p, vec3 r, float shine){
+  float e = .17 + .22*smoothstep(-.3,.9,r.y) + .1*(1.-shine), a = atan(r.x, r.z), b = abs(a+.05), s = .25*(1.-shine);
+  e += shine*1.25*smoothstep(-1.25-s,-1.+s,a)*smoothstep(-.42+s,-.62-s,a)*smoothstep(-.35,0.,r.y)*smoothstep(1.,.75,r.y);
+  e += shine*.55*smoothstep(1.15-s,1.3+s,a)*smoothstep(1.75+s,1.55-s,a)*smoothstep(-.4,0.,r.y);
+  e += shine*1.5*smoothstep(1.62-s,1.8+s,b)*smoothstep(2.3+s,2.05-s,b)*smoothstep(-.5,.1,r.y); // the bright lines along a round tin
   e += .34*smoothstep(1.,.2,abs(a-.25));
-  return e + .5*smoothstep(.72,.95,r.y);
+  e += shine*.5*smoothstep(.72,.95,r.y);
+  float l = length(r.xz);
+  if(l>.1) for(int i=0;i<many;i++){
+    vec2 c = near[i].xy-p.xz, d = r.xz/l;
+    float R = near[i].z, far = dot(c,d), side = c.x*d.y-c.y*d.x, gap = max(far-R,0.), soft = R*.16+gap*.16, y = p.y+r.y/l*gap;
+    float cover = smoothstep(R+soft,R-soft,abs(side))*smoothstep(0.,R,far)*smoothstep(near[i].w+soft,near[i].w-soft,y)*smoothstep(-soft-1.,soft,y);
+    vec2 n = normalize(-d*sqrt(max(R*R-side*side,0.))+vec2(-d.y,d.x)*side+.0001);
+    e = mix(e, nearTone[i]*(.38+.75*max(dot(n,normalize(toLamp.xz)),0.)), cover*.9);
+  }
+  return e;
 }`;
 const PAINT_PLACE = `
-in vec3 q; in vec3 n; in vec2 uv; uniform vec4 at; uniform float scale; // at: x, z, cos and sin of its angle
+in vec3 q; in vec3 n; in vec2 uv; uniform vec4 at; uniform float scale, up; // at: x, z, cos and sin of its angle
 vec3 turned(vec3 a){ return vec3(a.x*at.z+a.z*at.w, a.y, a.z*at.z-a.x*at.w); }
-vec3 placed(){ return turned(q*scale) + vec3(at.x,0,at.y); }`;
+vec3 placed(){ return turned(q*scale) + vec3(at.x,up,at.y); }`;
 const PAINT_PROGRAMS = {
   depth: [
     `#version 300 es
@@ -49,9 +62,9 @@ void main(){
   float open = 1.-.5*exp(-p.y/14.), sun = max(dot(n,toLamp),0.), here = sun>0. ? lit(p + n*.6, n, 18., 260.) : 0.;
   vec3 light = vec3(.40,.37,.36)*open*(.8+.2*n.y) + vec3(1.14,1.08,.99)*sun*here*.9,
     h = normalize(toLamp+v);
-  float e = mirrored(reflect(-v,n))*open, rim = .04+.96*pow(1.-max(dot(n,v),0.),5.), glint = max(dot(n,h),0.);
+  float e = mirrored(p, reflect(-v,n), mix(1.,g,metal))*open, rim = .04+.96*pow(1.-max(dot(n,v),0.),5.), glint = max(dot(n,h),0.);
   vec3 plain = c*light + vec3(1,.96,.9)*g*(rim*e*.9 + .35*pow(glint,90.)*here + .05*e),
-    steel = c*(e*1.12 + .16*light + .5*pow(glint,60.)*here);
+    steel = c*(e*1.12 + .16*light + .5*mix(.3,1.,g)*pow(glint,mix(14.,60.,g))*here);
   o = vec4(pow(mix(plain,steel,m), vec3(1./2.2)),1);
 }`,
   ],
@@ -74,8 +87,9 @@ function latheMesh(profile, w, d, front) {
         [rx, rz] = [w, d].map((v) => Math.max(0, v / 2 + r - short)),
         [x, z] = r > 0 ? [rx * c, rz * s] : [0, 0],
         far = Math.hypot(c * rz, s * rx) || 1,
-        // −90° to 90° of the side towards the viewer as 0 to 1
-        u = !front || (i > ROUND / 2 && i < ROUND) ? -1 : 0.5 + Math.atan2(c, s) / Math.PI;
+        // −90° to 90° of the side towards the viewer as 0 to 1, and less where it is narrower: a card is a plain rectangle, also on a
+        // bucket that gets narrower at the bottom
+        u = !front || (i > ROUND / 2 && i < ROUND) ? -1 : 0.5 + (Math.atan2(c, s) / Math.PI) * (rx / (w / 2));
       return [x, y, z, (nr * c * rz) / far, ny, (nr * s * rx) / far, u, front ? (y - front[0]) / (front[1] - front[0]) : 0]; // prettier-ignore
     };
   rows.forEach(([a, b], n) => {
@@ -89,9 +103,8 @@ function latheMesh(profile, w, d, front) {
   return out;
 }
 // a wire or a pin along some points
-function tubeMesh(points, thick) {
-  const steps = 12,
-    out = [],
+function tubeMesh(points, thick, steps = 12) {
+  const out = [],
     rings = points.map((p, i) => {
       const [a, b] = [points[Math.max(0, i - 1)], points[Math.min(points.length - 1, i + 1)]],
         along = unit(b.map((v, n) => v - a[n])),
@@ -118,7 +131,8 @@ const discMesh = (y, z, r) =>
   ).flat();
 
 const PAINT_WHITE = '#e8e7e4', // plastic, never in the colour of the paint
-  PAINT_BARE = { metal: 1, gloss: 1 };
+  PAINT_BARE = { metal: 1, gloss: 1 },
+  PAINT_TIN = { metal: 1, gloss: 0.4 }; // tinplate, which is duller
 function containerParts(k, ml) {
   const { w, d, h } = containerSize(k, ml),
     r = Math.min(w, d) / 2,
@@ -134,6 +148,7 @@ function containerParts(k, ml) {
           return [c * (x + thick * 1.2), y - s * drop, -s * (d / 2 + thick * 2)];
         });
       add(tubeMesh(wire, thick), '#cfcfcf', PAINT_BARE);
+      if (plastic) add(tubeMesh(wire.slice(18, 31), thick * 3), PAINT_WHITE, { gloss: 0.5 }); // the grip that turns on the wire
       for (const e of [-1, 1])
         add(tubeMesh([[e * (x - 4 * thick), y, 0], [e * (x + thick * 1.9), y, 0]], thick * 2.5), plastic ? PAINT_WHITE : '#cfcfcf', plastic ? { gloss: 0.5 } : PAINT_BARE); // prettier-ignore
     };
@@ -155,14 +170,19 @@ function containerParts(k, ml) {
     add(discMesh(183.4 * f, 9.85 * f, 0.9 * f), '#1b1817', { gloss: 0 });
   } else if (k === 'tin') {
     const s = Math.max(0.8, r / 50),
-      side = r - 1.5 * s,
-      top = h - 9 * s,
-      upper = top - 3 * s;
-    add(latheMesh(bead(side, 0, 4 * s, 1.5 * s), w, d), '#d4d4d4', PAINT_BARE);
-    add(latheMesh([[side, 4 * s], [side, upper]], w, d, [4 * s, upper]), '#efeeec', { ...PAINT_BARE, card: [4 * s, upper] }); // prettier-ignore
-    add(latheMesh(bead(side, upper, 4 * s, 1.7 * s), w, d), '#d4d4d4', PAINT_BARE);
-    // the lid goes over the edge, with a ring pressed into it
-    add(latheMesh([...[[0.4, 0.6 - 9], [1.3, 1.2 - 9], [1.3, -2], [0.7, -0.6], [-0.6, 0], [-4, 0], [-5, -0.8], [-6.4, -2.6], [-7.4, -2.8]].map(([a, b]) => [side + a * s, h + b * s]), [0, h - 2.8 * s]], w, d), '#efeeec', { metal: 1, gloss: 0.9 }); // prettier-ignore
+      side = r - 1.7 * s,
+      upper = h - 4.4 * s,
+      ring = (...list) => latheMesh(list.map(([a, b]) => [side + a * s, h + b * s]), w, d); // prettier-ignore
+    add(latheMesh(bead(side, 0, 3.6 * s, 1.5 * s), w, d), '#d4d4d4', PAINT_TIN);
+    add(latheMesh([[side, 3.6 * s], [side, upper]], w, d, [3.6 * s, upper]), '#efeeec', { ...PAINT_TIN, card: [3.6 * s, upper] }); // prettier-ignore
+    // The top as on every German paint tin: the wall ends in a rolled rim, inside it a ring is sunk in, and the lid is pressed into that
+    // ring. So from the rim it goes down into a gutter, where the screwdriver goes in, up to the curled edge of the lid, down again into
+    // a narrow groove, and up to its flat middle. The gutter and the groove are darker, as little light gets in
+    add(ring([0, -4.4], [1.4, -4], [1.7, -2.2], [1.4, -0.6], [0.5, 0], [-0.6, 0], [-1.2, -0.5], [-1.3, -2.2]), '#dedede', PAINT_TIN); // prettier-ignore
+    add(ring([-1.3, -2.2], [-1.4, -4.6], [-2, -5.2], [-4.4, -5.2], [-5.2, -4.4], [-5.3, -2.8]), '#8f8f8f', PAINT_TIN);
+    add(ring([-5.3, -2.8], [-5.2, -1.9], [-5.8, -1.2], [-6.8, -1.1], [-9, -1.4], [-9.5, -1.9]), '#e4e4e2', PAINT_TIN);
+    add(ring([-9.5, -1.9], [-10, -4.6], [-11.4, -4.6], [-12.2, -2]), '#9a9a9a', PAINT_TIN);
+    add(ring([-12.2, -2], [-13, -1.5], [-22, -1.5], [-23.4, -2.3], [-side / s, -2.3]), '#e4e4e2', PAINT_TIN);
     if (ml >= 2000) handle(h * 0.8, side + 2.5 * s, 1.5 * s);
   } else {
     const s = h / 250,
@@ -170,9 +190,19 @@ function containerParts(k, ml) {
       wall = (y) => r - 7 * s - (1 - y / upper) * r * 0.13, // a little narrower at the bottom
       of = (...list) => latheMesh(list, w, d);
     add(latheMesh([[wall(0) - 5 * s, 0], [wall(0) - 1.5 * s, 1.2 * s], [wall(0), 5 * s], [wall(upper), upper]], w, d, [5 * s, upper]), PAINT_WHITE, { gloss: 0.5, card: [5 * s, upper] }); // prettier-ignore
-    // two ribs below the lid, as on every such bucket
-    add(of([wall(upper), upper], ...[[2.5, 1], [2, 3.5], [5, 4.5], [6, 12], [2.5, 13], [2, 16], [5, 17]].map(([a, b]) => [r - a * s, upper + b * s]), [r - 5 * s, h - 20 * s]), PAINT_WHITE, { gloss: 0.5 }); // prettier-ignore
-    add(of(...[[3, 21], [0.3, 20], [0, 18], [0.8, 4], [2.4, 1], [5, 0], [10, 0], [13, 0.6], [18, 2.6], [22, 3]].map(([a, b]) => [r - a * s, h - b * s]), [0, h - 3 * s]), PAINT_WHITE); // prettier-ignore
+    // What a bucket for wall paint looks like in Germany: a collar below the lid, held by many small webs, and a lid that reaches over the
+    // edge, with a strip at its lower end that is torn off to open it, by a tab. On the lid a rim runs round, into which the next one fits
+    const round = (turn, out, y) => [(w / 2 - out * s) * Math.sin(turn), y, (d / 2 - out * s) * Math.cos(turn)];
+    add(of([wall(upper), upper], ...[[2.5, 1], [2, 3.5], [6.5, 4.5], [6.5, 12], [2.5, 13], [2, 16], [5, 17]].map(([a, b]) => [r - a * s, upper + b * s]), [r - 5 * s, h - 20 * s]), PAINT_WHITE, { gloss: 0.5 }); // prettier-ignore
+    const webs = Array.from({ length: 44 }, (_, i) => [4, 12.5].map((y) => round(((i + 0.5) / 44) * Math.PI * 2, 4.4, upper + y * s))); // prettier-ignore
+    add(
+      webs.flatMap((web) => tubeMesh(web, 1.1 * s, 6)),
+      PAINT_WHITE,
+      { gloss: 0.4 },
+    );
+    add(of(...[[3, 25], [0.6, 24.6], [0.2, 23.6], [0.4, 18.8], [2, 18.3], [2, 17.5]].map(([a, b]) => [r - a * s, h - b * s])), '#dcdbd8', { gloss: 0.5 }); // prettier-ignore
+    add(tubeMesh(Array.from({ length: 7 }, (_, i) => round(0.72 + i * 0.022, -0.6, h - 25.5 * s)), 2.6 * s), '#dcdbd8', { gloss: 0.5 }); // prettier-ignore
+    add(of(...[[2, 17.5], [0.2, 17], [0, 15.5], [0.8, 4], [2.4, 1], [5, 0], [8, 0], [10, 0.8], [11, 4.6], [15, 5], [16.5, 2.8], [18, 2.4], [30, 2.4], [31.5, 1], [35, 1], [36.5, 2.8]].map(([a, b]) => [r - a * s, h - b * s]), [0, h - 2.8 * s]), PAINT_WHITE); // prettier-ignore
     handle(upper + 9 * s, w / 2 - 2 * s, 1.9 * s, 1);
   }
   return parts;
@@ -180,27 +210,28 @@ function containerParts(k, ml) {
 
 // ---- the card on it, like the one that fills the screen for a colour (colour-card.js): black on white, thin lines
 
+// The same label on everything, as if from one printer: the same size, the same words. Only where the container is too small for it the
+// label is smaller, all of it
+const LABEL = [58, 82]; // mm
 // its size in mm, and as shares of what of the front it sticks on
 function cardPlace(k, ml, [from, to]) {
   const { w } = containerSize(k, ml),
-    [share, most, ratio, down] = { can: [0.8, 0.8, 1.95, 0.5], tin: [0.68, 0.94, 1.5, 0.5], bucket: [0.42, 0.92, 1.42, 0.45] }[k], // prettier-ignore
-    wide = w * share,
-    high = Math.min((to - from) * most, wide * ratio),
+    fits = Math.min(1, (w * 0.92) / LABEL[0], ((to - from) * 0.94) / LABEL[1]),
+    [wide, high] = LABEL.map((v) => v * fits),
     round = (Math.PI * w) / 2, // along the front
     spare = 1 - high / (to - from);
-  return { wide, high, at: [0.5 - wide / round / 2, spare * (1 - down), wide / round, high / (to - from)] };
+  return { wide, high, at: [0.5 - wide / round / 2, spare / 2, wide / round, high / (to - from)] };
 }
 // ral: a code, CLEAR or nothing. Returns a canvas
-function containerCard({ k, ml, ral }, { wide, high }, font) {
+function containerCard({ ml, ral }, { wide, high }, font) {
   const W = 560,
     H = Math.round((W * high) / wide),
     c = document.createElement('canvas'),
     g = c.getContext('2d'),
-    big = k === 'bucket',
     m = W * 0.06,
     hair = W * 0.0055,
     inner = W - 2 * m,
-    field = H - m - W * { bucket: 0.6, can: 0.68, tin: 0.56 }[k], // what the text leaves free
+    field = H - m - W * 0.6, // what the text leaves free
     known = isRal(ral),
     ink = '#1b1817',
     line = (y, wide) => {
@@ -223,13 +254,11 @@ function containerCard({ k, ml, ral }, { wide, high }, font) {
   g.fillStyle = '#fbfaf8';
   g.fillRect(0, 0, W, H);
   g.strokeStyle = ink;
-  if (big) {
-    // white on white
-    g.globalAlpha = 0.55;
-    g.lineWidth = hair * 2;
-    g.strokeRect(0, 0, W, H);
-    g.globalAlpha = 1;
-  }
+  // white on white
+  g.globalAlpha = 0.55;
+  g.lineWidth = hair * 2;
+  g.strokeRect(0, 0, W, H);
+  g.globalAlpha = 1;
   if (known) {
     g.fillStyle = ralColour(ral);
     g.fillRect(m, m, inner, field);
@@ -251,31 +280,20 @@ function containerCard({ k, ml, ral }, { wide, high }, font) {
     name = known ? ralName(ral) : ral === CLEAR ? '' : tr('Not entered'),
     size = ml < 1000 ? `${ml} ml` : `${decimal(ml / 1000)} l`;
   let y = m + field;
-  if (big) {
-    y += W * 0.145;
-    text(title, W * 0.12, 700, y, { most: inner * 0.66 });
-    text(size, W * 0.12, 700, y, { right: 1, most: inner * 0.32 });
-    y += W * 0.09;
-    text(name, W * 0.066, 400, y);
-    y += W * 0.04;
-    line(y, hair);
-    const values = known ? colourValues(ral) : [['HEX'], ['RGB'], ['CMYK']],
-      row = W * 0.092;
-    values.slice(0, 3).forEach(([what, value = '–'], i) => {
-      text(what, W * 0.06, 400, y + row * (i + 0.74));
-      text(value, W * 0.06, 500, y + row * (i + 0.74), { x: m + inner * 0.34, most: inner * 0.66 });
-      if (i < 2) line(y + row * (i + 1), hair * 0.6);
-    });
-  } else {
-    const q = k === 'can' ? 1.2 : 1;
-    y += W * 0.155 * q;
-    text(title, W * 0.14 * q, 700, y);
-    y += W * 0.11 * q;
-    text(name, W * 0.085 * q, 400, y);
-    y += W * 0.045 * q;
-    line(y, hair);
-    text(size, W * 0.14 * q, 700, y + W * 0.165 * q);
-  }
+  y += W * 0.145;
+  text(title, W * 0.12, 700, y, { most: inner * 0.66 });
+  text(size, W * 0.12, 700, y, { right: 1, most: inner * 0.32 });
+  y += W * 0.09;
+  text(name, W * 0.066, 400, y);
+  y += W * 0.04;
+  line(y, hair);
+  const values = known ? colourValues(ral) : [['HEX'], ['RGB'], ['CMYK']],
+    row = W * 0.092;
+  values.slice(0, 3).forEach(([what, value = '–'], i) => {
+    text(what, W * 0.06, 400, y + row * (i + 0.74));
+    text(value, W * 0.06, 500, y + row * (i + 0.74), { x: m + inner * 0.34, most: inner * 0.66 });
+    if (i < 2) line(y + row * (i + 1), hair * 0.6);
+  });
   return c;
 }
 
@@ -319,7 +337,8 @@ const partsKept = (shop, k, ml) => {
   }
   return shop.parts.get(key);
 };
-// things: { k, ml, scale = px for a mm, wide, high, deep in px, x, z, a = its angle, card = its canvas }
+// things: { k, ml, scale = px for a mm, each = where those of it stand (containerPile), high = of all of them, x, z, a = its angle,
+// card = its canvas }, in px
 function drawContainers(camera, things, sharp) {
   const { cv, gl } = scene,
     shop = paintShop(),
@@ -328,14 +347,36 @@ function drawContainers(camera, things, sharp) {
   if (!shop) return;
   if (cv.width !== pw) cv.width = pw;
   if (cv.height !== ph) cv.height = ph;
+  // every one by itself, and those that stand on the floor, which are what the others mirror and what darkens the floor
+  const all = things.flatMap((e) => {
+      const [c, s] = [Math.cos(e.a), Math.sin(e.a)],
+        { w, d } = containerSize(e.k, e.ml);
+      return e.each.map(([x, up, z, turn]) => ({
+        e,
+        up: up * e.scale,
+        x: e.x + (x * c + z * s) * e.scale,
+        z: e.z + (z * c - x * s) * e.scale,
+        a: e.a + turn,
+        w: w * e.scale,
+        d: d * e.scale,
+      }));
+    }),
+    posts = all.filter((one) => !one.up),
+    nearest = (one) =>
+      posts
+        .filter((o) => Math.hypot(o.x - one.x, o.z - one.z) > 1)
+        .sort((p, q) => Math.hypot(p.x - one.x, p.z - one.z) - p.w / 2 - Math.hypot(q.x - one.x, q.z - one.z) + q.w / 2)
+        .slice(0, PAINT_NEAR);
   const use = sceneView(camera, Math.max(40, ...things.map((e) => e.high)) + 4, -camera.wall[0]),
     { depth, thing } = shop.programs,
-    each = (at, look) => {
-      for (const e of things) {
-        gl.uniform4f(at.at, e.x, e.z, Math.cos(e.a), Math.sin(e.a));
-        gl.uniform1f(at.scale, e.scale);
-        for (const part of partsKept(shop, e.k, e.ml)) {
-          look?.(e, part);
+    draw = (at, start, look) => {
+      for (const one of all) {
+        gl.uniform4f(at.at, one.x, one.z, Math.cos(one.a), Math.sin(one.a));
+        gl.uniform1f(at.scale, one.e.scale);
+        gl.uniform1f(at.up, one.up);
+        start?.(one);
+        for (const part of partsKept(shop, one.e.k, one.e.ml)) {
+          look?.(one.e, part);
           gl.bindVertexArray(part.mesh.all);
           gl.drawArrays(gl.TRIANGLES, 0, part.mesh.many);
         }
@@ -344,24 +385,34 @@ function drawContainers(camera, things, sharp) {
   gl.enable(gl.DEPTH_TEST);
   gl.disable(gl.CULL_FACE);
   gl.disable(gl.BLEND);
-  sceneShadows((n) => each(use(depth, n)));
+  sceneShadows((n) => draw(use(depth, n)));
   const at = use(thing);
   gl.uniform1i(at.print, 0);
-  each(at, (e, { colour, metal, gloss, place }) => {
-    gl.uniform3fv(at.colour, colour);
-    gl.uniform1f(at.metal, metal);
-    gl.uniform1f(at.gloss, gloss);
-    gl.uniform4fv(at.card, place && e.card ? place.at : [0, 0, 0, 0]);
-    if (place && e.card) gl.bindTexture(gl.TEXTURE_2D, scenePicture(e.card));
-  });
+  draw(
+    at,
+    (one) => {
+      const beside = one.e.k === 'bucket' ? [] : nearest(one); // plastic mirrors nothing worth the work
+      gl.uniform1i(at.many, beside.length);
+      if (!beside.length) return;
+      gl.uniform4fv(at.near, beside.flatMap((o) => [o.x, o.z, (o.w + o.d) / 4, o.e.high])); // prettier-ignore
+      gl.uniform1fv(at.nearTone, beside.map((o) => ({ bucket: 1.15, can: 0.5, tin: 0.42 })[o.e.k])); // prettier-ignore
+    },
+    (e, { colour, metal, gloss, place }) => {
+      gl.uniform3fv(at.colour, colour);
+      gl.uniform1f(at.metal, metal);
+      gl.uniform1f(at.gloss, gloss);
+      gl.uniform4fv(at.card, place && e.card ? place.at : [0, 0, 0, 0]);
+      if (place && e.card) gl.bindTexture(gl.TEXTURE_2D, scenePicture(e.card));
+    },
+  );
   gl.bindVertexArray(null);
   // what touches the floor is a little smaller than the lid
-  const feet = things.map((e) => {
-    const [w, d] = [e.wide * 0.92, e.deep * 0.92],
-      [c, s] = [Math.cos(e.a), -Math.sin(e.a)];
+  const feet = posts.map((one) => {
+    const [w, d] = [one.w * 0.92, one.d * 0.92],
+      [c, s] = [Math.cos(one.a), -Math.sin(one.a)];
     return [
-      [e.x + (w * c - d * s) / 2, e.z + (w * s + d * c) / 2, c, s],
-      [w, d, e.high],
+      [one.x + (w * c - d * s) / 2, one.z + (w * s + d * c) / 2, c, s],
+      [w, d, one.e.high],
     ];
   });
   drawStage(camera, use, feet, true);

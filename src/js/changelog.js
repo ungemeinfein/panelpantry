@@ -5,6 +5,21 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.102',
+    '1 Jan 2027, 13:50',
+    [
+      'My paint: the page of a paint shows its container in 3D, above the card. Turn it with a finger.',
+      'Opening a paint from the row: the container moves to its place on the page while the others step aside, and goes back on the way back. It is the same picture all the way, with its shadow.',
+      'Several of the same paint stand on top of each other, up to three tins or two buckets. Spray cans stand close together. The exact number is on the card.',
+      'The label with the colour is the same on everything now: the same size in real life and the same words, a plain rectangle that no longer gets narrower at the bottom of a bucket. Only tins too small for it have a smaller one.',
+      'The buckets are built like the oval ones wall paint comes in: their proportions, the collar with its small webs, the strip that is torn off to open the lid, and the grip on the handle.',
+      'The tins have the lid of a real paint tin: a rolled rim, a gutter for the screwdriver, and the lid pressed in.',
+      'The tins are less shiny, and tins and spray cans softly mirror what stands beside them.',
+      'The containers stand farther apart and come to the front more gently.',
+      'The line below the row is there for paint too, as for sheet wood. Sorted by size or location, it has a piece for each.',
+    ],
+  ],
+  [
     '0.101',
     '1 Jan 2027, 13:39',
     [

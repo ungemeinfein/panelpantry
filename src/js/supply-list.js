@@ -76,6 +76,12 @@ const SUPPLY_SORTS = {
   id: [tr('Recently added'), -1, tr('Newest first'), tr('Oldest first'), (s) => s.id],
 };
 
+// for the line below the row of containers: one piece of it for each size or place, if it is sorted by that
+const supplyGroups = (list, by) => {
+  const key = { size: (s) => s.ml, loc: (s) => s.loc }[by];
+  return key ? unique(list.map(key)).map((x) => list.filter((s) => key(s) === x)) : [list];
+};
+
 Object.assign(screens, {
   supplies() {
     const paint = state.tab === 'paint',
@@ -99,7 +105,7 @@ ${listTools(any ? orShorter(tr`${list.length} of ${all.length}`, `${list.length}
         !list.length
           ? `<h2>${tr('Nothing like that on the list.')}</h2>`
           : deckOn() && all.length > 1
-            ? deckHtml([list])
+            ? deckHtml(supplyGroups(list, by))
             : by === 'loc'
               ? unique(list.map((s) => s.loc))
                   .sort(cmp)

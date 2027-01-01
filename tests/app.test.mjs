@@ -3840,7 +3840,7 @@ test('My paint as a row of containers: the switch, the card, opening, holding, t
     await page.tap('#deckswitch');
     assert.deepEqual(await barsAt(page), bars, 'nothing above the list moves');
     await front(902); // by name
-    assert.equal(await page.locator('#deckbar.vh').count(), 1, 'no line to push');
+    assert.equal(await page.locator('#deckbar:visible i').count(), 1, 'the line below, as for wood');
     await slide.focus();
     await page.keyboard.press('End');
     await front(901);
@@ -3857,8 +3857,10 @@ test('My paint as a row of containers: the switch, the card, opening, holding, t
         c.width = c.height = 60;
         dispatchEvent(new Event('resize')); // paints it again, as the picture is gone after it was shown
         c.getContext('2d').drawImage(from, 0, 0, 60, 60);
-        const [r, , , a] = c.getContext('2d').getImageData(30, 36, 1, 1).data;
-        return a > 250 && r > 100;
+        const { data } = c.getContext('2d').getImageData(20, 15, 20, 30); // whatever is written there, most of it is white
+        let light = 0;
+        for (let i = 0; i < data.length; i += 4) light += data[i + 3] > 250 && data[i] > 100;
+        return light > 300;
       }),
     );
     // holding opens the menu, counting there shows on the card
@@ -3877,7 +3879,29 @@ test('My paint as a row of containers: the switch, the card, opening, holding, t
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height - 110);
     await page.waitForSelector('#pieceopts');
     assert.match(await page.locator('#view').innerText(), /Wall/);
-    await page.tap('#back');
+    // it is the same container all the way, and can be turned there
+    const landed = () => page.waitForFunction(() => !document.querySelector('.flight, .flying'));
+    await landed();
+    assert.equal(await page.locator('#paintbox canvas').count(), 1);
+    const own = await page.locator('#paintbox').boundingBox(),
+      looks = () => page.locator('#paintbox').screenshot(),
+      before = await looks();
+    await page.mouse.move(150, own.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(210, own.y + 100, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(1500); // it runs out slowly
+    const after = await looks();
+    assert.ok(!before.equals(after), 'a finger turns it');
+    await page.tap('#plus'); // counting leaves it as it is
+    assert.equal(await page.locator('#paintbox canvas').count(), 1);
+    assert.ok(!before.equals(await looks()), 'and it stays turned');
+    await page.tap('#less');
+    assert.ok(
+      await page.evaluate(() => (document.querySelector('#back').click(), !!document.querySelector('.flight'))),
+    );
+    await landed();
+    assert.equal(await page.locator('#deck canvas').count(), 1);
     await front(901);
     // search and filter change what is in the row
     await page.tap('#search');

@@ -204,7 +204,7 @@ function getScene() {
   if (!maps.every((map) => map.fine)) return (scene = 0);
   cv.setAttribute('aria-hidden', 'true'); // everything it shows is also said, see deck.js
   cv.addEventListener('webglcontextlost', (e) => e.preventDefault()); // the phone needed the memory
-  cv.addEventListener('webglcontextrestored', () => $('deck') && placeDeck());
+  cv.addEventListener('webglcontextrestored', () => ($('deck') ? placeDeck() : placePaintPage()));
   return (scene = {
     cv,
     gl,
@@ -252,8 +252,15 @@ const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b
   dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
   unit = (a) => a.map((v) => v / Math.hypot(...a));
 // Where the camera stands. width, height: of the picture; floor: px from its lower edge to the front of the rack
-// wall: [how far back its middle is, radius of its curve]
+// wall: [how far back its middle is, radius of its curve]; top: see sceneTop(), where it is not that of this very picture
 const sceneCamera = (width, height, floor) => ({ width, height, floor, far: Math.max(1250, height * 3.6) });
+// the height at which the wall leaves the picture; until there its light has faded
+const sceneTop = ({ width, height, floor, far, wall = [-320, width * 1.15], top }) => {
+  const c = Math.cos(SCENE_TILT),
+    s = Math.sin(SCENE_TILT),
+    over = height - floor;
+  return top ?? ((over * (far - wall[0] * c)) / far + wall[0] * s) / (c + (over * s) / far);
+};
 // where a point of the room lands in the picture, in px from its upper left corner
 const sceneSpot = ({ width, height, floor, far }, [x, y, z]) => {
   const c = Math.cos(SCENE_TILT),
@@ -343,13 +350,10 @@ function sceneShadows(drawAll) {
 }
 // last of all, behind everything. feet: where each thing stands, as [x, z, cos, sin] of its near right corner and [width, depth, height];
 // oval: they are round
-function drawStage({ width, height, floor, far, wall = [-320, width * 1.15] }, use, feet, oval) {
+function drawStage(camera, use, feet, oval) {
   const { gl, programs, maps } = scene,
     { lamp, size } = use.lamps[1],
     at = use(programs.stage),
-    c = Math.cos(SCENE_TILT),
-    s = Math.sin(SCENE_TILT),
-    over = height - floor,
     near = feet.slice(0, SCENE_MOST);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -358,8 +362,7 @@ function drawStage({ width, height, floor, far, wall = [-320, width * 1.15] }, u
   gl.uniform3fv(at.lowSize, size);
   gl.uniform1i(at.lowDark, maps[1].first);
   gl.uniform1i(at.lowDepths, maps[1].first + 1);
-  // the height at which the wall leaves the picture; until there its light has faded
-  gl.uniform1f(at.top, ((over * (far - wall[0] * c)) / far + wall[0] * s) / (c + (over * s) / far));
+  gl.uniform1f(at.top, sceneTop(camera));
   gl.uniform1i(at.oval, oval ? 1 : 0);
   gl.uniform1i(at.many, near.length);
   if (near.length) {
