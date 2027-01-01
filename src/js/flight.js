@@ -9,11 +9,13 @@
 //   scale   px for one px in the stack
 //   depth   how strong the perspective is, 0 = none
 //   deep, slabs  its thickness, and how far back each of several alike lies
-// At the end the picture is the same as the drawing's, which fades in over it with its sizes and its shadow.
+// Two pictures of it lie on top of each other: the sheet of the stack in its light, and over it, coming in on the way, the very drawing of
+// the page, painted by paintBox with the corners where they are at that moment. So it arrives as what stays there, and only its sizes appear.
 
 const FLIGHT = 560, // ms
   FLIGHT_BACK = 460,
-  FLIGHT_FADE = 200; // from the sheet to the drawing
+  FLIGHT_FADE = 200, // for the sizes around it
+  FLIGHT_DRAWN = 0.75; // on this part of the way it turns into the drawing
 let flying = null; // the one that is going on: a function that ends it at once
 
 // in the stack
@@ -88,6 +90,15 @@ function rackWithout(e) {
   c.getContext('2d').drawImage(scene.cv, 0, 0);
   return c;
 }
+// where a point of the sheets is in such a pose: x along, y across (0 to 1, as on the cutting plan), and how far down from the top of the
+// first one, in thicknesses, as is step, from one to the next
+function pointInPose({ turn, middle, axis, scale, depth, deep, slabs }, e, x, y, down, step) {
+  const n = Math.min(slabs.length - 1, Math.floor(down / step + 1e-6)),
+    p = [(0.5 - y) * e.wide, (x - 0.5) * e.high, -(slabs[n] + (down - n * step) * deep)],
+    [X, Y, Z] = [0, 1, 2].map((i) => (turn[0][i] * p[0] + turn[1][i] * p[1] + turn[2][i] * p[2]) * scale),
+    w = 1 - Z * depth;
+  return [axis[0] + (middle[0] - axis[0] + X) / w, axis[1] + (middle[1] - axis[1] - Y) / w, w];
+}
 const bigDrawing = () => document.querySelector('#view canvas.box[data-big]:not([data-plan="flat"])');
 // Before the screen changes: what is there to start from, if this is a way from the stack to its piece or back
 function beforeFlight() {
@@ -98,7 +109,7 @@ function beforeFlight() {
   if (state.v === 'piece' && $('deck') && front?.id === state.id && front.spot)
     return { to: 'page', e: front, others: rackWithout(front), room: $('deck').getBoundingClientRect() };
   if (shownScreen === 'piece' && ['stock', 'results'].includes(state.v) && c?.view && +c.dataset.p === state.id)
-    return { to: 'rack', view: c.view, room: c.getBoundingClientRect() };
+    return { to: 'rack', drawing: c, room: c.getBoundingClientRect() };
   return null;
 }
 // and once the new one is there
@@ -106,16 +117,18 @@ function takeOff(start) {
   const v = $('view'),
     home = v.getBoundingClientRect(),
     there = start.to === 'page',
-    drawing = there && bigDrawing(),
+    drawing = there ? bigDrawing() : start.drawing,
     deck = $('deck'),
     e = there ? start.e : deckRow[deckFront];
   if (there ? !drawing?.view : !deck || e?.id !== state.id || v.scrollTop) return;
   if (!getScene()) return;
   const size = e.high / longSide(e.p),
-    page = poseOnPage(there ? { view: drawing.view, room: drawing.getBoundingClientRect() } : start, size),
+    room = there ? drawing.getBoundingClientRect() : start.room,
+    page = poseOnPage({ view: drawing.view, room }, size),
     rack = poseInRack(e, there ? start.room : deck.getBoundingClientRect()),
     others = there ? start.others : rackWithout(e),
     layer = document.createElement('div'),
+    [drawn, sizes] = [0, 1].map(() => document.createElement('canvas')),
     { cv } = scene;
   paintSheet(e);
   layer.className = 'flight';
@@ -123,8 +136,24 @@ function takeOff(start) {
   layer.style.cssText = `width:${home.width}px;height:${home.height}px`;
   const where = there ? start.room : deck.getBoundingClientRect();
   others.style.cssText = `left:${where.left - home.left}px;top:${where.top - home.top}px;width:${where.width}px;height:${where.height}px`;
-  cv.style.cssText = `width:${home.width}px;height:${home.height}px`;
-  layer.append(others, cv);
+  // only the part of the page it passes through, whole steps of 8 px away from the drawing, so their pixels fall on each other
+  const out = (v) => Math.ceil(v / 8) * 8,
+    up = out(room.top - Math.max(home.top, Math.min(where.top, room.top) - 30)),
+    aside = out(room.left - home.left),
+    area = {
+      left: room.left - aside,
+      top: room.top - up,
+      width: aside + out(home.right - room.left),
+      height: up + out(Math.min(home.bottom, Math.max(where.bottom, room.bottom) + 30) - room.top),
+    };
+  cv.style.cssText = `left:${area.left - home.left}px;top:${area.top - home.top}px;width:${area.width}px;height:${area.height}px`;
+  for (const c of [drawn, sizes]) c.style.cssText = cv.style.cssText;
+  layer.append(others, cv, drawn, sizes);
+  // the drawing that was left is still needed to paint from, at its size
+  if (!there) {
+    drawing.style.cssText = `width:${room.width}px;height:${room.height}px;visibility:hidden`;
+    layer.append(drawing);
+  }
   v.append(layer);
   v.classList.add('flying', there ? 'landing' : 'returning');
   $('bar').classList.add('flying');
@@ -132,14 +161,18 @@ function takeOff(start) {
   const ms = there ? FLIGHT : FLIGHT_BACK;
   others.animate([{ opacity: +there }, { opacity: +!there }], { duration: ms * 0.6, delay: there ? 0 : ms * 0.4, fill: 'both', easing: 'ease-out' }); // prettier-ignore
   // the number on the wood is a little larger on the page than in the stack, so it grows on the way
-  const { k } = (there ? drawing : start).view,
-    written = e.number && numberOnWood(e.areas.no, shortSide(e.p), longSide(e.p), k, NUMBER_SIZE_BIG),
-    writeNumber = (far) => {
-      if (!written) return;
+  const written = e.number && numberOnWood(e.areas.no, shortSide(e.p), longSide(e.p), drawing.view.k, NUMBER_SIZE_BIG),
+    numberAt = (far) => {
       const mix = (a, b) => a + (b * size - a) * far;
-      forgetSheet(e);
-      paintSheet(e, { high: mix(e.number.high, written.high), middle: e.number.middle.map((v, i) => mix(v, written.middle[i])) }, Math.max(1, page.scale)); // prettier-ignore
-    };
+      return written && { high: mix(e.number.high, written.high), middle: e.number.middle.map((v, i) => mix(v, written.middle[i])) }; // prettier-ignore
+    },
+    // for paintBox: that part of the page, and where the drawing has its place on it
+    way = { width: area.width, height: area.height, left: aside, top: up },
+    sharp = Math.min(devicePixelRatio || 1, 2),
+    fade = (c, from, ms) => c.animate([{ opacity: from }, { opacity: 1 - from }], { duration: ms, fill: 'both' });
+  paintBox(drawing, { ...way, canvas: sizes, sizes: true });
+  sizes.style.opacity = 0;
+  if (!there) fade(sizes, 1, FLIGHT_FADE / 2);
   let began = 0,
     frame = 0;
   const end = () => {
@@ -164,15 +197,32 @@ function takeOff(start) {
       far = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, // gently off and gently down
       pose = mixPoses(rack, page, there ? far : 1 - far);
     for (const at of [pose.middle, pose.axis]) {
-      at[0] -= home.left;
-      at[1] -= home.top;
+      at[0] -= area.left;
+      at[1] -= area.top;
     }
-    writeNumber(there ? far : 1 - far);
-    drawLoose(home.width, home.height, Math.min(devicePixelRatio || 1, 2), e, pose, there ? far : 1 - far);
+    const near = there ? far : 1 - far, // 0 in the stack, 1 on the page
+      come = Math.min(1, near / FLIGHT_DRAWN),
+      number = numberAt(near);
+    cv.style.visibility = come < 1 ? '' : 'hidden';
+    if (come < 1) {
+      if (number) {
+        forgetSheet(e);
+        paintSheet(e, number, Math.max(1, page.scale));
+      }
+      drawLoose(area.width, area.height, sharp, e, pose);
+    }
+    drawn.style.opacity = come;
+    if (come)
+      paintBox(drawing, {
+        ...way,
+        canvas: drawn,
+        sharp: near < 1 && sharp, // where it stays it is as sharp as the drawing
+        number: number && { high: number.high / size, middle: number.middle.map((v) => v / size) },
+        at: (...a) => pointInPose(pose, e, ...a),
+      });
     if (t < 1) return (frame = requestAnimationFrame(draw));
     if (!there) return end();
-    drawing.style.opacity = '';
-    drawing.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FLIGHT_FADE }).finished.then(end, end);
+    fade(sizes, 0, FLIGHT_FADE).finished.then(end, end);
   };
   flying = end;
   draw(performance.now());

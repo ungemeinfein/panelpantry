@@ -55,7 +55,6 @@ void main(){ b = q; p = placeOf(q); nn = normalOf(n); gl_Position = eye*vec4(p,1
 ${SCENE_LIGHT}
 in vec3 p; in vec3 nn; in vec3 b; out vec4 o;
 uniform sampler2D wood; uniform vec4 size; uniform vec4 at; uniform int side; // 0 face, 1 right, 2 top
-uniform vec4 plain; // how far it has become a plain drawing, and how bright its three sides are there
 uniform vec4 cut; // which share of the picture, and how it lies: 0 = as it is, 1 = its left side below and its top on the right, 2 = upside down
 uniform vec4 before; // the sheet in front of it: how far away, how far its edge lies back from this one's, its height, how parallel
 void main(){
@@ -71,13 +70,12 @@ void main(){
   if(size.w>0. && side==0) open *= .25;
   float sun = max(dot(n,toLamp),0.);
   vec3 light = vec3(.40,.37,.36)*open*(.8+.2*n.y) + vec3(1.14,1.08,.99)*(sun>0. ? sun*lit(p,n)*(.88+.2*smoothstep(0.,420.,p.y)) : 0.);
-  vec3 drawn = pow(c, vec3(1./2.2))*(side==0 ? (size.w>0. ? .5 : 1.)*plain.y : side==1 ? plain.z : plain.w);
   c *= light;
   // the corners are a little rounded and catch the light
   vec2 px = side==0 ? vec2((1.-b.x)*size.x,(1.-b.y)*size.y) : side==1 ? vec2(b.z*size.z,(1.-b.y)*size.y) : vec2(b.z*size.z);
   float rim = 1.-smoothstep(0.,1.1,min(px.x,px.y));
   c += rim*.16*light*vec3(1,.95,.86);
-  o = vec4(mix(pow(c, vec3(1./2.2)), drawn, plain.x),1);
+  o = vec4(pow(c, vec3(1./2.2)),1);
 }`,
   ],
   floor: [
@@ -311,7 +309,6 @@ function drawScene(camera, sheets, sharp, absent) {
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   at = use('board');
   gl.uniform1i(at.wood, 0);
-  gl.uniform4f(at.plain, 0, 1, 1, 1);
   sheets.forEach((e, i) => {
     if (e === absent) return;
     const b = sheets[i - 1],
@@ -343,9 +340,8 @@ function drawScene(camera, sheets, sharp, absent) {
   // pictures nobody needs any more
   for (const canvas of [...scene.pictures.keys()].slice(0, Math.max(0, scene.pictures.size - 90))) dropPicture(canvas);
 }
-// One sheet by itself, anywhere in the picture and turned in any way, see flight.js for what a pose is. plain: 0 = lit as in the stack,
-// 1 = as on the drawings
-function drawLoose(width, height, sharp, e, pose, plain) {
+// One sheet by itself, anywhere in the picture and turned in any way, see flight.js for what a pose is
+function drawLoose(width, height, sharp, e, pose) {
   const { cv, gl, programs, map } = scene,
     { turn, middle, axis, scale, depth, deep, slabs } = pose,
     pw = Math.round(width * sharp),
@@ -399,7 +395,6 @@ function drawLoose(width, height, sharp, e, pose, plain) {
   gl.uniform1i(at.wood, 0);
   gl.uniform4f(at.at, e.wide / 2, 0, 1, 0);
   gl.uniform4f(at.before, 1, 0, 0, 0);
-  gl.uniform4f(at.plain, plain, 1, 0.88, 0.76);
   for (const slab of slabs) {
     gl.uniform4f(at.size, e.wide, e.high, deep, slab);
     [slab ? e.plain : e.face, e.side, e.top, e.plain, e.side, e.top].forEach(([canvas, sx, sy, turned], n) => {

@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.96.1',
+    '1 Jan 2027, 11:37',
+    [
+      'Several alike: from the stack to the page of the piece they spread out one by one, and nothing about their edges changes any more when they have arrived. Only the sizes appear.',
+      'In every list, what it is sorted by and the arrow beside it are one button shape now, as they belong together. The button for cards or stack has its own shape of the same kind beside it.',
+    ],
+  ],
+  [
     '0.96',
     '1 Jan 2027, 11:01',
     [

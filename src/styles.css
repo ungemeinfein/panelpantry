@@ -1184,34 +1184,48 @@ canvas.box[data-corner] {
   color: var(--soft);
   font-size: 17px;
 }
+/* what it is sorted by and which way round belong together, so they share one filled shape, 42 px high with a tap area of 52. Cards or
+   stack (My stock and Find) is something else and has a shape of its own beside it */
 .sortby {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: stretch;
   margin-left: auto;
 }
-#phone #sort {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none;
-  white-space: nowrap;
-}
-/* turns the order around: a 42 px tile with a tap area of 52 */
-#phone #flip {
+#phone :is(#sort, #flip, #deckswitch) {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 52px;
   min-height: 52px;
-  margin-right: -5px;
-  padding: 0;
   border: 5px solid transparent;
   border-radius: 15px;
   background: var(--fill) padding-box;
   box-shadow: none;
 }
-#flip .ic {
+#phone #sort {
+  display: flex;
+  align-items: center;
+  padding: 0 10px 0 14px;
+  border-right: 0;
+  border-left: 0;
+  border-radius: 10px 0 0 10px / 15px 0 0 15px;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+#phone :is(#flip, #deckswitch) {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  margin-right: -5px;
+  padding: 0;
+}
+#phone #flip {
+  width: 44px;
+  border-left: 0;
+  border-radius: 0 15px 15px 0;
+}
+#phone #deckswitch {
+  margin-left: -5px;
+}
+:is(#flip, #deckswitch) .ic {
   width: 22px;
   height: 22px;
 }
@@ -4953,23 +4967,6 @@ button small > .ral {
   height: 6px;
   border-radius: 3px;
   background: var(--accent);
-}
-#phone #deckswitch {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  min-height: 52px;
-  margin-inline: -4px -10px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--soft);
-}
-#deckswitch .ic {
-  width: 26px;
-  height: 26px;
 }
 /* the line above the list stays one line, with the button always at its end */
 .narrow {

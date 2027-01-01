@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>A piece of stock</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uz1iLnaJlLaH/iT2wUvDz4rzyqyER9aiF4PZduOrH1k='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+OjStfdI0/3wDdglHkvHRKDdDScHrh0Mii1PzQKhX18='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -1195,7 +1195,9 @@ const markedOn = ({ dataset: d }, p) => {
     mixed,
   };
 };
-function paintBox(cv) {
+// way: for a drawing that is on its way from or to the stack (flight.js). Then it is painted on way.canvas, which is larger and starts
+// way.left and way.top before it; way.at puts a point of the sheets on the screen, and sizes: true paints nothing but the sizes around it
+function paintBox(cv, way) {
   if (cv.dataset.corner) return paintCorner(cv);
   const live = cv.dataset.live,
     p = live
@@ -1214,15 +1216,17 @@ function paintBox(cv) {
   const w = cv.clientWidth,
     h = cv.clientHeight,
     plain = cv.dataset.plain, // for a picture to share: sharp on any screen, without the size reference
-    d = plain ? PLAIN_SCALE : Math.min(devicePixelRatio || 1, 2.5),
+    d = way?.sharp || (plain ? PLAIN_SCALE : Math.min(devicePixelRatio || 1, 2.5)),
     mini = cv.dataset.mini,
     big = cv.dataset.big,
     reach = cv.closest('#full') ? 0.32 : 0.26;
   let ph = big ? yaw : YAW,
     tip = big ? PITCH + reach * Math.tanh((lean - scrollTip(cv)) / reach) : PITCH; // tipping gets heavier towards its limit
-  cv.width = w * d;
-  cv.height = h * d;
-  const g = cv.getContext('2d');
+  const out = way ? way.canvas : cv,
+    [fullW, fullH] = way ? [way.width, way.height] : [w, h];
+  out.width = fullW * d;
+  out.height = fullH * d;
+  const g = out.getContext('2d');
   g.scale(d, d);
   const L = live ? p.l : longSide(p),
     W = live ? p.w : shortSide(p),
@@ -1299,12 +1303,14 @@ function paintBox(cv) {
     cv.fits = { key, T, k, a, below };
   }
   pose(ph, tip);
-  const ox = pad[0] + (w - pad[0] - pad[2] - (a[2] - a[0]) * k) / 2 - a[0] * k,
-    oy = pad[1] + (h - below - pad[1] - pad[3] - (a[3] - a[1]) * k) / 2 - a[1] * k;
-  const at = (x, Y, y) => {
-    const r = raw(x - L / 2, Y, W / 2 - y);
-    return [r[0] * k + ox, r[1] * k + oy, r[2] / D];
-  }; // x, y as on the cutting plan
+  if (way) ({ cy, sy, cp, sp } = cv.view); // as it was seen last
+  const ox = (way ? way.left : 0) + pad[0] + (w - pad[0] - pad[2] - (a[2] - a[0]) * k) / 2 - a[0] * k,
+    oy = (way ? way.top : 0) + pad[1] + (h - below - pad[1] - pad[3] - (a[3] - a[1]) * k) / 2 - a[1] * k;
+  const inPlace = (x, Y, y) => {
+      const r = raw(x - L / 2, Y, W / 2 - y);
+      return [r[0] * k + ox, r[1] * k + oy, r[2] / D];
+    }, // x, y as on the cutting plan
+    at = way?.at ? (x, Y, y) => way.at(x / L, y / W, (T - Y) / T, drop / T) : inPlace;
   const path = (q) => {
     g.beginPath();
     q.forEach((v, i) => (i ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1])));
@@ -1336,67 +1342,75 @@ function paintBox(cv) {
         ['long', side(L, W, 0, W, Y), 0.88, (L / U) * 100, Tu, turn],
         ['end', side(L, 0, L, W, Y), 0.76, (W / U) * 100, Tu],
       ].filter((f) => seen(f[1]));
-  if (big) cv.view = { cy, sy, cp, sp, k, D, T, ox, oy, sheets, drop }; // for the way from and to the stack, see flight.js
+  if (big && !way) cv.view = { cy, sy, cp, sp, k, D, T, ox, oy, sheets, drop }; // for the way from and to the stack, see flight.js
   const look = getComputedStyle(cv);
-  g.save();
-  if (big) {
-    // The big drawing floats above a floor and its shadow lies down there, so it follows every turn and tip.
-    // On a dark background a shadow only shows where there is a little light around it.
-    const u = U * k,
-      floor = bottom - FLOAT * U,
-      [mx, my] = at(L / 2, floor, W / 2),
-      rx = Math.min(w / 2, u * 1.1),
-      ry = Math.min(h - my, rx * 0.6),
-      glow = +look.getPropertyValue('--glow');
-    if (glow) {
-      g.save();
-      g.translate(mx, my);
-      g.scale(1, ry / rx);
-      const light = g.createRadialGradient(0, 0, 0, 0, 0, rx);
-      for (let i = 0; i <= 8; i++)
-        light.addColorStop(i / 8, `rgba(255,226,214,${(glow * (1 + Math.cos((Math.PI * i) / 8))) / 2})`);
-      g.fillStyle = light;
-      g.fillRect(-rx, -rx, rx * 2, rx * 2);
-      g.restore();
+  if (!way?.sizes) paintSheets();
+  function paintSheets() {
+    g.save();
+    if (big) {
+      // The big drawing floats above a floor and its shadow lies down there, so it follows every turn and tip.
+      // On a dark background a shadow only shows where there is a little light around it.
+      const u = U * k,
+        floor = bottom - FLOAT * U,
+        [mx, my] = inPlace(L / 2, floor, W / 2),
+        rx = Math.min(w / 2, u * 1.1),
+        ry = Math.min(h + (way ? way.top : 0) - my, rx * 0.6),
+        glow = +look.getPropertyValue('--glow');
+      if (glow) {
+        g.save();
+        g.translate(mx, my);
+        g.scale(1, ry / rx);
+        const light = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+        for (let i = 0; i <= 8; i++)
+          light.addColorStop(i / 8, `rgba(255,226,214,${(glow * (1 + Math.cos((Math.PI * i) / 8))) / 2})`);
+        g.fillStyle = light;
+        g.fillRect(-rx, -rx, rx * 2, rx * 2);
+        g.restore();
+      }
+      // only the blurred shadow is wanted, so what casts it is drawn far outside
+      const FAR = 4000;
+      g.shadowColor = look.getPropertyValue('--cast');
+      g.shadowBlur = (0.025 * U + 0.3 * Math.min(L, W)) * k * d; // sharper for thin strips, or nothing is left of it
+      g.shadowOffsetX = (FAR + 0.03 * u) * d;
+      g.shadowOffsetY = 0;
+      g.fillStyle = '#000';
+      path(
+        [inPlace(0, floor, W), inPlace(L, floor, W), inPlace(L, floor, 0), inPlace(0, floor, 0)].map(([x, y]) => [
+          x - FAR,
+          y,
+        ]),
+      );
+      g.fill();
+      g.shadowColor = 'transparent';
+    } else {
+      g.shadowColor = look.getPropertyValue('--shade');
+      g.shadowBlur = (mini ? 5 : 14) * d;
+      g.shadowOffsetY = (mini ? 2 : 7) * d;
     }
-    // only the blurred shadow is wanted, so what casts it is drawn far outside
-    const FAR = 4000;
-    g.shadowColor = look.getPropertyValue('--cast');
-    g.shadowBlur = (0.025 * U + 0.3 * Math.min(L, W)) * k * d; // sharper for thin strips, or nothing is left of it
-    g.shadowOffsetX = (FAR + 0.03 * u) * d;
-    g.shadowOffsetY = 0;
-    g.fillStyle = '#000';
-    path([at(0, floor, W), at(L, floor, W), at(L, floor, 0), at(0, floor, 0)].map(([x, y]) => [x - FAR, y]));
+    g.fillStyle = '#8a7a6a';
+    path([at(0, bottom, W), at(L, bottom, W), at(L, bottom, 0), at(0, bottom, 0)]);
     g.fill();
-    g.shadowColor = 'transparent';
-  } else {
-    g.shadowColor = look.getPropertyValue('--shade');
-    g.shadowBlur = (mini ? 5 : 14) * d;
-    g.shadowOffsetY = (mini ? 2 : 7) * d;
-  }
-  g.fillStyle = '#8a7a6a';
-  path([at(0, bottom, W), at(L, bottom, W), at(L, bottom, 0), at(0, bottom, 0)]);
-  g.fill();
-  g.restore();
-  // from the lowest sheet up, so each one covers what it hides
-  const faces = [];
-  for (let n = sheets - 1; n >= 0; n--) faces.push(...facesAt(-n * drop));
-  paintFaces(g, w, h, faces, p.m, p.t, turn);
-  g.lineJoin = 'round';
-  g.strokeStyle = 'rgba(42,6,6,.55)';
-  g.lineWidth = mini ? 0.8 : 1.2;
-  for (const f of faces) {
-    if (f[0] === 'top' && f[2] < 1) continue; // half hidden, and its front edges belong to the sides
-    path(f[1]);
-    g.stroke();
-  }
-  g.strokeStyle = look.getPropertyValue('--soft');
-  g.lineWidth = mini ? 1.5 : 2;
-  for (let n = 1; n <= lines; n++) {
-    const Y = (bottom * n) / lines;
-    g.beginPath();
-    for (const e of [at(0, Y, W), at(0, Y, 0), at(L, Y, 0)]) g.lineTo(e[0], e[1]);
-    g.stroke();
+    g.restore();
+    // from the lowest sheet up, so each one covers what it hides
+    const faces = [];
+    for (let n = sheets - 1; n >= 0; n--) faces.push(...facesAt(-n * drop));
+    paintFaces(g, fullW, fullH, faces, p.m, p.t, turn);
+    g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(42,6,6,.55)';
+    g.lineWidth = mini ? 0.8 : 1.2;
+    for (const f of faces) {
+      if (f[0] === 'top' && f[2] < 1) continue; // half hidden, and its front edges belong to the sides
+      path(f[1]);
+      g.stroke();
+    }
+    g.strokeStyle = look.getPropertyValue('--soft');
+    g.lineWidth = mini ? 1.5 : 2;
+    for (let n = 1; n <= lines; n++) {
+      const Y = (bottom * n) / lines;
+      g.beginPath();
+      for (const e of [at(0, Y, W), at(0, Y, 0), at(L, Y, 0)]) g.lineTo(e[0], e[1]);
+      g.stroke();
+    }
   }
   // the pieces to cut, in red, also down the edges they touch
   const css = getComputedStyle(cv),
@@ -1404,8 +1418,8 @@ function paintBox(cv) {
     ink = css.getPropertyValue('--ink'),
     bg = css.getPropertyValue('--card');
   // what is reserved: greyed out and hatched, with a dashed edge, as it is only an example of where
-  if (big) cv.areas = [];
-  for (const [x, y, l, b, , key] of held) {
+  if (big && !way) cv.areas = [];
+  for (const [x, y, l, b, , key] of way?.sizes ? [] : held) {
     const top = [at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)];
     for (const q of [top, ...(y === 0 ? [side(x, 0, x + l, 0)] : []), ...(x === 0 ? [side(0, y + b, 0, y)] : [])]) {
       if (!seen(q)) continue;
@@ -1413,7 +1427,7 @@ function paintBox(cv) {
       g.fillStyle = 'rgba(66,62,62,.66)';
       g.fill();
     }
-    if (big) cv.areas.unshift({ q: top, key });
+    if (big && !way) cv.areas.unshift({ q: top, key });
     g.save();
     path(top);
     g.clip();
@@ -1433,7 +1447,7 @@ function paintBox(cv) {
     g.stroke();
     g.setLineDash([]);
   }
-  for (const [x, y, l, b] of P)
+  for (const [x, y, l, b] of way?.sizes ? [] : P)
     for (const [q, o] of [
       [[at(x, T, y + b), at(x + l, T, y + b), at(x + l, T, y), at(x, T, y)], 0.24],
       ...(y === 0 ? [[side(x, 0, x + l, 0), 0.42]] : []),
@@ -1457,124 +1471,128 @@ function paintBox(cv) {
       !thing.beside && [at(0, T, W), at(L, T, W), at(L, T, 0), at(0, T, 0)],
     );
   if (mini) return;
-  const F = 16,
-    font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`,
-    text = (s, x, y, r = 0, c = ink) => {
-      g.save();
-      g.translate(x, y);
-      g.rotate(r);
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.lineWidth = 4;
-      g.strokeStyle = cv.closest('.card') ? bg : css.getPropertyValue('--bg');
-      g.strokeText(s, 0, 0);
-      g.fillStyle = c;
-      g.fillText(s, 0, 0);
-      g.restore();
+  const font = (s, weight = 500) => `${weight} ${s}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
+  if (!way || way.sizes) paintSizes();
+  if (way?.sizes) return;
+  function paintSizes() {
+    const F = 16,
+      text = (s, x, y, r = 0, c = ink) => {
+        g.save();
+        g.translate(x, y);
+        g.rotate(r);
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.lineWidth = 4;
+        g.strokeStyle = cv.closest('.card') ? bg : css.getPropertyValue('--bg');
+        g.strokeText(s, 0, 0);
+        g.fillStyle = c;
+        g.fillText(s, 0, 0);
+        g.restore();
+      };
+    // a size line outside an edge, with the text along it
+    const measure = (q, s, full) => {
+      let [a, b] = [q[3], q[2]],
+        dx = b[0] - a[0],
+        dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy);
+      if (len < 34) return;
+      if (big) {
+        const area =
+          Math.abs(
+            q.reduce((n, v, i) => {
+              const m = q[(i + 1) % 4];
+              return n + v[0] * m[1] - m[0] * v[1];
+            }, 0),
+          ) / 2;
+        g.globalAlpha = fraction(area / (full * k * T * k * cp) - 0.06, 0.22) * fraction(len - 34, 16);
+      }
+      const nx = -dy / len,
+        ny = dx / len,
+        o = 11;
+      const A = [a[0] + nx * o, a[1] + ny * o],
+        B = [b[0] + nx * o, b[1] + ny * o];
+      g.strokeStyle = ink;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(...A);
+      g.lineTo(...B);
+      for (const e of [A, B]) {
+        g.moveTo(e[0] - nx * 4, e[1] - ny * 4);
+        g.lineTo(e[0] + nx * 4, e[1] + ny * 4);
+      }
+      g.stroke();
+      let r = Math.atan2(dy, dx);
+      if (r > 1.6) r -= Math.PI;
+      if (r < -1.6) r += Math.PI;
+      text(s, (A[0] + B[0]) / 2 + nx * 14, (A[1] + B[1]) / 2 + ny * 14, r);
+      g.globalAlpha = 1;
     };
-  // a size line outside an edge, with the text along it
-  const measure = (q, s, full) => {
-    let [a, b] = [q[3], q[2]],
-      dx = b[0] - a[0],
-      dy = b[1] - a[1];
-    const len = Math.hypot(dx, dy);
-    if (len < 34) return;
+    g.font = font(F);
+    for (const f of facesAt(bottom))
+      if (f[0] !== 'top' && !(live && f[0] === 'end' && !toNumber(state.form.w)))
+        measure(f[1], (f[0] === 'long' ? L : W) + ' mm', f[0] === 'long' ? L : W);
+    // thickness, at the corner furthest right
+    const c = [
+        [0, 0],
+        [L, 0],
+        [L, W],
+        [0, W],
+      ]
+        .map(([x, y]) => [at(x, T, y), at(x, 0, y)])
+        .sort((a, b) => b[0][0] - a[0][0])[0],
+      x = c[0][0] + 7;
     if (big) {
-      const area =
-        Math.abs(
-          q.reduce((n, v, i) => {
-            const m = q[(i + 1) % 4];
-            return n + v[0] * m[1] - m[0] * v[1];
-          }, 0),
-        ) / 2;
-      g.globalAlpha = fraction(area / (full * k * T * k * cp) - 0.06, 0.22) * fraction(len - 34, 16);
-    }
-    const nx = -dy / len,
-      ny = dx / len,
-      o = 11;
-    const A = [a[0] + nx * o, a[1] + ny * o],
-      B = [b[0] + nx * o, b[1] + ny * o];
+      let n = 0,
+        u = 0,
+        v = 0;
+      for (const [X, Y] of [
+        [0, 0],
+        [L, 0],
+        [L, W],
+        [0, W],
+      ]) {
+        const e = at(X, T, Y),
+          q = Math.exp((e[0] - c[0][0]) / 5);
+        n += q;
+        u += q * e[1];
+        v += q * at(X, 0, Y)[1];
+      }
+      c[0][1] = u / n;
+      c[1][1] = v / n;
+    } // glides from corner to corner
     g.strokeStyle = ink;
     g.lineWidth = 1;
     g.beginPath();
-    g.moveTo(...A);
-    g.lineTo(...B);
-    for (const e of [A, B]) {
-      g.moveTo(e[0] - nx * 4, e[1] - ny * 4);
-      g.lineTo(e[0] + nx * 4, e[1] + ny * 4);
-    }
+    g.moveTo(x, c[0][1]);
+    g.lineTo(x, c[1][1]);
+    g.moveTo(x - 4, c[0][1]);
+    g.lineTo(x + 4, c[0][1]);
+    g.moveTo(x - 4, c[1][1]);
+    g.lineTo(x + 4, c[1][1]);
     g.stroke();
-    let r = Math.atan2(dy, dx);
-    if (r > 1.6) r -= Math.PI;
-    if (r < -1.6) r += Math.PI;
-    text(s, (A[0] + B[0]) / 2 + nx * 14, (A[1] + B[1]) / 2 + ny * 14, r);
-    g.globalAlpha = 1;
-  };
-  g.font = font(F);
-  for (const f of facesAt(bottom))
-    if (f[0] !== 'top' && !(live && f[0] === 'end' && !toNumber(state.form.w)))
-      measure(f[1], (f[0] === 'long' ? L : W) + ' mm', f[0] === 'long' ? L : W);
-  // thickness, at the corner furthest right
-  const c = [
-      [0, 0],
-      [L, 0],
-      [L, W],
-      [0, W],
-    ]
-      .map(([x, y]) => [at(x, T, y), at(x, 0, y)])
-      .sort((a, b) => b[0][0] - a[0][0])[0],
-    x = c[0][0] + 7;
-  if (big) {
-    let n = 0,
-      u = 0,
-      v = 0;
-    for (const [X, Y] of [
-      [0, 0],
-      [L, 0],
-      [L, W],
-      [0, W],
-    ]) {
-      const e = at(X, T, Y),
-        q = Math.exp((e[0] - c[0][0]) / 5);
-      n += q;
-      u += q * e[1];
-      v += q * at(X, 0, Y)[1];
+    g.font = font(F);
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.fillStyle = ink;
+    const tt = decimal(p.t),
+      ty = (c[0][1] + c[1][1]) / 2;
+    g.fillText(tt, x + 8, ty);
+    const tw = g.measureText(tt).width;
+    g.font = font(12);
+    g.fillText('mm', x + 10 + tw, ty + 1);
+    // more than are drawn
+    if (big && p.q > sheets) {
+      const more = '+' + (p.q - sheets),
+        my = ty + below;
+      g.font = font(F, 700);
+      const mw = g.measureText(more).width + 18;
+      g.fillStyle = look.getPropertyValue('--accent');
+      g.beginPath();
+      g.roundRect(x + 1, my - 14, mw, 28, 14);
+      g.fill();
+      g.fillStyle = look.getPropertyValue('--on-accent');
+      g.fillText(more, x + 10, my + 1);
     }
-    c[0][1] = u / n;
-    c[1][1] = v / n;
-  } // glides from corner to corner
-  g.strokeStyle = ink;
-  g.lineWidth = 1;
-  g.beginPath();
-  g.moveTo(x, c[0][1]);
-  g.lineTo(x, c[1][1]);
-  g.moveTo(x - 4, c[0][1]);
-  g.lineTo(x + 4, c[0][1]);
-  g.moveTo(x - 4, c[1][1]);
-  g.lineTo(x + 4, c[1][1]);
-  g.stroke();
-  g.font = font(F);
-  g.textAlign = 'left';
-  g.textBaseline = 'middle';
-  g.fillStyle = ink;
-  const tt = decimal(p.t),
-    ty = (c[0][1] + c[1][1]) / 2;
-  g.fillText(tt, x + 8, ty);
-  const tw = g.measureText(tt).width;
-  g.font = font(12);
-  g.fillText('mm', x + 10 + tw, ty + 1);
-  // more than are drawn
-  if (big && p.q > sheets) {
-    const more = '+' + (p.q - sheets),
-      my = ty + below;
-    g.font = font(F, 700);
-    const mw = g.measureText(more).width + 18;
-    g.fillStyle = look.getPropertyValue('--accent');
-    g.beginPath();
-    g.roundRect(x + 1, my - 14, mw, 28, 14);
-    g.fill();
-    g.fillStyle = look.getPropertyValue('--on-accent');
-    g.fillText(more, x + 10, my + 1);
   }
   // The size of the cuts, written on the wood along the longer side. All cuts are the same, so either all get it or,
   // where it would be too small to read, none: then the card says it next to the count.
@@ -1622,7 +1640,8 @@ function paintBox(cv) {
         const [sl, sb] = !sizeAt ? [0, 0] : l >= b ? sizeAt : [sizeAt[1], sizeAt[0]];
         return hits([x + (l - sl) / 2, y + (b - sb) / 2, x + (l + sl) / 2, y + (b + sb) / 2]);
       });
-    if (spot && !crossed) writeOnTop(no, spot.middle, [0, -1], spot.high, penFor(p));
+    const { middle, high } = way?.number || spot;
+    if (spot && !crossed) writeOnTop(no, middle, [0, -1], high, penFor(p));
   }
   // Labels, see projects.js: a small tag that lies flat on the screen, so nobody takes it for the number written on the wood
   const tags = [];
