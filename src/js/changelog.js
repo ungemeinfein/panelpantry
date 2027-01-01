@@ -5,6 +5,14 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.104',
+    '1 Jan 2027, 14:07',
+    [
+      'Entering a paint, all 216 RAL Classic colours can now be browsed: below the field there is a button for each group, such as Red or Green, and one for all of them. The colours are shown as on a colour fan, and a tap takes one.',
+      'Typing part of a name shows every colour that fits, and how many there are. It used to stop at eight.',
+    ],
+  ],
+  [
     '0.103.1',
     '1 Jan 2027, 14:06',
     [

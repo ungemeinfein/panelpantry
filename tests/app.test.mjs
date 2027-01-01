@@ -4306,6 +4306,38 @@ test('paint has a RAL colour, found by number or name, with a sample in the list
     assert.match(await page.locator('#view').innerText(), /2\.5 litres\s+RAL.1016 Sulfur yellow/);
   }));
 
+test('all RAL colours can be browsed without typing, by groups, and a search shows every one that fits', () =>
+  phone(async (page) => {
+    await lookAt(page, 'paint');
+    await newSupply(page, { name: 'Shelf', size: '1' });
+    await page.tap('#r-u_ral');
+    await closeKeyboard(page);
+    assert.match(
+      await page.locator('#ralnow').innerText(),
+      /All 216 RAL Classic colours[^]*Green\s+\d+ colours[^]*All\s+216 colours/,
+    );
+    await page.tap('#b-ralgroup-all');
+    assert.equal(await page.locator('.fan button').count(), 216);
+    await page.tap('#back');
+    await page.tap('#b-ralgroup-green');
+    assert.match(await page.locator('h1').innerText(), /Green/);
+    await page.tap('#ral-6005');
+    assert.match(await page.locator('#r-u_ral').innerText(), /RAL 6005 Moss green/);
+    // the one it has is marked, and back leads to the question with nothing changed
+    await page.tap('#r-u_ral');
+    await closeKeyboard(page);
+    await page.tap('#b-ralgroup-green');
+    assert.equal(await page.locator('.fan .on').getAttribute('id'), 'ral-6005');
+    await page.goBack();
+    const field = page.locator('[id="n-sup.ral"]');
+    assert.equal(await field.inputValue(), '6005');
+    await field.fill('grey');
+    await closeKeyboard(page);
+    const n = await page.locator('#ralnow li').count();
+    assert.ok(n > 30, `${n} greys`);
+    assert.ok((await page.locator('#ralnow').innerText()).startsWith(`${n} colours`));
+  }));
+
 test('the colour of a paint fills the screen, with its values, or with nothing but the colour', () =>
   phone(async (page) => {
     await lookAt(page, 'paint');

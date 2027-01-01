@@ -4385,6 +4385,48 @@ dl.details dd {
   width: 100%;
   min-height: 64px;
 }
+#ralnow h2 {
+  margin: 24px 0 12px;
+}
+#ralnow .col2 button {
+  gap: 12px;
+  padding-inline: 12px 8px;
+}
+#b-ralgroup-all {
+  grid-column: 1 / -1;
+}
+/* the whole wheel, for the button that leads to all of them */
+.ral.all {
+  background: conic-gradient(#f7b500, #e86b22, #b81d13, #874b83, #005a8c, #316834, #f7b500);
+}
+/* one group of colours, as big as two beside each other get */
+.fan {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.fan button {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+}
+.fan i {
+  flex: 1 0 84px;
+  align-self: stretch;
+}
+.fan span {
+  align-self: stretch;
+  padding: 8px 12px 10px;
+}
+.fan small {
+  display: block;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  font-size: 16px;
+  font-weight: 400;
+}
 .check .ral {
   margin-right: 10px;
   vertical-align: -3px;

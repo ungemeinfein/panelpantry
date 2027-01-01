@@ -19,6 +19,7 @@ const SUPPLY_STEPS = [
   'u_size',
   'u_type',
   'u_ral',
+  'u_rals',
   'u_loc',
   'u_locnew',
   'u_form',
@@ -27,7 +28,7 @@ const SUPPLY_STEPS = [
 ];
 const stepNow = () => {
   if (['u_twin', 'u_more'].includes(state.v)) return state.sup.saving ? 'u_form' : knownAfter(state.sup);
-  return state.v === 'u_locnew' ? 'u_loc' : state.v;
+  return { u_locnew: 'u_loc', u_rals: 'u_ral' }[state.v] || state.v;
 };
 // for the bar at the top: [which step, of how many], nothing while only one answer is changed
 const supplyStep = () => {
@@ -115,24 +116,39 @@ const supplyPills = (n) => {
 const supplyField = (k, label, value, go, more = '') =>
   `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${k === 'no' ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
 // what the text typed so far stands for, below the field while he types: one colour, or the ones to pick from
-const MOST_RAL = 8;
+// without a word typed, every colour there is, by groups that open as a page of their own (u_rals)
+// by number, but in a group the row of RAL's own that most of them are from comes first, so "Red" doesn't begin with the oranges
+function ralsIn(group) {
+  if (group === 'all') return Object.keys(RAL);
+  const all = Object.keys(RAL).filter((c) => colourGroups(c).includes(group)),
+    row = (c) => all.filter((x) => x[0] === c[0]).length;
+  return all.sort((a, b) => row(b) - row(a) || a - b);
+}
+const coloursText = (n) => trN(n, '1 colour', '{0} colours');
+const ralGroups = () =>
+  `<h2>${tr`All ${ralsIn('all').length} RAL Classic colours`}</h2><div class="col2">${Object.entries(COLOUR_GROUPS)
+    .filter(([k]) => k !== CLEAR)
+    .map(([k, [name]]) => [k, `${groupDot(k)}<span>${name}<small>${coloursText(ralsIn(k).length)}</small></span>`])
+    .concat([
+      ['all', `<i class="ral all"></i><span>${tr('All')}<small>${coloursText(ralsIn('all').length)}</small></span>`],
+    ])
+    .map(([k, text]) => actionButton('ralgroup', k, text))
+    .join('')}</div>`;
 const ralShown = (typed) => {
   const found = findRal(typed),
-    [code] = found,
-    more = found.length - MOST_RAL;
+    [code] = found;
   if (readRal(typed))
-    return `<button class="now" id="showcolour" data-a="showcolour" data-v="${code}">${ralDot(code)}<span>${ralName(code)}<small>${ralOther(code)}</small></span>${icon('more')}</button>`;
+    return `<button class="now" id="showcolour" data-a="showcolour" data-v="${code}">${ralDot(code)}<span>${ralName(code)}<small>${ralOther(code)}</small></span>${icon('more')}</button>${ralGroups()}`;
   if (!typed || typed === CLEAR)
-    return `<p>${tr('What the label says, in English or German.')}</p><button id="ral-clear" data-a="pickral" data-v="${CLEAR}" class="${typed ? 'on' : ''}" aria-pressed="${!!typed}">${ralDot(CLEAR)}<span>${tr('Transparent')}<small>${tr('Varnish, wax, oil')}</small></span></button>`;
+    return `<p>${tr('What the label says, in English or German.')}</p><button id="ral-clear" data-a="pickral" data-v="${CLEAR}" class="${typed ? 'on' : ''}" aria-pressed="${!!typed}">${ralDot(CLEAR)}<span>${tr('Transparent')}<small>${tr('Varnish, wax, oil')}</small></span></button>${ralGroups()}`;
   if (!found.length)
     return `<p>${typed.trim().length > 1 ? tr('No RAL colour like that.') : tr('Keep typing to find it.')}</p>`;
-  return `<ul>${found
-    .slice(0, MOST_RAL)
+  return `<p>${coloursText(found.length)}</p><ul>${found
     .map(
       (c) =>
         `<li><button id="ral-${c}" data-a="pickral" data-v="${c}">${ralDot(c)}<span>${c} ${ralName(c)}<small>${ralOther(c)}</small></span></button></li>`,
     )
-    .join('')}</ul>${more > 0 ? `<p>${tr`${more} more. Keep typing to find them.`}</p>` : ''}`;
+    .join('')}</ul>`;
 };
 const paintRal = () => {
   if ($('ralnow')) $('ralnow').innerHTML = ralShown(state.sup.ral || '');
@@ -193,6 +209,22 @@ Object.assign(screens, {
     return {
       h: `${supplyPills(3)}<h1>${tr('Specify colour')}</h1><div class="partin details">${supplyField('ral', tr('RAL number or name'), typed === CLEAR ? '' : typed, 'next', ` autocapitalize="off" spellcheck="false" placeholder="${tr('Such as 9010 or white')}"`)}<div id="ralnow" aria-live="polite">${ralShown(typed)}</div></div>`,
       b: actionButton('noral', '', tr('No RAL code'), 'link') + nextButton(),
+    };
+  },
+  // the colours of one group, as on a colour fan
+  u_rals() {
+    const group = COLOUR_GROUPS[state.ralgroup] ? state.ralgroup : 'all',
+      now = readRal(state.sup.ral);
+    return {
+      h: `${supplyPills(3)}<h1>${group === 'all' ? tr('All RAL Classic colours') : COLOUR_GROUPS[group][0]}</h1><div class="fan">${ralsIn(
+        group,
+      )
+        .map(
+          (c) =>
+            `<button id="ral-${c}" data-a="pickral" data-v="${c}"${c === now ? ' class="on" aria-pressed="true"' : ''}><i style="background:${ralColour(c)}"></i><span>${c}<small>${ralName(c)}</small></span></button>`,
+        )
+        .join('')}</div>`,
+      b: '',
     };
   },
   u_loc() {
@@ -306,6 +338,10 @@ Object.assign(actions, {
   base(d) {
     state.sup.base = d.v;
     supplyAnswered();
+  },
+  ralgroup(d) {
+    state.ralgroup = d.v;
+    go('u_rals');
   },
   pickral(d) {
     state.sup.ral = d.v;

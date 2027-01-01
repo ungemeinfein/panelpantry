@@ -28,6 +28,7 @@ const SUPPLY_SCREENS = [
   'u_size',
   'u_type',
   'u_ral',
+  'u_rals',
   'u_loc',
   'u_locnew',
   'u_form',
