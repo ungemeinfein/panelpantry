@@ -226,7 +226,7 @@ Object.assign(screens, {
     const s = state.sup,
       now = s.k === 'box' ? 'screws' : hardwareKind(s);
     return {
-      h: `<h1>${tr('What is it?')}</h1>${hardwareMetals()}<div class="col2 kinds drawn">${Object.entries(HARDWARE)
+      h: `<h1>${tr('What is it?')}</h1><div class="col2 kinds drawn">${Object.entries(HARDWARE)
         .filter(([v]) => !['nails', 'bolts'].includes(v))
         .map(([v, { name, hint }]) =>
           actionButton(
