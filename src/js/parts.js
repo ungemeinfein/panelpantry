@@ -179,8 +179,7 @@ const timeAgo = (t) => {
 // cells: [label, text, 1 = takes the whole line], two to a line, see inPairs(); look = even makes both columns as wide
 const summaryCard = (first, cells, more = '', look = '') => {
   const places = inPairs(cells.map(([, , whole]) => !!whole)),
-    cell = ([k, t], i) =>
-      `<div class="${places[i]}"><dt>${k}</dt>${t || t === 0 ? `<dd>${t}</dd>` : NOTHING}</div>`;
+    cell = ([k, t], i) => `<div class="${places[i]}"><dt>${k}</dt>${t || t === 0 ? `<dd>${t}</dd>` : NOTHING}</div>`;
   return `<section class="summary ${look}"><div class="first">${first}</div><dl>${cells.map(cell).join('')}</dl>${more}</section>`;
 };
 const NOTHING = `<dd class="none"><span class="vh">${tr('Nothing entered')}</span><span aria-hidden="true">–</span></dd>`;
