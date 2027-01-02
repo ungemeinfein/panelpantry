@@ -1884,7 +1884,7 @@ test('a project has a client, a date and a picture, and goes to the archive when
     await page.locator('[id="n-np.client"]').blur();
     await page.fill('[id="n-np.date"]', '2025-03-04');
     await page.fill('[id="n-np.due"]', '2025-04-05');
-    await page.setInputFiles('#picture', new URL('../icon-192.png', import.meta.url).pathname);
+    await page.setInputFiles('#gallery', new URL('../icon-192.png', import.meta.url).pathname);
     await page.waitForSelector('.pics img');
     await page.tap('#next');
     assert.match(
@@ -6629,3 +6629,35 @@ test('hardware is sorted by length or by thickness, with what has neither last b
     await page.tap('#flip');
     assert.equal(await order(), 'A C B D Hinge');
   }));
+
+test('a piece or a project can be deleted while it is edited, and Undo brings it back', () =>
+  phone(
+    async (page) => {
+      const { stock, projects } = await stored(page),
+        ids = async (k) => (await stored(page))[k].map((x) => x.id).sort();
+      await page.tap('#b-start-stock');
+      await page.tap(`#p-${stock[1].id}`);
+      await page.tap('#pieceopts');
+      await page.tap('#c-quickedit');
+      await page.tap(`#b-deletepiece-${stock[1].id}`);
+      // while editing there is only one thing to answer
+      assert.equal(await page.locator('#sheet li').count(), 1);
+      await page.tap('#d-surelydelete');
+      assert.equal((await stored(page)).v, 'stock');
+      assert.ok(!(await ids('stock')).includes(stock[1].id));
+      await page.tap('#undoit');
+      assert.deepEqual(await ids('stock'), stock.map((x) => x.id).sort());
+
+      await page.tap('#back');
+      await openProjects(page);
+      await page.tap(`#project-${projects[0].id}`);
+      await page.locator('[data-a=editproject]').tap();
+      await page.tap(`#b-carddrop-${projects[0].id}`);
+      await page.tap('#d-surelydropproject');
+      assert.equal((await stored(page)).v, 'projects');
+      assert.ok(!(await ids('projects')).includes(projects[0].id));
+      await page.tap('#undoit');
+      assert.deepEqual(await ids('projects'), projects.map((x) => x.id).sort());
+    },
+    { has: 'all' },
+  ));

@@ -425,6 +425,28 @@ const countInput = (path, q, go) => {
     n = pieceCount(q, most, least);
   return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="${tr('One fewer')}"${n <= least ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="${tr('Number of pieces')}"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="${tr('One more')}"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most || !most ? ' hidden' : ''}>${path === 'sup.o' ? tr('That’s all of them') : path === 'take.q' ? (most < pieceById(state.id).q ? tr('The others are reserved') : tr('That’s all of them')) : most === MOST ? MOST_TEXT : tr`${most} is the most`}</p>`;
 };
+// ---- The form in which something is added or edited: cards of rows, each with its small caption, see docs/forms.md
+const formCard = (...rows) => `<div class="formcard">${rows.join('')}</div>`;
+// one line of text in such a card; more = further attributes
+const textRow = (label, id, value, go, more = '') =>
+  `<label class="lab">${label}<input type="text" autocomplete="off" enterkeyhint="next" id="n-${id}" data-in="${id}" data-go="${go}" value="${esc(value ?? '')}"${more}>${icon('edit')}</label>`;
+const countRow = (label, path, q) =>
+  `<section class="countrow"><h2>${label}</h2>${countInput(path, q, 'typed')}</section>`;
+// keys = of its pictures, some of which may not have arrived yet; remove = what takes one away; most = 1: a new one takes the place of the old
+const pictureRow = (keys, remove, most = MAXPICS) => {
+  const there = keys.map((k, at) => ({ src: state.pics[k], at })).filter((x) => x.src);
+  return `<section class="picrow"><h2>${tr('Pictures')}</h2>${
+    there.length
+      ? `<div class="pics thumbs">${there.map(({ src, at }, i) => `<div><button data-a="look" data-v="${i}" aria-label="${tr`Show picture ${i + 1} full screen`}"><img src="${esc(src)}" alt=""></button><button data-a="${remove}" data-v="${at}" aria-label="${tr`Remove picture ${i + 1}`}">${icon('clear')}</button></div>`).join('')}</div>` // prettier-ignore
+      : ''
+  }${
+    there.length < most || most === 1
+      ? `<div class="ways"><label class="pick">${icon('camera')}${tr('Camera')}<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">${icon('image')}${tr('Gallery')}<input type="file" accept="image/*"${most > 1 ? ' multiple' : ''} id="gallery"></label></div>` // prettier-ignore
+      : ''
+  }</section>`;
+};
+// the last thing on such a screen, for what is there already
+const deleteLink = (action, id) => `<div class="links dropit">${actionButton(action, id, tr('Delete'), 'link')}</div>`;
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {
   const v = toNumber(input.value),

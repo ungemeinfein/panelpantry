@@ -229,20 +229,8 @@ ${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${
       r = (v, k, t) =>
         `<button id="r-${v}" data-a="fix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t)}`}"><small>${k}</small><span>${esc(t)}</span>${icon('more')}</button>`;
     return {
-      h: `${f.id ? `<h1 class="vh">${tr('Edit piece')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${r('a_mat', tr('Material'), nameShown(f.m))}${r('a_thick', tr('Thickness'), mmText(f.t))}${r('a_len', tr('Size'), sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="${tr`Grain ${grainSide(grain)}. Switch`}"><small>${tr('Grain')}</small><span>${upperFirst(grainHtml(grain))}</span>${icon('swap')}</button>` : ''}${r('a_loc', tr('Location'), nameShown(f.loc))}${f.left ? '' : `<button id="reclaimed" data-a="reclaimed" role="switch" aria-checked="${!!f.re}"><span>${tr('Reclaimed')}</span><i class="switch"></i></button>`}</div>
-<h2>${tr('Quantity')}</h2>${countInput('form.q', f.q, 'typed')}
-${
-  photosOf(f).length
-    ? `<h2>${tr('Photos')}</h2><div class="col2 pics">${photosOf(f)
-        .map(
-          (d, i) =>
-            `<div><button data-a="look" data-v="${i}" aria-label="${tr`Show photo ${i + 1} full screen`}"><img src="${esc(d)}" alt=""></button><button data-a="nophoto" data-v="${i}" aria-label="${tr`Remove photo ${i + 1}`}">${tr('Remove')}</button></div>`,
-        )
-        .join('')}</div>`
-    : ''
-}${photosOf(f).length < MAXPICS ? `<label class="pick">${icon('camera')}${photosOf(f).length ? tr('Take another photo') : tr('Take a photo')}<input type="file" accept="image/*" capture="environment" id="camera"></label>` : ''}
-${noteField('form.note', f.note, tr('Note'))}
-${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" class="${f.rem ? 'on' : ''}" aria-pressed="${!!f.rem}">${f.rem ? tr('Will be remembered as a full sheet') : tr`Remember ${sizeText({ l: L, w: W })} as a full sheet`}</button>` : ''}`,
+      h: `${f.id ? `<h1 class="vh">${tr('Edit piece')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${r('a_mat', tr('Material'), nameShown(f.m))}${r('a_thick', tr('Thickness'), mmText(f.t))}${r('a_len', tr('Size'), sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="${tr`Grain ${grainSide(grain)}. Switch`}"><small>${tr('Grain')}</small><span>${upperFirst(grainHtml(grain))}</span>${icon('swap')}</button>` : ''}${r('a_loc', tr('Location'), nameShown(f.loc))}${f.left ? '' : switchLine('reclaimed', tr('Reclaimed'), f.re)}${!f.left && !f.id && !(m && m.full.length) ? switchLine('rem', tr('Remember this size as a full sheet'), f.rem) : ''}</div>
+${formCard(countRow(tr('Quantity'), 'form.q', f.q))}${formCard(pictureRow(f.photos || [], 'nophoto'))}${formCard(noteField('form.note', f.note, tr('Note')))}${f.id ? deleteLink('deletepiece', f.id) : ''}`,
       b: nextButton(tr('Save')),
     };
   },
@@ -492,6 +480,9 @@ ${priceInput('cut', '', tr('Price per cut metre, €'), cutPrice(m))}
     };
   },
 };
+// on or off, as a line of "Check and save"
+const switchLine = (a, t, on) =>
+  `<button id="${a}" data-a="${a}" role="switch" aria-checked="${!!on}"><span>${t}</span><i class="switch"></i></button>`;
 const writeOn = (n, more, left) =>
   n === 1
     ? more

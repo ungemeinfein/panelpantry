@@ -163,7 +163,7 @@ const supplyPills = (v) => {
   return s.fix ? '' : answerPills(...all);
 };
 const supplyField = (k, label, value, go, more = '') =>
-  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${['no', 'col'].includes(k) ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
+  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${k === 'col' ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
 // Below the field, as cards: the colour he has, then all to browse, or the ones that fit what is typed so far. Transparent comes first,
 // wide, as it isn't one of RAL's and nobody should have to look for it
 const clearFits = (text) => {
@@ -206,19 +206,28 @@ const paintRal = () => {
   $('view').scrollTop = 0; // the best ones are on top
   $('ralsaid').textContent = title; // read out, without the cards
 };
-// at the end of "Check and save": the barcodes it has, or a way to scan the first
-const eanLinks = (s) =>
+// in "Check and save": the barcodes it has, or a way to scan the first
+const barcodeRows = (s) =>
   s.eans?.length
-    ? `<section class="field"><h2>${tr('Barcode')}</h2>${s.eans.map((x) => `<div class="links"><span>${x}</span>${actionButton('forgetean', x, tr('Remove'), 'link')}</div>`).join('')}</section>`
+    ? s.eans.map(
+        (x) =>
+          `<div class="coderow"><small>${tr('Barcode')}</small><span>${x}</span><button data-a="forgetean" data-v="${x}" aria-label="${tr`Remove barcode ${x}`}">${icon('clear')}</button></div>`,
+      )
     : SCANNER
-      ? `<section class="field"><h2>${tr('Barcode')}</h2>${actionButton('supplyfix', 'u_scan', `${icon('barcode')}<span>${tr('Scan the barcode')}</span>`)}</section>`
-      : '';
+      ? [
+          actionButton(
+            'supplyfix',
+            'u_scan',
+            `<small>${tr('Barcode')}</small><span>${tr('Scan')}</span>${icon('barcode')}`,
+          ),
+        ]
+      : [];
 const waysHtml = (label, action, now, choices) =>
   `<div class="seg${choices.length > 2 ? ' holds' : ''}" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
 
 // how many there are, and how many of them are open, as in “3 buckets, 1 open”; also for adding to one that is there, see supply-twin.js
 const countSupply = (x) =>
-  `<section class="field"><h2>${tr('Quantity')}</h2>${countInput('sup.q', x.q, 'typed')}</section>${x.k === 'piece' ? '' : `<section class="field"><h2>${tr('How many of them are open?')}</h2>${countInput('sup.o', x.o, 'typed')}</section>`}`;
+  formCard(countRow(tr('Quantity'), 'sup.q', x.q), x.k === 'piece' ? '' : countRow(tr('Already open'), 'sup.o', x.o));
 
 Object.assign(screens, {
   // screws, bolts and nails are one answer, as they are sold alike; which of them it is stands above their size
@@ -338,7 +347,6 @@ Object.assign(screens, {
   },
   u_form() {
     const s = state.sup,
-      pics = s.pics.filter((k) => state.pics[k]),
       steps = stepsOf(s),
       lost = [...lostWithType(s), ...lostWithKind(s)].map((x, i) =>
         (i ? midSentence(x) : x).replace('RAL ', 'RAL\u00a0'),
@@ -349,16 +357,11 @@ Object.assign(screens, {
           : '';
     return {
       h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Kind'), kindName(s))}${row('u_name', tr('Name'), s.name.trim())}${row('u_type', tr('Type'), typeName(s))}${row('u_size', tr('Size'), sizeAnswer(s))}${row('u_head', tr('Head and drive'), headAndDrive(s))}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), colourDot({ ...s, ral: readColour(s.ral) }))}${row('u_base', hasSheen(s) ? tr('Sheen and base') : tr('Base'), sheenAndBase(s))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>${lost.length ? `<p class="lost">${tr`Removed when you save: ${esc(lost.join(', '))}`}</p>` : ''}
-${countSupply(s)}
-<section class="field"><h2>${tr('Pictures')}</h2>${
-        pics.length
-          ? `<div class="col2 pics">${pics.map((k, i) => `<div><button data-a="look" data-v="${i}" aria-label="${tr`Show picture ${i + 1} full screen`}"><img src="${esc(state.pics[k])}" alt=""></button><button data-a="nosupplypicture" data-v="${i}" aria-label="${tr`Remove picture ${i + 1}`}">${tr('Remove')}</button></div>`).join('')}</div>` // prettier-ignore
-          : ''
-      }${
-        pics.length < MAXPICS
-          ? `<div class="col2"><label class="pick">${icon('camera')}${tr('Photo')}<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">${tr('Gallery')}<input type="file" accept="image/*" multiple id="gallery"></label></div>` // prettier-ignore
-          : ''
-      }</section>${noteField('sup.note', s.note, tr('Note'))}<div class="partin details">${supplyField('no', tr('Item number (optional)'), s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, tr('Delete'), 'link')}</div>` : ''}`,
+${countSupply(s)}${formCard(pictureRow(s.pics, 'nosupplypicture'))}${formCard(
+        noteField('sup.note', s.note, tr('Note')),
+        textRow(tr('Item number'), 'sup.no', s.no, 'typed', ` maxlength="40" placeholder="${tr('e.g. 10-235')}"`),
+        ...barcodeRows(s),
+      )}${s.id ? deleteLink('dropsupply', s.id) : ''}`,
       b: `<button class="main" id="next" data-a="savesupply">${tr('Save')}</button>`,
     };
   },

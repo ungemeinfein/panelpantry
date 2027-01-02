@@ -212,20 +212,22 @@ Object.assign(actions, {
             : '',
           pr.plan.length ? tr('What is reserved for it is free again.') : '',
           buy ? tr('It also goes off the shopping list.') : '',
-          pr.done ? '' : tr('If it is finished, mark it as done instead, so you can still look it up.'),
+          pr.done || state.v === 'p_name'
+            ? ''
+            : tr('If it is finished, mark it as done instead, so you can still look it up.'),
         ]
           .filter(Boolean)
           .join(' '),
       ],
       it('surelydropproject', 'bin', tr('Delete'), pr.id) +
-        (pr.done ? '' : it('cardstatus', 'tick', tr('It is done'), 'done', pr.id)),
+        (pr.done || state.v === 'p_name' ? '' : it('cardstatus', 'tick', tr('It is done'), 'done', pr.id)),
     );
   },
   surelydropproject(d) {
     leaveOverlays();
     const pr = projectById(+d.v);
     if (!pr) return render();
-    const onPage = state.v === 'project';
+    const onPage = ['project', 'p_name'].includes(state.v);
     rememberUndo(tr`Deleted ${pr.name}.`);
     state.projects = state.projects.filter((x) => x !== pr);
     forgetProject(pr.id);

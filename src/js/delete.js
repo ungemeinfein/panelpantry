@@ -19,7 +19,8 @@ Object.assign(actions, {
     if (state.v === 'piece' && +d.v !== state.id) actions.open({ v: d.v }); // a similar one: its page, as for everything else in this menu
     const p = pieceById(+d.v);
     if (!p) return;
-    const all = p.q > 2,
+    const editing = state.v === 'a_done', // there the number can be changed right away, and nothing was used while it is being edited
+      all = p.q > 2,
       owners = plannedFor(p.id).map(({ pr }) => projectHtml(pr)),
       it = (go, i, t, small) =>
         `<li><button data-a="${go}" data-v="${p.id}" data-n="${d.n || 0}" id="d-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
@@ -29,9 +30,11 @@ Object.assign(actions, {
         `${plateHtml(p)} ${sizeText(p)}, ${esc(pieceName(p))}`,
         [
           MISTAKES,
-          p.q > 1
-            ? tr('If you used them, mark them as used instead, so your statistics stay right.')
-            : tr('If you used it, mark it as used instead, so your statistics stay right.'),
+          editing
+            ? ''
+            : p.q > 1
+              ? tr('If you used them, mark them as used instead, so your statistics stay right.')
+              : tr('If you used it, mark it as used instead, so your statistics stay right.'),
           owners.length &&
             (onPiece(p.id).some((x) => x.c)
               ? tr`Reserved for ${andList(owners)}: that is cancelled, and the parts are open again.`
@@ -41,8 +44,8 @@ Object.assign(actions, {
           .join(' '),
       ],
       it('surelydelete', 'bin', p.q === 1 ? tr('Delete') : all ? tr`Delete all ${p.q}` : tr('Delete both')) +
-        it('ratherused', 'tick', tr('I used it')) +
-        (p.q > 1 ? it('ratheredit', 'edit', tr('Only some are wrong'), tr('Change the quantity')) : ''),
+        (editing ? '' : it('ratherused', 'tick', tr('I used it'))) +
+        (p.q > 1 && !editing ? it('ratheredit', 'edit', tr('Only some are wrong'), tr('Change the quantity')) : ''),
     );
   },
   surelydelete(d) {
@@ -54,6 +57,11 @@ Object.assign(actions, {
     forgetPiece(p);
     state.stock = state.stock.filter((x) => x !== p);
     tidyProjects(); // what was reserved on it is open again
+    if (state.v === 'a_done') {
+      state.form = null;
+      state.hist = ['home'];
+      return go('stock', 1);
+    }
     back ? returnTo(back) : render();
   },
   ratherused(d) {

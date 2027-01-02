@@ -3025,8 +3025,9 @@ li:has(> .more) {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 10px;
   align-items: center;
+  align-content: center;
   text-align: left;
-  font-size: 22px;
+  font-size: 20px;
   padding: 10px 12px 10px var(--inset);
   border: 0;
   border-radius: 0;
@@ -3056,6 +3057,253 @@ li:has(> .more) {
   font-size: 16px;
   color: var(--soft);
 }
+/* ---- The form in which something is added or edited, see docs/forms.md: cards of rows, all built alike: a small caption, what is
+   entered below it, and at the right what a tap does (a pencil: type, an arrow: another screen, a cross: take it away) ---- */
+.formcard {
+  overflow: hidden;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+#phone .formcard.partin {
+  gap: 0;
+}
+.formcard > * {
+  position: relative;
+  padding: 12px 12px 12px var(--inset);
+}
+.formcard > * + * {
+  border-top: 1px solid var(--hair);
+}
+.typing .formcard > * {
+  border-top: 0;
+}
+.formcard :is(.lab, .picrow > h2, small) {
+  gap: 2px;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+#phone .formcard .lab input,
+#phone .formcard .notein textarea {
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 20px;
+  font-weight: 600;
+}
+#phone .formcard .notein textarea {
+  height: auto;
+  padding-block: 3px;
+  font-weight: 500;
+}
+.formcard :is(input, textarea)::placeholder {
+  font-weight: 400;
+}
+.formcard .lab > input[type='text'] {
+  padding-right: 44px;
+}
+.formcard .lab > .ic,
+.formcard > button > .ic {
+  position: absolute;
+  top: calc(50% - 12px);
+  right: 16px;
+  width: 24px;
+  height: 24px;
+  color: var(--line);
+  pointer-events: none;
+}
+.formcard .lab:focus-within > .ic {
+  visibility: hidden;
+}
+/* the whole row shows where he types, as the field itself has no frame */
+.formcard > :is(.lab, .notef):has(> input:focus, textarea:focus) {
+  border-radius: calc(var(--radius) - 1px);
+  background: var(--fill);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+#phone .formcard > button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  border-width: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 20px;
+  text-align: left;
+}
+#phone .formcard > * + button {
+  border-top: 1px solid var(--hair);
+}
+#phone .formcard > button:active {
+  background: var(--fill);
+  box-shadow: none;
+  transform: none;
+}
+.formcard .seg {
+  margin: 6px 0 4px -8px;
+}
+.formcard .seg button {
+  font-size: 16px;
+}
+.formcard .notein {
+  grid-template-columns: minmax(0, 1fr) 56px;
+  margin-top: 2px;
+}
+/* beside the caption and the first line, and it stays there however long the note gets */
+#phone .formcard .notein button {
+  align-self: start;
+  height: 56px;
+  margin-top: -24px;
+  border-color: transparent;
+}
+#phone .formcard .notein button:not(.on) {
+  background: var(--fill);
+}
+.formcard .notein .ic {
+  width: 28px;
+  height: 28px;
+}
+#phone .formcard .notef:has(textarea:focus) .notein button:not(.on) {
+  background: var(--bg);
+}
+.countrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+}
+.countrow h2 {
+  font-size: 20px;
+  text-wrap: balance;
+}
+.countrow .num {
+  grid-template-columns: 56px 76px 56px;
+  gap: 6px;
+}
+#phone .countrow .num button {
+  min-height: 56px;
+  font-size: 20px;
+}
+#phone .countrow .num input {
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--rim);
+  background: var(--bg);
+  font-size: 26px;
+}
+#phone .countrow .num input:focus {
+  border-color: var(--accent);
+}
+.countrow .limit {
+  grid-column: 1/-1;
+  margin-top: 8px;
+}
+.picrow {
+  display: grid;
+  gap: 10px;
+}
+.formcard > .picrow {
+  padding: 12px var(--inset) 18px;
+}
+/* as high as each other, and as wide as each one is */
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.thumbs > div {
+  position: relative;
+}
+#phone .thumbs img {
+  max-height: none;
+  min-width: 72px;
+  height: 112px;
+}
+#phone .thumbs button + button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.thumbs button + button .ic {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ways .pick {
+  min-height: 56px;
+  padding-inline: 16px 8px;
+  border-color: transparent;
+  background: var(--fill);
+  font-size: 18px;
+}
+.ways .pick .ic {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+.coderow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px;
+  align-items: center;
+}
+.coderow span {
+  font-weight: 600;
+}
+#phone .coderow button {
+  grid-area: 1/2/3/3;
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  margin-right: -12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--line);
+}
+.coderow .ic {
+  width: 24px;
+  height: 24px;
+}
+.links.dropit {
+  justify-content: center;
+}
+@media (max-width: 345px) {
+  .countrow .num {
+    grid-template-columns: 50px 56px 50px;
+  }
+  .countrow h2 {
+    font-size: 17px;
+  }
+  .ways .pick {
+    gap: 8px;
+    padding-inline: 10px 4px;
+    font-size: 17px;
+  }
+}
 /* on or off, at the end of a row; the row itself is the button */
 .switch {
   position: relative;
@@ -3082,7 +3330,7 @@ li:has(> .more) {
   background: var(--on-accent);
   transform: translateX(22px);
 }
-#phone #reclaimed {
+#phone .check [role='switch'] {
   min-height: 64px;
 }
 .hint {

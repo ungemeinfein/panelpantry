@@ -177,8 +177,9 @@ const projectRow = (pr) => {
     dots: dotsButton('projectmenu', pr.id, esc(pr.name), { id: `more-project-${pr.id}` }),
   });
 };
-const projectField = (k, label, value, go) =>
-  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="60" enterkeyhint="next" id="n-np.${k}" data-in="np.${k}" data-go="${go}" value="${esc(value)}"></label>`;
+const projectField = (k, label, value, go) => textRow(label, `np.${k}`, value, go, ' maxlength="60"');
+const dateRow = (k, label, value) =>
+  `<label class="lab">${label}<input type="date" id="n-np.${k}" data-in="np.${k}" value="${esc(value)}"></label>`;
 // so many finished projects are shown under the others, older ones have a page of their own
 const DONE_SHOWN = 5;
 let copiedText = ''; // the shopping list as it was last copied, where nothing can be shared
@@ -252,18 +253,16 @@ Object.assign(screens, {
     };
   },
   p_name() {
-    const np = state.np,
-      pic = state.pics[np.pic];
+    const np = state.np;
     return {
-      h: `<h1>${np.id ? tr('Edit project') : tr('New project')}</h1><div class="partin details">${projectField('name', tr('Project title'), np.name, 'nextdetail')}${projectField('client', tr('Client (optional)'), np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', tr`Letters on its cuts, as in ${`${esc(np.let) || 'AB'}1`}`, np.let, 'saveproject') : ''}</div>
-${np.id ? `<div class="lab">${tr('Status')}${statusSwitch(np, 'pickstatus', np.status || statusOf(projectById(np.id) || {}))}</div>` : ''}<label class="lab">${tr('Created')}<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
-<label class="lab">${tr('Delivery date (optional)')}<input type="date" id="n-np.due" data-in="np.due" value="${esc(np.due)}"></label>
-${
-  pic
-    ? `<div class="pics"><div><img src="${esc(pic)}" alt="${tr('Picture of the project')}"><button data-a="nopicture">${tr('Remove picture')}</button></div></div>`
-    : ''
-}<label class="pick">${icon('camera')}${pic ? tr('Choose another picture') : tr('Add a picture')}<input type="file" accept="image/*" id="picture"></label>
-${noteField('np.note', np.note, tr('Note'))}`,
+      h: `<h1>${np.id ? tr('Edit project') : tr('New project')}</h1><div class="formcard partin">${projectField('name', tr('Project title'), np.name, 'nextdetail')}${projectField('client', tr('Client (optional)'), np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', tr`Letters on its cuts, as in ${`${esc(np.let) || 'AB'}1`}`, np.let, 'saveproject') : ''}</div>
+${formCard(
+  np.id
+    ? `<div class="lab">${tr('Status')}${statusSwitch(np, 'pickstatus', np.status || statusOf(projectById(np.id) || {}))}</div>`
+    : '',
+  dateRow('date', tr('Created'), np.date),
+  dateRow('due', tr('Delivery date (optional)'), np.due),
+)}${formCard(pictureRow(np.pic ? [np.pic] : [], 'nopicture', 1))}${formCard(noteField('np.note', np.note, tr('Note')))}${np.id ? deleteLink('carddrop', np.id) : ''}`,
       b: `<button class="main" id="next" data-a="saveproject">${np.id ? tr('Save') : tr('Next')}</button>`,
     };
   },

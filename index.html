@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-thy8wpL3nwjA/Egag9Rxr/0SuZ2HZnX++Aa5p1sP4OA=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3q2k7n9ciGdh/B2cpNd0kOS4PLZINJlt1cfBTvYjLAs=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -3042,8 +3042,9 @@ li:has(> .more) {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 10px;
   align-items: center;
+  align-content: center;
   text-align: left;
-  font-size: 22px;
+  font-size: 20px;
   padding: 10px 12px 10px var(--inset);
   border: 0;
   border-radius: 0;
@@ -3073,6 +3074,253 @@ li:has(> .more) {
   font-size: 16px;
   color: var(--soft);
 }
+/* ---- The form in which something is added or edited, see docs/forms.md: cards of rows, all built alike: a small caption, what is
+   entered below it, and at the right what a tap does (a pencil: type, an arrow: another screen, a cross: take it away) ---- */
+.formcard {
+  overflow: hidden;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+#phone .formcard.partin {
+  gap: 0;
+}
+.formcard > * {
+  position: relative;
+  padding: 12px 12px 12px var(--inset);
+}
+.formcard > * + * {
+  border-top: 1px solid var(--hair);
+}
+.typing .formcard > * {
+  border-top: 0;
+}
+.formcard :is(.lab, .picrow > h2, small) {
+  gap: 2px;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+#phone .formcard .lab input,
+#phone .formcard .notein textarea {
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 20px;
+  font-weight: 600;
+}
+#phone .formcard .notein textarea {
+  height: auto;
+  padding-block: 3px;
+  font-weight: 500;
+}
+.formcard :is(input, textarea)::placeholder {
+  font-weight: 400;
+}
+.formcard .lab > input[type='text'] {
+  padding-right: 44px;
+}
+.formcard .lab > .ic,
+.formcard > button > .ic {
+  position: absolute;
+  top: calc(50% - 12px);
+  right: 16px;
+  width: 24px;
+  height: 24px;
+  color: var(--line);
+  pointer-events: none;
+}
+.formcard .lab:focus-within > .ic {
+  visibility: hidden;
+}
+/* the whole row shows where he types, as the field itself has no frame */
+.formcard > :is(.lab, .notef):has(> input:focus, textarea:focus) {
+  border-radius: calc(var(--radius) - 1px);
+  background: var(--fill);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+#phone .formcard > button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  border-width: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 20px;
+  text-align: left;
+}
+#phone .formcard > * + button {
+  border-top: 1px solid var(--hair);
+}
+#phone .formcard > button:active {
+  background: var(--fill);
+  box-shadow: none;
+  transform: none;
+}
+.formcard .seg {
+  margin: 6px 0 4px -8px;
+}
+.formcard .seg button {
+  font-size: 16px;
+}
+.formcard .notein {
+  grid-template-columns: minmax(0, 1fr) 56px;
+  margin-top: 2px;
+}
+/* beside the caption and the first line, and it stays there however long the note gets */
+#phone .formcard .notein button {
+  align-self: start;
+  height: 56px;
+  margin-top: -24px;
+  border-color: transparent;
+}
+#phone .formcard .notein button:not(.on) {
+  background: var(--fill);
+}
+.formcard .notein .ic {
+  width: 28px;
+  height: 28px;
+}
+#phone .formcard .notef:has(textarea:focus) .notein button:not(.on) {
+  background: var(--bg);
+}
+.countrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+}
+.countrow h2 {
+  font-size: 20px;
+  text-wrap: balance;
+}
+.countrow .num {
+  grid-template-columns: 56px 76px 56px;
+  gap: 6px;
+}
+#phone .countrow .num button {
+  min-height: 56px;
+  font-size: 20px;
+}
+#phone .countrow .num input {
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--rim);
+  background: var(--bg);
+  font-size: 26px;
+}
+#phone .countrow .num input:focus {
+  border-color: var(--accent);
+}
+.countrow .limit {
+  grid-column: 1/-1;
+  margin-top: 8px;
+}
+.picrow {
+  display: grid;
+  gap: 10px;
+}
+.formcard > .picrow {
+  padding: 12px var(--inset) 18px;
+}
+/* as high as each other, and as wide as each one is */
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.thumbs > div {
+  position: relative;
+}
+#phone .thumbs img {
+  max-height: none;
+  min-width: 72px;
+  height: 112px;
+}
+#phone .thumbs button + button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.thumbs button + button .ic {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ways .pick {
+  min-height: 56px;
+  padding-inline: 16px 8px;
+  border-color: transparent;
+  background: var(--fill);
+  font-size: 18px;
+}
+.ways .pick .ic {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+.coderow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px;
+  align-items: center;
+}
+.coderow span {
+  font-weight: 600;
+}
+#phone .coderow button {
+  grid-area: 1/2/3/3;
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  margin-right: -12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--line);
+}
+.coderow .ic {
+  width: 24px;
+  height: 24px;
+}
+.links.dropit {
+  justify-content: center;
+}
+@media (max-width: 345px) {
+  .countrow .num {
+    grid-template-columns: 50px 56px 50px;
+  }
+  .countrow h2 {
+    font-size: 17px;
+  }
+  .ways .pick {
+    gap: 8px;
+    padding-inline: 10px 4px;
+    font-size: 17px;
+  }
+}
 /* on or off, at the end of a row; the row itself is the button */
 .switch {
   position: relative;
@@ -3099,7 +3347,7 @@ li:has(> .more) {
   background: var(--on-accent);
   transform: translateX(22px);
 }
-#phone #reclaimed {
+#phone .check [role='switch'] {
   min-height: 64px;
 }
 .hint {
@@ -6617,9 +6865,6 @@ const DE = {
   'Letters on its cuts, as in {0}': 'Buchstaben auf seinen Zuschnitten, wie in {0}',
   'Delivery date (optional)': 'Lieferdatum (optional)',
   'Picture of the project': 'Bild des Projekts',
-  'Remove picture': 'Bild entfernen',
-  'Choose another picture': 'Anderes Bild wählen',
-  'Add a picture': 'Bild hinzufügen',
   Save: 'Speichern',
   'Release all {0}': 'Alle {0} freigeben',
   'Release both': 'Beide freigeben',
@@ -6912,11 +7157,6 @@ const DE = {
   'Edit piece': 'Stück bearbeiten',
   'Check and save': 'Prüfen und speichern',
   'Grain {0}. Switch': 'Maserung {0}. Wechseln',
-  'Show photo {0} full screen': 'Foto {0} in voller Größe zeigen',
-  'Remove photo {0}': 'Foto {0} entfernen',
-  'Take another photo': 'Noch ein Foto machen',
-  'Will be remembered as a full sheet': 'Wird als ganze Platte gemerkt',
-  'Remember {0} as a full sheet': '{0} als ganze Platte merken',
   'You already have one of these': 'So eins hast du schon',
   'You already have {0} of these': 'Davon hast du schon {0}',
   'Together that makes {0}.': 'Zusammen sind das {0}.',
@@ -7336,7 +7576,6 @@ const DE = {
   'Other colours': 'Andere Farbtöne',
   '1 colour': '1 Farbton',
   '{0} colours': '{0} Farbtöne',
-  'How many of them are open?': 'Wie viele davon sind offen?',
   'Specify name': 'Namen angeben',
   'Such as Radiator paint': 'Zum Beispiel Heizkörperlack',
   'Call it {0}': '{0} nennen',
@@ -7360,10 +7599,15 @@ const DE = {
   'nothing entered': 'nichts eingetragen',
   Pictures: 'Bilder',
   'Show picture {0} full screen': 'Bild {0} in voller Größe zeigen',
+  Camera: 'Kamera',
+  'Item number': 'Artikelnummer',
+  'e.g. 10-235': 'z. B. 10-235',
+  'Already open': 'Schon offen',
+  Scan: 'Scannen',
+  'Remove barcode {0}': 'Barcode {0} entfernen',
+  'Remember this size as a full sheet': 'Diese Größe als ganze Platte merken',
   'Remove picture {0}': 'Bild {0} entfernen',
-  Photo: 'Foto',
   Gallery: 'Galerie',
-  'Item number (optional)': 'Artikelnummer (optional)',
   'Enter the size first.': 'Gib zuerst die Größe ein.',
   'Pick one of the colours first.': 'Wähle zuerst einen der Farbtöne.',
   'There is no RAL colour like that.': 'Diesen RAL-Farbton gibt es nicht.',
@@ -12220,6 +12464,8 @@ const ICONS = {
     can: 'M10 2h5v3h-5zM9 6h7v2H9zM7 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1zm2 2v4h7v-4zM6 2h2v2H6zM3 1h2v2H3zM3 4h2v2H3z',
     camera:
       'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z',
+    image:
+      'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z',
     mic: 'M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z',
     stop: 'M6 6h12v12H6z',
     receipt:
@@ -14014,6 +14260,18 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.126',
+    '2 Jan 2027, 09:30',
+    [
+      'Editing hardware, paint, wood and projects looks the same everywhere now, and so does “Check and save”: cards of rows, each with a small caption. An arrow at the right leads to a question, a pencil means type it here.',
+      'The quantity and its −1 and +1 are on one line, with “Already open” right below for boxes, buckets, tins and cans.',
+      'Pictures are small previews beside each other, each with a cross to take it away. “Camera” and “Gallery” are there for wood and projects too.',
+      'Note, item number and barcode share one card. A tap anywhere on a row starts typing, and the row lights up.',
+      'A piece of wood and a project can also be deleted while editing them, at the very bottom, as hardware and paint already could.',
+      '“Remember this size as a full sheet” is a switch below “Reclaimed”.',
+    ],
+  ],
   [
     '0.125.2',
     '1 Jan 2027, 22:24',
@@ -16376,6 +16634,28 @@ const countInput = (path, q, go) => {
     n = pieceCount(q, most, least);
   return `<div class="num count"><button data-a="step" data-k="${path}" data-v="-1" id="less" aria-label="${tr('One fewer')}"${n <= least ? ' disabled' : ''}>−1</button><label><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" id="n-${path}" data-in="${path}" data-go="${go}" value="${n}" aria-label="${tr('Number of pieces')}"></label><button data-a="step" data-k="${path}" data-v="1" id="plus" aria-label="${tr('One more')}"${n >= most ? ' disabled' : ''}>+1</button></div><p class="limit" id="limit" role="status"${n < most || !most ? ' hidden' : ''}>${path === 'sup.o' ? tr('That’s all of them') : path === 'take.q' ? (most < pieceById(state.id).q ? tr('The others are reserved') : tr('That’s all of them')) : most === MOST ? MOST_TEXT : tr`${most} is the most`}</p>`;
 };
+// ---- The form in which something is added or edited: cards of rows, each with its small caption, see docs/forms.md
+const formCard = (...rows) => `<div class="formcard">${rows.join('')}</div>`;
+// one line of text in such a card; more = further attributes
+const textRow = (label, id, value, go, more = '') =>
+  `<label class="lab">${label}<input type="text" autocomplete="off" enterkeyhint="next" id="n-${id}" data-in="${id}" data-go="${go}" value="${esc(value ?? '')}"${more}>${icon('edit')}</label>`;
+const countRow = (label, path, q) =>
+  `<section class="countrow"><h2>${label}</h2>${countInput(path, q, 'typed')}</section>`;
+// keys = of its pictures, some of which may not have arrived yet; remove = what takes one away; most = 1: a new one takes the place of the old
+const pictureRow = (keys, remove, most = MAXPICS) => {
+  const there = keys.map((k, at) => ({ src: state.pics[k], at })).filter((x) => x.src);
+  return `<section class="picrow"><h2>${tr('Pictures')}</h2>${
+    there.length
+      ? `<div class="pics thumbs">${there.map(({ src, at }, i) => `<div><button data-a="look" data-v="${i}" aria-label="${tr`Show picture ${i + 1} full screen`}"><img src="${esc(src)}" alt=""></button><button data-a="${remove}" data-v="${at}" aria-label="${tr`Remove picture ${i + 1}`}">${icon('clear')}</button></div>`).join('')}</div>` // prettier-ignore
+      : ''
+  }${
+    there.length < most || most === 1
+      ? `<div class="ways"><label class="pick">${icon('camera')}${tr('Camera')}<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">${icon('image')}${tr('Gallery')}<input type="file" accept="image/*"${most > 1 ? ' multiple' : ''} id="gallery"></label></div>` // prettier-ignore
+      : ''
+  }</section>`;
+};
+// the last thing on such a screen, for what is there already
+const deleteLink = (action, id) => `<div class="links dropit">${actionButton(action, id, tr('Delete'), 'link')}</div>`;
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {
   const v = toNumber(input.value),
@@ -17370,20 +17650,8 @@ ${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${
       r = (v, k, t) =>
         `<button id="r-${v}" data-a="fix" data-v="${v}" aria-label="${tr`Change ${k}: ${esc(t)}`}"><small>${k}</small><span>${esc(t)}</span>${icon('more')}</button>`;
     return {
-      h: `${f.id ? `<h1 class="vh">${tr('Edit piece')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${r('a_mat', tr('Material'), nameShown(f.m))}${r('a_thick', tr('Thickness'), mmText(f.t))}${r('a_len', tr('Size'), sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="${tr`Grain ${grainSide(grain)}. Switch`}"><small>${tr('Grain')}</small><span>${upperFirst(grainHtml(grain))}</span>${icon('swap')}</button>` : ''}${r('a_loc', tr('Location'), nameShown(f.loc))}${f.left ? '' : `<button id="reclaimed" data-a="reclaimed" role="switch" aria-checked="${!!f.re}"><span>${tr('Reclaimed')}</span><i class="switch"></i></button>`}</div>
-<h2>${tr('Quantity')}</h2>${countInput('form.q', f.q, 'typed')}
-${
-  photosOf(f).length
-    ? `<h2>${tr('Photos')}</h2><div class="col2 pics">${photosOf(f)
-        .map(
-          (d, i) =>
-            `<div><button data-a="look" data-v="${i}" aria-label="${tr`Show photo ${i + 1} full screen`}"><img src="${esc(d)}" alt=""></button><button data-a="nophoto" data-v="${i}" aria-label="${tr`Remove photo ${i + 1}`}">${tr('Remove')}</button></div>`,
-        )
-        .join('')}</div>`
-    : ''
-}${photosOf(f).length < MAXPICS ? `<label class="pick">${icon('camera')}${photosOf(f).length ? tr('Take another photo') : tr('Take a photo')}<input type="file" accept="image/*" capture="environment" id="camera"></label>` : ''}
-${noteField('form.note', f.note, tr('Note'))}
-${!f.left && !f.id && !(m && m.full.length) ? `<button id="rem" data-a="rem" class="${f.rem ? 'on' : ''}" aria-pressed="${!!f.rem}">${f.rem ? tr('Will be remembered as a full sheet') : tr`Remember ${sizeText({ l: L, w: W })} as a full sheet`}</button>` : ''}`,
+      h: `${f.id ? `<h1 class="vh">${tr('Edit piece')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${r('a_mat', tr('Material'), nameShown(f.m))}${r('a_thick', tr('Thickness'), mmText(f.t))}${r('a_len', tr('Size'), sizeText({ l: L, w: W }))}${showsGrain(f.m) ? `<button id="r-grain" data-a="swap" aria-label="${tr`Grain ${grainSide(grain)}. Switch`}"><small>${tr('Grain')}</small><span>${upperFirst(grainHtml(grain))}</span>${icon('swap')}</button>` : ''}${r('a_loc', tr('Location'), nameShown(f.loc))}${f.left ? '' : switchLine('reclaimed', tr('Reclaimed'), f.re)}${!f.left && !f.id && !(m && m.full.length) ? switchLine('rem', tr('Remember this size as a full sheet'), f.rem) : ''}</div>
+${formCard(countRow(tr('Quantity'), 'form.q', f.q))}${formCard(pictureRow(f.photos || [], 'nophoto'))}${formCard(noteField('form.note', f.note, tr('Note')))}${f.id ? deleteLink('deletepiece', f.id) : ''}`,
       b: nextButton(tr('Save')),
     };
   },
@@ -17633,6 +17901,9 @@ ${priceInput('cut', '', tr('Price per cut metre, €'), cutPrice(m))}
     };
   },
 };
+// on or off, as a line of "Check and save"
+const switchLine = (a, t, on) =>
+  `<button id="${a}" data-a="${a}" role="switch" aria-checked="${!!on}"><span>${t}</span><i class="switch"></i></button>`;
 const writeOn = (n, more, left) =>
   n === 1
     ? more
@@ -18002,8 +18273,9 @@ const projectRow = (pr) => {
     dots: dotsButton('projectmenu', pr.id, esc(pr.name), { id: `more-project-${pr.id}` }),
   });
 };
-const projectField = (k, label, value, go) =>
-  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="60" enterkeyhint="next" id="n-np.${k}" data-in="np.${k}" data-go="${go}" value="${esc(value)}"></label>`;
+const projectField = (k, label, value, go) => textRow(label, `np.${k}`, value, go, ' maxlength="60"');
+const dateRow = (k, label, value) =>
+  `<label class="lab">${label}<input type="date" id="n-np.${k}" data-in="np.${k}" value="${esc(value)}"></label>`;
 // so many finished projects are shown under the others, older ones have a page of their own
 const DONE_SHOWN = 5;
 let copiedText = ''; // the shopping list as it was last copied, where nothing can be shared
@@ -18077,18 +18349,16 @@ Object.assign(screens, {
     };
   },
   p_name() {
-    const np = state.np,
-      pic = state.pics[np.pic];
+    const np = state.np;
     return {
-      h: `<h1>${np.id ? tr('Edit project') : tr('New project')}</h1><div class="partin details">${projectField('name', tr('Project title'), np.name, 'nextdetail')}${projectField('client', tr('Client (optional)'), np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', tr`Letters on its cuts, as in ${`${esc(np.let) || 'AB'}1`}`, np.let, 'saveproject') : ''}</div>
-${np.id ? `<div class="lab">${tr('Status')}${statusSwitch(np, 'pickstatus', np.status || statusOf(projectById(np.id) || {}))}</div>` : ''}<label class="lab">${tr('Created')}<input type="date" id="n-np.date" data-in="np.date" value="${esc(np.date)}"></label>
-<label class="lab">${tr('Delivery date (optional)')}<input type="date" id="n-np.due" data-in="np.due" value="${esc(np.due)}"></label>
-${
-  pic
-    ? `<div class="pics"><div><img src="${esc(pic)}" alt="${tr('Picture of the project')}"><button data-a="nopicture">${tr('Remove picture')}</button></div></div>`
-    : ''
-}<label class="pick">${icon('camera')}${pic ? tr('Choose another picture') : tr('Add a picture')}<input type="file" accept="image/*" id="picture"></label>
-${noteField('np.note', np.note, tr('Note'))}`,
+      h: `<h1>${np.id ? tr('Edit project') : tr('New project')}</h1><div class="formcard partin">${projectField('name', tr('Project title'), np.name, 'nextdetail')}${projectField('client', tr('Client (optional)'), np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', tr`Letters on its cuts, as in ${`${esc(np.let) || 'AB'}1`}`, np.let, 'saveproject') : ''}</div>
+${formCard(
+  np.id
+    ? `<div class="lab">${tr('Status')}${statusSwitch(np, 'pickstatus', np.status || statusOf(projectById(np.id) || {}))}</div>`
+    : '',
+  dateRow('date', tr('Created'), np.date),
+  dateRow('due', tr('Delivery date (optional)'), np.due),
+)}${formCard(pictureRow(np.pic ? [np.pic] : [], 'nopicture', 1))}${formCard(noteField('np.note', np.note, tr('Note')))}${np.id ? deleteLink('carddrop', np.id) : ''}`,
       b: `<button class="main" id="next" data-a="saveproject">${np.id ? tr('Save') : tr('Next')}</button>`,
     };
   },
@@ -19166,11 +19436,13 @@ const actions = {
       p =
         state.v === 'a_done'
           ? state.form
-          : state.v === 'project'
-            ? { photos: [currentProject().pic] }
-            : SUPPLY_SCREENS.includes(state.v)
-              ? { photos: (d.s ? supplyById(+d.s) : state.sup).pics }
-              : pieceById(state.id),
+          : state.v === 'p_name'
+            ? { photos: [state.np.pic] }
+            : state.v === 'project'
+              ? { photos: [currentProject().pic] }
+              : SUPPLY_SCREENS.includes(state.v)
+                ? { photos: (d.s ? supplyById(+d.s) : state.sup).pics }
+                : pieceById(state.id),
       a = photosOf(p),
       shut = `<button id="shut" data-a="shut">${tr('Close')}</button>`;
     f.className = '';
@@ -20072,20 +20344,22 @@ Object.assign(actions, {
             : '',
           pr.plan.length ? tr('What is reserved for it is free again.') : '',
           buy ? tr('It also goes off the shopping list.') : '',
-          pr.done ? '' : tr('If it is finished, mark it as done instead, so you can still look it up.'),
+          pr.done || state.v === 'p_name'
+            ? ''
+            : tr('If it is finished, mark it as done instead, so you can still look it up.'),
         ]
           .filter(Boolean)
           .join(' '),
       ],
       it('surelydropproject', 'bin', tr('Delete'), pr.id) +
-        (pr.done ? '' : it('cardstatus', 'tick', tr('It is done'), 'done', pr.id)),
+        (pr.done || state.v === 'p_name' ? '' : it('cardstatus', 'tick', tr('It is done'), 'done', pr.id)),
     );
   },
   surelydropproject(d) {
     leaveOverlays();
     const pr = projectById(+d.v);
     if (!pr) return render();
-    const onPage = state.v === 'project';
+    const onPage = ['project', 'p_name'].includes(state.v);
     rememberUndo(tr`Deleted ${pr.name}.`);
     state.projects = state.projects.filter((x) => x !== pr);
     forgetProject(pr.id);
@@ -21329,7 +21603,7 @@ const supplyPills = (v) => {
   return s.fix ? '' : answerPills(...all);
 };
 const supplyField = (k, label, value, go, more = '') =>
-  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${['no', 'col'].includes(k) ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
+  `<label class="lab">${label}<input type="text" autocomplete="off" maxlength="${k === 'col' ? 40 : 60}" enterkeyhint="next" id="n-sup.${k}" data-in="sup.${k}" data-go="${go}" value="${esc(value ?? '')}"${more}></label>`;
 // Below the field, as cards: the colour he has, then all to browse, or the ones that fit what is typed so far. Transparent comes first,
 // wide, as it isn't one of RAL's and nobody should have to look for it
 const clearFits = (text) => {
@@ -21372,19 +21646,28 @@ const paintRal = () => {
   $('view').scrollTop = 0; // the best ones are on top
   $('ralsaid').textContent = title; // read out, without the cards
 };
-// at the end of "Check and save": the barcodes it has, or a way to scan the first
-const eanLinks = (s) =>
+// in "Check and save": the barcodes it has, or a way to scan the first
+const barcodeRows = (s) =>
   s.eans?.length
-    ? `<section class="field"><h2>${tr('Barcode')}</h2>${s.eans.map((x) => `<div class="links"><span>${x}</span>${actionButton('forgetean', x, tr('Remove'), 'link')}</div>`).join('')}</section>`
+    ? s.eans.map(
+        (x) =>
+          `<div class="coderow"><small>${tr('Barcode')}</small><span>${x}</span><button data-a="forgetean" data-v="${x}" aria-label="${tr`Remove barcode ${x}`}">${icon('clear')}</button></div>`,
+      )
     : SCANNER
-      ? `<section class="field"><h2>${tr('Barcode')}</h2>${actionButton('supplyfix', 'u_scan', `${icon('barcode')}<span>${tr('Scan the barcode')}</span>`)}</section>`
-      : '';
+      ? [
+          actionButton(
+            'supplyfix',
+            'u_scan',
+            `<small>${tr('Barcode')}</small><span>${tr('Scan')}</span>${icon('barcode')}`,
+          ),
+        ]
+      : [];
 const waysHtml = (label, action, now, choices) =>
   `<div class="seg${choices.length > 2 ? ' holds' : ''}" role="group" aria-label="${label}">${choices.map(([v, t]) => `<button id="is-${v}" data-a="${action}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
 
 // how many there are, and how many of them are open, as in “3 buckets, 1 open”; also for adding to one that is there, see supply-twin.js
 const countSupply = (x) =>
-  `<section class="field"><h2>${tr('Quantity')}</h2>${countInput('sup.q', x.q, 'typed')}</section>${x.k === 'piece' ? '' : `<section class="field"><h2>${tr('How many of them are open?')}</h2>${countInput('sup.o', x.o, 'typed')}</section>`}`;
+  formCard(countRow(tr('Quantity'), 'sup.q', x.q), x.k === 'piece' ? '' : countRow(tr('Already open'), 'sup.o', x.o));
 
 Object.assign(screens, {
   // screws, bolts and nails are one answer, as they are sold alike; which of them it is stands above their size
@@ -21504,7 +21787,6 @@ Object.assign(screens, {
   },
   u_form() {
     const s = state.sup,
-      pics = s.pics.filter((k) => state.pics[k]),
       steps = stepsOf(s),
       lost = [...lostWithType(s), ...lostWithKind(s)].map((x, i) =>
         (i ? midSentence(x) : x).replace('RAL ', 'RAL\u00a0'),
@@ -21515,16 +21797,11 @@ Object.assign(screens, {
           : '';
     return {
       h: `${s.id ? `<h1 class="vh">${inPaint(s) ? tr('Edit paint') : tr('Edit hardware')}</h1>` : `<h1>${tr('Check and save')}</h1>`}<div class="check">${row('u_kind', tr('Kind'), kindName(s))}${row('u_name', tr('Name'), s.name.trim())}${row('u_type', tr('Type'), typeName(s))}${row('u_size', tr('Size'), sizeAnswer(s))}${row('u_head', tr('Head and drive'), headAndDrive(s))}${row('u_ral', tr('Colour'), colourText({ ...s, ral: readColour(s.ral) }), colourDot({ ...s, ral: readColour(s.ral) }))}${row('u_base', hasSheen(s) ? tr('Sheen and base') : tr('Base'), sheenAndBase(s))}${row('u_loc', tr('Location'), nameShown(s.loc))}</div>${lost.length ? `<p class="lost">${tr`Removed when you save: ${esc(lost.join(', '))}`}</p>` : ''}
-${countSupply(s)}
-<section class="field"><h2>${tr('Pictures')}</h2>${
-        pics.length
-          ? `<div class="col2 pics">${pics.map((k, i) => `<div><button data-a="look" data-v="${i}" aria-label="${tr`Show picture ${i + 1} full screen`}"><img src="${esc(state.pics[k])}" alt=""></button><button data-a="nosupplypicture" data-v="${i}" aria-label="${tr`Remove picture ${i + 1}`}">${tr('Remove')}</button></div>`).join('')}</div>` // prettier-ignore
-          : ''
-      }${
-        pics.length < MAXPICS
-          ? `<div class="col2"><label class="pick">${icon('camera')}${tr('Photo')}<input type="file" accept="image/*" capture="environment" id="camera"></label><label class="pick">${tr('Gallery')}<input type="file" accept="image/*" multiple id="gallery"></label></div>` // prettier-ignore
-          : ''
-      }</section>${noteField('sup.note', s.note, tr('Note'))}<div class="partin details">${supplyField('no', tr('Item number (optional)'), s.no, 'typed')}</div>${eanLinks(s)}${s.id ? `<div class="links">${actionButton('dropsupply', s.id, tr('Delete'), 'link')}</div>` : ''}`,
+${countSupply(s)}${formCard(pictureRow(s.pics, 'nosupplypicture'))}${formCard(
+        noteField('sup.note', s.note, tr('Note')),
+        textRow(tr('Item number'), 'sup.no', s.no, 'typed', ` maxlength="40" placeholder="${tr('e.g. 10-235')}"`),
+        ...barcodeRows(s),
+      )}${s.id ? deleteLink('dropsupply', s.id) : ''}`,
       b: `<button class="main" id="next" data-a="savesupply">${tr('Save')}</button>`,
     };
   },
@@ -26955,7 +27232,7 @@ document.addEventListener('change', (e) => {
   }
   if (e.target.id === 'restore') return readBackup(e.target.files[0]);
   if (e.target.id === 'barsphoto') return readBarsPhoto(e.target.files[0]);
-  if (e.target.id === 'picture') return addProjectPicture(e.target.files[0]);
+  if (e.target.type === 'file' && state.v === 'p_name') return addProjectPicture(e.target.files[0]);
   if ('receipts' in e.target.dataset) return addReceipts([...e.target.files]);
   if (e.target.type === 'file') addPhotos([...e.target.files]);
 });
@@ -28357,7 +28634,8 @@ Object.assign(actions, {
     if (state.v === 'piece' && +d.v !== state.id) actions.open({ v: d.v }); // a similar one: its page, as for everything else in this menu
     const p = pieceById(+d.v);
     if (!p) return;
-    const all = p.q > 2,
+    const editing = state.v === 'a_done', // there the number can be changed right away, and nothing was used while it is being edited
+      all = p.q > 2,
       owners = plannedFor(p.id).map(({ pr }) => projectHtml(pr)),
       it = (go, i, t, small) =>
         `<li><button data-a="${go}" data-v="${p.id}" data-n="${d.n || 0}" id="d-${go}">${icon(i)}<span>${t}${small ? `<small>${small}</small>` : ''}</span></button></li>`;
@@ -28367,9 +28645,11 @@ Object.assign(actions, {
         `${plateHtml(p)} ${sizeText(p)}, ${esc(pieceName(p))}`,
         [
           MISTAKES,
-          p.q > 1
-            ? tr('If you used them, mark them as used instead, so your statistics stay right.')
-            : tr('If you used it, mark it as used instead, so your statistics stay right.'),
+          editing
+            ? ''
+            : p.q > 1
+              ? tr('If you used them, mark them as used instead, so your statistics stay right.')
+              : tr('If you used it, mark it as used instead, so your statistics stay right.'),
           owners.length &&
             (onPiece(p.id).some((x) => x.c)
               ? tr`Reserved for ${andList(owners)}: that is cancelled, and the parts are open again.`
@@ -28379,8 +28659,8 @@ Object.assign(actions, {
           .join(' '),
       ],
       it('surelydelete', 'bin', p.q === 1 ? tr('Delete') : all ? tr`Delete all ${p.q}` : tr('Delete both')) +
-        it('ratherused', 'tick', tr('I used it')) +
-        (p.q > 1 ? it('ratheredit', 'edit', tr('Only some are wrong'), tr('Change the quantity')) : ''),
+        (editing ? '' : it('ratherused', 'tick', tr('I used it'))) +
+        (p.q > 1 && !editing ? it('ratheredit', 'edit', tr('Only some are wrong'), tr('Change the quantity')) : ''),
     );
   },
   surelydelete(d) {
@@ -28392,6 +28672,11 @@ Object.assign(actions, {
     forgetPiece(p);
     state.stock = state.stock.filter((x) => x !== p);
     tidyProjects(); // what was reserved on it is open again
+    if (state.v === 'a_done') {
+      state.form = null;
+      state.hist = ['home'];
+      return go('stock', 1);
+    }
     back ? returnTo(back) : render();
   },
   ratherused(d) {
@@ -33450,7 +33735,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-7a339e07') {
+    if (all.length && all.at(-1) !== 'sheet-stock-bc381623') {
       due = true;
       swap();
     }

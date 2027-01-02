@@ -418,11 +418,13 @@ const actions = {
       p =
         state.v === 'a_done'
           ? state.form
-          : state.v === 'project'
-            ? { photos: [currentProject().pic] }
-            : SUPPLY_SCREENS.includes(state.v)
-              ? { photos: (d.s ? supplyById(+d.s) : state.sup).pics }
-              : pieceById(state.id),
+          : state.v === 'p_name'
+            ? { photos: [state.np.pic] }
+            : state.v === 'project'
+              ? { photos: [currentProject().pic] }
+              : SUPPLY_SCREENS.includes(state.v)
+                ? { photos: (d.s ? supplyById(+d.s) : state.sup).pics }
+                : pieceById(state.id),
       a = photosOf(p),
       shut = `<button id="shut" data-a="shut">${tr('Close')}</button>`;
     f.className = '';

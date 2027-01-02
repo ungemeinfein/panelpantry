@@ -5,6 +5,18 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.126',
+    '2 Jan 2027, 09:30',
+    [
+      'Editing hardware, paint, wood and projects looks the same everywhere now, and so does “Check and save”: cards of rows, each with a small caption. An arrow at the right leads to a question, a pencil means type it here.',
+      'The quantity and its −1 and +1 are on one line, with “Already open” right below for boxes, buckets, tins and cans.',
+      'Pictures are small previews beside each other, each with a cross to take it away. “Camera” and “Gallery” are there for wood and projects too.',
+      'Note, item number and barcode share one card. A tap anywhere on a row starts typing, and the row lights up.',
+      'A piece of wood and a project can also be deleted while editing them, at the very bottom, as hardware and paint already could.',
+      '“Remember this size as a full sheet” is a switch below “Reclaimed”.',
+    ],
+  ],
+  [
     '0.125.2',
     '1 Jan 2027, 22:24',
     [
