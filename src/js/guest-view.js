@@ -50,6 +50,7 @@ const GUEST_ACTIONS = new Set([
     'sall',
     'menu',
     'countinfo',
+    'showall',
     'by',
     'flip',
     'search',

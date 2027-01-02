@@ -3253,6 +3253,7 @@ test('a piece is the same item in every list: number and size first, a tap opens
 
 test('the page of a piece: no main button from My stock, and the menu at the top edits and uses it', () =>
   phone(async (page) => {
+    await setState(page, (s) => s.stock.forEach((p) => (p.on = Date.now() - 5 * 864e5)));
     const { stock } = await stored(page);
     await page.tap('#b-start-stock');
     await page.locator(`#p-${stock.find((p) => p.q > 2).id}`).click();
@@ -3270,14 +3271,21 @@ test('the page of a piece: no main button from My stock, and the menu at the top
     await page.tap('#back');
     assert.equal((await stored(page)).v, 'piece');
     // the note is only read here, and changed with everything else
-    assert.match(await page.locator('.details').innerText(), /Note\s+Nothing entered/);
+    const card = page.locator('.summary');
+    assert.doesNotMatch(await card.innerText(), /Note|Added|Nothing entered/);
+    await page.tap('#showall');
+    assert.match(await card.innerText(), /Added\s+\S/);
+    assert.doesNotMatch(await card.innerText(), /Nothing entered/, 'what is empty is left out');
     assert.equal(await page.locator('#view textarea').count(), 0);
     await page.tap('#b-edit-');
     await page.locator('#view textarea').fill('One corner chipped');
     await page.locator('#view textarea').blur();
     await page.waitForSelector('#phone:not(.typing) #next');
     await page.tap('#next');
-    assert.match(await page.locator('.details').innerText(), /Note\s+One corner chipped/);
+    assert.match(await card.innerText(), /Note\s+One corner chipped[^]*Added/, 'still open after editing');
+    await page.tap('#showall');
+    assert.match(await card.innerText(), /Note\s+One corner chipped/, 'a note always shows');
+    assert.doesNotMatch(await card.innerText(), /Added/);
     await page.tap('#undoit');
     await page.tap('#pieceopts');
     await page.tap('#c-quicktake');
@@ -6053,7 +6061,7 @@ test('several alike: a tap brings the next board to the top, with its own cuts, 
       assert.equal(await page.locator('canvas.shuffling').count(), 1, 'it goes around the pile');
       assert.deepEqual(await top(), ['P33-4', 'P33-4', [600], 1]);
       await still();
-      const high = () => page.locator('.details').evaluate((e) => e.offsetTop),
+      const high = () => page.locator('.drawtools').evaluate((e) => e.offsetTop),
         before = await high();
       await page.tap('#pile');
       await page.tap('#pile'); // without waiting
@@ -6376,6 +6384,10 @@ test('the thin lines on cards never break, whatever a card has to say', async ()
     for (const p of [stock[0], stock.at(-1)]) {
       await show({ v: 'piece', id: p.id, tab: 'wood' });
       await whole(`the page of a piece, ${p.q} of it`);
+      if (await page.locator('#showall').count()) {
+        await page.tap('#showall');
+        await whole(`the page of a piece, ${p.q} of it, all shown`);
+      }
     }
     if (!guest) {
       await show({ v: 'project', pr: projects[0].id, tab: 'wood' });

@@ -319,6 +319,10 @@ const actions = {
     listMenu = listMenu === 'sort' ? '' : 'sort';
     render();
   },
+  showall() {
+    allShown = allShown === state.id ? 0 : state.id;
+    render();
+  },
   countinfo() {
     listMenu = listMenu === 'count' ? '' : 'count';
     render();

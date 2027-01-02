@@ -186,8 +186,26 @@ const summaryCard = (first, cells, more = '', look = '') => {
 };
 const NOTHING = `<dd class="none"><span class="vh">${tr('Nothing entered')}</span><span aria-hidden="true">–</span></dd>`;
 // pile = the boards can be gone through, so below their labels is a button for the next one, see pile.js
-const summaryHtml = (p, planned, used, pile) =>
-  summaryCard(
+// Wood has the drawing right below, so what he rarely needs is behind "Show all" (lessNeeded), and only what was entered is there at all.
+// A note always shows: he wrote it to see it. Only to read: "Edit" changes all of it
+let allShown = 0; // the piece whose card is open; it stays open while he edits it, and the next piece starts closed
+const lessNeeded = (p) =>
+  [
+    showsGrain(p.m) && [tr('Grain'), upperFirst(grainHtml(p)), 1],
+    p.re && [tr('Origin'), tr('Reclaimed'), 1],
+    ...(isGuest() ? [] : datesOf(p)),
+  ].filter((x) => x?.[1]);
+const summaryFoot = (p, any) => {
+  const open = allShown === p.id,
+    all = any
+      ? `<button id="showall" class="link withicon" data-a="showall" aria-expanded="${open}">${open ? tr('Show less') : tr('Show all|details')}${icon('unfold')}</button>`
+      : '';
+  return all || !isGuest() ? `<div class="foot">${all}${editLink('edit', '')}</div>` : '';
+};
+const summaryHtml = (p, planned, used, pile) => {
+  const note = !used && !isGuest() && esc((p.note || '').trim()),
+    less = used ? [] : lessNeeded(p);
+  return summaryCard(
     `${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}`,
     [
       [tr('Material'), esc(nameShown(p.m))],
@@ -201,9 +219,12 @@ const summaryHtml = (p, planned, used, pile) =>
               : [used ? tr('Used') : tr('Sheets in this stack'), endsText(p), 1],
           ]
         : []),
+      ...(note ? [[tr('Note'), note, 1]] : []),
+      ...(allShown === p.id ? less : []),
     ],
-    planned ? plannedHtml(p, 1) : '',
+    (planned ? plannedHtml(p, 1) : '') + (used ? '' : summaryFoot(p, less.length)),
   );
+};
 // Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" always
 // asks for the project, also when Find has one picked: nothing here says which one that is. The project then stands on the switch. With
 // only some of it reserved it is lit too, and a tap reserves more; with all of it, a tap shows what can be done with the reservation. "Used" asks what it
@@ -229,9 +250,6 @@ const stateSwitch = (p, used) => {
       `<button id="${id}" data-a="${a}"${v ? ` data-v="${v}"` : ''} class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
   return `<div class="seg state" role="group" aria-label="${tr('Status')}">${part('free', used ? 'unuse' : 'free', used ? 'free' : '', tr('Free'), now === 'free')}${part(more || used ? 'reserve' : 'held', used ? 'unuse' : more ? 'reserve' : 'toreserved', used ? 'reserve' : more ? 'ask' : '', tr('Reserved'), ['reserve', 'move'].includes(now), small)}${part('use', used ? 'stay' : 'use', '', tr('Used'), now === 'use')}</div>`;
 };
-// Everything about a piece that he rarely needs, in one card on its page: always the same rows, with a dash where nothing is entered
-// (grain only for wood that has one, edited only once it was). The number, how many
-// and where it is are not repeated here, they are at the top. Only to read: "Edit" changes all of it, the note too.
 const datesOf = (p) => {
   const added = p.on ? timeAgo(p.on) : '',
     edited = p.ed ? timeAgo(p.ed) : '';
@@ -240,22 +258,7 @@ const datesOf = (p) => {
     edited && edited !== added && [tr('Edited'), upperFirst(edited)],
   ];
 };
-const detailsCard = (rows, edit) =>
-  `<section class="field"><div class="grouphead"><h2>${tr('Details')}</h2>${edit}</div><dl class="details">${rows
-    .filter(Boolean)
-    .map(([k, t]) => `<div><dt>${k}</dt>${t ? `<dd>${t}</dd>` : NOTHING}</div>`)
-    .join('')}</dl></section>`;
 const editLink = (a, v) => actionButton(a, v, icon('edit') + tr('Edit'), 'link withicon');
-const detailsHtml = (p) =>
-  detailsCard(
-    [
-      !isGuest() && [tr('Note'), esc((p.note || '').trim())],
-      showsGrain(p.m) && [tr('Grain'), upperFirst(grainHtml(p))],
-      [tr('Origin'), p.re && tr('Reclaimed')],
-      ...(isGuest() ? [] : datesOf(p)),
-    ],
-    editLink('edit', ''),
-  );
 const similarHtml = (p) => {
   const a = similarPieces(p);
   return a.length

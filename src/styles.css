@@ -4298,39 +4298,32 @@ input[type='date'] {
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
+  white-space: pre-line; /* a note can have several lines */
 }
 .summary .reserved {
   margin: 0;
   padding: 12px var(--inset);
   border-top: 1px solid var(--hair);
 }
-dl.details {
-  margin: 0;
+/* the last line of the card of a piece */
+.summary .foot {
+  display: flex;
+  justify-content: space-between;
   padding-inline: var(--inset);
-  border: 1px solid var(--rim);
-  border-radius: var(--radius);
-  background: var(--card);
-  font-size: 17px;
-}
-dl.details div {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: 12px;
-  padding-block: 12px;
-}
-dl.details div + div {
   border-top: 1px solid var(--hair);
 }
-dl.details dt {
-  color: var(--soft);
+#phone .foot .withicon {
+  gap: 8px;
 }
-dl.details .none {
-  color: var(--soft);
+.foot .withicon .ic {
+  width: 20px;
+  height: 20px;
 }
-dl.details dd {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.foot .link:last-child {
+  margin-left: auto;
+}
+.foot [aria-expanded='true'] .ic {
+  transform: rotate(180deg);
 }
 #reserve,
 #use {
@@ -4434,8 +4427,7 @@ dl.details dd {
   overflow-wrap: anywhere;
   font-size: min(26px, 6.8vw);
 }
-.summary dd.none,
-.details dd.none {
+.summary dd.none {
   color: var(--soft);
 }
 #bar .tally output {

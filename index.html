@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-w5G8R4ttLT/QAjCXgGOIEM/0D2hN90rRA94kfrgyI8o=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NuN+TNeWB0Z0cMyKuSrSPFKcncDv3B8Fnn8cAY9YYPc=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -4315,39 +4315,32 @@ input[type='date'] {
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
+  white-space: pre-line; /* a note can have several lines */
 }
 .summary .reserved {
   margin: 0;
   padding: 12px var(--inset);
   border-top: 1px solid var(--hair);
 }
-dl.details {
-  margin: 0;
+/* the last line of the card of a piece */
+.summary .foot {
+  display: flex;
+  justify-content: space-between;
   padding-inline: var(--inset);
-  border: 1px solid var(--rim);
-  border-radius: var(--radius);
-  background: var(--card);
-  font-size: 17px;
-}
-dl.details div {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: 12px;
-  padding-block: 12px;
-}
-dl.details div + div {
   border-top: 1px solid var(--hair);
 }
-dl.details dt {
-  color: var(--soft);
+#phone .foot .withicon {
+  gap: 8px;
 }
-dl.details .none {
-  color: var(--soft);
+.foot .withicon .ic {
+  width: 20px;
+  height: 20px;
 }
-dl.details dd {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.foot .link:last-child {
+  margin-left: auto;
+}
+.foot [aria-expanded='true'] .ic {
+  transform: rotate(180deg);
 }
 #reserve,
 #use {
@@ -4451,8 +4444,7 @@ dl.details dd {
   overflow-wrap: anywhere;
   font-size: min(26px, 6.8vw);
 }
-.summary dd.none,
-.details dd.none {
+.summary dd.none {
   color: var(--soft);
 }
 #bar .tally output {
@@ -6836,7 +6828,8 @@ const DE = {
   Used: 'Verbraucht',
   'Added|when': 'Hinzugefügt',
   Edited: 'Geändert',
-  Details: 'Details',
+  'Show all|details': 'Alles zeigen',
+  'Show less': 'Weniger',
   Grain: 'Maserung',
   Origin: 'Herkunft',
   'Similar pieces': 'Ähnliche Stücke',
@@ -12516,6 +12509,7 @@ const ICONS = {
     nextboard:
       'M8.5 3.5 1.5 8l7 4.5 7-4.5zm0 2.2L12 8l-3.5 2.3L5 8zM3.3 10.9 1.5 12l7 4.5 7-4.5-1.8-1.1-5.2 3.3zM14.5 2.5v1.8a7.3 7.3 0 0 1 0 14.6v-2.7l-4.2 3.6 4.2 3.6v-2.7a9.1 9.1 0 0 0 0-18.2z',
     up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
+    unfold: 'M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z', // turned around while open
     down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
     home: 'M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z',
     edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
@@ -14341,6 +14335,15 @@ function paintCorner(cv, away = 0) {
 // The page is public: nobody's name, nothing private.
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
+  [
+    '0.128',
+    '2 Jan 2027, 13:05',
+    [
+      'The page of a piece of wood has one card instead of two. Grain, origin and when it was added or edited are behind “Show all” at its lower edge, and “Show less” hides them again.',
+      'A note stays in view without “Show all”. What was never entered is left out, instead of a dash.',
+      '“Edit” stands at the right of the same line. After editing, the card is as open or closed as before.',
+    ],
+  ],
   [
     '0.127',
     '2 Jan 2027, 12:25',
@@ -16490,8 +16493,26 @@ const summaryCard = (first, cells, more = '', look = '') => {
 };
 const NOTHING = `<dd class="none"><span class="vh">${tr('Nothing entered')}</span><span aria-hidden="true">–</span></dd>`;
 // pile = the boards can be gone through, so below their labels is a button for the next one, see pile.js
-const summaryHtml = (p, planned, used, pile) =>
-  summaryCard(
+// Wood has the drawing right below, so what he rarely needs is behind "Show all" (lessNeeded), and only what was entered is there at all.
+// A note always shows: he wrote it to see it. Only to read: "Edit" changes all of it
+let allShown = 0; // the piece whose card is open; it stays open while he edits it, and the next piece starts closed
+const lessNeeded = (p) =>
+  [
+    showsGrain(p.m) && [tr('Grain'), upperFirst(grainHtml(p)), 1],
+    p.re && [tr('Origin'), tr('Reclaimed'), 1],
+    ...(isGuest() ? [] : datesOf(p)),
+  ].filter((x) => x?.[1]);
+const summaryFoot = (p, any) => {
+  const open = allShown === p.id,
+    all = any
+      ? `<button id="showall" class="link withicon" data-a="showall" aria-expanded="${open}">${open ? tr('Show less') : tr('Show all|details')}${icon('unfold')}</button>`
+      : '';
+  return all || !isGuest() ? `<div class="foot">${all}${editLink('edit', '')}</div>` : '';
+};
+const summaryHtml = (p, planned, used, pile) => {
+  const note = !used && !isGuest() && esc((p.note || '').trim()),
+    less = used ? [] : lessNeeded(p);
+  return summaryCard(
     `${plateHtml(p)}<h1 class="dim">${bigSizeHtml(p)}</h1>${used ? '' : pieceMenuButton()}`,
     [
       [tr('Material'), esc(nameShown(p.m))],
@@ -16505,9 +16526,12 @@ const summaryHtml = (p, planned, used, pile) =>
               : [used ? tr('Used') : tr('Sheets in this stack'), endsText(p), 1],
           ]
         : []),
+      ...(note ? [[tr('Note'), note, 1]] : []),
+      ...(allShown === p.id ? less : []),
     ],
-    planned ? plannedHtml(p, 1) : '',
+    (planned ? plannedHtml(p, 1) : '') + (used ? '' : summaryFoot(p, less.length)),
   );
+};
 // Free, reserved or used: the switch at the bottom of a piece's page. It shows how things are, and a tap changes it. "Reserved" always
 // asks for the project, also when Find has one picked: nothing here says which one that is. The project then stands on the switch. With
 // only some of it reserved it is lit too, and a tap reserves more; with all of it, a tap shows what can be done with the reservation. "Used" asks what it
@@ -16533,9 +16557,6 @@ const stateSwitch = (p, used) => {
       `<button id="${id}" data-a="${a}"${v ? ` data-v="${v}"` : ''} class="${on ? 'on' : ''}" aria-pressed="${on}"><span>${t}${note ? `<small>${note}</small>` : ''}</span></button>`;
   return `<div class="seg state" role="group" aria-label="${tr('Status')}">${part('free', used ? 'unuse' : 'free', used ? 'free' : '', tr('Free'), now === 'free')}${part(more || used ? 'reserve' : 'held', used ? 'unuse' : more ? 'reserve' : 'toreserved', used ? 'reserve' : more ? 'ask' : '', tr('Reserved'), ['reserve', 'move'].includes(now), small)}${part('use', used ? 'stay' : 'use', '', tr('Used'), now === 'use')}</div>`;
 };
-// Everything about a piece that he rarely needs, in one card on its page: always the same rows, with a dash where nothing is entered
-// (grain only for wood that has one, edited only once it was). The number, how many
-// and where it is are not repeated here, they are at the top. Only to read: "Edit" changes all of it, the note too.
 const datesOf = (p) => {
   const added = p.on ? timeAgo(p.on) : '',
     edited = p.ed ? timeAgo(p.ed) : '';
@@ -16544,22 +16565,7 @@ const datesOf = (p) => {
     edited && edited !== added && [tr('Edited'), upperFirst(edited)],
   ];
 };
-const detailsCard = (rows, edit) =>
-  `<section class="field"><div class="grouphead"><h2>${tr('Details')}</h2>${edit}</div><dl class="details">${rows
-    .filter(Boolean)
-    .map(([k, t]) => `<div><dt>${k}</dt>${t ? `<dd>${t}</dd>` : NOTHING}</div>`)
-    .join('')}</dl></section>`;
 const editLink = (a, v) => actionButton(a, v, icon('edit') + tr('Edit'), 'link withicon');
-const detailsHtml = (p) =>
-  detailsCard(
-    [
-      !isGuest() && [tr('Note'), esc((p.note || '').trim())],
-      showsGrain(p.m) && [tr('Grain'), upperFirst(grainHtml(p))],
-      [tr('Origin'), p.re && tr('Reclaimed')],
-      ...(isGuest() ? [] : datesOf(p)),
-    ],
-    editLink('edit', ''),
-  );
 const similarHtml = (p) => {
   const a = similarPieces(p);
   return a.length
@@ -17624,7 +17630,7 @@ const screens = {
     return {
       h: `${summaryHtml(p, cut, 0, pile)}
 ${galleryHtml(photosOf(p), drawing + (c ? `<p class="cutkey">${tr`Cut ${piecesText(c)}, ${n[0]} × ${n[1]} mm`}</p>` : '') + (saw || (pile?.marked || state.flat ? `<span class="saw unseen">${sawText()}</span>` : '')))}${drawingTools(drawing)}
-${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${similarHtml(p)}`,
+${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${similarHtml(p)}`,
       b: isGuest()
         ? actionButton('askfor', '', icon('share') + `<span>${tr('Ask for this piece')}</span>`, 'main withicon')
         : cut
@@ -19447,6 +19453,10 @@ const actions = {
   },
   menu() {
     listMenu = listMenu === 'sort' ? '' : 'sort';
+    render();
+  },
+  showall() {
+    allShown = allShown === state.id ? 0 : state.id;
     render();
   },
   countinfo() {
@@ -33117,6 +33127,7 @@ const GUEST_ACTIONS = new Set([
     'sall',
     'menu',
     'countinfo',
+    'showall',
     'by',
     'flip',
     'search',
@@ -33856,7 +33867,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-d625217e') {
+    if (all.length && all.at(-1) !== 'sheet-stock-05a68f8d') {
       due = true;
       swap();
     }

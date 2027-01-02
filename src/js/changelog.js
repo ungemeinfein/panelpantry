@@ -5,6 +5,15 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.128',
+    '2 Jan 2027, 13:05',
+    [
+      'The page of a piece of wood has one card instead of two. Grain, origin and when it was added or edited are behind “Show all” at its lower edge, and “Show less” hides them again.',
+      'A note stays in view without “Show all”. What was never entered is left out, instead of a dash.',
+      '“Edit” stands at the right of the same line. After editing, the card is as open or closed as before.',
+    ],
+  ],
+  [
     '0.127',
     '2 Jan 2027, 12:25',
     [
