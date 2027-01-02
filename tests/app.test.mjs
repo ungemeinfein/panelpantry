@@ -4757,6 +4757,7 @@ test('the colour of a paint opens among its neighbours, and closing it leads bac
       // the next one on the same strip, the darkest blue
       await page.keyboard.press('ArrowRight');
       await page.waitForFunction(() => document.querySelector('#full .now h2').innerText === 'RAL 5011');
+      await page.waitForSelector('#swatches:not(.moving)'); // a tap while it glides would stop it between two cards
       await close();
       assert.match(await page.locator('.summary').innerText(), /Gate[^]*5010/);
     }
@@ -6591,6 +6592,7 @@ test('a screw in real size: right away on a phone that is known, after a bank ca
       await page.tap('#cardfits');
       assert.ok(Math.abs((await scale(page)) - fits / 53.98) < 0.02);
       await page.tap('#shut');
+      await page.waitForFunction(() => !history.state?.full); // closing goes one step back, which a reload would collide with
       await page.reload(); // it opens where it was
       await page.tap('#realsize');
       await page.waitForSelector('#realscrew'); // it knows from now on
