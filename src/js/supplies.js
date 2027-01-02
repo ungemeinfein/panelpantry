@@ -323,6 +323,7 @@ Object.assign(screens, {
           : s.low
             ? `<div class="tolist two"><p>${icon('cart')}${tr`${wanted(s)} on the shopping list`}</p>${button('buysupply', tr('Change'))}${button('offlist', tr('Take it off'))}</div>`
             : `<div class="tolist">${button('buysupply', tr('Put on the shopping list'), 'cart')}</div>`,
+        'near',
       )}
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="${tr`Show picture ${i + 1} of ${pics.length} full screen`}"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}`,
     };

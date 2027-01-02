@@ -132,6 +132,8 @@ const stockRow = (p, what, { place, tags, count } = {}) =>
   });
 // The same item with nothing in it, for when nothing fits: a bar where each line of text would be.
 // It never moves, or it would look like loading.
+// a list with nothing in it, or nothing left of it: what it is about, and one line
+const blankHtml = (pic, text) => `<div class="blank">${icon(pic)}<h2>${text}</h2></div>`;
 const emptyCard = () => {
   const bar = (em) => `<i style="width:${em}em">&nbsp;</i>`,
     item = listItem({
@@ -296,8 +298,9 @@ const resultCard = (p, n, count, tag, extra, red) => {
     k = a.length + 1;
   return `${bigCard(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : mmText(p.t)) : pieceName(p)), `id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"`, tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${red ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : '')}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="${tr`Photo ${i + 1} of this piece`}">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
 };
-const textInput = (path, val, ph) =>
-  `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
+// label = what it is called, where the example in the empty field doesn't say so
+const textInput = (path, val, ph, label = ph) =>
+  `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${label}">`;
 // what has been answered so far; [text, screen, being changed] is a pill that jumps back to that question
 const answerPills = (...a) => {
   a = a.filter((x) => (Array.isArray(x) ? x[0] : x));
@@ -405,7 +408,7 @@ const nextOrSkip = (picked) =>
     ? actionButton('unpick', '', tr('Clear selection'), 'link')
     : actionButton('skip', '', tr("Doesn't matter"), 'link')) + nextButton(tr('Next'), picked !== 0);
 const priceInput = (k, v, label, price) =>
-  `<label class="lab">${label}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${k === 'cut' ? 'done' : 'next'}" maxlength="12" id="${k}-${v}" data-re="${k}" data-v="${v}" value="${priceText(price)}"></label>`;
+  `<label class="lab">${label}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${k === 'cut' ? 'done' : 'next'}" maxlength="12" id="${k}-${v}" data-re="${k}" data-v="${v}" value="${priceText(price)}">${icon('edit')}</label>`;
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 // The most is what the app allows, or for "How many did you use?" what is there.
@@ -445,8 +448,14 @@ const pictureRow = (keys, remove, most = MAXPICS) => {
       : ''
   }</section>`;
 };
+// email, password and the like: the same row, but the phone puts its own key where the pencil would be
+const accountRow = (label, attrs) => `<label class="lab">${label}<input ${attrs}></label>`;
+// takes one line out of a list that is being edited; label = what exactly, for who can't see it
+const crossButton = (a, v, label, k = '') =>
+  `<button id="b-${a}-${esc(k + v)}" class="cross" data-a="${a}"${k && ` data-k="${k}"`} data-v="${esc(v)}" aria-label="${label}">${icon('clear')}</button>`;
 // the last thing on such a screen, for what is there already
-const deleteLink = (action, id) => `<div class="links dropit">${actionButton(action, id, tr('Delete'), 'link')}</div>`;
+const deleteLink = (action, id, text = tr('Delete'), more = '') =>
+  `<div class="links dropit"><button id="b-${action}-${esc(id)}" class="link" data-a="${action}" data-v="${esc(id)}"${more}>${text}</button></div>`;
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {
   const v = toNumber(input.value),

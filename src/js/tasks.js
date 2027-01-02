@@ -50,7 +50,7 @@ const taskRow = (x) =>
     title: esc(nameShown(x.text)),
     facts: [lastDoneText(x.last)],
     ...(removingTasks
-      ? { side: actionButton('droptask', x.id, tr('Remove'), 'quiet') }
+      ? { side: crossButton('droptask', x.id, tr`Remove ${esc(nameShown(x.text))}`) }
       : { id: `task-${x.id}`, tick: { a: 'ticktask', v: x.id, on: isTicked(x) } }),
   });
 

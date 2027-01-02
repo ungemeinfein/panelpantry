@@ -16,3 +16,5 @@ A form is a few cards (`formCard()`) of rows, without headings in between. Every
 Order: what it is, how many, pictures, then note and numbers, "Delete" (`deleteLink()`) last and only for what is there already.
 
 Two things stay bigger on purpose: a question with a screen of its own, such as "Specify quantity" in Find, keeps the large number, and Save keeps its height.
+
+Smaller things typed elsewhere use the same card and rows: the pages of a material and a thickness, the saw blade, and everything about accounts (`accountRow()`, without a pencil, as the phone puts its own key there).

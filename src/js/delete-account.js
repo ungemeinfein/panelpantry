@@ -162,7 +162,7 @@ screens.leave = () => {
       isGuest()
         ? ''
         : `<p class="soft">${tr('If somebody else works on the same stock, it stays with them. Another device of yours keeps its copy until you sign out there.')}</p>${setCard(linkRow('files', tr('Save a backup first')))}`
-    }<form id="leaving"><input type="email" class="vh" tabindex="-1" aria-hidden="true" autocomplete="username" value="${esc(email)}" readonly><label class="lab">${tr('Your password')}<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="leavenow"${leavingNow ? ' disabled' : ''}>${leavingNow ? tr('Deleting…') : tr('Delete my account')}</button></form>${actionButton('back', '', tr('Keep my account'), 'link')}`,
+    }<form id="leaving"><input type="email" class="vh" tabindex="-1" aria-hidden="true" autocomplete="username" value="${esc(email)}" readonly>${formCard(accountRow(tr('Your password'), 'type="password" id="pass" autocomplete="current-password" required'))}<p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="leavenow"${leavingNow ? ' disabled' : ''}>${leavingNow ? tr('Deleting…') : tr('Delete my account')}</button></form>${actionButton('back', '', tr('Keep my account'), 'link')}`,
   }; // prettier-ignore
 };
 document.addEventListener('submit', async (e) => {

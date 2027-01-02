@@ -202,7 +202,7 @@ Object.assign(screens, {
                 .map(receiptTile)
                 .join('')}</div></section>`,
           )
-          .join('') || `<h2>${tr('No receipts yet.')}</h2>`
+          .join('') || blankHtml('receipt', tr('No receipts yet.'))
       }`,
       b: `${receiptNote()}<label class="link">${tr('Choose a picture or PDF')}<input type="file" accept="image/*,application/pdf" multiple data-receipts id="receiptfile"></label><label class="pick main">${icon('camera')}${tr('Take a photo')}<input type="file" accept="image/*" capture="environment" data-receipts id="receiptcamera"></label>`,
     };

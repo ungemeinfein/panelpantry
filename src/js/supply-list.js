@@ -168,7 +168,9 @@ Object.assign(screens, {
       head = `<h1 class="vh">${paint ? tr('My paint') : tr('My hardware')}</h1>`;
     if (!all.length)
       return {
-        h: `${head}<h2>${paint ? tr('No paint yet.') : tr('No hardware yet.')}</h2>`,
+        h:
+          head +
+          blankHtml(TABS[paint ? 'paint' : 'hardware'].pic, paint ? tr('No paint yet.') : tr('No hardware yet.')),
         b: `<button class="main" id="next" data-a="newsupply">${paint ? tr('Add your first paint') : tr('Add your first hardware')}</button>`,
       };
     return {
@@ -176,7 +178,7 @@ Object.assign(screens, {
 ${listTools(any ? orShorter(tr`${list.length} of ${all.length}`, `${list.length}/${all.length}`) : plural(all.length, 'item'), any, all.length > 1, paint && all.length > 1 ? deckSwitch() : '')}
 <div id="hits">${
         !list.length
-          ? `<h2>${tr('Nothing like that on the list.')}</h2>`
+          ? blankHtml('find', tr('Nothing like that on the list.'))
           : deckOn() && all.length > 1
             ? deckHtml(supplyGroups(list, by))
             : by === 'loc'

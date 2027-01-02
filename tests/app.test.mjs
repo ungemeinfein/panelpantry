@@ -1625,7 +1625,7 @@ test('prices and product numbers of a material, for each thickness and sheet siz
     assert.deepEqual((await ply()).buy['9|2500x1250'], { no: 'A72' });
     assert.equal(await field(m2).inputValue(), listed);
     await page.tap('#back');
-    assert.equal(await page.locator('#b-thickness-9 small').innerText(), 'from 25,50 €/m²');
+    assert.equal(await page.locator('#b-thickness-9 em').innerText(), 'from 25,50 €/m²');
     // removing the thickness takes its prices along, Undo brings both back
     await page.tap('#b-thickness-9');
     await page.getByText('Remove this thickness').tap();

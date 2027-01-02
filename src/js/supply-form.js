@@ -341,7 +341,7 @@ Object.assign(screens, {
   },
   u_locnew() {
     return {
-      h: `<h1>${tr('New location')}</h1>${textInput('sup.newloc', state.sup.newloc, tr('New location'))}`,
+      h: `<h1>${tr('New location')}</h1>${textInput('sup.newloc', state.sup.newloc, tr('Such as Top shelf'), tr('New location'))}`,
       b: nextButton(),
     };
   },

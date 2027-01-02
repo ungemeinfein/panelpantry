@@ -226,7 +226,7 @@ Object.assign(screens, {
               full = own.every((x) => picked.includes(x.key));
             return `<section class="field"><div class="grouphead"><h2>${only ? trN(own.length, '1 cut', '{0} cuts') : projectHtml(pr, own)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? tr('None') : tr('Select all'), 'link') : ''}</div>${listHtml(own.map((x) => lineRow(x, 'all')))}</section>`;
           })
-          .join('') || `<h2>${tr('Nothing is reserved.')}</h2>`
+          .join('') || blankHtml('mark', tr('Nothing is reserved.'))
       }`,
       b: lines.length
         ? `${actionButton('droppicked', '', lines.length > 1 ? tr('Remove reservations') : tr('Remove reservation'), 'link')}<button class="main" id="next" data-a="usepicked">${pickedText(lines)}</button>`
@@ -239,7 +239,7 @@ Object.assign(screens, {
       field = (k, label, go) =>
         `<label class="lab">${label}<input type="text" autocomplete="off" inputmode="numeric" maxlength="6" enterkeyhint="${go === 'saverecut' ? 'done' : 'next'}" id="n-recut.${k}" data-in="recut.${k}" data-go="${go}" value="${esc(state.recut[k])}"></label>`;
     return {
-      h: `${answerPills(x.pr.name)}<h1>${tr('Change size')}</h1><div class="lead">${markHtml(x.label)}<span>${tr`on ${esc(pieceName(x.p))}, ${sizeText(x.p)}`}</span></div><div class="partin"><div class="sizes two">${field('l', tr('Length, mm'), 'recutwidth')}${field('w', tr('Width, mm'), 'saverecut')}</div></div>`,
+      h: `${answerPills(x.pr.name)}<h1>${tr('Change size')}</h1><div class="lead onwhat">${markHtml(x.label)}<span class="soft">${tr`on ${esc(pieceName(x.p))}, ${sizeText(x.p)}`}</span></div><div class="partin"><div class="sizes two">${field('l', tr('Length, mm'), 'recutwidth')}${field('w', tr('Width, mm'), 'saverecut')}</div></div>`,
       b: `<button class="main" id="next" data-a="saverecut">${tr('Save')}</button>`,
     };
   },

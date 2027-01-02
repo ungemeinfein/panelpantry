@@ -5,6 +5,20 @@
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.127',
+    '2 Jan 2027, 12:25',
+    [
+      'A list with nothing in it shows what it is about in the middle of the page, the same way for stock, hardware, paint, projects, receipts, bookmarked colours, reservations and the shopping list.',
+      'Materials and locations: the page of a material has one row per thickness with its price, and the sheet sizes in the same kind of list. Prices and product numbers are typed in the same cards as everywhere else.',
+      'Something is taken out of a list with a cross, also in the maintenance checklist and for locations.',
+      'Signing in, accepting an invitation, “Another width” for the saw blade and deleting the account use the same cards too.',
+      'Hardware and paint: the picture lines up with the card above it, and “2 days ago” stays on one line.',
+      'Project: “Edit” stands at the right, as on the page of a piece, and the title bar says “Edit project” or “New project”.',
+      'Remarks below a setting and the dates on this page are smaller. Underlined words start exactly where everything else does.',
+      'In German, “Abbrechen” no longer touches the title beside it.',
+    ],
+  ],
+  [
     '0.126',
     '2 Jan 2027, 09:30',
     [

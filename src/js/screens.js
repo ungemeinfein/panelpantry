@@ -173,7 +173,7 @@ ${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${
   },
   a_matnew() {
     return {
-      h: `${state.form.fix ? formPills(0) : ''}<h1>${tr('New material')}</h1>${textInput('form.m', state.form.m, tr('New material'))}`,
+      h: `${state.form.fix ? formPills(0) : ''}<h1>${tr('New material')}</h1>${textInput('form.m', state.form.m, tr('Such as Beech ply'), tr('New material'))}`,
       b: nextButton(),
     };
   },
@@ -216,7 +216,7 @@ ${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${
   },
   a_locnew() {
     return {
-      h: `<h1>${tr('New location')}</h1>${textInput('form.loc', state.form.loc, tr('New location'))}`,
+      h: `<h1>${tr('New location')}</h1>${textInput('form.loc', state.form.loc, tr('Such as Top shelf'), tr('New location'))}`,
       b: nextButton(),
     };
   },
@@ -291,7 +291,7 @@ ${formCard(countRow(tr('Quantity'), 'form.q', f.q))}${formCard(pictureRow(f.phot
       deck = deckOn() && state.stock.length > 1 && found.length;
     if (!state.stock.length && !state.uses.length)
       return {
-        h: `<h1 class="vh">${tr('My stock')}</h1><h2>${tr('No stock yet.')}</h2>`,
+        h: `<h1 class="vh">${tr('My stock')}</h1>${blankHtml('stock', tr('No stock yet.'))}`,
         b: `<button class="main" id="next" data-a="addhere">${tr('Add your first piece')}</button>`,
       };
     return {
@@ -323,7 +323,8 @@ ${listTools(!state.stock.length || !there ? '' : stockCount(found.length, pieces
                       ? `<section class="field"><h2>${esc(nameShown(x))}</h2>${listHtml(a.map(row))}</section>`
                       : '';
                   })
-                  .join('') || `<h2>${any ? tr('No piece like that in stock.') : tr('No stock yet.')}</h2>`
+                  .join('') ||
+                blankHtml(any ? 'find' : 'stock', any ? tr('No piece like that in stock.') : tr('No stock yet.'))
       }${showUsed ? usedHtml(gone) : ''}</div>`,
     };
   },
@@ -351,7 +352,7 @@ ${listTools(!state.stock.length || !there ? '' : stockCount(found.length, pieces
         Object.keys(STATES).filter((x) => x !== 'used' || !isGuest()),
         f.pick,
         (x) => `<span>${STATES[x]}<small>${resultsText(...n[x])}</small></span>`,
-      )}<p class="soft">${tr('Without a pick you see all that is there, free and reserved.')}</p>`,
+      )}<p class="soft foot">${tr('Without a pick you see all that is there, free and reserved.')}</p>`,
       b: nextButton(f.pick.length ? tr('Show pieces') : tr('All pieces')),
     };
   },
@@ -375,7 +376,7 @@ ${listTools(!state.stock.length || !there ? '' : stockCount(found.length, pieces
       h: `<h1 class="vh">${tr('Materials and locations')}</h1><section class="setgroup"><h2>${tr('Locations')}</h2><ul class="edit setcard">${state.locs
         .map(
           (l, i) =>
-            `<li><input type="text" id="loc${i}" data-re="loc" data-v="${esc(l)}" value="${esc(nameShown(l))}" aria-label="${tr`Name of location ${i + 1}`}"><button data-a="del" data-k="loc" data-v="${esc(l)}" aria-label="${tr`Remove ${esc(nameShown(l))}`}">${tr('Remove')}</button></li>`,
+            `<li><input type="text" id="loc${i}" data-re="loc" data-v="${esc(l)}" value="${esc(nameShown(l))}" aria-label="${tr`Name of location ${i + 1}`}">${crossButton('del', l, tr`Remove ${esc(nameShown(l))}`, 'loc')}</li>`,
         )
         .join('')}
 <li><input type="text" id="add-loc" data-in="add.loc" data-go="addloc" value="${esc(state.add.loc || '')}" placeholder="${tr('New location')}" aria-label="${tr('New location')}"><button data-a="addloc" id="addloc">${tr('Add')}</button></li></ul></section>
@@ -437,46 +438,52 @@ ${listTools(!state.stock.length || !there ? '' : stockCount(found.length, pieces
   },
   mat() {
     const m = materialByName(state.mat),
-      x = (k, v, t) =>
-        `<button class="x" data-a="del" data-k="${k}" data-v="${v}" aria-label="${tr`Remove ${t}`}">${t} <span aria-hidden="true">✕</span></button>`,
       inp = (k, go, ph) =>
-        `<input type="text" inputmode="decimal" id="add-${k}" data-in="add.${k}" data-go="${go}" value="${esc(state.add[k] || '')}" placeholder="${ph}" aria-label="${ph}">`;
+        `<input type="text" inputmode="decimal" id="add-${k}" data-in="add.${k}" data-go="${go}" value="${esc(state.add[k] || '')}" placeholder="${ph}" aria-label="${ph}">`,
+      price = (t) => {
+        const p = priceFrom(m, t);
+        return p ? `${p.several ? tr`from ${priceText(p.low)}` : priceText(p.low)} €/m²` : '';
+      };
     return {
-      h: `<h1>${esc(nameShown(m.n))}</h1><label class="lab">${tr('Name')}<input type="text" id="mat-n" data-re="mat" data-v="${esc(m.n)}" value="${esc(nameShown(m.n))}"></label>
-${priceInput('cut', '', tr('Price per cut metre, €'), cutPrice(m))}
-<section class="field"><h2>${tr('Thicknesses')}</h2><div class="col2">${m.t
-        .map((t) => {
-          const p = priceFrom(m, t);
-          return actionButton(
-            'thickness',
-            t,
-            `${mmText(t)}${p ? `<small>${p.several ? tr`from ${priceText(p.low)}` : priceText(p.low)} €/m²</small>` : ''}`,
-          );
-        })
-        .join(
-          '',
-        )}</div><ul class="edit"><li>${inp('t', 'addt', tr('New, in mm'))}<button data-a="addt" id="addt">${tr('Add')}</button></li></ul></section>
-<section class="field"><h2>${tr('Full sheet sizes')}</h2><div class="col1">${m.full.map((f, i) => x('full', i, f.join(' × ') + ' mm')).join('')}</div><div class="col2">${inp('l', 'addfull', tr('Length, mm'))}${inp('w', 'addfull', tr('Width, mm'))}</div><button data-a="addfull" id="addfull">${tr('Add sheet size')}</button></section>
-<button data-a="del" data-k="mat" data-v="${esc(m.n)}">${tr('Remove this material')}</button>`,
+      h: `<h1>${esc(nameShown(m.n))}</h1>${formCard(
+        `<label class="lab">${tr('Name')}<input type="text" id="mat-n" data-re="mat" data-v="${esc(m.n)}" value="${esc(nameShown(m.n))}">${icon('edit')}</label>`,
+        priceInput('cut', '', tr('Price per cut metre, €'), cutPrice(m)),
+      )}
+<section class="setgroup"><h2>${tr('Thicknesses')}</h2><ul class="edit setcard">${m.t
+        .map(
+          (t) =>
+            `<li class="whole">${setRow('b-thickness-' + t, 'thickness', t, mmText(t), { value: price(t), end: icon('more') })}</li>`,
+        )
+        .join('')}
+<li>${inp('t', 'addt', tr('New, in mm'))}<button data-a="addt" id="addt">${tr('Add')}</button></li></ul></section>
+<section class="setgroup"><h2>${tr('Full sheet sizes')}</h2><ul class="edit setcard">${m.full
+        .map((f, i) => [i, f.join(' × ') + ' mm'])
+        .map(([i, size]) => `<li><span>${size}</span>${crossButton('del', i, tr`Remove ${size}`, 'full')}</li>`)
+        .join('')}
+<li class="two">${inp('l', 'addfull', tr('Length, mm'))}${inp('w', 'addfull', tr('Width, mm'))}<button data-a="addfull" id="addfull"><span class="vh">${tr('Add')}</span>${icon('add')}</button></li></ul></section>
+${deleteLink('del', m.n, tr('Remove this material'), ' data-k="mat"')}`,
     };
   },
   // one thickness of a material: what it costs and how it is ordered, for each sheet size
   thickness() {
     const m = materialByName(state.mat),
-      t = state.matT;
+      t = state.matT,
+      card = (k, title) => {
+        const b = priceOf(m, k);
+        return `<section class="setgroup">${title ? `<h2>${title}</h2>` : ''}${formCard(
+          priceInput('m2', k, tr('Price per m², €'), b.m2),
+          `<label class="lab">${tr('Possling product number')}<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}">${icon('edit')}</label>`,
+        )}</section>`;
+      };
     return {
-      h: `${answerPills(nameShown(m.n))}<h1>${mmText(t)}</h1><p class="soft">${[...buySizes(m, t).map((f) => buyKey(t, f)), cutKey(t)].some((k) => listPrice(m, k).no) ? tr`Filled in from Possling’s price list of ${dayText(PRICES_FROM)}, with VAT. Type over it if you pay something else; an empty field brings the list price back.` : tr('Possling’s price list has nothing that fits here, so type what you pay.')}</p>${buySizes(
+      h: `${answerPills(nameShown(m.n))}<h1>${mmText(t)}</h1><p class="soft foot">${[...buySizes(m, t).map((f) => buyKey(t, f)), cutKey(t)].some((k) => listPrice(m, k).no) ? tr`Filled in from Possling’s price list of ${dayText(PRICES_FROM)}, with VAT. Type over it if you pay something else; an empty field brings the list price back.` : tr('Possling’s price list has nothing that fits here, so type what you pay.')}</p>${buySizes(
         m,
         t,
       )
-        .map((f) => {
-          const k = buyKey(t, f),
-            b = priceOf(m, k);
-          return `<section class="field">${m.full.length ? `<h2>${f ? f.join(' × ') + ' mm' : tr('Other sizes')}</h2>` : ''}${priceInput('m2', k, tr('Price per m², €'), b.m2)}<label class="lab">${tr('Possling product number')}<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}"></label></section>`;
-        })
+        .map((f) => card(buyKey(t, f), m.full.length && (f ? f.join(' × ') + ' mm' : tr('Other sizes'))))
         .join('')}
-<section class="field"><h2>${tr('Cut to size')}</h2>${priceInput('m2', cutKey(t), tr('Price per m², €'), priceOf(m, cutKey(t)).m2)}<label class="lab">${tr('Possling product number')}<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${cutKey(t)}" data-re="no" data-v="${cutKey(t)}" value="${esc(priceOf(m, cutKey(t)).no || '')}"></label></section>
-<button data-a="del" data-k="t" data-v="${t}">${tr('Remove this thickness')}</button>`,
+${card(cutKey(t), tr('Cut to size'))}
+${deleteLink('del', t, tr('Remove this thickness'), ' data-k="t"')}`,
     };
   },
 };
@@ -588,6 +595,7 @@ function headerHtml(stay) {
   const t =
     (state.v === 'sync' && !state.sync && tr('Sign in')) ||
     SECTIONS[state.v] ||
+    (state.v === 'p_name' ? (state.np.id ? tr('Edit project') : tr('New project')) : '') ||
     (state.v === 'p_part'
       ? state.part.id
         ? tr('Edit part')

@@ -353,10 +353,16 @@ Object.assign(screens, {
     const { name } = inviteHere(),
       s = state.sync;
     return {
-      h: `<div><h1>${tr`${esc(name)} lets you look at their stock`}</h1><p class="sub">${tr('You can search it and see what is free. You can’t change anything.')}</p></div><form id="invited"><label class="lab">${tr('Your name')}<input type="text" id="guestname" autocomplete="name" maxlength="60" required></label>${
-        s
-          ? ''
-          : `<label class="lab">${tr('Email')}<input type="email" id="mail" autocomplete="username" autocapitalize="none" required></label><label class="lab">${tr('Password, at least 6 characters')}<input type="password" id="pass" autocomplete="new-password" minlength="6" required></label><p class="soft">${tr('Already have an account? Enter its email and password.')}</p>`
+      h: `<div><h1>${tr`${esc(name)} lets you look at their stock`}</h1><p class="sub">${tr('You can search it and see what is free. You can’t change anything.')}</p></div><form id="invited">${formCard(
+        accountRow(tr('Your name'), 'type="text" id="guestname" autocomplete="name" maxlength="60" required'),
+        ...(s
+          ? []
+          : [
+              accountRow(tr('Email'), 'type="email" id="mail" autocomplete="username" autocapitalize="none" required'),
+              accountRow(tr('Password, at least 6 characters'), 'type="password" id="pass" autocomplete="new-password" minlength="6" required'), // prettier-ignore
+            ]),
+      )}${
+        s ? '' : `<p class="soft">${tr('Already have an account? Enter its email and password.')}</p>`
       }<p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${s ? tr('Look at the stock') : tr('Create my account')}</button></form><p class="soft">${s ? tr`You are signed in as ${esc(s.email)}. Your own stock stays as it is.` : ownThings().length ? tr('What is on this device stays as it is.') : ''} ${tr`${esc(name)} sees your name and email.`}</p>${privacyLink()}${actionButton('notnow', '', tr('Not now'), 'link')}${languageLink()}`,
     };
   },

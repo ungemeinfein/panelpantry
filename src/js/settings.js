@@ -104,7 +104,7 @@ Object.assign(screens, {
       h: `<h1 class="vh">${tr('Saw blade width')}</h1>${choiceCard(
         tr('Saw blade width'),
         SAW_WIDTHS.map((mm) => choiceRow('saw', mm, mm === now, `${decimal(mm)} mm`)).join(''),
-      )}<label class="lab">${tr('Another width, mm')}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(now) ? '' : decimal(now)}"></label>`,
+      )}${formCard(`<label class="lab">${tr('Another width, mm')}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(now) ? '' : decimal(now)}">${icon('edit')}</label>`)}`,
     };
   },
   language() {
@@ -114,7 +114,7 @@ Object.assign(screens, {
         Object.entries(LANGUAGES)
           .map(([key, name]) => choiceRow('speak', key, key === language, name))
           .join(''),
-      )}<p class="soft">${tr('For this device only. What you typed yourself stays as it is.')}</p>`,
+      )}<p class="soft foot">${tr('For this device only. What you typed yourself stays as it is.')}</p>`,
     };
   },
   sizereference() {

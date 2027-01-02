@@ -24,3 +24,11 @@ All in `settings.js`:
 What changes results first (saw blade, materials), then what can be lost (backup), then looks. The newest setting does not simply go to the end.
 
 Language is the exception: a card of its own at the bottom, above only the privacy page, because it is set once, and easy to find for somebody who can't read the rest. The other language's own word stands below it. Guests have it too, and the pages before signing in have a link to the other language.
+
+## Lists that can be edited
+
+Locations, sheet sizes and the maintenance checklist take a line away with a cross at its right (`crossButton()`), as the forms do. What takes away the whole thing a page is about is an underlined word at its end (`deleteLink()`).
+
+## Nothing there yet
+
+Every list with nothing in it, or nothing left of it, shows `blankHtml()`: its icon and one line, nothing to explain. Only Find has its own, as it also says why nothing fits.

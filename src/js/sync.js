@@ -629,7 +629,7 @@ function showSyncStatus() {
   $('syncstate').textContent = syncStatus();
 }
 const signInForm = () =>
-  `<form id="signin"><label class="lab">${tr('Email')}<input type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}></label><label class="lab">${tr('Password')}<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${tr('Sign in')}</button></form>${actionButton('forgot', '', tr('Forgot your password?'), 'link')}`;
+  `<form id="signin">${formCard(accountRow(tr('Email'), `type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}`), accountRow(tr('Password'), 'type="password" id="pass" autocomplete="current-password" required'))}<p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${tr('Sign in')}</button></form>${actionButton('forgot', '', tr('Forgot your password?'), 'link')}`;
 Object.assign(screens, {
   sync() {
     const s = state.sync;

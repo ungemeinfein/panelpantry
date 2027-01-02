@@ -748,6 +748,7 @@ const DE = {
   '+ New material': '+ Neues Material',
   'Rename or remove': 'Umbenennen oder entfernen',
   'New material': 'Neues Material',
+  'Such as Beech ply': 'Zum Beispiel Buche Multiplex',
   '+ New thickness': '+ Neue Dicke',
   'New thickness': 'Neue Dicke',
   'Specify size': 'Größe angeben',
@@ -756,6 +757,7 @@ const DE = {
   'Specify storage location': 'Lagerort angeben',
   '+ New location': '+ Neuer Ort',
   'New location': 'Neuer Ort',
+  'Such as Top shelf': 'Zum Beispiel Regal oben',
   'Change {0}: {1}': '{0} ändern: {1}',
   'Edit piece': 'Stück bearbeiten',
   'Check and save': 'Prüfen und speichern',
@@ -830,7 +832,6 @@ const DE = {
   'from {0}': 'ab {0}',
   'New, in mm': 'Neu, in mm',
   'Full sheet sizes': 'Größen ganzer Platten',
-  'Add sheet size': 'Plattengröße hinzufügen',
   'Remove this material': 'Dieses Material entfernen',
   'Filled in from Possling’s price list of {0}, with VAT. Type over it if you pay something else; an empty field brings the list price back.':
     'Ausgefüllt nach der Possling-Preisliste vom {0}, mit MwSt. Überschreib den Preis, wenn du etwas anderes zahlst; ein leeres Feld holt den Listenpreis zurück.',

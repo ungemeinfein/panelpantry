@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Panel Pantry</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3q2k7n9ciGdh/B2cpNd0kOS4PLZINJlt1cfBTvYjLAs=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-w5G8R4ttLT/QAjCXgGOIEM/0D2hN90rRA94kfrgyI8o=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
@@ -406,8 +406,9 @@ textarea:focus-visible {
 #phone .link {
   width: auto;
   min-height: 52px;
-  padding: 8px 2px;
+  padding: 8px 0;
   background: none;
+  border-width: 1px 0;
   border-color: transparent;
   box-shadow: none;
   color: var(--soft, #6b4646);
@@ -721,6 +722,9 @@ canvas.box[data-corner] {
   background: none;
   color: var(--soft);
   box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.release > p {
+  font-size: 16px;
 }
 .release ul {
   margin: 10px 0 0;
@@ -3163,6 +3167,10 @@ li:has(> .more) {
   box-shadow: none;
   transform: none;
 }
+/* beside the rows of App settings the text starts where theirs does */
+#view:has(.setcard) .formcard > * {
+  padding-left: 16px;
+}
 .formcard .seg {
   margin: 6px 0 4px -8px;
 }
@@ -3370,30 +3378,19 @@ li:has(> .more) {
   font-size: 20px;
   padding-inline: 14px;
 }
-.edit button,
-.x {
+.edit button {
   background: var(--fill);
   border-color: transparent;
   box-shadow: none;
 }
-.x span {
-  color: var(--soft);
-  margin-left: 4px;
-}
 .edit li > span {
-  text-align: center;
+  padding-left: 16px;
   font-size: 18px;
+  font-weight: 500;
 }
 .edit li button {
   padding: 4px;
   font-size: 18px;
-}
-#view [data-a='thickness'] small {
-  display: block;
-  margin-top: 2px;
-  color: var(--soft);
-  font-size: 16px;
-  font-weight: 400;
 }
 .lab {
   display: grid;
@@ -4076,6 +4073,12 @@ input[type='date'] {
   margin-left: 4px;
   vertical-align: 0.1em;
 }
+.onwhat {
+  font-size: 17px;
+}
+#phone .onwhat {
+  flex-wrap: nowrap;
+}
 .lead {
   display: flex;
   flex-wrap: wrap;
@@ -4171,22 +4174,6 @@ input[type='date'] {
 :is(#signin, #invited, #newstock, #leaving) {
   display: grid;
   gap: 16px;
-}
-:is(#signin, #invited, #newstock, #leaving) input {
-  width: 100%;
-  height: var(--tap);
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-  color: var(--ink);
-  padding: 0 16px;
-  font: inherit;
-  font-size: 20px;
-}
-:is(#signin, #invited, #newstock, #leaving) input:focus-visible {
-  outline: 0;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
 }
 .news {
   display: flex;
@@ -4397,6 +4384,10 @@ dl.details dd {
   color: var(--soft);
 }
 
+/* hardware and paint have words on both sides, so the right one gets enough for “2 days ago” */
+.summary.near dl {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
 /* a project has dates on the left and words on the right, both as wide */
 .summary.even dl {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -4406,12 +4397,16 @@ dl.details dd {
   --under: 0px;
   margin-top: 0;
 }
+#view .still .gal {
+  padding-left: var(--side);
+}
 #view .still .gal > button {
   place-items: center;
   padding: 0;
   height: auto;
   flex-basis: auto;
   min-width: 100%;
+  max-width: 100%; /* a wide photo ends where the card above it does */
   scroll-snap-align: center;
 }
 .still .gal > button:not(:only-child) {
@@ -5368,6 +5363,54 @@ button small > .ral {
 }
 /* ---- App settings and the other pages behind the menu: rows in cards, see settings.js and docs/settings.md ----
    Seldom used and never in a hurry, so rows are 56 px high here, not the 76 of the buttons in the workshop */
+/* nothing there yet: what the list is about, and one line, in the middle of the room that is left */
+.blank {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: min(16vh, 120px) var(--inset) 32px;
+  text-align: center;
+  text-wrap: balance;
+}
+.blank .ic {
+  box-sizing: content-box;
+  width: 36px;
+  height: 36px;
+  padding: 22px;
+  border: 1px solid var(--rim);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--line);
+}
+.blank h2 {
+  color: var(--soft);
+  font-weight: 500;
+}
+/* a remark that belongs to what stands right above it */
+.soft.foot {
+  margin-top: -8px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.links.atend {
+  justify-content: flex-end;
+}
+/* takes one line out of a list that is being edited */
+#phone .cross {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--line);
+}
+.cross .ic {
+  width: 24px;
+  height: 24px;
+}
 .setgroup {
   display: grid;
   gap: 8px;
@@ -5492,7 +5535,25 @@ button small > .ral {
 #phone .setcard.edit input:focus-visible {
   outline-offset: -4px;
 }
-#phone .setcard.edit li > button:not(.setrow) {
+#phone .setcard.edit li:has(> .cross) {
+  grid-template-columns: minmax(0, 1fr) 52px;
+  padding-right: 4px;
+}
+#phone .setcard.edit li.two {
+  grid-template-columns: 1fr 1fr 52px;
+}
+#phone .setcard.edit li.two input {
+  padding-inline: 16px 4px;
+}
+#addfull .ic {
+  width: 24px;
+  height: 24px;
+  margin-inline: auto;
+}
+#phone .setcard.edit li.two input + input {
+  border-left: 1px solid var(--hair);
+}
+#phone .setcard.edit li > button:not(.setrow, .cross) {
   min-height: 44px;
   font-size: 16px;
 }
@@ -5622,6 +5683,25 @@ button small > .ral {
   top: calc(50% - 18px);
 }
 /* German words are longer than English ones: more room where they would not fit */
+:lang(de) #head:has(#home) #where,
+#phone:lang(de) #head #home {
+  font-size: 16px;
+}
+@media (max-width: 345px) {
+  #phone .links.sort:lang(de):has(h1) .sortby #sort {
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+  :lang(de) #head:has(#home) #where {
+    font-size: 14px;
+  }
+  :lang(de) #head:has(#home) #where small {
+    font-size: 13px;
+  }
+  #phone:lang(de) #head #home {
+    font-size: 15px;
+  }
+}
 :lang(de) .edit li {
   grid-template-columns: minmax(0, 1fr) 112px;
 }
@@ -7145,6 +7225,7 @@ const DE = {
   '+ New material': '+ Neues Material',
   'Rename or remove': 'Umbenennen oder entfernen',
   'New material': 'Neues Material',
+  'Such as Beech ply': 'Zum Beispiel Buche Multiplex',
   '+ New thickness': '+ Neue Dicke',
   'New thickness': 'Neue Dicke',
   'Specify size': 'Größe angeben',
@@ -7153,6 +7234,7 @@ const DE = {
   'Specify storage location': 'Lagerort angeben',
   '+ New location': '+ Neuer Ort',
   'New location': 'Neuer Ort',
+  'Such as Top shelf': 'Zum Beispiel Regal oben',
   'Change {0}: {1}': '{0} ändern: {1}',
   'Edit piece': 'Stück bearbeiten',
   'Check and save': 'Prüfen und speichern',
@@ -7227,7 +7309,6 @@ const DE = {
   'from {0}': 'ab {0}',
   'New, in mm': 'Neu, in mm',
   'Full sheet sizes': 'Größen ganzer Platten',
-  'Add sheet size': 'Plattengröße hinzufügen',
   'Remove this material': 'Dieses Material entfernen',
   'Filled in from Possling’s price list of {0}, with VAT. Type over it if you pay something else; an empty field brings the list price back.':
     'Ausgefüllt nach der Possling-Preisliste vom {0}, mit MwSt. Überschreib den Preis, wenn du etwas anderes zahlst; ein leeres Feld holt den Listenpreis zurück.',
@@ -14261,6 +14342,20 @@ function paintCorner(cv, away = 0) {
 // [version, when it went out (Berlin time), changes], the newest first
 const RELEASES = [
   [
+    '0.127',
+    '2 Jan 2027, 12:25',
+    [
+      'A list with nothing in it shows what it is about in the middle of the page, the same way for stock, hardware, paint, projects, receipts, bookmarked colours, reservations and the shopping list.',
+      'Materials and locations: the page of a material has one row per thickness with its price, and the sheet sizes in the same kind of list. Prices and product numbers are typed in the same cards as everywhere else.',
+      'Something is taken out of a list with a cross, also in the maintenance checklist and for locations.',
+      'Signing in, accepting an invitation, “Another width” for the saw blade and deleting the account use the same cards too.',
+      'Hardware and paint: the picture lines up with the card above it, and “2 days ago” stays on one line.',
+      'Project: “Edit” stands at the right, as on the page of a piece, and the title bar says “Edit project” or “New project”.',
+      'Remarks below a setting and the dates on this page are smaller. Underlined words start exactly where everything else does.',
+      'In German, “Abbrechen” no longer touches the title beside it.',
+    ],
+  ],
+  [
     '0.126',
     '2 Jan 2027, 09:30',
     [
@@ -16341,6 +16436,8 @@ const stockRow = (p, what, { place, tags, count } = {}) =>
   });
 // The same item with nothing in it, for when nothing fits: a bar where each line of text would be.
 // It never moves, or it would look like loading.
+// a list with nothing in it, or nothing left of it: what it is about, and one line
+const blankHtml = (pic, text) => `<div class="blank">${icon(pic)}<h2>${text}</h2></div>`;
 const emptyCard = () => {
   const bar = (em) => `<i style="width:${em}em">&nbsp;</i>`,
     item = listItem({
@@ -16505,8 +16602,9 @@ const resultCard = (p, n, count, tag, extra, red) => {
     k = a.length + 1;
   return `${bigCard(pieceText(p, state.find.m.length === 1 ? (state.find.t.length === 1 ? '' : mmText(p.t)) : pieceName(p)), `id="p-${p.id}-${count}" data-a="open" data-v="${p.id}" data-n="${count}"`, tag || extra || count ? `<span class="cuts">${tag ? `<span class="tag${red ? ' red' : ''}">${tag}</span>` : ''}${count ? `<span class="extra cutsize" hidden>${n[0]} × ${n[1]} mm</span>` : ''}${extra ? `<span class="extra">${extra}</span>` : ''}</span>` : '')}</button>${a.length ? `<div class="swipe">${drawingHtml(p, n, count)}${a.map((d, i) => `<img src="${esc(d)}" alt="${tr`Photo ${i + 1} of this piece`}">`).join('')}</div><div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>` : drawingHtml(p, n, count)}${sawNote(p, n, count)}</div>${moreButton(p, count)}</li>`;
 };
-const textInput = (path, val, ph) =>
-  `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${ph}">`;
+// label = what it is called, where the example in the empty field doesn't say so
+const textInput = (path, val, ph, label = ph) =>
+  `<input type="text" autocomplete="off" enterkeyhint="next" id="n-${path}" data-in="${path}" data-go="next" value="${esc(val || '')}" placeholder="${ph}" aria-label="${label}">`;
 // what has been answered so far; [text, screen, being changed] is a pill that jumps back to that question
 const answerPills = (...a) => {
   a = a.filter((x) => (Array.isArray(x) ? x[0] : x));
@@ -16614,7 +16712,7 @@ const nextOrSkip = (picked) =>
     ? actionButton('unpick', '', tr('Clear selection'), 'link')
     : actionButton('skip', '', tr("Doesn't matter"), 'link')) + nextButton(tr('Next'), picked !== 0);
 const priceInput = (k, v, label, price) =>
-  `<label class="lab">${label}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${k === 'cut' ? 'done' : 'next'}" maxlength="12" id="${k}-${v}" data-re="${k}" data-v="${v}" value="${priceText(price)}"></label>`;
+  `<label class="lab">${label}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${k === 'cut' ? 'done' : 'next'}" maxlength="12" id="${k}-${v}" data-re="${k}" data-v="${v}" value="${priceText(price)}">${icon('edit')}</label>`;
 const dotsHtml = (k) => `<div class="dots" aria-hidden="true">${'<i></i>'.repeat(k)}</div>`;
 // how many: at least one, so an empty field counts as one. Tap the number to type it.
 // The most is what the app allows, or for "How many did you use?" what is there.
@@ -16654,8 +16752,14 @@ const pictureRow = (keys, remove, most = MAXPICS) => {
       : ''
   }</section>`;
 };
+// email, password and the like: the same row, but the phone puts its own key where the pencil would be
+const accountRow = (label, attrs) => `<label class="lab">${label}<input ${attrs}></label>`;
+// takes one line out of a list that is being edited; label = what exactly, for who can't see it
+const crossButton = (a, v, label, k = '') =>
+  `<button id="b-${a}-${esc(k + v)}" class="cross" data-a="${a}"${k && ` data-k="${k}"`} data-v="${esc(v)}" aria-label="${label}">${icon('clear')}</button>`;
 // the last thing on such a screen, for what is there already
-const deleteLink = (action, id) => `<div class="links dropit">${actionButton(action, id, tr('Delete'), 'link')}</div>`;
+const deleteLink = (action, id, text = tr('Delete'), more = '') =>
+  `<div class="links dropit"><button id="b-${action}-${esc(id)}" class="link" data-a="${action}" data-v="${esc(id)}"${more}>${text}</button></div>`;
 // No number changes without a word: a count stops at the most there can be, and a size says what it is rounded to.
 function sayLimits(input) {
   const v = toNumber(input.value),
@@ -17594,7 +17698,7 @@ ${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${
   },
   a_matnew() {
     return {
-      h: `${state.form.fix ? formPills(0) : ''}<h1>${tr('New material')}</h1>${textInput('form.m', state.form.m, tr('New material'))}`,
+      h: `${state.form.fix ? formPills(0) : ''}<h1>${tr('New material')}</h1>${textInput('form.m', state.form.m, tr('Such as Beech ply'), tr('New material'))}`,
       b: nextButton(),
     };
   },
@@ -17637,7 +17741,7 @@ ${linesHtml(p, drawnAreas(p, size, count, pile?.sheet).held)}${detailsHtml(p)}${
   },
   a_locnew() {
     return {
-      h: `<h1>${tr('New location')}</h1>${textInput('form.loc', state.form.loc, tr('New location'))}`,
+      h: `<h1>${tr('New location')}</h1>${textInput('form.loc', state.form.loc, tr('Such as Top shelf'), tr('New location'))}`,
       b: nextButton(),
     };
   },
@@ -17712,7 +17816,7 @@ ${formCard(countRow(tr('Quantity'), 'form.q', f.q))}${formCard(pictureRow(f.phot
       deck = deckOn() && state.stock.length > 1 && found.length;
     if (!state.stock.length && !state.uses.length)
       return {
-        h: `<h1 class="vh">${tr('My stock')}</h1><h2>${tr('No stock yet.')}</h2>`,
+        h: `<h1 class="vh">${tr('My stock')}</h1>${blankHtml('stock', tr('No stock yet.'))}`,
         b: `<button class="main" id="next" data-a="addhere">${tr('Add your first piece')}</button>`,
       };
     return {
@@ -17744,7 +17848,8 @@ ${listTools(!state.stock.length || !there ? '' : stockCount(found.length, pieces
                       ? `<section class="field"><h2>${esc(nameShown(x))}</h2>${listHtml(a.map(row))}</section>`
                       : '';
                   })
-                  .join('') || `<h2>${any ? tr('No piece like that in stock.') : tr('No stock yet.')}</h2>`
+                  .join('') ||
+                blankHtml(any ? 'find' : 'stock', any ? tr('No piece like that in stock.') : tr('No stock yet.'))
       }${showUsed ? usedHtml(gone) : ''}</div>`,
     };
   },
@@ -17772,7 +17877,7 @@ ${listTools(!state.stock.length || !there ? '' : stockCount(found.length, pieces
         Object.keys(STATES).filter((x) => x !== 'used' || !isGuest()),
         f.pick,
         (x) => `<span>${STATES[x]}<small>${resultsText(...n[x])}</small></span>`,
-      )}<p class="soft">${tr('Without a pick you see all that is there, free and reserved.')}</p>`,
+      )}<p class="soft foot">${tr('Without a pick you see all that is there, free and reserved.')}</p>`,
       b: nextButton(f.pick.length ? tr('Show pieces') : tr('All pieces')),
     };
   },
@@ -17796,7 +17901,7 @@ ${listTools(!state.stock.length || !there ? '' : stockCount(found.length, pieces
       h: `<h1 class="vh">${tr('Materials and locations')}</h1><section class="setgroup"><h2>${tr('Locations')}</h2><ul class="edit setcard">${state.locs
         .map(
           (l, i) =>
-            `<li><input type="text" id="loc${i}" data-re="loc" data-v="${esc(l)}" value="${esc(nameShown(l))}" aria-label="${tr`Name of location ${i + 1}`}"><button data-a="del" data-k="loc" data-v="${esc(l)}" aria-label="${tr`Remove ${esc(nameShown(l))}`}">${tr('Remove')}</button></li>`,
+            `<li><input type="text" id="loc${i}" data-re="loc" data-v="${esc(l)}" value="${esc(nameShown(l))}" aria-label="${tr`Name of location ${i + 1}`}">${crossButton('del', l, tr`Remove ${esc(nameShown(l))}`, 'loc')}</li>`,
         )
         .join('')}
 <li><input type="text" id="add-loc" data-in="add.loc" data-go="addloc" value="${esc(state.add.loc || '')}" placeholder="${tr('New location')}" aria-label="${tr('New location')}"><button data-a="addloc" id="addloc">${tr('Add')}</button></li></ul></section>
@@ -17858,46 +17963,52 @@ ${listTools(!state.stock.length || !there ? '' : stockCount(found.length, pieces
   },
   mat() {
     const m = materialByName(state.mat),
-      x = (k, v, t) =>
-        `<button class="x" data-a="del" data-k="${k}" data-v="${v}" aria-label="${tr`Remove ${t}`}">${t} <span aria-hidden="true">✕</span></button>`,
       inp = (k, go, ph) =>
-        `<input type="text" inputmode="decimal" id="add-${k}" data-in="add.${k}" data-go="${go}" value="${esc(state.add[k] || '')}" placeholder="${ph}" aria-label="${ph}">`;
+        `<input type="text" inputmode="decimal" id="add-${k}" data-in="add.${k}" data-go="${go}" value="${esc(state.add[k] || '')}" placeholder="${ph}" aria-label="${ph}">`,
+      price = (t) => {
+        const p = priceFrom(m, t);
+        return p ? `${p.several ? tr`from ${priceText(p.low)}` : priceText(p.low)} €/m²` : '';
+      };
     return {
-      h: `<h1>${esc(nameShown(m.n))}</h1><label class="lab">${tr('Name')}<input type="text" id="mat-n" data-re="mat" data-v="${esc(m.n)}" value="${esc(nameShown(m.n))}"></label>
-${priceInput('cut', '', tr('Price per cut metre, €'), cutPrice(m))}
-<section class="field"><h2>${tr('Thicknesses')}</h2><div class="col2">${m.t
-        .map((t) => {
-          const p = priceFrom(m, t);
-          return actionButton(
-            'thickness',
-            t,
-            `${mmText(t)}${p ? `<small>${p.several ? tr`from ${priceText(p.low)}` : priceText(p.low)} €/m²</small>` : ''}`,
-          );
-        })
-        .join(
-          '',
-        )}</div><ul class="edit"><li>${inp('t', 'addt', tr('New, in mm'))}<button data-a="addt" id="addt">${tr('Add')}</button></li></ul></section>
-<section class="field"><h2>${tr('Full sheet sizes')}</h2><div class="col1">${m.full.map((f, i) => x('full', i, f.join(' × ') + ' mm')).join('')}</div><div class="col2">${inp('l', 'addfull', tr('Length, mm'))}${inp('w', 'addfull', tr('Width, mm'))}</div><button data-a="addfull" id="addfull">${tr('Add sheet size')}</button></section>
-<button data-a="del" data-k="mat" data-v="${esc(m.n)}">${tr('Remove this material')}</button>`,
+      h: `<h1>${esc(nameShown(m.n))}</h1>${formCard(
+        `<label class="lab">${tr('Name')}<input type="text" id="mat-n" data-re="mat" data-v="${esc(m.n)}" value="${esc(nameShown(m.n))}">${icon('edit')}</label>`,
+        priceInput('cut', '', tr('Price per cut metre, €'), cutPrice(m)),
+      )}
+<section class="setgroup"><h2>${tr('Thicknesses')}</h2><ul class="edit setcard">${m.t
+        .map(
+          (t) =>
+            `<li class="whole">${setRow('b-thickness-' + t, 'thickness', t, mmText(t), { value: price(t), end: icon('more') })}</li>`,
+        )
+        .join('')}
+<li>${inp('t', 'addt', tr('New, in mm'))}<button data-a="addt" id="addt">${tr('Add')}</button></li></ul></section>
+<section class="setgroup"><h2>${tr('Full sheet sizes')}</h2><ul class="edit setcard">${m.full
+        .map((f, i) => [i, f.join(' × ') + ' mm'])
+        .map(([i, size]) => `<li><span>${size}</span>${crossButton('del', i, tr`Remove ${size}`, 'full')}</li>`)
+        .join('')}
+<li class="two">${inp('l', 'addfull', tr('Length, mm'))}${inp('w', 'addfull', tr('Width, mm'))}<button data-a="addfull" id="addfull"><span class="vh">${tr('Add')}</span>${icon('add')}</button></li></ul></section>
+${deleteLink('del', m.n, tr('Remove this material'), ' data-k="mat"')}`,
     };
   },
   // one thickness of a material: what it costs and how it is ordered, for each sheet size
   thickness() {
     const m = materialByName(state.mat),
-      t = state.matT;
+      t = state.matT,
+      card = (k, title) => {
+        const b = priceOf(m, k);
+        return `<section class="setgroup">${title ? `<h2>${title}</h2>` : ''}${formCard(
+          priceInput('m2', k, tr('Price per m², €'), b.m2),
+          `<label class="lab">${tr('Possling product number')}<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}">${icon('edit')}</label>`,
+        )}</section>`;
+      };
     return {
-      h: `${answerPills(nameShown(m.n))}<h1>${mmText(t)}</h1><p class="soft">${[...buySizes(m, t).map((f) => buyKey(t, f)), cutKey(t)].some((k) => listPrice(m, k).no) ? tr`Filled in from Possling’s price list of ${dayText(PRICES_FROM)}, with VAT. Type over it if you pay something else; an empty field brings the list price back.` : tr('Possling’s price list has nothing that fits here, so type what you pay.')}</p>${buySizes(
+      h: `${answerPills(nameShown(m.n))}<h1>${mmText(t)}</h1><p class="soft foot">${[...buySizes(m, t).map((f) => buyKey(t, f)), cutKey(t)].some((k) => listPrice(m, k).no) ? tr`Filled in from Possling’s price list of ${dayText(PRICES_FROM)}, with VAT. Type over it if you pay something else; an empty field brings the list price back.` : tr('Possling’s price list has nothing that fits here, so type what you pay.')}</p>${buySizes(
         m,
         t,
       )
-        .map((f) => {
-          const k = buyKey(t, f),
-            b = priceOf(m, k);
-          return `<section class="field">${m.full.length ? `<h2>${f ? f.join(' × ') + ' mm' : tr('Other sizes')}</h2>` : ''}${priceInput('m2', k, tr('Price per m², €'), b.m2)}<label class="lab">${tr('Possling product number')}<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${k}" data-re="no" data-v="${k}" value="${esc(b.no || '')}"></label></section>`;
-        })
+        .map((f) => card(buyKey(t, f), m.full.length && (f ? f.join(' × ') + ' mm' : tr('Other sizes'))))
         .join('')}
-<section class="field"><h2>${tr('Cut to size')}</h2>${priceInput('m2', cutKey(t), tr('Price per m², €'), priceOf(m, cutKey(t)).m2)}<label class="lab">${tr('Possling product number')}<input type="text" autocomplete="off" enterkeyhint="next" maxlength="40" id="no-${cutKey(t)}" data-re="no" data-v="${cutKey(t)}" value="${esc(priceOf(m, cutKey(t)).no || '')}"></label></section>
-<button data-a="del" data-k="t" data-v="${t}">${tr('Remove this thickness')}</button>`,
+${card(cutKey(t), tr('Cut to size'))}
+${deleteLink('del', t, tr('Remove this thickness'), ' data-k="t"')}`,
     };
   },
 };
@@ -18009,6 +18120,7 @@ function headerHtml(stay) {
   const t =
     (state.v === 'sync' && !state.sync && tr('Sign in')) ||
     SECTIONS[state.v] ||
+    (state.v === 'p_name' ? (state.np.id ? tr('Edit project') : tr('New project')) : '') ||
     (state.v === 'p_part'
       ? state.part.id
         ? tr('Edit part')
@@ -18331,7 +18443,7 @@ Object.assign(screens, {
               .filter(([, list]) => list.length)
               .map(([t, list]) => `<section class="field"><h2>${t}</h2>${listHtml(list.map(projectRow))}</section>`)
               .join('')
-          : `<h2>${tr('No projects yet.')}</h2>`
+          : blankHtml('list', tr('No projects yet.'))
       }${done.length > DONE_SHOWN ? actionButton('go', 'archive', `${icon('stock')}<span>${tr('Everything done')}<small>${projectsText(done.length)}</small></span>`, 'withicon entry') : ''}`,
       b: `<button class="main" id="next" data-a="newproject">${tr('New project')}</button>`,
     };
@@ -18351,7 +18463,7 @@ Object.assign(screens, {
   p_name() {
     const np = state.np;
     return {
-      h: `<h1>${np.id ? tr('Edit project') : tr('New project')}</h1><div class="formcard partin">${projectField('name', tr('Project title'), np.name, 'nextdetail')}${projectField('client', tr('Client (optional)'), np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', tr`Letters on its cuts, as in ${`${esc(np.let) || 'AB'}1`}`, np.let, 'saveproject') : ''}</div>
+      h: `<h1 class="vh">${np.id ? tr('Edit project') : tr('New project')}</h1><div class="formcard partin">${projectField('name', tr('Project title'), np.name, 'nextdetail')}${projectField('client', tr('Client (optional)'), np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', tr`Letters on its cuts, as in ${`${esc(np.let) || 'AB'}1`}`, np.let, 'saveproject') : ''}</div>
 ${formCard(
   np.id
     ? `<div class="lab">${tr('Status')}${statusSwitch(np, 'pickstatus', np.status || statusOf(projectById(np.id) || {}))}</div>`
@@ -18378,7 +18490,7 @@ ${formCard(
       ready = s.q > 0 && s.cut + s.got === s.q, // nothing left to plan, buy or cut
       pic = state.pics[pr.pic];
     return {
-      h: `${projectCard(pr, s)}${pic ? `<button class="projectpic still" data-a="look" data-v="0" aria-label="${tr('Show the picture full screen')}"><img src="${esc(pic)}" alt="${tr('Picture of the project')}"></button>` : ''}<div class="links still">${editLink('editproject', '')}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
+      h: `${projectCard(pr, s)}${pic ? `<button class="projectpic still" data-a="look" data-v="0" aria-label="${tr('Show the picture full screen')}"><img src="${esc(pic)}" alt="${tr('Picture of the project')}"></button>` : ''}<div class="links still atend">${editLink('editproject', '')}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
           ? `<section class="field"><div class="headswitch"><h2>${tr('Reserved cuts')}</h2>${planSwitch()}</div>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>${tr('Mark several as cut')}</span>`, 'withicon entry') : ''}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? tr('I cut one of these') : x.cuts.length > 1 ? tr`I cut these ${x.cuts.length}` : tr('I cut this'), 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, tr('Only some of them'), 'link') : '') + release(x))).join('')}</ul></section>`
           : ''
@@ -18423,7 +18535,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             (a) =>
               `<section class="field"><h2>${esc(pieceName(a[0]))}</h2>${listHtml(a.sort((x, y) => area(y) - area(x)).map(row))}</section>`,
           )
-          .join('') || `<h2>${tr('No stock yet.')}</h2>`
+          .join('') || blankHtml('stock', tr('No stock yet.'))
       }`,
       b: `<button class="main" id="next" data-a="held">${tr('Done')}</button>`,
     };
@@ -18619,7 +18731,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
         withPrice.length || rest.length || picked.length
           ? `<div class="group" id="listhead"><div class="grouphead"><p id="count">${tr`${count} to buy`}</p>${picked.length ? actionButton('shopall', '', tr('Show all'), 'link') : ''}</div>${withPrice.length || rest.length ? dotsButton('listmenu', '', tr('the shopping list'), { id: 'listopts' }) : ''}</div>`
           : ''
-      }${withPrice.length || rest.length ? '' : `<p>${tr('Nothing left to buy.')}</p>`}${withPrice.join('')}${total}${
+      }${withPrice.length || rest.length ? '' : blankHtml('cart', tr('Nothing left to buy.'))}${withPrice.join('')}${total}${
         rest.length || others
           ? `<section class="field others"><h2>${tr('Other items')}</h2>${others ? oneByOneField('extra.text', 'addextra') : ''}${rest.length ? listHtml(rest) : ''}</section>`
           : ''
@@ -20895,7 +21007,7 @@ Object.assign(screens, {
                 .map(receiptTile)
                 .join('')}</div></section>`,
           )
-          .join('') || `<h2>${tr('No receipts yet.')}</h2>`
+          .join('') || blankHtml('receipt', tr('No receipts yet.'))
       }`,
       b: `${receiptNote()}<label class="link">${tr('Choose a picture or PDF')}<input type="file" accept="image/*,application/pdf" multiple data-receipts id="receiptfile"></label><label class="pick main">${icon('camera')}${tr('Take a photo')}<input type="file" accept="image/*" capture="environment" data-receipts id="receiptcamera"></label>`,
     };
@@ -21303,6 +21415,7 @@ Object.assign(screens, {
           : s.low
             ? `<div class="tolist two"><p>${icon('cart')}${tr`${wanted(s)} on the shopping list`}</p>${button('buysupply', tr('Change'))}${button('offlist', tr('Take it off'))}</div>`
             : `<div class="tolist">${button('buysupply', tr('Put on the shopping list'), 'cart')}</div>`,
+        'near',
       )}
 ${pics.length ? `<div class="still"><div class="swipe gal">${pics.map((x, i) => `<button data-a="look" data-v="${i}" data-s="${s.id}" aria-label="${tr`Show picture ${i + 1} of ${pics.length} full screen`}"><img src="${esc(x)}" alt=""></button>`).join('')}</div>${pics.length > 1 ? dotsHtml(pics.length) : ''}</div>` : ''}`,
     };
@@ -21781,7 +21894,7 @@ Object.assign(screens, {
   },
   u_locnew() {
     return {
-      h: `<h1>${tr('New location')}</h1>${textInput('sup.newloc', state.sup.newloc, tr('New location'))}`,
+      h: `<h1>${tr('New location')}</h1>${textInput('sup.newloc', state.sup.newloc, tr('Such as Top shelf'), tr('New location'))}`,
       b: nextButton(),
     };
   },
@@ -22951,7 +23064,9 @@ Object.assign(screens, {
       head = `<h1 class="vh">${paint ? tr('My paint') : tr('My hardware')}</h1>`;
     if (!all.length)
       return {
-        h: `${head}<h2>${paint ? tr('No paint yet.') : tr('No hardware yet.')}</h2>`,
+        h:
+          head +
+          blankHtml(TABS[paint ? 'paint' : 'hardware'].pic, paint ? tr('No paint yet.') : tr('No hardware yet.')),
         b: `<button class="main" id="next" data-a="newsupply">${paint ? tr('Add your first paint') : tr('Add your first hardware')}</button>`,
       };
     return {
@@ -22959,7 +23074,7 @@ Object.assign(screens, {
 ${listTools(any ? orShorter(tr`${list.length} of ${all.length}`, `${list.length}/${all.length}`) : plural(all.length, 'item'), any, all.length > 1, paint && all.length > 1 ? deckSwitch() : '')}
 <div id="hits">${
         !list.length
-          ? `<h2>${tr('Nothing like that on the list.')}</h2>`
+          ? blankHtml('find', tr('Nothing like that on the list.'))
           : deckOn() && all.length > 1
             ? deckHtml(supplyGroups(list, by))
             : by === 'loc'
@@ -23281,7 +23396,7 @@ screens.bookmarks = () => {
     h: `<h1 class="vh">${tr('Bookmarked colours')}</h1>${
       codes.length
         ? `${listTools(coloursText(codes.length), 0, codes.length > 1)}<div id="hits">${tilesHtml(codes)}</div>`
-        : `<h2>${tr('No bookmarked colours yet.')}</h2>`
+        : blankHtml('unmarked', tr('No bookmarked colours yet.'))
     }`,
   };
 };
@@ -23543,7 +23658,7 @@ const taskRow = (x) =>
     title: esc(nameShown(x.text)),
     facts: [lastDoneText(x.last)],
     ...(removingTasks
-      ? { side: actionButton('droptask', x.id, tr('Remove'), 'quiet') }
+      ? { side: crossButton('droptask', x.id, tr`Remove ${esc(nameShown(x.text))}`) }
       : { id: `task-${x.id}`, tick: { a: 'ticktask', v: x.id, on: isTicked(x) } }),
   });
 
@@ -29585,7 +29700,7 @@ Object.assign(screens, {
       h: `<h1 class="vh">${tr('Saw blade width')}</h1>${choiceCard(
         tr('Saw blade width'),
         SAW_WIDTHS.map((mm) => choiceRow('saw', mm, mm === now, `${decimal(mm)} mm`)).join(''),
-      )}<label class="lab">${tr('Another width, mm')}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(now) ? '' : decimal(now)}"></label>`,
+      )}${formCard(`<label class="lab">${tr('Another width, mm')}<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5" id="sawtyped" data-re="saw" value="${SAW_WIDTHS.includes(now) ? '' : decimal(now)}">${icon('edit')}</label>`)}`,
     };
   },
   language() {
@@ -29595,7 +29710,7 @@ Object.assign(screens, {
         Object.entries(LANGUAGES)
           .map(([key, name]) => choiceRow('speak', key, key === language, name))
           .join(''),
-      )}<p class="soft">${tr('For this device only. What you typed yourself stays as it is.')}</p>`,
+      )}<p class="soft foot">${tr('For this device only. What you typed yourself stays as it is.')}</p>`,
     };
   },
   sizereference() {
@@ -30266,7 +30381,7 @@ Object.assign(screens, {
               full = own.every((x) => picked.includes(x.key));
             return `<section class="field"><div class="grouphead"><h2>${only ? trN(own.length, '1 cut', '{0} cuts') : projectHtml(pr, own)}</h2>${own.length > 1 ? actionButton('pickall', pr.id, full ? tr('None') : tr('Select all'), 'link') : ''}</div>${listHtml(own.map((x) => lineRow(x, 'all')))}</section>`;
           })
-          .join('') || `<h2>${tr('Nothing is reserved.')}</h2>`
+          .join('') || blankHtml('mark', tr('Nothing is reserved.'))
       }`,
       b: lines.length
         ? `${actionButton('droppicked', '', lines.length > 1 ? tr('Remove reservations') : tr('Remove reservation'), 'link')}<button class="main" id="next" data-a="usepicked">${pickedText(lines)}</button>`
@@ -30279,7 +30394,7 @@ Object.assign(screens, {
       field = (k, label, go) =>
         `<label class="lab">${label}<input type="text" autocomplete="off" inputmode="numeric" maxlength="6" enterkeyhint="${go === 'saverecut' ? 'done' : 'next'}" id="n-recut.${k}" data-in="recut.${k}" data-go="${go}" value="${esc(state.recut[k])}"></label>`;
     return {
-      h: `${answerPills(x.pr.name)}<h1>${tr('Change size')}</h1><div class="lead">${markHtml(x.label)}<span>${tr`on ${esc(pieceName(x.p))}, ${sizeText(x.p)}`}</span></div><div class="partin"><div class="sizes two">${field('l', tr('Length, mm'), 'recutwidth')}${field('w', tr('Width, mm'), 'saverecut')}</div></div>`,
+      h: `${answerPills(x.pr.name)}<h1>${tr('Change size')}</h1><div class="lead onwhat">${markHtml(x.label)}<span class="soft">${tr`on ${esc(pieceName(x.p))}, ${sizeText(x.p)}`}</span></div><div class="partin"><div class="sizes two">${field('l', tr('Length, mm'), 'recutwidth')}${field('w', tr('Width, mm'), 'saverecut')}</div></div>`,
       b: `<button class="main" id="next" data-a="saverecut">${tr('Save')}</button>`,
     };
   },
@@ -31440,7 +31555,7 @@ function showSyncStatus() {
   $('syncstate').textContent = syncStatus();
 }
 const signInForm = () =>
-  `<form id="signin"><label class="lab">${tr('Email')}<input type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}></label><label class="lab">${tr('Password')}<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${tr('Sign in')}</button></form>${actionButton('forgot', '', tr('Forgot your password?'), 'link')}`;
+  `<form id="signin">${formCard(accountRow(tr('Email'), `type="email" id="mail" autocomplete="username" autocapitalize="none" required value="${esc(state.sync?.email || '')}"${state.sync ? ' readonly' : ''}`), accountRow(tr('Password'), 'type="password" id="pass" autocomplete="current-password" required'))}<p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${tr('Sign in')}</button></form>${actionButton('forgot', '', tr('Forgot your password?'), 'link')}`;
 Object.assign(screens, {
   sync() {
     const s = state.sync;
@@ -32618,10 +32733,16 @@ Object.assign(screens, {
     const { name } = inviteHere(),
       s = state.sync;
     return {
-      h: `<div><h1>${tr`${esc(name)} lets you look at their stock`}</h1><p class="sub">${tr('You can search it and see what is free. You can’t change anything.')}</p></div><form id="invited"><label class="lab">${tr('Your name')}<input type="text" id="guestname" autocomplete="name" maxlength="60" required></label>${
-        s
-          ? ''
-          : `<label class="lab">${tr('Email')}<input type="email" id="mail" autocomplete="username" autocapitalize="none" required></label><label class="lab">${tr('Password, at least 6 characters')}<input type="password" id="pass" autocomplete="new-password" minlength="6" required></label><p class="soft">${tr('Already have an account? Enter its email and password.')}</p>`
+      h: `<div><h1>${tr`${esc(name)} lets you look at their stock`}</h1><p class="sub">${tr('You can search it and see what is free. You can’t change anything.')}</p></div><form id="invited">${formCard(
+        accountRow(tr('Your name'), 'type="text" id="guestname" autocomplete="name" maxlength="60" required'),
+        ...(s
+          ? []
+          : [
+              accountRow(tr('Email'), 'type="email" id="mail" autocomplete="username" autocapitalize="none" required'),
+              accountRow(tr('Password, at least 6 characters'), 'type="password" id="pass" autocomplete="new-password" minlength="6" required'), // prettier-ignore
+            ]),
+      )}${
+        s ? '' : `<p class="soft">${tr('Already have an account? Enter its email and password.')}</p>`
       }<p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="signinnow">${s ? tr('Look at the stock') : tr('Create my account')}</button></form><p class="soft">${s ? tr`You are signed in as ${esc(s.email)}. Your own stock stays as it is.` : ownThings().length ? tr('What is on this device stays as it is.') : ''} ${tr`${esc(name)} sees your name and email.`}</p>${privacyLink()}${actionButton('notnow', '', tr('Not now'), 'link')}${languageLink()}`,
     };
   },
@@ -32734,7 +32855,7 @@ Object.assign(screens, {
       h: `<h1 class="vh">${tr('Invite a person')}</h1><p>${tr('They get an account with an empty stock of their own. In the app you don’t see theirs, and they don’t see yours.')}</p>${
         trouble
           ? `<p class="err" role="alert">${trouble}</p>`
-          : `<form id="newstock"><label class="lab">${tr('Their email')}<input type="email" id="newmail" autocomplete="off" autocapitalize="none" maxlength="200" required></label><p class="err" id="newerr" role="alert" hidden></p><button class="main" id="newinvite">${tr('Make an invitation')}</button></form>${newcomers ? '' : `<p role="status">${tr('Loading…')}</p>`}`
+          : `<form id="newstock">${formCard(accountRow(tr('Their email'), 'type="email" id="newmail" autocomplete="off" autocapitalize="none" maxlength="200" required'))}<p class="err" id="newerr" role="alert" hidden></p><button class="main" id="newinvite">${tr('Make an invitation')}</button></form>${newcomers ? '' : `<p role="status">${tr('Loading…')}</p>`}`
       }${nameList(invitesHtml(list.filter((x) => !x.by)), tr('Invitations'))}${
         joined.length
           ? `<section class="field"><h2>${tr('Have a stock of their own')}</h2><ul class="plain">${joined.map((x) => `<li>${esc(x.email)}</li>`).join('')}</ul></section>`
@@ -32838,7 +32959,7 @@ function ownInvited() {
       h: `<div><h1>${tr('Confirm your email')}</h1><p class="sub">${tr`A message is on its way to ${`<b>${esc(n.email)}</b>`}. Open the link in it, then come back here. It can take a few minutes, and it may be in the spam folder.`}</p></div><form id="invited">${errorHtml}<button class="main" id="signinnow">${tr('I have opened the link')}</button></form>${actionButton('mailagain', '', tr('Send the message again'), 'link')}${later}`,
     };
   return {
-    h: `<div><h1>${tr('You get a stock of your own')}</h1><p class="sub">${tr('Your wood, projects and receipts, on your phone and computer. Only your account opens them.')}</p></div><form id="invited"><label class="lab">${tr('Your name, or your workshop’s')}<input type="text" id="stockname" autocomplete="organization" maxlength="60" required></label><label class="lab">${tr('Email')}<input type="email" id="mail" autocomplete="username" value="${esc(email)}" readonly></label><label class="lab">${tr('Password, at least 6 characters')}<input type="password" id="pass" autocomplete="new-password" minlength="6" required></label><p class="soft">${tr('Already have an account with this email? Enter its password.')}</p>${errorHtml}<button class="main" id="signinnow">${tr('Create my account')}</button></form>${actionButton('forgot', '', tr('Forgot your password?'), 'link')}${privacyLink()}${later}`,
+    h: `<div><h1>${tr('You get a stock of your own')}</h1><p class="sub">${tr('Your wood, projects and receipts, on your phone and computer. Only your account opens them.')}</p></div><form id="invited">${formCard(accountRow(tr('Your name, or your workshop’s'), 'type="text" id="stockname" autocomplete="organization" maxlength="60" required'), accountRow(tr('Email'), `type="email" id="mail" autocomplete="username" value="${esc(email)}" readonly`), accountRow(tr('Password, at least 6 characters'), 'type="password" id="pass" autocomplete="new-password" minlength="6" required'))}<p class="soft">${tr('Already have an account with this email? Enter its password.')}</p>${errorHtml}<button class="main" id="signinnow">${tr('Create my account')}</button></form>${actionButton('forgot', '', tr('Forgot your password?'), 'link')}${privacyLink()}${later}`,
   };
 }
 const sendConfirmation = () => askForMail({ requestType: 'VERIFY_EMAIL', idToken });
@@ -33425,7 +33546,7 @@ screens.leave = () => {
       isGuest()
         ? ''
         : `<p class="soft">${tr('If somebody else works on the same stock, it stays with them. Another device of yours keeps its copy until you sign out there.')}</p>${setCard(linkRow('files', tr('Save a backup first')))}`
-    }<form id="leaving"><input type="email" class="vh" tabindex="-1" aria-hidden="true" autocomplete="username" value="${esc(email)}" readonly><label class="lab">${tr('Your password')}<input type="password" id="pass" autocomplete="current-password" required></label><p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="leavenow"${leavingNow ? ' disabled' : ''}>${leavingNow ? tr('Deleting…') : tr('Delete my account')}</button></form>${actionButton('back', '', tr('Keep my account'), 'link')}`,
+    }<form id="leaving"><input type="email" class="vh" tabindex="-1" aria-hidden="true" autocomplete="username" value="${esc(email)}" readonly>${formCard(accountRow(tr('Your password'), 'type="password" id="pass" autocomplete="current-password" required'))}<p class="err" id="signinerr" role="alert" hidden></p><button class="main" id="leavenow"${leavingNow ? ' disabled' : ''}>${leavingNow ? tr('Deleting…') : tr('Delete my account')}</button></form>${actionButton('back', '', tr('Keep my account'), 'link')}`,
   }; // prettier-ignore
 };
 document.addEventListener('submit', async (e) => {
@@ -33735,7 +33856,7 @@ if ('serviceWorker' in navigator) {
   };
   worker.addEventListener('controllerchange', async () => {
     const all = (await caches.keys()).filter((n) => n.startsWith('sheet-stock-'));
-    if (all.length && all.at(-1) !== 'sheet-stock-bc381623') {
+    if (all.length && all.at(-1) !== 'sheet-stock-d625217e') {
       due = true;
       swap();
     }

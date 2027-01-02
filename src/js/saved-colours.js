@@ -76,7 +76,7 @@ screens.bookmarks = () => {
     h: `<h1 class="vh">${tr('Bookmarked colours')}</h1>${
       codes.length
         ? `${listTools(coloursText(codes.length), 0, codes.length > 1)}<div id="hits">${tilesHtml(codes)}</div>`
-        : `<h2>${tr('No bookmarked colours yet.')}</h2>`
+        : blankHtml('unmarked', tr('No bookmarked colours yet.'))
     }`,
   };
 };

@@ -235,7 +235,7 @@ Object.assign(screens, {
               .filter(([, list]) => list.length)
               .map(([t, list]) => `<section class="field"><h2>${t}</h2>${listHtml(list.map(projectRow))}</section>`)
               .join('')
-          : `<h2>${tr('No projects yet.')}</h2>`
+          : blankHtml('list', tr('No projects yet.'))
       }${done.length > DONE_SHOWN ? actionButton('go', 'archive', `${icon('stock')}<span>${tr('Everything done')}<small>${projectsText(done.length)}</small></span>`, 'withicon entry') : ''}`,
       b: `<button class="main" id="next" data-a="newproject">${tr('New project')}</button>`,
     };
@@ -255,7 +255,7 @@ Object.assign(screens, {
   p_name() {
     const np = state.np;
     return {
-      h: `<h1>${np.id ? tr('Edit project') : tr('New project')}</h1><div class="formcard partin">${projectField('name', tr('Project title'), np.name, 'nextdetail')}${projectField('client', tr('Client (optional)'), np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', tr`Letters on its cuts, as in ${`${esc(np.let) || 'AB'}1`}`, np.let, 'saveproject') : ''}</div>
+      h: `<h1 class="vh">${np.id ? tr('Edit project') : tr('New project')}</h1><div class="formcard partin">${projectField('name', tr('Project title'), np.name, 'nextdetail')}${projectField('client', tr('Client (optional)'), np.client, np.id ? 'nextletters' : 'saveproject')}${np.id ? projectField('let', tr`Letters on its cuts, as in ${`${esc(np.let) || 'AB'}1`}`, np.let, 'saveproject') : ''}</div>
 ${formCard(
   np.id
     ? `<div class="lab">${tr('Status')}${statusSwitch(np, 'pickstatus', np.status || statusOf(projectById(np.id) || {}))}</div>`
@@ -282,7 +282,7 @@ ${formCard(
       ready = s.q > 0 && s.cut + s.got === s.q, // nothing left to plan, buy or cut
       pic = state.pics[pr.pic];
     return {
-      h: `${projectCard(pr, s)}${pic ? `<button class="projectpic still" data-a="look" data-v="0" aria-label="${tr('Show the picture full screen')}"><img src="${esc(pic)}" alt="${tr('Picture of the project')}"></button>` : ''}<div class="links still">${editLink('editproject', '')}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
+      h: `${projectCard(pr, s)}${pic ? `<button class="projectpic still" data-a="look" data-v="0" aria-label="${tr('Show the picture full screen')}"><img src="${esc(pic)}" alt="${tr('Picture of the project')}"></button>` : ''}<div class="links still atend">${editLink('editproject', '')}</div>${s.buy || s.got ? shopButton(pr.id, s.buy) : ''}${
         plan.length
           ? `<section class="field"><div class="headswitch"><h2>${tr('Reserved cuts')}</h2>${planSwitch()}</div>${plan.length > 1 || plan[0].times > 1 ? actionButton('reservedof', pr.id, `${icon('tick')}<span>${tr('Mark several as cut')}</span>`, 'withicon entry') : ''}<ul class="list">${plan.map((x) => sheetCard(pr, x, actionButton('sawn', x.at, x.times > 1 ? tr('I cut one of these') : x.cuts.length > 1 ? tr`I cut these ${x.cuts.length}` : tr('I cut this'), 'main') + (x.times < 2 && x.cuts.length > 1 ? actionButton('reservedof', pr.id, tr('Only some of them'), 'link') : '') + release(x))).join('')}</ul></section>`
           : ''
@@ -327,7 +327,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
             (a) =>
               `<section class="field"><h2>${esc(pieceName(a[0]))}</h2>${listHtml(a.sort((x, y) => area(y) - area(x)).map(row))}</section>`,
           )
-          .join('') || `<h2>${tr('No stock yet.')}</h2>`
+          .join('') || blankHtml('stock', tr('No stock yet.'))
       }`,
       b: `<button class="main" id="next" data-a="held">${tr('Done')}</button>`,
     };
@@ -523,7 +523,7 @@ ${pr.done ? '' : `<div class="col1">${actionButton('findfor', '', icon('find') +
         withPrice.length || rest.length || picked.length
           ? `<div class="group" id="listhead"><div class="grouphead"><p id="count">${tr`${count} to buy`}</p>${picked.length ? actionButton('shopall', '', tr('Show all'), 'link') : ''}</div>${withPrice.length || rest.length ? dotsButton('listmenu', '', tr('the shopping list'), { id: 'listopts' }) : ''}</div>`
           : ''
-      }${withPrice.length || rest.length ? '' : `<p>${tr('Nothing left to buy.')}</p>`}${withPrice.join('')}${total}${
+      }${withPrice.length || rest.length ? '' : blankHtml('cart', tr('Nothing left to buy.'))}${withPrice.join('')}${total}${
         rest.length || others
           ? `<section class="field others"><h2>${tr('Other items')}</h2>${others ? oneByOneField('extra.text', 'addextra') : ''}${rest.length ? listHtml(rest) : ''}</section>`
           : ''

@@ -389,8 +389,9 @@ textarea:focus-visible {
 #phone .link {
   width: auto;
   min-height: 52px;
-  padding: 8px 2px;
+  padding: 8px 0;
   background: none;
+  border-width: 1px 0;
   border-color: transparent;
   box-shadow: none;
   color: var(--soft, #6b4646);
@@ -704,6 +705,9 @@ canvas.box[data-corner] {
   background: none;
   color: var(--soft);
   box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.release > p {
+  font-size: 16px;
 }
 .release ul {
   margin: 10px 0 0;
@@ -3146,6 +3150,10 @@ li:has(> .more) {
   box-shadow: none;
   transform: none;
 }
+/* beside the rows of App settings the text starts where theirs does */
+#view:has(.setcard) .formcard > * {
+  padding-left: 16px;
+}
 .formcard .seg {
   margin: 6px 0 4px -8px;
 }
@@ -3353,30 +3361,19 @@ li:has(> .more) {
   font-size: 20px;
   padding-inline: 14px;
 }
-.edit button,
-.x {
+.edit button {
   background: var(--fill);
   border-color: transparent;
   box-shadow: none;
 }
-.x span {
-  color: var(--soft);
-  margin-left: 4px;
-}
 .edit li > span {
-  text-align: center;
+  padding-left: 16px;
   font-size: 18px;
+  font-weight: 500;
 }
 .edit li button {
   padding: 4px;
   font-size: 18px;
-}
-#view [data-a='thickness'] small {
-  display: block;
-  margin-top: 2px;
-  color: var(--soft);
-  font-size: 16px;
-  font-weight: 400;
 }
 .lab {
   display: grid;
@@ -4059,6 +4056,12 @@ input[type='date'] {
   margin-left: 4px;
   vertical-align: 0.1em;
 }
+.onwhat {
+  font-size: 17px;
+}
+#phone .onwhat {
+  flex-wrap: nowrap;
+}
 .lead {
   display: flex;
   flex-wrap: wrap;
@@ -4154,22 +4157,6 @@ input[type='date'] {
 :is(#signin, #invited, #newstock, #leaving) {
   display: grid;
   gap: 16px;
-}
-:is(#signin, #invited, #newstock, #leaving) input {
-  width: 100%;
-  height: var(--tap);
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-  color: var(--ink);
-  padding: 0 16px;
-  font: inherit;
-  font-size: 20px;
-}
-:is(#signin, #invited, #newstock, #leaving) input:focus-visible {
-  outline: 0;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
 }
 .news {
   display: flex;
@@ -4380,6 +4367,10 @@ dl.details dd {
   color: var(--soft);
 }
 
+/* hardware and paint have words on both sides, so the right one gets enough for “2 days ago” */
+.summary.near dl {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
 /* a project has dates on the left and words on the right, both as wide */
 .summary.even dl {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -4389,12 +4380,16 @@ dl.details dd {
   --under: 0px;
   margin-top: 0;
 }
+#view .still .gal {
+  padding-left: var(--side);
+}
 #view .still .gal > button {
   place-items: center;
   padding: 0;
   height: auto;
   flex-basis: auto;
   min-width: 100%;
+  max-width: 100%; /* a wide photo ends where the card above it does */
   scroll-snap-align: center;
 }
 .still .gal > button:not(:only-child) {
@@ -5351,6 +5346,54 @@ button small > .ral {
 }
 /* ---- App settings and the other pages behind the menu: rows in cards, see settings.js and docs/settings.md ----
    Seldom used and never in a hurry, so rows are 56 px high here, not the 76 of the buttons in the workshop */
+/* nothing there yet: what the list is about, and one line, in the middle of the room that is left */
+.blank {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: min(16vh, 120px) var(--inset) 32px;
+  text-align: center;
+  text-wrap: balance;
+}
+.blank .ic {
+  box-sizing: content-box;
+  width: 36px;
+  height: 36px;
+  padding: 22px;
+  border: 1px solid var(--rim);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--line);
+}
+.blank h2 {
+  color: var(--soft);
+  font-weight: 500;
+}
+/* a remark that belongs to what stands right above it */
+.soft.foot {
+  margin-top: -8px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.links.atend {
+  justify-content: flex-end;
+}
+/* takes one line out of a list that is being edited */
+#phone .cross {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--line);
+}
+.cross .ic {
+  width: 24px;
+  height: 24px;
+}
 .setgroup {
   display: grid;
   gap: 8px;
@@ -5475,7 +5518,25 @@ button small > .ral {
 #phone .setcard.edit input:focus-visible {
   outline-offset: -4px;
 }
-#phone .setcard.edit li > button:not(.setrow) {
+#phone .setcard.edit li:has(> .cross) {
+  grid-template-columns: minmax(0, 1fr) 52px;
+  padding-right: 4px;
+}
+#phone .setcard.edit li.two {
+  grid-template-columns: 1fr 1fr 52px;
+}
+#phone .setcard.edit li.two input {
+  padding-inline: 16px 4px;
+}
+#addfull .ic {
+  width: 24px;
+  height: 24px;
+  margin-inline: auto;
+}
+#phone .setcard.edit li.two input + input {
+  border-left: 1px solid var(--hair);
+}
+#phone .setcard.edit li > button:not(.setrow, .cross) {
   min-height: 44px;
   font-size: 16px;
 }
@@ -5605,6 +5666,25 @@ button small > .ral {
   top: calc(50% - 18px);
 }
 /* German words are longer than English ones: more room where they would not fit */
+:lang(de) #head:has(#home) #where,
+#phone:lang(de) #head #home {
+  font-size: 16px;
+}
+@media (max-width: 345px) {
+  #phone .links.sort:lang(de):has(h1) .sortby #sort {
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+  :lang(de) #head:has(#home) #where {
+    font-size: 14px;
+  }
+  :lang(de) #head:has(#home) #where small {
+    font-size: 13px;
+  }
+  #phone:lang(de) #head #home {
+    font-size: 15px;
+  }
+}
 :lang(de) .edit li {
   grid-template-columns: minmax(0, 1fr) 112px;
 }
